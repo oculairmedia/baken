@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.feature.chat.R
 import com.letta.mobile.data.model.ToolReturnStatus
+import com.letta.mobile.data.model.UiImageAttachment
 import com.letta.mobile.data.model.UiApprovalRequest
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.model.UiToolApprovalDecision
@@ -122,6 +123,7 @@ internal fun ChatMessageItem(
     rerunEnabled: Boolean = true,
     onApprovalDecision: ((String, List<String>, Boolean, String?) -> Unit)? = null,
     approvalInFlight: Boolean = false,
+    onAttachmentImageTap: ((List<UiImageAttachment>, Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val isUser = message.role == "user"
@@ -234,6 +236,7 @@ internal fun ChatMessageItem(
                 onGeneratedUiMessage = onGeneratedUiMessage,
                 onApprovalDecision = onApprovalDecision,
                 approvalInFlight = approvalInFlight,
+                onAttachmentImageTap = onAttachmentImageTap,
                 onLongClick = onLongClick,
             )
         }

@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.model.UiImageAttachment
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.ui.common.GroupPosition
 import com.letta.mobile.ui.components.LatencyText
@@ -108,6 +109,7 @@ internal fun MessageBubbleSurface(
     onGeneratedUiMessage: ((String) -> Unit)? = null,
     onApprovalDecision: ((String, List<String>, Boolean, String?) -> Unit)? = null,
     approvalInFlight: Boolean = false,
+    onAttachmentImageTap: ((List<UiImageAttachment>, Int) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
     val isUser = message.role == "user"
@@ -224,7 +226,10 @@ internal fun MessageBubbleSurface(
                 val stableAttachments = remember(message.attachments) {
                     message.attachments.toImmutableList()
                 }
-                MessageAttachmentsGrid(attachments = stableAttachments)
+                MessageAttachmentsGrid(
+                    attachments = stableAttachments,
+                    onImageClick = { index -> onAttachmentImageTap?.invoke(message.attachments, index) },
+                )
             }
 
             val textColor = when {
