@@ -5,6 +5,7 @@ import com.letta.mobile.util.Telemetry
 import java.time.Instant
 import java.util.UUID
 
+
 fun String.stripEnvelopeReminders(): String {
     return this.replace(Regex("<system-reminder>.*?</system-reminder>\\s*", RegexOption.DOT_MATCHES_ALL), "")
                .replace(Regex("<skill-reminder>.*?</skill-reminder>\\s*", RegexOption.DOT_MATCHES_ALL), "")
@@ -211,6 +212,13 @@ data class Timeline(
         serverId: String,
         messageType: TimelineMessageType? = null,
     ): TimelineEvent.Confirmed? {
+        // Streaming repeatedly updates the newest assistant/reasoning message.
+        // Check the tail first so each token does not rebuild serverIdToIndex
+        // for the full timeline.
+        val last = events.lastOrNull() as? TimelineEvent.Confirmed
+        if (last?.serverId == serverId && (messageType == null || last.messageType == messageType)) {
+            return last
+        }
         val idx = serverIdToIndex[serverId] ?: return null
         val event = events[idx] as? TimelineEvent.Confirmed ?: return null
         if (messageType != null && event.messageType != messageType) return null
@@ -307,26 +315,42 @@ data class Timeline(
      * Added for letta-mobile-mge5.
      */
     fun replaceByServerId(confirmed: TimelineEvent.Confirmed): Timeline {
-        val idx = serverIdToIndex[confirmed.serverId] ?: return this
+        // Hot path: token deltas normally replace the newest event. Avoid
+        // materializing the full server-id map and avoid a full dedupe filter.
+        val lastIndex = events.lastIndex
+        val tail = events.lastOrNull()
+        val idx = if (
+            tail is TimelineEvent.Confirmed &&
+            tail.serverId == confirmed.serverId &&
+            tail.messageType == confirmed.messageType
+        ) {
+            lastIndex
+        } else {
+            serverIdToIndex[confirmed.serverId] ?: return this
+        }
         val existing = events[idx]
         if (existing !is TimelineEvent.Confirmed || existing.messageType != confirmed.messageType) return this
         val stabilized = confirmed.copy(
             position = existing.position,
-            otid = existing.otid
+            otid = existing.otid,
         )
         val replaced = events.toMutableList().also { it[idx] = stabilized }
-        val deduped = replaced.filterIndexed { eventIndex, event ->
-            eventIndex == idx || event.otid != stabilized.otid
+        val duplicateIdx = if (idx == lastIndex && existing.otid == stabilized.otid) {
+            null
+        } else {
+            replaced.indexOfFirst { event -> event.otid == stabilized.otid && event !== stabilized }
+                .takeIf { it >= 0 && it != idx }
         }
-        if (deduped.size != replaced.size) {
-            Telemetry.event(
-                "Timeline", "replaceByServerId.duplicateOtidDropped",
-                "conversationId" to conversationId,
-                "serverId" to confirmed.serverId,
-                "otid" to stabilized.otid,
-                level = Telemetry.Level.WARN,
-            )
-        }
+        if (duplicateIdx == null) return copy(events = replaced)
+
+        val deduped = replaced.toMutableList().also { it.removeAt(duplicateIdx) }
+        Telemetry.event(
+            "Timeline", "replaceByServerId.duplicateOtidDropped",
+            "conversationId" to conversationId,
+            "serverId" to confirmed.serverId,
+            "otid" to stabilized.otid,
+            level = Telemetry.Level.WARN,
+        )
         return copy(events = deduped)
     }
 
