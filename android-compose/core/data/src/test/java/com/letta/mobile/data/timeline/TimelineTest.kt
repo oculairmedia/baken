@@ -133,6 +133,38 @@ class TimelineTest {
         )
     }
 
+
+    @Test
+    fun `replaceByServerId updates tail before consulting stale earlier server id`() {
+        val earlierDuplicateServerId = confirmed(
+            otid = "older",
+            pos = 1.0,
+            serverId = "streaming-message",
+            content = "older stale copy",
+        )
+        val activeStreamingEvent = confirmed(
+            otid = "active",
+            pos = 2.0,
+            serverId = "streaming-message",
+            content = "first chunk",
+        )
+        val t = Timeline("c1", events = listOf(earlierDuplicateServerId, activeStreamingEvent))
+        Telemetry.clear()
+
+        val updated = t.replaceByServerId(
+            activeStreamingEvent.copy(content = "first chunk plus more"),
+        )
+
+        assertEquals("older stale copy", updated.events[0].content)
+        assertEquals("first chunk plus more", updated.events[1].content)
+        assertTrue(
+            "Tail streaming replacement should not emit duplicate-drop telemetry",
+            Telemetry.snapshot().none {
+                it.tag == "Timeline" && it.name == "replaceByServerId.duplicateOtidDropped"
+            },
+        )
+    }
+
     @Test
     fun `replaceLocal with unknown otid appends via insertOrdered`() {
         val t = Timeline("c1").append(local("a", 1.0))
