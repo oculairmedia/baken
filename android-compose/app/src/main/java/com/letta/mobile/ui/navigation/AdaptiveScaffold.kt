@@ -78,9 +78,6 @@ fun AdaptiveScaffold(
 
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            bottomBar = {
-                LettaBottomBar(navController = navController)
-            },
             containerColor = MaterialTheme.colorScheme.surface,
         ) { innerPadding ->
             Box(
