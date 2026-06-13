@@ -176,7 +176,12 @@
       "Bash(cp /opt/stacks/letta-mobile/android-compose/local.properties /tmp/a2ui-handshake/android-compose/local.properties)",
       "Read(//tmp/a2ui-handshake/android-compose/**)",
       "Bash(perl -i -pe 's/\\\\bhuly-vibe-sync-\\([a-z0-9]{2,}\\)\\\\b/vibesync-$1/g' .beads/interactions.jsonl)",
-      "Bash(export JAVA_HOME=/usr/lib/jvm/jdk-26)"
+      "Bash(export JAVA_HOME=/usr/lib/jvm/jdk-26)",
+      "Bash(timeout 30 adb -s 192.168.50.235:5555 logcat -d -b crash -t 500)",
+      "Read(//tmp/**)",
+      "Bash(grep -E \"FAILED$|> There were|ConfigViewModelTest.*FAILED|tests completed\" /tmp/claude-0/-opt-stacks-letta-mobile/c098ef12-f72b-4410-ba2b-a14c238f8884/tasks/bgckyoxha.output)",
+      "Bash(python3 *)",
+      "Bash(awk '{print $5\" bytes\"}')"
     ]
   }
 }
