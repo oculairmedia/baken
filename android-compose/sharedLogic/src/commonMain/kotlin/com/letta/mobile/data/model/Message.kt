@@ -62,7 +62,7 @@ data class SystemMessage(
     val content: String
         get() = extractContent(contentRaw)
 
-    val attachments: List<MessageContentPart.Image>
+    val attachments: List<MessageContentPart>
         get() = extractAttachments(contentRaw)
 }
 
@@ -83,7 +83,7 @@ data class UserMessage(
     val content: String
         get() = extractContent(contentRaw)
 
-    val attachments: List<MessageContentPart.Image>
+    val attachments: List<MessageContentPart>
         get() = extractAttachments(contentRaw)
 }
 
@@ -104,7 +104,7 @@ data class AssistantMessage(
     val content: String
         get() = extractContent(contentRaw)
 
-    val attachments: List<MessageContentPart.Image>
+    val attachments: List<MessageContentPart>
         get() = extractAttachments(contentRaw)
 }
 
@@ -129,7 +129,7 @@ private fun extractContent(raw: JsonElement?): String {
     }
 }
 
-private fun extractAttachments(raw: JsonElement?): List<MessageContentPart.Image> {
+private fun extractAttachments(raw: JsonElement?): List<MessageContentPart> {
     val parsed = raw.parseJsonStringPayload()
     if (parsed != null) return extractAttachments(parsed)
 
@@ -167,10 +167,19 @@ private fun firstNestedContent(obj: JsonObject, vararg keys: String): String? {
     return null
 }
 
-private fun extractObjectAttachments(obj: JsonObject): List<MessageContentPart.Image> {
-    val current = when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+private fun extractObjectAttachments(obj: JsonObject): List<MessageContentPart> {
+    val current: MessageContentPart? = when (obj["type"]?.jsonPrimitive?.contentOrNull) {
             // Letta's native shape: { type:"image", source:{ type:"base64", media_type, data } | { type:"url", url } }
             "image" -> parseLettaImagePart(obj)
+            // image_ref pointer (letta-mobile-xybm2): { type:"image_ref", ref:"sha256:...", mediaType }
+            // This is a rehydration pointer left by the context stripper; the bytes
+            // must be resolved from the blob store at projection time. We carry the
+            // ref forward as an ImageRef; the projection layer will resolve it.
+            "image_ref" -> {
+                val ref = obj["ref"]?.jsonPrimitive?.contentOrNull ?: return emptyList()
+                val mediaType = obj["mediaType"]?.jsonPrimitive?.contentOrNull ?: "image/jpeg"
+                MessageContentPart.ImageRef(ref = ref, mediaType = mediaType)
+            }
             // Legacy / OpenAI-style shape kept for backward compatibility with
             // anything previously persisted or echoed by older server builds.
             "image_url" -> {
@@ -328,7 +337,7 @@ data class ToolReturnMessage(
             }
         }
 
-    val attachments: List<MessageContentPart.Image>
+    val attachments: List<MessageContentPart>
         get() = extractAttachments(toolReturnRaw)
 }
 

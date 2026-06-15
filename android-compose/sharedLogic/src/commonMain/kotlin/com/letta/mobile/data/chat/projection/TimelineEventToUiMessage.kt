@@ -73,6 +73,31 @@ fun scrubUserEnvelope(content: String): String {
 }
 
 /**
+ * Convert a list of MessageContentPart attachments to UiImageAttachments
+ * (letta-mobile-xybm2).
+ *
+ * For the embedded runtime, ImageRef pointers are resolved to Image parts at
+ * transcript-read time, so this function should only see Image parts. If an
+ * ImageRef reaches here (shouldn't happen), it's silently omitted (fail-open).
+ */
+private fun resolveAttachments(
+    parts: List<com.letta.mobile.data.model.MessageContentPart>,
+): List<UiImageAttachment> {
+    return parts.mapNotNull { part ->
+        when (part) {
+            is com.letta.mobile.data.model.MessageContentPart.Image -> {
+                UiImageAttachment(base64 = part.base64, mediaType = part.mediaType)
+            }
+            is com.letta.mobile.data.model.MessageContentPart.ImageRef -> {
+                // Shouldn't reach here (resolved at read time), but fail open.
+                null
+            }
+            is com.letta.mobile.data.model.MessageContentPart.Text -> null
+        }
+    }
+}
+
+/**
  * Pure mapping from a [TimelineEvent] to the [UiMessage] the chat screen
  * renders. Kept as a top-level function so it can be unit-tested without
  * instantiating a platform view model.
@@ -96,6 +121,11 @@ fun scrubUserEnvelope(content: String): String {
  *   Other surfaces that legitimately want to see system messages (Debug tab,
  *   tooling) should observe the timeline directly without going through this
  *   projection.
+ *
+ * IMAGE_REF RESOLUTION (letta-mobile-xybm2): For the embedded runtime, ImageRef
+ * pointers are resolved back to Image parts at transcript-read time (in
+ * LettaCodeLocalBackendStore.readTranscript), so the projection never sees refs.
+ * ImageRef parts that reach here (e.g. from un-resolved paths) are filtered out.
  */
 fun timelineEventToUiMessage(ev: TimelineEvent): UiMessage? {
     return when (ev) {
@@ -154,9 +184,7 @@ fun timelineEventToUiMessage(ev: TimelineEvent): UiMessage? {
                             result = result,
                             status = if (result == null) null else if (isError) "error" else "success",
                             generatedImageAttachments = if (tc.name == "generate_image") {
-                                ev.attachments.map {
-                                    UiImageAttachment(base64 = it.base64, mediaType = it.mediaType)
-                                }
+                                resolveAttachments(ev.attachments)
                             } else {
                                 emptyList()
                             },
@@ -212,9 +240,7 @@ fun timelineEventToUiMessage(ev: TimelineEvent): UiMessage? {
                 attachments = if (uiToolCalls.orEmpty().any { it.name == "generate_image" }) {
                     emptyList()
                 } else {
-                    ev.attachments.map {
-                        UiImageAttachment(base64 = it.base64, mediaType = it.mediaType)
-                    }
+                    resolveAttachments(ev.attachments)
                 },
             )
         }
@@ -275,9 +301,7 @@ fun timelineEventToUiMessage(ev: TimelineEvent): UiMessage? {
                             result = result,
                             status = if (result == null) null else if (isError) "error" else "success",
                             generatedImageAttachments = if (tc.name == "generate_image") {
-                                ev.attachments.map {
-                                    UiImageAttachment(base64 = it.base64, mediaType = it.mediaType)
-                                }
+                                resolveAttachments(ev.attachments)
                             } else {
                                 emptyList()
                             },
@@ -352,9 +376,7 @@ fun timelineEventToUiMessage(ev: TimelineEvent): UiMessage? {
                 attachments = if (uiToolCalls.orEmpty().any { it.name == "generate_image" }) {
                     emptyList()
                 } else {
-                    ev.attachments.map {
-                        UiImageAttachment(base64 = it.base64, mediaType = it.mediaType)
-                    }
+                    resolveAttachments(ev.attachments)
                 },
             )
         }

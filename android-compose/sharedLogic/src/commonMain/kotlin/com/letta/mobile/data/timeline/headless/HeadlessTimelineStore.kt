@@ -178,7 +178,7 @@ class HeadlessTimelineStore(
         conversationId: String,
         content: String,
         otid: String,
-        attachments: List<MessageContentPart.Image>,
+        attachments: List<MessageContentPart>,
     ): String = mutex.withLock {
         val timeline = timelineLocked(conversationId)
         timelines[conversationId] = timeline.append(
@@ -312,12 +312,24 @@ private fun JsonObjectBuilder.putCommon(index: Int, event: TimelineEvent) {
     put("uiId", event.uiIdentityOrNull())
 }
 
-private fun List<MessageContentPart.Image>.toDumpJson(): JsonArray = buildJsonArray {
-    this@toDumpJson.forEach { image ->
-        add(buildJsonObject {
-            put("mediaType", image.mediaType)
-            put("base64Length", image.base64.length)
-        })
+private fun List<MessageContentPart>.toDumpJson(): JsonArray = buildJsonArray {
+    this@toDumpJson.forEach { part ->
+        when (part) {
+            is MessageContentPart.Image -> add(buildJsonObject {
+                put("type", "image")
+                put("mediaType", part.mediaType)
+                put("base64Length", part.base64.length)
+            })
+            is MessageContentPart.ImageRef -> add(buildJsonObject {
+                put("type", "image_ref")
+                put("ref", part.ref)
+                put("mediaType", part.mediaType)
+            })
+            is MessageContentPart.Text -> add(buildJsonObject {
+                put("type", "text")
+                put("textLength", part.text.length)
+            })
+        }
     }
 }
 

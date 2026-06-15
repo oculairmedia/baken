@@ -28,7 +28,7 @@ class TimelineExternalTransportAppender(
     suspend fun appendExternalTransportLocal(
         content: String,
         otid: String,
-        attachments: List<MessageContentPart.Image> = emptyList(),
+        attachments: List<MessageContentPart> = emptyList(),
     ): String {
         val sentAt = timelineNow()
         val ack = CompletableDeferred<String>()

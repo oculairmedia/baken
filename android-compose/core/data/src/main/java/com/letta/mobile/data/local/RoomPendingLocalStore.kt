@@ -25,7 +25,8 @@ class RoomPendingLocalStore @Inject constructor(
 ) : PendingLocalStore {
 
     override suspend fun save(record: PendingLocalRecord) {
-        val payload = record.attachments.map { ImagePayload(base64 = it.base64, mediaType = it.mediaType) }
+        val payload = record.attachments.filterIsInstance<MessageContentPart.Image>()
+            .map { ImagePayload(base64 = it.base64, mediaType = it.mediaType) }
         dao.upsert(
             PendingLocalEntity(
                 otid = record.otid,

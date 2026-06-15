@@ -54,7 +54,6 @@ class LettaCodeLocalBackendStore @Inject constructor(
 ) : LocalRuntimeConversationSource, LocalRuntimeAgentSource {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     private val conversationHealer = LocalConversationHealer()
-    private val imageContextStripper = LocalImageContextStripper()
 
     val storageDirectory: File
         get() = File(context.filesDir, "embedded-lettacode/local-backend")
@@ -231,13 +230,20 @@ class LettaCodeLocalBackendStore @Inject constructor(
      * so the chat screen can hydrate history across app restarts. Synthetic
      * context rows (system-reminder user messages letta.js injects) are
      * skipped — they were never user-visible.
+     *
+     * IMAGE REHYDRATION (letta-mobile-xybm2): messages.jsonl may contain
+     * `image_ref` pointers left by the context stripper. This method resolves
+     * those pointers back to inline base64 via the blob store so the timeline
+     * sees displayable images (the projection doesn't need to know about refs).
      */
     suspend fun readTranscript(agentId: String): List<LettaMessage> = withContext(Dispatchers.IO) {
-        val transcript = File(
-            File(File(storageDirectory, "conversations"), base64Url("default:$agentId")),
-            "messages.jsonl",
+        val conversationDirectory = File(
+            File(storageDirectory, "conversations"),
+            base64Url("default:$agentId")
         )
+        val transcript = File(conversationDirectory, "messages.jsonl")
         if (!transcript.isFile) return@withContext emptyList()
+        val blobStore = LocalImageBlobStore(conversationDirectory)
         transcript.useLines { lines ->
             lines.filter { it.isNotBlank() }.flatMapIndexed { index, line ->
                 val row = runCatching { json.parseToJsonElement(line).jsonObject }.getOrNull()
@@ -259,7 +265,7 @@ class LettaCodeLocalBackendStore @Inject constructor(
                         listOf(
                             UserMessage(
                                 id = id,
-                                contentRaw = JsonPrimitive(text),
+                                contentRaw = resolveImageRefsInContent(row["content"], blobStore),
                                 date = date,
                                 seqId = index + 1,
                             )
@@ -270,7 +276,7 @@ class LettaCodeLocalBackendStore @Inject constructor(
                             add(
                                 AssistantMessage(
                                     id = id,
-                                    contentRaw = JsonPrimitive(text),
+                                    contentRaw = resolveImageRefsInContent(row["content"], blobStore),
                                     date = date,
                                     seqId = index + 1,
                                 )
@@ -370,16 +376,20 @@ class LettaCodeLocalBackendStore @Inject constructor(
 
     /**
      * Strips heavy base64 image data from the agent's persisted default
-     * conversation, leaving a placeholder + `stripped: true` marker. Prevents
+     * conversation, persisting bytes to a content-addressed blob store and
+     * leaving resolvable `image_ref` pointers (letta-mobile-xybm2). Prevents
      * already-sent images from re-bloating the context and re-sending every
      * turn (letta-mobile-87itk). Idempotent; safe to call pre-turn.
      */
     suspend fun stripPersistedImageData(agentId: String): LocalImageContextStripper.StripReport =
         withContext(Dispatchers.IO) {
-            val transcript = File(
-                File(File(storageDirectory, "conversations"), base64Url("default:$agentId")),
-                "messages.jsonl",
+            val conversationDirectory = File(
+                File(storageDirectory, "conversations"),
+                base64Url("default:$agentId")
             )
+            val transcript = File(conversationDirectory, "messages.jsonl")
+            val blobStore = LocalImageBlobStore(conversationDirectory)
+            val imageContextStripper = LocalImageContextStripper(blobStore)
             imageContextStripper.stripTranscript(transcript)
         }
 
@@ -391,6 +401,44 @@ class LettaCodeLocalBackendStore @Inject constructor(
 
     private fun base64Url(value: String): String = java.util.Base64.getUrlEncoder().withoutPadding()
         .encodeToString(value.toByteArray(Charsets.UTF_8))
+
+    /**
+     * Resolve image_ref pointers in a message content JsonElement (letta-mobile-xybm2).
+     * If content is a JsonArray containing image_ref parts, those parts are resolved
+     * back to inline Image parts with base64 data from the blob store. If the blob
+     * is missing, the image_ref is omitted (fail-open).
+     */
+    private fun resolveImageRefsInContent(
+        content: kotlinx.serialization.json.JsonElement?,
+        blobStore: LocalImageBlobStore,
+    ): kotlinx.serialization.json.JsonElement? {
+        if (content !is JsonArray) return content
+        val resolved = buildJsonArray {
+            content.forEach { part ->
+                val obj = part as? JsonObject
+                if (obj != null && obj.stringField("type") == "image_ref") {
+                    val ref = obj.stringField("ref") ?: return@forEach
+                    val mediaType = obj.stringField("mediaType") ?: "image/jpeg"
+                    val bytes = blobStore.getBytes(ref) ?: return@forEach // Fail open: omit missing blobs.
+                    val base64 = java.util.Base64.getEncoder().encodeToString(bytes)
+                    // Emit an inline Image part (Letta nested shape).
+                    add(
+                        buildJsonObject {
+                            put("type", JsonPrimitive("image"))
+                            put("source", buildJsonObject {
+                                put("type", JsonPrimitive("base64"))
+                                put("media_type", JsonPrimitive(mediaType))
+                                put("data", JsonPrimitive(base64))
+                            })
+                        }
+                    )
+                } else {
+                    add(part)
+                }
+            }
+        }
+        return resolved
+    }
 
     companion object {
         /**

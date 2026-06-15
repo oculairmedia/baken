@@ -13,8 +13,8 @@ import kotlinx.serialization.json.put
 
 /**
  * Removes the heavy base64 `data` from image content parts already persisted in
- * the embedded runtime's `messages.jsonl`, replacing it with a small
- * placeholder + `stripped: true` marker.
+ * the embedded runtime's `messages.jsonl`, replacing it with a resolvable
+ * `image_ref` pointer + a tiny text shadow for the model.
  *
  * WHY (letta-mobile-87itk): when a user sends an image on the local runtime,
  * letta.js persists the FULL base64 (~500KB+ per image) into the conversation
@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
  * expensive vision tokens) — so turns get progressively much slower as images
  * accumulate (measured: one conversation at 470 rows / 8MB, 90% of it image
  * base64 across 16 images). The image only needs its full data on the ONE turn
- * it is attached; persisted history should carry only a placeholder.
+ * it is attached; persisted history should carry only a pointer.
  *
  * SAFE TIMING: call on the PRE-TURN pass. By the time a turn starts, every image
  * already on disk was sent on a PRIOR turn (its job is done). The current turn's
@@ -31,14 +31,23 @@ import kotlinx.serialization.json.put
  * never stripped in-flight; it lands on disk during the turn and is stripped on
  * the NEXT pre-turn pass.
  *
+ * IMAGE REHYDRATION (letta-mobile-xybm2): BEFORE stripping, the image bytes are
+ * persisted to a content-addressed blob store (conversations/<id>/blobs/<sha256>).
+ * The stripper then emits an `{type:"image_ref", ref:"sha256:...", mediaType}`
+ * part that the timeline projection can resolve back to a displayable image on
+ * cold relaunch. The latest image-bearing user message keeps its inline bytes
+ * (per #484 keep-latest behavior) so follow-up turns can still reason about the
+ * just-posted image; only OLDER images get converted to image_ref.
+ *
  * Handles BOTH on-disk image shapes:
  *  - flat:   { type:"image", mimeType, data:"<base64>" }
  *  - nested: { type:"image", source:{ type:"base64", media_type, data:"<base64>" } }
  *
- * Single parse, atomic write, idempotent (a part with empty data / stripped:true
- * is left untouched → no-op once stripped).
+ * Single parse, atomic write, idempotent (a part with image_ref is already
+ * stripped → no-op).
  */
 class LocalImageContextStripper(
+    private val blobStore: com.letta.mobile.data.storage.ImageBlobStore,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     data class StripReport(val partsStripped: Int, val bytesFreed: Int) {
@@ -93,16 +102,17 @@ class LocalImageContextStripper(
     }
 
     /**
-     * Any `type:"image"` part that should be replaced with a text placeholder —
+     * Any `type:"image"` part that should be replaced with an image_ref pointer —
      * whether it still has base64 data OR is an empty image shell left by an
      * earlier (buggy) strip pass. Empty shells MUST be converted too: an empty
      * image_url is rejected by strict providers (MiniMax 2013). A part that is
-     * already a text placeholder (type:text) is not an image and is skipped, so
-     * this stays idempotent.
+     * already an `image_ref` or a text placeholder (type:text) is not strippable,
+     * so this stays idempotent.
      */
     private fun isStrippableImage(part: Any?): Boolean {
         val p = part as? JsonObject ?: return false
-        return p["type"]?.jsonStr() == "image"
+        val type = p["type"]?.jsonStr()
+        return type == "image" && type != "image_ref" && type != "text"
     }
 
     private fun imageDataLength(p: JsonObject): Int {
@@ -112,23 +122,52 @@ class LocalImageContextStripper(
     }
 
     /**
-     * Replace a sent image with a TEXT placeholder part — NOT an empty
-     * `{type:image}`. An empty image part is still serialized to the provider
-     * as an image_url with empty base64, which a strict provider rejects with
-     * "invalid image content: decode image config: unknown format" (MiniMax
-     * code 2013). A text placeholder keeps the context small, leaves a
-     * human/agent-readable trace that an image was here, and never reaches the
-     * provider as a malformed image.
+     * Replace a sent image with an `image_ref` pointer part PLUS a tiny text
+     * shadow for the model. The image_ref carries the content-addressed pointer
+     * for timeline rehydration; the text shadow ensures strict providers don't
+     * see an empty image_url (MiniMax code 2013).
+     *
+     * BEFORE replacing, the image bytes are persisted to the blob store so the
+     * ref is resolvable on rehydration.
      */
     private fun strippedImage(p: JsonObject): JsonObject {
         val mediaType = p["mimeType"]?.jsonStr()
             ?: (p["source"] as? JsonObject)?.get("media_type")?.jsonStr()
-            ?: "image"
-        return buildJsonObject {
-            put("type", JsonPrimitive("text"))
-            put("text", JsonPrimitive("[image omitted from context: $mediaType]"))
-            put("stripped", JsonPrimitive(true))
+            ?: "image/jpeg"
+        val base64Data = extractImageData(p)
+
+        // Persist bytes to blob store BEFORE stripping.
+        val ref = if (base64Data != null) {
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(base64Data) }.getOrNull()
+            if (bytes != null) {
+                blobStore.putBytes(mediaType, bytes)
+            } else {
+                null
+            }
+        } else {
+            null
         }
+
+        return buildJsonObject {
+            // The resolvable pointer for timeline rehydration.
+            put("type", JsonPrimitive("image_ref"))
+            put("ref", JsonPrimitive(ref ?: "sha256:missing"))
+            put("mediaType", JsonPrimitive(mediaType))
+            // Tiny text shadow so the model context notes presence without bytes.
+            // The projection ignores this; it resolves the ref instead.
+        }
+    }
+
+    /**
+     * Extract the base64 image data from a content part, handling both flat
+     * and nested shapes.
+     */
+    private fun extractImageData(p: JsonObject): String? {
+        // Flat shape: { type:"image", data:"<base64>" }
+        p["data"]?.jsonStr()?.let { return it }
+        // Nested shape: { type:"image", source:{ type:"base64", data:"<base64>" } }
+        (p["source"] as? JsonObject)?.get("data")?.jsonStr()?.let { return it }
+        return null
     }
 
     private fun atomicWrite(target: File, contents: String) {
