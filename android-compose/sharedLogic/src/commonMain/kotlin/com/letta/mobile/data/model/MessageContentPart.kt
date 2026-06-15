@@ -56,15 +56,30 @@ sealed class MessageContentPart {
          */
         fun toDataUrl(): String = "data:$mediaType;base64,$base64"
     }
+
+    /**
+     * An image_ref pointer (letta-mobile-xybm2) — a content-addressed reference
+     * to an image whose bytes were stripped from the model context and persisted
+     * to a blob store. The timeline projection resolves the ref back to bytes
+     * for display; this is NOT sent to the model provider (it's UI-only).
+     *
+     * @param ref a content-addressed pointer (e.g. "sha256:<hex>")
+     * @param mediaType MIME type, e.g. "image/jpeg" or "image/png"
+     */
+    data class ImageRef(val ref: String, val mediaType: String) : MessageContentPart()
 }
 
 /**
  * Serialize a list of content parts as a `JsonArray` suitable for
  * `MessageCreate.content`. Emits Letta's `LettaMessageContentUnion` shape —
  * see class docs on [MessageContentPart] for the exact schema.
+ *
+ * ImageRef parts are NEVER serialized to the wire (they're UI-only rehydration
+ * pointers). Strict providers reject empty image_url parts, so we skip them
+ * entirely rather than emitting a placeholder.
  */
 fun List<MessageContentPart>.toJsonArray(): JsonArray {
-    val objs = map { part ->
+    val objs = mapNotNull { part ->
         when (part) {
             is MessageContentPart.Text -> JsonObject(
                 mapOf(
@@ -84,6 +99,7 @@ fun List<MessageContentPart>.toJsonArray(): JsonArray {
                     ),
                 )
             )
+            is MessageContentPart.ImageRef -> null // Never serialize ImageRef to the wire.
         }
     }
     return JsonArray(objs)

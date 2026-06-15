@@ -13,7 +13,7 @@ interface TimelineExternalTransportWriter {
         conversationId: String,
         content: String,
         otid: String,
-        attachments: List<MessageContentPart.Image> = emptyList(),
+        attachments: List<MessageContentPart> = emptyList(),
     ): String
 
     suspend fun ingestExternalTransportMessage(conversationId: String, message: LettaMessage)

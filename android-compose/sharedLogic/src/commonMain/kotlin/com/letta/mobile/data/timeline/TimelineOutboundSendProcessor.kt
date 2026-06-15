@@ -40,7 +40,7 @@ internal class TimelineOutboundSendProcessor(
 
     suspend fun send(
         content: String,
-        attachments: List<MessageContentPart.Image> = emptyList(),
+        attachments: List<MessageContentPart> = emptyList(),
     ): String {
         val otid = newOtid()
         val sentAt = timelineNow()
@@ -94,12 +94,14 @@ internal class TimelineOutboundSendProcessor(
     private suspend fun streamAndReconcile(
         content: String,
         otid: String,
-        attachments: List<MessageContentPart.Image> = emptyList(),
+        attachments: List<MessageContentPart> = emptyList(),
     ) {
         val contentElement: kotlinx.serialization.json.JsonElement = if (attachments.isEmpty()) {
             JsonPrimitive(content)
         } else {
-            buildContentParts(content, attachments).toJsonArray()
+            // Filter to only Image parts; ImageRef should never be sent (UI-only rehydration pointers).
+            val images = attachments.filterIsInstance<MessageContentPart.Image>()
+            buildContentParts(content, images).toJsonArray()
         }
         val request = MessageCreateRequest(
             messages = listOf(

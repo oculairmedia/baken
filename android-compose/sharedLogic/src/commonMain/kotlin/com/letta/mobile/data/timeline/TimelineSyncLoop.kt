@@ -152,11 +152,11 @@ class TimelineSyncLoop(
         hydrator.hydrate(limit, recordConversationCursor, fallbackCursorSeq)
     }
 
-    suspend fun send(content: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
+    suspend fun send(content: String, attachments: List<MessageContentPart> = emptyList()): String {
         return outboundSendProcessor.send(content, attachments)
     }
 
-    suspend fun appendExternalTransportLocal(content: String, otid: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
+    suspend fun appendExternalTransportLocal(content: String, otid: String, attachments: List<MessageContentPart> = emptyList()): String {
         return externalTransportAppender.appendExternalTransportLocal(content, otid, attachments)
     }
 

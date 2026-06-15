@@ -157,7 +157,7 @@ open class TimelineRepository(
     suspend fun sendMessage(
         conversationId: String,
         content: String,
-        attachments: List<com.letta.mobile.data.model.MessageContentPart.Image>,
+        attachments: List<com.letta.mobile.data.model.MessageContentPart>,
     ): String = getOrCreate(conversationId).send(content, attachments)
 
     /** Retry a failed send. */
@@ -175,7 +175,7 @@ open class TimelineRepository(
         conversationId: String,
         content: String,
         otid: String,
-        attachments: List<com.letta.mobile.data.model.MessageContentPart.Image>,
+        attachments: List<com.letta.mobile.data.model.MessageContentPart>,
     ): String = getOrCreate(conversationId).appendExternalTransportLocal(content, otid, attachments)
 
     suspend fun appendExternalTransportLocal(

@@ -41,11 +41,12 @@ sealed class TimelineEvent {
     abstract val content: String
 
     /**
-     * Optional attached images. Rendered as thumbnails alongside the text body.
-     * The same objects are serialized into the outbound MessageCreate.content
-     * array for the server.
+     * Optional attached content parts (images or image_ref pointers). Rendered
+     * as thumbnails alongside the text body. Image parts are serialized into the
+     * outbound MessageCreate.content array for the server; ImageRef parts are
+     * UI-only rehydration pointers (letta-mobile-xybm2) and are never sent.
      */
-    abstract val attachments: PersistentList<MessageContentPart.Image>
+    abstract val attachments: PersistentList<MessageContentPart>
 
     abstract val source: MessageSource
 
@@ -59,7 +60,7 @@ sealed class TimelineEvent {
         val role: Role = Role.USER,
         val sentAt: TimelineInstant,
         val deliveryState: DeliveryState,
-        override val attachments: PersistentList<MessageContentPart.Image> = persistentListOf(),
+        override val attachments: PersistentList<MessageContentPart> = persistentListOf(),
         override val source: MessageSource = MessageSource.LETTA_SERVER,
         // letta-mobile-5s1n: assistant-streaming additive fields. All default
         // to USER-bubble-equivalent values so existing call sites compile
@@ -89,7 +90,7 @@ sealed class TimelineEvent {
         val date: TimelineInstant,
         val runId: String?,
         val stepId: String?,
-        override val attachments: PersistentList<MessageContentPart.Image> = persistentListOf(),
+        override val attachments: PersistentList<MessageContentPart> = persistentListOf(),
         // Populated for TOOL_CALL events (ToolCallMessage + ApprovalRequestMessage).
         // letta-mobile-mge5.14: without these the UI dropped tool calls entirely
         // because the VM->UiMessage mapper couldn't reconstruct structured args.

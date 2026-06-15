@@ -27,7 +27,7 @@ data class PendingLocalRecord(
     val otid: String,
     val conversationId: String,
     val content: String,
-    val attachments: List<MessageContentPart.Image>,
+    val attachments: List<MessageContentPart>,
     val sentAt: TimelineInstant,
 )
 
