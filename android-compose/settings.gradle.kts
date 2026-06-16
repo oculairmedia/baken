@@ -18,6 +18,7 @@ rootProject.name = "LettaMobile"
 include(":app")
 include(":core:domain")
 include(":core:data")
+include(":core:runtime")
 include(":core:testutil")
 include(":sharedLogic")
 include(":designsystem")
