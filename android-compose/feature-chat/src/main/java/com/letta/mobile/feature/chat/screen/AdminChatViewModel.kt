@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -699,7 +700,13 @@ internal class AdminChatViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            shimBackendDetector.refreshActive()
+            // Probe the active config when it loads. Using activeConfig (not
+            // activeConfigChanges) ensures the initial value isn't dropped,
+            // which happens when refreshActive() runs before config is loaded.
+            settingsRepository.activeConfig
+                .filterNotNull()
+                .first()
+                .let { shimBackendDetector.refresh(it) }
             settingsRepository.activeConfigChanges.collect { config ->
                 shimBackendDetector.refresh(config)
             }
