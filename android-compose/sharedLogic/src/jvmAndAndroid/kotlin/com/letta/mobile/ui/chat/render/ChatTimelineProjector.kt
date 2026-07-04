@@ -197,6 +197,26 @@ class ChatTimelineProjector {
             timeline.stablePrefixVersion == previous.stablePrefixVersion + 1
         if (!replaceTail && !appendTail) return null
 
+        // letta-mobile-x1xnl: the fast path extends `previous.liveMessages`
+        // incrementally and only ever touches the tail. If a prior snapshot was
+        // built during a transient moment where a live-stream row and its
+        // reconciled twin briefly coexisted (same otid, different serverId), the
+        // stale non-tail entry is never evicted and renders as a stranded
+        // duplicate — even though the authoritative Timeline holds a single row.
+        // Guard: the cached record count must match the current timeline's event
+        // count exactly (fast path already requires this), AND the cached records
+        // must have no duplicate assistant serverId. If the cache is
+        // inconsistent, fall through to the full projection, which rebuilds the
+        // live list from `timeline.events` and drops the ghost.
+        if (previous.records.hasDuplicateAssistantOtid()) {
+            Telemetry.event(
+                "TimelineSync", "uiProjection.fastPathBailedDuplicate",
+                "conversationId" to timeline.conversationId,
+                "records" to previous.records.size,
+            )
+            return null
+        }
+
         val tailEvent = timeline.events.last()
         val tailKey = tailEvent.projectionKey()
         val tailCached = projectionCache[tailKey]?.takeIf { it.event == tailEvent }
@@ -538,6 +558,7 @@ private data class CachedTimelineProjectionEvent(
     val isLettaServerLocalPending: Boolean,
     val isConfirmedVisible: Boolean,
 ) {
+
     /**
      * letta-mobile-yflpp: true when this record renders identically to [other] —
      * same projected UiMessage, same extracted a2ui messages, and same
@@ -553,4 +574,26 @@ private data class CachedTimelineProjectionEvent(
             isLettaServerLocalPending == other.isLettaServerLocalPending &&
             isConfirmedVisible == other.isConfirmedVisible &&
             a2uiMessages == other.a2uiMessages
+}
+
+/**
+ * letta-mobile-x1xnl: detect a corrupt incremental projection cache where two
+ * confirmed assistant records share an otid (a live-stream row and its
+ * reconciled twin that briefly coexisted, then collapsed in the authoritative
+ * Timeline but lingered in the tail-only fast-path snapshot). When this is
+ * seen, the fast path bails to a full re-projection that rebuilds the live list
+ * from `timeline.events`, dropping the stranded duplicate.
+ */
+private fun List<CachedTimelineProjectionEvent>.hasDuplicateAssistantOtid(): Boolean {
+    val seen = HashSet<String>()
+    for (record in this) {
+        val ev = record.event
+        if (ev is TimelineEvent.Confirmed &&
+            ev.messageType == TimelineMessageType.ASSISTANT &&
+            ev.otid.isNotBlank()
+        ) {
+            if (!seen.add(ev.otid)) return true
+        }
+    }
+    return false
 }
