@@ -47,6 +47,69 @@ open class TimelineRepository(
     private val loops = LinkedHashMap<TimelineCacheKey, TimelineSyncLoop>()
     private val loopsMutex = Mutex()
 
+    // letta-mobile-x1xnl: ingestion-boundary idempotency guard for external
+    // transport frames. The Iroh gate fanout can deliver the SAME stream frame
+    // more than once (observed on-device: every incoming letta-msg-* id logged
+    // twice across multiple threads, and a duplicate mid-stream accumulator row
+    // spawning for one otid).
+    //
+    // Codex review P1: this guard runs for EVERY external transport, not only
+    // the Iroh per-frame-id fanout. The WS/App Server path keeps a STABLE
+    // assistant id across cumulative chunks (e.g. id="cm-1" content="Hel", then
+    // id="cm-1" content="lo"/"Hello"), relying on the reducer's same-server-id
+    // merge. Keying only on (conversationId, serverId) would drop the second WS
+    // chunk and freeze the UI on the first fragment. So the duplicate key must
+    // include a content fingerprint: a genuine forward increment repeats the id
+    // but carries NEW (longer/different) content and passes through to the
+    // reducer; only an exact (id + payload) repeat is a redelivery to drop.
+    // Bounded so it can't grow unbounded.
+    private val seenExternalFrameKeys = LinkedHashSet<String>()
+    private val seenExternalFrameKeysMutex = Mutex()
+
+    private suspend fun isDuplicateExternalFrame(conversationId: String, message: com.letta.mobile.data.model.LettaMessage): Boolean {
+        val serverId = message.id
+        if (serverId.isBlank()) return false
+        val key = "$conversationId::$serverId::${externalFramePayloadFingerprint(message)}"
+        return seenExternalFrameKeysMutex.withLock {
+            if (!seenExternalFrameKeys.add(key)) {
+                true
+            } else {
+                if (seenExternalFrameKeys.size > MAX_SEEN_EXTERNAL_FRAME_KEYS) {
+                    val iterator = seenExternalFrameKeys.iterator()
+                    var toEvict = seenExternalFrameKeys.size - MAX_SEEN_EXTERNAL_FRAME_KEYS
+                    while (toEvict > 0 && iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                        toEvict--
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    // Codex review P1: distinguish a genuine forward increment (same stable id
+    // on the WS path, but a NEW seq / longer content) from an exact redelivery
+    // (same id AND same payload — the Iroh double-fanout). seqId monotonically
+    // advances per real increment on both transports, so it is the primary
+    // signal; when absent, fall back to the content length so a longer
+    // cumulative snapshot is not mistaken for a repeat.
+    private fun externalFramePayloadFingerprint(message: com.letta.mobile.data.model.LettaMessage): String {
+        val seq = message.seqId
+        if (seq != null) return "s$seq"
+        val len = externalFrameContentLength(message)
+        return "l$len"
+    }
+
+    private fun externalFrameContentLength(message: com.letta.mobile.data.model.LettaMessage): Int =
+        when (message) {
+            is com.letta.mobile.data.model.AssistantMessage -> message.content.length
+            is com.letta.mobile.data.model.UserMessage -> message.content.length
+            is com.letta.mobile.data.model.SystemMessage -> message.content.length
+            is com.letta.mobile.data.model.ReasoningMessage -> message.reasoning.length
+            else -> 0
+        }
+
     /** Mutex-guarded LRU get: touches the entry so eviction stays correct. */
     private fun getLoopLocked(key: TimelineCacheKey): TimelineSyncLoop? {
         val loop = loops.remove(key) ?: return null
@@ -267,6 +330,15 @@ open class TimelineRepository(
         conversationId: String,
         message: com.letta.mobile.data.model.LettaMessage,
     ) {
+        if (isDuplicateExternalFrame(conversationId, message)) {
+            Telemetry.event(
+                "TimelineRepo", "externalFrame.duplicateDropped",
+                "conversationId" to conversationId,
+                "serverId" to message.id,
+                "messageType" to message.messageType,
+            )
+            return
+        }
         getOrCreate(conversationId).ingestStreamEvent(message)
     }
 
@@ -282,6 +354,16 @@ open class TimelineRepository(
             "messageId" to message.id,
             "messageType" to message.messageType,
         )
+        if (isDuplicateExternalFrame(conversationId, message)) {
+            Telemetry.event(
+                "TimelineRepo", "externalFrame.duplicateDropped",
+                "agentId" to agentId.orEmpty(),
+                "conversationId" to conversationId,
+                "serverId" to message.id,
+                "messageType" to message.messageType,
+            )
+            return
+        }
         getOrCreate(agentId, conversationId).ingestStreamEvent(message)
     }
 
@@ -495,6 +577,11 @@ open class TimelineRepository(
     private companion object {
         const val DEFAULT_MAX_CACHED_LOOPS = 32
         const val CURSOR_REPAIR_HYDRATE_LIMIT = 100
+        // Bounded ring of recently-seen external frame ids for the ingestion
+        // idempotency guard (letta-mobile-x1xnl). Large enough to cover a full
+        // streamed turn's worth of per-chunk ids many times over, small enough
+        // to stay negligible in memory.
+        const val MAX_SEEN_EXTERNAL_FRAME_KEYS = 4096
     }
 
     private data class TimelineCacheKey(
