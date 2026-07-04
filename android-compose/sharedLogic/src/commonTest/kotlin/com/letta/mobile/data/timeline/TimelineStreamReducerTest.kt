@@ -255,6 +255,38 @@ class TimelineStreamReducerTest {
     }
 
     @Test
+    fun `same-run iroh assistant chunks with backend-minted ids merge into one live row`() {
+        val seeded = reduce(
+            frame = AssistantMessage(
+                id = "letta-msg-5020",
+                contentRaw = JsonPrimitive("Got"),
+                runId = "run-real-app-server",
+                seqId = 1,
+            )
+        ).next
+
+        val output = reduce(
+            prev = seeded,
+            frame = AssistantMessage(
+                id = "letta-msg-5021",
+                contentRaw = JsonPrimitive(" it — Iroh transport is streaming the response."),
+                runId = "run-real-app-server",
+                seqId = 2,
+            ),
+        )
+
+        output.next.events shouldHaveSize 1
+        val event = output.next.events.single() as TimelineEvent.Confirmed
+        event.serverId shouldBe "letta-msg-5020"
+        event.content shouldBe "Got it — Iroh transport is streaming the response."
+        event.seqId shouldBe 2
+        output.next.liveCursor shouldBe "letta-msg-5020"
+        output.emittedEvents shouldBe listOf(
+            TimelineSyncEvent.StreamEventIngested("letta-msg-5020", "assistant_message")
+        )
+    }
+
+    @Test
     fun `cumulative frames do not double existing text`() {
         val seeded = reduce(
             frame = AssistantMessage(id = "assistant-1", contentRaw = JsonPrimitive("Hey"), seqId = 1)
