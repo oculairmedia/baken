@@ -329,6 +329,17 @@ internal class ConversationTurnFanout(
      */
     private suspend fun broadcastDeltaBodyNoPark(delta: JsonObject) {
         val viewers = snapshotViewers()
+        // eaczz observability: the fanout write path (writeBroadcastFrame ->
+        // codec -> sink) emits NO stream.write telemetry, so multi-client
+        // delivery was invisible in the wrapper log. Log the viewer count +
+        // ids per broadcast so we can prove a turn reached every viewer.
+        Telemetry.event(
+            "IrohNode", "fanout.broadcast",
+            "conversationId" to conversationId,
+            "viewerCount" to viewers.size,
+            "viewerIds" to viewers.joinToString(",") { it.connectionId.take(12) },
+            "initiatorId" to (initiatorViewer?.connectionId?.take(12) ?: "none"),
+        )
         if (viewers.isEmpty()) return
         supervisorScope {
             viewers.map { viewer ->
