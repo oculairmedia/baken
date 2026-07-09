@@ -18,6 +18,10 @@ class ConnectionRegistryTest {
 
     private class FakeViewer(override val connectionId: String) : ViewerHandle {
         override suspend fun writeFrame(frame: String): Boolean = true
+        override suspend fun writeBroadcastFrame(
+            runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
+            body: kotlinx.serialization.json.JsonObject,
+        ): Boolean = true
     }
 
     @Test

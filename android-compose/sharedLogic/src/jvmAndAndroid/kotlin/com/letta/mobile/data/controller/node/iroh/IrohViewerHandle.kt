@@ -62,9 +62,9 @@ internal class IrohViewerHandle(
      * to this viewer's stream. The [delta] is the SAME body the initiator
      * computed (do NOT re-accumulate or re-tag — that already happened once).
      */
-    suspend fun writeBroadcastFrame(
+    override suspend fun writeBroadcastFrame(
         runtime: AppServerRuntimeScope,
-        delta: JsonObject,
+        body: JsonObject,
     ): Boolean {
         val frame = buildJsonObject {
             put("type", "stream_delta")
@@ -72,7 +72,7 @@ internal class IrohViewerHandle(
             put("event_seq", eventSeq.next())
             put("emitted_at", Instant.now().toString())
             put("idempotency_key", "iroh-delta-${UUID.randomUUID()}")
-            put("delta", delta)
+            put("delta", body)
         }.toString()
         return writeFrame(frame)
     }

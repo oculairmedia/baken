@@ -1,7 +1,9 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
 
 /**
  * A per-connection viewer of a conversation's live turn stream (eaczz.2 owns
@@ -20,6 +22,15 @@ interface ViewerHandle {
      * registry/fanout can de-register a dead viewer.
      */
     suspend fun writeFrame(frame: String): Boolean
+
+    /**
+     * eaczz.4: fanout entry point. Re-wrap an already-cumulated + cm-stream-tagged
+     * delta [body] with THIS viewer's own event_seq + idempotency_key and write
+     * it to THIS viewer's stream. The [body] is the SAME body the initiator
+     * computed once (do NOT re-accumulate or re-tag). Best-effort: returns false
+     * on failure without throwing (a dead observer must never block the turn).
+     */
+    suspend fun writeBroadcastFrame(runtime: AppServerRuntimeScope, body: JsonObject): Boolean
 }
 
 /**

@@ -172,6 +172,51 @@ class IrohNodeConnection(
         )
     }
 
+    /**
+     * eaczz.4: fan a single already-cumulated + cm-stream-tagged delta [body]
+     * out to EVERY viewer of [conversationId] — the initiator's [selfViewer] is
+     * just one of them. Each viewer re-wraps the body with ITS OWN event_seq +
+     * idempotency_key ([IrohViewerHandle.writeBroadcastFrame]) and writes under
+     * ITS OWN mutex, so per-connection seq monotonicity + frame-part capability
+     * gating stay intact and the initiator's frames keep byte-shape parity with
+     * the old single-viewer path.
+     *
+     * Best-effort per viewer: a slow/dead observer's write failure is dropped and
+     * MUST NOT block the initiator's turn (eaczz.6). The initiator's [selfViewer]
+     * is always written even when the registry set is empty (legacy/no-registry
+     * constructions, or a not-yet-registered connection), so a turn never
+     * silently fails to reach its own initiator.
+     */
+    private suspend fun broadcast(
+        conversationId: String,
+        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
+        body: kotlinx.serialization.json.JsonObject,
+    ) {
+        val self = selfViewer
+        val viewers = connectionRegistry?.viewersFor(conversationId).orEmpty()
+        // Guarantee the initiator receives its own turn even if it isn't in the
+        // registry set (no registry, or subscription not yet applied).
+        val targets = if (self != null && self !in viewers) viewers + self else viewers
+        if (targets.isEmpty() && self == null) return
+        targets.forEach { viewer ->
+            runCatching { viewer.writeBroadcastFrame(runtime, body) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Telemetry.event(
+                        "IrohNode", "broadcast.viewer_failed",
+                        "remoteEndpointId" to remoteEndpointId,
+                        "viewerConnectionId" to viewer.connectionId,
+                        "error" to (error.message ?: error.toString()),
+                        level = Telemetry.Level.WARN,
+                    )
+                }
+        }
+        // Mid-turn redial parking is INITIATOR-scoped (q71yi): only the
+        // initiator's frames are parked so its redial resolves. Observers
+        // reconcile via message.list on reconnect (eaczz.6) and get no parking.
+        activeTurnTracking.get()?.tracker?.track(body.toString())
+    }
+
     suspend fun serve() = coroutineScope {
         try {
             val controlBiStream = connection.acceptBi()
@@ -604,48 +649,38 @@ class IrohNodeConnection(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
-        var terminalWritten = false
-        // Tracks tool_calls opened but not yet returned so failure/abort can
-        // close them with a synthetic tool_return before the terminal (8s45p).
-        val openToolCalls = OpenToolCallTracker()
-        val cumulativeText = CumulativeStreamText()
-        // Mid-turn redial fix: set thread-local tracking so writeStreamDelta can
-        // record frames for parking if the stream dies mid-turn.
+        // Mid-turn redial fix: set thread-local tracking so the broadcaster's
+        // INITIATOR-only parking hook can record frames for parking if the
+        // stream dies mid-turn.
         if (clientMsgId != null) {
             activeTurnTracking.set(ActiveTurnTracking(clientMessageId = clientMsgId))
         }
+        // eaczz.4: fan this turn's frames out to EVERY viewer of the conversation
+        // (the initiator's selfViewer is just one viewer). The broadcaster owns
+        // the per-turn frame-shaping state (dangling-tool tracker, cumulative
+        // text, terminal-dedup) so shape parity with the old single-viewer path
+        // is preserved. Parking stays initiator-only via the track hook, which
+        // records only on THIS (initiator) coroutine's activeTurnTracking.
+        val broadcaster = ConversationBroadcaster(
+            registry = connectionRegistry,
+            selfViewer = selfViewer,
+            remoteEndpointId = remoteEndpointId,
+            trackInitiatorFrame = { frameJson -> activeTurnTracking.get()?.tracker?.track(frameJson) },
+        )
         try {
             runCatching {
                 controller.runTurn(command).collect { draft ->
-                    val payload = draft.payload
-                    if (terminalWritten && payload.isTerminalLifecycle()) {
-                        Telemetry.event(
-                            "IrohNode", "stream.terminal_duplicate_skipped",
-                            "remoteEndpointId" to remoteEndpointId,
-                            "agentId" to input.runtime.agentId,
-                            "conversationId" to input.runtime.conversationId,
-                        )
-                        return@collect
-                    }
-                    // Before a failure/cancel terminal, close any dangling tool_calls
-                    // so the client never renders a tool_call without a return.
-                    if (payload.isFailureOrCancelLifecycle()) {
-                        flushOpenToolCalls(streamSend, input.runtime, openToolCalls)
-                    }
-                    terminalWritten = writeDraftAsStreamDelta(streamSend, input.runtime, payload, openToolCalls, cumulativeText) || terminalWritten
+                    broadcaster.processDraft(input.runtime, draft.payload)
                 }
             }.onFailure { error ->
                 val wroteTerminal = runCatching {
                     withContext(NonCancellable) {
-                        // Same dangling-tool_call guarantee on the exception path.
-                        flushOpenToolCalls(streamSend, input.runtime, openToolCalls)
-                        writeStreamDelta(
-                            streamSend = streamSend,
-                            runtime = input.runtime,
-                            delta = buildJsonObject {
-                                put("message_type", "error_message")
-                                put("message", error.message ?: error.toString())
-                            },
+                        // Same dangling-tool_call guarantee on the exception path;
+                        // both flush + error terminal fan out to every viewer.
+                        broadcaster.flushOpenToolCalls(input.runtime)
+                        broadcaster.broadcastErrorTerminal(
+                            input.runtime,
+                            error.message ?: error.toString(),
                         )
                     }
                 }.isSuccess
@@ -661,7 +696,7 @@ class IrohNodeConnection(
                     // frames we've sent so far + a synthetic terminal, keyed by
                     // client_message_id so a redial re-send replays them instead of
                     // the client hanging on "Thinking…" (q71yi + mid-turn redial fix).
-                    if (clientMsgId != null && !terminalWritten) {
+                    if (clientMsgId != null && !broadcaster.hasWrittenTerminal) {
                         val tracking = activeTurnTracking.get()
                         tracking?.tracker?.parkFrames(parkedTerminals, clientMsgId, interruptedTerminalDelta().toString())
                         Telemetry.event(
@@ -681,166 +716,16 @@ class IrohNodeConnection(
         }
     }
 
-    /**
-     * Writes a synthetic terminal `tool_return(status=error, "cancelled")` for
-     * every tool_call still open on [tracker], then clears them. Runs before the
-     * turn's terminal frame on failure/abort (8s45p).
-     */
-    private suspend fun flushOpenToolCalls(
-        streamSend: SendStream,
-        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
-        tracker: OpenToolCallTracker,
-    ) {
-        val openIds = tracker.openIds()
-        if (openIds.isEmpty()) return
-        Telemetry.event(
-            "IrohNode", "stream.dangling_tool_calls_synthesized",
-            "remoteEndpointId" to remoteEndpointId,
-            "count" to openIds.size,
-        )
-        openIds.forEach { toolCallId ->
-            writeStreamDelta(
-                streamSend = streamSend,
-                runtime = runtime,
-                delta = DanglingToolCallSynthesizer.cancelledToolReturnDelta(toolCallId),
-            )
-            tracker.close(toolCallId)
-        }
-    }
-
     private fun interruptedTerminalDelta(): kotlinx.serialization.json.JsonObject = buildJsonObject {
         put("message_type", "error_message")
         put("message", "connection interrupted before the turn completed")
         put("status", "cancelled")
     }
 
-    private fun RuntimeEventPayload.isFailureOrCancelLifecycle(): Boolean =
-        this is RuntimeEventPayload.RunLifecycleChanged &&
-            (status == RuntimeRunStatus.Failed || status == RuntimeRunStatus.Cancelled)
-
     private fun extractTextFromContentParts(parts: kotlinx.serialization.json.JsonArray?): String? =
         parts?.firstOrNull { part ->
             runCatching { part.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "text" }.getOrDefault(false)
         }?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
-
-    private suspend fun writeDraftAsStreamDelta(
-        streamSend: SendStream,
-        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
-        payload: RuntimeEventPayload,
-        openToolCalls: OpenToolCallTracker,
-        cumulativeText: CumulativeStreamText,
-    ): Boolean {
-        return when (payload) {
-            // DefaultAppServerController already gives us raw App Server wire
-            // frames here (usually stream_delta). Forward them unchanged so we
-            // preserve message_type, runtime metadata, and terminal semantics.
-            is RuntimeEventPayload.RemoteStreamFrame -> {
-                openToolCalls.observe(payload.body)
-                val outgoing = cumulativeText.applyToRawFrame(payload.body)
-                writeRawFrame(streamSend, outgoing)
-                rawFrameIsTerminal(outgoing)
-            }
-            is RuntimeEventPayload.ExternalTransportFrame -> {
-                openToolCalls.observe(payload.body)
-                val outgoing = cumulativeText.applyToRawFrame(payload.body)
-                writeRawFrame(streamSend, outgoing)
-                rawFrameIsTerminal(outgoing)
-            }
-            // toolchip-live: the engine synthesizes ToolCallObserved when it
-            // auto-approves an approval_request (the approval frame is consumed,
-            // so without this mapping the client never sees the tool call live)
-            // and ToolReturnObserved for settlement-synthesized returns. Map
-            // both to wire stream_deltas instead of dropping them.
-            is RuntimeEventPayload.ToolCallObserved -> {
-                val delta = buildJsonObject {
-                    put("message_type", "tool_call_message")
-                    put("tool_call", buildJsonObject {
-                        put("tool_call_id", payload.toolCallId.value)
-                        put("name", payload.toolName.value)
-                        put("arguments", payload.argumentsJson ?: "{}")
-                    })
-                }
-                openToolCalls.observe(delta.toString())
-                writeStreamDelta(streamSend = streamSend, runtime = runtime, delta = delta)
-                false
-            }
-            is RuntimeEventPayload.ToolReturnObserved -> {
-                val delta = buildJsonObject {
-                    put("message_type", "tool_return_message")
-                    put("tool_call_id", payload.toolCallId.value)
-                    put("status", if (payload.status == com.letta.mobile.runtime.ToolExecutionStatus.Failed) "error" else "success")
-                    put("tool_return", payload.body)
-                }
-                openToolCalls.observe(delta.toString())
-                writeStreamDelta(streamSend = streamSend, runtime = runtime, delta = delta)
-                false
-            }
-            is RuntimeEventPayload.RunLifecycleChanged -> if (payload.status == RuntimeRunStatus.Completed) {
-                writeStreamDelta(
-                    streamSend = streamSend,
-                    runtime = runtime,
-                    delta = buildJsonObject {
-                        put("message_type", "stop_reason")
-                        put("stop_reason", payload.reason ?: "end_turn")
-                    },
-                )
-                true
-            } else if (payload.status == RuntimeRunStatus.Failed) {
-                writeStreamDelta(
-                    streamSend = streamSend,
-                    runtime = runtime,
-                    delta = buildJsonObject {
-                        put("message_type", "error_message")
-                        put("message", payload.reason ?: "turn failed")
-                    },
-                )
-                true
-            } else if (payload.status == RuntimeRunStatus.Cancelled) {
-                writeStreamDelta(
-                    streamSend = streamSend,
-                    runtime = runtime,
-                    delta = buildJsonObject {
-                        put("message_type", "error_message")
-                        put("message", payload.reason ?: "turn cancelled")
-                        put("status", "cancelled")
-                    },
-                )
-                true
-            } else {
-                false
-            }
-            else -> false
-        }
-    }
-
-    private fun RuntimeEventPayload.isTerminalLifecycle(): Boolean =
-        this is RuntimeEventPayload.RunLifecycleChanged &&
-            (status == RuntimeRunStatus.Completed || status == RuntimeRunStatus.Failed || status == RuntimeRunStatus.Cancelled)
-
-    private suspend fun writeRawFrame(
-        streamSend: SendStream,
-        rawFrame: String,
-    ) {
-        // letta-mobile-h30cy: RemoteStreamFrame forwards the App Server wire frame
-        // UNCHANGED, which is the real assistant stream_delta path (writeStreamDelta
-        // only handles synthesized/lifecycle frames). The raw delta keeps its
-        // provider id (letta-msg-*), but message.list reconcile returns the same
-        // reply as ui-msg-* / null-run — zero identity overlap, so mobile renders
-        // it twice (Iroh dupes; HTTPS does not, because the shim tags there). Tag
-        // the delta's assistant/reasoning id to cm-stream-/cm-reason-<otid> here,
-        // exactly as the shim does, so mobile's optimistic-twin dedup collapses the
-        // streamed row against the disk copy.
-        val outgoing = retagStreamDeltaFrameForOptimisticDedup(rawFrame)
-        Telemetry.event(
-            "IrohNode", "stream.write",
-            "remoteEndpointId" to remoteEndpointId,
-            *IrohDiagnostics.redactedFrameAttributes(frameType(outgoing), outgoing.length).toTypedArray(),
-        )
-        streamWriteMutex.withLock {
-            IrohFrameCodec.write(streamSend, outgoing, MAX_FRAME_BYTES, allowFrameParts = peerSupportsFrameParts())
-        }
-    }
-
 
     private suspend fun writeStreamDelta(
         streamSend: SendStream,
@@ -880,78 +765,9 @@ class IrohNodeConnection(
     }
 
 
-    private class CumulativeStreamText {
-        private val byKey = LinkedHashMap<String, String>()
-
-        private fun textFrom(element: kotlinx.serialization.json.JsonElement?): String? {
-            if (element == null) return null
-            (element as? JsonPrimitive)?.contentOrNull?.let { return it }
-            val array = element as? kotlinx.serialization.json.JsonArray ?: return null
-            return array.joinToString("") { part ->
-                runCatching {
-                    val obj = part.jsonObject
-                    if (obj["type"]?.jsonPrimitive?.contentOrNull == "text") {
-                        obj["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    } else {
-                        ""
-                    }
-                }.getOrDefault("")
-            }.takeIf { it.isNotEmpty() }
-        }
-
-        fun applyToRawFrame(rawFrame: String): String = runCatching {
-            val obj = AppServerProtocol.json.parseToJsonElement(rawFrame).jsonObject
-            if (obj["type"]?.jsonPrimitive?.contentOrNull != "stream_delta") return@runCatching rawFrame
-            val delta = obj["delta"]?.jsonObject ?: return@runCatching rawFrame
-            val messageType = delta["message_type"]?.jsonPrimitive?.contentOrNull ?: return@runCatching rawFrame
-            if (messageType != "assistant_message" && messageType != "reasoning_message" && messageType != "hidden_reasoning_message") {
-                return@runCatching rawFrame
-            }
-            val textKey = delta["otid"]?.jsonPrimitive?.contentOrNull
-                ?: delta["id"]?.jsonPrimitive?.contentOrNull
-                ?: delta["message_id"]?.jsonPrimitive?.contentOrNull
-                ?: messageType
-            val field = if (messageType == "assistant_message") "content" else "reasoning"
-            val chunk = textFrom(delta[field])
-                ?: textFrom(delta["content"])
-                ?: textFrom(delta["text"])
-                ?: return@runCatching rawFrame
-            val existing = byKey[textKey].orEmpty()
-            val cumulative = when {
-                existing.isEmpty() -> chunk
-                chunk.startsWith(existing) -> chunk
-                existing.endsWith(chunk) -> existing
-                else -> existing + chunk
-            }.also { byKey[textKey] = it }
-            val cumulativeDelta = buildJsonObject {
-                delta.forEach { (key, value) -> if (key != field) put(key, value) }
-                put(field, cumulative)
-                if (messageType != "assistant_message" && !delta.containsKey("reasoning")) {
-                    put("reasoning", cumulative)
-                }
-            }
-            buildJsonObject {
-                obj.forEach { (key, value) -> if (key != "delta") put(key, value) }
-                put("delta", cumulativeDelta)
-            }.toString()
-        }.getOrDefault(rawFrame)
-    }
-
-
     private fun frameType(rawFrame: String): String? = runCatching {
         AppServerProtocol.json.parseToJsonElement(rawFrame).jsonObject["type"]?.jsonPrimitive?.contentOrNull
     }.getOrNull()
-
-    private fun rawFrameIsTerminal(rawFrame: String): Boolean = runCatching {
-        val obj = AppServerProtocol.json.parseToJsonElement(rawFrame).jsonObject
-        val delta = obj["delta"]?.jsonObject ?: obj
-        when (delta["message_type"]?.jsonPrimitive?.contentOrNull) {
-            "stop_reason",
-            "loop_error",
-            "error_message" -> true
-            else -> false
-        }
-    }.getOrDefault(false)
 
     private suspend fun serveStreamReadiness(biStream: BiStream) {
         val recvStream = biStream.recv()
