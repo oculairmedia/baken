@@ -66,7 +66,7 @@ internal class AppServerIrohTwoClientProbeCommand : CliktCommand(
     private val agentId by option(
         "--agent-id",
         help = "Agent id both clients drive. Omit/blank to mirror the server default.",
-    ).default("")
+    ).default("probe")
 
     private val conversationId by option(
         "--conversation-id",

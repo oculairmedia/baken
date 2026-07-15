@@ -1,4 +1,6 @@
 package com.letta.mobile.cli.commands
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
@@ -44,6 +46,27 @@ internal class TwoClientEndpoint(
         startCollecting()
         transport.connect(irohUrl, token.orEmpty(), "two-client-$label", "letta-mobile-r3i1z")
         awaitConnected(timeoutMs)
+        // Create the agent if it doesn't exist (the runtime_start frame needs a valid agent).
+        if (agentId.isNotBlank()) {
+            transport.adminRpc(
+                method = "agent.create",
+                path = "/v1/agents",
+                body = buildJsonObject {
+                    put("id", JsonPrimitive(agentId))
+                    put("name", JsonPrimitive(agentId))
+                    put("description", JsonPrimitive("two-client probe agent"))
+                }.toString(),
+            )
+        }
+        // Create the conversation so runtime_start can use it.
+        transport.adminRpc(
+            method = "conversation.create",
+            path = "/v1/conversations",
+            body = buildJsonObject {
+                put("agent_id", JsonPrimitive(agentId))
+                put("id", JsonPrimitive(conversationId))
+            }.toString(),
+        )
         subscribe(conversationId)
     }
 
@@ -93,7 +116,7 @@ internal class TwoClientEndpoint(
             text = text,
             otid = otid,
             contentParts = null,
-            startNewConversation = false,
+            startNewConversation = true,
         )
         return otid
     }
