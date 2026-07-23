@@ -26,18 +26,21 @@ repo="$TMP/mapping"
 new_repo "$repo"
 base="$(git -C "$repo" rev-parse HEAD)"
 mkdir -p "$repo/android-compose/feature-chat/src" "$repo/android-compose/designsystem/src" \
-  "$repo/android-compose/desktop/src" "$repo/android-compose/cli/src"
+  "$repo/android-compose/desktop/src" "$repo/android-compose/cli/src" "$repo/android-compose/appserver-cli/src"
 touch "$repo/android-compose/feature-chat/src/Chat.kt" "$repo/android-compose/designsystem/src/Theme.kt" \
-  "$repo/android-compose/desktop/src/Main.kt" "$repo/android-compose/cli/src/Cli.kt"
+  "$repo/android-compose/desktop/src/Main.kt" "$repo/android-compose/cli/src/Cli.kt" \
+  "$repo/android-compose/appserver-cli/src/AppServerCli.kt"
 git -C "$repo" add . && git -C "$repo" commit -qm modules
 actual="$(bash "$repo/scripts/ci/changed-gradle-modules.sh" "$base")"
-assert_eq "$actual" ":feature-chat:testDebugUnitTest :designsystem:testDebugUnitTest :desktop:test :cli:testDebugUnitTest"
+assert_eq "$actual" ":feature-chat:testDebugUnitTest :designsystem:testDebugUnitTest :desktop:test :cli:testDebugUnitTest :appserver-cli:test"
 
-mkdir -p "$repo/android-compose/feature-editagent/src"
+mkdir -p "$repo/android-compose/feature-editagent/src" "$repo/android-compose/app/src"
 git -C "$repo" mv "$repo/android-compose/feature-chat/src/Chat.kt" "$repo/android-compose/feature-editagent/src/Editor.kt"
-git -C "$repo" commit -qm rename
+git -C "$repo" mv "$repo/android-compose/designsystem/src/Theme.kt" "$repo/android-compose/app/src/Theme.kt"
+git -C "$repo" rm "$repo/android-compose/desktop/src/Main.kt"
+git -C "$repo" commit -qm rename-delete
 actual="$(bash "$repo/scripts/ci/changed-gradle-modules.sh" HEAD~1)"
-assert_eq "$actual" ":feature-editagent:testDebugUnitTest"
+assert_eq "$actual" ":feature-chat:testDebugUnitTest :feature-editagent:testDebugUnitTest :designsystem:testDebugUnitTest :desktop:test"
 
 if bash "$repo/scripts/ci/changed-gradle-modules.sh" refs/heads/missing >/dev/null 2>&1; then
   fail "module resolver accepted a missing base"
@@ -51,6 +54,17 @@ git -C "$repo" add . && git -C "$repo" commit -qm unrelated
 if bash "$repo/scripts/ci/changed-gradle-modules.sh" "$base" >/dev/null 2>&1; then
   fail "module resolver accepted a failed three-dot diff"
 fi
+
+repo="$TMP/policy-single-file"
+new_repo "$repo"
+mkdir -p "$repo/android-compose/app/src"
+printf '%s\n' 'val changed = 1' >"$repo/android-compose/app/src/Single.kt"
+git -C "$repo" add . && git -C "$repo" commit -qm fixture
+base="$(git -C "$repo" rev-parse HEAD)"
+printf '%s\n' 'val changed = AlertDialog()' >"$repo/android-compose/app/src/Single.kt"
+git -C "$repo" add . && git -C "$repo" commit -qm violation
+output="$(bash "$repo/scripts/ci/agents-policy-check.sh" --diff-base "$base")"
+assert_contains "$output" 'raw-alertdialog|android-compose/app/src/Single.kt:1'
 
 repo="$TMP/policy"
 new_repo "$repo"

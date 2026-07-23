@@ -37,14 +37,10 @@ resolve_base() {
 }
 
 RESOLVED_BASE="$(resolve_base "$BASE_REF")"
-if ! DIFF_FILES="$(git diff --name-only --diff-filter=ACMR "${RESOLVED_BASE}...HEAD")"; then
-  echo "changed-gradle-modules: failed to diff '$RESOLVED_BASE...HEAD'" >&2
-  exit 1
-fi
 
 declare -A TASKS=()
-while IFS= read -r file; do
-  [[ -z "$file" ]] && continue
+select_task() {
+  local file="$1"
   case "$file" in
     android-compose/feature-chat/*) TASKS[":feature-chat:testDebugUnitTest"]=1 ;;
     android-compose/feature-editagent/*) TASKS[":feature-editagent:testDebugUnitTest"]=1 ;;
@@ -52,8 +48,20 @@ while IFS= read -r file; do
     android-compose/core/data/*) ;;
     android-compose/desktop/*) TASKS[":desktop:test"]=1 ;;
     android-compose/cli/*) TASKS[":cli:testDebugUnitTest"]=1 ;;
+    android-compose/appserver-cli/*) TASKS[":appserver-cli:test"]=1 ;;
   esac
-done <<<"$DIFF_FILES"
+}
+
+# Name-status preserves deleted paths and both sides of renames/copies.
+if ! DIFF_STATUS="$(git diff --name-status --find-renames --diff-filter=ACMRD "${RESOLVED_BASE}...HEAD")"; then
+  echo "changed-gradle-modules: failed to diff '$RESOLVED_BASE...HEAD'" >&2
+  exit 1
+fi
+while IFS=$'\t' read -r status source destination; do
+  [[ -n "$status" ]] || continue
+  select_task "$source"
+  case "$status" in R*|C*) select_task "$destination" ;; esac
+done <<<"$DIFF_STATUS"
 
 ORDERED=(
   ":feature-chat:testDebugUnitTest"
@@ -61,6 +69,7 @@ ORDERED=(
   ":designsystem:testDebugUnitTest"
   ":desktop:test"
   ":cli:testDebugUnitTest"
+  ":appserver-cli:test"
 )
 OUT=()
 for task in "${ORDERED[@]}"; do

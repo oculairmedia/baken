@@ -58,7 +58,7 @@ search_kotlin() {
   set +e
   if command -v rg >/dev/null 2>&1 && [[ "${AGENTS_POLICY_FORCE_GREP:-0}" != "1" ]]; then
     tool="rg"
-    matches="$(rg -n --glob '*.kt' "$pattern" "${TARGETS[@]}" 2>/dev/null)"
+    matches="$(rg -nH --glob '*.kt' "$pattern" "${TARGETS[@]}" 2>/dev/null)"
   else
     tool="grep"
     matches="$(grep -EnH --include='*.kt' "$pattern" "${TARGETS[@]}" 2>/dev/null)"

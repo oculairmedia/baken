@@ -14,7 +14,8 @@ This directory contains the production Letta Mobile Android app.
 | `feature-chat` | Chat UI + ViewModels (admin chat stack) | `:feature-chat:testDebugUnitTest` (additive on path change) |
 | `feature-editagent` | Agent editor feature module | `:feature-editagent:testDebugUnitTest` (additive on path change) |
 | `desktop` | Compose Desktop host (Windows) | `:desktop:test` (required `shared-multiplatform`) |
-| `cli` / `appserver-cli` | JVM tooling / probe CLIs | covered in `shared-multiplatform` / additive `cli` tests |
+| `cli` | Android/JVM tooling and probe CLI | `:cli:testDebugUnitTest` (additive on path change) |
+| `appserver-cli` | Standalone app-server JVM CLI | `:appserver-cli:test` (required `shared-multiplatform`; additive on path change) |
 
 **Ownership rule:** feature *logic* lives in `sharedLogic/commonMain`. `app/` and `desktop/` add host binding only (see root `AGENTS.md`).
 

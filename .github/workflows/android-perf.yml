@@ -13,6 +13,7 @@ on:
       # required perf-gate check (see android.yml for the deadlock rationale).
       - ".github/workflows/**"
       - "android-compose/**"
+      - "scripts/ci/**"
       - "scripts/tests/**"
       - "scripts/mcp/**"
       - "scripts/scip/**"
