@@ -324,6 +324,7 @@ class DefaultAppServerController(
                 ),
             ),
         )
+        turnEngine.markInboundControlAnswered(effectiveRequestId)
         if (toolCallId != null && capturedRequestId != null) {
             turnEngine.clearUserInputApprovalId(toolCallId, capturedRequestId)
         }

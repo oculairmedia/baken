@@ -114,10 +114,10 @@ class ReconnectingAppServerClient(
 
     private var current: AppServerClientGeneration? = null
     /**
-     * lgns8.22.4: mirrors DefaultAppServerController.connectionGeneration — starts
-     * at 0 and increments once per Served disconnect (same event that bumps the
-     * controller). Captured at pipe-start so delayed SharedFlow delivery cannot
-     * register controls under a successor generation.
+     * lgns8.22.4: mirrors DefaultAppServerController.connectionGeneration.
+     * Allocated with getAndIncrement at each pipe start so every connected
+     * transport (including failed recovery) gets a unique stamp. Controller
+     * failGeneration must run on NeverReady-after-pipe via onDisconnected.
      */
     private val pipeGenerationSeq = kotlinx.atomicfu.atomic(0L)
 
@@ -135,9 +135,6 @@ class ReconnectingAppServerClient(
                     is GenerationOutcome.Served -> {
                         attempt = 0
                         listener.onDisconnected(outcome.reason)
-                        // Keep pipe stamps aligned with controller.connectionGeneration
-                        // (bumped inside onTransportDisconnected via the listener).
-                        pipeGenerationSeq.incrementAndGet()
                     }
                     is GenerationOutcome.NeverReady -> Unit
                     is GenerationOutcome.Terminal -> {
@@ -209,7 +206,7 @@ class ReconnectingAppServerClient(
         // snapshots emitted during onRecovered. Starting the pipe after recovery
         // drops those frames and leaves skill.list / subagents empty until an
         // unrelated later event.
-        val pipeGeneration = pipeGenerationSeq.value
+        val pipeGeneration = pipeGenerationSeq.getAndIncrement()
         val pipe = scope.launch {
             generation.client.events.collect { frame ->
                 _events.emit(frame.copy(connectionGeneration = pipeGeneration))
@@ -230,6 +227,9 @@ class ReconnectingAppServerClient(
             pipe.cancel()
             current = null
             generation.close("recovery failed")
+            // Pipe already stamped this generation; invalidate it so a replay on
+            // the retry is not classified Duplicate under the same stamp.
+            listener.onDisconnected("recovery failed: ${e.message}")
             return GenerationOutcome.NeverReady("recovery failed: ${e.message}")
         }
 

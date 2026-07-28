@@ -142,9 +142,9 @@ class AppServerTurnEngine(
     private val activeLeaseRef = atomic<TurnLease?>(null)
     private val leaseTokenSeq = atomic(0L)
     private var runtime: AppServerRuntimeScope? = null
-    /** Cached external-tool results keyed by (requestId, generation) for send-retry. */
+    /** Cached external-tool results keyed by requestId for send-retry across generations. */
     private val externalToolResultCache =
-        mutableMapOf<Pair<String, Long>, AppServerExternalToolResult>()
+        mutableMapOf<String, AppServerExternalToolResult>()
 
     /**
      * lgns8.22.4: cancel the active turn immediately when its connection generation
@@ -209,9 +209,10 @@ class AppServerTurnEngine(
             )
             return
         }
-        val cacheKey = request.requestId to generation
+        val cacheKey = request.requestId
         // Never re-invoke non-idempotent tools on replay after a failed send —
-        // reuse the cached result computed on the first successful claim.
+        // reuse the cached result computed on the first successful claim. Keyed
+        // by requestId only so successor-generation replays still hit the cache.
         val result: AppServerExternalToolResult = externalToolResultCache[cacheKey] ?: run {
             val computed = try {
                 when (val outcome = externalToolRegistry?.invoke(request.toolName, request.input)) {
@@ -240,7 +241,7 @@ class AppServerTurnEngine(
             "toolName" to request.toolName,
             "isError" to (result.isError == true).toString(),
             "handled" to (externalToolRegistry != null).toString(),
-            "cached" to (externalToolResultCache.containsKey(cacheKey)).toString(),
+            "cached" to externalToolResultCache.containsKey(cacheKey).toString(),
         )
         runCatching {
             client.sendExternalToolResponse(
@@ -295,6 +296,11 @@ class AppServerTurnEngine(
         userInputApprovalIdsRef.update { current ->
             if (current[toolCallId] == requestId) current - toolCallId else current
         }
+    }
+
+    /** Mark an inbound control/approval request answered after a successful send. */
+    fun markInboundControlAnswered(requestId: String) {
+        inboundControlRegistry.markAnswered(requestId, connectionGenerationProvider())
     }
 
     /**
@@ -1246,6 +1252,10 @@ class AppServerTurnEngine(
                 ),
             ),
         )
+        inboundControlRegistry.markAnswered(
+            approval.requestId,
+            connectionGenerationProvider(),
+        )
         return true
     }
 
@@ -1469,6 +1479,12 @@ class AppServerTurnEngine(
     ): Boolean {
         val lease = activeLeaseRef.value
         if (lease == null || lease.token != leaseToken) return false
+        // Reject delayed frames stamped for a prior reconnect generation even when
+        // the live provider has already advanced (or a new lease shares the runtime).
+        val frameGeneration = connectionGeneration
+        if (frameGeneration != null && frameGeneration != lease.connectionGeneration) {
+            return false
+        }
         // Generation mismatch is handled by the collect loop (terminate turn).
         if (lease.connectionGeneration != connectionGenerationProvider()) return false
         val eventRuntime = frame.runtime
