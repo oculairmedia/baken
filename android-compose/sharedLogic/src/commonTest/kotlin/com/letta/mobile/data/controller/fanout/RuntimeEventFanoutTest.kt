@@ -510,6 +510,73 @@ class RuntimeEventFanoutTest {
         fanout.releaseTurnLock(agentId, conversationId)
         assertEquals(0, fanout.turnLockCount(), "idle lock with no viewers must retire")
     }
+
+    @Test
+    fun unscopedExternalToolRequestIsDeliveredOnceAndDeduped() = runTest {
+        val fanout = RuntimeEventFanout()
+        val (_, eventsA) = fanout.subscribe(AgentId("agent-A"), ConversationId("conv-A"), "sub-A")
+        val (_, eventsB) = fanout.subscribe(AgentId("agent-B"), ConversationId("conv-B"), "sub-B")
+
+        val request = AppServerInboundFrame.ExternalToolCallRequest(
+            requestId = "ext-1",
+            runtime = null,
+            toolCallId = "tc-1",
+            toolName = "Echo",
+            input = buildJsonObject {},
+        )
+
+        val received = mutableListOf<String>()
+        val jobA = launch {
+            eventsA.test {
+                received.add("A:" + (awaitItem().frame as AppServerInboundFrame.ExternalToolCallRequest).requestId)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+        val jobB = launch {
+            eventsB.test {
+                received.add("B:" + (awaitItem().frame as AppServerInboundFrame.ExternalToolCallRequest).requestId)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+        delay(50.milliseconds)
+        fanout.route(received(request))
+        // Duplicate must not redeliver.
+        fanout.route(received(request))
+        delay(50.milliseconds)
+        jobA.cancel()
+        jobB.cancel()
+        jobA.join()
+        jobB.join()
+
+        assertEquals(2, received.size)
+        assertTrue(received.contains("A:ext-1"))
+        assertTrue(received.contains("B:ext-1"))
+        assertEquals(1, fanout.inboundControlRegistry().pendingCount())
+    }
+
+    @Test
+    fun unscopedControlIsNotRegisteredWhenNoSubscribersExist() = runTest {
+        val fanout = RuntimeEventFanout()
+        val request = AppServerInboundFrame.ExternalToolCallRequest(
+            requestId = "ext-early",
+            runtime = null,
+            toolCallId = "tc-early",
+            toolName = "Echo",
+            input = buildJsonObject {},
+        )
+        fanout.route(received(request))
+        assertEquals(0, fanout.inboundControlRegistry().pendingCount())
+
+        val (_, events) = fanout.subscribe(AgentId("agent-1"), ConversationId("conv-1"), "sub-1")
+        events.test {
+            fanout.route(received(request))
+            assertEquals("ext-early", (awaitItem().frame as AppServerInboundFrame.ExternalToolCallRequest).requestId)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, fanout.inboundControlRegistry().pendingCount())
+    }
 }
 
 private fun received(frame: AppServerInboundFrame): AppServerReceivedFrame =

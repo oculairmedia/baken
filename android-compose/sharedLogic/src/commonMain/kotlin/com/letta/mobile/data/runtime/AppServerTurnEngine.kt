@@ -5,6 +5,7 @@ import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.extras.ExternalToolResult
 import com.letta.mobile.data.controller.fanout.AppServerRuntimeEventRouter
+import com.letta.mobile.data.controller.fanout.InboundControlRequestRegistry
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerExternalToolResult
@@ -119,6 +120,13 @@ class AppServerTurnEngine(
      */
     private val connectionGenerationProvider: () -> Long = { 0L },
     /**
+     * lgns8.22.4: server→client control / external-tool correlation. Shared with
+     * the controller router when present; otherwise a local registry for direct
+     * [AppServerClient.events] collection (unit tests / hosts without fanout).
+     */
+    private val inboundControlRegistry: InboundControlRequestRegistry =
+        eventRouter?.inboundControlRegistry() ?: InboundControlRequestRegistry(),
+    /**
      * Invoked when [invalidateRuntime] clears the engine cache (e.g. after a
      * mutating context preflight) so controllers can drop their matching cache.
      */
@@ -160,7 +168,33 @@ class AppServerTurnEngine(
      * connection has since dropped the send is lost, but the App Server re-emits
      * the still-blocking request on reconnect/sync, so the next collect re-answers.
      */
-    private suspend fun guaranteeExternalToolResponse(request: AppServerInboundFrame.ExternalToolCallRequest) {
+    private suspend fun guaranteeExternalToolResponse(
+        request: AppServerInboundFrame.ExternalToolCallRequest,
+        leaseToken: Long,
+    ) {
+        val generation = connectionGenerationProvider()
+        // Direct client.events path may not have gone through the fanout register.
+        inboundControlRegistry.register(
+            requestId = request.requestId,
+            kind = InboundControlRequestRegistry.Kind.ExternalTool,
+            connectionGeneration = generation,
+            agentId = request.runtime?.agentId,
+            conversationId = request.runtime?.conversationId,
+            toolCallId = request.toolCallId,
+        )
+        // matches() already claimed delivery for this lease; only answer if we own it
+        // (or claim here on paths that skipped the registry match branch).
+        if (!inboundControlRegistry.ownsClaim(request.requestId, leaseToken, generation) &&
+            !inboundControlRegistry.tryClaim(request.requestId, leaseToken, generation)
+        ) {
+            Telemetry.event(
+                "AppServerTurnEngine", "externalTool.claimSkipped",
+                "requestId" to request.requestId,
+                "leaseToken" to leaseToken,
+                "generation" to generation,
+            )
+            return
+        }
         val result: AppServerExternalToolResult = try {
             when (val outcome = externalToolRegistry?.invoke(request.toolName, request.input)) {
                 is ExternalToolResult.Success -> toolResult(outcome.content, isError = false)
@@ -190,7 +224,13 @@ class AppServerTurnEngine(
             client.sendExternalToolResponse(
                 AppServerCommand.ExternalToolCallResponse(requestId = request.requestId, result = result),
             )
-        }.onFailure { Telemetry.error("AppServerTurnEngine", "externalTool.responseSendFailed", it) }
+        }.onSuccess {
+            inboundControlRegistry.markAnswered(request.requestId, generation)
+        }.onFailure {
+            Telemetry.error("AppServerTurnEngine", "externalTool.responseSendFailed", it)
+            // Keep retriable: server never saw the response and will re-emit.
+            inboundControlRegistry.releaseClaim(request.requestId, leaseToken, generation)
+        }
     }
 
     private fun toolResult(text: String, isError: Boolean) = AppServerExternalToolResult(
@@ -762,7 +802,21 @@ class AppServerTurnEngine(
         try {
             collectorReady.complete(Unit)
             inboundEvents.collect { received ->
-                if (!received.matches(scope)) {
+                val lease = activeLeaseRef.value
+                if (lease != null &&
+                    lease.token == leaseToken &&
+                    lease.connectionGeneration != connectionGenerationProvider()
+                ) {
+                    // Transport generation rolled over mid-turn — end immediately
+                    // so recovered frames are not ignored until the idle watchdog
+                    // (or forever, if a user-input gate paused it).
+                    flushTail()
+                    emitDraft(
+                        command.failedDraft("Connection generation superseded during turn"),
+                    )
+                    throw TurnCompleted
+                }
+                if (!received.matches(scope, leaseToken)) {
                     handleScopeRejectedFrame(received, scope, leaseToken)?.let { status ->
                         flushTail()
                         val draft = when (status) {
@@ -798,7 +852,7 @@ class AppServerTurnEngine(
                 // carries request_id (toToolCallDraft discards it) and the client
                 // is in scope. Runs BEFORE the mapper so the UI draft is unchanged.
                 (received.frame as? AppServerInboundFrame.ExternalToolCallRequest)
-                    ?.let { guaranteeExternalToolResponse(it) }
+                    ?.let { guaranteeExternalToolResponse(it, leaseToken) }
                 // letta-mobile-kyqdt: P1b RUN-ID PROMOTION (TELEMETRY-ONLY).
                 // Once the mapper reveals the server run id for this active turn,
                 // promote it into the owner via a pure copy(runId=…). This is the
@@ -1383,20 +1437,72 @@ class AppServerTurnEngine(
 
     private fun AppServerReceivedFrame.matches(
         scope: AppServerRuntimeScope,
+        leaseToken: Long,
     ): Boolean {
+        val lease = activeLeaseRef.value
+        if (lease == null || lease.token != leaseToken) return false
+        // Generation mismatch is handled by the collect loop (terminate turn).
+        if (lease.connectionGeneration != connectionGenerationProvider()) return false
         val eventRuntime = frame.runtime
         if (eventRuntime == null) {
             // lgns8.22.4: runtime-less auth/admin/unknown frames are not turn
-            // wildcards — they must not reset the idle watchdog or become turn
-            // output. External tool requests are answered on the turn path and
-            // may arrive without a runtime envelope.
-            // Fanout broadcasts unscoped ExternalToolCallRequest and ControlRequest;
-            // both must reach the turn mapper/auto-approver or the server stays blocked.
-            return frame is AppServerInboundFrame.ExternalToolCallRequest ||
-                frame is AppServerInboundFrame.ControlRequest
+            // wildcards. External-tool / control requests correlate through the
+            // inbound registry (registered by fanout or here on the direct path).
+            return when (val f = frame) {
+                is AppServerInboundFrame.ExternalToolCallRequest,
+                is AppServerInboundFrame.ControlRequest,
+                -> claimInboundControlDelivery(f, leaseToken, lease.connectionGeneration)
+                else -> false
+            }
         }
-        return eventRuntime.agentId == scope.agentId &&
-            eventRuntime.conversationId == scope.conversationId
+        if (eventRuntime.agentId != scope.agentId ||
+            eventRuntime.conversationId != scope.conversationId
+        ) {
+            return false
+        }
+        // Scoped control still needs exclusive delivery claim so replays do not
+        // surface duplicate ApprovalRequested cards on the direct events path.
+        val control = frame
+        if (control is AppServerInboundFrame.ControlRequest ||
+            control is AppServerInboundFrame.ExternalToolCallRequest
+        ) {
+            return claimInboundControlDelivery(control, leaseToken, lease.connectionGeneration)
+        }
+        return true
+    }
+
+    private fun claimInboundControlDelivery(
+        frame: AppServerInboundFrame,
+        leaseToken: Long,
+        connectionGeneration: Long,
+    ): Boolean {
+        registerInboundControl(frame)
+        val requestId = frame.requestId ?: return false
+        // First observer claims delivery; later replays of the same request_id
+        // in this generation are dropped (approvals and external tools alike).
+        return inboundControlRegistry.tryClaim(requestId, leaseToken, connectionGeneration)
+    }
+
+    private fun registerInboundControl(frame: AppServerInboundFrame) {
+        val requestId = frame.requestId ?: return
+        val kind = when (frame) {
+            is AppServerInboundFrame.ExternalToolCallRequest ->
+                InboundControlRequestRegistry.Kind.ExternalTool
+            is AppServerInboundFrame.ControlRequest ->
+                InboundControlRequestRegistry.Kind.Approval
+            else -> return
+        }
+        val toolCallId = (frame as? AppServerInboundFrame.ExternalToolCallRequest)?.toolCallId
+        inboundControlRegistry.register(
+            requestId = requestId,
+            kind = kind,
+            connectionGeneration = connectionGenerationProvider(),
+            agentId = frame.runtime?.agentId
+                ?: (frame as? AppServerInboundFrame.ControlRequest)?.agentId,
+            conversationId = frame.runtime?.conversationId
+                ?: (frame as? AppServerInboundFrame.ControlRequest)?.conversationId,
+            toolCallId = toolCallId,
+        )
     }
 
     private fun AppServerReceivedFrame.isErrorMessageTerminal(): Boolean {

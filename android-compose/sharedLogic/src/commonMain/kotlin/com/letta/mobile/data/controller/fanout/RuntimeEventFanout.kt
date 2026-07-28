@@ -49,7 +49,18 @@ import kotlinx.coroutines.sync.withLock
  * THREAD-SAFETY:
  * All public methods are thread-safe and can be called from multiple coroutines.
  */
-class RuntimeEventFanout {
+class RuntimeEventFanout(
+    /**
+     * lgns8.22.4: correlates server→client control / external-tool requests so
+     * the same request_id is not rebroadcast after the first delivery.
+     */
+    private val inboundControlRegistry: InboundControlRequestRegistry = InboundControlRequestRegistry(),
+    /**
+     * Connection generation stamped onto inbound control registrations. The
+     * controller bumps this on disconnect; fanout reads it at route time.
+     */
+    private val connectionGenerationProvider: () -> Long = { 0L },
+) {
     /**
      * Per-subscriber channels. Buffering starts at [subscribe], not at collect,
      * so frames cannot be lost in the subscribe→collect handoff window. There is
@@ -63,6 +74,9 @@ class RuntimeEventFanout {
      * a reason to freeze routing app-wide.
      */
     private val subscribers = mutableMapOf<String, SubscriberSlot>()
+
+    /** Exposed for TurnEngine / controller correlation (same instance). */
+    fun inboundControlRegistry(): InboundControlRequestRegistry = inboundControlRegistry
 
     /**
      * Per-runtime turn locks. Ensures only one turn executes at a time per runtime.
@@ -115,16 +129,23 @@ class RuntimeEventFanout {
      * Runtime-scoped events go to exact (agent, conversation) subscribers.
      * Terminal-bearing stream deltas also reach same-conversation subscribers
      * (different agent) so TurnEngine can apply authoritative-terminal release.
-     * Unscoped external-tool / control requests are broadcast to every active
-     * subscriber — TurnEngine must answer them to avoid wedging the server.
+     * Unscoped external-tool / control requests register in
+     * [inboundControlRegistry] then deliver once (duplicate request_ids drop).
      */
     suspend fun route(received: AppServerReceivedFrame) {
         val channels = stateMutex.withLock {
             val runtime = received.frame.runtime
             when {
                 runtime == null -> {
-                    if (!received.frame.isUnscopedTurnControl()) emptyList()
-                    else subscribers.values.map { it.channel }
+                    if (!received.frame.isServerInitiatedControlFrame()) emptyList()
+                    else {
+                        val targets = subscribers.values.map { it.channel }
+                        // Only register when a subscriber can observe the frame;
+                        // otherwise a later replay would be dropped as Duplicate.
+                        if (targets.isEmpty()) emptyList()
+                        else if (!registerUnscopedControl(received.frame)) emptyList()
+                        else targets
+                    }
                 }
                 received.isTerminalBearingStreamDelta() -> {
                     subscribers.values.filter {
@@ -133,7 +154,14 @@ class RuntimeEventFanout {
                 }
                 else -> {
                     val key = RuntimeKey(runtime.agentId, runtime.conversationId)
-                    subscribers.values.filter { it.key == key }.map { it.channel }
+                    val targets = subscribers.values.filter { it.key == key }.map { it.channel }
+                    if (received.frame.isServerInitiatedControlFrame()) {
+                        if (targets.isEmpty()) emptyList()
+                        else if (!registerUnscopedControl(received.frame, runtime)) emptyList()
+                        else targets
+                    } else {
+                        targets
+                    }
                 }
             }
         }
@@ -143,6 +171,44 @@ class RuntimeEventFanout {
             } catch (_: ClosedSendChannelException) {
                 // Concurrent unsubscribe closed this channel after the snapshot;
                 // do not let that cancel the router's sole collector job.
+            }
+        }
+    }
+
+    /**
+     * @return true when this frame should be delivered to turn subscribers.
+     */
+    private fun registerUnscopedControl(
+        frame: AppServerInboundFrame,
+        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope? = frame.runtime,
+    ): Boolean {
+        val requestId = frame.requestId ?: return false
+        val kind = when (frame) {
+            is AppServerInboundFrame.ExternalToolCallRequest ->
+                InboundControlRequestRegistry.Kind.ExternalTool
+            is AppServerInboundFrame.ControlRequest ->
+                InboundControlRequestRegistry.Kind.Approval
+            else -> return false
+        }
+        val toolCallId = (frame as? AppServerInboundFrame.ExternalToolCallRequest)?.toolCallId
+        return when (
+            val result = inboundControlRegistry.register(
+                requestId = requestId,
+                kind = kind,
+                connectionGeneration = connectionGenerationProvider(),
+                agentId = runtime?.agentId,
+                conversationId = runtime?.conversationId,
+                toolCallId = toolCallId,
+            )
+        ) {
+            is InboundControlRequestRegistry.RegisterResult.Accepted -> true
+            // Retriable after a failed send: claim was released back to Pending.
+            is InboundControlRequestRegistry.RegisterResult.Duplicate ->
+                result.entry.state == InboundControlRequestRegistry.State.Pending
+            is InboundControlRequestRegistry.RegisterResult.GenerationFailed -> false
+        }.also { accepted ->
+            if (accepted) {
+                inboundControlRegistry.markDispatched(requestId, connectionGenerationProvider())
             }
         }
     }
@@ -230,7 +296,7 @@ class RuntimeEventFanout {
     }
 }
 
-private fun AppServerInboundFrame.isUnscopedTurnControl(): Boolean =
+private fun AppServerInboundFrame.isServerInitiatedControlFrame(): Boolean =
     this is AppServerInboundFrame.ExternalToolCallRequest ||
         this is AppServerInboundFrame.ControlRequest
 
