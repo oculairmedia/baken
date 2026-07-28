@@ -144,6 +144,23 @@ class InboundControlRequestRegistry {
         }
     }
 
+    /**
+     * Drop or reopen every Claimed entry owned by [leaseToken] when that lease
+     * exits without answering (cancel / failure). Prevents a successor lease on
+     * the same generation from being permanently blocked on Claimed leftovers.
+     */
+    fun releaseClaimsForLease(leaseToken: Long, connectionGeneration: Long) {
+        synchronized(lock) {
+            val keys = entries.keys.toList()
+            for (key in keys) {
+                val entry = entries[key] ?: continue
+                if (entry.connectionGeneration != connectionGeneration) continue
+                if (entry.state != State.Claimed || entry.leaseToken != leaseToken) continue
+                entries[key] = entry.copy(state = State.Pending, leaseToken = null)
+            }
+        }
+    }
+
     fun bindLease(
         requestId: String,
         leaseToken: Long,

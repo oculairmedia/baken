@@ -133,6 +133,8 @@ class RuntimeEventFanout(
      * [inboundControlRegistry] then deliver once (duplicate request_ids drop).
      */
     suspend fun route(received: AppServerReceivedFrame) {
+        var registeredControlRequestId: String? = null
+        var registeredControlGeneration: Long? = null
         val channels = stateMutex.withLock {
             val runtime = received.frame.runtime
             when {
@@ -143,8 +145,12 @@ class RuntimeEventFanout(
                         // Only register when a subscriber can observe the frame;
                         // otherwise a later replay would be dropped as Duplicate.
                         if (targets.isEmpty()) emptyList()
-                        else if (!registerUnscopedControl(received.frame)) emptyList()
-                        else targets
+                        else if (!registerUnscopedControl(received, runtime = null)) emptyList()
+                        else {
+                            registeredControlRequestId = received.frame.requestId
+                            registeredControlGeneration = frameGeneration(received)
+                            targets
+                        }
                     }
                 }
                 received.isTerminalBearingStreamDelta() -> {
@@ -157,31 +163,48 @@ class RuntimeEventFanout(
                     val targets = subscribers.values.filter { it.key == key }.map { it.channel }
                     if (received.frame.isServerInitiatedControlFrame()) {
                         if (targets.isEmpty()) emptyList()
-                        else if (!registerUnscopedControl(received.frame, runtime)) emptyList()
-                        else targets
+                        else if (!registerUnscopedControl(received, runtime)) emptyList()
+                        else {
+                            registeredControlRequestId = received.frame.requestId
+                            registeredControlGeneration = frameGeneration(received)
+                            targets
+                        }
                     } else {
                         targets
                     }
                 }
             }
         }
+        var delivered = false
         for (channel in channels) {
             try {
                 channel.send(received)
+                delivered = true
             } catch (_: ClosedSendChannelException) {
                 // Concurrent unsubscribe closed this channel after the snapshot;
                 // do not let that cancel the router's sole collector job.
             }
         }
+        // Mark Dispatched only after at least one successful send — otherwise a
+        // closed subscriber would leave a Dispatched entry that blocks replay.
+        val requestId = registeredControlRequestId
+        val generation = registeredControlGeneration
+        if (delivered && requestId != null && generation != null) {
+            inboundControlRegistry.markDispatched(requestId, generation)
+        }
     }
+
+    private fun frameGeneration(received: AppServerReceivedFrame): Long =
+        received.connectionGeneration ?: connectionGenerationProvider()
 
     /**
      * @return true when this frame should be delivered to turn subscribers.
      */
     private fun registerUnscopedControl(
-        frame: AppServerInboundFrame,
-        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope? = frame.runtime,
+        received: AppServerReceivedFrame,
+        runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope?,
     ): Boolean {
+        val frame = received.frame
         val requestId = frame.requestId ?: return false
         val kind = when (frame) {
             is AppServerInboundFrame.ExternalToolCallRequest ->
@@ -191,11 +214,12 @@ class RuntimeEventFanout(
             else -> return false
         }
         val toolCallId = (frame as? AppServerInboundFrame.ExternalToolCallRequest)?.toolCallId
+        val generation = frameGeneration(received)
         return when (
             val result = inboundControlRegistry.register(
                 requestId = requestId,
                 kind = kind,
-                connectionGeneration = connectionGenerationProvider(),
+                connectionGeneration = generation,
                 agentId = runtime?.agentId,
                 conversationId = runtime?.conversationId,
                 toolCallId = toolCallId,
@@ -206,10 +230,6 @@ class RuntimeEventFanout(
             is InboundControlRequestRegistry.RegisterResult.Duplicate ->
                 result.entry.state == InboundControlRequestRegistry.State.Pending
             is InboundControlRequestRegistry.RegisterResult.GenerationFailed -> false
-        }.also { accepted ->
-            if (accepted) {
-                inboundControlRegistry.markDispatched(requestId, connectionGenerationProvider())
-            }
         }
     }
 

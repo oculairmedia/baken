@@ -231,6 +231,10 @@ class DefaultAppServerController(
             runtimeCache.clear()
         }
         turnEngine.invalidateRuntime(notifyHost = false)
+        turnEngine.cancelActiveLeaseForGeneration(
+            failedGeneration = priorGeneration,
+            reason = "connection generation superseded: ${reason ?: "disconnect"}",
+        )
         _state.value = AppServerControllerState.Disconnected(reason)
     }
 

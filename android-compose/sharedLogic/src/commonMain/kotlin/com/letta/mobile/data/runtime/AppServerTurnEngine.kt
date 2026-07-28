@@ -142,6 +142,20 @@ class AppServerTurnEngine(
     private val activeLeaseRef = atomic<TurnLease?>(null)
     private val leaseTokenSeq = atomic(0L)
     private var runtime: AppServerRuntimeScope? = null
+    /** Cached external-tool results keyed by (requestId, generation) for send-retry. */
+    private val externalToolResultCache =
+        mutableMapOf<Pair<String, Long>, AppServerExternalToolResult>()
+
+    /**
+     * lgns8.22.4: cancel the active turn immediately when its connection generation
+     * is superseded. Must not wait for another inbound frame — a turn parked at a
+     * user-input gate pauses the idle watchdog and would otherwise hang forever.
+     */
+    fun cancelActiveLeaseForGeneration(failedGeneration: Long, reason: String = "connection generation superseded") {
+        val lease = activeLeaseRef.value ?: return
+        if (lease.connectionGeneration > failedGeneration) return
+        lease.ownerJob?.cancel(CancellationException(reason))
+    }
 
     /**
      * Drops the cached runtime scope so the next turn re-issues runtime_start.
@@ -195,22 +209,29 @@ class AppServerTurnEngine(
             )
             return
         }
-        val result: AppServerExternalToolResult = try {
-            when (val outcome = externalToolRegistry?.invoke(request.toolName, request.input)) {
-                is ExternalToolResult.Success -> toolResult(outcome.content, isError = false)
-                is ExternalToolResult.Error -> toolResult(outcome.error, isError = true)
-                null -> toolResult(
-                    "external tool '${request.toolName}' is not handled by this controller",
+        val cacheKey = request.requestId to generation
+        // Never re-invoke non-idempotent tools on replay after a failed send —
+        // reuse the cached result computed on the first successful claim.
+        val result: AppServerExternalToolResult = externalToolResultCache[cacheKey] ?: run {
+            val computed = try {
+                when (val outcome = externalToolRegistry?.invoke(request.toolName, request.input)) {
+                    is ExternalToolResult.Success -> toolResult(outcome.content, isError = false)
+                    is ExternalToolResult.Error -> toolResult(outcome.error, isError = true)
+                    null -> toolResult(
+                        "external tool '${request.toolName}' is not handled by this controller",
+                        isError = true,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toolResult(
+                    "external tool '${request.toolName}' failed: ${e.message ?: e::class.simpleName}",
                     isError = true,
                 )
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            toolResult(
-                "external tool '${request.toolName}' failed: ${e.message ?: e::class.simpleName}",
-                isError = true,
-            )
+            externalToolResultCache[cacheKey] = computed
+            computed
         }
         Telemetry.event(
             "AppServerTurnEngine", "externalTool.responded",
@@ -219,6 +240,7 @@ class AppServerTurnEngine(
             "toolName" to request.toolName,
             "isError" to (result.isError == true).toString(),
             "handled" to (externalToolRegistry != null).toString(),
+            "cached" to (externalToolResultCache.containsKey(cacheKey)).toString(),
         )
         runCatching {
             client.sendExternalToolResponse(
@@ -226,9 +248,11 @@ class AppServerTurnEngine(
             )
         }.onSuccess {
             inboundControlRegistry.markAnswered(request.requestId, generation)
+            externalToolResultCache.remove(cacheKey)
         }.onFailure {
             Telemetry.error("AppServerTurnEngine", "externalTool.responseSendFailed", it)
             // Keep retriable: server never saw the response and will re-emit.
+            // Cached result above prevents re-invoking the tool on replay.
             inboundControlRegistry.releaseClaim(request.requestId, leaseToken, generation)
         }
     }
@@ -566,6 +590,10 @@ class AppServerTurnEngine(
                 val releasedOwner = activeTurnOwnerRef.value
                 val releasedLease = activeLeaseRef.value
                 if (releasedLease?.token == leaseToken) {
+                    inboundControlRegistry.releaseClaimsForLease(
+                        leaseToken = leaseToken,
+                        connectionGeneration = releasedLease.connectionGeneration,
+                    )
                     activeLeaseRef.compareAndSet(releasedLease, null)
                     activeTurnOwnerRef.compareAndSet(releasedOwner, null)
                 }

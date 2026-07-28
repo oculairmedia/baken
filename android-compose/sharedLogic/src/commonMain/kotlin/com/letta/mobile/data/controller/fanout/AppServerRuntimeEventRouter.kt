@@ -27,11 +27,8 @@ class AppServerRuntimeEventRouter(
 ) {
     private val collectorJob = atomic<Job?>(null)
 
-<<<<<<< HEAD
-=======
     fun inboundControlRegistry(): InboundControlRequestRegistry = inboundControlRegistry
 
->>>>>>> e45fbc4c7 (feat(appserver): correlate inbound control/external-tool requests by registry)
     /**
      * Attach a sole collector. No-op when an active collector is already running
      * against the same stable inbound pipe (reconnect must not tear it down —

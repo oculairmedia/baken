@@ -113,6 +113,13 @@ class ReconnectingAppServerClient(
     override val isConnected: Flow<Boolean> = _state.map { it is ReconnectingClientState.Ready }
 
     private var current: AppServerClientGeneration? = null
+    /**
+     * lgns8.22.4: mirrors DefaultAppServerController.connectionGeneration — starts
+     * at 0 and increments once per Served disconnect (same event that bumps the
+     * controller). Captured at pipe-start so delayed SharedFlow delivery cannot
+     * register controls under a successor generation.
+     */
+    private val pipeGenerationSeq = kotlinx.atomicfu.atomic(0L)
 
     /**
      * Runs the supervise loop until a terminal state or scope cancellation.
@@ -128,6 +135,9 @@ class ReconnectingAppServerClient(
                     is GenerationOutcome.Served -> {
                         attempt = 0
                         listener.onDisconnected(outcome.reason)
+                        // Keep pipe stamps aligned with controller.connectionGeneration
+                        // (bumped inside onTransportDisconnected via the listener).
+                        pipeGenerationSeq.incrementAndGet()
                     }
                     is GenerationOutcome.NeverReady -> Unit
                     is GenerationOutcome.Terminal -> {
@@ -199,7 +209,12 @@ class ReconnectingAppServerClient(
         // snapshots emitted during onRecovered. Starting the pipe after recovery
         // drops those frames and leaves skill.list / subagents empty until an
         // unrelated later event.
-        val pipe = scope.launch { generation.client.events.collect { _events.emit(it) } }
+        val pipeGeneration = pipeGenerationSeq.value
+        val pipe = scope.launch {
+            generation.client.events.collect { frame ->
+                _events.emit(frame.copy(connectionGeneration = pipeGeneration))
+            }
+        }
 
         // Reattach runtimes / re-register tools / sync BEFORE reporting Ready,
         // so external callers never observe a half-recovered generation. The
