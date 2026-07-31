@@ -41,6 +41,14 @@ data class MemoryParitySummary(
     val totalMemoryTokens: Int = 0,
     val contextWindowUsed: Int? = null,
     val contextWindowLimit: Int? = null,
+    /**
+     * False until a real load produced these numbers — the controller's initial
+     * state and its error fallback both leave it false. An UNKNOWN count must
+     * render as "—", never as a confident "0": a zero that actually means
+     * "not fetched yet" (or "fetch failed") sends users bug-hunting for data
+     * that is merely still in flight.
+     */
+    val loaded: Boolean = false,
 ) {
     val contextUsageLabel: String = when {
         contextWindowUsed != null && contextWindowLimit != null -> "$contextWindowUsed / $contextWindowLimit"
@@ -49,13 +57,23 @@ data class MemoryParitySummary(
         else -> "Not loaded"
     }
 
+    private fun countLabel(count: Int): String = if (loaded) count.toString() else UNKNOWN_VALUE
+
     val metrics: List<MemorySummaryMetric> = listOf(
-        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", skillCount.toString()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", memoryBlockCount.toString()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Schedules, "Schedules", scheduleCount.toString()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", channelCount.toString()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Context, "Context", contextUsageLabel),
+        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", countLabel(skillCount)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", countLabel(memoryBlockCount)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Schedules, "Schedules", countLabel(scheduleCount)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", countLabel(channelCount)),
+        MemorySummaryMetric(
+            MemorySummaryMetricKind.Context,
+            "Context",
+            if (loaded) contextUsageLabel else UNKNOWN_VALUE,
+        ),
     )
+
+    private companion object {
+        const val UNKNOWN_VALUE = "—"
+    }
 }
 
 @Serializable
@@ -339,6 +357,8 @@ object MemoryParityMapper {
         backendDescriptor: BackendDescriptor,
         channelTransportState: ChannelTransportState,
         contextWindowOverview: ContextWindowOverview? = null,
+        /** False only for the error-fallback build — renders counts as "—". */
+        loaded: Boolean = true,
     ): MemoryParityState {
         val selectedAgent = if (selectedAgentId != null) {
             agents.firstOrNull { it.id.value == selectedAgentId }
@@ -371,6 +391,7 @@ object MemoryParityMapper {
                 totalMemoryTokens = contextWindowOverview.totalMemoryTokens(),
                 contextWindowUsed = contextWindowOverview?.contextWindowSizeCurrent,
                 contextWindowLimit = selectedAgent?.contextWindowLimit,
+                loaded = loaded,
             ),
             graph = memoryGraph(
                 selectedAgent = selectedAgent,

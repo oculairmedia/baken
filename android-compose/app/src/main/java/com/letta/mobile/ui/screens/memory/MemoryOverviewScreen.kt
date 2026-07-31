@@ -594,6 +594,7 @@ private fun previewMemoryState(): MemoryParityControllerState =
                 totalMemoryTokens = 1204,
                 contextWindowUsed = 1204,
                 contextWindowLimit = 8192,
+                loaded = true,
             ),
         ),
         agents = listOf(

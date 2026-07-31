@@ -112,6 +112,9 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
                 backendDescriptor = graph.backendDescriptor,
                 channelTransportState = channelState,
                 contextWindowOverview = null,
+                // Nothing actually loaded — counts must render "—", not a
+                // confident 0 that reads as "this agent has no memory".
+                loaded = false,
             )
             stateFlow.value = MemoryParityControllerState(
                 memory = fallback,
