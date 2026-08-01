@@ -31,6 +31,40 @@ data class MemoryParityState(
             ?: "Skills, memory, schedules, and channels for the active backend."
 }
 
+/**
+ * Which of the summary's numbers came from a fetch that actually succeeded.
+ *
+ * One global flag was not enough: the loads are independent and fail
+ * independently. A failed `schedule.list` used to leave the Schedules metric
+ * rendering a confident `0` because the OUTER load returned normally, and an
+ * agent-load failure used to blank the Channels metric even though the channel
+ * state is read straight off the live transport and was never in doubt.
+ * Unknown must be per-metric, because knowledge is.
+ */
+@Serializable
+@Immutable
+data class MemoryParityLoaded(
+    val skills: Boolean = false,
+    val blocks: Boolean = false,
+    val schedules: Boolean = false,
+    val channels: Boolean = false,
+    val context: Boolean = false,
+) {
+    companion object {
+        /** Nothing fetched yet: every count renders "—". */
+        val None = MemoryParityLoaded()
+
+        /** Everything fetched — the all-green path, and the test default. */
+        val All = MemoryParityLoaded(
+            skills = true,
+            blocks = true,
+            schedules = true,
+            channels = true,
+            context = true,
+        )
+    }
+}
+
 @Serializable
 @Immutable
 data class MemoryParitySummary(
@@ -42,13 +76,14 @@ data class MemoryParitySummary(
     val contextWindowUsed: Int? = null,
     val contextWindowLimit: Int? = null,
     /**
-     * False until a real load produced these numbers — the controller's initial
-     * state and its error fallback both leave it false. An UNKNOWN count must
-     * render as "—", never as a confident "0": a zero that actually means
-     * "not fetched yet" (or "fetch failed") sends users bug-hunting for data
-     * that is merely still in flight.
+     * Per-metric provenance. Every flag is false until a fetch actually
+     * produced that number — the controller's initial state leaves them all
+     * false, and each recoverable sub-load clears only its own. An UNKNOWN
+     * count must render as "—", never as a confident "0": a zero that actually
+     * means "not fetched yet" (or "fetch failed") sends users bug-hunting for
+     * data that is merely still in flight.
      */
-    val loaded: Boolean = false,
+    val loaded: MemoryParityLoaded = MemoryParityLoaded.None,
 ) {
     val contextUsageLabel: String = when {
         contextWindowUsed != null && contextWindowLimit != null -> "$contextWindowUsed / $contextWindowLimit"
@@ -57,17 +92,21 @@ data class MemoryParitySummary(
         else -> "Not loaded"
     }
 
-    private fun countLabel(count: Int): String = if (loaded) count.toString() else UNKNOWN_VALUE
+    private fun countLabel(count: Int, known: Boolean): String = if (known) count.toString() else UNKNOWN_VALUE
 
     val metrics: List<MemorySummaryMetric> = listOf(
-        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", countLabel(skillCount)),
-        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", countLabel(memoryBlockCount)),
-        MemorySummaryMetric(MemorySummaryMetricKind.Schedules, "Schedules", countLabel(scheduleCount)),
-        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", countLabel(channelCount)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", countLabel(skillCount, loaded.skills)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", countLabel(memoryBlockCount, loaded.blocks)),
+        MemorySummaryMetric(
+            MemorySummaryMetricKind.Schedules,
+            "Schedules",
+            countLabel(scheduleCount, loaded.schedules),
+        ),
+        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", countLabel(channelCount, loaded.channels)),
         MemorySummaryMetric(
             MemorySummaryMetricKind.Context,
             "Context",
-            if (loaded) contextUsageLabel else UNKNOWN_VALUE,
+            if (loaded.context) contextUsageLabel else UNKNOWN_VALUE,
         ),
     )
 
@@ -357,8 +396,8 @@ object MemoryParityMapper {
         backendDescriptor: BackendDescriptor,
         channelTransportState: ChannelTransportState,
         contextWindowOverview: ContextWindowOverview? = null,
-        /** False only for the error-fallback build — renders counts as "—". */
-        loaded: Boolean = true,
+        /** Per-metric provenance; anything false renders that count as "—". */
+        loaded: MemoryParityLoaded = MemoryParityLoaded.All,
     ): MemoryParityState {
         val selectedAgent = if (selectedAgentId != null) {
             agents.firstOrNull { it.id.value == selectedAgentId }

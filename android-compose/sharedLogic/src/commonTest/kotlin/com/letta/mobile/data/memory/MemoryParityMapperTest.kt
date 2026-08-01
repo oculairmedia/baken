@@ -302,6 +302,52 @@ class MemoryParityMapperTest {
         assertEquals("2026-06-20T12:00:00Z", schedule.nextRunLabel)
     }
 
+    @Test
+    fun aFailedSubLoadRendersOnlyItsOwnMetricAsUnknown() {
+        // The reported hole: a failing `schedule.list` was swallowed into an
+        // empty list, and because the OUTER load returned normally the
+        // Schedules metric showed a confident "0" for data never fetched.
+        // Everything the load DID retrieve must stay a real number.
+        val state = MemoryParityMapper.build(
+            agents = listOf(sampleAgent()),
+            selectedAgentId = "agent-1",
+            allTools = emptyList(),
+            schedules = emptyList(),
+            backendDescriptor = sampleBackend(),
+            channelTransportState = ChannelTransportState.Idle,
+            loaded = MemoryParityLoaded.All.copy(schedules = false),
+        )
+
+        assertEquals(
+            listOf("Skills" to "1", "Blocks" to "1", "Schedules" to "—", "Channels" to "1"),
+            state.summary.metrics
+                .filter { it.kind != MemorySummaryMetricKind.Context }
+                .map { it.label to it.value },
+        )
+    }
+
+    @Test
+    fun channelsStayKnownWhenTheAgentReadsFail() {
+        // The channel state is read off the live transport before any backend
+        // call, so an agent-load failure does not make it unknown. Blanking it
+        // contradicted the connected/disconnected channel section rendered
+        // directly below the metric.
+        val state = MemoryParityMapper.build(
+            agents = emptyList(),
+            selectedAgentId = null,
+            allTools = emptyList(),
+            schedules = emptyList(),
+            backendDescriptor = sampleBackend(),
+            channelTransportState = ChannelTransportState.Idle,
+            loaded = MemoryParityLoaded(channels = true),
+        )
+
+        assertEquals(
+            listOf("Skills" to "—", "Blocks" to "—", "Schedules" to "—", "Channels" to "1", "Context" to "—"),
+            state.summary.metrics.map { it.label to it.value },
+        )
+    }
+
     private fun MemoryParityState.section(kind: MemoryParitySectionKind): MemoryParitySection =
         sections.first { it.kind == kind }
 

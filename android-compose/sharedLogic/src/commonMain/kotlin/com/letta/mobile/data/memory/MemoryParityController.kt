@@ -71,30 +71,46 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
             val selectedAgent = agents.resolveSelection(requestedAgentId)
             selectedAgentId = selectedAgent?.id?.value
 
-            val allTools = recoverOrDefault(emptyList()) {
+            val allTools = recover(emptyList()) {
                 graph.toolRepository.refreshToolsIfStale(maxAgeMs = maxAgeMs)
                 graph.toolRepository.getTools().value
             }
 
             val schedules = selectedAgent?.id?.value?.let { agentId ->
-                recoverOrDefault(emptyList()) {
+                recover(emptyList()) {
                     graph.scheduleRepository.refreshSchedules(agentId)
                     graph.scheduleRepository.getSchedules(agentId).first()
                 }
-            }.orEmpty()
+            }
 
             val contextWindow = selectedAgent?.id?.let { agentId ->
-                recoverOrDefault(null) { graph.agentRepository.getContextWindow(agentId) }
+                recover(null) { graph.agentRepository.getContextWindow(agentId) }
             }
+
+            // Each metric reports only its OWN provenance. A swallowed
+            // schedule.list failure must not be laundered into a confident
+            // "0 schedules" just because the surrounding load returned
+            // normally. Skills/Blocks ride the agent read that succeeded
+            // above; with no agent selected, Skills falls back to the tool
+            // listing, so it is known only if that listing came back.
+            val loaded = MemoryParityLoaded(
+                skills = selectedAgent != null || allTools.ok,
+                blocks = selectedAgent != null,
+                schedules = schedules?.ok == true,
+                context = contextWindow?.ok == true,
+                // Read synchronously off the live transport — never in doubt.
+                channels = true,
+            )
 
             val memory = MemoryParityMapper.build(
                 agents = agents,
                 selectedAgentId = selectedAgent?.id?.value,
-                allTools = allTools,
-                schedules = schedules,
+                allTools = allTools.value,
+                schedules = schedules?.value.orEmpty(),
                 backendDescriptor = graph.backendDescriptor,
                 channelTransportState = channelState,
-                contextWindowOverview = contextWindow,
+                contextWindowOverview = contextWindow?.value,
+                loaded = loaded,
             )
             stateFlow.value = MemoryParityControllerState(
                 memory = memory,
@@ -112,9 +128,13 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
                 backendDescriptor = graph.backendDescriptor,
                 channelTransportState = channelState,
                 contextWindowOverview = null,
-                // Nothing actually loaded — counts must render "—", not a
-                // confident 0 that reads as "this agent has no memory".
-                loaded = false,
+                // The agent-side reads produced nothing, so those counts must
+                // render "—" rather than a confident 0 that reads as "this
+                // agent has no memory". The channel state, however, came off
+                // the live transport before we ever called the backend — it is
+                // still known, and blanking it would contradict the connected/
+                // disconnected channel section rendered right below it.
+                loaded = MemoryParityLoaded(channels = true),
             )
             stateFlow.value = MemoryParityControllerState(
                 memory = fallback,
@@ -131,16 +151,24 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
             firstOrNull()
         }
 
-    private suspend fun <T> recoverOrDefault(
+    /**
+     * A recovered sub-load: the value to render, and whether it is real.
+     * Returning the bare default lost the distinction between "fetched, and it
+     * is empty" and "the fetch failed", which is exactly the distinction the
+     * summary needs to decide between "0" and "—".
+     */
+    private class Recovered<T>(val value: T, val ok: Boolean)
+
+    private suspend fun <T> recover(
         defaultValue: T,
         block: suspend () -> T,
-    ): T =
+    ): Recovered<T> =
         try {
-            block()
+            Recovered(block(), ok = true)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Throwable) {
-            defaultValue
+            Recovered(defaultValue, ok = false)
         }
 
     private companion object {
