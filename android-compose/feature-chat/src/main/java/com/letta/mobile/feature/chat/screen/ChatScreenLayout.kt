@@ -427,6 +427,7 @@ private fun ChatScreenComposerColumn(params: ChatScreenComposerColumnParams) {
             composerState = params.composerState,
             viewModel = params.viewModel,
             navigation = params.navigation,
+            bottomInsetDp = params.bottomInsetDp,
         )
     }
 }
@@ -474,6 +475,7 @@ private fun ChatScreenComposerInputSection(
     composerState: ChatComposerState,
     viewModel: AdminChatViewModel,
     navigation: ChatScreenNavigationCallbacks,
+    bottomInsetDp: Dp = 0.dp,
 ) {
     val launchPicker = rememberImageAttachmentPicker(
         onPicked = { viewModel.addAttachment(it) },
@@ -508,6 +510,7 @@ private fun ChatScreenComposerInputSection(
         } else {
             emptyList()
         },
+        bottomInsetDp = bottomInsetDp,
     )
 }
 

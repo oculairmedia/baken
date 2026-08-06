@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.window.Dialog
@@ -141,6 +142,7 @@ internal fun ChatComposer(
     onSlashCommandUninstall: (SlashCommand) -> Unit = {},
     availableTools: List<Tool> = emptyList(),
     isCancelling: Boolean = false,
+    bottomInsetDp: Dp = 0.dp,
 ) {
     val model = ChatComposerUiModel(
         inputText = inputText,
@@ -164,6 +166,7 @@ internal fun ChatComposer(
         model = model,
         callbacks = callbacks,
         modifier = modifier,
+        bottomInsetDp = bottomInsetDp,
     )
 }
 
@@ -172,6 +175,7 @@ private fun ChatComposerContent(
     model: ChatComposerUiModel,
     callbacks: ChatComposerCallbacks,
     modifier: Modifier,
+    bottomInsetDp: Dp = 0.dp,
 ) {
     var previewAttachment by remember { mutableStateOf<MessageContentPart.Image?>(null) }
     var showComposerActions by remember { mutableStateOf(false) }
@@ -223,6 +227,7 @@ private fun ChatComposerContent(
             ),
             callbacks = callbacks,
             onOpenActions = { showComposerActions = true },
+            bottomInsetDp = bottomInsetDp,
         )
     }
 
@@ -324,6 +329,7 @@ private fun ChatComposerInput(
     state: ChatComposerInputState,
     callbacks: ChatComposerCallbacks,
     onOpenActions: () -> Unit,
+    bottomInsetDp: Dp = 0.dp,
 ) {
     val model = state.model
     val hasSendableContent = model.inputText.isNotBlank() || model.pendingAttachments.isNotEmpty()
@@ -365,6 +371,7 @@ private fun ChatComposerInput(
         onSend = { text ->
             if (model.isStreaming) callbacks.onStop() else callbacks.onSend(text)
         },
+        bottomInsetDp = bottomInsetDp,
     )
 }
 

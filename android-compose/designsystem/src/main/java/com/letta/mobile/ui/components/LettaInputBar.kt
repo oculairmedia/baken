@@ -24,9 +24,12 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -216,6 +219,7 @@ fun LettaInputBar(
     itemSpacing: Dp = 8.dp,
     leadingContent: (@Composable () -> Unit)? = null,
     customTrailingContent: (@Composable () -> Unit)? = null,
+    bottomInsetDp: Dp = 0.dp,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -295,77 +299,82 @@ fun LettaInputBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(composerCorner),
+        shape = composerShape,
         color = composerColor,
         tonalElevation = composerElevation,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-        ) {
-            leadingContent?.let { content ->
-                Box(modifier = Modifier.align(Alignment.Bottom)) {
-                    content()
-                }
-            }
-            TextField(
-                value = text,
-                onValueChange = onTextChange,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .onFocusChanged { focused.value = it.isFocused },
-                placeholder = {
-                    Text(
-                        placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = colorScheme.onSurface,
-                ),
-                maxLines = maxLines,
-                singleLine = maxLines == 1,
-                shape = RoundedCornerShape(composerCorner),
-                colors = TextFieldDefaults.colors(
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    cursorColor = colorScheme.primary,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(
-                    onSend = {
-                        if (canSend) {
-                            HapticEffects.confirm(haptic, view)
-                            onSend(text)
-                        }
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            ) {
+                leadingContent?.let { content ->
+                    Box(modifier = Modifier.align(Alignment.Bottom)) {
+                        content()
+                    }
+                }
+                TextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { focused.value = it.isFocused },
+                    placeholder = {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colorScheme.onSurfaceVariant,
+                        )
                     },
-                ),
-            )
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = colorScheme.onSurface,
+                    ),
+                    maxLines = maxLines,
+                    singleLine = maxLines == 1,
+                    shape = composerShape,
+                    colors = TextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        cursorColor = colorScheme.primary,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (canSend) {
+                                HapticEffects.confirm(haptic, view)
+                                onSend(text)
+                            }
+                        },
+                    ),
+                )
 
-            ComposerTrailingAction(
-                spec = ComposerTrailingActionSpec(
-                    visible = actionVisible,
-                    canSend = canSend,
-                    text = text,
-                    onSend = onSend,
-                    icon = actionIcon,
-                    contentDescription = actionContentDescription,
-                    containerColor = actionContainerColor ?: colorScheme.primary,
-                    contentColor = actionContentColor ?: colorScheme.onPrimary,
-                    visualScale = actionVisualScale,
-                    pulseScale = actionPulseScale,
-                    motionPreference = motionPreference,
-                    customContent = customTrailingContent,
-                ),
-                modifier = Modifier.align(Alignment.Bottom),
-            )
+                ComposerTrailingAction(
+                    spec = ComposerTrailingActionSpec(
+                        visible = actionVisible,
+                        canSend = canSend,
+                        text = text,
+                        onSend = onSend,
+                        icon = actionIcon,
+                        contentDescription = actionContentDescription,
+                        containerColor = actionContainerColor ?: colorScheme.primary,
+                        contentColor = actionContentColor ?: colorScheme.onPrimary,
+                        visualScale = actionVisualScale,
+                        pulseScale = actionPulseScale,
+                        motionPreference = motionPreference,
+                        customContent = customTrailingContent,
+                    ),
+                    modifier = Modifier.align(Alignment.Bottom),
+                )
+            }
+            if (bottomInsetDp > 0.dp) {
+                Spacer(modifier = Modifier.height(bottomInsetDp))
+            }
         }
     }
 }
