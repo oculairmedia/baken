@@ -39,6 +39,8 @@ import com.letta.mobile.ui.components.rememberReducedMotionEnabled
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.letta.mobile.ui.theme.LettaChatTheme
+import com.letta.mobile.ui.theme.chatDimens
+import com.letta.mobile.ui.theme.chatShapes
 import com.letta.mobile.data.chat.projection.StepDotIcon
 import com.letta.mobile.ui.chat.render.runStepDotColor
 import com.letta.mobile.data.chat.projection.runStepDotIcon
@@ -243,49 +245,85 @@ internal fun RunBlock(
                     },
                     label = "RunBlockExpandCollapse",
                 ) { isCollapsed ->
-                    val visibleMessages = if (isCollapsed) {
-                        listOf(selectCollapsedPreview(messages))
-                    } else {
-                        messages
-                    }
-                    val visibleSteps = remember(visibleMessages, useProjectedTimeline) {
-                        compactRunToolCallSteps(visibleMessages, groupSingleToolCall = useProjectedTimeline)
-                    }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        visibleSteps.forEachIndexed { idx, step ->
-                            key(step.key) {
-                                val position = when {
-                                    isCollapsed -> GroupPosition.None
-                                    visibleSteps.size == 1 -> GroupPosition.None
-                                    idx == 0 -> GroupPosition.First
-                                    idx == visibleSteps.lastIndex -> GroupPosition.Last
-                                    else -> GroupPosition.Middle
-                                }
-                                val drawLineAbove = idx > 0
-                                val drawLineBelow = idx < visibleSteps.lastIndex
-                                when (step) {
-                                    is RunTimelineStep.Message -> RunMessageStepRow(
-                                        message = step.message,
-                                        position = position,
-                                        runIdentityColor = runIdentityColor,
-                                        drawLineAbove = drawLineAbove,
-                                        drawLineBelow = drawLineBelow,
-                                        renderRow = renderRow,
-                                    )
+                    RunBlockStepsColumn(
+                        messages = messages,
+                        isCollapsed = isCollapsed,
+                        useProjectedTimeline = useProjectedTimeline,
+                        runIdentityColor = runIdentityColor,
+                        isStreaming = isStreaming,
+                        activeApprovalRequestId = activeApprovalRequestId,
+                        onApprovalDecision = onApprovalDecision,
+                        renderRow = renderRow,
+                    )
+                }
+            }
+        }
+    }
+}
 
-                                    is RunTimelineStep.ToolCallGroup -> RunToolCallGroupStepRow(
-                                        step = step,
-                                        runIdentityColor = runIdentityColor,
-                                        drawLineAbove = drawLineAbove,
-                                        drawLineBelow = drawLineBelow,
-                                        animateRows = isStreaming,
-                                        activeApprovalRequestId = activeApprovalRequestId,
-                                        onApprovalDecision = onApprovalDecision,
-                                    )
-                                }
-                            }
-                        }
-                    }
+/**
+ * Renders the per-step rows inside a [RunBlock] (the visible-steps Column
+ * that lives under the expand/collapse [AnimatedContent]). Extracted so the
+ * preview-only slim wrapper can reuse it without duplicating the loop body.
+ *
+ * Production behavior is unchanged: this helper is called from exactly the
+ * same place [RunBlock] used to inline the loop, with the same parameters
+ * (the `AnimatedContent` wrapper stays in [RunBlock]).
+ */
+@Composable
+private fun RunBlockStepsColumn(
+    messages: List<UiMessage>,
+    isCollapsed: Boolean,
+    useProjectedTimeline: Boolean,
+    runIdentityColor: androidx.compose.ui.graphics.Color,
+    isStreaming: Boolean,
+    activeApprovalRequestId: String?,
+    onApprovalDecision: ((String, List<String>, Boolean, String?) -> Unit)?,
+    renderRow: @Composable (
+        message: UiMessage,
+        position: GroupPosition,
+        rowModifier: Modifier,
+    ) -> Unit,
+) {
+    val visibleMessages = if (isCollapsed) {
+        listOf(selectCollapsedPreview(messages))
+    } else {
+        messages
+    }
+    val visibleSteps = remember(visibleMessages, useProjectedTimeline) {
+        compactRunToolCallSteps(visibleMessages, groupSingleToolCall = useProjectedTimeline)
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        visibleSteps.forEachIndexed { idx, step ->
+            key(step.key) {
+                val position = when {
+                    isCollapsed -> GroupPosition.None
+                    visibleSteps.size == 1 -> GroupPosition.None
+                    idx == 0 -> GroupPosition.First
+                    idx == visibleSteps.lastIndex -> GroupPosition.Last
+                    else -> GroupPosition.Middle
+                }
+                val drawLineAbove = idx > 0
+                val drawLineBelow = idx < visibleSteps.lastIndex
+                when (step) {
+                    is RunTimelineStep.Message -> RunMessageStepRow(
+                        message = step.message,
+                        position = position,
+                        runIdentityColor = runIdentityColor,
+                        drawLineAbove = drawLineAbove,
+                        drawLineBelow = drawLineBelow,
+                        renderRow = renderRow,
+                    )
+
+                    is RunTimelineStep.ToolCallGroup -> RunToolCallGroupStepRow(
+                        step = step,
+                        runIdentityColor = runIdentityColor,
+                        drawLineAbove = drawLineAbove,
+                        drawLineBelow = drawLineBelow,
+                        animateRows = isStreaming,
+                        activeApprovalRequestId = activeApprovalRequestId,
+                        onApprovalDecision = onApprovalDecision,
+                    )
                 }
             }
         }
@@ -617,18 +655,104 @@ private fun previewRunMessage(spec: PreviewRunMessageSpec): UiMessage = UiMessag
 private fun previewRunBubble(message: UiMessage, position: GroupPosition, rowModifier: Modifier) {
     // Bubble geometry mirrors `MessageBubbleSurface` enough to keep the
     // timeline dot anchored on the first text baseline
-    // (DefaultStepDotCenterY = 17.dp). Anything heavier than 7.dp vertical
-    // padding pushes the text below the dot.
+    // (DefaultStepDotCenterY = 17.dp). Anything heavier than the token's
+    // bubblePaddingVertical pushes the text below the dot.
+    //
+    // Single source of truth: the design-system chat shape + dimens tokens
+    // (LettaChatTokens.shapes.bubbleRadiusDp / dimens.bubblePaddingHorizontalDp /
+    // bubblePaddingVerticalDp). If the design system tightens or loosens the
+    // bubble, this preview follows automatically — no second copy of the
+    // numbers to drift.
+    val bubbleRadius = MaterialTheme.chatShapes.bubbleRadius
+    val bubblePaddingHorizontal = MaterialTheme.chatDimens.bubblePaddingHorizontal
+    val bubblePaddingVertical = MaterialTheme.chatDimens.bubblePaddingVertical
     androidx.compose.material3.Surface(
-        modifier = rowModifier.padding(vertical = 7.dp),
+        modifier = rowModifier.padding(vertical = bubblePaddingVertical),
         color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(bubbleRadius),
     ) {
         androidx.compose.material3.Text(
             text = message.content,
-            modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp),
+            modifier = androidx.compose.ui.Modifier.padding(horizontal = bubblePaddingHorizontal),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/**
+ * Preview wrapper that delegates straight to [RunBlock].
+ *
+ * Preview spacing note (letta-mobile handoff, RunBlock preview tightening):
+ * the runtime text-to-text gap between `RunActivityDisclosure`'s "Worked"
+ * title and the first step's first baseline is ~22-23dp (driven by the
+ * disclosure's own verticalPadding + minHeight). An earlier attempt tried
+ * to tighten the preview by passing `modifier = Modifier.offset(y = (-5).dp)`
+ * to `RunBlock`, but `RunActivityDisclosure` and the steps `Box` are
+ * siblings inside the same `Column`, so a single offset shifts them
+ * together and the internal gap is unchanged — only the top edge moved
+ * (and clipped the frame).
+ *
+ */
+/**
+ * Slim preview-only wrapper that renders the [RunActivityDisclosure] header
+ * and the per-step rows directly so the gap between them can be tightened
+ * independently of the runtime layout. Used by [RunBlockExpandedPreview] as
+ * a single-preview rollout of the tightened spacing; the broader preview
+ * set still goes through [PreviewRunBlock] (which mirrors runtime
+ * geometry exactly) until this is approved.
+ *
+ * Reuses the shared [RunBlockStepsColumn] helper that production
+ * [RunBlock] uses for its per-step rendering, so there's no step-row
+ * duplication between production and the slim preview.
+ */
+@Composable
+private fun PreviewRunBlockSlim(spec: PreviewRunBlockSpec) {
+    LettaPreviewFrame {
+        LettaChatTheme {
+            val uiMessages = spec.messages.toUiMessages()
+            val activity = projectRunActivity(uiMessages, spec.isStreaming)
+                ?: return@LettaChatTheme
+            val collapsible = uiMessages.size > 1
+            // Single Column drives both the disclosure header and the
+            // steps body below it; the timeline gutter is painted by the
+            // step rows themselves (mirrors production RunBlock's outer
+            // Column shape).
+            Column(modifier = Modifier.fillMaxWidth()) {
+                RunActivityDisclosure(
+                    activity = activity,
+                    collapsed = !spec.expanded,
+                    onToggleCollapsed = {},
+                    collapsible = collapsible,
+                    // Preview-only: route through "simple" mode so the
+                    // disclosure shrinks its own minHeight (48dp -> 36dp)
+                    // and verticalPadding (6dp -> 4dp), which together
+                    // collapses the text-to-text gap well below the
+                    // runtime ~22dp without touching production layout.
+                    chatMode = "simple",
+                )
+                // Preview-only: tighter than the runtime layout (~22dp gap
+                // driven by RunActivityDisclosure's verticalPadding + minHeight).
+                // Target ~8dp text-to-text.
+                Spacer(modifier = Modifier.height(8.dp))
+                // Preview-only: offset the steps column up by 8dp so the
+                // step bubble's design-system top padding (chatDimens
+                // bubblePaddingVertical) doesn't double up with our spacer
+                // and create a visible gap that's looser than the runtime
+                // layout this preview is supposed to mirror tightly.
+                Box(modifier = Modifier.offset(y = (-8).dp)) {
+                    RunBlockStepsColumn(
+                        messages = uiMessages,
+                        isCollapsed = !spec.expanded,
+                        useProjectedTimeline = LocalUseProjectedToolTimeline.current,
+                        runIdentityColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f),
+                        isStreaming = spec.isStreaming,
+                        activeApprovalRequestId = null,
+                        onApprovalDecision = null,
+                        renderRow = ::previewRunBubble,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -636,15 +760,11 @@ private fun previewRunBubble(message: UiMessage, position: GroupPosition, rowMod
 private fun PreviewRunBlock(spec: PreviewRunBlockSpec) {
     LettaPreviewFrame {
         LettaChatTheme {
-            // -10.dp pulls the disclosure header's trailing minHeight padding
-            // up against the first step's text so the preview is tighter than
-            // the runtime layout. The production gap stays untouched.
             RunBlock(
                 messages = spec.messages.toUiMessages(),
                 collapsed = !spec.expanded,
                 onToggleCollapsed = {},
                 isStreaming = spec.isStreaming,
-                modifier = Modifier.offset(y = (-10).dp),
                 renderRow = ::previewRunBubble,
             )
         }
@@ -665,24 +785,32 @@ private val previewRunBlockThreeStepMessages = PreviewRunMessages(
     ),
 )
 
-@Composable
-private fun PreviewRunBlockMultiStep(expanded: Boolean) = PreviewRunBlock(
-    PreviewRunBlockSpec(
-        messages = previewRunBlockThreeStepMessages,
-        expanded = expanded,
-    ),
-)
-
 @PreviewLightDark
 @Composable
 private fun RunBlockExpandedPreview() {
-    PreviewRunBlockMultiStep(expanded = true)
+    // Rollout target for the tightened preview spacing. Collapsed + Working
+    // previews still go through PreviewRunBlock until this is approved.
+    PreviewRunBlockSlim(
+        PreviewRunBlockSpec(
+            messages = previewRunBlockThreeStepMessages,
+            expanded = true,
+        ),
+    )
 }
 
 @PreviewLightDark
 @Composable
 private fun RunBlockCollapsedPreview() {
-    PreviewRunBlockMultiStep(expanded = false)
+    // Mirrors the tightened spacing rollout used by RunBlockExpandedPreview:
+    // routes through PreviewRunBlockSlim so the gap between the
+    // RunActivityDisclosure "Worked" title and the first step is the
+    // preview-tuned ~8dp instead of the runtime ~22dp.
+    PreviewRunBlockSlim(
+        PreviewRunBlockSpec(
+            messages = previewRunBlockThreeStepMessages,
+            expanded = false,
+        ),
+    )
 }
 
 @PreviewLightDark
