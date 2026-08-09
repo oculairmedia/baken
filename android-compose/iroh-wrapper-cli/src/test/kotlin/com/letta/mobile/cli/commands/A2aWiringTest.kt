@@ -13,8 +13,15 @@ import com.letta.mobile.data.transport.iroh.IrohAgentMessage
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -488,6 +495,56 @@ class A2aWiringTest {
         assertEquals("Agent not found in registry", dropEvent.attrs["error"])
     }
 
+    /**
+     * letta-mobile-xtlj1: when the parent scope is cancelled mid-conversationCreate,
+     * the cancellation must propagate out of [handleCreateAndDeliver] instead of
+     * being swallowed by runCatching and converted into an `a2a.drop` event with
+     * `reason=no_conversation_create_path`.
+     *
+     * The fake client's `conversationCreate` suspends forever (`delay(Long.MAX_VALUE)`);
+     * cancelling the parent scope cancels the suspended call, and the helper must
+     * re-throw the CancellationException BEFORE recording it as an appServerError.
+     *
+     * Regression: prior to xtlj1 this test would fail with a `no_conversation_create_path`
+     * drop event and `appServerError` populated with the cancellation's class name —
+     * both signals that the wrapper shutdown was silently mis-reported as a real error.
+     */
+    @Test
+    fun `handleCreateAndDeliver propagates CancellationException when scope cancels mid-conversationCreate`() {
+        com.letta.mobile.util.Telemetry.clear()
+        val client = HangingCreateClient()
+        val message = IrohAgentMessage(
+            fromAgentId = "letta_agent-from-1",
+            toAgentId = "letta_agent-to-2",
+            body = "test-cancel",
+            msgId = "msg-cancel-create",
+            ts = 1_700_000_000_000L,
+        )
+
+        val outcome = runCatching {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val job = scope.launch { handleCreateAndDeliver(client, message) }
+            // Let handleCreateAndDeliver enter conversationCreate and suspend on delay.
+            Thread.sleep(50)
+            scope.cancel()
+            runBlocking { job.join() }
+        }
+
+        assertTrue(
+            outcome.exceptionOrNull() is CancellationException,
+            "CancellationException must propagate out of handleCreateAndDeliver; got ${outcome.exceptionOrNull()}",
+        )
+
+        val events = com.letta.mobile.util.Telemetry.snapshot()
+        val cancelDrops = events.filter {
+            it.name == "a2a.drop" && it.attrs["reason"] == "no_conversation_create_path"
+        }
+        assertTrue(
+            cancelDrops.isEmpty(),
+            "no_conversation_create_path drop must NOT be emitted on cancellation; got $cancelDrops",
+        )
+    }
+
     @Test
     fun `listConversationsForAgent emits warning telemetry when agent record is missing`() {
         com.letta.mobile.util.Telemetry.clear()
@@ -620,5 +677,29 @@ class A2aWiringTest {
                 success = false,
                 error = errorMessage,
             )
+    }
+
+    /**
+     * letta-mobile-xtlj1: a client whose [conversationCreate] suspends until
+     * its parent scope is cancelled. Used to exercise the cancellation-propagation
+     * path in [handleCreateAndDeliver].
+     */
+    private class HangingCreateClient : AppServerClient {
+        override val events: Flow<AppServerReceivedFrame> = emptyFlow()
+        override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse =
+            error("unused")
+        override suspend fun input(command: AppServerCommand.Input) {}
+        override suspend fun sync(command: AppServerCommand.Sync): AppServerInboundFrame.SyncResponse =
+            error("unused")
+        override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse =
+            error("unused")
+        override suspend fun adminRpc(command: AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse =
+            error("unused")
+        override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) =
+            error("unused")
+        override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate): AppServerInboundFrame.ConversationCreateResponse {
+            kotlinx.coroutines.delay(Long.MAX_VALUE)
+            error("unreachable: delay was supposed to be cancelled")
+        }
     }
 }
