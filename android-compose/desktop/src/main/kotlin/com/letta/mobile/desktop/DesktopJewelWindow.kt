@@ -29,6 +29,7 @@ import androidx.compose.ui.window.WindowState
 import com.letta.mobile.data.lens.LensDestination
 import com.letta.mobile.data.lens.WorkPlayMode
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
+import dev.nucleusframework.window.AwtDecoratedWindowScope
 import dev.nucleusframework.window.DecoratedWindow
 import dev.nucleusframework.window.NucleusDecoratedWindowTheme
 import dev.nucleusframework.window.TitleBar
@@ -116,7 +117,7 @@ internal fun DesktopJewelWindow(
     state: WindowState,
     onCloseRequest: () -> Unit,
     header: DesktopHeaderChromeState = DesktopHeaderChromeState.Empty,
-    content: @Composable () -> Unit,
+    content: @Composable AwtDecoratedWindowScope.() -> Unit,
 ) {
     DesktopJewelTheme {
         val dark = isSystemInDarkMode()

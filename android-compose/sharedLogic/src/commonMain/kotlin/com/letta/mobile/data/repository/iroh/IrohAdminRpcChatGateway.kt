@@ -54,8 +54,11 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
@@ -602,6 +605,24 @@ class IrohAdminRpcAgentDirectory(
     ): List<T> {
         val result = adminRpcResult(method, path, body) ?: return emptyList()
         return json.decodeFromJsonElement(ListSerializer(serializer<T>()), result)
+    }
+
+    /**
+     * Authoritative roster size over `agent.count`.
+     *
+     * Never derive this from [listAgents]: page caps and repeated pages can
+     * silently truncate a roster. A null or unparseable response is a transport
+     * failure, not an empty roster.
+     */
+    suspend fun countAgents(): Int {
+        val result = adminRpcResult("agent.count", "/v1/agents/count", "{}")
+            ?: throw TimelineTransportHttpException(
+                502,
+                "agent.count returned no result over iroh admin_rpc",
+            )
+        return (result as? JsonPrimitive)?.intOrNull
+            ?: (result as? JsonObject)?.get("count")?.jsonPrimitive?.intOrNull
+            ?: error("agent.count returned unparseable result: $result")
     }
 
     /**
