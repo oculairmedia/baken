@@ -2,6 +2,7 @@ package com.letta.mobile.data.memory
 
 import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.Agent
+import com.letta.mobile.data.model.Block
 import com.letta.mobile.data.session.SessionRepositoryGraph
 import com.letta.mobile.data.session.SessionRepositoryGraphProvider
 import kotlinx.coroutines.CancellationException
@@ -87,6 +88,12 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
                 recover(null) { graph.agentRepository.getContextWindow(agentId) }
             }
 
+            val blocks = selectedAgent?.let { agent ->
+                graph.blockRepository?.let { repository ->
+                    recover<List<Block>>(emptyList()) { repository.getBlocks(agent.id.value) }
+                } ?: Recovered(agent.coreBlocks, ok = true)
+            }
+
             // Each metric reports only its OWN provenance. A swallowed
             // schedule.list failure must not be laundered into a confident
             // "0 schedules" just because the surrounding load returned
@@ -95,7 +102,7 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
             // listing, so it is known only if that listing came back.
             val loaded = MemoryParityLoaded(
                 skills = selectedAgent != null || allTools.ok,
-                blocks = selectedAgent != null,
+                blocks = blocks?.ok == true,
                 schedules = schedules?.ok == true,
                 context = contextWindow?.ok == true,
                 // Read synchronously off the live transport — never in doubt.
@@ -106,6 +113,7 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
                 agents = agents,
                 selectedAgentId = selectedAgent?.id?.value,
                 allTools = allTools.value,
+                blocks = blocks?.value,
                 schedules = schedules?.value.orEmpty(),
                 backendDescriptor = graph.backendDescriptor,
                 channelTransportState = channelState,
@@ -124,6 +132,7 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
                 agents = emptyList(),
                 selectedAgentId = null,
                 allTools = emptyList(),
+                blocks = emptyList(),
                 schedules = emptyList(),
                 backendDescriptor = graph.backendDescriptor,
                 channelTransportState = channelState,
