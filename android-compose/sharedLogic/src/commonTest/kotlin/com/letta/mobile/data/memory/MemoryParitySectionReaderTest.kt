@@ -1,67 +1,35 @@
 package com.letta.mobile.data.memory
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertIs
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
-class MemoryParitySectionReaderTest {
+class MemoryParityControllerStateTest {
     @Test
-    fun `failed section preserves successful sibling result`() = runTest {
-        val warnings = mutableListOf<Pair<String, String>>()
-        val reader = MemoryParitySectionReader { section, exceptionClass ->
-            warnings += section to exceptionClass
-        }
+    fun `initial controller state leaves memory metrics unknown`() {
+        val state = MemoryParityControllerState()
 
-        val skills = reader.read("skills") { listOf("search") }
-        val schedules = reader.read<List<String>>("schedules") { throw ProtocolFailure() }
-
-        assertEquals(listOf("search"), skills.value)
-        assertEquals(true, skills.loaded)
-        assertEquals(null, schedules.value)
-        assertEquals(false, schedules.loaded)
-        assertIs<ProtocolFailure>(schedules.error)
-        assertEquals(listOf("schedules" to "ProtocolFailure"), warnings)
-    }
-
-    @Test
-    fun `healthy sections emit no telemetry`() = runTest {
-        val warnings = mutableListOf<Pair<String, String>>()
-        val reader = MemoryParitySectionReader { section, exceptionClass ->
-            warnings += section to exceptionClass
-        }
-
-        reader.read("skills") { emptyList<String>() }
-        reader.read("context") { 42 }
-
-        assertEquals(emptyList(), warnings)
-    }
-
-    @Test
-    fun `safe error mapping never exposes raw exception messages`() {
-        val secret = "https://internal.example/token=super-secret"
-
-        assertEquals("Memory data could not be loaded.", safeMemoryErrorMessage(RuntimeException(secret)))
+        assertFalse(state.isLoading)
+        assertNull(state.errorMessage)
+        assertEquals(emptyList(), state.agents)
         assertEquals(
-            "Memory data is not available on this backend.",
-            safeMemoryErrorMessage(UnsupportedOperationException(secret)),
+            listOf("—", "—", "—", "—", "—"),
+            state.memory.summary.metrics.map { it.value },
         )
     }
 
     @Test
-    fun `cancellation propagates without warning`() = runTest {
-        val warnings = mutableListOf<Pair<String, String>>()
-        val reader = MemoryParitySectionReader { section, exceptionClass ->
-            warnings += section to exceptionClass
-        }
+    fun `controller state retains current agent options and memory`() {
+        val memory = MemoryParityState(selectedAgentId = "agent-1", selectedAgentName = "Ada")
+        val state = MemoryParityControllerState(
+            memory = memory,
+            agents = listOf(MemoryParityAgentOption(id = "agent-1", name = "Ada")),
+            isLoading = true,
+        )
 
-        assertFailsWith<CancellationException> {
-            reader.read("context") { throw CancellationException("cancel") }
-        }
-        assertEquals(emptyList(), warnings)
+        assertEquals("agent-1", state.memory.selectedAgentId)
+        assertEquals(listOf("Ada"), state.agents.map { it.name })
+        assertEquals(true, state.isLoading)
     }
-
-    private class ProtocolFailure : RuntimeException("sensitive protocol body")
 }

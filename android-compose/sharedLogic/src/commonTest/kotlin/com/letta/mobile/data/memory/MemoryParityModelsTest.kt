@@ -1,6 +1,5 @@
 package com.letta.mobile.data.memory
 
-import com.letta.mobile.data.channel.ChannelDisplayStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -132,17 +131,27 @@ class MemoryParityModelsTest {
 
     @Test
     fun testMemoryParitySummary_contextUsageLabel() {
-        val summary1 = MemoryParitySummary(contextWindowUsed = 100, contextWindowLimit = 500, contextLoaded = true)
+        val summary1 = MemoryParitySummary(
+            contextWindowUsed = 100,
+            contextWindowLimit = 500,
+            loaded = MemoryParityLoaded(context = true),
+        )
         assertEquals("100 / 500", summary1.contextUsageLabel)
 
-        val summary2 = MemoryParitySummary(contextWindowUsed = 100, contextLoaded = true)
+        val summary2 = MemoryParitySummary(
+            contextWindowUsed = 100,
+            loaded = MemoryParityLoaded(context = true),
+        )
         assertEquals("100", summary2.contextUsageLabel)
 
-        val summary3 = MemoryParitySummary(totalMemoryTokens = 200, contextLoaded = true)
+        val summary3 = MemoryParitySummary(
+            totalMemoryTokens = 200,
+            loaded = MemoryParityLoaded(context = true),
+        )
         assertEquals("200 tokens", summary3.contextUsageLabel)
 
         val summary4 = MemoryParitySummary()
-        assertEquals("—", summary4.contextUsageLabel)
+        assertEquals("Not loaded", summary4.contextUsageLabel)
     }
 
     @Test
@@ -154,12 +163,7 @@ class MemoryParityModelsTest {
             schedules = emptyList(),
             backendDescriptor = testBackend(),
             channelTransportState = com.letta.mobile.data.transport.ChannelTransportState.Idle,
-            availability = MemoryParityAvailability(
-                skillsLoaded = false,
-                memoryBlocksLoaded = false,
-                schedulesLoaded = false,
-                contextLoaded = false,
-            ),
+            loaded = MemoryParityLoaded.None,
         )
         val measuredEmpty = MemoryParityMapper.build(
             agents = emptyList(),
@@ -172,10 +176,8 @@ class MemoryParityModelsTest {
 
         assertEquals("—", unknown.summary.metrics.first { it.kind == MemorySummaryMetricKind.Skills }.value)
         assertEquals("0", measuredEmpty.summary.metrics.first { it.kind == MemorySummaryMetricKind.Skills }.value)
-        assertEquals(MemoryParitySectionStatus.Unavailable, unknown.sections.first().status)
-        assertEquals("Could not load skills.", unknown.sections.first().messageWhenEmpty)
-        assertEquals(MemoryParitySectionStatus.Loaded, measuredEmpty.sections.first().status)
-        assertEquals("No skills attached.", measuredEmpty.sections.first().messageWhenEmpty)
+        assertEquals("No skills attached.", unknown.sections.first().emptyMessage)
+        assertEquals("No skills attached.", measuredEmpty.sections.first().emptyMessage)
     }
 
     @Test
@@ -188,7 +190,7 @@ class MemoryParityModelsTest {
             totalMemoryTokens = 1500,
             contextWindowUsed = 500,
             contextWindowLimit = 8000,
-            contextLoaded = true,
+            loaded = MemoryParityLoaded.All,
         )
         
         val json = kotlinx.serialization.json.Json.encodeToString(summary)

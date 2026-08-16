@@ -629,6 +629,7 @@ class IrohAdminRpcAgentDirectory(
 
     /** Authoritative per-agent memory blocks, paged below the admin_rpc frame cap. */
     suspend fun listAgentBlocks(agentId: String): List<Block> {
+        require(agentId.isNotBlank()) { "agent_id must not be blank" }
         val merged = mutableListOf<Block>()
         val seenIds = mutableSetOf<String>()
         var offset = 0
@@ -642,11 +643,15 @@ class IrohAdminRpcAgentDirectory(
                 "block.list_agent",
                 "/v1/agents/$agentId/core-memory/blocks?limit=$BLOCK_LIST_PAGE_SIZE&offset=$offset",
                 body,
-            ) ?: return merged
+            ) ?: throw TimelineTransportHttpException(
+                502,
+                "block.list_agent returned no result over iroh admin_rpc",
+            )
             val (blocks, hasMore) = when (result) {
                 is JsonArray -> json.decodeFromJsonElement(ListSerializer(Block.serializer()), result) to false
                 is JsonObject -> {
-                    val rows = result["blocks"] as? JsonArray ?: JsonArray(emptyList())
+                    val rows = result["blocks"] as? JsonArray
+                        ?: error("block.list_agent returned an object without blocks")
                     json.decodeFromJsonElement(ListSerializer(Block.serializer()), rows) to
                         ((result["has_more"] as? JsonPrimitive)?.booleanOrNull ?: false)
                 }
@@ -867,9 +872,26 @@ class IrohAdminRpcAgentDirectory(
             agentId?.let { put("agent_id", it) }
         }.toString()
         val path = agentId?.let { "/v1/agents/$it/schedule" } ?: "/v1/schedules"
-        val result = adminRpcResult("schedule.list", path, body) ?: return emptyList()
+        val result = adminRpcResult("schedule.list", path, body)
+            ?: throw TimelineTransportHttpException(502, "schedule.list returned no result over iroh admin_rpc")
+        if (result is JsonObject && "scheduled_messages" !in result) {
+            error("schedule.list returned an object without scheduled_messages")
+        }
         val schedules = json.decodeFromJsonElement(ScheduleListResponse.serializer(), result).scheduledMessages
-        return agentId?.let { id -> schedules.filter { it.agentId == id } } ?: schedules
+        return agentId?.let { id ->
+            val scoped = schedules.filter { it.agentId == id }
+            val excludedCount = schedules.size - scoped.size
+            if (excludedCount > 0) {
+                Telemetry.event(
+                    "IrohDirectory",
+                    "scheduleList.scopeMismatch",
+                    "requestedAgentId" to id,
+                    "excludedCount" to excludedCount,
+                    level = Telemetry.Level.WARN,
+                )
+            }
+            scoped
+        } ?: schedules
     }
 
     suspend fun getSchedule(scheduleId: String, agentId: String? = null): ScheduledMessage? {
@@ -878,7 +900,15 @@ class IrohAdminRpcAgentDirectory(
             agentId?.let { put("agent_id", it) }
         }.toString()
         val path = agentId?.let { "/v1/agents/$it/schedule/$scheduleId" } ?: "/v1/schedules/$scheduleId"
-        val result = adminRpcResultOrNull("schedule.get", path, body) ?: return null
+        val result = try {
+            adminRpcResult("schedule.get", path, body)
+        } catch (error: TimelineTransportHttpException) {
+            val message = error.message.orEmpty().lowercase()
+            val confirmedMissing = "not_found" in message || "http 404" in message ||
+                ("scheduled message" in message && "not found" in message)
+            if (confirmedMissing) return null
+            throw error
+        } ?: throw TimelineTransportHttpException(502, "schedule.get returned no result over iroh admin_rpc")
         return json.decodeFromJsonElement(ScheduledMessage.serializer(), result)
     }
 
