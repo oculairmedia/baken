@@ -1,219 +1,144 @@
 package com.letta.mobile.desktop
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CropSquare
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.FrameWindowScope
-import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPlacement
-import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
-import java.awt.Frame
+import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
+import dev.nucleusframework.window.AwtDecoratedWindowScope
+import dev.nucleusframework.window.DecoratedWindow
+import dev.nucleusframework.window.NucleusDecoratedWindowTheme
+import dev.nucleusframework.window.TitleBar
+import dev.nucleusframework.window.styling.DecoratedWindowColors
+import dev.nucleusframework.window.styling.DecoratedWindowMetrics
+import dev.nucleusframework.window.styling.DecoratedWindowStyle
+import dev.nucleusframework.window.styling.TitleBarColors
+import dev.nucleusframework.window.styling.TitleBarMetrics
+import dev.nucleusframework.window.styling.TitleBarStyle
 
-internal enum class DesktopWindowChrome {
-    JewelDecorated,
-    JewelSystemDecorated,
-}
-
+/**
+ * Main desktop window chrome (letta-mobile-scedm).
+ *
+ * Previously this used a plain `androidx.compose.ui.window.Window` with
+ * `undecorated = true` plus a hand-drawn title bar, because decorated Jewel
+ * chrome only works under the JetBrains Runtime and this app ships on
+ * Temurin. That left the OS with no real window frame at all: the only
+ * native touch was [DesktopWindowsChrome] calling `DwmSetWindowAttribute`
+ * for rounded corners. Aero Snap, Win+Arrow snapping, the Windows 11 Snap
+ * Layouts flyout, DWM minimize/restore/maximize animations, and the standard
+ * drop shadow all require a real `WS_CAPTION`/`WS_THICKFRAME` frame — an
+ * undecorated window never gets any of it.
+ *
+ * [DecoratedWindow] is Nucleus's non-JBR decorated-window implementation
+ * (`nucleus.decorated-window-core` / `-awt` / `-jni`, already on the
+ * classpath for other Nucleus integrations). On Windows its JNI backend
+ * (`nucleus_windows_decoration.dll`, loaded via
+ * `dev.nucleusframework.window.utils.windows.JniWindowsDecorationBridge`)
+ * subclasses the window's `WndProc` and installs a real native frame — the
+ * standard `WM_NCCALCSIZE`/`WM_NCHITTEST` technique for keeping OS chrome
+ * behavior (snap, DWM animations, shadow, rounded corners) while still
+ * painting custom content into the title bar area — instead of leaving the
+ * window fully undecorated. This is the maintained framework API for that
+ * technique; see the letta-mobile-scedm PR description for why hand-rolling
+ * `SetWindowLongPtr(GWLP_WNDPROC)` ourselves via JNA was not necessary.
+ *
+ * If the native library fails to load (or on Linux, where the JNI backend
+ * only ships a Wayland/X11 helper without full native decoration) Nucleus
+ * transparently falls back to an undecorated window with Compose-driven drag
+ * and double-click-to-maximize — degraded but not broken, and still
+ * Windows-guarded internally by Nucleus itself.
+ */
 @Composable
 internal fun DesktopJewelWindow(
     title: String,
     state: WindowState,
     onCloseRequest: () -> Unit,
-    content: @Composable FrameWindowScope.() -> Unit,
+    content: @Composable AwtDecoratedWindowScope.() -> Unit,
 ) {
     DesktopJewelTheme {
-        Window(
+        val dark = isSystemInDarkMode()
+        DecoratedWindow(
             onCloseRequest = onCloseRequest,
-            title = title,
             state = state,
-            undecorated = true,
+            title = title,
         ) {
-            val frameScope: WindowScope = this
-            val composeWindow = window
-            Column(modifier = Modifier.fillMaxSize()) {
-                DesktopMaterialTheme {
-                    DesktopWindowTitleBar(
-                        windowScope = frameScope,
-                        title = title,
-                        onMinimize = { composeWindow.extendedState = Frame.ICONIFIED },
-                        onToggleMaximize = {
-                            state.placement = if (state.placement == WindowPlacement.Maximized) {
-                                WindowPlacement.Floating
-                            } else {
-                                WindowPlacement.Maximized
-                            }
-                        },
-                        onClose = onCloseRequest,
+            DesktopMaterialTheme {
+                val colorScheme = MaterialTheme.colorScheme
+                val titleBarStyle = remember(colorScheme) {
+                    TitleBarStyle(
+                        colors = TitleBarColors(
+                            background = colorScheme.surfaceContainerLow,
+                            inactiveBackground = colorScheme.surfaceContainerLow,
+                            content = colorScheme.onSurface,
+                            border = colorScheme.outlineVariant,
+                        ),
+                        metrics = TitleBarMetrics(height = 44.dp),
                     )
                 }
-                content()
-            }
-        }
-    }
-}
-
-/**
- * Custom dark title bar matching the Penpot desktop mockup (44.dp, #121212):
- * an app menu on the left, the centered conversation title, and window
- * controls on the right. Rendered for every runtime (decorated Jewel chrome
- * only works under the JetBrains Runtime), so the window is undecorated and we
- * draw + drive the chrome ourselves.
- */
-@Composable
-private fun DesktopWindowTitleBar(
-    windowScope: WindowScope,
-    title: String,
-    onMinimize: () -> Unit,
-    onToggleMaximize: () -> Unit,
-    onClose: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        with(windowScope) {
-            WindowDraggableArea(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                    verticalAlignment = Alignment.CenterVertically,
+                val windowStyle = remember(colorScheme) {
+                    DecoratedWindowStyle(
+                        colors = DecoratedWindowColors(
+                            border = colorScheme.outlineVariant,
+                            borderInactive = colorScheme.outlineVariant,
+                            background = colorScheme.surfaceContainerLow,
+                        ),
+                        metrics = DecoratedWindowMetrics(borderWidth = 1.dp),
+                    )
+                }
+                NucleusDecoratedWindowTheme(
+                    isDark = dark,
+                    windowStyle = windowStyle,
+                    titleBarStyle = titleBarStyle,
                 ) {
-                    // Left third: plain drag area — no faux menu bar
-                    // (Spotify-style chromeless top).
-                    Box(modifier = Modifier.weight(1f))
-                    // Center: conversation title.
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChatBubbleOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    // Right third: window controls.
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WindowControlButton(Icons.Outlined.Remove, "Minimize", onMinimize)
-                        WindowControlButton(Icons.Outlined.CropSquare, "Maximize", onToggleMaximize)
-                        WindowControlButton(
-                            icon = Icons.Outlined.Close,
-                            description = "Close",
-                            onClick = onClose,
-                            hoverDestructive = true,
-                        )
+                    // Custom-drawn title content (icon + conversation title),
+                    // matching the Penpot desktop mockup. The drag region,
+                    // window control buttons (minimize/maximize/close), and
+                    // double-click-to-maximize are all supplied by [TitleBar]
+                    // itself — on Windows, dragging goes through
+                    // JniWindowsDecorationBridge.nativeStartDrag, which is
+                    // what restores Aero Snap. The maximize button here is
+                    // still a Compose-drawn client-area button, not a native
+                    // HTMAXBUTTON hit-test region, so the Windows 11 Snap
+                    // Layouts hover flyout is NOT reproduced by this button —
+                    // see the letta-mobile-scedm PR notes for that gap.
+                    // We only provide the centered label content below.
+                    TitleBar(style = titleBarStyle) {
+                        Row(
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChatBubbleOutline,
+                                contentDescription = null,
+                                tint = colorScheme.onSurface,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
+            content()
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
     }
 }
-
-/** Windows 11 close-button hover red. */
-private val WindowsCloseHoverRed = Color(0xFFC42B1C)
-
-@Composable
-private fun WindowControlButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    hoverDestructive: Boolean = false,
-) {
-    // Standard Windows caption-button hover: subtle wash for min/max, the
-    // system red with a white glyph for close.
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val background = when {
-        hovered && hoverDestructive -> WindowsCloseHoverRed
-        hovered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-        else -> Color.Transparent
-    }
-    Box(
-        modifier = Modifier
-            .size(width = 46.dp, height = 44.dp)
-            .hoverable(interactionSource)
-            .background(background)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = if (hovered && hoverDestructive) {
-                Color.White
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(15.dp),
-        )
-    }
-}
-
-internal fun selectDesktopWindowChrome(
-    osName: String = System.getProperty("os.name").orEmpty(),
-    isJetBrainsRuntimeAvailable: Boolean = isJetBrainsRuntimeAvailable(),
-): DesktopWindowChrome =
-    if (osName.startsWith("Windows", ignoreCase = true) && isJetBrainsRuntimeAvailable) {
-        DesktopWindowChrome.JewelDecorated
-    } else {
-        DesktopWindowChrome.JewelSystemDecorated
-    }
-
-private fun isJetBrainsRuntimeAvailable(): Boolean =
-    runCatching {
-        val jbrClass = Class.forName("com.jetbrains.JBR")
-        jbrClass.getMethod("isAvailable").invoke(null) as? Boolean ?: false
-    }.getOrDefault(false)
