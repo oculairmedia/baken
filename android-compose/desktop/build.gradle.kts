@@ -4,6 +4,12 @@ import dev.nucleusframework.desktop.application.dsl.ReleaseType
 import dev.nucleusframework.desktop.application.dsl.SigningAlgorithm
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// WiX resolves installer sources through legacy Win32 paths. CI can provide a
+// short packaging root while ordinary local builds retain the module build dir.
+providers.environmentVariable("LETTA_DESKTOP_BUILD_DIR").orNull
+    ?.takeIf(String::isNotBlank)
+    ?.let { layout.buildDirectory.set(file(it)) }
+
 // This repo does not yet use a Gradle version catalog. Keep desktop-only
 // versions named here until dependency versions are centralized project-wide.
 //
@@ -356,11 +362,19 @@ val downloadDesktopNodeRuntime = tasks.register<Exec>("downloadDesktopNodeRuntim
     val temporary = File(target.parentFile, "${target.name}.part")
     val downloadScript = """
         ${'$'}ErrorActionPreference = 'Stop'
+        function Get-Sha256([string]${'$'}Path) {
+            ${'$'}stream = [System.IO.File]::OpenRead(${'$'}Path)
+            try {
+                ${'$'}hasher = [System.Security.Cryptography.SHA256]::Create()
+                try { return [System.BitConverter]::ToString(${'$'}hasher.ComputeHash(${'$'}stream)).Replace('-', '').ToLowerInvariant() }
+                finally { ${'$'}hasher.Dispose() }
+            } finally { ${'$'}stream.Dispose() }
+        }
         New-Item -ItemType Directory -Force -Path '${target.parentFile.absolutePath}' | Out-Null
-        if ((Test-Path -LiteralPath '${target.absolutePath}') -and ((Get-FileHash -Algorithm SHA256 -LiteralPath '${target.absolutePath}').Hash.ToLowerInvariant() -eq '$desktopNodeArchiveSha256')) { exit 0 }
+        if ((Test-Path -LiteralPath '${target.absolutePath}') -and ((Get-Sha256 '${target.absolutePath}') -eq '$desktopNodeArchiveSha256')) { exit 0 }
         Remove-Item -LiteralPath '${temporary.absolutePath}' -Force -ErrorAction SilentlyContinue
         Invoke-WebRequest -UseBasicParsing 'https://nodejs.org/dist/v$desktopNodeVersion/$desktopNodeArchiveName' -OutFile '${temporary.absolutePath}'
-        if ((Get-FileHash -Algorithm SHA256 -LiteralPath '${temporary.absolutePath}').Hash.ToLowerInvariant() -ne '$desktopNodeArchiveSha256') { throw 'SHA-256 mismatch for $desktopNodeArchiveName' }
+        if ((Get-Sha256 '${temporary.absolutePath}') -ne '$desktopNodeArchiveSha256') { throw 'SHA-256 mismatch for $desktopNodeArchiveName' }
         Move-Item -LiteralPath '${temporary.absolutePath}' -Destination '${target.absolutePath}' -Force
     """.trimIndent()
     commandLine("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", downloadScript)
@@ -405,6 +419,10 @@ val prepareDesktopLettaCodeRuntime = tasks.register<Sync>("prepareDesktopLettaCo
     from(desktopNodeExtractDir.map { it.file("node.exe") })
     from(desktopRuntimeInstallDir) {
         include("package.json", "package-lock.json", "runtime-manifest.json", "node_modules/**")
+        // Type declarations and source maps are not used by the packaged Node
+        // runtime. Omitting them also keeps deeply nested npm paths below the
+        // legacy Win32 path limit used by WiX's linker.
+        exclude("node_modules/**/dist-types/**", "node_modules/**/*.d.ts", "node_modules/**/*.map")
     }
     into(desktopBundledRuntimeDir)
 }
