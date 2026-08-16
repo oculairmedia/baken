@@ -66,37 +66,55 @@ object AgentMessageProvenanceProjection {
         isError: Boolean,
         fromAgentId: String?,
     ): AgentMessageProvenance? {
+        val route = outboundRoute(toolName, argumentsJson, fromAgentId) ?: return null
+        val result = OutboundResult(parseObject(resultJson), resultJson, isError)
+        return result.toProvenance(route)
+    }
+
+    private fun outboundRoute(
+        toolName: String?,
+        argumentsJson: String?,
+        fromAgentId: String?,
+    ): OutboundRoute? {
         if (toolName != CustomIrohMessagingTool.TOOL_NAME) return null
-        val from = fromAgentId?.takeIf { it.isNotBlank() } ?: return null
-        val args = argumentsJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-        val to = args?.get("to")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val from = fromAgentId?.takeIf(String::isNotBlank) ?: return null
+        val to = parseObject(argumentsJson)
+            ?.string("to")
+            ?.takeIf(String::isNotBlank)
+            ?: return null
+        return OutboundRoute(from, to)
+    }
 
-        val result = resultJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-        val ok = result?.get("ok")?.jsonPrimitive?.booleanOrNull == true
-        val delivered = result?.get("delivered")?.jsonPrimitive?.booleanOrNull == true
-        val accepted = result?.get("accepted")?.jsonPrimitive?.booleanOrNull == true
-        val msgIdFromResult = result?.get("msgId")?.jsonPrimitive?.contentOrNull
+    private fun parseObject(value: String?): JsonObject? = value?.let {
+        runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull()
+    }
 
-        val deliveryState = when {
+    private fun JsonObject.string(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
+
+    private fun JsonObject.boolean(key: String): Boolean = get(key)?.jsonPrimitive?.booleanOrNull == true
+
+    private data class OutboundRoute(val fromAgentId: String, val toAgentId: String)
+
+    private data class OutboundResult(
+        val fields: JsonObject?,
+        val raw: String?,
+        val isError: Boolean,
+    ) {
+        private val deliveryState = when {
             isError -> AgentMessageDeliveryState.FAILED
-            result == null -> AgentMessageDeliveryState.PENDING
-            ok && delivered -> AgentMessageDeliveryState.RECEIVER_CONFIRMED
-            ok && accepted -> AgentMessageDeliveryState.SENT
+            fields == null -> AgentMessageDeliveryState.PENDING
+            fields.boolean("ok") && fields.boolean("delivered") -> AgentMessageDeliveryState.RECEIVER_CONFIRMED
+            fields.boolean("ok") && fields.boolean("accepted") -> AgentMessageDeliveryState.SENT
             else -> AgentMessageDeliveryState.FAILED
         }
-        val failureReason = if (deliveryState == AgentMessageDeliveryState.FAILED) {
-            resultJson?.takeIf { it.isNotBlank() }
-        } else {
-            null
-        }
 
-        return AgentMessageProvenance(
+        fun toProvenance(route: OutboundRoute) = AgentMessageProvenance(
             direction = AgentMessageDirection.OUTBOUND,
-            fromAgentId = from,
-            toAgentId = to,
-            msgId = msgIdFromResult ?: "",
+            fromAgentId = route.fromAgentId,
+            toAgentId = route.toAgentId,
+            msgId = fields?.string("msgId") ?: "",
             deliveryState = deliveryState,
-            failureReason = failureReason,
+            failureReason = raw?.takeIf { deliveryState == AgentMessageDeliveryState.FAILED && it.isNotBlank() },
         )
     }
 }

@@ -10,31 +10,21 @@ class AgentMessageProvenanceProjectionTest {
 
     @Test
     fun `projectInbound builds provenance from a2a-encoded clientMessageId`() {
-        val clientMessageId = AgentMessageClientId.encode(
-            msgId = "msg-1",
-            fromAgentId = "agent-meridian",
-            toAgentId = "agent-pm",
+        assertEquals(
+            AgentMessageProvenance(
+                direction = AgentMessageDirection.INBOUND,
+                fromAgentId = FROM_AGENT,
+                toAgentId = TO_AGENT,
+                msgId = MESSAGE_ID,
+                deliveryState = AgentMessageDeliveryState.RECEIVER_CONFIRMED,
+            ),
+            projectInbound(TO_AGENT),
         )
-        val provenance = AgentMessageProvenanceProjection.projectInbound(
-            clientMessageId = clientMessageId,
-            ownAgentId = "agent-pm",
-        )
-        requireNotNull(provenance)
-        assertEquals(AgentMessageDirection.INBOUND, provenance.direction)
-        assertEquals("agent-meridian", provenance.fromAgentId)
-        assertEquals("agent-pm", provenance.toAgentId)
-        assertEquals("msg-1", provenance.msgId)
-        assertEquals(AgentMessageDeliveryState.RECEIVER_CONFIRMED, provenance.deliveryState)
     }
 
     @Test
     fun `projectInbound falls back to the decoded toAgentId when ownAgentId is unknown`() {
-        val clientMessageId = AgentMessageClientId.encode("msg-1", "agent-meridian", "agent-pm")
-        val provenance = AgentMessageProvenanceProjection.projectInbound(
-            clientMessageId = clientMessageId,
-            ownAgentId = null,
-        )
-        assertEquals("agent-pm", provenance?.toAgentId)
+        assertEquals(TO_AGENT, projectInbound(ownAgentId = null)?.toAgentId)
     }
 
     @Test
@@ -42,117 +32,112 @@ class AgentMessageProvenanceProjectionTest {
         // NO CONTENT HEURISTICS: a plain otid/UUID clientMessageId (the
         // normal shape for a human-typed message) must never be treated as
         // agent provenance, no matter what.
-        val provenance = AgentMessageProvenanceProjection.projectInbound(
-            clientMessageId = "3f9a9e2e-1b3e-4b3e-9c3e-1b3e4b3e9c3e",
-            ownAgentId = "agent-pm",
+        assertNull(
+            AgentMessageProvenanceProjection.projectInbound(
+                clientMessageId = "3f9a9e2e-1b3e-4b3e-9c3e-1b3e4b3e9c3e",
+                ownAgentId = TO_AGENT,
+            ),
         )
-        assertNull(provenance)
     }
 
     @Test
     fun `projectInbound returns null when clientMessageId is null`() {
-        assertNull(AgentMessageProvenanceProjection.projectInbound(null, "agent-pm"))
+        assertNull(AgentMessageProvenanceProjection.projectInbound(null, TO_AGENT))
     }
 
     // ---- Outbound -----------------------------------------------------
 
-    private fun deliveredResult(msgId: String, to: String) =
-        """{"ok":true,"delivered":true,"msgId":"$msgId","to":"$to"}"""
-
-    private fun acceptedResult(msgId: String, to: String) =
-        """{"ok":true,"accepted":true,"delivered":false,"msgId":"$msgId","to":"$to"}"""
-
     @Test
     fun `projectOutbound returns null for a tool call that is not agent_message_send`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "some_other_tool",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = deliveredResult("msg-1", "agent-b"),
-            isError = false,
-            fromAgentId = "agent-a",
-        )
-        assertNull(provenance)
+        assertNull(projectOutbound(toolName = "some_other_tool"))
     }
 
     @Test
     fun `projectOutbound returns null when fromAgentId is unknown`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = null,
-            isError = false,
-            fromAgentId = null,
-        )
-        assertNull(provenance)
+        assertNull(projectOutbound(fromAgentId = null))
     }
 
     @Test
     fun `projectOutbound returns null when the 'to' argument is missing`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"body":"hi"}""",
-            resultJson = null,
-            isError = false,
-            fromAgentId = "agent-a",
-        )
-        assertNull(provenance)
+        assertNull(projectOutbound(argumentsJson = """{"body":"hi"}"""))
     }
 
     @Test
     fun `projectOutbound is PENDING while the tool call has no result yet`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = null,
-            isError = false,
-            fromAgentId = "agent-a",
-        )
-        requireNotNull(provenance)
-        assertEquals(AgentMessageDirection.OUTBOUND, provenance.direction)
-        assertEquals("agent-a", provenance.fromAgentId)
-        assertEquals("agent-b", provenance.toAgentId)
-        assertEquals(AgentMessageDeliveryState.PENDING, provenance.deliveryState)
+        assertOutbound(AgentMessageDeliveryState.PENDING)
     }
 
     @Test
     fun `projectOutbound is SENT when transport accepted but application delivery unconfirmed`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = acceptedResult("msg-1", "agent-b"),
-            isError = false,
-            fromAgentId = "agent-a",
+        assertOutbound(
+            expectedState = AgentMessageDeliveryState.SENT,
+            resultJson = successfulResult(accepted = true),
+            expectedMsgId = MESSAGE_ID,
         )
-        assertEquals(AgentMessageDeliveryState.SENT, provenance?.deliveryState)
-        assertEquals("msg-1", provenance?.msgId)
     }
 
     @Test
     fun `projectOutbound is RECEIVER_CONFIRMED when delivered=true`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = deliveredResult("msg-1", "agent-b"),
-            isError = false,
-            fromAgentId = "agent-a",
+        assertOutbound(
+            expectedState = AgentMessageDeliveryState.RECEIVER_CONFIRMED,
+            resultJson = successfulResult(delivered = true),
+            expectedMsgId = MESSAGE_ID,
         )
-        assertEquals(AgentMessageDeliveryState.RECEIVER_CONFIRMED, provenance?.deliveryState)
     }
 
     @Test
     fun `projectOutbound is FAILED with the tool's typed error text on isError`() {
-        val provenance = AgentMessageProvenanceProjection.projectOutbound(
-            toolName = "agent_message_send",
-            argumentsJson = """{"to":"agent-b","body":"hi"}""",
-            resultJson = "agent_message_send: target 'agent-b' is unaddressable: no_address",
+        val error = "agent_message_send: target '$TO_AGENT' is unaddressable: no_address"
+        val provenance = assertOutbound(
+            expectedState = AgentMessageDeliveryState.FAILED,
+            resultJson = error,
             isError = true,
-            fromAgentId = "agent-a",
         )
-        requireNotNull(provenance)
-        assertEquals(AgentMessageDeliveryState.FAILED, provenance.deliveryState)
-        assertEquals(
-            "agent_message_send: target 'agent-b' is unaddressable: no_address",
-            provenance.failureReason,
-        )
+        assertEquals(error, provenance.failureReason)
+    }
+
+    private fun projectInbound(ownAgentId: String?): AgentMessageProvenance? {
+        val clientMessageId = AgentMessageClientId.encode(MESSAGE_ID, FROM_AGENT, TO_AGENT)
+        return AgentMessageProvenanceProjection.projectInbound(clientMessageId, ownAgentId)
+    }
+
+    private fun projectOutbound(
+        toolName: String? = TOOL_NAME,
+        argumentsJson: String? = VALID_ARGUMENTS,
+        resultJson: String? = null,
+        isError: Boolean = false,
+        fromAgentId: String? = FROM_AGENT,
+    ) = AgentMessageProvenanceProjection.projectOutbound(
+        toolName = toolName,
+        argumentsJson = argumentsJson,
+        resultJson = resultJson,
+        isError = isError,
+        fromAgentId = fromAgentId,
+    )
+
+    private fun assertOutbound(
+        expectedState: AgentMessageDeliveryState,
+        resultJson: String? = null,
+        expectedMsgId: String = "",
+        isError: Boolean = false,
+    ): AgentMessageProvenance {
+        val provenance = requireNotNull(projectOutbound(resultJson = resultJson, isError = isError))
+        assertEquals(AgentMessageDirection.OUTBOUND, provenance.direction)
+        assertEquals(FROM_AGENT, provenance.fromAgentId)
+        assertEquals(TO_AGENT, provenance.toAgentId)
+        assertEquals(expectedMsgId, provenance.msgId)
+        assertEquals(expectedState, provenance.deliveryState)
+        return provenance
+    }
+
+    private fun successfulResult(accepted: Boolean = false, delivered: Boolean = false) =
+        """{"ok":true,"accepted":$accepted,"delivered":$delivered,"msgId":"$MESSAGE_ID","to":"$TO_AGENT"}"""
+
+    private companion object {
+        const val TOOL_NAME = "agent_message_send"
+        const val MESSAGE_ID = "msg-1"
+        const val FROM_AGENT = "agent-a"
+        const val TO_AGENT = "agent-b"
+        const val VALID_ARGUMENTS = """{"to":"agent-b","body":"hi"}"""
     }
 }

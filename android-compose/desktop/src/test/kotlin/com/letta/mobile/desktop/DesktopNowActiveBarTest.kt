@@ -28,6 +28,8 @@ class DesktopNowActiveBarTest {
         agentId = agentId,
     )
 
+    private val defaultConversation = conversation("c1")
+
     private fun surfaceState(
         conversations: List<DesktopConversationSummary>,
         selectedConversationId: String?,
@@ -57,28 +59,35 @@ class DesktopNowActiveBarTest {
         avatarCompanionActive = avatarCompanionActive,
     )
 
+    private fun derivePin(
+        conversations: List<DesktopConversationSummary> = listOf(defaultConversation),
+        selectedConversationId: String? = conversations.firstOrNull()?.id,
+        lastPromptedId: String? = selectedConversationId,
+        streamingId: String? = null,
+        cancellingId: String? = null,
+        errorMessage: String? = null,
+        hostState: NowActiveBarHostState = host(),
+    ) = deriveNowActiveBarPin(
+        lastPromptedId = lastPromptedId,
+        streamingId = streamingId,
+        cancellingId = cancellingId,
+        chatState = surfaceState(
+            conversations = conversations,
+            selectedConversationId = selectedConversationId,
+            errorMessage = errorMessage,
+        ),
+        host = hostState,
+    )
+
     @Test
     fun noConversationAtAllReturnsNull() {
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = null,
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = emptyList(), selectedConversationId = null),
-            host = host(),
-        )
-        assertNull(pin)
+        assertNull(derivePin(conversations = emptyList()))
     }
 
     @Test
     fun fallsBackToSelectedConversationWhenNothingWasPrompted() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = null,
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(),
-        )
+        val pin = derivePin(lastPromptedId = null)
+
         assertEquals("c1", pin?.conversationId)
         assertEquals("Conversation c1", pin?.state?.conversationTitle)
         assertEquals("Agent c1", pin?.state?.agentName)
@@ -87,15 +96,12 @@ class DesktopNowActiveBarTest {
 
     @Test
     fun pinsToLastPromptedConversationEvenWhenBrowsingElsewhere() {
-        val prompted = conversation("c1")
-        val browsing = conversation("c2")
-        val pin = deriveNowActiveBarPin(
+        val pin = derivePin(
+            conversations = listOf(conversation("c1"), conversation("c2")),
+            selectedConversationId = "c2",
             lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(prompted, browsing), selectedConversationId = "c2"),
-            host = host(),
         )
+
         // Pinned to the prompted conversation (c1), not the one currently
         // being browsed (c2) — Spotify-style now-playing semantics.
         assertEquals("c1", pin?.conversationId)
@@ -104,110 +110,65 @@ class DesktopNowActiveBarTest {
 
     @Test
     fun mapsThinkingStatusForThePinnedConversation() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(thinkingConversationId = "c1"),
-        )
+        val pin = derivePin(hostState = host(thinkingConversationId = "c1"))
+
         assertEquals(NowActiveStatus.Thinking, pin?.state?.status)
     }
 
     @Test
     fun mapsErrorStatusOnlyWhenPinnedConversationIsSelected() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(
-                conversations = listOf(convo),
-                selectedConversationId = "c1",
-                errorMessage = "boom",
-            ),
-            host = host(),
-        )
+        val pin = derivePin(errorMessage = "boom")
+
         assertEquals(NowActiveStatus.Error, pin?.state?.status)
     }
 
     @Test
     fun mapsStoppingStatusFromCancellingId() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = "c1",
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(),
-        )
+        val pin = derivePin(cancellingId = "c1")
+
         assertEquals(NowActiveStatus.Stopping, pin?.state?.status)
     }
 
     @Test
     fun surfacesBackgroundWorkFromADifferentConversation() {
-        val pinned = conversation("c1")
-        val working = conversation("c2", agentName = "Background agent")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(pinned, working), selectedConversationId = "c1"),
-            host = host(thinkingConversationId = "c2"),
+        val pin = derivePin(
+            conversations = listOf(
+                conversation("c1"),
+                conversation("c2", agentName = "Background agent"),
+            ),
+            hostState = host(thinkingConversationId = "c2"),
         )
+
         assertEquals("Background agent", pin?.state?.backgroundWorkAgentName)
     }
 
     @Test
     fun noBackgroundWorkChipWhenTheThinkingConversationIsTheOneAlreadyPinned() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(thinkingConversationId = "c1"),
-        )
+        val pin = derivePin(hostState = host(thinkingConversationId = "c1"))
+
         assertNull(pin?.state?.backgroundWorkAgentName)
     }
 
     @Test
     fun orbIndexPrefersTheAgentStyleOverrideOverTheFallback() {
-        val convo = conversation("c1", agentId = "agent-1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(avatarStyleByAgentId = mapOf("agent-1" to 4), fallbackOrbIndex = 9),
+        val pin = derivePin(
+            hostState = host(avatarStyleByAgentId = mapOf("agent-c1" to 4), fallbackOrbIndex = 9),
         )
+
         assertEquals(4, pin?.state?.orbIndex)
     }
 
     @Test
     fun orbIndexFallsBackWhenTheAgentHasNoStyleOverride() {
-        val convo = conversation("c1", agentId = "agent-1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(avatarStyleByAgentId = emptyMap(), fallbackOrbIndex = 9),
-        )
+        val pin = derivePin(hostState = host(fallbackOrbIndex = 9))
+
         assertEquals(9, pin?.state?.orbIndex)
     }
 
     @Test
     fun avatarCompanionActiveFlowsThroughUnchanged() {
-        val convo = conversation("c1")
-        val pin = deriveNowActiveBarPin(
-            lastPromptedId = "c1",
-            streamingId = null,
-            cancellingId = null,
-            chatState = surfaceState(conversations = listOf(convo), selectedConversationId = "c1"),
-            host = host(avatarCompanionActive = true),
-        )
+        val pin = derivePin(hostState = host(avatarCompanionActive = true))
+
         assertEquals(true, pin?.state?.avatarCompanionActive)
     }
 }

@@ -903,13 +903,16 @@ class IrohAdminRpcAgentDirectory(
         val result = try {
             adminRpcResult("schedule.get", path, body)
         } catch (error: TimelineTransportHttpException) {
-            val message = error.message.orEmpty().lowercase()
-            val confirmedMissing = "not_found" in message || "http 404" in message ||
-                ("scheduled message" in message && "not found" in message)
-            if (confirmedMissing) return null
+            if (isConfirmedScheduleMissing(error.message)) return null
             throw error
         } ?: throw TimelineTransportHttpException(502, "schedule.get returned no result over iroh admin_rpc")
         return json.decodeFromJsonElement(ScheduledMessage.serializer(), result)
+    }
+
+    private fun isConfirmedScheduleMissing(errorMessage: String?): Boolean {
+        val message = errorMessage.orEmpty().lowercase()
+        return "not_found" in message || "http 404" in message ||
+            ("scheduled message" in message && "not found" in message)
     }
 
     suspend fun createSchedule(agentId: String, params: ScheduleCreateParams): ScheduledMessage {

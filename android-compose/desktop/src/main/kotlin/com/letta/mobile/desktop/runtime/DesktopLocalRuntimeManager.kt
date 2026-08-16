@@ -35,61 +35,17 @@ internal class DesktopLocalRuntimeManager(
 
     @Synchronized
     fun ensureStarted(): String {
-        val existing = child
-        if (existing?.isAlive == true) return checkNotNull(childUrl)
+        runningChildUrl()?.let { return it }
         close()
-        val installation = installationProvider()
-            ?: error("The bundled Letta Code runtime is missing from this desktop distribution")
-        val backendDir = backendDirectory().apply { mkdirs() }
-        val command = listOf(
-            installation.nodeExecutable.absolutePath,
-            installation.lettaEntryPoint.absolutePath,
-            "server",
-            "--backend",
-            "local",
-            "--listen",
-            "ws://127.0.0.1:0",
-        )
-        val process = processLauncher.launch(
-            command,
-            mapOf(
-                "LETTA_LOCAL_BACKEND_EXPERIMENTAL" to "1",
-                "LETTA_LOCAL_BACKEND_DIR" to backendDir.absolutePath,
-            ),
-        )
-        child = process
-        val queue = LinkedBlockingQueue<RuntimeOutputEvent>()
-        drain("stderr", process.stderr)
-        Thread {
-            process.stdout.useLines { lines ->
-                lines.forEach { line ->
-                    logLine("[stdout] $line")
-                    queue.put(RuntimeOutputEvent.Line(line))
-                }
-            }
-            queue.put(RuntimeOutputEvent.End)
-        }.apply { isDaemon = true; name = "letta-local-runtime-stdout"; start() }
 
-        try {
-            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readyTimeoutMs)
-            while (System.nanoTime() < deadline) {
-                val remaining = deadline - System.nanoTime()
-                val event = queue.poll(remaining, TimeUnit.NANOSECONDS) ?: break
-                if (event === RuntimeOutputEvent.End) break
-                val url = parseDesktopRuntimeListenUrl((event as RuntimeOutputEvent.Line).value)
-                if (url != null) {
-                    childUrl = url
-                    return url
-                }
-            }
+        val startup = launchRuntime()
+        child = startup.process
+        return try {
+            awaitListenUrl(startup).also { childUrl = it }
         } catch (error: Throwable) {
             close()
             throw error
         }
-        val exitCode = process.exitCodeOrNull
-        close()
-        if (exitCode != null) error("Bundled Letta Code runtime exited before ready (exit=$exitCode)")
-        error("Bundled Letta Code runtime did not announce a listen URL")
     }
 
     @Synchronized
@@ -97,23 +53,115 @@ internal class DesktopLocalRuntimeManager(
         val process = child ?: return
         child = null
         childUrl = null
+        stop(process)
+    }
+
+    private fun runningChildUrl(): String? =
+        childUrl?.takeIf { child?.isAlive == true }
+
+    private fun launchRuntime(): RuntimeStartup {
+        val installation = installationProvider()
+            ?: error("The bundled Letta Code runtime is missing from this desktop distribution")
+        val configuration = installation.launchConfiguration(
+            backendDirectory().apply { mkdirs() }.absolutePath,
+        )
+        val process = processLauncher.launch(configuration.command, configuration.environment)
+        return RuntimeStartup(process, observeOutput(process))
+    }
+
+    private fun observeOutput(process: DesktopRuntimeProcess): LinkedBlockingQueue<RuntimeOutputEvent> {
+        val events = LinkedBlockingQueue<RuntimeOutputEvent>()
+        drain("stderr", process.stderr)
+        drain(
+            name = "stdout",
+            reader = process.stdout,
+            onLine = { events.put(RuntimeOutputEvent.Line(it)) },
+            onComplete = { events.put(RuntimeOutputEvent.End) },
+        )
+        return events
+    }
+
+    private fun awaitListenUrl(startup: RuntimeStartup): String {
+        pollForListenUrl(startup.events)?.let { return it }
+        val exitCode = startup.process.exitCodeOrNull
+        if (exitCode != null) error("Bundled Letta Code runtime exited before ready (exit=$exitCode)")
+        error("Bundled Letta Code runtime did not announce a listen URL")
+    }
+
+    private fun pollForListenUrl(events: LinkedBlockingQueue<RuntimeOutputEvent>): String? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readyTimeoutMs)
+        while (System.nanoTime() < deadline) {
+            val remaining = deadline - System.nanoTime()
+            when (val event = events.poll(remaining, TimeUnit.NANOSECONDS) ?: return null) {
+                RuntimeOutputEvent.End -> return null
+                is RuntimeOutputEvent.Line -> parseDesktopRuntimeListenUrl(event.value)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun stop(process: DesktopRuntimeProcess) {
         val descendants = process.descendants
-        descendants.filter { it.isAlive }.forEach { it.destroy() }
+        descendants.destroyAlive()
         if (process.isAlive) process.destroy()
         if (process.isAlive && !process.waitFor(stopTimeoutMs)) {
-            descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
+            descendants.destroyAlive(forcibly = true)
             process.destroyForcibly()
             process.waitFor(stopTimeoutMs)
         } else {
-            descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
+            descendants.destroyAlive(forcibly = true)
         }
     }
 
-    private fun drain(name: String, reader: BufferedReader) {
+    private fun List<DesktopRuntimeProcessHandle>.destroyAlive(forcibly: Boolean = false) {
+        filter { it.isAlive }.forEach { process ->
+            if (forcibly) process.destroyForcibly() else process.destroy()
+        }
+    }
+
+    private fun drain(
+        name: String,
+        reader: BufferedReader,
+        onLine: (String) -> Unit = {},
+        onComplete: () -> Unit = {},
+    ) {
         Thread {
-            reader.useLines { lines -> lines.forEach { logLine("[$name] $it") } }
+            reader.useLines { lines ->
+                lines.forEach { line ->
+                    logLine("[$name] $line")
+                    onLine(line)
+                }
+            }
+            onComplete()
         }.apply { isDaemon = true; this.name = "letta-local-runtime-$name"; start() }
     }
+
+    private data class RuntimeStartup(
+        val process: DesktopRuntimeProcess,
+        val events: LinkedBlockingQueue<RuntimeOutputEvent>,
+    )
+
+    private data class RuntimeLaunchConfiguration(
+        val command: List<String>,
+        val environment: Map<String, String>,
+    )
+
+    private fun DesktopLettaCodeInstallation.launchConfiguration(backendPath: String) =
+        RuntimeLaunchConfiguration(
+            command = listOf(
+                nodeExecutable.absolutePath,
+                lettaEntryPoint.absolutePath,
+                "server",
+                "--backend",
+                "local",
+                "--listen",
+                "ws://127.0.0.1:0",
+            ),
+            environment = mapOf(
+                "LETTA_LOCAL_BACKEND_EXPERIMENTAL" to "1",
+                "LETTA_LOCAL_BACKEND_DIR" to backendPath,
+            ),
+        )
 
     private sealed interface RuntimeOutputEvent {
         data class Line(val value: String) : RuntimeOutputEvent

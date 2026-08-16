@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,99 +98,155 @@ internal fun AgentMessageProvenanceLabel(
     onToggleExpand: () -> Unit,
     onAgentClick: (agentId: String) -> Unit = {},
 ) {
-    val isInbound = provenance.direction == AgentMessageDirection.INBOUND
-    val isFailed = provenance.deliveryState == AgentMessageDeliveryState.FAILED
+    val spec = provenance.toLabelSpec(resolveName)
     // Semantic identity tint — restrained (tertiary is the M3 "accent
     // distinct from primary" role), not a loud banner color. Failures use
     // the standard destructive (error) role regardless of direction, since a
     // failed send/receipt needs to be noticed.
-    val tint = when {
-        isFailed -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.tertiary
-    }
-    val fromLabel = agentDisplayLabel(provenance.fromAgentId, provenance.fromAgentName ?: resolveName(provenance.fromAgentId))
-    val toLabel = agentDisplayLabel(provenance.toAgentId, provenance.toAgentName ?: resolveName(provenance.toAgentId))
-    val a11yDescription = "Agent message, ${provenance.direction.name.lowercase()}, " +
-        "from $fromLabel to $toLabel, ${provenance.deliveryState.label().lowercase()}" +
-        (provenance.failureReason?.let { ": $it" } ?: "")
+    val tint = if (spec.isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = a11yDescription },
+            .semantics { contentDescription = spec.contentDescription },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onToggleExpand)
-                .padding(bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = when {
-                    isFailed -> Icons.Outlined.ErrorOutline
-                    isInbound -> Icons.Outlined.CallReceived
-                    else -> Icons.Outlined.CallMade
-                },
-                contentDescription = null,
-                modifier = Modifier.padding(0.dp),
-                tint = tint.copy(alpha = 0.85f),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f, fill = false),
-            ) {
-                Text(
-                    text = fromLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clickable(role = Role.Button) { onAgentClick(provenance.fromAgentId) },
-                )
-                Text(
-                    text = "→",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = toLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clickable(role = Role.Button) { onAgentClick(provenance.toAgentId) },
-                )
-                Text(
-                    text = " · Agent message",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (provenance.deliveryState != AgentMessageDeliveryState.RECEIVER_CONFIRMED) {
-                Text(
-                    text = provenance.deliveryState.label(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                imageVector = if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                contentDescription = if (expanded) "Collapse agent message details" else "Expand agent message details",
-                modifier = Modifier.padding(0.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (expanded) {
-            AgentMessageProvenanceMetadata(provenance, tint)
-        }
+        AgentMessageProvenanceHeader(
+            provenance = provenance,
+            spec = spec,
+            tint = tint,
+            expanded = expanded,
+            onToggleExpand = onToggleExpand,
+            onAgentClick = onAgentClick,
+        )
+        if (expanded) AgentMessageProvenanceMetadata(provenance, tint)
     }
+}
+
+private data class ProvenanceLabelSpec(
+    val fromLabel: String,
+    val toLabel: String,
+    val isInbound: Boolean,
+    val isFailed: Boolean,
+    val contentDescription: String,
+) {
+    val directionIcon: ImageVector
+        get() = when {
+            isFailed -> Icons.Outlined.ErrorOutline
+            isInbound -> Icons.Outlined.CallReceived
+            else -> Icons.Outlined.CallMade
+        }
+}
+
+private fun AgentMessageProvenance.toLabelSpec(
+    resolveName: (agentId: String) -> String?,
+): ProvenanceLabelSpec {
+    val fromLabel = agentDisplayLabel(fromAgentId, fromAgentName ?: resolveName(fromAgentId))
+    val toLabel = agentDisplayLabel(toAgentId, toAgentName ?: resolveName(toAgentId))
+    val stateLabel = deliveryState.label().lowercase()
+    val failureDetail = failureReason?.let { ": $it" }.orEmpty()
+    return ProvenanceLabelSpec(
+        fromLabel = fromLabel,
+        toLabel = toLabel,
+        isInbound = direction == AgentMessageDirection.INBOUND,
+        isFailed = deliveryState == AgentMessageDeliveryState.FAILED,
+        contentDescription = "Agent message, ${direction.name.lowercase()}, " +
+            "from $fromLabel to $toLabel, $stateLabel$failureDetail",
+    )
+}
+
+@Composable
+private fun AgentMessageProvenanceHeader(
+    provenance: AgentMessageProvenance,
+    spec: ProvenanceLabelSpec,
+    tint: Color,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onAgentClick: (agentId: String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand)
+            .padding(bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = spec.directionIcon,
+            contentDescription = null,
+            modifier = Modifier.padding(0.dp),
+            tint = tint.copy(alpha = 0.85f),
+        )
+        AgentRoute(provenance, spec, tint, onAgentClick)
+        DeliveryState(provenance.deliveryState, spec.isFailed)
+        ExpansionIcon(expanded)
+    }
+}
+
+@Composable
+private fun RowScope.AgentRoute(
+    provenance: AgentMessageProvenance,
+    spec: ProvenanceLabelSpec,
+    tint: Color,
+    onAgentClick: (agentId: String) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.weight(1f, fill = false),
+    ) {
+        AgentLink(spec.fromLabel, provenance.fromAgentId, tint, onAgentClick)
+        Text(
+            text = "→",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AgentLink(spec.toLabel, provenance.toAgentId, tint, onAgentClick)
+        Text(
+            text = " · Agent message",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun AgentLink(
+    label: String,
+    agentId: String,
+    tint: Color,
+    onAgentClick: (agentId: String) -> Unit,
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = tint,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clickable(role = Role.Button) { onAgentClick(agentId) },
+    )
+}
+
+@Composable
+private fun DeliveryState(state: AgentMessageDeliveryState, isFailed: Boolean) {
+    if (state == AgentMessageDeliveryState.RECEIVER_CONFIRMED) return
+    Text(
+        text = state.label(),
+        style = MaterialTheme.typography.labelSmall,
+        color = if (isFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ExpansionIcon(expanded: Boolean) {
+    Icon(
+        imageVector = if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+        contentDescription = if (expanded) "Collapse agent message details" else "Expand agent message details",
+        modifier = Modifier.padding(0.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

@@ -19,48 +19,42 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 /**
- * Programmatic test harness for the TimelineEvent â†’ UiMessage contract that
- * drives the chat UI. Covers every failure mode Emmanuel surfaced during the
- * mge5 series: tool-call bubble showing but missing command text, missing
- * output, approve/reject visible when already approved, reasoning dropped,
- * standalone tool returns leaking as bubbles.
- *
- * letta-mobile-mge5.23. Prefer adding a case here over iterating on a phone.
+ * Builds a representative server-confirmed event for projection tests.
  */
-class TimelineEventToUiMessageTest {
+private fun confirmed(
+    messageType: TimelineMessageType,
+    content: String = "",
+    serverId: String = "msg-1",
+    toolCalls: List<ToolCall> = emptyList(),
+    approvalRequestId: String? = null,
+    approvalDecided: Boolean = false,
+    toolReturnContent: String? = null,
+    toolReturnIsError: Boolean = false,
+    toolReturnContentByCallId: Map<String, String> = emptyMap(),
+    toolReturnIsErrorByCallId: Map<String, Boolean> = emptyMap(),
+    attachments: List<MessageContentPart.Image> = emptyList(),
+    source: MessageSource = MessageSource.LETTA_SERVER,
+) = TimelineEvent.Confirmed(
+    position = 1.0,
+    otid = "server-$serverId",
+    content = content,
+    serverId = serverId,
+    messageType = messageType,
+    runId = null,
+    stepId = null,
+    date = parseTimelineInstant("2026-04-19T06:00:00Z"),
+    toolCalls = toolCalls.toPersistentList(),
+    approvalRequestId = approvalRequestId,
+    approvalDecided = approvalDecided,
+    toolReturnContent = toolReturnContent,
+    toolReturnIsError = toolReturnIsError,
+    toolReturnContentByCallId = toolReturnContentByCallId.toPersistentMap(),
+    toolReturnIsErrorByCallId = toolReturnIsErrorByCallId.toPersistentMap(),
+    attachments = attachments.toPersistentList(),
+    source = source,
+)
 
-    private fun confirmed(
-        messageType: TimelineMessageType,
-        content: String = "",
-        serverId: String = "msg-1",
-        toolCalls: List<ToolCall> = emptyList(),
-        approvalRequestId: String? = null,
-        approvalDecided: Boolean = false,
-        toolReturnContent: String? = null,
-        toolReturnIsError: Boolean = false,
-        toolReturnContentByCallId: Map<String, String> = emptyMap(),
-        toolReturnIsErrorByCallId: Map<String, Boolean> = emptyMap(),
-        attachments: List<MessageContentPart.Image> = emptyList(),
-        source: MessageSource = MessageSource.LETTA_SERVER,
-    ) = TimelineEvent.Confirmed(
-        position = 1.0,
-        otid = "server-$serverId",
-        content = content,
-        serverId = serverId,
-        messageType = messageType,
-        runId = null,
-        stepId = null,
-        date = parseTimelineInstant("2026-04-19T06:00:00Z"),
-        toolCalls = toolCalls.toPersistentList(),
-        approvalRequestId = approvalRequestId,
-        approvalDecided = approvalDecided,
-        toolReturnContent = toolReturnContent,
-        toolReturnIsError = toolReturnIsError,
-        toolReturnContentByCallId = toolReturnContentByCallId.toPersistentMap(),
-        toolReturnIsErrorByCallId = toolReturnIsErrorByCallId.toPersistentMap(),
-        attachments = attachments.toPersistentList(),
-        source = source,
-    )
+class TimelineTaskNotificationProjectionTest {
 
     @Test
     fun `injected USER task notification maps to assistant card model`() {
@@ -115,6 +109,9 @@ class TimelineEventToUiMessageTest {
         assertEquals("Agent failed", notification.summary)
         assertEquals("Timed out", notification.result)
     }
+}
+
+class TimelineToolCallProjectionTest {
 
     @Test
     fun `standalone TOOL_RETURN events map to null`() {
@@ -271,6 +268,9 @@ class TimelineEventToUiMessageTest {
             call.approvalDecision,
         )
     }
+}
+
+class TimelineMessageProjectionTest {
 
     @Test
     fun `REASONING events produce assistant bubble with isReasoning true`() {
@@ -397,6 +397,9 @@ class TimelineEventToUiMessageTest {
         assertFalse(ui.isPending)
         assertTrue(ui.isError)
     }
+}
+
+class TimelineToolCallResultProjectionTest {
 
     @Test
     fun `client mode local tool call uses per-call completed timestamp for execution time`() {
@@ -459,6 +462,9 @@ class TimelineEventToUiMessageTest {
         assertNull(ui.toolCalls)
         assertFalse(ui.isReasoning)
     }
+}
+
+class TimelineUserEnvelopeProjectionTest {
 
     /**
      * lettabot-y4j regression test: USER bubbles must have any leaked
@@ -557,6 +563,9 @@ class TimelineEventToUiMessageTest {
         val ev = confirmed(TimelineMessageType.USER, content = "</system-reminder>\n<system-reminder>")
         assertNull(timelineEventToUiMessage(ev))
     }
+}
+
+class TimelineToolResultProjectionTest {
 
     @Test
     fun runningToolCallProjectsWithNullResultAndStatus() {
@@ -612,8 +621,9 @@ class TimelineEventToUiMessageTest {
         assertNotNull(ui.toolCalls!![0].resultTruncation)
         assertEquals(120000L, ui.toolCalls!![0].resultTruncation!!.byteLen)
     }
+}
 
-    // ---- letta-mobile-slqfp: inter-agent provenance projection ----------
+class TimelineAgentMessageProvenanceProjectionTest {
 
     @Test
     fun `inbound a2a USER message projects structured provenance - Confirmed hydration path`() {
