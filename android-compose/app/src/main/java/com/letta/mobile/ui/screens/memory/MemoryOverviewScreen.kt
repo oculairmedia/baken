@@ -59,6 +59,7 @@ import com.letta.mobile.data.memory.MemoryChannelStatus
 import com.letta.mobile.data.memory.MemoryParityAgentOption
 import com.letta.mobile.data.memory.MemoryParityControllerState
 import com.letta.mobile.data.memory.MemoryParityItem
+import com.letta.mobile.data.memory.MemoryParityLoaded
 import com.letta.mobile.data.memory.MemoryParitySection
 import com.letta.mobile.data.memory.MemoryParitySectionKind
 import com.letta.mobile.data.memory.MemoryParityState
@@ -355,7 +356,7 @@ private fun MemorySectionCard(section: MemoryParitySection) {
             }
             if (section.items.isEmpty()) {
                 Text(
-                    text = section.messageWhenEmpty,
+                    text = section.emptyMessage,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -594,7 +595,7 @@ private fun previewMemoryState(): MemoryParityControllerState =
                 totalMemoryTokens = 1204,
                 contextWindowUsed = 1204,
                 contextWindowLimit = 8192,
-                contextLoaded = true,
+                loaded = MemoryParityLoaded.All,
             ),
         ),
         agents = listOf(

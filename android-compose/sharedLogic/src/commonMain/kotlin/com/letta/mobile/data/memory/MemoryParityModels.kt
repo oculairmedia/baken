@@ -15,15 +15,6 @@ import com.letta.mobile.runtime.BackendDescriptor
 
 @Serializable
 @Immutable
-data class MemoryParityAvailability(
-    val skillsLoaded: Boolean = true,
-    val memoryBlocksLoaded: Boolean = true,
-    val schedulesLoaded: Boolean = true,
-    val contextLoaded: Boolean = true,
-)
-
-@Serializable
-@Immutable
 data class MemoryParityState(
     val selectedAgentId: String? = null,
     val selectedAgentName: String? = null,
@@ -40,38 +31,87 @@ data class MemoryParityState(
             ?: "Skills, memory, schedules, and channels for the active backend."
 }
 
+/**
+ * Which of the summary's numbers came from a fetch that actually succeeded.
+ *
+ * One global flag was not enough: the loads are independent and fail
+ * independently. A failed `schedule.list` used to leave the Schedules metric
+ * rendering a confident `0` because the OUTER load returned normally, and an
+ * agent-load failure used to blank the Channels metric even though the channel
+ * state is read straight off the live transport and was never in doubt.
+ * Unknown must be per-metric, because knowledge is.
+ */
+@Serializable
+@Immutable
+data class MemoryParityLoaded(
+    val skills: Boolean = false,
+    val blocks: Boolean = false,
+    val schedules: Boolean = false,
+    val channels: Boolean = false,
+    val context: Boolean = false,
+) {
+    companion object {
+        /** Nothing fetched yet: every count renders "—". */
+        val None = MemoryParityLoaded()
+
+        /** Everything fetched — the all-green path, and the test default. */
+        val All = MemoryParityLoaded(
+            skills = true,
+            blocks = true,
+            schedules = true,
+            channels = true,
+            context = true,
+        )
+    }
+}
+
 @Serializable
 @Immutable
 data class MemoryParitySummary(
-    val skillCount: Int? = null,
-    val memoryBlockCount: Int? = null,
-    val scheduleCount: Int? = null,
+    val skillCount: Int = 0,
+    val memoryBlockCount: Int = 0,
+    val scheduleCount: Int = 0,
     val channelCount: Int = 0,
-    val totalMemoryTokens: Int? = null,
+    val totalMemoryTokens: Int = 0,
     val contextWindowUsed: Int? = null,
     val contextWindowLimit: Int? = null,
-    val contextLoaded: Boolean = false,
+    /**
+     * Per-metric provenance. Every flag is false until a fetch actually
+     * produced that number — the controller's initial state leaves them all
+     * false, and each recoverable sub-load clears only its own. An UNKNOWN
+     * count must render as "—", never as a confident "0": a zero that actually
+     * means "not fetched yet" (or "fetch failed") sends users bug-hunting for
+     * data that is merely still in flight.
+     */
+    val loaded: MemoryParityLoaded = MemoryParityLoaded.None,
 ) {
     val contextUsageLabel: String = when {
-        !contextLoaded -> UNKNOWN_METRIC_LABEL
         contextWindowUsed != null && contextWindowLimit != null -> "$contextWindowUsed / $contextWindowLimit"
         contextWindowUsed != null -> contextWindowUsed.toString()
-        totalMemoryTokens != null -> "$totalMemoryTokens tokens"
-        else -> "Unavailable"
+        totalMemoryTokens > 0 -> "$totalMemoryTokens tokens"
+        else -> "Not loaded"
     }
 
+    private fun countLabel(count: Int, known: Boolean): String = if (known) count.toString() else UNKNOWN_VALUE
+
     val metrics: List<MemorySummaryMetric> = listOf(
-        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", skillCount.metricLabel()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", memoryBlockCount.metricLabel()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Schedules, "Schedules", scheduleCount.metricLabel()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", channelCount.toString()),
-        MemorySummaryMetric(MemorySummaryMetricKind.Context, "Context", contextUsageLabel),
+        MemorySummaryMetric(MemorySummaryMetricKind.Skills, "Skills", countLabel(skillCount, loaded.skills)),
+        MemorySummaryMetric(MemorySummaryMetricKind.Blocks, "Blocks", countLabel(memoryBlockCount, loaded.blocks)),
+        MemorySummaryMetric(
+            MemorySummaryMetricKind.Schedules,
+            "Schedules",
+            countLabel(scheduleCount, loaded.schedules),
+        ),
+        MemorySummaryMetric(MemorySummaryMetricKind.Channels, "Channels", countLabel(channelCount, loaded.channels)),
+        MemorySummaryMetric(
+            MemorySummaryMetricKind.Context,
+            "Context",
+            if (loaded.context) contextUsageLabel else UNKNOWN_VALUE,
+        ),
     )
 
-    private fun Int?.metricLabel(): String = this?.toString() ?: UNKNOWN_METRIC_LABEL
-
     private companion object {
-        const val UNKNOWN_METRIC_LABEL = "—"
+        const val UNKNOWN_VALUE = "—"
     }
 }
 
@@ -100,27 +140,7 @@ data class MemoryParitySection(
     val subtitle: String,
     val emptyMessage: String,
     val items: List<MemoryParityItem>,
-    val status: MemoryParitySectionStatus = MemoryParitySectionStatus.Loaded,
-) {
-    val messageWhenEmpty: String
-        get() = when (status) {
-            MemoryParitySectionStatus.Loaded -> emptyMessage
-            MemoryParitySectionStatus.Unavailable -> "Could not load ${kind.unavailableLabel()}."
-        }
-}
-
-@Serializable
-enum class MemoryParitySectionStatus {
-    Loaded,
-    Unavailable,
-}
-
-private fun MemoryParitySectionKind.unavailableLabel(): String = when (this) {
-    MemoryParitySectionKind.Skills -> "skills"
-    MemoryParitySectionKind.Memory -> "memory blocks"
-    MemoryParitySectionKind.Schedules -> "schedules"
-    MemoryParitySectionKind.Channels -> "channels"
-}
+)
 
 @Serializable
 enum class MemoryParitySectionKind {
@@ -376,7 +396,8 @@ object MemoryParityMapper {
         backendDescriptor: BackendDescriptor,
         channelTransportState: ChannelTransportState,
         contextWindowOverview: ContextWindowOverview? = null,
-        availability: MemoryParityAvailability = MemoryParityAvailability(),
+        /** Per-metric provenance; anything false renders that count as "—". */
+        loaded: MemoryParityLoaded = MemoryParityLoaded.All,
     ): MemoryParityState {
         val selectedAgent = if (selectedAgentId != null) {
             agents.firstOrNull { it.id.value == selectedAgentId }
@@ -391,9 +412,9 @@ object MemoryParityMapper {
         val selectedBlocks = selectedAgent?.coreBlocks.orEmpty()
         val channelSection = channelsSection(backendDescriptor, channelTransportState)
         val sections = listOf(
-            skillsSection(selectedTools, availability.skillsLoaded),
-            memorySection(selectedBlocks, availability.memoryBlocksLoaded),
-            schedulesSection(schedules, availability.schedulesLoaded),
+            skillsSection(selectedTools),
+            memorySection(selectedBlocks),
+            schedulesSection(schedules),
             channelSection,
         )
 
@@ -402,16 +423,14 @@ object MemoryParityMapper {
             selectedAgentName = selectedAgent?.name,
             sections = sections,
             summary = MemoryParitySummary(
-                skillCount = selectedTools.size.takeIf { availability.skillsLoaded },
-                memoryBlockCount = selectedBlocks.size.takeIf { availability.memoryBlocksLoaded },
-                scheduleCount = schedules.size.takeIf { availability.schedulesLoaded },
+                skillCount = selectedTools.size,
+                memoryBlockCount = selectedBlocks.size,
+                scheduleCount = schedules.size,
                 channelCount = 1,
-                totalMemoryTokens = contextWindowOverview?.totalMemoryTokens(),
+                totalMemoryTokens = contextWindowOverview.totalMemoryTokens(),
                 contextWindowUsed = contextWindowOverview?.contextWindowSizeCurrent,
-                contextWindowLimit = contextWindowOverview?.contextWindowSizeMax
-                    ?.takeIf { it > 0 }
-                    ?: selectedAgent?.contextWindowLimit,
-                contextLoaded = availability.contextLoaded,
+                contextWindowLimit = selectedAgent?.contextWindowLimit,
+                loaded = loaded,
             ),
             graph = memoryGraph(
                 selectedAgent = selectedAgent,
@@ -421,13 +440,12 @@ object MemoryParityMapper {
         )
     }
 
-    private fun skillsSection(tools: List<Tool>, loaded: Boolean): MemoryParitySection =
+    private fun skillsSection(tools: List<Tool>): MemoryParitySection =
         MemoryParitySection(
             kind = MemoryParitySectionKind.Skills,
             title = "Skills",
             subtitle = "Tools and callable skills attached to the active agent.",
             emptyMessage = "No skills attached.",
-            status = loaded.toSectionStatus(),
             items = tools.map { tool ->
                 val detailText = tool.description?.takeIf { it.isNotBlank() }
                     ?: tool.sourceType?.takeIf { it.isNotBlank() }
@@ -453,13 +471,12 @@ object MemoryParityMapper {
             },
         )
 
-    private fun memorySection(blocks: List<Block>, loaded: Boolean): MemoryParitySection =
+    private fun memorySection(blocks: List<Block>): MemoryParitySection =
         MemoryParitySection(
             kind = MemoryParitySectionKind.Memory,
             title = "Memory",
             subtitle = "Core memory blocks available to the selected agent.",
             emptyMessage = "No memory blocks attached.",
-            status = loaded.toSectionStatus(),
             items = blocks.map { block ->
                 val preview = block.value.lineSequence().firstOrNull { it.isNotBlank() }
                     ?.take(MAX_MEMORY_PREVIEW_CHARS)
@@ -484,13 +501,12 @@ object MemoryParityMapper {
             },
         )
 
-    private fun schedulesSection(schedules: List<ScheduledMessage>, loaded: Boolean): MemoryParitySection =
+    private fun schedulesSection(schedules: List<ScheduledMessage>): MemoryParitySection =
         MemoryParitySection(
             kind = MemoryParitySectionKind.Schedules,
             title = "Memory schedules",
             subtitle = "Scheduled messages and recurring memory maintenance.",
             emptyMessage = "No memory schedules configured.",
-            status = loaded.toSectionStatus(),
             items = schedules.map { schedule ->
                 val message = schedule.message.messages.firstOrNull()?.content.orEmpty()
                 val subtitle = when (schedule.schedule.type) {
@@ -622,14 +638,13 @@ object MemoryParityMapper {
         MemoryParitySectionKind.Channels -> "delivers"
     }
 
-    private fun Boolean.toSectionStatus(): MemoryParitySectionStatus =
-        if (this) MemoryParitySectionStatus.Loaded else MemoryParitySectionStatus.Unavailable
-
-    private fun ContextWindowOverview.totalMemoryTokens(): Int =
-        numTokensCoreMemory +
-            numTokensExternalMemorySummary +
-            numTokensMemoryFilesystem +
-            numTokensSummaryMemory
+    private fun ContextWindowOverview?.totalMemoryTokens(): Int =
+        this?.let { overview ->
+            overview.numTokensCoreMemory +
+                overview.numTokensExternalMemorySummary +
+                overview.numTokensMemoryFilesystem +
+                overview.numTokensSummaryMemory
+        } ?: 0
 
     private const val MAX_MEMORY_PREVIEW_CHARS = 160
     private const val MAX_METADATA_TAGS = 2

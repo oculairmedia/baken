@@ -53,13 +53,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
@@ -589,17 +585,6 @@ class IrohAdminRpcAgentDirectory(
         return response.result
     }
 
-    private suspend fun scheduleGetResultOrNull(path: String, body: String): JsonElement? {
-        val response = transport.adminRpc("schedule.get", path, body)
-        if (!response.success) {
-            val error = response.error
-            if (error != null && SCHEDULE_GET_NOT_FOUND.matches(error)) return null
-            throw TimelineTransportHttpException(502, error ?: "schedule.get failed over iroh admin_rpc")
-        }
-        return response.result
-            ?: throw TimelineTransportHttpException(502, "schedule.get returned no result over iroh admin_rpc")
-    }
-
     private suspend inline fun <reified T> adminRpcDecoded(
         method: String,
         path: String,
@@ -617,24 +602,6 @@ class IrohAdminRpcAgentDirectory(
     ): List<T> {
         val result = adminRpcResult(method, path, body) ?: return emptyList()
         return json.decodeFromJsonElement(ListSerializer(serializer<T>()), result)
-    }
-
-    /**
-     * letta-mobile-ulz2b.1: authoritative roster size over `agent.count`.
-     * Never derive this from [listAgents] — page caps / repeated pages can
-     * silently truncate, and a count computed from a partial sweep is the
-     * silent-truncation defect class. Null/unparseable results throw; never
-     * return 0 on failure.
-     */
-    suspend fun countAgents(): Int {
-        val result = adminRpcResult("agent.count", "/v1/agents/count", "{}")
-            ?: throw TimelineTransportHttpException(
-                502,
-                "agent.count returned no result over iroh admin_rpc",
-            )
-        return (result as? JsonPrimitive)?.intOrNull
-            ?: (result as? JsonObject)?.get("count")?.jsonPrimitive?.intOrNull
-            ?: error("agent.count returned unparseable result: $result")
     }
 
     /**
@@ -811,58 +778,6 @@ class IrohAdminRpcAgentDirectory(
         return json.decodeFromJsonElement(Block.serializer(), result)
     }
 
-    suspend fun listAgentBlocks(agentId: String): List<Block> {
-        require(agentId.isNotBlank()) { "agent_id must not be blank" }
-        // Mirror block.list paging: default page on the server, accumulate here.
-        // A bare array means the full agent set fit in one page; an envelope means
-        // more pages remain. Null result throws (never a false-empty).
-        val merged = mutableListOf<Block>()
-        val seenIds = HashSet<String>()
-        var offset = 0
-        repeat(AGENT_BLOCK_LIST_MAX_PAGES) {
-            val body = buildJsonObject {
-                put("agent_id", agentId)
-                put("limit", AGENT_BLOCK_LIST_PAGE_SIZE.toString())
-                put("offset", offset.toString())
-            }.toString()
-            val result = adminRpcResult(
-                "block.list_agent",
-                "/v1/agents/$agentId/core-memory/blocks?limit=$AGENT_BLOCK_LIST_PAGE_SIZE&offset=$offset",
-                body,
-            ) ?: throw TimelineTransportHttpException(
-                502,
-                "block.list_agent returned no result over iroh admin_rpc",
-            )
-            val page = decodeAgentBlockPage(result)
-            val fresh = page.blocks.filter { block -> seenIds.add(block.id.value) }
-            merged += fresh
-            if (page.blocks.isEmpty() || fresh.isEmpty()) return merged
-            val hasMore = page.hasMore ?: (page.blocks.size >= AGENT_BLOCK_LIST_PAGE_SIZE)
-            if (!hasMore) return merged
-            offset += page.blocks.size
-        }
-        return merged
-    }
-
-    private fun decodeAgentBlockPage(result: JsonElement): AgentBlockPage = when (result) {
-        is JsonArray -> AgentBlockPage(
-            blocks = json.decodeFromJsonElement(ListSerializer(Block.serializer()), result),
-            hasMore = false,
-        )
-        is JsonObject -> AgentBlockPage(
-            blocks = result["blocks"]
-                ?.let { json.decodeFromJsonElement(ListSerializer(Block.serializer()), it) }
-                .orEmpty(),
-            hasMore = (result["has_more"] as? JsonPrimitive)?.content?.toBooleanStrictOrNull(),
-        )
-        else -> AgentBlockPage(emptyList(), hasMore = false)
-    }
-
-    private data class AgentBlockPage(
-        val blocks: List<Block>,
-        val hasMore: Boolean?,
-    )
-
     suspend fun createBlock(params: BlockCreateParams): Block {
         val body = json.encodeToString(BlockCreateParams.serializer(), params)
         return adminRpcDecoded("block.create", "/v1/blocks", body)
@@ -896,26 +811,9 @@ class IrohAdminRpcAgentDirectory(
             agentId?.let { put("agent_id", it) }
         }.toString()
         val path = agentId?.let { "/v1/agents/$it/schedule" } ?: "/v1/schedules"
-        val result = adminRpcResult("schedule.list", path, body)
-            ?: throw TimelineTransportHttpException(502, "schedule.list returned no result over iroh admin_rpc")
-        if (result is JsonObject && "scheduled_messages" !in result) {
-            throw TimelineTransportHttpException(502, "schedule.list returned a malformed result over iroh admin_rpc")
-        }
+        val result = adminRpcResult("schedule.list", path, body) ?: return emptyList()
         val schedules = json.decodeFromJsonElement(ScheduleListResponse.serializer(), result).scheduledMessages
-        if (agentId == null) return schedules
-
-        val scopedSchedules = schedules.filter { it.agentId == agentId }
-        val excludedCount = schedules.size - scopedSchedules.size
-        if (excludedCount > 0) {
-            Telemetry.event(
-                "IrohAdminRpcAgentDirectory",
-                "scheduleList.scopeMismatch",
-                "requestedAgentId" to agentId,
-                "excludedCount" to excludedCount,
-                level = Telemetry.Level.WARN,
-            )
-        }
-        return scopedSchedules
+        return agentId?.let { id -> schedules.filter { it.agentId == id } } ?: schedules
     }
 
     suspend fun getSchedule(scheduleId: String, agentId: String? = null): ScheduledMessage? {
@@ -924,7 +822,7 @@ class IrohAdminRpcAgentDirectory(
             agentId?.let { put("agent_id", it) }
         }.toString()
         val path = agentId?.let { "/v1/agents/$it/schedule/$scheduleId" } ?: "/v1/schedules/$scheduleId"
-        val result = scheduleGetResultOrNull(path, body) ?: return null
+        val result = adminRpcResultOrNull("schedule.get", path, body) ?: return null
         return json.decodeFromJsonElement(ScheduledMessage.serializer(), result)
     }
 
@@ -958,21 +856,6 @@ class IrohAdminRpcAgentDirectory(
         // agent object is heavy (full system prompt + core memory): ~10 agents
         // is a few hundred KB, well under the admin_rpc timeout on a slow link,
         // whereas the full set is multiple MB and times out in one shot.
-        // Raised from 10 to 25 (letta-mobile-z6w): still 8x below the 200 that
-        // timed out, but cuts round trips at the 2500 cap from 250 to 100.
-        const val AGENT_LIST_PAGE_SIZE = 25
-
-        /** Matches ToolAdminHandlers.DEFAULT_BLOCK_LIST_LIMIT. */
-        const val AGENT_BLOCK_LIST_PAGE_SIZE = 50
-
-        /** Belt-and-braces bound for the agent-scoped block.list_agent sweep. */
-        const val AGENT_BLOCK_LIST_MAX_PAGES = 100
-
-        // Native schedule.get emits the first form; HTTP-backed protocol bridges
-        // may preserve a 404 status or canonical not_found code in the error.
-        private val SCHEDULE_GET_NOT_FOUND = Regex(
-            "^(?:scheduled message \\S+ not found|HTTP 404(?::.*)?|not_found(?::.*)?)$",
-            RegexOption.IGNORE_CASE,
-        )
+        const val AGENT_LIST_PAGE_SIZE = 10
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.session.SessionRepositoryGraph
 import com.letta.mobile.data.session.SessionRepositoryGraphProvider
-import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,16 +30,15 @@ data class MemoryParityAgentOption(
 class MemoryParityController<Graph : SessionRepositoryGraph>(
     private val sessionGraphProvider: SessionRepositoryGraphProvider<Graph>,
     private val scope: CoroutineScope,
-    private val sectionReader: MemoryParitySectionReader = MemoryParitySectionReader(),
-    private val errorMessageMapper: (Throwable) -> String = ::safeMemoryErrorMessage,
+    private val errorMessageMapper: (Throwable) -> String = { throwable ->
+        throwable.message ?: "Memory data could not be loaded."
+    },
     private val maxAgeMs: Long = DEFAULT_MEMORY_REFRESH_MAX_AGE_MS,
 ) : AutoCloseable {
     private val stateFlow = MutableStateFlow(MemoryParityControllerState())
     val state: StateFlow<MemoryParityControllerState> = stateFlow
     private var loadJob: Job? = null
     private var selectedAgentId: String? = null
-    private var selectedAgentDetail: Agent? = null
-    private var selectedAgentGraphId: Long? = null
 
     fun start() {
         if (stateFlow.value.memory.sections.isEmpty()) {
@@ -67,131 +65,113 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
         stateFlow.update { it.copy(isLoading = true, errorMessage = null) }
         val graph = sessionGraphProvider.current
         val channelState = graph.channelTransport.state.value
-        if (selectedAgentGraphId != graph.id) {
-            selectedAgentDetail = null
-            selectedAgentGraphId = graph.id
-        }
-        val roster = sectionReader.read("roster") {
+        try {
             graph.agentRepository.refreshAgentsIfStale(maxAgeMs = maxAgeMs)
-            graph.agentRepository.agents.value
-        }
-        val selectionId = requestedAgentId ?: selectedAgentId
-        val agents = roster.value ?: selectedAgentDetail?.let(::listOf).orEmpty()
-        val selectedAgent = agents.resolveSelection(selectionId)
-        if (roster.loaded) {
+            val agents = graph.agentRepository.agents.value
+            val selectedAgent = agents.resolveSelection(requestedAgentId)
             selectedAgentId = selectedAgent?.id?.value
-            selectedAgentDetail = selectedAgent
-        }
 
-        val globalTools = if (roster.loaded && selectedAgent == null) {
-            sectionReader.read("tools") {
+            val allTools = recover(emptyList()) {
                 graph.toolRepository.refreshToolsIfStale(maxAgeMs = maxAgeMs)
                 graph.toolRepository.getTools().value
             }
-        } else if (roster.loaded) {
-            MemoryParitySectionRead.Loaded(emptyList())
-        } else {
-            MemoryParitySectionRead.Unavailable(DependencyUnavailable("roster"))
-        }
 
-        // Agent tools and blocks come from the same cached Agent snapshot.
-        val agentSnapshotLoaded = roster.loaded || selectedAgentDetail != null
-        val skillsLoaded = if (selectedAgent == null) globalTools.loaded else agentSnapshotLoaded
-        val schedules = selectedAgent?.id?.value?.let { agentId ->
-            sectionReader.read("schedules") {
-                graph.scheduleRepository.refreshSchedules(agentId)
-                graph.scheduleRepository.getSchedules(agentId).first()
+            val schedules = selectedAgent?.id?.value?.let { agentId ->
+                recover(emptyList()) {
+                    graph.scheduleRepository.refreshSchedules(agentId)
+                    graph.scheduleRepository.getSchedules(agentId).first()
+                }
             }
-        } ?: if (roster.loaded) {
-            MemoryParitySectionRead.Loaded(emptyList())
-        } else {
-            MemoryParitySectionRead.Unavailable(DependencyUnavailable("roster"))
-        }
-        val context = selectedAgent?.id?.let { agentId ->
-            sectionReader.read("context") { graph.agentRepository.getContextWindow(agentId) }
-        } ?: if (roster.loaded) {
-            MemoryParitySectionRead.Loaded(null)
-        } else {
-            MemoryParitySectionRead.Unavailable(DependencyUnavailable("roster"))
-        }
 
-        val memory = MemoryParityMapper.build(
-            agents = agents,
-            selectedAgentId = selectedAgent?.id?.value,
-            allTools = globalTools.value.orEmpty(),
-            schedules = schedules.value.orEmpty(),
-            backendDescriptor = graph.backendDescriptor,
-            channelTransportState = channelState,
-            contextWindowOverview = context.value,
-            availability = MemoryParityAvailability(
-                skillsLoaded = skillsLoaded,
-                memoryBlocksLoaded = agentSnapshotLoaded,
-                schedulesLoaded = schedules.loaded,
-                contextLoaded = context.loaded,
-            ),
-        )
-        stateFlow.value = MemoryParityControllerState(
-            memory = memory,
-            agents = if (roster.loaded) {
-                agents.map { MemoryParityAgentOption(it.id.value, it.name) }
-            } else {
-                stateFlow.value.agents
-            },
-            isLoading = false,
-            errorMessage = roster.error?.let(errorMessageMapper),
-        )
-    }
+            val contextWindow = selectedAgent?.id?.let { agentId ->
+                recover(null) { graph.agentRepository.getContextWindow(agentId) }
+            }
 
-    private fun List<Agent>.resolveSelection(requestedAgentId: String?): Agent? =
-        requestedAgentId?.let { requested -> firstOrNull { it.id.value == requested } } ?: firstOrNull()
+            // Each metric reports only its OWN provenance. A swallowed
+            // schedule.list failure must not be laundered into a confident
+            // "0 schedules" just because the surrounding load returned
+            // normally. Skills/Blocks ride the agent read that succeeded
+            // above; with no agent selected, Skills falls back to the tool
+            // listing, so it is known only if that listing came back.
+            val loaded = MemoryParityLoaded(
+                skills = selectedAgent != null || allTools.ok,
+                blocks = selectedAgent != null,
+                schedules = schedules?.ok == true,
+                context = contextWindow?.ok == true,
+                // Read synchronously off the live transport — never in doubt.
+                channels = true,
+            )
 
-    private class DependencyUnavailable(section: String) :
-        IllegalStateException("$section dependency unavailable")
-
-    private companion object {
-        const val DEFAULT_MEMORY_REFRESH_MAX_AGE_MS = 30_000L
-    }
-}
-
-internal fun safeMemoryErrorMessage(throwable: Throwable): String = when (throwable) {
-    is UnsupportedOperationException -> "Memory data is not available on this backend."
-    else -> "Memory data could not be loaded."
-}
-
-class MemoryParitySectionReader(
-    private val warn: (String, String) -> Unit = { section, exceptionClass ->
-        Telemetry.event(
-            tag = "MemoryOverview",
-            name = "section_degraded",
-            "section" to section,
-            "exceptionClass" to exceptionClass,
-            level = Telemetry.Level.WARN,
-        )
-    },
-) {
-    suspend fun <T> read(section: String, block: suspend () -> T): MemoryParitySectionRead<T> =
-        try {
-            MemoryParitySectionRead.Loaded(block())
+            val memory = MemoryParityMapper.build(
+                agents = agents,
+                selectedAgentId = selectedAgent?.id?.value,
+                allTools = allTools.value,
+                schedules = schedules?.value.orEmpty(),
+                backendDescriptor = graph.backendDescriptor,
+                channelTransportState = channelState,
+                contextWindowOverview = contextWindow?.value,
+                loaded = loaded,
+            )
+            stateFlow.value = MemoryParityControllerState(
+                memory = memory,
+                agents = agents.map { MemoryParityAgentOption(it.id.value, it.name) },
+                isLoading = false,
+            )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
-            warn(section, t::class.simpleName ?: "Throwable")
-            MemoryParitySectionRead.Unavailable(t)
+            val fallback = MemoryParityMapper.build(
+                agents = emptyList(),
+                selectedAgentId = null,
+                allTools = emptyList(),
+                schedules = emptyList(),
+                backendDescriptor = graph.backendDescriptor,
+                channelTransportState = channelState,
+                contextWindowOverview = null,
+                // The agent-side reads produced nothing, so those counts must
+                // render "—" rather than a confident 0 that reads as "this
+                // agent has no memory". The channel state, however, came off
+                // the live transport before we ever called the backend — it is
+                // still known, and blanking it would contradict the connected/
+                // disconnected channel section rendered right below it.
+                loaded = MemoryParityLoaded(channels = true),
+            )
+            stateFlow.value = MemoryParityControllerState(
+                memory = fallback,
+                isLoading = false,
+                errorMessage = errorMessageMapper(t),
+            )
         }
-}
-
-sealed interface MemoryParitySectionRead<out T> {
-    val loaded: Boolean
-    val value: T?
-    val error: Throwable?
-
-    data class Loaded<T>(override val value: T) : MemoryParitySectionRead<T> {
-        override val loaded = true
-        override val error: Throwable? = null
     }
 
-    data class Unavailable(override val error: Throwable) : MemoryParitySectionRead<Nothing> {
-        override val loaded = false
-        override val value: Nothing? = null
+    private fun List<Agent>.resolveSelection(requestedAgentId: String?): Agent? =
+        if (requestedAgentId != null) {
+            firstOrNull { it.id.value == requestedAgentId }
+        } else {
+            firstOrNull()
+        }
+
+    /**
+     * A recovered sub-load: the value to render, and whether it is real.
+     * Returning the bare default lost the distinction between "fetched, and it
+     * is empty" and "the fetch failed", which is exactly the distinction the
+     * summary needs to decide between "0" and "—".
+     */
+    private class Recovered<T>(val value: T, val ok: Boolean)
+
+    private suspend fun <T> recover(
+        defaultValue: T,
+        block: suspend () -> T,
+    ): Recovered<T> =
+        try {
+            Recovered(block(), ok = true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            Recovered(defaultValue, ok = false)
+        }
+
+    private companion object {
+        const val DEFAULT_MEMORY_REFRESH_MAX_AGE_MS = 30_000L
     }
 }
