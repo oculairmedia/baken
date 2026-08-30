@@ -8,52 +8,77 @@
 #      as iroh://<ticket> from the wrapper's startup log.
 #
 # This flow verifies:
-#   (A) Seeded-state landing: Pixel dials Iroh, lists agents, taps into a
-#       conversation, asserts the chat header is visible (no Welcome card).
-#   (B) Onboarding flow: from the Agents tab, the user can still kick off
-#       Create Agent and reach the agent-creation surface, even when agents
-#       are pre-seeded (proves the create flow is reachable, not just on a
-#       blank install).
+#   (A) Seeded-state landing: Pixel dials Iroh, lists conversations, opens the
+#       canonical seeded conversation, and does not show the first-run card.
+#   (B) Onboarding flow: the Agents screen exposes Create even when agents are
+#       pre-seeded.
 
 appId: com.letta.mobile.dev
 ---
 # --- (A) Seeded-state landing ---
 - launchApp
-# State restore may drop the user into the most-recently-opened chat thread,
-# not the Conversations tab. Navigate explicitly before asserting seeded rows.
-# The composer placeholder uses U+2026, not three ASCII periods.
+# State restore may reopen the last chat. Detect its semantic root and navigate
+# through product-owned drawer IDs before asserting the seeded list.
 - extendedWaitUntil:
-    visible: "Type a message…"
+    visible:
+      id: agent_scaffold_chat_screen_content
     timeout: 20000
     optional: true
 - runFlow:
     when:
-      visible: "Type a message…"
+      visible:
+        id: agent_scaffold_chat_screen_content
     commands:
       - tapOn:
-          point: "1340,200"
-      - extendedWaitUntil:
-          visible: "Conversations"
+          id: agent_scaffold_menu_button
+      - scrollUntilVisible:
+          element:
+            id: drawer.conversations
+          direction: DOWN
           timeout: 10000
       - tapOn:
-          text: "Conversations"
+          id: drawer.conversations
 - extendedWaitUntil:
-    visible: "mini-sender"
+    visible:
+      id: screen.conversations
     timeout: 20000
-# Welcome to Letta card must NOT appear because agents exist.
-- assertNotVisible: "Welcome to Letta"
-# The seeded agents should be visible — names from the mini backend.
-- assertVisible: "mini-sender"
-- assertVisible: "mini-with-tool"
-- takeScreenshot: smoke-iroh-seeded-agents
+- assertNotVisible:
+    id: conversations.first-run-welcome
+- extendedWaitUntil:
+    visible:
+      id: conversation.row:local-conv-1
+    timeout: 10000
+- tapOn:
+    id: conversation.row:local-conv-1
+- takeScreenshot: smoke-iroh-seeded-conversation
 
 # --- (B) Onboarding path is still reachable ---
-# Tap into the Agents tab (top-right account/agents glyph varies; safest is the
-# "Agents" tab on the bottom navigation, present when configured).
+# Route through the chat and Admin drawers; all selectors remain stable IDs.
 - tapOn:
-    "Agents"
-- extendedWaitUntil:
-    visible: "Agents"
+    id: agent_scaffold_menu_button
+- scrollUntilVisible:
+    element:
+      id: drawer.admin
+    direction: DOWN
     timeout: 10000
-# The Create flow is reachable from the Agents screen.
-- assertVisible: "Create"
+- tapOn:
+    id: drawer.admin
+- extendedWaitUntil:
+    visible:
+      id: screen.admin
+    timeout: 10000
+- tapOn:
+    id: admin.menu
+- scrollUntilVisible:
+    element:
+      id: admin.drawer.agents
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: admin.drawer.agents
+- extendedWaitUntil:
+    visible:
+      id: screen.agents
+    timeout: 10000
+- assertVisible:
+    id: agents.create

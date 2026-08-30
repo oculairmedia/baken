@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -25,6 +26,7 @@ import com.letta.mobile.R
 import com.letta.mobile.ui.components.ExpandableSearchField
 import com.letta.mobile.ui.components.ExpandableTitleSearch
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.navigation.AppTestTags
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import com.letta.mobile.ui.theme.customColors
 
@@ -57,7 +59,10 @@ private fun HomeScreenTopBarAppBar(params: HomeScreenTopBarParams) {
     LargeFlexibleTopAppBar(
         title = { HomeScreenTopBarTitle(params) },
         navigationIcon = {
-            IconButton(onClick = params.onOpenDrawer) {
+            IconButton(
+                onClick = params.onOpenDrawer,
+                modifier = Modifier.testTag(AppTestTags.ADMIN_MENU),
+            ) {
                 Icon(LettaIcons.Menu, contentDescription = "Menu")
             }
         },

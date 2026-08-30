@@ -22,6 +22,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import io.github.vinceglb.filekit.PlatformFile
@@ -36,6 +37,7 @@ import com.letta.mobile.R
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.ui.common.LocalSnackbarDispatcher
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.navigation.AppTestTags
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import com.letta.mobile.ui.theme.LettaTopBarDefaults
 import kotlinx.collections.immutable.persistentListOf
@@ -307,7 +309,9 @@ private fun AgentListScaffold(params: AgentListScaffoldParams) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = topAppBarState)
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .testTag(AppTestTags.SCREEN_AGENTS)
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = LettaTopBarDefaults.scaffoldContainerColor(),
         topBar = {
             AgentListTopBar(
@@ -323,7 +327,10 @@ private fun AgentListScaffold(params: AgentListScaffoldParams) {
         },
         floatingActionButton = {
             if (!params.isShareMode) {
-                FloatingActionButton(onClick = { params.viewModel.showCreateDialog() }) {
+                FloatingActionButton(
+                    onClick = { params.viewModel.showCreateDialog() },
+                    modifier = Modifier.testTag(AppTestTags.AGENTS_CREATE),
+                ) {
                     Icon(LettaIcons.Add, "Create Agent")
                 }
             }

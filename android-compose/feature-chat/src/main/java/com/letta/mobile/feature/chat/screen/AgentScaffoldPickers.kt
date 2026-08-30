@@ -1248,22 +1248,40 @@ private fun DrawerNavigationItems(
     colors: androidx.compose.material3.NavigationDrawerItemColors,
 ) {
     val items = listOf(
-        Triple(LettaIcons.Chat, R.string.common_conversations, navigation.onNavigateToConversations),
-        Triple(LettaIcons.Psychology, R.string.screen_drawer_memory, navigation.onNavigateToMemory),
-        Triple(LettaIcons.AccessTime, R.string.screen_drawer_schedules, navigation.onNavigateToSchedules),
-        Triple(LettaIcons.Apps, R.string.screen_drawer_projects, navigation.onNavigateToProjects),
-        Triple(LettaIcons.Settings, R.string.screen_drawer_admin, navigation.onNavigateToAdmin),
+        DrawerNavigationItem(
+            icon = LettaIcons.Chat,
+            label = R.string.common_conversations,
+            onClick = navigation.onNavigateToConversations,
+            testTag = AgentScaffoldTestTags.DRAWER_CONVERSATIONS,
+        ),
+        DrawerNavigationItem(LettaIcons.Psychology, R.string.screen_drawer_memory, navigation.onNavigateToMemory),
+        DrawerNavigationItem(LettaIcons.AccessTime, R.string.screen_drawer_schedules, navigation.onNavigateToSchedules),
+        DrawerNavigationItem(LettaIcons.Apps, R.string.screen_drawer_projects, navigation.onNavigateToProjects),
+        DrawerNavigationItem(
+            icon = LettaIcons.Settings,
+            label = R.string.screen_drawer_admin,
+            onClick = navigation.onNavigateToAdmin,
+            testTag = AgentScaffoldTestTags.DRAWER_ADMIN,
+        ),
     )
-    items.forEach { (icon, label, onClick) ->
+    items.forEach { item ->
         NavigationDrawerItem(
-            icon = { Icon(icon, contentDescription = null) },
-            label = { Text(stringResource(label)) },
+            icon = { Icon(item.icon, contentDescription = null) },
+            label = { Text(stringResource(item.label)) },
+            modifier = item.testTag?.let(Modifier::testTag) ?: Modifier,
             selected = false,
             onClick = {
                 onHapticClick()
-                onClick()
+                item.onClick()
             },
             colors = colors,
         )
     }
 }
+
+private data class DrawerNavigationItem(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: Int,
+    val onClick: () -> Unit,
+    val testTag: String? = null,
+)

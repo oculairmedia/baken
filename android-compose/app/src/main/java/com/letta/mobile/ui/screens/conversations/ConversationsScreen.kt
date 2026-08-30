@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.ui.components.ShimmerConversationList
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.navigation.AppTestTags
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import com.letta.mobile.ui.screens.agentlist.LocalLettaCodeCreateReadiness
 
@@ -313,7 +315,9 @@ internal fun ConversationsScreenContent(
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
-        modifier = modifier.nestedScroll(callbacks.scrollBehavior.nestedScrollConnection),
+        modifier = modifier
+            .testTag(AppTestTags.SCREEN_CONVERSATIONS)
+            .nestedScroll(callbacks.scrollBehavior.nestedScrollConnection),
         containerColor = com.letta.mobile.ui.theme.LettaTopBarDefaults.scaffoldContainerColor(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {

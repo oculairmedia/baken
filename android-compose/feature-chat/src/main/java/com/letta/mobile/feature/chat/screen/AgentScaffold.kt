@@ -29,6 +29,8 @@ internal object AgentScaffoldTestTags {
     const val DRAWER_SEARCH_MESSAGES = "agent_scaffold_drawer_search_messages"
     const val AGENT_PICKER_SEARCH_FIELD = "agent_scaffold_agent_picker_search_field"
     const val DRAWER_EDIT_AGENT = "agent_scaffold_drawer_edit_agent"
+    const val DRAWER_CONVERSATIONS = "drawer.conversations"
+    const val DRAWER_ADMIN = "drawer.admin"
     const val MODEL_PICKER_SHEET = "agent_scaffold_model_picker_sheet"
     const val DRAWER_MODEL_CARD = "agent_scaffold_drawer_model_card"
     fun drawerChatMode(mode: String) = "agent_scaffold_drawer_chat_mode_$mode"

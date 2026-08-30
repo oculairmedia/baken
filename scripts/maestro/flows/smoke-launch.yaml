@@ -5,7 +5,30 @@ appId: com.letta.mobile.dev
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Conversations"
+    visible:
+      id: agent_scaffold_chat_screen_content
     timeout: 20000
-- assertVisible: "Search conversations"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: agent_scaffold_chat_screen_content
+    commands:
+      - tapOn:
+          id: agent_scaffold_menu_button
+      - scrollUntilVisible:
+          element:
+            id: drawer.conversations
+          direction: DOWN
+          timeout: 10000
+      - tapOn:
+          id: drawer.conversations
+- extendedWaitUntil:
+    visible:
+      id: screen.conversations
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: conversations.search
+    timeout: 10000
 - takeScreenshot: smoke-launch-ok

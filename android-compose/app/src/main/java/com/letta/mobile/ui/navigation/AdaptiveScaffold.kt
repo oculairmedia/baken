@@ -27,12 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -52,10 +54,11 @@ fun AdaptiveScaffold(
     content: @Composable () -> Unit,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
+    val rootModifier = modifier.semantics { testTagsAsResourceId = true }
 
     if (windowSizeClass.isExpandedWidth) {
         Row(
-            modifier = modifier
+            modifier = rootModifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         ) {
@@ -69,7 +72,7 @@ fun AdaptiveScaffold(
         val isChatDestination = TopLevelDestination.CHAT.isSelected(currentDestination)
 
         Scaffold(
-            modifier = modifier.fillMaxSize(),
+            modifier = rootModifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.surface,
         ) { innerPadding ->
             val layoutDirection = LocalLayoutDirection.current

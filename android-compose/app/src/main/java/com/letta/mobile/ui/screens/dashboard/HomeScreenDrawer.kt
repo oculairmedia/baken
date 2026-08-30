@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.screens.dashboard
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,12 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.ui.haptics.HapticEffects
+import com.letta.mobile.ui.navigation.AppTestTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.material3.DrawerState
 
 internal data class HomeScreenDrawerParams(
     val state: DashboardUiState,
@@ -83,6 +85,13 @@ private fun HomeDrawerShortcutRow(
 
     Row(
         modifier = Modifier
+            .then(
+                if (shortcut == DashboardShortcut.AGENTS) {
+                    Modifier.testTag(AppTestTags.ADMIN_AGENTS)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 12.dp)
             .fillMaxWidth()
             .height(56.dp)

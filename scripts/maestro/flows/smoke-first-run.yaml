@@ -5,8 +5,11 @@ appId: com.letta.mobile.dev
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Settings"
+    visible:
+      id: screen.settings
     timeout: 20000
-- assertVisible: "Server Configuration"
-- assertVisible: "API Token"
+- assertVisible:
+    id: settings.server-configuration
+- assertVisible:
+    id: settings.api-token
 - takeScreenshot: smoke-first-run-ok

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -34,6 +35,7 @@ import com.letta.mobile.ui.components.ConfirmDialog
 import com.letta.mobile.ui.components.LettaCardDefaults
 import com.letta.mobile.ui.components.TextInputDialog
 import com.letta.mobile.ui.haptics.HapticEffects
+import com.letta.mobile.ui.navigation.AppTestTags
 import com.letta.mobile.ui.theme.listItemHeadline
 import com.letta.mobile.ui.theme.listItemSupporting
 import com.letta.mobile.ui.icons.LettaIcons
@@ -156,6 +158,7 @@ private val ConversationCardShape = RoundedCornerShape(12.dp)
 private fun ConversationCardSurface(params: ConversationCardSurfaceParams) {
     Card(
         modifier = params.modifier
+            .testTag(AppTestTags.conversationRow(params.display.conversation.id))
             .fillMaxWidth()
             // Clip before the click handler so press/ripple indication stays inside the rounded corners.
             .clip(ConversationCardShape)

@@ -19,8 +19,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.letta.mobile.ui.navigation.AppTestTags
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,6 +149,7 @@ fun HomeScreen(
     ) {
         Scaffold(
             modifier = Modifier
+                .testTag(AppTestTags.SCREEN_ADMIN)
                 .systemBarsPadding()
                 .imePadding()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

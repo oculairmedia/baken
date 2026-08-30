@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -48,6 +49,7 @@ import com.letta.mobile.ui.components.FormItem
 import com.letta.mobile.ui.components.ShimmerCard
 import com.letta.mobile.ui.haptics.HapticEffects
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.navigation.AppTestTags
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import com.letta.mobile.ui.theme.LettaTopBarDefaults
 import com.letta.mobile.ui.theme.sectionTitle
@@ -117,6 +119,7 @@ fun ConfigScreen(
     }
 
     Scaffold(
+        modifier = Modifier.testTag(AppTestTags.SCREEN_SETTINGS),
         containerColor = LettaTopBarDefaults.scaffoldContainerColor(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -270,7 +273,10 @@ private fun ConfigContent(
         )
 
         CardGroup(title = {
-            ConfigSectionTitle(stringResource(R.string.screen_config_server_section))
+            ConfigSectionTitle(
+                text = stringResource(R.string.screen_config_server_section),
+                modifier = Modifier.testTag(AppTestTags.SETTINGS_SERVER_CONFIGURATION),
+            )
         }) {
             item(
                 headlineContent = {
@@ -581,7 +587,9 @@ private fun ApiTokenField(
             value = value,
             onValueChange = onValueChange,
             visualTransformation = if (tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .testTag(AppTestTags.SETTINGS_API_TOKEN)
+                .fillMaxWidth(),
             leadingIcon = { Icon(LettaIcons.Key, null) },
             trailingIcon = {
                 TokenVisibilityButton(
@@ -658,9 +666,13 @@ private fun ConfigRefreshStatus(
 }
 
 @Composable
-private fun ConfigSectionTitle(text: String) {
+private fun ConfigSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
+        modifier = modifier,
         style = MaterialTheme.typography.sectionTitle,
     )
 }
