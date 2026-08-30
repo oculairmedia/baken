@@ -1,0 +1,14 @@
+- generic [ref=e2]:
+  - generic:
+    - generic:
+      - generic:
+        - generic:
+          - button "Select agent"
+          - button "Backend settings"
+        - generic:
+          - generic: Connecting
+          - generic: Configure a backend before starting a conversation.
+          - button "Open settings"
+        - generic:
+          - textbox
+          - button "Send message"

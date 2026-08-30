@@ -1,0 +1,219 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - link "Social House" [ref=e4] [cursor=pointer]:
+      - /url: https://social-house.ca/
+    - generic [ref=e5]:
+      - navigation
+      - button " Ctrl K" [ref=e7] [cursor=pointer]:
+        - generic [ref=e8]: 
+        - generic:
+          - generic: Ctrl
+          - text: K
+      - generic [ref=e9] [cursor=pointer]: 
+      - button "Open sidebar" [ref=e11] [cursor=pointer]:
+        - generic [ref=e12]: 
+  - text: 
+  - generic [ref=e13]:
+    - heading "Home" [level=1] [ref=e15]
+    - complementary:
+      - navigation:
+        - list:
+          - listitem:
+            - link "Home":
+              - /url: /
+          - listitem:
+            - link "About":
+              - /url: /about
+          - listitem:
+            - link "Events":
+              - /url: /events
+          - listitem:
+            - link "Gallery":
+              - /url: /gallery
+          - listitem:
+            - link "Blog":
+              - /url: /blog
+          - listitem:
+            - link "Contact":
+              - /url: /contact
+          - listitem:
+            - link "Privacy Policy":
+              - /url: /privacy-policy
+    - main [ref=e16]:
+      - generic [ref=e19]:
+        - img "Creative painting workshop" [ref=e21]
+        - generic [ref=e22]:
+          - heading "Paint. Sip. Connect." [level=1] [ref=e23]
+          - paragraph [ref=e24]: Creative workshops at Ontario's favourite cafes & breweries.No experience needed, just curiosity and good vibes.
+          - generic [ref=e25]:
+            - link "Browse Upcoming Events" [ref=e26] [cursor=pointer]:
+              - /url: /events
+            - link "Our Story" [ref=e27] [cursor=pointer]:
+              - /url: /about
+      - separator [ref=e29]
+      - generic [ref=e32]:
+        - heading "What We Do" [level=2] [ref=e33]
+        - paragraph [ref=e35]:
+          - generic [ref=e36]: Social House brings people together through hands-on creativity. We partner with local cafes, breweries, and venues across Ontario to host painting, watercolour, floral design, and other art workshops in welcoming spaces where anyone can unwind, connect, and make something they're proud of.
+      - generic [ref=e39]:
+        - generic [ref=e42]:
+          - figure [ref=e43]:
+            - img "Guided painting workshop" [ref=e45]
+          - heading "Paint Workshops" [level=3] [ref=e46]
+          - paragraph [ref=e47]: Guided step-by-step acrylic painting sessions at cozy local venues. We walk you through every brushstroke — no talent required, just enthusiasm. You'll leave with a finished canvas and a great story. Wine or coffee in hand, obviously.
+        - generic [ref=e50]:
+          - figure [ref=e51]:
+            - img "Watercolour painting supplies" [ref=e53]
+          - heading "Watercolour & Mixed Media" [level=3] [ref=e54]
+          - paragraph [ref=e55]: Explore watercolour techniques, hand-painted postcards, and mixed media projects in a relaxed, social setting. Perfect for date nights, girls' nights, or a creative solo evening. All materials included — just show up and make something beautiful.
+        - generic [ref=e58]:
+          - figure [ref=e59]:
+            - img "Floral arrangement workshop" [ref=e61]
+          - heading "Floral Design" [level=3] [ref=e62]
+          - paragraph [ref=e63]: Seasonal floral arrangement workshops where you'll learn to create stunning bouquets and centrepieces. We source fresh flowers from local growers when possible. Take home an arrangement that'll brighten your space for days.
+      - generic [ref=e66]:
+        - generic [ref=e69]:
+          - figure [ref=e70]:
+            - img "Private group event" [ref=e72]
+          - heading "🥂 Private Events" [level=3] [ref=e73]
+          - paragraph [ref=e74]: Birthdays, bachelorettes, corporate team-building, bridal showers — we bring the art party to you. Choose a theme, pick your venue (or use one of ours), and let us handle the rest. Custom packages for groups of 8–50+.
+        - generic [ref=e77]:
+          - figure [ref=e78]:
+            - img "Corporate team workshop" [ref=e80]
+          - heading "🏢 Corporate Workshops" [level=3] [ref=e81]
+          - paragraph [ref=e82]: Looking for a team-building activity that doesn't involve trust falls? Our corporate workshops are designed to get your team laughing, creating, and bonding. We come to your office or arrange a venue. Flexible scheduling, group invoicing available.
+        - generic [ref=e85]:
+          - figure [ref=e86]:
+            - img "Gift experience" [ref=e88]
+          - heading "🎁 Gift Experiences" [level=3] [ref=e89]
+          - paragraph [ref=e90]: Give the gift of creativity. Our workshop gift cards make the perfect present for anyone who's "impossible to buy for." Available in any amount, redeemable at any upcoming public event.
+      - separator [ref=e92]
+      - heading "How It Works" [level=2] [ref=e93]
+      - paragraph [ref=e94]: It's as easy as showing up. Seriously.
+      - generic [ref=e97]:
+        - generic [ref=e100]:
+          - heading "1" [level=3] [ref=e101]
+          - heading "Pick Your Workshop" [level=4] [ref=e102]
+          - paragraph [ref=e103]: Browse our upcoming events and grab a ticket on Eventbrite. Painting, watercolour, florals — pick whatever catches your eye.
+        - generic [ref=e106]:
+          - heading "2" [level=3] [ref=e107]
+          - heading "Show Up & Settle In" [level=4] [ref=e108]
+          - paragraph [ref=e109]: Arrive at the venue, grab a drink from the bar or café, and find your seat. All your art supplies are already set up and waiting for you.
+        - generic [ref=e112]:
+          - heading "3" [level=3] [ref=e113]
+          - heading "Create & Connect" [level=4] [ref=e114]
+          - paragraph [ref=e115]: Follow along with Justine's step-by-step guidance. Chat with the people around you. Laugh at your mistakes. Surprise yourself with what you make.
+        - generic [ref=e118]:
+          - heading "4" [level=3] [ref=e119]
+          - heading "Take It Home" [level=4] [ref=e120]
+          - paragraph [ref=e121]: Walk out with a finished piece of art, new friends, and that post-creative-flow glow. Share it on Instagram and tag us!
+      - separator [ref=e123]
+      - heading "Upcoming Events" [level=2] [ref=e124]
+      - generic [ref=e127]:
+        - generic [ref=e130]:
+          - heading "Spring Painting Workshop" [level=3] [ref=e131]
+          - paragraph [ref=e132]:
+            - strong [ref=e133]: Thu, Mar 26 · 7:00 PM
+            - text: Café Clementina, WaterlooFrom $25.29
+          - paragraph [ref=e134]: Kick off spring with a guided acrylic painting session at one of Waterloo's coziest cafe-bakeries. Sip on a latte while you create a seasonal canvas. All materials and one drink included.
+          - link "Get Tickets" [ref=e136] [cursor=pointer]:
+            - /url: "#"
+        - generic [ref=e139]:
+          - heading "Watercolour Postcard Workshop" [level=3] [ref=e140]
+          - paragraph [ref=e141]:
+            - strong [ref=e142]: Tue, Apr 7 · 7:00 PM
+            - text: Wellington Brewery, GuelphFrom $49.26
+          - paragraph [ref=e143]: Learn watercolour basics while crafting hand-painted postcards at one of Ontario's best craft breweries. Enjoy a beer, paint something lovely, and mail it to someone special.
+          - link "Get Tickets" [ref=e145] [cursor=pointer]:
+            - /url: "#"
+        - generic [ref=e148]:
+          - heading "Mother's Day Floral Workshop" [level=3] [ref=e149]
+          - paragraph [ref=e150]:
+            - strong [ref=e151]: Sat, May 10 · 2:00 PM
+            - text: Matter of Taste, KitchenerFrom $55.00
+          - paragraph [ref=e152]: Treat your mom (or yourself!) to an afternoon of floral design. Learn to arrange a stunning seasonal bouquet with fresh, locally sourced blooms. Includes all materials and a drink.
+          - link "Get Tickets" [ref=e154] [cursor=pointer]:
+            - /url: "#"
+      - link "View All Events →" [ref=e156] [cursor=pointer]:
+        - /url: /events
+      - separator [ref=e158]
+      - heading "What People Are Saying" [level=2] [ref=e159]
+      - generic [ref=e162]:
+        - figure "—Sarah M., Waterloo" [ref=e167]:
+          - blockquote [ref=e168]: “I haven't painted since high school and was honestly nervous, but Justine made it so easy and fun. I couldn't believe what I made! Already signed up for the next one.”
+        - figure "—Priya K., Kitchener" [ref=e174]:
+          - blockquote [ref=e175]: “We did a Social House workshop for my friend's bachelorette and it was the highlight of the weekend. Everyone was laughing, painting, and actually having real conversations. So much better than another bar crawl.”
+        - figure "—James & Laura T., Guelph" [ref=e181]:
+          - blockquote [ref=e182]: “My wife and I went for a date night and it was genuinely one of the best evenings we've had in months. Great venue, great vibe, and we both came home with paintings we're weirdly proud of.”
+      - generic [ref=e186]:
+        - figure "—Aisha R., Cambridge" [ref=e191]:
+          - blockquote [ref=e192]: “I booked this as a surprise for my mom's birthday and she absolutely loved it. The venue was beautiful, the instruction was clear, and we had the best time together. Already planning to come back for the floral workshop!”
+        - figure "—Mark D., HR Manager, Kitchener tech company" [ref=e198]:
+          - blockquote [ref=e199]: “Our company booked a Social House workshop for our team retreat and it was a hit. People who never talk to each other were sharing paint and cracking jokes. Way better than the usual team-building stuff.”
+        - figure "—Chloe W., Guelph" [ref=e205]:
+          - blockquote [ref=e206]: “As someone with actual art training, I was curious if I'd enjoy a guided workshop. I did! It was refreshing to just follow along, have a glass of wine, and not overthink it. Justine's energy is infectious.”
+      - separator [ref=e209]
+      - heading "Our Venue Partners" [level=2] [ref=e210]
+      - paragraph [ref=e211]: We host workshops at some of the best independent cafes, breweries, and creative spaces across Southwestern Ontario.
+      - generic [ref=e214]:
+        - generic [ref=e217]:
+          - figure [ref=e218]:
+            - img "Café Clementina, Waterloo" [ref=e220]
+          - heading "Café Clementina" [level=4] [ref=e221]
+          - paragraph [ref=e222]: Waterloo · Cozy cafe-bakery with exposed brick and the best pastries in town. Our most popular venue for painting nights.
+        - generic [ref=e225]:
+          - figure [ref=e226]:
+            - img "Wellington Brewery, Guelph" [ref=e228]
+          - heading "Wellington Brewery" [level=4] [ref=e229]
+          - paragraph [ref=e230]: Guelph · Ontario's oldest independent craft brewery. Spacious taproom, great beer, and a perfect backdrop for watercolour workshops.
+        - generic [ref=e233]:
+          - figure [ref=e234]:
+            - img "Matter of Taste, Kitchener" [ref=e236]
+          - heading "Matter of Taste" [level=4] [ref=e237]
+          - paragraph [ref=e238]: Kitchener · A vibrant wine bar and kitchen in downtown Kitchener. Ideal for floral workshops and private events with a refined atmosphere.
+        - generic [ref=e241]:
+          - figure [ref=e242]:
+            - img "The Yeti Café, Cambridge" [ref=e244]
+          - heading "The Yeti Café" [level=4] [ref=e245]
+          - paragraph [ref=e246]: Cambridge · A quirky, community-driven café with tons of character. Great for intimate workshops and creative gatherings.
+      - paragraph [ref=e247]:
+        - text: Interested in hosting a Social House workshop at your venue?
+        - link "Let's talk." [ref=e248] [cursor=pointer]:
+          - /url: /contact
+      - separator [ref=e250]
+      - generic [ref=e254]:
+        - generic [ref=e257]:
+          - heading "Frequently Asked Questions" [level=2] [ref=e258]
+          - group [ref=e260]:
+            - generic "Do I need any art experience? " [ref=e261] [cursor=pointer]
+          - group [ref=e262]:
+            - generic "What's included in the ticket price? " [ref=e263] [cursor=pointer]
+          - group [ref=e264]:
+            - generic "Can I bring my own drinks or food? " [ref=e265] [cursor=pointer]
+          - group [ref=e266]:
+            - generic "How long are the workshops? " [ref=e267] [cursor=pointer]
+          - group [ref=e268]:
+            - generic "What's your refund/cancellation policy? " [ref=e269] [cursor=pointer]
+          - group [ref=e270]:
+            - generic "Can I book a private workshop for my group? " [ref=e271] [cursor=pointer]
+          - group [ref=e272]:
+            - generic "What if I want to bring kids? " [ref=e273] [cursor=pointer]
+            - paragraph [ref=e275]: Our public workshops are generally designed for adults (19+ at brewery venues), but we offer family-friendly private workshops on request. Reach out and we'll set something up that works for all ages.
+          - group [ref=e276]:
+            - generic "Where do you host events? " [ref=e277] [cursor=pointer]
+        - generic [ref=e280]:
+          - heading "Stay in the Loop" [level=2] [ref=e281]
+          - paragraph [ref=e283]: Follow us on Instagram for behind-the-scenes peeks, workshop announcements, and way too many paint-covered selfies.
+          - link "Follow @socialhouseca" [ref=e285] [cursor=pointer]:
+            - /url: https://instagram.com/socialhouseca
+          - paragraph [ref=e286]: Support a woman-owned creative business growing from the ground up in Waterloo Region.
+          - generic [ref=e287]:
+            - link "See Upcoming Events" [ref=e288] [cursor=pointer]:
+              - /url: /events
+            - link "Get in Touch" [ref=e289] [cursor=pointer]:
+              - /url: /contact
+    - link "About " [ref=e291] [cursor=pointer]:
+      - /url: /about
+      - generic [ref=e292]: About
+      - generic [ref=e293]: 
+    - contentinfo

@@ -1,0 +1,33 @@
+[     274ms] [WARNING] using deprecated parameters for the initialization function; pass a single object instead @ http://127.0.0.1:18765/iroh/letta_iroh_wasm.js:1157
+[     672ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:18765/letta-web.js:1
+[     673ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:18765/letta-web.js:1
+[     679ms] [LOG] Connecting via direct Iroh 1.0 P2P to Node: 330415cc15c111596d0b18b730441be7717b92822b7517ccc09f92bb3946fa7f @ http://127.0.0.1:18765/letta-web.js:1
+[     680ms] [WARNING] using deprecated parameters for the initialization function; pass a single object instead @ http://127.0.0.1:18765/iroh/letta_iroh_wasm.js:1157
+[    1343ms] [WARNING] [.WebGL-0x2f94009d6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:18765/:0
+[    1363ms] [LOG] 🟢 Iroh 1.0.3 Wasm P2P Engine Ready! @ http://127.0.0.1:18765/:29
+[    1389ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:18765/favicon.ico:0
+[    1441ms] [WARNING] [.WebGL-0x2f94009d6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:18765/:0
+[    1497ms] [LOG] 🟢 Iroh 1.0.3 Wasm P2P Engine Ready! @ http://127.0.0.1:18765/:29
+[    1502ms] [LOG] Initializing Iroh 1.0 Wasm Client with: 330415cc15c111596d0b18b730441be7717b92822b7517ccc09f92bb3946fa7f @ http://127.0.0.1:18765/iroh/letta_iroh_wasm.js:423
+[    1508ms] [LOG] Creating Iroh Wasm Endpoint (preset N0)... @ http://127.0.0.1:18765/iroh/letta_iroh_wasm.js:423
+[    1634ms] [LOG] Connecting to Iroh peer 330415cc15c111596d0b18b730441be7717b92822b7517ccc09f92bb3946fa7f over ALPN letta/appserver/0... @ http://127.0.0.1:18765/iroh/letta_iroh_wasm.js:423
+[    1910ms] [WARNING] [.WebGL-0x2f94009d6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:18765/:0
+[    1917ms] [WARNING] [.WebGL-0x2f94009d6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) @ http://127.0.0.1:18765/:0
+[    2973ms] [LOG] Iroh dialAndSend error: Failed to connect to Iroh peer: aborted by peer: the cryptographic handshake failed: error 120: peer doesn't support any known protocol @ http://127.0.0.1:18765/letta-web.js:1
+[    2973ms] [LOG] Iroh P2P direct attempt failed, falling back to WebSocket: Failed to connect to Iroh peer: aborted by peer: the cryptographic handshake failed: error 120: peer doesn't support any known protocol @ http://127.0.0.1:18765/letta-web.js:1
+[    2973ms] [LOG] Connecting to AppServer via WebSocket: ws://192.168.50.90:4501/ws @ http://127.0.0.1:18765/letta-web.js:1
+[    3005ms] [ERROR] WebSocket connection to 'ws://192.168.50.90:4501/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:18765/letta-web.js:1
+[    7974ms] [LOG] WebSocket transport not ready, attempting fallback... @ http://127.0.0.1:18765/letta-web.js:1
+[    7975ms] [LOG] Attempting to fetch agents from: http://192.168.50.90:8283/v1/agents @ http://127.0.0.1:18765/letta-web.js:1
+[    7985ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://192.168.50.90:8283/v1/agents:0
+[    7986ms] [LOG] Fetch failed for http://192.168.50.90:8283/v1/agents: Fail to fetch @ http://127.0.0.1:18765/letta-web.js:1
+[    7986ms] [LOG] Attempting to fetch agents from: http://192.168.50.90:4501/v1/agents @ http://127.0.0.1:18765/letta-web.js:1
+[    7988ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://192.168.50.90:4501/v1/agents:0
+[    7988ms] [LOG] Fetch failed for http://192.168.50.90:4501/v1/agents: Fail to fetch @ http://127.0.0.1:18765/letta-web.js:1
+[    7988ms] [LOG] Attempting to fetch agents from: http://127.0.0.1:8283/v1/agents @ http://127.0.0.1:18765/letta-web.js:1
+[    7990ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:8283/v1/agents:0
+[    7990ms] [LOG] Fetch failed for http://127.0.0.1:8283/v1/agents: Fail to fetch @ http://127.0.0.1:18765/letta-web.js:1
+[    7990ms] [LOG] Attempting to fetch agents from: http://localhost:8283/v1/agents @ http://127.0.0.1:18765/letta-web.js:1
+[    7992ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:8283/v1/agents:0
+[    7992ms] [LOG] Fetch failed for http://localhost:8283/v1/agents: Fail to fetch @ http://127.0.0.1:18765/letta-web.js:1
+[    7992ms] [LOG] Failed to fetch live agents from AppServer: Fail to fetch @ http://127.0.0.1:18765/letta-web.js:1

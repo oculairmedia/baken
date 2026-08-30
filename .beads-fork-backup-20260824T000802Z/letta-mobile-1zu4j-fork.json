@@ -1,0 +1,19 @@
+[
+  {
+    "id": "letta-mobile-1zu4j",
+    "title": "Fail closed on tool approval UI until explicit matching request evidence",
+    "description": "Tool approval controls can flash transiently for ordinary tool calls, especially during hydration/replay, as though approval were the default until later response/return evidence arrives. Default presentation must be a neutral running tool card with approval UI invisible and unanimated. Approval UI is a positive state entered only after an explicit matching ApprovalRequestMessage is observed.",
+    "acceptance_criteria": "Define approval lifecycle with default None/Running. Show and animate controls only on an explicit ApprovalRequestMessage with nonblank requestId, canonical matching toolCallId, compatible run identity, and no prior response/return/terminal evidence. Fold request, response, and return evidence atomically before publishing hydrated/replayed UI so resolved approvals never visibly pass through Requested. Missing, weak, out-of-order, duplicate, or stale evidence remains neutral and emits telemetry; do not attach by tool name when call IDs exist. Terminal evidence dominates request evidence. Add fail-on-revert tests for ordinary calls with no request, hydrate request+response, replay response-before-request, completed return plus replayed request under a different server ID/OTID, concurrent same-name calls, and a single live None-to-Requested animation transition.",
+    "notes": "User report 2026-08-23: approval UI still flashes in some cases and appears to render by default until further notice. Product decision: neutral tool card is the safe default; approval controls are invisible/unanimated unless explicit matching request evidence arrives. Keep separate from PR #1322 / letta-mobile-45e2k.",
+    "status": "open",
+    "priority": 1,
+    "issue_type": "bug",
+    "owner": "noreply@anthropic.com",
+    "created_at": "2026-08-24T00:06:06Z",
+    "created_by": "Claude Code",
+    "updated_at": "2026-08-24T00:06:06Z",
+    "dependent_count": 0,
+    "dependency_count": 0,
+    "comment_count": 0
+  }
+]

@@ -1,0 +1,6 @@
+[    2491ms] [ERROR] Failed to load resource: the server responded with a status of 500 (Internal Server Error) @ http://127.0.0.1:8765/_api/public/pagelist?shorten=250&limit=100&sort=%3AsearchResultsCount+desc%2C+%3Aindex+asc&fields=title%2C+url%2C+%3AsearchResultsContext%2C+%2Bmain%2C+%2Bhero:0
+[    2501ms] TypeError: Cannot convert undefined or null to object
+    at Object.values (<anonymous>)
+    at T.requestApi (http://127.0.0.1:8765/packages/automad/standard-lite/dist/standard-lite.js?m=1776487141:2:9239)
+    at async T.getDefaultResults (http://127.0.0.1:8765/packages/automad/standard-lite/dist/standard-lite.js?m=1776487141:2:9392)
+    at async T.getResults (http://127.0.0.1:8765/packages/automad/standard-lite/dist/standard-lite.js?m=1776487141:2:9626)

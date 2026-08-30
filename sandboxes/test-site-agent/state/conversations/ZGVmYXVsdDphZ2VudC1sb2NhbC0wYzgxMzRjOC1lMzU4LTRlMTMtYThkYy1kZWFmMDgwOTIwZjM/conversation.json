@@ -1,0 +1,11 @@
+{
+  "id": "default",
+  "agent_id": "agent-local-0c8134c8-e358-4e13-a8dc-deaf080920f3",
+  "archived": false,
+  "archived_at": null,
+  "created_at": "2026-08-20T01:58:56.683Z",
+  "updated_at": "2026-08-20T01:58:56.683Z",
+  "last_message_at": null,
+  "summary": null,
+  "in_context_message_ids": []
+}

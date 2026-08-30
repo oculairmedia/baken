@@ -1,0 +1,19 @@
+[
+  {
+    "id": "letta-mobile-wvyts",
+    "title": "Bound subagent progress to latest four lines and pointer terminal payload",
+    "description": "Subagent execution can replay its inner trajectory into the parent chat and then inline the entire run again as one terminal tool return. This duplicates content, exceeds frame/payload boundaries, saturates Iroh bandwidth, and can crash or severely jank the parent stream. Product contract: one subagent invocation is one normal tool item; active UI receives only a rolling latest-four meaningful progress-line snapshot; full reasoning/tool history remains exclusively in the transcript artifact; terminal payload is bounded status/summary/usage/duration/transcript pointer plus optional bounded error tail, never the complete run.",
+    "acceptance_criteria": "Server/wrapper and client enforce explicit byte/line ceilings. Active updates replace one four-line ring in place keyed by taskId/toolCallId; coalesce duplicate consecutive lines; cap each line; exclude hidden reasoning, prompt/context, raw protocol envelopes, and historical console replay. Reconnect/replay restores only the latest bounded snapshot. Terminal return contains concise summary and transcript URI/pointer, not transcript body; expansion fetches transcript lazily. Add fail-on-revert tests for long inner trajectories, duplicate replay plus terminal completion, mixed concurrent subagents, transport boundary sizes, old-server oversized payload degradation, and completed-run collapse. Record exact payload sizes and Iroh frame behavior.",
+    "notes": "Live Pixel 9 Pro observation 2026-08-23 on dev APK 0.17.3-3-ga400582bb-dirty-root-dev: broad KAT subagent output replayed substantial inner thinking plus aggregate run return; parent stream became bandwidth/boundary constrained. This is separate from letta-mobile-45e2k Skill rendering and the stable smoother coroutine safeguard. Pointer-not-payload is mandatory.",
+    "status": "open",
+    "priority": 1,
+    "issue_type": "bug",
+    "owner": "noreply@anthropic.com",
+    "created_at": "2026-08-23T23:41:40Z",
+    "created_by": "Claude Code",
+    "updated_at": "2026-08-23T23:41:40Z",
+    "dependent_count": 0,
+    "dependency_count": 0,
+    "comment_count": 0
+  }
+]

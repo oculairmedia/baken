@@ -1,0 +1,35 @@
+- generic [ref=e2]:
+  - generic:
+    - generic:
+      - generic:
+        - generic:
+          - button "Search agents"
+          - list
+          - button "Open local workspace"
+          - button "Backend settings"
+        - generic:
+          - generic: Letta
+          - generic: Agent workspace
+          - button "Refresh agents"
+          - generic: Not configured
+          - generic: Conversation
+          - textbox
+          - generic: Agents
+          - generic: Configure and connect a backend to load agents
+          - list
+          - button "Settings"
+        - generic:
+          - generic: Select an agent
+          - generic: No active conversation
+          - generic: Not configured
+          - button "Backend settings"
+        - generic:
+          - generic: Not configured
+          - generic: Configure a backend before starting a conversation.
+          - button "Open settings"
+        - generic:
+          - textbox
+          - button "Open local workspace"
+          - generic: No agent selected
+          - button "Send message"
+        - generic: "@ add files · / commands · Enter to send · Shift+Enter newline"

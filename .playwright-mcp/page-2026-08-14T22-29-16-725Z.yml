@@ -1,0 +1,38 @@
+- generic [ref=f1e2]:
+  - generic:
+    - generic:
+      - generic:
+        - generic:
+          - generic:
+            - list:
+              - button "NO"
+              - button "CL"
+            - button "New Agent"
+          - button "Toggle Sidebar"
+          - button "Open Workspace"
+          - button "Backend Settings"
+        - generic:
+          - generic: Agents (2)
+          - button "Refresh Agents"
+          - generic: "Iroh: 330415cc... (Valid Ed25519)"
+          - generic:
+            - generic: "Iroh AppServer Status:"
+            - generic: Iroh node '330415cc15c1...' is configured. If direct endpoint is not yet connected, check your token in Settings.
+            - button "Configure in Settings →"
+          - textbox
+          - list:
+            - button "NO Nora letta/letta-free": NONoraletta/letta-free
+            - button "CL Claude Sonnet anthropic/claude-3-7-sonnet": CLClaude Sonnetanthropic/claude-3-7-sonnet
+          - button "Settings"
+        - generic:
+          - generic: Nora (letta/letta-free)
+          - generic: "Iroh: 330415cc..."
+          - button "Select Local Workspace"
+        - generic:
+          - list:
+            - generic:
+              - generic: Nora
+              - generic: Hello! I am Nora (letta/letta-free). I am connected to Iroh Node 330415cc15c1... via the AppServer P2P protocol. Pick a local workspace directory below to begin direct file inspection.
+        - generic:
+          - textbox
+          - button "Send"

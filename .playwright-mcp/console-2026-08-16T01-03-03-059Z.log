@@ -1,0 +1,9 @@
+[     470ms] [WARNING] Clipboard API is not available in insecure contexts. @ http://100.93.254.12:4173/letta-web.js:1
+[     667ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[     668ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[    1316ms] [WARNING] [.WebGL-0x232c00107200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=disconnect-fix:0
+[    1354ms] [WARNING] [.WebGL-0x232c00107200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=disconnect-fix:0
+[   22061ms] [WARNING] [.WebGL-0x232c00107200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=disconnect-fix:0
+[   22078ms] [WARNING] [.WebGL-0x232c00107200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) @ http://100.93.254.12:4173/?v=disconnect-fix:0
+[  106867ms] [LOG] Directory picker cancelled or unsupported: window.showDirectoryPicker is not a function @ http://100.93.254.12:4173/letta-web.js:1
+[  425441ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:4502/ws' failed: Connection closed before receiving a handshake response @ http://100.93.254.12:4173/letta-web.js:1
