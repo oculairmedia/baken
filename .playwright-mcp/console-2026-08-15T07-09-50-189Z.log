@@ -1,0 +1,11 @@
+[     370ms] [WARNING] Clipboard API is not available in insecure contexts. @ http://100.93.254.12:4173/letta-web.js:1
+[     434ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[     434ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[    1014ms] [WARNING] [.WebGL-0x3c4c000e5a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=tooltip-polish:0
+[    1062ms] [WARNING] [.WebGL-0x3c4c000e5a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=tooltip-polish:0
+[   20667ms] [WARNING] [.WebGL-0x3c4c000e5a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://100.93.254.12:4173/?v=tooltip-polish:0
+[   20717ms] [WARNING] [.WebGL-0x3c4c000e5a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) @ http://100.93.254.12:4173/?v=tooltip-polish:0
+[   38779ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[   38782ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[   38810ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[   38810ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1

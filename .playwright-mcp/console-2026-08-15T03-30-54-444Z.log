@@ -1,0 +1,23 @@
+[     687ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[     687ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[    1198ms] [WARNING] [.WebGL-0x19ec000ff200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:4173/:0
+[    1258ms] [WARNING] [.WebGL-0x19ec000ff200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:4173/:0
+[    1258ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:4173/favicon.ico:0
+[   32976ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[   32977ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[   33246ms] [WARNING] [.WebGL-0x19ec000ff200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://127.0.0.1:4173/:0
+[  294676ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  294676ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  294907ms] [WARNING] [.WebGL-0x19ec000ff200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) @ http://127.0.0.1:4173/:0
+[  328786ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  328787ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  329142ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  329143ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  494178ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  494178ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  535006ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  535006ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[  666911ms] [ERROR] WebSocket connection to 'ws://127.0.0.1/ws' failed: Error during WebSocket handshake: Unexpected response code: 200 @ http://127.0.0.1:4173/letta-web.js:1
+[ 1109144ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[ 1109144ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://127.0.0.1:4173/letta-web.js:1
+[ 1110995ms] [ERROR] WebSocket connection to 'ws://127.0.0.0/ws' failed: Error during WebSocket handshake: Unexpected response code: 200 @ http://127.0.0.1:4173/letta-web.js:1

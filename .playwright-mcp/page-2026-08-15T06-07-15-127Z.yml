@@ -1,0 +1,29 @@
+- generic [ref=e2]:
+  - generic:
+    - generic:
+      - generic:
+        - generic:
+          - list
+          - button "Toggle agent sidebar"
+          - button "Open local workspace"
+          - button "Backend settings"
+        - generic:
+          - generic: Agents (0)
+          - button "Refresh agents"
+          - generic: Not configured
+          - textbox
+          - generic: Configure and connect a backend to load agents
+          - list
+          - button "Settings"
+        - generic:
+          - button "Select agent"
+          - generic: Not configured
+          - button "Select workspace"
+          - button "Backend settings"
+        - generic:
+          - generic: Not configured
+          - generic: Configure a backend before starting a conversation.
+          - button "Open settings"
+        - generic:
+          - textbox
+          - button "Send message"

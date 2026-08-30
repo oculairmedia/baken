@@ -1,0 +1,56 @@
+- generic [ref=f1e2]:
+  - textbox [ref=f1e4]: "Reply exactly: UI parity verified"
+  - generic:
+    - generic:
+      - generic:
+        - generic:
+          - button "Search agents"
+          - list:
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+            - button
+          - button "Open local workspace"
+          - button "Backend settings"
+        - generic:
+          - generic: Letta Code
+          - generic: anthropic/claude-opus-4-8
+          - button "Refresh agents"
+          - generic: Connected via Iroh
+          - generic: Conversation
+          - textbox
+          - generic: Agents
+          - list:
+            - button "Letta Code anthropic/claude-opus-4-8": Letta Codeanthropic/claude-opus-4-8
+            - button "Letta Code anthropic/claude-opus-4-8": Letta Codeanthropic/claude-opus-4-8
+            - button "Letta Code anthropic/claude-opus-4-8": Letta Codeanthropic/claude-opus-4-8
+            - button "PM - Letta MCP Server lmstudio/opus-4-8": PM - Letta MCP Serverlmstudio/opus-4-8
+            - button "lester lmstudio/grok-4.5": lesterlmstudio/grok-4.5
+            - button "Meridian openai/gpt-5.6-sol": Meridianopenai/gpt-5.6-sol
+            - button "PM - vibesync lmstudio/qwen3.8-max": PM - vibesynclmstudio/qwen3.8-max
+            - button "PM - TurboMCP Studio lmstudio/opus-4-8": PM - TurboMCP Studiolmstudio/opus-4-8
+          - button "Settings"
+        - generic:
+          - generic: Letta Code
+          - generic: anthropic/claude-opus-4-8
+          - generic: Connected via Iroh
+          - button "Backend settings"
+        - generic:
+          - generic: Start a conversation with Letta Code
+          - generic: The default Letta Code agent with persistent memory
+        - generic:
+          - textbox
+          - button "Open local workspace"
+          - generic: anthropic/claude-opus-4-8
+          - button "Send message"
+        - generic: "@ add files · / commands · Enter to send · Shift+Enter newline"

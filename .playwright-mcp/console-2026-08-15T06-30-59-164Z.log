@@ -1,0 +1,7 @@
+[     551ms] [WARNING] Clipboard API is not available in insecure contexts. @ http://100.93.254.12:4173/letta-web.js:1
+[     603ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[     603ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[  300082ms] [WARNING] using deprecated parameters for the initialization function; pass a single object instead @ http://100.93.254.12:4173/iroh/letta_iroh_wasm.js:1170
+[  396639ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[  396639ms] [WARNING] WebGL: INVALID_ENUM: getParameter: invalid parameter name, WEBGL_debug_renderer_info not enabled @ http://100.93.254.12:4173/letta-web.js:1
+[  598186ms] [ERROR] Failed to load resource: net::ERR_NETWORK_CHANGED @ https://aps1-1.relay.n0.iroh.link./ping:0

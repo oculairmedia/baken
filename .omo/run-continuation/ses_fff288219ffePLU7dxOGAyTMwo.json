@@ -1,0 +1,15 @@
+{
+  "sessionID": "ses_fff288219ffePLU7dxOGAyTMwo",
+  "updatedAt": "2026-08-16T18:19:59.552Z",
+  "sources": {
+    "background-task": {
+      "state": "idle",
+      "updatedAt": "2026-08-16T18:19:59.552Z"
+    },
+    "stop": {
+      "state": "stopped",
+      "reason": "continuation stopped",
+      "updatedAt": "2026-08-14T23:38:11.462Z"
+    }
+  }
+}
