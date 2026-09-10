@@ -202,8 +202,9 @@ class TimelineOwnershipAuthority(private val directory: Path) {
     }
 
     private fun requireRoute(state: State, scope: TimelineScope, route: Route) {
-        // The record is keyed by backend and conversation only, so agentId is the field that can
-        // disagree here. Name both scopes: the bare message cannot be diagnosed from a crash log.
+        // Deliberate fence: a conversation may only be opened under the agent that owns it, pinned
+        // by restartFencesOldLeasesAndCanonicalNeverRollsBack. A mismatch here means the caller
+        // routed a conversation to the wrong agent, so name both scopes rather than widening this.
         check(state.scope == scope) {
             "Timeline ownership scope mismatch: stored=${state.scope} requested=$scope"
         }

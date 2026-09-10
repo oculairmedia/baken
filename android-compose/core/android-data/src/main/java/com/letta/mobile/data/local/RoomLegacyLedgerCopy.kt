@@ -28,6 +28,10 @@ data class LegacyLedgerCopyHead(
 
 enum class LegacyLedgerCopyKind { Empty, Normalized, ManifestOnly }
 
+/** Per-step copy budget: bounded work, but not one round trip per row. */
+const val COPY_BATCH_ROWS = 64
+const val COPY_BATCH_BYTES = 4 * 1024 * 1024
+
 /**
  * Totals for one readiness attempt. Byte fields are [Long] so histories above ~2 GiB
  * do not wrap. [envelopeDecodes] is the [com.letta.mobile.data.timeline.snapshot.TimelineSnapshotCodec]
@@ -71,41 +75,55 @@ class RoomLegacyLedgerCopy(
             target.withTransaction {
                 val dao = target.ledger()
                 val key = ledgerScopeKey(scope)
-                val state = dao.migration(key) ?: LedgerMigrationState(
+                var state = dao.migration(key) ?: LedgerMigrationState(
                     key, sourceHead.token, UUID.randomUUID().toString(), Long.MIN_VALUE, 0, false,
                 )
                 if (state.sourceToken != sourceHead.token) return@withTransaction LegacyLedgerCopyResult.SourceChanged
                 if (state.complete) return@withTransaction LegacyLedgerCopyResult.Progress(0, 0, true)
-                val rows = metadata(state.afterOrder, 1)
-                check(rows.size <= 1) { "Unbounded migration source" }
-                val row = rows.singleOrNull()
-                if (row == null) {
-                    check(state.pendingPointer == null && state.copiedRows == sourceHead.rowCount) { "Source count mismatch" }
-                    dao.migration(state.copy(complete = true))
-                    return@withTransaction LegacyLedgerCopyResult.Progress(0, 0, true)
+                // One row per call meant one snapshot and one transaction per row, so a long history
+                // migrated at a few rows a second while the screen showed nothing. Each iteration
+                // still writes its own resumable state and every chunk read stays CHUNK_BYTES, so
+                // this batches the round trips without loosening the memory bound; a batch that dies
+                // rolls back whole and resumes from the last committed boundary.
+                var copiedRows = 0
+                var copiedBytes = 0
+                while (true) {
+                    val rows = metadata(state.afterOrder, 1)
+                    check(rows.size <= 1) { "Unbounded migration source" }
+                    val row = rows.singleOrNull()
+                    if (row == null) {
+                        check(state.pendingPointer == null && state.copiedRows == sourceHead.rowCount) { "Source count mismatch" }
+                        dao.migration(state.copy(complete = true))
+                        return@withTransaction LegacyLedgerCopyResult.Progress(copiedRows, copiedBytes, true)
+                    }
+                    check(row.order > state.afterOrder && row.bytes >= 0)
+                    check(state.pendingOffset in 0..row.bytes)
+                    val digest = ResumableLedgerSha256.restore(state.pendingDigest)
+                    val pointer = state.pendingPointer ?: UUID.randomUUID().toString()
+                    val bytes = chunk(row, state.pendingOffset, RoomTimelineBoundedStore.CHUNK_BYTES)
+                    check(bytes.size.toLong() == minOf(RoomTimelineBoundedStore.CHUNK_BYTES.toLong(), row.bytes - state.pendingOffset)) { "Short source body" }
+                    digest.update(bytes)
+                    if (bytes.isNotEmpty()) {
+                        dao.chunk(LedgerChunk(key, pointer, state.pendingOffset / RoomTimelineBoundedStore.CHUNK_BYTES, bytes.copyOf(), checksum(bytes)))
+                    }
+                    val offset = state.pendingOffset + bytes.size
+                    state = if (offset == row.bytes) {
+                        val exact = digest.finish()
+                        check(exact.equals(row.checksum, ignoreCase = true)) { "Legacy body checksum mismatch" }
+                        dao.blob(LedgerBlob(key, pointer, row.bytes, exact))
+                        dao.migrationRow(LedgerMigrationRow(key, state.generation, row.order, row.primary, row.secondary, pointer, row.bytes, exact))
+                        copiedRows += 1
+                        state.copy(afterOrder = row.order, copiedRows = state.copiedRows + 1, pendingPointer = null, pendingOffset = 0, pendingDigest = "")
+                    } else {
+                        state.copy(pendingPointer = pointer, pendingOffset = offset, pendingDigest = digest.checkpoint())
+                    }
+                    dao.migration(state)
+                    copiedBytes += bytes.size
+                    if (copiedRows >= COPY_BATCH_ROWS || copiedBytes >= COPY_BATCH_BYTES) {
+                        return@withTransaction LegacyLedgerCopyResult.Progress(copiedRows, copiedBytes, false)
+                    }
                 }
-                check(row.order > state.afterOrder && row.bytes >= 0)
-                check(state.pendingOffset in 0..row.bytes)
-                val digest = ResumableLedgerSha256.restore(state.pendingDigest)
-                val pointer = state.pendingPointer ?: UUID.randomUUID().toString()
-                val bytes = chunk(row, state.pendingOffset, RoomTimelineBoundedStore.CHUNK_BYTES)
-                check(bytes.size.toLong() == minOf(RoomTimelineBoundedStore.CHUNK_BYTES.toLong(), row.bytes - state.pendingOffset)) { "Short source body" }
-                digest.update(bytes)
-                if (bytes.isNotEmpty()) {
-                    dao.chunk(LedgerChunk(key, pointer, state.pendingOffset / RoomTimelineBoundedStore.CHUNK_BYTES, bytes.copyOf(), checksum(bytes)))
-                }
-                val offset = state.pendingOffset + bytes.size
-                if (offset == row.bytes) {
-                    val exact = digest.finish()
-                    check(exact.equals(row.checksum, ignoreCase = true)) { "Legacy body checksum mismatch" }
-                    dao.blob(LedgerBlob(key, pointer, row.bytes, exact))
-                    dao.migrationRow(LedgerMigrationRow(key, state.generation, row.order, row.primary, row.secondary, pointer, row.bytes, exact))
-                    dao.migration(state.copy(afterOrder = row.order, copiedRows = state.copiedRows + 1, pendingPointer = null, pendingOffset = 0, pendingDigest = ""))
-                    LegacyLedgerCopyResult.Progress(1, bytes.size, false)
-                } else {
-                    dao.migration(state.copy(pendingPointer = pointer, pendingOffset = offset, pendingDigest = digest.checkpoint()))
-                    LegacyLedgerCopyResult.Progress(0, bytes.size, false)
-                }
+                @Suppress("UNREACHABLE_CODE") LegacyLedgerCopyResult.Progress(copiedRows, copiedBytes, false)
             }
         }
     }

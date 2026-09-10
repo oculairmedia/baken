@@ -50,7 +50,8 @@ class RoomLegacyLedgerCopyTest {
                     }.block()
             }
             var copy = RoomLegacyLedgerCopy(source, db)
-            assertEquals(LegacyLedgerCopyResult.Progress(0, 65536, false), copy.step(scope))
+            val first = copy.step(scope) as LegacyLedgerCopyResult.Progress
+            assertTrue("first batch is bounded: $first", first.bytes <= COPY_BATCH_BYTES && first.rows <= COPY_BATCH_ROWS)
             val old = db.ledger().migration(ledgerScopeKey(scope))!!
             token = "generation2:revision3:other-root"
             assertEquals(LegacyLedgerCopyResult.SourceChanged, copy.step(scope))
@@ -59,13 +60,17 @@ class RoomLegacyLedgerCopyTest {
             assertEquals(LegacyLedgerCopyResult.SchemaMismatch, copy.step(scope))
             supported = true
             token = old.sourceToken
-            var total = 65536
-            do {
+            var total = first.bytes
+            var complete = first.complete
+            while (!complete) {
                 copy = RoomLegacyLedgerCopy(source, db)
                 val result = copy.step(scope) as LegacyLedgerCopyResult.Progress
-                assertTrue(result.bytes <= 65536 && result.rows <= 1)
+                assertTrue("batch stays bounded: $result", result.bytes <= COPY_BATCH_BYTES && result.rows <= COPY_BATCH_ROWS)
                 total += result.bytes
-            } while (!result.complete)
+                complete = result.complete
+            }
+            // Rebuilding the copier between batches proves a killed process resumes without
+            // rereading what it already committed, and that the body arrives byte-exact.
             assertEquals(bytes.size, total)
             val state = db.ledger().migration(ledgerScopeKey(scope))!!
             assertTrue(state.complete)

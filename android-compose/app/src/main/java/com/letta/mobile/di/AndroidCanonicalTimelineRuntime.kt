@@ -93,6 +93,19 @@ class AndroidCanonicalTimelineRuntime(
     }
 
     private suspend fun readyLeaseGuarded(target: TimelineScope): TimelineOwnershipAuthority.Lease? {
+        // Ownership pins the agent that first touched a conversation, and the authority refuses to
+        // hand a lease to any other agent. A runtime captured for one agent can still be asked to
+        // open a conversation owned by another; that is a routing question, not a reason to take
+        // the process down, so defer to the legacy path instead of tripping the fence.
+        val owned = authority.state(target)
+        if (owned.scope.agentId != target.agentId) {
+            android.util.Log.i(
+                "CanonicalTimeline",
+                "ownership.foreignAgent conversation=${target.conversationId} " +
+                    "owner=${owned.scope.agentId} requested=${target.agentId}",
+            )
+            return null
+        }
         val source = target.copy(backendId = legacyBackendId)
         storage.registerLegacyPair(source, target)
         val state = authority.state(target)
@@ -126,7 +139,10 @@ class AndroidCanonicalTimelineRuntime(
             boundedSteps("copy") {
                 val result = storage.copyStep(lease)
                 check(result is com.letta.mobile.data.local.LegacyLedgerCopyResult.Progress) { "Copy failed: $result" }
-                check(result.rows <= 1 && result.bytes <= 65536) { "Copy step exceeded bound: $result" }
+                check(
+                    result.rows <= com.letta.mobile.data.local.COPY_BATCH_ROWS &&
+                        result.bytes <= com.letta.mobile.data.local.COPY_BATCH_BYTES,
+                ) { "Copy step exceeded bound: $result" }
                 measurement = measurement.copy(
                     copyRows = measurement.copyRows + result.rows,
                     copyBytes = Math.addExact(measurement.copyBytes, result.bytes.toLong()),
