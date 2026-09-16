@@ -793,6 +793,7 @@ internal fun LettaDesktopApp(
                                         conversationId = convId,
                                         agentId = agentId,
                                         title = "Canvas (${selectedAgentName.ifBlank { "Conversation" }})",
+                                        syncTransport = com.letta.mobile.desktop.canvas.DesktopCanvasHostSync.syncTransport,
                                     )
                                 }
                             },
