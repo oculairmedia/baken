@@ -399,6 +399,30 @@ class LettaDatabaseMigrationTest {
         assertEquals(42L, db.conversationCursorDao().getCursor("conversation-1")?.highestSeenSeq)
     }
 
+    @Test
+    fun `migrates legacy database to v15 and creates canvas_documents table`() = runBlocking {
+        createLegacyDatabase(version = 1) { db ->
+            createAgentsTable(db)
+        }
+
+        val db = openMigratedDatabase()
+        val dao = db.canvasDocumentDao()
+        val doc = CanvasDocumentEntity(
+            id = "canvas-1",
+            agentId = "agent-1",
+            conversationId = "conv-1",
+            title = "Test Canvas",
+            revision = 1L,
+            sceneJson = """{"bgColor":-1,"elements":[]}""",
+            updatedAtEpochMs = 12345L,
+        )
+        dao.upsert(doc)
+        val loaded = dao.getById("canvas-1")
+        assertEquals(doc, loaded)
+        assertEquals(doc, dao.getForConversation("conv-1"))
+        assertEquals(listOf(doc), dao.listForAgent("agent-1"))
+    }
+
     private fun createLegacyDatabase(version: Int, createSchema: (SQLiteDatabase) -> Unit) {
         context.deleteDatabase(dbName)
         val db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null)
