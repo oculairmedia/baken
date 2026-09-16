@@ -24,7 +24,10 @@ private val canvasJson = Json {
  * Tool: canvas.create
  * Creates a new canvas document or resolves an existing conversation canvas.
  */
-class CanvasCreateTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasCreateTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "Create a new canvas document. Returns the created canvas_id."
@@ -91,7 +94,10 @@ class CanvasCreateTool(private val store: CanvasDocumentStore) : HostExternalToo
  * Tool: canvas.get_scene
  * Retrieves the current DrawBox scene JSON and revision for a canvas.
  */
-class CanvasGetSceneTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasGetSceneTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "Get the current DrawBox scene JSON and revision for a canvas."
@@ -109,7 +115,7 @@ class CanvasGetSceneTool(private val store: CanvasDocumentStore) : HostExternalT
         val canvasIdStr = input["canvas_id"]?.jsonPrimitive?.contentOrNull
             ?: return ExternalToolResult.Error("Missing required parameter: canvas_id")
         val canvasId = CanvasId(canvasIdStr)
-        val activeSession = CanvasSessionRegistry.get(canvasId)
+        val activeSession = sessions.get(canvasId)
         val doc = activeSession?.document?.value ?: store.get(canvasId)
             ?: return ExternalToolResult.Error("Canvas not found: $canvasIdStr")
 
@@ -132,7 +138,10 @@ class CanvasGetSceneTool(private val store: CanvasDocumentStore) : HostExternalT
  * Tool: canvas.replace_scene
  * Replaces the DrawBox scene JSON for a canvas, incrementing revision.
  */
-class CanvasReplaceSceneTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasReplaceSceneTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "Replace the DrawBox scene JSON for a canvas, incrementing its revision."
@@ -157,7 +166,7 @@ class CanvasReplaceSceneTool(private val store: CanvasDocumentStore) : HostExter
             ?: return ExternalToolResult.Error("Missing required parameter: scene_json")
         val canvasId = CanvasId(canvasIdStr)
 
-        val activeSession = CanvasSessionRegistry.get(canvasId)
+        val activeSession = sessions.get(canvasId)
         val revision = if (activeSession != null) {
             val updated = activeSession.applyAgentReplace(sceneJson)
             updated.revision
@@ -186,7 +195,10 @@ class CanvasReplaceSceneTool(private val store: CanvasDocumentStore) : HostExter
  * Tool: canvas.apply_ops
  * Applies a list of Canvas operations to the canvas.
  */
-class CanvasApplyOpsTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasApplyOpsTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "Apply a sequence of Canvas operations to the canvas."
@@ -211,7 +223,7 @@ class CanvasApplyOpsTool(private val store: CanvasDocumentStore) : HostExternalT
         val ops = canvasJson.decodeFromJsonElement<List<CanvasOp>>(opsJson)
         val canvasId = CanvasId(canvasIdStr)
 
-        val activeSession = CanvasSessionRegistry.get(canvasId)
+        val activeSession = sessions.get(canvasId)
         val revision = if (activeSession != null) {
             activeSession.applyOps(ops).revision
         } else {
@@ -240,7 +252,10 @@ class CanvasApplyOpsTool(private val store: CanvasDocumentStore) : HostExternalT
  * Tool: canvas.export_svg
  * Returns the SVG export representation of a canvas.
  */
-class CanvasExportSvgTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasExportSvgTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "Export the SVG representation of a canvas."
@@ -258,7 +273,7 @@ class CanvasExportSvgTool(private val store: CanvasDocumentStore) : HostExternal
         val canvasIdStr = input["canvas_id"]?.jsonPrimitive?.contentOrNull
             ?: return ExternalToolResult.Error("Missing required parameter: canvas_id")
         val canvasId = CanvasId(canvasIdStr)
-        val activeSession = CanvasSessionRegistry.get(canvasId)
+        val activeSession = sessions.get(canvasId)
         val doc = activeSession?.document?.value ?: store.get(canvasId)
             ?: return ExternalToolResult.Error("Canvas not found: $canvasIdStr")
 
@@ -277,7 +292,10 @@ class CanvasExportSvgTool(private val store: CanvasDocumentStore) : HostExternal
  * Tool: canvas.list
  * Lists canvas IDs by conversation or agent.
  */
-class CanvasListTool(private val store: CanvasDocumentStore) : HostExternalTool {
+class CanvasListTool(
+    private val store: CanvasDocumentStore,
+    private val sessions: CanvasSessionRegistry,
+) : HostExternalTool {
     override val name: String = NAME
     override val description: String =
         "List canvas IDs by conversation or agent."
@@ -311,12 +329,16 @@ class CanvasListTool(private val store: CanvasDocumentStore) : HostExternalTool 
  * Factory for creating all Canvas [HostExternalTool] instances.
  */
 object CanvasExternalTools {
-    fun all(store: CanvasDocumentStore): List<HostExternalTool> = listOf(
-        CanvasCreateTool(store),
-        CanvasGetSceneTool(store),
-        CanvasReplaceSceneTool(store),
-        CanvasApplyOpsTool(store),
-        CanvasExportSvgTool(store),
-        CanvasListTool(store),
+    /**
+     * [sessions] must be the same registry the canvas UI registers into, or every tool falls back
+     * to the store and an agent's edits never reach the session the user is looking at.
+     */
+    fun all(store: CanvasDocumentStore, sessions: CanvasSessionRegistry): List<HostExternalTool> = listOf(
+        CanvasCreateTool(store, sessions),
+        CanvasGetSceneTool(store, sessions),
+        CanvasReplaceSceneTool(store, sessions),
+        CanvasApplyOpsTool(store, sessions),
+        CanvasExportSvgTool(store, sessions),
+        CanvasListTool(store, sessions),
     )
 }
