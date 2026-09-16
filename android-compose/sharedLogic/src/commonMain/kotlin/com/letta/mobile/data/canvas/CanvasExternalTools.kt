@@ -211,19 +211,15 @@ class CanvasApplyOpsTool(private val store: CanvasDocumentStore) : HostExternalT
         val ops = canvasJson.decodeFromJsonElement<List<CanvasOp>>(opsJson)
         val canvasId = CanvasId(canvasIdStr)
 
-        val replaceOp = ops.filterIsInstance<CanvasOp.ReplaceSceneOp>().lastOrNull()
         val activeSession = CanvasSessionRegistry.get(canvasId)
         val revision = if (activeSession != null) {
-            if (replaceOp != null) {
-                activeSession.applyAgentReplace(replaceOp.sceneJson).revision
-            } else {
-                activeSession.saveScene(activeSession.sceneJsonOrEmpty()).revision
-            }
+            activeSession.applyOps(ops).revision
         } else {
             val doc = store.get(canvasId) ?: return ExternalToolResult.Error("Canvas not found: $canvasIdStr")
+            val projected = CanvasOpProjector.project(doc.sceneJson, ops)
             val updated = doc.copy(
                 revision = doc.revision + 1L,
-                sceneJson = replaceOp?.sceneJson ?: doc.sceneJson,
+                sceneJson = projected,
                 updatedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
             )
             store.upsert(updated)
