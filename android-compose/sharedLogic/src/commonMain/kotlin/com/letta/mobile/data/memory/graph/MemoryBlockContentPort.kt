@@ -60,6 +60,31 @@ class SessionGraphMemoryBlockPort(
     private fun embeddedBlocks(agentId: String): List<Block> =
         graph().agentRepository.agents.value.firstOrNull { it.id.value == agentId }?.coreBlocks.orEmpty()
 
-    private fun List<Block>.pick(ref: MemoryBlockRef): Block? =
-        firstOrNull { it.id.value == ref.blockId } ?: firstOrNull { it.label == ref.label }
+    private fun List<Block>.pick(ref: MemoryBlockRef): Block? = pickBlock(ref)
 }
+
+/**
+ * bfooy.6: the same port over one fixed agent-block repository, for hosts
+ * without a session graph (the :web client's App Server transport).
+ */
+class RepositoryMemoryBlockPort(
+    private val repository: IAgentBlockWriteRepository,
+) : MemoryBlockContentPort {
+    override fun canWrite(): Boolean = true
+
+    override suspend fun load(ref: MemoryBlockRef): Block =
+        repository.getBlocks(ref.agentId).pickBlock(ref)
+            ?: throw NoSuchElementException("Memory block ${ref.label} was not found")
+
+    override suspend fun save(ref: MemoryBlockRef, value: String): Block =
+        repository.writeAgentBlock(AgentBlockTarget(ref.agentId, ref.label), BlockUpdateParams(value = value))
+
+    override suspend fun create(agentId: String, label: String, value: String): Block =
+        repository.createAgentBlock(AgentBlockTarget(agentId, label), value)
+
+    override suspend fun delete(ref: MemoryBlockRef) =
+        repository.deleteAgentBlock(AgentBlockTarget(ref.agentId, ref.label))
+}
+
+private fun List<Block>.pickBlock(ref: MemoryBlockRef): Block? =
+    firstOrNull { it.id.value == ref.blockId } ?: firstOrNull { it.label == ref.label }

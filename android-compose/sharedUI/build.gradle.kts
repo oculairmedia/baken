@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
@@ -44,8 +46,18 @@ kotlin {
         }
     }
 
-    // Phase 3b: android + jvm hosts for shared Compose UI. wasmJs remains a
-    // follow-on (web keeps its local theme duplicates until then).
+    // bfooy.6: wasmJs so :web can render shared pages (the memory page first).
+    // Surfaces whose dependencies publish no wasm artifact (canvas, mascot,
+    // schedules, search) live in the nonWebMain source set below.
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+        compilerOptions {
+            freeCompilerArgs.addAll(
+                "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            )
+        }
+    }
 
     sourceSets {
         commonMain {
@@ -53,9 +65,6 @@ kotlin {
                 // Domain/transport contracts and projection models stay in
                 // :sharedLogic; this module renders them.
                 api(project(":sharedLogic"))
-                // The mascot's identity model (shape + colour) and presence vocabulary; the picker
-                // and the size-tiered avatar composable render them.
-                api(project(":avatar:core"))
                 api("org.jetbrains.compose.runtime:runtime:1.10.0")
                 api("org.jetbrains.compose.foundation:foundation:1.10.0")
                 api("org.jetbrains.compose.material3:material3:1.9.0")
@@ -64,15 +73,33 @@ kotlin {
                 api("com.composables:icons-lucide:1.1.0")
                 // Material icon set the lifted desktop composables still use (Lucide is the target; see letta-mobile-nm9te).
                 api(libs.compose.desktop.material.icons)
-                // Week strip in the schedules agenda view.
-                implementation(libs.calendar.compose.multiplatform)
                 // A2UI Image widget — coil3.compose.LocalPlatformContext is
                 // multiplatform (unlike androidx LocalContext).
                 api("io.coil-kt.coil3:coil-compose:3.5.0-beta01")
                 // Shared Android/Desktop Markdown paint layer.
                 api("com.mikepenz:multiplatform-markdown-renderer-m3:0.41.0")
                 api("com.mikepenz:multiplatform-markdown-renderer-code:0.41.0")
+            }
+        }
 
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
+        // bfooy.6: android + jvm only. Everything here depends on a library or
+        // project that ships no wasmJs artifact (drawbox, avatar:core, kuiver,
+        // colorpicker, calendar, filekit), so the :web build never sees it:
+        // the canvas, mascot, schedules and search packages.
+        val nonWebMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                // The mascot's identity model (shape + colour) and presence vocabulary; the picker
+                // and the size-tiered avatar composable render them.
+                api(project(":avatar:core"))
+                // Week strip in the schedules agenda view.
+                implementation(libs.calendar.compose.multiplatform)
                 // Block document editor for canvas notes (letta-mobile-4i2z9.7): Notion-style blocks,
                 // JSON round trip, undo; Android/JVM/iOS/wasm. MIT.
                 implementation("io.github.linreal:cascade-editor:1.9.2")
@@ -97,20 +124,24 @@ kotlin {
             }
         }
 
-        commonTest {
-            dependencies {
-                implementation(kotlin("test"))
-            }
+        val nonWebTest by creating {
+            dependsOn(commonTest.get())
         }
 
         androidMain {
+            dependsOn(nonWebMain)
             dependencies {
                 // Turning picked photos upright before they go on a canvas.
                 implementation(libs.androidx.exifinterface)
             }
         }
 
+        jvmMain {
+            dependsOn(nonWebMain)
+        }
+
         jvmTest {
+            dependsOn(nonWebTest)
             dependencies {
                 implementation(libs.junit4)
                 implementation(libs.kotlinx.coroutines.test)
