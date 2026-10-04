@@ -251,30 +251,23 @@ private fun LazyListScope.pagedRows(scope: PagedRowsScope) {
     if (rows.leading > 0) item(key = THINKING_KEY) { ThinkingRow(scope.params.thinkingMessages) }
     items(count = rows.size - rows.leading, key = { rows.key(it + rows.leading) }) { offset ->
         val index = offset + rows.leading
-        if (offset < rows.liveCount) {
-            PagedRow(rows.assembly.live[offset], rows.itemAt(index + 1), scope)
+        // ONE call site for a live row and the settled row that takes its key: a settled row
+        // reached through a second branch is a second composition of the same row, and its
+        // markdown parses again off-thread and draws empty for a frame (letta-mobile-bglj6.1.12).
+        val item = if (offset < rows.liveCount) rows.assembly.live[offset] else settledItem(scope, offset - rows.liveCount)
+        if (item == null) {
+            // A not-yet-loaded row still occupies space, or the list would collapse toward the
+            // tail while a page loads and drag the reader with it.
+            Box(Modifier.height(ChatTimelineDimens.placeholderRowHeight))
         } else {
-            SettledRow(scope, index)
+            PagedRow(item, rows.itemAt(index + 1), scope)
         }
     }
     pagedLoadFooter(scope)
 }
 
-/**
- * One settled row through [LazyPagingItems.get], so the access registers with Paging and drives
- * prefetch. A not-yet-loaded row still occupies space, or the list would collapse toward the tail
- * while a page loads and drag the reader with it.
- */
-@Composable
-private fun SettledRow(scope: PagedRowsScope, index: Int) {
-    val settledIndex = index - scope.rows.leading - scope.rows.liveCount
-    val row = scope.settled[settledIndex]
-    if (row == null) {
-        Box(Modifier.height(ChatTimelineDimens.placeholderRowHeight))
-    } else {
-        PagedRow(row.item, scope.rows.itemAt(index + 1), scope)
-    }
-}
+/** One settled row through [LazyPagingItems.get], so the access registers with Paging and drives prefetch. */
+private fun settledItem(scope: PagedRowsScope, settledIndex: Int): ChatRenderItem? = scope.settled[settledIndex]?.item
 
 /** A row plus the divider that begins its day, decided against its older neighbour only. */
 @Composable

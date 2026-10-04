@@ -193,6 +193,8 @@ internal fun AgentText(params: AgentTextParams) {
                     // Retaining the previous markdown AST while parsing an update can pair stale
                     // annotation offsets with a reshaped block (a Compose Desktop crash).
                     retainState = false,
+                    // Settled prose must draw on the frame it enters: never an empty row first.
+                    parseImmediately = !params.isStreaming,
                     textColor = if (params.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
             }

@@ -127,12 +127,13 @@ class CanonicalTimelinePagingTest {
 
     @Test fun repeatedDurableRevisionsKeepOnePagerAndReplaceOnlyItsSource() = runBlocking {
         val store = InMemoryTimelineStore()
-        val session = CanonicalTimelineSession(store, PageTransport(records = 1), scope, enabled = true)
+        val transport = PageTransport(records = 1)
+        val session = CanonicalTimelineSession(store, transport, scope, enabled = true)
         val selection = assertIs<TimelineEngineOpen.Opened>(session.open()).selection
         val pagingData = mutableListOf<androidx.paging.PagingData<TimelineSettledRecord>>()
         val presenter = RecordingPresenter<TimelineSettledRecord>()
         val collectors = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // Every durable revision after this may invalidate the source once: the five tool sweeps
+        // Every durable revision after this may invalidate the source once: the five row changes
         // below, and any the newest-end mediator applies on its own, depending on timing.
         val revisionAtSubscribe = session.publication.value.durableRevision
         try {
@@ -145,7 +146,9 @@ class CanonicalTimelinePagingTest {
             presenter.awaitRows(1) { "initial page never arrived" }
             val initialRevision = session.publication.value.durableRevision
             repeat(5) { cycle ->
-                session.engine.advanceToolSweep(selection)
+                // A row change is what advances the published revision (metadata writes do not).
+                transport.contentVersion.incrementAndGet()
+                assertEquals(TimelineEnginePageOutcome.Applied, session.reconcileRecent(selection))
                 awaitCondition({ "cycle=$cycle revision=${session.publication.value.durableRevision}" }) {
                     session.publication.value.durableRevision >= initialRevision + cycle + 1L
                 }
@@ -157,7 +160,7 @@ class CanonicalTimelinePagingTest {
             // One Pager, at most one generation per durable revision: the initial page plus one per
             // revision since subscribing. A rebuilt Pager, or an invalidation per emission, exceeds it.
             val revisions = session.publication.value.durableRevision - revisionAtSubscribe
-            assertTrue(revisions >= 5, "the five tool sweeps each published a revision: $revisions")
+            assertTrue(revisions >= 5, "the five row changes each published a revision: $revisions")
             assertTrue(
                 pagingData.size <= 1 + revisions,
                 "one Pager must coalesce invalidations to one generation per durable revision: " +
@@ -350,8 +353,9 @@ class CanonicalTimelinePagingTest {
             awaitCondition({ "live did not clear on settlement" }) { owner.session.live.value == null }
 
             val genBeforeSweep = emittedGenerations.get()
-            // Advance a durable revision to invalidate Paging and force a new paging generation
-            owner.session.engine.advanceToolSweep(owner.selection)
+            // Change the stored reply to advance a durable revision: Paging invalidates and re-presents
+            transport.contentVersion.incrementAndGet()
+            assertEquals(TimelineEnginePageOutcome.Applied, coordinator.reconcileRecent(owner))
             awaitCondition({ "new paging generation did not arrive" }) {
                 emittedGenerations.get() > genBeforeSweep
             }
@@ -425,6 +429,8 @@ class CanonicalTimelinePagingTest {
         // The newest and older walks fetch independently; a plain ++ can lose a concurrent call.
         private val callCount = AtomicInteger()
         val calls: Int get() = callCount.get()
+        /** Bumped by a test to make the newest reply's text differ: the next reconcile then changes a row. */
+        val contentVersion = AtomicInteger()
         override suspend fun listConversationMessagePage(
             request: TimelineRemotePageRequest,
             progress: TimelinePageProgress?,
@@ -434,7 +440,7 @@ class CanonicalTimelinePagingTest {
                 TimelineRemoteRecord(
                     TimelineMessageId("m-$index"),
                     AssistantMessage(
-                        id = "m-$index", contentRaw = JsonPrimitive("reply $index"),
+                        id = "m-$index", contentRaw = JsonPrimitive("reply $index" + " v${contentVersion.get()}".takeIf { index == 0 && contentVersion.get() > 0 }.orEmpty()),
                         date = "2026-01-01T00:00:0${index}Z", logicalMessageId = "otid-m-$index",
                     ),
                     0,

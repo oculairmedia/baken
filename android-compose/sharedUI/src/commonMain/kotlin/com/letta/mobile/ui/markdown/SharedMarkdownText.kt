@@ -9,6 +9,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontFamily
 import com.mikepenz.markdown.compose.Markdown
 import com.mikepenz.markdown.m3.markdownColor
@@ -34,8 +35,12 @@ fun SharedMarkdownText(
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     retainState: Boolean = true,
+    parseImmediately: Boolean = false,
 ) {
-    SharedMarkdownText(text = text, paint = MarkdownPaint(textColor), modifier = modifier, retainState = retainState)
+    SharedMarkdownText(
+        text = text, paint = MarkdownPaint(textColor), modifier = modifier,
+        retainState = retainState, parseImmediately = parseImmediately,
+    )
 }
 
 /** How a markdown body paints: its text colour, and its body type. */
@@ -49,13 +54,22 @@ data class MarkdownPaint(
     val textStyle: TextStyle? = null,
 )
 
-/** [SharedMarkdownText] painted by [paint]. */
+/**
+ * [SharedMarkdownText] painted by [paint].
+ *
+ * @param parseImmediately parse on the composition that creates the renderer instead of off the
+ * UI thread: the renderer draws nothing until its first parse returns, so a settled row that
+ * enters composition (a list recycling it, a run block taking a lone reply's place) draws empty
+ * for a frame and every row above it shifts (letta-mobile-bglj6.1.12). Bounded to
+ * [IMMEDIATE_PARSE_MAX_CHARS]; a longer body still parses off-thread.
+ */
 @Composable
 fun SharedMarkdownText(
     text: String,
     paint: MarkdownPaint,
     modifier: Modifier = Modifier,
     retainState: Boolean = true,
+    parseImmediately: Boolean = false,
 ) {
     if (text.isBlank()) return
     val repaired = remember(text) { repairIncompleteMarkdownForStreaming(text) }
@@ -70,7 +84,9 @@ fun SharedMarkdownText(
     // streaming keeps the no-flicker retained-state path.
     key(retentionKey) {
         Markdown(
-            markdownState = rememberSharedMarkdownState(repaired, retainState),
+            markdownState = rememberSharedMarkdownState(
+                repaired, retainState, immediate = parseImmediately && text.length <= IMMEDIATE_PARSE_MAX_CHARS,
+            ),
             modifier = modifier.fillMaxWidth(),
             components = components,
             colors = sharedMarkdownColors(paint.textColor),
@@ -117,7 +133,7 @@ private fun sharedMarkdownTypography(bodyStyle: TextStyle?): MarkdownTypography 
  * The text blinked, and a held selection, with its Copy / Select all toolbar, went with it.
  */
 @Composable
-internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): MarkdownState {
+internal fun rememberSharedMarkdownState(text: String, retainState: Boolean, immediate: Boolean = false): MarkdownState {
     val flavour = remember { GFMFlavourDescriptor() }
     val parser = remember(flavour) { MarkdownParser(flavour) }
     val links = remember { ReferenceLinkHandlerImpl() }
@@ -127,8 +143,12 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
         flavour = flavour,
         parser = parser,
         referenceLinkHandler = links,
+        immediate = immediate || LocalInspectionMode.current,
     )
 }
+
+/** A settled reply up to this long parses on the UI thread at its first composition (well under a frame). */
+internal const val IMMEDIATE_PARSE_MAX_CHARS = 8_000
 
 /**
  * Tracks when retained parser state can safely survive a content update.

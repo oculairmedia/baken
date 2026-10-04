@@ -46,12 +46,28 @@ class TimelineUiFramesTest {
     }
 
     /** The settled run block lands 26dp taller than it first draws. RED until the keys are intrinsic (C4). */
-    @Ignore("RED until letta-mobile-7o8s5")
     @Test
     fun replyTurnKeepsRowHeightsStableAtSettle() = replyTurn { frames ->
         val atSettle = frames.dropWhile { it.step != "stream-done" }
         val jumps = heightJumps(atSettle, MAX_HEIGHT_JUMP_DP)
         assertTrue(jumps.isEmpty(), jumps.joinToString("\n") + "\n\n" + frames.joinToString("\n"))
+    }
+
+    /**
+     * letta-mobile-bglj6.1.12: the sent prompt keeps ONE key from the frame it appears to the
+     * settled ledger (optimistic row, echo, stored row), and no drawn row leaves the list for a
+     * frame anywhere after the send: a prompt drawn twice, or re-keyed, would animate in twice.
+     */
+    @Test
+    fun sentPromptKeepsOneKeyAndNoRowLeavesAfterSend() = replyTurn { frames ->
+        val afterSend = frames.dropWhile { it.newestKey != OPTIMISTIC_PROMPT_KEY }
+        assertTrue(afterSend.isNotEmpty(), "the prompt never drew")
+        val missing = afterSend.filter { OPTIMISTIC_PROMPT_KEY !in it.keys }
+        val vanished = vanishedRows(afterSend)
+        assertTrue(
+            missing.isEmpty() && vanished.isEmpty(),
+            "prompt missing in:\n" + missing.joinToString("\n") + "\nvanished:\n" + vanished.joinToString("\n"),
+        )
     }
 
     @Test

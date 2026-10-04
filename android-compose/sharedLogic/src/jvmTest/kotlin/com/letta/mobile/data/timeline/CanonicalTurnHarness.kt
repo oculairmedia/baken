@@ -23,13 +23,15 @@ internal class CanonicalTurnHarness private constructor(
     private val owner: CanonicalTimelineCoordinator.Owner,
     private val ui: CoroutineScope,
     private val presentation: CanonicalTimelinePresentation,
+    private val transport: DurableTransport,
 ) {
     companion object {
         suspend fun open(scope: TimelineScope, durable: List<LettaMessage>): CanonicalTurnHarness {
-            val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), DurableTransport(durable))
+            val transport = DurableTransport(durable)
+            val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), transport)
             val owner = coordinator.acquire(scope)
             val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            return CanonicalTurnHarness(coordinator, owner, ui, CanonicalTimelinePresentation.open(coordinator, owner, ui))
+            return CanonicalTurnHarness(coordinator, owner, ui, CanonicalTimelinePresentation.open(coordinator, owner, ui), transport)
         }
     }
 
@@ -68,7 +70,12 @@ internal class CanonicalTurnHarness private constructor(
         presentation.onResidentRows(presenter.snapshot().items)
         awaitCondition({ "live overlay did not drain" }) { owner.session.live.value == null }
         val before = generations.get()
-        owner.session.engine.advanceToolSweep(owner.selection)
+        // A row the page did not have yet (an invisible usage row) is what advances the published
+        // revision; metadata writes such as the tool sweep no longer do (letta-mobile-bglj6.1.12).
+        transport.durable += com.letta.mobile.data.model.UsageStatistics(
+            id = "usage-repage-${generations.get()}", promptTokens = 1, completionTokens = 1, date = "2026-01-01T00:00:00Z",
+        )
+        assertEquals(TimelineEnginePageOutcome.Applied, coordinator.reconcileRecent(owner))
         awaitCondition({ "no paging generation after the revision" }) { generations.get() > before }
         presenter.awaitIdle()
     }
@@ -81,7 +88,7 @@ internal class CanonicalTurnHarness private constructor(
     }
 
     /** The recent page App Server `message.list` returns for the turn. */
-    private class DurableTransport(private val durable: List<LettaMessage>) :
+    private class DurableTransport(@Volatile var durable: List<LettaMessage>) :
         TimelineTransport by unexpectedTimelineTransport() {
         override suspend fun listConversationMessagePage(request: TimelineRemotePageRequest, progress: TimelinePageProgress?) =
             TimelineRemotePageResult.Page(
