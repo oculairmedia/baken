@@ -75,6 +75,7 @@ import com.letta.mobile.ui.chat.surface.ambient.ChatAmbient
 import com.letta.mobile.ui.components.DisclosureChevron
 import com.letta.mobile.ui.components.movePointerIcon
 import com.letta.mobile.ui.markdown.MarkdownPaint
+import com.letta.mobile.ui.markdown.MarkdownParsing
 import com.letta.mobile.ui.markdown.SharedMarkdownText
 import com.letta.mobile.ui.mascot.MascotSeat
 import com.letta.mobile.ui.mascot.MascotSeatVacancy
@@ -391,7 +392,7 @@ internal fun BubbleText(
         SharedMarkdownText(
             text = shown,
             // Retaining the previous AST across a reshaped update can crash Compose Desktop.
-            retainState = false,
+            parsing = MarkdownParsing(retainState = false),
             paint = MarkdownPaint(
                 textColor = if (turn.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 textStyle = textStyle,

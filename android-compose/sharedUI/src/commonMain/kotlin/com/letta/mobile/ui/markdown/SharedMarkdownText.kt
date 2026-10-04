@@ -34,14 +34,27 @@ fun SharedMarkdownText(
     text: String,
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
-    retainState: Boolean = true,
-    parseImmediately: Boolean = false,
+    parsing: MarkdownParsing = MarkdownParsing(),
 ) {
-    SharedMarkdownText(
-        text = text, paint = MarkdownPaint(textColor), modifier = modifier,
-        retainState = retainState, parseImmediately = parseImmediately,
-    )
+    SharedMarkdownText(text = text, paint = MarkdownPaint(textColor), modifier = modifier, parsing = parsing)
 }
+
+/**
+ * How a markdown body is parsed.
+ *
+ * @property retainState keep the previous AST on screen while an update parses (safe for
+ * append-only streaming; a reshaped block can pair stale annotation offsets with new text).
+ * @property parseImmediately parse on the composition that creates the renderer instead of off
+ * the UI thread: the renderer draws nothing until its first parse returns, so a settled row that
+ * enters composition (a list recycling it, a run block taking a lone reply's place) draws empty
+ * for a frame and every row above it shifts (letta-mobile-bglj6.1.12). Bounded to
+ * [IMMEDIATE_PARSE_MAX_CHARS]; a longer body still parses off-thread.
+ */
+@Immutable
+data class MarkdownParsing(
+    val retainState: Boolean = true,
+    val parseImmediately: Boolean = false,
+)
 
 /** How a markdown body paints: its text colour, and its body type. */
 @Immutable
@@ -54,22 +67,13 @@ data class MarkdownPaint(
     val textStyle: TextStyle? = null,
 )
 
-/**
- * [SharedMarkdownText] painted by [paint].
- *
- * @param parseImmediately parse on the composition that creates the renderer instead of off the
- * UI thread: the renderer draws nothing until its first parse returns, so a settled row that
- * enters composition (a list recycling it, a run block taking a lone reply's place) draws empty
- * for a frame and every row above it shifts (letta-mobile-bglj6.1.12). Bounded to
- * [IMMEDIATE_PARSE_MAX_CHARS]; a longer body still parses off-thread.
- */
+/** [SharedMarkdownText] painted by [paint], parsed as [parsing] says. */
 @Composable
 fun SharedMarkdownText(
     text: String,
     paint: MarkdownPaint,
     modifier: Modifier = Modifier,
-    retainState: Boolean = true,
-    parseImmediately: Boolean = false,
+    parsing: MarkdownParsing = MarkdownParsing(),
 ) {
     if (text.isBlank()) return
     val repaired = remember(text) { repairIncompleteMarkdownForStreaming(text) }
@@ -85,7 +89,7 @@ fun SharedMarkdownText(
     key(retentionKey) {
         Markdown(
             markdownState = rememberSharedMarkdownState(
-                repaired, retainState, immediate = parseImmediately && text.length <= IMMEDIATE_PARSE_MAX_CHARS,
+                repaired, parsing.retainState, immediate = parsing.parseImmediately && text.length <= IMMEDIATE_PARSE_MAX_CHARS,
             ),
             modifier = modifier.fillMaxWidth(),
             components = components,

@@ -651,7 +651,7 @@ internal fun AgentText(params: AgentTextParams) {
                 // Retaining the previous markdown AST while parsing an update
                 // can pair stale annotation offsets with a newly reshaped block.
                 // Selectable Compose Desktop text then crashes in ParagraphBuilder.
-                retainState = false,
+                parsing = com.letta.mobile.ui.markdown.MarkdownParsing(retainState = false),
                 textColor = if (params.isError) {
                     MaterialTheme.colorScheme.error
                 } else {

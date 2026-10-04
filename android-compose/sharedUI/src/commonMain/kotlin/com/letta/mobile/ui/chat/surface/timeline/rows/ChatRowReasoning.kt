@@ -49,6 +49,7 @@ import com.letta.mobile.sharedui.resources.rows_thought
 import com.letta.mobile.ui.chat.render.rememberSmoothedStreamingText
 import com.letta.mobile.ui.chat.session.ChatMessageId
 import com.letta.mobile.ui.components.DisclosureChevron
+import com.letta.mobile.ui.markdown.MarkdownParsing
 import com.letta.mobile.ui.markdown.SharedMarkdownText
 import com.letta.mobile.ui.theme.ChatRowAlpha
 import com.letta.mobile.ui.theme.ChatRowType
@@ -219,7 +220,7 @@ private fun ReasoningBody(message: UiMessage, isActive: Boolean) {
     SelectionContainer {
         SharedMarkdownText(
             text = message.content.trim(),
-            retainState = false,
+            parsing = MarkdownParsing(retainState = false),
             textColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

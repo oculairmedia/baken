@@ -30,6 +30,7 @@ import com.letta.mobile.sharedui.resources.rows_copy_response
 import com.letta.mobile.sharedui.resources.rows_role_error
 import com.letta.mobile.ui.chat.provenance.AgentMessageProvenanceLabel
 import com.letta.mobile.ui.chat.render.rememberSmoothedStreamingText
+import com.letta.mobile.ui.markdown.MarkdownParsing
 import com.letta.mobile.ui.markdown.SharedMarkdownText
 import com.letta.mobile.ui.theme.ChatBubbleShapes
 import com.letta.mobile.ui.theme.ChatRowAlpha
@@ -124,7 +125,7 @@ private fun ErrorBubble(text: String) {
         ) {
             Text(text = stringResource(Res.string.rows_role_error), style = ChatRowType.roleLabel)
             SelectionContainer {
-                SharedMarkdownText(text = text, retainState = false, textColor = MaterialTheme.colorScheme.onErrorContainer)
+                SharedMarkdownText(text = text, parsing = MarkdownParsing(retainState = false), textColor = MaterialTheme.colorScheme.onErrorContainer)
             }
         }
     }
@@ -192,9 +193,8 @@ internal fun AgentText(params: AgentTextParams) {
                     text = displayText,
                     // Retaining the previous markdown AST while parsing an update can pair stale
                     // annotation offsets with a reshaped block (a Compose Desktop crash).
-                    retainState = false,
                     // Settled prose must draw on the frame it enters: never an empty row first.
-                    parseImmediately = !params.isStreaming,
+                    parsing = MarkdownParsing(retainState = false, parseImmediately = !params.isStreaming),
                     textColor = if (params.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
             }
