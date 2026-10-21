@@ -1,14 +1,11 @@
 package com.letta.mobile.data.plugin.host
 
 import com.letta.mobile.data.plugin.SecretScrubber
+import com.letta.mobile.data.plugin.host.process.ProcessDriverOptions
+import com.letta.mobile.data.plugin.host.process.ProcessPluginDriver
 import com.letta.mobile.data.plugin.wire.LcpCallException
 import com.letta.mobile.data.plugin.wire.LcpErrorCode
 import com.letta.mobile.plugin.api.ActionResult
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,6 +15,14 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assume.assumeTrue
 
 /** [ProcessPluginDriver] against a real subprocess, [FakeLcpPlugin] (letta-mobile-cdgpr.4). */
 class ProcessPluginDriverTest {
@@ -96,8 +101,18 @@ class ProcessPluginDriverTest {
         "hang-health",
         { it.copy(healthInterval = 200.milliseconds, healthTimeout = 300.milliseconds) },
     ) { fixture ->
+        // Capture the transient first restart at emission, even when its consumer is delayed.
+        val firstRestart = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            assertIs<PluginDriverState.Restarting>(fixture.awaitState { it is PluginDriverState.Restarting || it.terminal })
+        }
+        val secondRestart = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            assertIs<PluginDriverState.Restarting>(
+                fixture.awaitState { (it is PluginDriverState.Restarting && it.attempt == 2) || it.terminal },
+            )
+        }
         fixture.driver.start()
-        val restarting = assertIs<PluginDriverState.Restarting>(fixture.awaitState { it is PluginDriverState.Restarting })
+        assertEquals(2, secondRestart.await().attempt)
+        val restarting = firstRestart.await()
         assertTrue("health check failed" in restarting.reason, restarting.reason)
         assertEquals(1, restarting.attempt)
     }
