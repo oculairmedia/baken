@@ -24,7 +24,7 @@ class PaginationReplayFuzzCampaignRunnerTest {
         val manifestFile = File(manifestPath)
         manifestFile.parentFile?.mkdirs()
         manifestFile.writeText(
-            buildManifest(params, paginationSeeds, timelineSeeds, emptyMap(), 0),
+            buildManifest(params, paginationSeeds, timelineSeeds, emptyMap()),
         )
 
         val fleetCases = AgentConversationFleetFuzzTest.runFleetPaginationCampaign(
@@ -60,7 +60,7 @@ class PaginationReplayFuzzCampaignRunnerTest {
         val actualTotal = actualByFamily.values.sum()
         assertEquals(params.expectedTotalCases, actualTotal)
 
-        manifestFile.writeText(buildManifest(params, paginationSeeds, timelineSeeds, actualByFamily, actualTotal))
+        manifestFile.writeText(buildManifest(params, paginationSeeds, timelineSeeds, actualByFamily))
         assertTrue(manifestFile.isFile && manifestFile.length() > 0L, "manifest not written: $manifestPath")
     }
 
@@ -69,8 +69,8 @@ class PaginationReplayFuzzCampaignRunnerTest {
         paginationSeeds: List<Long>,
         timelineSeeds: List<Long>,
         actualByFamily: Map<String, Int>,
-        actualTotal: Int,
     ): String = buildString {
+        val actualTotal = actualByFamily.values.sum()
         val completionStatus = if (actualTotal == params.expectedTotalCases) "complete" else "planned"
         appendLine("{")
         appendLine("  \"kind\": ${jsonString(System.getProperty(FuzzCampaignParams.PROP_CAMPAIGN_KIND) ?: "manual")},")

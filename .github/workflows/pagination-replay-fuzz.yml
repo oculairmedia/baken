@@ -114,9 +114,7 @@ jobs:
             --kind "$KIND" \
             --seed-base "${INPUT_SEED_BASE:-}" \
             --seed-count "${INPUT_SEED_COUNT:-}" \
-            --scenarios-per-seed "${INPUT_SCENARIOS:-}" \
-            --out campaign/fuzz-params.env \
-            --json-summary campaign/fuzz-params.json
+            --scenarios-per-seed "${INPUT_SCENARIOS:-}"
 
       - name: Run pagination replay fuzz campaign
         id: gradle

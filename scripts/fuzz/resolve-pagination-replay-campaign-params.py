@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sys
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +21,29 @@ DEFAULT_PR_SEED_COUNT = 2
 DEFAULT_PR_SCENARIOS = 3
 
 NIGHTLY_SEED_BASE = 0x91A80C2B_0001
+
+ENV_FILENAME = "fuzz-params.env"
+JSON_FILENAME = "fuzz-params.json"
+
+
+def repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def campaign_output_paths() -> tuple[Path, Path]:
+    root = repo_root()
+    campaign_dir = (root / "campaign").resolve()
+    root_resolved = root.resolve()
+    if not campaign_dir.is_relative_to(root_resolved):
+        raise SystemExit(f"campaign directory escapes repo root: {campaign_dir}")
+    if campaign_dir.is_symlink():
+        raise SystemExit(f"campaign directory must not be a symlink: {campaign_dir}")
+    campaign_dir.mkdir(parents=True, exist_ok=True)
+    env_path = (campaign_dir / ENV_FILENAME).resolve()
+    json_path = (campaign_dir / JSON_FILENAME).resolve()
+    if not env_path.is_relative_to(root_resolved) or not json_path.is_relative_to(root_resolved):
+        raise SystemExit("campaign output paths must stay under repo root")
+    return env_path, json_path
 
 
 def _parse_int(name: str, raw: str) -> int:
@@ -41,38 +64,66 @@ def scheduled_seed_base(utc_date: str) -> int:
     return int(digest[:15], 16)
 
 
-def resolve(
-    kind: str,
+@dataclass(frozen=True)
+class ManualCampaignInput:
+    seed_base: int
+    seed_count: int
+    scenarios_per_seed: int
+
+
+@dataclass(frozen=True)
+class ResolveRequest:
+    kind: str
+    utc_date: str | None
+    manual: ManualCampaignInput | None
+
+
+def parse_manual_input(
     seed_base_raw: str | None,
     seed_count_raw: str | None,
     scenarios_raw: str | None,
-    utc_date: str | None,
-) -> dict[str, str | int]:
-    if kind == "pr-smoke":
-        seed_count = DEFAULT_PR_SEED_COUNT
-        scenarios = DEFAULT_PR_SCENARIOS
-        seed_base = NIGHTLY_SEED_BASE
-        resolved_kind = "pr-smoke"
-    elif kind == "nightly":
-        seed_count = DEFAULT_NIGHTLY_SEED_COUNT
-        scenarios = DEFAULT_NIGHTLY_SCENARIOS
-        date = utc_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        seed_base = scheduled_seed_base(date)
-        resolved_kind = "nightly"
-    elif kind == "manual":
-        if seed_base_raw is None or seed_count_raw is None or scenarios_raw is None:
-            raise SystemExit("manual kind requires seed_base, seed_count, scenarios_per_seed")
-        seed_base = _parse_int("seed_base", seed_base_raw)
-        seed_count = _bounded("seed_count", _parse_int("seed_count", seed_count_raw), MIN_SEED_COUNT, MAX_SEED_COUNT)
-        scenarios = _bounded(
+) -> ManualCampaignInput:
+    if seed_base_raw is None or seed_count_raw is None or scenarios_raw is None:
+        raise SystemExit("manual kind requires seed_base, seed_count, scenarios_per_seed")
+    return ManualCampaignInput(
+        seed_base=_parse_int("seed_base", seed_base_raw),
+        seed_count=_bounded(
+            "seed_count",
+            _parse_int("seed_count", seed_count_raw),
+            MIN_SEED_COUNT,
+            MAX_SEED_COUNT,
+        ),
+        scenarios_per_seed=_bounded(
             "scenarios_per_seed",
             _parse_int("scenarios_per_seed", scenarios_raw),
             MIN_SCENARIOS,
             MAX_SCENARIOS,
-        )
+        ),
+    )
+
+
+def resolve(request: ResolveRequest) -> dict[str, str | int]:
+    if request.kind == "pr-smoke":
+        seed_count = DEFAULT_PR_SEED_COUNT
+        scenarios = DEFAULT_PR_SCENARIOS
+        seed_base = NIGHTLY_SEED_BASE
+        resolved_kind = "pr-smoke"
+    elif request.kind == "nightly":
+        seed_count = DEFAULT_NIGHTLY_SEED_COUNT
+        scenarios = DEFAULT_NIGHTLY_SCENARIOS
+        date = request.utc_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        seed_base = scheduled_seed_base(date)
+        resolved_kind = "nightly"
+    elif request.kind == "manual":
+        manual = request.manual
+        if manual is None:
+            raise SystemExit("manual kind requires validated manual input")
+        seed_base = manual.seed_base
+        seed_count = manual.seed_count
+        scenarios = manual.scenarios_per_seed
         resolved_kind = "manual"
     else:
-        raise SystemExit(f"unknown kind: {kind}")
+        raise SystemExit(f"unknown kind: {request.kind}")
 
     expected_per_family = seed_count * scenarios
     return {
@@ -97,14 +148,17 @@ def main() -> None:
     parser.add_argument("--seed-count")
     parser.add_argument("--scenarios-per-seed")
     parser.add_argument("--utc-date")
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--json-summary", type=Path)
     args = parser.parse_args()
 
-    resolved = resolve(args.kind, args.seed_base, args.seed_count, args.scenarios_per_seed, args.utc_date)
-    write_env(args.out, resolved)
-    if args.json_summary:
-        args.json_summary.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
+    manual = None
+    if args.kind == "manual":
+        manual = parse_manual_input(args.seed_base, args.seed_count, args.scenarios_per_seed)
+
+    request = ResolveRequest(kind=args.kind, utc_date=args.utc_date, manual=manual)
+    resolved = resolve(request)
+    env_path, json_path = campaign_output_paths()
+    write_env(env_path, resolved)
+    json_path.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

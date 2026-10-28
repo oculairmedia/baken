@@ -3,6 +3,7 @@ package com.letta.mobile.util
 import com.letta.mobile.data.repository.exhaustCursorPages
 import com.letta.mobile.data.repository.exhaustPages
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,44 +30,72 @@ class PaginationHelpersFuzzTest {
         private const val OFFSET_XOR: Long = 0x0FF5E7L
         private const val CURSOR_XOR: Long = 0xC05000L
 
-        internal suspend fun runOffsetExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int {
+        private enum class ExhaustKind(
+            val seedXor: Long,
+            val faultPageRange: IntRange,
+        ) {
+            Offset(OFFSET_XOR, 3..14),
+            Cursor(CURSOR_XOR, 2..11),
+        }
+
+        private data class ExhaustFixtureParams(
+            val pageSize: Int,
+            val itemCount: Int,
+            val faultAfterPage: Int,
+            val maxPages: Int = 30,
+        )
+
+        private fun exhaustFixtureParams(random: Random, kind: ExhaustKind): ExhaustFixtureParams =
+            ExhaustFixtureParams(
+                pageSize = random.nextInt(1, 12),
+                itemCount = random.nextInt(0, 80),
+                faultAfterPage = random.nextInt(kind.faultPageRange.first, kind.faultPageRange.last),
+            )
+
+        private suspend fun runExhaustCampaign(
+            seeds: List<Long>,
+            scenariosPerSeed: Int,
+            kind: ExhaustKind,
+            runScenario: suspend (Long, Int, Random) -> Unit,
+        ): Int {
             var cases = 0
             seeds.forEach { seed ->
                 repeat(scenariosPerSeed) { scenario ->
                     cases++
-                    runOffsetScenario(seed, scenario)
+                    val random = scenarioRandom(seed xor kind.seedXor, scenario)
+                    runScenario(seed, scenario, random)
                 }
             }
             return cases
         }
 
-        internal suspend fun runCursorExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int {
-            var cases = 0
-            seeds.forEach { seed ->
-                repeat(scenariosPerSeed) { scenario ->
-                    cases++
-                    runCursorScenario(seed, scenario)
-                }
+        internal suspend fun runOffsetExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int =
+            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Offset) { seed, scenario, random ->
+                runOffsetScenario(seed, scenario, random)
             }
-            return cases
-        }
 
-        private suspend fun runOffsetScenario(seed: Long, scenario: Int) {
+        internal suspend fun runCursorExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int =
+            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Cursor) { seed, scenario, random ->
+                runCursorScenario(seed, scenario, random)
+            }
+
+        private suspend fun runOffsetScenario(seed: Long, scenario: Int, random: Random) {
             val ctx = FuzzScenarioContext(seed, scenario)
-            val random = scenarioRandom(seed xor OFFSET_XOR, scenario)
-            val pageSize = random.nextInt(1, 12)
-            val itemCount = random.nextInt(0, 80)
-            val items = List(itemCount) { index -> "item-$seed-$scenario-$index" }
-            val ignoreOffsetAfter = random.nextInt(3, 15)
-            val maxPages = 30
-            val server = OffsetServer(items, ignoreOffsetAfter)
+            val params = exhaustFixtureParams(random, ExhaustKind.Offset)
+            val items = List(params.itemCount) { index -> "item-$seed-$scenario-$index" }
+            val server = OffsetServer(items, params.faultAfterPage)
             val merged = exhaustPages(
-                pageSize = pageSize,
-                maxPages = maxPages,
+                pageSize = params.pageSize,
+                maxPages = params.maxPages,
                 fetch = { limit, offset -> server.fetch(limit, offset) },
                 dedupKey = { it },
             )
-            val (expected, scheduleFetches) = expectedPrefix(items, pageSize, maxPages, ignoreOffsetAfter)
+            val (expected, scheduleFetches) = expectedPrefix(
+                items,
+                params.pageSize,
+                params.maxPages,
+                params.faultAfterPage,
+            )
             ctx.check(condition = merged == expected) {
                 "offset exhaust mismatch size=${merged.size} expected=${expected.size} fetches=${server.fetchCount}"
             }
@@ -78,22 +107,23 @@ class PaginationHelpersFuzzTest {
             }
         }
 
-        private suspend fun runCursorScenario(seed: Long, scenario: Int) {
+        private suspend fun runCursorScenario(seed: Long, scenario: Int, random: Random) {
             val ctx = FuzzScenarioContext(seed, scenario)
-            val random = scenarioRandom(seed xor CURSOR_XOR, scenario)
-            val pageSize = random.nextInt(1, 12)
-            val itemCount = random.nextInt(0, 80)
-            val items = List(itemCount) { index -> Record("k-$seed-$scenario-$index") }
-            val stickyCursorAfter = random.nextInt(2, 12)
-            val maxPages = 30
-            val server = CursorServer(items, stickyCursorAfter)
+            val params = exhaustFixtureParams(random, ExhaustKind.Cursor)
+            val items = List(params.itemCount) { index -> Record("k-$seed-$scenario-$index") }
+            val server = CursorServer(items, params.faultAfterPage)
             val merged = exhaustCursorPages(
-                pageSize = pageSize,
-                maxPages = maxPages,
+                pageSize = params.pageSize,
+                maxPages = params.maxPages,
                 fetch = { limit, after -> server.fetch(limit, after) },
                 itemKey = { it.key },
             )
-            val (expected, scheduleFetches) = expectedPrefix(items, pageSize, maxPages, stickyCursorAfter)
+            val (expected, scheduleFetches) = expectedPrefix(
+                items,
+                params.pageSize,
+                params.maxPages,
+                params.faultAfterPage,
+            )
             ctx.check(condition = merged == expected) {
                 "cursor exhaust mismatch fetches=${server.fetchCount} schedule=$scheduleFetches"
             }

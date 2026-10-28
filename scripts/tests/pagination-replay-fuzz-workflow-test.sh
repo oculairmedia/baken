@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 WORKFLOW="$ROOT/.github/workflows/pagination-replay-fuzz.yml"
 RESOLVER="$ROOT/scripts/fuzz/resolve-pagination-replay-campaign-params.py"
+CAMPAIGN_DIR="$ROOT/campaign"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -27,6 +28,7 @@ grep -q 'pull_request_target' "$WORKFLOW" && fail "pull_request_target is forbid
 grep -q '23 6 \* \* \*' "$WORKFLOW" || fail "expected UTC schedule 23 6 * * *"
 grep -q 'paginationReplayFuzzCampaign' "$WORKFLOW" || fail "workflow must invoke paginationReplayFuzzCampaign"
 grep -q 'test -s campaign/fuzz-manifest.json' "$WORKFLOW" || fail "workflow must fail closed when manifest missing"
+grep -q '\-\-out' "$WORKFLOW" && fail "workflow must not pass arbitrary resolver output paths"
 
 BUILD_GRADLE="$ROOT/android-compose/sharedLogic/build.gradle.kts"
 grep -q 'jvmArgumentProviders' "$BUILD_GRADLE" || fail "sharedLogic build must wire fuzz campaign JVM args via jvmArgumentProviders"
@@ -38,22 +40,27 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-python3 "$RESOLVER" --kind pr-smoke --out "$TMP/pr.env"
+python3 "$RESOLVER" --kind pr-smoke
 # shellcheck disable=SC1090
-source "$TMP/pr.env"
+source "$CAMPAIGN_DIR/fuzz-params.env"
 [[ "$FUZZ_CAMPAIGN_SEED_COUNT" == "2" ]] || fail "pr-smoke seed count"
 [[ "$FUZZ_CAMPAIGN_SCENARIOS_PER_SEED" == "3" ]] || fail "pr-smoke scenarios"
 [[ "$FUZZ_CAMPAIGN_EXPECTED_TOTAL" == "24" ]] || fail "pr-smoke total cases"
+[[ -s "$CAMPAIGN_DIR/fuzz-params.json" ]] || fail "pr-smoke json summary"
 
-python3 "$RESOLVER" --kind nightly --utc-date 2026-10-27 --out "$TMP/nightly.env" --json-summary "$TMP/nightly.json"
+python3 "$RESOLVER" --kind nightly --utc-date 2026-10-27
 # shellcheck disable=SC1090
-source "$TMP/nightly.env"
+source "$CAMPAIGN_DIR/fuzz-params.env"
 [[ "$FUZZ_CAMPAIGN_SEED_COUNT" == "32" ]] || fail "nightly seed count"
 [[ "$FUZZ_CAMPAIGN_SCENARIOS_PER_SEED" == "200" ]] || fail "nightly scenarios"
 [[ "$FUZZ_CAMPAIGN_EXPECTED_TOTAL" == "25600" ]] || fail "nightly total cases"
 
-if python3 "$RESOLVER" --kind manual --seed-base 1 --seed-count 0 --scenarios-per-seed 1 --out "$TMP/bad.env" 2>/dev/null; then
+if python3 "$RESOLVER" --kind manual --seed-base 1 --seed-count 0 --scenarios-per-seed 1 2>/dev/null; then
   fail "manual resolver must reject seed_count=0"
+fi
+
+if python3 "$RESOLVER" --kind pr-smoke --out "$TMP/evil.env" 2>/dev/null; then
+  fail "resolver must reject untrusted --out paths"
 fi
 
 if command -v actionlint >/dev/null 2>&1; then
