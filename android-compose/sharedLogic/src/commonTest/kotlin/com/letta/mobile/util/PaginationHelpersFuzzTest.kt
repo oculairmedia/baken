@@ -56,14 +56,14 @@ class PaginationHelpersFuzzTest {
             seeds: List<Long>,
             scenariosPerSeed: Int,
             kind: ExhaustKind,
-            runScenario: suspend (ExhaustKind, Long, Int, Random) -> Unit,
+            runScenario: suspend (ExhaustKind, FuzzScenarioContext, Random) -> Unit,
         ): Int {
             var cases = 0
             seeds.forEach { seed ->
                 repeat(scenariosPerSeed) { scenario ->
                     cases++
                     val random = scenarioRandom(seed xor kind.seedXor, scenario)
-                    runScenario(kind, seed, scenario, random)
+                    runScenario(kind, FuzzScenarioContext(seed, scenario), random)
                 }
             }
             return cases
@@ -99,12 +99,14 @@ class PaginationHelpersFuzzTest {
             }
         }
 
-        private suspend fun runExhaustScenario(kind: ExhaustKind, seed: Long, scenario: Int, random: Random) {
+        private suspend fun runExhaustScenario(kind: ExhaustKind, fuzz: FuzzScenarioContext, random: Random) {
+            val seed = fuzz.seed
+            val scenario = fuzz.scenarioIndex
             val params = exhaustFixtureParams(random, kind)
             when (kind) {
                 ExhaustKind.Offset -> {
                     val items = List(params.itemCount) { index -> "item-$seed-$scenario-$index" }
-                    val server = OffsetServer(items, params.faultAfterPage)
+                    val server = OffsetServer(items, params)
                     val merged = exhaustPages(
                         pageSize = params.pageSize,
                         maxPages = params.maxPages,
@@ -113,12 +115,10 @@ class PaginationHelpersFuzzTest {
                     )
                     val (expected, scheduleFetches) = expectedPrefix(
                         items,
-                        params.pageSize,
-                        params.maxPages,
-                        params.faultAfterPage,
+                        params,
                     )
                     ExhaustScenarioContext(
-                        fuzz = FuzzScenarioContext(seed, scenario),
+                        fuzz = fuzz,
                         params = params,
                         items = items,
                         merged = merged,
@@ -131,7 +131,7 @@ class PaginationHelpersFuzzTest {
                 }
                 ExhaustKind.Cursor -> {
                     val items = List(params.itemCount) { index -> Record("k-$seed-$scenario-$index") }
-                    val server = CursorServer(items, params.faultAfterPage)
+                    val server = CursorServer(items, params)
                     val merged = exhaustCursorPages(
                         pageSize = params.pageSize,
                         maxPages = params.maxPages,
@@ -140,12 +140,10 @@ class PaginationHelpersFuzzTest {
                     )
                     val (expected, scheduleFetches) = expectedPrefix(
                         items,
-                        params.pageSize,
-                        params.maxPages,
-                        params.faultAfterPage,
+                        params,
                     )
                     ExhaustScenarioContext(
-                        fuzz = FuzzScenarioContext(seed, scenario),
+                        fuzz = fuzz,
                         params = params,
                         items = items,
                         merged = merged,
@@ -165,20 +163,18 @@ class PaginationHelpersFuzzTest {
          */
         private fun <T> expectedPrefix(
             items: List<T>,
-            pageSize: Int,
-            maxPages: Int,
-            successfulPages: Int,
+            params: ExhaustFixtureParams,
         ): Pair<List<T>, Int> {
-            val readablePages = minOf(successfulPages, maxPages)
-            val terminalFetch = minOf(items.size / pageSize + 1, successfulPages + 1, maxPages)
-            return items.take(readablePages * pageSize) to terminalFetch
+            val readablePages = minOf(params.faultAfterPage, params.maxPages)
+            val terminalFetch = minOf(items.size / params.pageSize + 1, params.faultAfterPage + 1, params.maxPages)
+            return items.take(readablePages * params.pageSize) to terminalFetch
         }
 
         private data class Record(val key: String)
 
         private class OffsetServer(
             private val items: List<String>,
-            private val ignoreOffsetAfterPage: Int,
+            private val params: ExhaustFixtureParams,
         ) {
             private var pageCalls = 0
             var fetchCount: Int = 0
@@ -186,7 +182,7 @@ class PaginationHelpersFuzzTest {
             fun fetch(limit: Int, offset: Int): List<String> {
                 fetchCount++
                 pageCalls++
-                if (pageCalls > ignoreOffsetAfterPage) {
+                if (pageCalls > params.faultAfterPage) {
                     return items.take(limit)
                 }
                 return items.drop(offset).take(limit)
@@ -195,7 +191,7 @@ class PaginationHelpersFuzzTest {
 
         private class CursorServer(
             private val items: List<Record>,
-            private val stickyAfterPage: Int,
+            private val params: ExhaustFixtureParams,
         ) {
             private var pageCalls = 0
             private var stickyKey: String? = null
@@ -204,7 +200,7 @@ class PaginationHelpersFuzzTest {
             fun fetch(limit: Int, after: String?): List<Record> {
                 fetchCount++
                 pageCalls++
-                if (pageCalls > stickyAfterPage) {
+                if (pageCalls > params.faultAfterPage) {
                     val anchor = stickyKey ?: items.firstOrNull()?.key
                     stickyKey = anchor
                     val start = anchor?.let { key -> items.indexOfFirst { it.key == key } } ?: 0
@@ -212,7 +208,7 @@ class PaginationHelpersFuzzTest {
                 }
                 val start = after?.let { key -> items.indexOfFirst { it.key == key } + 1 } ?: 0
                 val page = items.drop(start.coerceAtLeast(0)).take(limit)
-                if (pageCalls == stickyAfterPage) stickyKey = page.firstOrNull()?.key
+                if (pageCalls == params.faultAfterPage) stickyKey = page.firstOrNull()?.key
                 return page
             }
         }
