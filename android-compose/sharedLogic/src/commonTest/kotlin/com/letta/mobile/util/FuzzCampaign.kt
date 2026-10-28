@@ -22,13 +22,6 @@ internal data class FuzzCampaignParams(
         const val PROP_GIT_SHA: String = "letta.fuzz.campaign.gitSha"
         const val PROP_WORKFLOW_RUN: String = "letta.fuzz.campaign.workflowRun"
         const val PROP_CAMPAIGN_KIND: String = "letta.fuzz.campaign.kind"
-
-        fun fromSystemProperties(): FuzzCampaignParams {
-            val seedBase = readRequiredLongProperty(PROP_SEED_BASE)
-            val seedCount = readRequiredIntProperty(PROP_SEED_COUNT)
-            val scenariosPerSeed = readRequiredIntProperty(PROP_SCENARIOS_PER_SEED)
-            return validate(FuzzCampaignParams(seedBase, seedCount, scenariosPerSeed))
-        }
     }
 }
 
@@ -78,27 +71,3 @@ internal fun deriveTimelineCampaignSeeds(seedBase: Long, seedCount: Int): List<L
     List(seedCount) { index -> seedBase + TIMELINE_SEED_SPACE_OFFSET + index }
 
 private const val TIMELINE_SEED_SPACE_OFFSET: Long = 0x91A80C2B_1000L - 0x91A80C2B_0001L
-
-private fun readRequiredLongProperty(name: String): Long {
-    val raw = System.getProperty(name)?.trim()
-        ?: throw FuzzCampaignValidationException("missing system property $name")
-    return try {
-        when {
-            raw.startsWith("0x", ignoreCase = true) || raw.startsWith("0X") ->
-                raw.removePrefix("0x").removePrefix("0X").toLong(16)
-            else -> raw.toLong()
-        }
-    } catch (_: NumberFormatException) {
-        throw FuzzCampaignValidationException("invalid long for $name: $raw")
-    }
-}
-
-private fun readRequiredIntProperty(name: String): Int {
-    val raw = System.getProperty(name)?.trim()
-        ?: throw FuzzCampaignValidationException("missing system property $name")
-    return try {
-        raw.toInt()
-    } catch (_: NumberFormatException) {
-        throw FuzzCampaignValidationException("invalid int for $name: $raw")
-    }
-}
