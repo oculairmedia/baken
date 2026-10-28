@@ -56,28 +56,24 @@ class PaginationHelpersFuzzTest {
             seeds: List<Long>,
             scenariosPerSeed: Int,
             kind: ExhaustKind,
-            runScenario: suspend (Long, Int, Random) -> Unit,
+            runScenario: suspend (ExhaustKind, Long, Int, Random) -> Unit,
         ): Int {
             var cases = 0
             seeds.forEach { seed ->
                 repeat(scenariosPerSeed) { scenario ->
                     cases++
                     val random = scenarioRandom(seed xor kind.seedXor, scenario)
-                    runScenario(seed, scenario, random)
+                    runScenario(kind, seed, scenario, random)
                 }
             }
             return cases
         }
 
         internal suspend fun runOffsetExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int =
-            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Offset) { seed, scenario, random ->
-                runOffsetScenario(seed, scenario, random)
-            }
+            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Offset, ::runExhaustScenario)
 
         internal suspend fun runCursorExhaustCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int =
-            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Cursor) { seed, scenario, random ->
-                runCursorScenario(seed, scenario, random)
-            }
+            runExhaustCampaign(seeds, scenariosPerSeed, ExhaustKind.Cursor, ::runExhaustScenario)
 
         private data class ExhaustScenarioContext<T>(
             val fuzz: FuzzScenarioContext,
@@ -103,62 +99,64 @@ class PaginationHelpersFuzzTest {
             }
         }
 
-        private suspend fun runOffsetScenario(seed: Long, scenario: Int, random: Random) {
-            val params = exhaustFixtureParams(random, ExhaustKind.Offset)
-            val items = List(params.itemCount) { index -> "item-$seed-$scenario-$index" }
-            val server = OffsetServer(items, params.faultAfterPage)
-            val merged = exhaustPages(
-                pageSize = params.pageSize,
-                maxPages = params.maxPages,
-                fetch = { limit, offset -> server.fetch(limit, offset) },
-                dedupKey = { it },
-            )
-            val (expected, scheduleFetches) = expectedPrefix(
-                items,
-                params.pageSize,
-                params.maxPages,
-                params.faultAfterPage,
-            )
-            ExhaustScenarioContext(
-                fuzz = FuzzScenarioContext(seed, scenario),
-                params = params,
-                items = items,
-                merged = merged,
-                expected = expected,
-                scheduleFetches = scheduleFetches,
-                fetchCount = server.fetchCount,
-                familyLabel = "offset",
-                distinctKeys = merged.size == merged.distinct().size,
-            ).assertMatchesSchedule()
-        }
-
-        private suspend fun runCursorScenario(seed: Long, scenario: Int, random: Random) {
-            val params = exhaustFixtureParams(random, ExhaustKind.Cursor)
-            val items = List(params.itemCount) { index -> Record("k-$seed-$scenario-$index") }
-            val server = CursorServer(items, params.faultAfterPage)
-            val merged = exhaustCursorPages(
-                pageSize = params.pageSize,
-                maxPages = params.maxPages,
-                fetch = { limit, after -> server.fetch(limit, after) },
-                itemKey = { it.key },
-            )
-            val (expected, scheduleFetches) = expectedPrefix(
-                items,
-                params.pageSize,
-                params.maxPages,
-                params.faultAfterPage,
-            )
-            ExhaustScenarioContext(
-                fuzz = FuzzScenarioContext(seed, scenario),
-                params = params,
-                items = items,
-                merged = merged,
-                expected = expected,
-                scheduleFetches = scheduleFetches,
-                fetchCount = server.fetchCount,
-                familyLabel = "cursor",
-                distinctKeys = merged.size == merged.distinctBy { it.key }.size,
-            ).assertMatchesSchedule()
+        private suspend fun runExhaustScenario(kind: ExhaustKind, seed: Long, scenario: Int, random: Random) {
+            val params = exhaustFixtureParams(random, kind)
+            when (kind) {
+                ExhaustKind.Offset -> {
+                    val items = List(params.itemCount) { index -> "item-$seed-$scenario-$index" }
+                    val server = OffsetServer(items, params.faultAfterPage)
+                    val merged = exhaustPages(
+                        pageSize = params.pageSize,
+                        maxPages = params.maxPages,
+                        fetch = { limit, offset -> server.fetch(limit, offset) },
+                        dedupKey = { it },
+                    )
+                    val (expected, scheduleFetches) = expectedPrefix(
+                        items,
+                        params.pageSize,
+                        params.maxPages,
+                        params.faultAfterPage,
+                    )
+                    ExhaustScenarioContext(
+                        fuzz = FuzzScenarioContext(seed, scenario),
+                        params = params,
+                        items = items,
+                        merged = merged,
+                        expected = expected,
+                        scheduleFetches = scheduleFetches,
+                        fetchCount = server.fetchCount,
+                        familyLabel = "offset",
+                        distinctKeys = merged.size == merged.distinct().size,
+                    ).assertMatchesSchedule()
+                }
+                ExhaustKind.Cursor -> {
+                    val items = List(params.itemCount) { index -> Record("k-$seed-$scenario-$index") }
+                    val server = CursorServer(items, params.faultAfterPage)
+                    val merged = exhaustCursorPages(
+                        pageSize = params.pageSize,
+                        maxPages = params.maxPages,
+                        fetch = { limit, after -> server.fetch(limit, after) },
+                        itemKey = { it.key },
+                    )
+                    val (expected, scheduleFetches) = expectedPrefix(
+                        items,
+                        params.pageSize,
+                        params.maxPages,
+                        params.faultAfterPage,
+                    )
+                    ExhaustScenarioContext(
+                        fuzz = FuzzScenarioContext(seed, scenario),
+                        params = params,
+                        items = items,
+                        merged = merged,
+                        expected = expected,
+                        scheduleFetches = scheduleFetches,
+                        fetchCount = server.fetchCount,
+                        familyLabel = "cursor",
+                        distinctKeys = merged.size == merged.distinctBy { it.key }.size,
+                    ).assertMatchesSchedule()
+                }
+            }
         }
 
         /**
