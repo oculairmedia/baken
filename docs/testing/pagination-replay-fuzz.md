@@ -83,7 +83,7 @@ Local smoke (24 cases):
 export JAVA_HOME=/usr/lib/jvm/jdk-26
 cd android-compose
 mkdir -p ../campaign
-python3 ../scripts/fuzz/resolve-pagination-replay-campaign-params.py --kind pr-smoke --out ../campaign/fuzz-params.env
+python3 ../scripts/fuzz/resolve-pagination-replay-campaign-params.py --kind pr-smoke
 set -a && source ../campaign/fuzz-params.env && set +a
 ./gradlew --no-daemon --max-workers=2 :sharedLogic:paginationReplayFuzzCampaign \
   -PfuzzCampaignSeedBase="$FUZZ_CAMPAIGN_SEED_BASE" \
