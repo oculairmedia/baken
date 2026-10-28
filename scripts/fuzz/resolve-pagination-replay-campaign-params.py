@@ -78,53 +78,35 @@ class ResolveRequest:
     manual: ManualCampaignInput | None
 
 
+def _require_manual_field(name: str, raw: str | None) -> str:
+    if raw is None:
+        raise SystemExit("manual kind requires seed_base, seed_count, scenarios_per_seed")
+    return raw
+
+
 def parse_manual_input(
     seed_base_raw: str | None,
     seed_count_raw: str | None,
     scenarios_raw: str | None,
 ) -> ManualCampaignInput:
-    if seed_base_raw is None or seed_count_raw is None or scenarios_raw is None:
-        raise SystemExit("manual kind requires seed_base, seed_count, scenarios_per_seed")
     return ManualCampaignInput(
-        seed_base=_parse_int("seed_base", seed_base_raw),
+        seed_base=_parse_int("seed_base", _require_manual_field("seed_base", seed_base_raw)),
         seed_count=_bounded(
             "seed_count",
-            _parse_int("seed_count", seed_count_raw),
+            _parse_int("seed_count", _require_manual_field("seed_count", seed_count_raw)),
             MIN_SEED_COUNT,
             MAX_SEED_COUNT,
         ),
         scenarios_per_seed=_bounded(
             "scenarios_per_seed",
-            _parse_int("scenarios_per_seed", scenarios_raw),
+            _parse_int("scenarios_per_seed", _require_manual_field("scenarios_per_seed", scenarios_raw)),
             MIN_SCENARIOS,
             MAX_SCENARIOS,
         ),
     )
 
 
-def resolve(request: ResolveRequest) -> dict[str, str | int]:
-    if request.kind == "pr-smoke":
-        seed_count = DEFAULT_PR_SEED_COUNT
-        scenarios = DEFAULT_PR_SCENARIOS
-        seed_base = NIGHTLY_SEED_BASE
-        resolved_kind = "pr-smoke"
-    elif request.kind == "nightly":
-        seed_count = DEFAULT_NIGHTLY_SEED_COUNT
-        scenarios = DEFAULT_NIGHTLY_SCENARIOS
-        date = request.utc_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        seed_base = scheduled_seed_base(date)
-        resolved_kind = "nightly"
-    elif request.kind == "manual":
-        manual = request.manual
-        if manual is None:
-            raise SystemExit("manual kind requires validated manual input")
-        seed_base = manual.seed_base
-        seed_count = manual.seed_count
-        scenarios = manual.scenarios_per_seed
-        resolved_kind = "manual"
-    else:
-        raise SystemExit(f"unknown kind: {request.kind}")
-
+def _resolved_values(resolved_kind: str, seed_base: int, seed_count: int, scenarios: int) -> dict[str, str | int]:
     expected_per_family = seed_count * scenarios
     return {
         "FUZZ_CAMPAIGN_KIND": resolved_kind,
@@ -134,6 +116,36 @@ def resolve(request: ResolveRequest) -> dict[str, str | int]:
         "FUZZ_CAMPAIGN_EXPECTED_PER_FAMILY": str(expected_per_family),
         "FUZZ_CAMPAIGN_EXPECTED_TOTAL": str(expected_per_family * 4),
     }
+
+
+def resolve_pr_smoke() -> dict[str, str | int]:
+    return _resolved_values("pr-smoke", NIGHTLY_SEED_BASE, DEFAULT_PR_SEED_COUNT, DEFAULT_PR_SCENARIOS)
+
+
+def resolve_nightly(utc_date: str | None) -> dict[str, str | int]:
+    date = utc_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return _resolved_values(
+        "nightly",
+        scheduled_seed_base(date),
+        DEFAULT_NIGHTLY_SEED_COUNT,
+        DEFAULT_NIGHTLY_SCENARIOS,
+    )
+
+
+def resolve_manual(manual: ManualCampaignInput) -> dict[str, str | int]:
+    return _resolved_values("manual", manual.seed_base, manual.seed_count, manual.scenarios_per_seed)
+
+
+def resolve(request: ResolveRequest) -> dict[str, str | int]:
+    if request.kind == "pr-smoke":
+        return resolve_pr_smoke()
+    if request.kind == "nightly":
+        return resolve_nightly(request.utc_date)
+    if request.kind == "manual":
+        if request.manual is None:
+            raise SystemExit("manual kind requires validated manual input")
+        return resolve_manual(request.manual)
+    raise SystemExit(f"unknown kind: {request.kind}")
 
 
 def write_env(path: Path, values: dict[str, str | int]) -> None:

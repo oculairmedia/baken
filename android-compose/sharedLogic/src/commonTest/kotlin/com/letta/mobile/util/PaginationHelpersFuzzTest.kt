@@ -79,8 +79,31 @@ class PaginationHelpersFuzzTest {
                 runCursorScenario(seed, scenario, random)
             }
 
+        private data class ExhaustScenarioContext<T>(
+            val fuzz: FuzzScenarioContext,
+            val params: ExhaustFixtureParams,
+            val items: List<T>,
+            val merged: List<T>,
+            val expected: List<T>,
+            val scheduleFetches: Int,
+            val fetchCount: Int,
+            val familyLabel: String,
+            val distinctKeys: Boolean,
+        )
+
+        private fun <T> ExhaustScenarioContext<T>.assertMatchesSchedule() {
+            fuzz.check(condition = merged == expected) {
+                "$familyLabel exhaust mismatch size=${merged.size} expected=${expected.size} fetches=$fetchCount"
+            }
+            fuzz.check(condition = distinctKeys) {
+                "duplicate keys in $familyLabel exhaust"
+            }
+            fuzz.check(condition = fetchCount == scheduleFetches) {
+                "$familyLabel fetch count $fetchCount != schedule $scheduleFetches"
+            }
+        }
+
         private suspend fun runOffsetScenario(seed: Long, scenario: Int, random: Random) {
-            val ctx = FuzzScenarioContext(seed, scenario)
             val params = exhaustFixtureParams(random, ExhaustKind.Offset)
             val items = List(params.itemCount) { index -> "item-$seed-$scenario-$index" }
             val server = OffsetServer(items, params.faultAfterPage)
@@ -96,19 +119,20 @@ class PaginationHelpersFuzzTest {
                 params.maxPages,
                 params.faultAfterPage,
             )
-            ctx.check(condition = merged == expected) {
-                "offset exhaust mismatch size=${merged.size} expected=${expected.size} fetches=${server.fetchCount}"
-            }
-            ctx.check(condition = merged.size == merged.distinct().size) {
-                "duplicate keys in offset exhaust"
-            }
-            ctx.check(condition = server.fetchCount == scheduleFetches) {
-                "offset fetch count ${server.fetchCount} != schedule $scheduleFetches"
-            }
+            ExhaustScenarioContext(
+                fuzz = FuzzScenarioContext(seed, scenario),
+                params = params,
+                items = items,
+                merged = merged,
+                expected = expected,
+                scheduleFetches = scheduleFetches,
+                fetchCount = server.fetchCount,
+                familyLabel = "offset",
+                distinctKeys = merged.size == merged.distinct().size,
+            ).assertMatchesSchedule()
         }
 
         private suspend fun runCursorScenario(seed: Long, scenario: Int, random: Random) {
-            val ctx = FuzzScenarioContext(seed, scenario)
             val params = exhaustFixtureParams(random, ExhaustKind.Cursor)
             val items = List(params.itemCount) { index -> Record("k-$seed-$scenario-$index") }
             val server = CursorServer(items, params.faultAfterPage)
@@ -124,15 +148,17 @@ class PaginationHelpersFuzzTest {
                 params.maxPages,
                 params.faultAfterPage,
             )
-            ctx.check(condition = merged == expected) {
-                "cursor exhaust mismatch fetches=${server.fetchCount} schedule=$scheduleFetches"
-            }
-            ctx.check(condition = merged.size == merged.distinctBy { it.key }.size) {
-                "duplicate keys in cursor exhaust"
-            }
-            ctx.check(condition = server.fetchCount == scheduleFetches) {
-                "cursor fetch count ${server.fetchCount} != schedule $scheduleFetches"
-            }
+            ExhaustScenarioContext(
+                fuzz = FuzzScenarioContext(seed, scenario),
+                params = params,
+                items = items,
+                merged = merged,
+                expected = expected,
+                scheduleFetches = scheduleFetches,
+                fetchCount = server.fetchCount,
+                familyLabel = "cursor",
+                distinctKeys = merged.size == merged.distinctBy { it.key }.size,
+            ).assertMatchesSchedule()
         }
 
         /**
