@@ -2,6 +2,7 @@
 # <kind> <path>: set = lines only removed; count = lines only removed or lowered; grow-only = lines
 # only added. Entries may be added here; an entry may never be removed or change kind.
 count android-compose/architecture-tests/duplicate-code-baseline.txt
+count android-compose/architecture-tests/same-module-duplicate-code-baseline.txt
 count scripts/ci/parity/platform-code-baseline.txt
 count scripts/ci/platform-ui-allowlist.txt
 grow-only scripts/ci/parity/parity-contracts.txt
