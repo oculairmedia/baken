@@ -648,3 +648,7 @@ Bounded Beads admin RPC adapter for the wrapper, with upstream credentials held 
 # Package com.letta.mobile.data.schedules.runs
 
 Maps merged wrapper cron-run pages into shared schedule history records. The mapper tolerates older rows and rejects malformed entries.
+
+# Package com.letta.mobile.data.controller.extras.messaging
+
+Optional recipient addressing and task correlation for agent-message CLI invocations.
