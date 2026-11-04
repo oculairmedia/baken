@@ -651,4 +651,4 @@ Maps merged wrapper cron-run pages into shared schedule history records. The map
 
 # Package com.letta.mobile.data.controller.extras.messaging
 
-Optional recipient addressing and task correlation for agent-message CLI invocations.
+Optional recipient addressing, task correlation, and a caller-supplied retry idempotency ID for agent-message CLI invocations.
