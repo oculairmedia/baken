@@ -11,7 +11,6 @@
 # Use no-db mode: JSONL-only, no Dolt database
 # When true, bd will use .beads/issues.jsonl as the source of truth
 no-db: true
-
 # Enable JSON output by default
 # json: false
 
@@ -52,9 +51,7 @@ no-db: true
 # - linear.api-key
 # - github.org
 # - github.repo
-
 dolt.shared-server: false
-
-sync.remote: "https://doltremoteapi.dolthub.com/oulair/letta_mobile"
-
 federation.remote: "https://doltremoteapi.dolthub.com/oulair/letta_mobile"
+sync:
+    remote: "https://doltremoteapi.dolthub.com/oulair/letta_mobile"
