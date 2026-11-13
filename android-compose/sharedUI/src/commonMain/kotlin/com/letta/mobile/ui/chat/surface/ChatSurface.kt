@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.chat.surface
 
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -196,10 +197,20 @@ fun ChatSurface(
         ) {
             // letta-mobile-ckmub.1 (S4): the page's insets are owned once, by its LettaPageScaffold.
             ChatSurfacePageFrame(modifier) {
-                ChatSurfaceLayers(frame, canvas?.let { { it(canvasActions) } })
+                ChatSurfaceLayers(frame, rememberBoardOnShow(canvas, canvasActions, frame.mode))
             }
         }
     }
+}
+
+/** The host's board, told whether it is on show with the chat over it (canvas mode); kept while they hold, so a stream skips it. */
+@Composable
+private fun rememberBoardOnShow(
+    slot: (@Composable (ChatCanvasActions) -> Unit)?,
+    actions: ChatCanvasActions,
+    mode: ChatSurfaceMode,
+): (@Composable () -> Unit)? = remember(slot, actions, mode) {
+    slot?.let { { CompositionLocalProvider(LocalChatCanvasOnBoard provides (mode != ChatSurfaceMode.FullScreen)) { it(actions) } } }
 }
 
 /** The page's layers for its idiom, under the send flight. Skipped while only the keyboard moves. */
