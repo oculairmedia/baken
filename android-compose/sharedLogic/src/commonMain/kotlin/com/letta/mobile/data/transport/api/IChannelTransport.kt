@@ -23,8 +23,9 @@ interface IChannelTransport {
     val toolsetStates: StateFlow<Map<com.letta.mobile.data.toolsets.ToolsetRuntime, com.letta.mobile.data.toolsets.ToolsetState>>
         get() = com.letta.mobile.data.toolsets.EmptyToolsets
     /** Runtime snapshots from the current connection; empty on transports without native status. */
-    val deviceStatusFrames: kotlinx.coroutines.flow.Flow<com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>
-        get() = kotlinx.coroutines.flow.emptyFlow()
+    val deviceStatuses: kotlinx.coroutines.flow.StateFlow<Map<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
+        com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     val state: StateFlow<ChannelTransportState>
     val events: SharedFlow<ServerFrame>
     val frameEvents: SharedFlow<TransportFrameEvent>

@@ -138,20 +138,7 @@ object AdminRpcRegistry {
         // letta-mobile-bzvro.40: the conversation's permission mode for Iroh clients.
         PermissionModeAdminHandlers.register(router, services.controller, notifications.permissionModes)
         PairingAdminHandlers.register(router, pairing.pairingService, pairing.pairingQr)
-        val wrapperRecords = native.wrapperRecords
-            ?: com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore()
-        registerRunRecordHandlers(router, wrapperRecords)
-        registerMonitorStop(router, native.nativeClient)
-        CronAdminHandlers.register(router, native.nativeClient, wrapperRecords)
-        ReflectionAdminHandlers.register(router, native.nativeClient)
-        // letta-mobile-bzvro.37: MemFS / secrets / workspace files for Iroh clients.
-        WorkspaceAdminHandlers.register(router, native.nativeClient)
-        // letta-mobile-57cta: manual compaction for Iroh clients (execute_command / conversation_compact).
-        ConversationCompactHandlers.register(router, native.nativeClient, localBackendStore)
-        // letta-mobile-joigh: the context limit for Iroh clients (execute_command context-limit).
-        ConversationContextLimitHandlers.register(router, native.nativeClient)
-        // letta-mobile-by4vm.51: /recompile for Iroh clients (conversation_recompile).
-        ConversationRecompileHandlers.register(router, native.nativeClient)
+        registerNativeControls(router, native, localBackendStore)
         registerHostRoutes(router, services)
 
         router.requireNonEmpty()
@@ -166,6 +153,27 @@ object AdminRpcRegistry {
         }
 
         return router
+    }
+
+    private fun registerNativeControls(
+        router: AdminRpcRouter,
+        native: AdminRpcNativeSources,
+        localBackendStore: LocalBackendAdminStore?,
+    ) {
+        val wrapperRecords = native.wrapperRecords
+            ?: com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore()
+        registerRunRecordHandlers(router, wrapperRecords)
+        registerMonitorStop(router, native.nativeClient)
+        CronAdminHandlers.register(router, native.nativeClient, wrapperRecords)
+        ReflectionAdminHandlers.register(router, native.nativeClient)
+        // letta-mobile-bzvro.37: MemFS / secrets / workspace files for Iroh clients.
+        WorkspaceAdminHandlers.register(router, native.nativeClient)
+        // letta-mobile-57cta: manual compaction for Iroh clients (execute_command / conversation_compact).
+        ConversationCompactHandlers.register(router, native.nativeClient, localBackendStore)
+        // letta-mobile-joigh: the context limit for Iroh clients (execute_command context-limit).
+        ConversationContextLimitHandlers.register(router, native.nativeClient)
+        // letta-mobile-by4vm.51: /recompile for Iroh clients (conversation_recompile).
+        ConversationRecompileHandlers.register(router, native.nativeClient)
     }
 
     val subagentMethods: Set<String> = setOf("subagent.list", "subagent.todos", "subagent.dismiss")
