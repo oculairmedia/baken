@@ -61,6 +61,7 @@ class AppServerClientChannel(
             }
         }
     }
+    override val deviceStatusFrames = client.events
 
     override val state: StateFlow<ChannelTransportState> = client.isConnected
         .map { connected -> if (connected) CONNECTED else DISCONNECTED }

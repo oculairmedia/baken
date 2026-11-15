@@ -650,6 +650,7 @@ class AppServerServeIrohCommand : CliktCommand(
             )
         }
         admin.nativeClient?.let(endpoint::attachToolsetStatuses)
+        admin.nativeClient?.let(endpoint::attachBackgroundProcesses)
         endpoint.attachPermissionModePublisher(permissionModes)
         endpoint.adminRpcRouter.copyHandlersFrom(adminRpcRouter)
         subagentPublisher?.let(endpoint::attachSubagentPublisher)
