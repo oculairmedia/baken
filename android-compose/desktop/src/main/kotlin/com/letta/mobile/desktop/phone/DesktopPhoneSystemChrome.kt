@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -111,11 +112,8 @@ private fun PhoneGestureBar(state: DesktopPhoneState, modifier: Modifier) {
         modifier.fillMaxWidth().height(state.device.navigationBarDp.dp).testTag(PhoneScreenTags.GESTURE_BAR),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(GESTURE_HANDLE_WIDTH, GESTURE_HANDLE_HEIGHT)
-                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = GESTURE_HANDLE_ALPHA), CircleShape),
-        )
+        val handle = MaterialTheme.colorScheme.onBackground.copy(alpha = GESTURE_HANDLE_ALPHA)
+        Box(Modifier.size(GESTURE_HANDLE_WIDTH, GESTURE_HANDLE_HEIGHT).background(handle, CircleShape))
     }
 }
 
@@ -165,7 +163,7 @@ private fun SuggestionStrip(onHide: () -> Unit) {
             "⌄",
             color = colors.onSurfaceVariant,
             fontSize = SUGGESTION_TEXT_SIZE,
-            modifier = Modifier.clickable(onClick = onHide).padding(horizontal = KEY_GAP * 2),
+            modifier = Modifier.clickable(role = Role.Button, onClick = onHide).padding(horizontal = KEY_GAP * 2),
         )
         SUGGESTIONS.forEach { word ->
             Text(
@@ -233,7 +231,9 @@ private fun PhoneShortcutList(state: DesktopPhoneState, modifier: Modifier) {
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = OVERLAY_ALPHA),
             tonalElevation = OVERLAY_ELEVATION,
-            modifier = Modifier.padding(OVERLAY_MARGIN).clickable { state.showShortcuts = false }.testTag(PhoneScreenTags.SHORTCUTS),
+            modifier = Modifier.padding(OVERLAY_MARGIN)
+                .clickable(onClickLabel = "Dismiss", role = Role.Button) { state.showShortcuts = false }
+                .testTag(PhoneScreenTags.SHORTCUTS),
         ) {
             Column(Modifier.padding(OVERLAY_PADDING), verticalArrangement = Arrangement.spacedBy(OVERLAY_ROW_GAP)) {
                 Text("Phone preview", style = MaterialTheme.typography.titleSmall)

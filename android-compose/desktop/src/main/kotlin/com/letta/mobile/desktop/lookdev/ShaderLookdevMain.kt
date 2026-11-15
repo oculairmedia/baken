@@ -2,7 +2,6 @@ package com.letta.mobile.desktop.lookdev
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import com.letta.mobile.ui.components.LettaChipTab
+import com.letta.mobile.ui.components.foundation.LettaColorSwatch
+import com.letta.mobile.ui.components.foundation.LettaSwatch
+import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -39,14 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.window.singleWindowApplication
@@ -269,24 +267,6 @@ private fun LookdevRoot() {
     }
 }
 
-/** Compact dev-tool chip: 22dp tall, quiet colors — not a Material pill. */
-@Composable
-private fun Chip(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(LettaDimens.Radius.sm),
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = LettaDimens.Alpha.hairline),
-        modifier = Modifier.clickable(onClick = onClick),
-    ) {
-        Text(
-            text = label,
-            fontSize = LettaDimens.Type.micro,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
-        )
-    }
-}
-
 @Composable
 private fun ControlsColumn(state: LookdevState) {
     Column(
@@ -309,37 +289,35 @@ private fun ControlsColumn(state: LookdevState) {
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
             items(state.variants, key = { it.name }) { variant ->
-                Chip(
-                    label = variant.name,
-                    selected = state.selectedVariant == variant.name,
-                ) {
+                LettaChipTab(text = variant.name, active = state.selectedVariant == variant.name, onClick = {
                     state.selectedVariant = variant.name
                     state.source = variant.source
-                }
+                })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Chip("proposed") {
+            LettaChipTab(text = "proposed", active = false, role = Role.Button, onClick = {
                 state.selectedVariant = null
                 state.source = PROPOSED_DESKTOP_SKSL
-            }
-            Chip("production") {
+            })
+            LettaChipTab(text = "production", active = false, role = Role.Button, onClick = {
                 state.selectedVariant = null
                 state.source = AMBIENT_GLOW_SHADER_SOURCE + AMBIENT_GLOW_MAIN_PREMULTIPLIED
-            }
-            Chip(if (state.invert > 0.5f) "mask: inverted" else "mask: normal", selected = state.invert > 0.5f) {
-                state.invert = if (state.invert > 0.5f) 0f else 1f
-            }
+            })
+            val inverted = state.invert > 0.5f
+            LettaChipTab(text = if (inverted) "mask: inverted" else "mask: normal", active = inverted, role = Role.Checkbox, onClick = {
+                state.invert = if (inverted) 0f else 1f
+            })
         }
         Text("Status presets", style = MaterialTheme.typography.labelSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
             AmbientMotionStatus.entries.forEach { status ->
-                Chip(status.name.lowercase()) {
+                LettaChipTab(text = status.name.lowercase(), active = false, role = Role.Button, onClick = {
                     val spec = AmbientMotion.spec(status)
                     state.speed = spec.speed
                     state.agitation = spec.agitation
                     state.envelope = spec.bloomEnvelope
-                }
+                })
             }
         }
         LabeledSlider("speed", state.speed, 0f..4f) { state.speed = it }
@@ -357,13 +335,7 @@ private fun ControlsColumn(state: LookdevState) {
                 Color(0xFFFF5449), // error red
                 Color(0xFF8E7CFF), // violet identity
             ).forEach { color ->
-                Box(
-                    Modifier
-                        .size(LettaDimens.Control.iconButton)
-                        .clip(RoundedCornerShape(LettaDimens.Radius.sm))
-                        .background(color)
-                        .clickable { state.tint = color },
-                )
+                LettaColorSwatch(LettaSwatch(color, selected = state.tint == color), onClick = { state.tint = color })
             }
         }
 
@@ -378,7 +350,7 @@ private fun ControlsColumn(state: LookdevState) {
         OutlinedTextField(
             value = state.source,
             onValueChange = { state.source = it },
-            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = LettaDimens.Type.caption),
+            textStyle = LettaTextStyles.mono,
             modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
         )
     }
@@ -441,7 +413,7 @@ private fun PreviewPane(
                         "Assistant narration line $index — glow must never wash this out while streaming."
                     },
                     color = Color(0xFFB8C2C4),
-                    fontSize = LettaDimens.Type.caption,
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
@@ -456,7 +428,7 @@ private fun LabeledSlider(
     onChange: (Float) -> Unit,
 ) {
     Column {
-        Text("$label = ${"%.2f".format(value)}", fontSize = LettaDimens.Type.micro)
+        Text("$label = ${"%.2f".format(value)}", style = MaterialTheme.typography.labelSmall)
         Slider(value = value, onValueChange = onChange, valueRange = range)
     }
 }
