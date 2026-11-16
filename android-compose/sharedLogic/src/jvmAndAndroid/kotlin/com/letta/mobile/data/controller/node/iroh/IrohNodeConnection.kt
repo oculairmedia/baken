@@ -926,11 +926,12 @@ class IrohNodeConnection(
             }
             return
         }
+        val inputToken = com.letta.mobile.data.lanes.reply.ReplyInputToken(clientMsgId ?: "iroh-${UUID.randomUUID()}")
         val attachment = replies.attachment(
             com.letta.mobile.data.lanes.reply.ReplyOrigin(input.runtime.agentId, input.runtime.conversationId),
-            com.letta.mobile.data.lanes.reply.ReplyInputToken(clientMsgId ?: UUID.randomUUID().toString()))
+            inputToken)
         val command = relayedInputCommand(input, TurnInput.UserMessage(
-            localMessageId = clientMsgId ?: "iroh-${UUID.randomUUID()}",
+            localMessageId = inputToken.value,
             text = attachment.text(text), contentPartsJson = attachment.parts(contentParts)?.toString()))
         // Mid-turn redial fix: the INITIATOR-ONLY parking record for this turn.
         val tracker = clientMsgId?.let { TurnFrameTracker() }

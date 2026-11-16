@@ -1,5 +1,7 @@
 package com.letta.mobile.data.lanes.reply
 
+import kotlin.jvm.JvmInline
+
 /** Authenticated peer identity, never supplied by the reply body. */
 data class ReplyPeer(val agent: String, val endpoint: String)
 
