@@ -24037,6 +24037,32 @@ public final class com/letta/mobile/data/lanes/reply/PendingReply$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/lanes/reply/ReplyAgent {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/lanes/reply/ReplyAgent;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/lanes/reply/ReplyAttachment {
+	public fun <init> (Lcom/letta/mobile/data/lanes/reply/ReplyStore;Ljava/util/List;)V
+	public final fun consume (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun parts (Lkotlinx/serialization/json/JsonArray;)Lkotlinx/serialization/json/JsonArray;
+	public final fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun text (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/lanes/reply/ReplyAttachmentKt {
+	public static final fun attachment-6g7WjUE (Lcom/letta/mobile/data/lanes/reply/ReplyStore;Lcom/letta/mobile/data/lanes/reply/ReplyOrigin;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/lanes/reply/ReplyDeadLetter {
 	public static final field Companion Lcom/letta/mobile/data/lanes/reply/ReplyDeadLetter$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;J)V
@@ -24070,6 +24096,42 @@ public final class com/letta/mobile/data/lanes/reply/ReplyDeadLetter$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/lanes/reply/ReplyInbound {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/lanes/reply/ReplyPeer;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/lanes/reply/ReplyPeer;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/lanes/reply/ReplyPeer;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/lanes/reply/ReplyPeer;Ljava/lang/String;Ljava/lang/String;Z)Lcom/letta/mobile/data/lanes/reply/ReplyInbound;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/lanes/reply/ReplyInbound;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/lanes/reply/ReplyPeer;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/lanes/reply/ReplyInbound;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getCorrelation ()Ljava/lang/String;
+	public final fun getMessageKey ()Ljava/lang/String;
+	public final fun getMore ()Z
+	public final fun getRecipient ()Ljava/lang/String;
+	public final fun getSender ()Lcom/letta/mobile/data/lanes/reply/ReplyPeer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/lanes/reply/ReplyInputToken {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/lanes/reply/ReplyInputToken;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/lanes/reply/ReplyMatch : java/lang/Enum {
 	public static final field HELD Lcom/letta/mobile/data/lanes/reply/ReplyMatch;
 	public static final field INBOX Lcom/letta/mobile/data/lanes/reply/ReplyMatch;
@@ -24088,6 +24150,19 @@ public final class com/letta/mobile/data/lanes/reply/ReplyOrigin {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent ()Ljava/lang/String;
 	public final fun getConversation ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/lanes/reply/ReplyPeer {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/lanes/reply/ReplyPeer;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/lanes/reply/ReplyPeer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/lanes/reply/ReplyPeer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent ()Ljava/lang/String;
+	public final fun getEndpoint ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -24172,11 +24247,10 @@ public final class com/letta/mobile/data/lanes/reply/ReplyStore {
 	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun consume (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun held (Lcom/letta/mobile/data/lanes/reply/ReplyOrigin;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun receive (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun receive$default (Lcom/letta/mobile/data/lanes/reply/ReplyStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun held-68g2VJM (Lcom/letta/mobile/data/lanes/reply/ReplyOrigin;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun receive (Lcom/letta/mobile/data/lanes/reply/ReplyInbound;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun release (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun request (Lcom/letta/mobile/data/lanes/reply/ReplyOrigin;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun request-mf52Jkw (Lcom/letta/mobile/data/lanes/reply/ReplyOrigin;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/lanes/reply/ReplyStore$Companion {
@@ -24213,8 +24287,8 @@ public final class com/letta/mobile/data/lanes/reply/ReplyTo$Companion {
 }
 
 public final class com/letta/mobile/data/lanes/reply/persistence/FileReplyStoreKt {
-	public static final fun fileReplyStore (Ljava/io/File;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/data/lanes/reply/ReplyStore;
-	public static synthetic fun fileReplyStore$default (Ljava/io/File;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/data/lanes/reply/ReplyStore;
+	public static final fun fileReplyStore (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/data/lanes/reply/ReplyStore;
+	public static synthetic fun fileReplyStore$default (Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/data/lanes/reply/ReplyStore;
 }
 
 public final class com/letta/mobile/data/lens/LensDestination : java/lang/Enum {

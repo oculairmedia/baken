@@ -42021,6 +42021,15 @@ final class com.letta.mobile.data.lanes.reply/PendingReply { // com.letta.mobile
     }
 }
 
+final class com.letta.mobile.data.lanes.reply/ReplyAttachment { // com.letta.mobile.data.lanes.reply/ReplyAttachment|null[0]
+    constructor <init>(com.letta.mobile.data.lanes.reply/ReplyStore?, kotlin.collections/List<com.letta.mobile.data.lanes.reply/HeldReply>) // com.letta.mobile.data.lanes.reply/ReplyAttachment.<init>|<init>(com.letta.mobile.data.lanes.reply.ReplyStore?;kotlin.collections.List<com.letta.mobile.data.lanes.reply.HeldReply>){}[0]
+
+    final fun parts(kotlinx.serialization.json/JsonArray?): kotlinx.serialization.json/JsonArray? // com.letta.mobile.data.lanes.reply/ReplyAttachment.parts|parts(kotlinx.serialization.json.JsonArray?){}[0]
+    final fun text(kotlin/String): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyAttachment.text|text(kotlin.String){}[0]
+    final suspend fun consume() // com.letta.mobile.data.lanes.reply/ReplyAttachment.consume|consume(){}[0]
+    final suspend fun release() // com.letta.mobile.data.lanes.reply/ReplyAttachment.release|release(){}[0]
+}
+
 final class com.letta.mobile.data.lanes.reply/ReplyDeadLetter { // com.letta.mobile.data.lanes.reply/ReplyDeadLetter|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/Long) // com.letta.mobile.data.lanes.reply/ReplyDeadLetter.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.Long){}[0]
 
@@ -42056,6 +42065,34 @@ final class com.letta.mobile.data.lanes.reply/ReplyDeadLetter { // com.letta.mob
     }
 }
 
+final class com.letta.mobile.data.lanes.reply/ReplyInbound { // com.letta.mobile.data.lanes.reply/ReplyInbound|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.letta.mobile.data.lanes.reply/ReplyPeer, kotlin/String, kotlin/String, kotlin/Boolean = ...) // com.letta.mobile.data.lanes.reply/ReplyInbound.<init>|<init>(kotlin.String;kotlin.String;com.letta.mobile.data.lanes.reply.ReplyPeer;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+    final val body // com.letta.mobile.data.lanes.reply/ReplyInbound.body|{}body[0]
+        final fun <get-body>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.body.<get-body>|<get-body>(){}[0]
+    final val correlation // com.letta.mobile.data.lanes.reply/ReplyInbound.correlation|{}correlation[0]
+        final fun <get-correlation>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.correlation.<get-correlation>|<get-correlation>(){}[0]
+    final val messageKey // com.letta.mobile.data.lanes.reply/ReplyInbound.messageKey|{}messageKey[0]
+        final fun <get-messageKey>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.messageKey.<get-messageKey>|<get-messageKey>(){}[0]
+    final val more // com.letta.mobile.data.lanes.reply/ReplyInbound.more|{}more[0]
+        final fun <get-more>(): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyInbound.more.<get-more>|<get-more>(){}[0]
+    final val recipient // com.letta.mobile.data.lanes.reply/ReplyInbound.recipient|{}recipient[0]
+        final fun <get-recipient>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.recipient.<get-recipient>|<get-recipient>(){}[0]
+    final val sender // com.letta.mobile.data.lanes.reply/ReplyInbound.sender|{}sender[0]
+        final fun <get-sender>(): com.letta.mobile.data.lanes.reply/ReplyPeer // com.letta.mobile.data.lanes.reply/ReplyInbound.sender.<get-sender>|<get-sender>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.data.lanes.reply/ReplyPeer // com.letta.mobile.data.lanes.reply/ReplyInbound.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyInbound.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.lanes.reply/ReplyPeer = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): com.letta.mobile.data.lanes.reply/ReplyInbound // com.letta.mobile.data.lanes.reply/ReplyInbound.copy|copy(kotlin.String;kotlin.String;com.letta.mobile.data.lanes.reply.ReplyPeer;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyInbound.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.lanes.reply/ReplyInbound.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInbound.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.lanes.reply/ReplyOrigin { // com.letta.mobile.data.lanes.reply/ReplyOrigin|null[0]
     constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.lanes.reply/ReplyOrigin.<init>|<init>(kotlin.String;kotlin.String){}[0]
 
@@ -42070,6 +42107,22 @@ final class com.letta.mobile.data.lanes.reply/ReplyOrigin { // com.letta.mobile.
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyOrigin.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.lanes.reply/ReplyOrigin.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyOrigin.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.lanes.reply/ReplyPeer { // com.letta.mobile.data.lanes.reply/ReplyPeer|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.lanes.reply/ReplyPeer.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val agent // com.letta.mobile.data.lanes.reply/ReplyPeer.agent|{}agent[0]
+        final fun <get-agent>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyPeer.agent.<get-agent>|<get-agent>(){}[0]
+    final val endpoint // com.letta.mobile.data.lanes.reply/ReplyPeer.endpoint|{}endpoint[0]
+        final fun <get-endpoint>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyPeer.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyPeer.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyPeer.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.lanes.reply/ReplyPeer // com.letta.mobile.data.lanes.reply/ReplyPeer.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyPeer.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.lanes.reply/ReplyPeer.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyPeer.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.lanes.reply/ReplyReceipt { // com.letta.mobile.data.lanes.reply/ReplyReceipt|null[0]
@@ -42157,10 +42210,10 @@ final class com.letta.mobile.data.lanes.reply/ReplyStore { // com.letta.mobile.d
     constructor <init>(kotlin.coroutines/SuspendFunction1<kotlin/Function1<com.letta.mobile.data.lanes.reply/ReplySnapshot, com.letta.mobile.data.lanes.reply/ReplySnapshot>, com.letta.mobile.data.lanes.reply/ReplySnapshot>, kotlin/Function0<kotlin/Long>, kotlin/Function1<kotlin/String, kotlin/String?>, kotlin/String = ..., kotlin/Function1<kotlin/String, kotlin/String> = ...) // com.letta.mobile.data.lanes.reply/ReplyStore.<init>|<init>(kotlin.coroutines.SuspendFunction1<kotlin.Function1<com.letta.mobile.data.lanes.reply.ReplySnapshot,com.letta.mobile.data.lanes.reply.ReplySnapshot>,com.letta.mobile.data.lanes.reply.ReplySnapshot>;kotlin.Function0<kotlin.Long>;kotlin.Function1<kotlin.String,kotlin.String?>;kotlin.String;kotlin.Function1<kotlin.String,kotlin.String>){}[0]
 
     final suspend fun consume(kotlin.collections/List<com.letta.mobile.data.lanes.reply/HeldReply>) // com.letta.mobile.data.lanes.reply/ReplyStore.consume|consume(kotlin.collections.List<com.letta.mobile.data.lanes.reply.HeldReply>){}[0]
-    final suspend fun held(com.letta.mobile.data.lanes.reply/ReplyOrigin, kotlin/String): kotlin.collections/List<com.letta.mobile.data.lanes.reply/HeldReply> // com.letta.mobile.data.lanes.reply/ReplyStore.held|held(com.letta.mobile.data.lanes.reply.ReplyOrigin;kotlin.String){}[0]
-    final suspend fun receive(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ...): com.letta.mobile.data.lanes.reply/ReplyMatch // com.letta.mobile.data.lanes.reply/ReplyStore.receive|receive(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final suspend fun held(com.letta.mobile.data.lanes.reply/ReplyOrigin, com.letta.mobile.data.lanes.reply/ReplyInputToken): kotlin.collections/List<com.letta.mobile.data.lanes.reply/HeldReply> // com.letta.mobile.data.lanes.reply/ReplyStore.held|held(com.letta.mobile.data.lanes.reply.ReplyOrigin;com.letta.mobile.data.lanes.reply.ReplyInputToken){}[0]
+    final suspend fun receive(com.letta.mobile.data.lanes.reply/ReplyInbound): com.letta.mobile.data.lanes.reply/ReplyMatch // com.letta.mobile.data.lanes.reply/ReplyStore.receive|receive(com.letta.mobile.data.lanes.reply.ReplyInbound){}[0]
     final suspend fun release(kotlin.collections/List<com.letta.mobile.data.lanes.reply/HeldReply>) // com.letta.mobile.data.lanes.reply/ReplyStore.release|release(kotlin.collections.List<com.letta.mobile.data.lanes.reply.HeldReply>){}[0]
-    final suspend fun request(com.letta.mobile.data.lanes.reply/ReplyOrigin, kotlin/String): com.letta.mobile.data.lanes.reply/ReplyTo // com.letta.mobile.data.lanes.reply/ReplyStore.request|request(com.letta.mobile.data.lanes.reply.ReplyOrigin;kotlin.String){}[0]
+    final suspend fun request(com.letta.mobile.data.lanes.reply/ReplyOrigin, com.letta.mobile.data.lanes.reply/ReplyAgent): com.letta.mobile.data.lanes.reply/ReplyTo // com.letta.mobile.data.lanes.reply/ReplyStore.request|request(com.letta.mobile.data.lanes.reply.ReplyOrigin;com.letta.mobile.data.lanes.reply.ReplyAgent){}[0]
 
     final object Companion { // com.letta.mobile.data.lanes.reply/ReplyStore.Companion|null[0]
         final const val REPLY_TTL_MS // com.letta.mobile.data.lanes.reply/ReplyStore.Companion.REPLY_TTL_MS|{}REPLY_TTL_MS[0]
@@ -74937,6 +74990,28 @@ final value class com.letta.mobile.data.controller.extras.relay/AppToolCallId { 
     final fun toString(): kotlin/String // com.letta.mobile.data.controller.extras.relay/AppToolCallId.toString|toString(){}[0]
 }
 
+final value class com.letta.mobile.data.lanes.reply/ReplyAgent { // com.letta.mobile.data.lanes.reply/ReplyAgent|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.lanes.reply/ReplyAgent.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.lanes.reply/ReplyAgent.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyAgent.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyAgent.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.lanes.reply/ReplyAgent.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyAgent.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.lanes.reply/ReplyInputToken { // com.letta.mobile.data.lanes.reply/ReplyInputToken|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.lanes.reply/ReplyInputToken.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.lanes.reply/ReplyInputToken.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInputToken.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.lanes.reply/ReplyInputToken.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.lanes.reply/ReplyInputToken.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.lanes.reply/ReplyInputToken.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.model.provider.composer/CatalogAccountScopeId { // com.letta.mobile.data.model.provider.composer/CatalogAccountScopeId|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.model.provider.composer/CatalogAccountScopeId.<init>|<init>(kotlin.String){}[0]
 
@@ -82534,6 +82609,7 @@ final suspend fun (com.letta.mobile.data.canvas/CanvasDocumentStore).com.letta.m
 final suspend fun (com.letta.mobile.data.canvas/CanvasSession).com.letta.mobile.data.canvas/movePluginElement(com.letta.mobile.data.model/CanvasElementId, com.letta.mobile.data.canvas/CanvasDocumentFrame, com.letta.mobile.data.model/CanvasActorId = ...): com.letta.mobile.data.canvas/CanvasHistory.Step.Documents? // com.letta.mobile.data.canvas/movePluginElement|movePluginElement@com.letta.mobile.data.canvas.CanvasSession(com.letta.mobile.data.model.CanvasElementId;com.letta.mobile.data.canvas.CanvasDocumentFrame;com.letta.mobile.data.model.CanvasActorId){}[0]
 final suspend fun (com.letta.mobile.data.canvas/CanvasSession).com.letta.mobile.data.canvas/movePluginElements(kotlin.collections/Map<com.letta.mobile.data.model/CanvasElementId, com.letta.mobile.data.canvas/CanvasDocumentFrame>, com.letta.mobile.data.model/CanvasActorId = ...): com.letta.mobile.data.canvas/CanvasHistory.Step.Documents? // com.letta.mobile.data.canvas/movePluginElements|movePluginElements@com.letta.mobile.data.canvas.CanvasSession(kotlin.collections.Map<com.letta.mobile.data.model.CanvasElementId,com.letta.mobile.data.canvas.CanvasDocumentFrame>;com.letta.mobile.data.model.CanvasActorId){}[0]
 final suspend fun (com.letta.mobile.data.canvas/CanvasSession).com.letta.mobile.data.canvas/removePluginElement(com.letta.mobile.data.model/CanvasElementId, com.letta.mobile.data.model/CanvasActorId = ...): com.letta.mobile.data.canvas/CanvasHistory.Step.Documents? // com.letta.mobile.data.canvas/removePluginElement|removePluginElement@com.letta.mobile.data.canvas.CanvasSession(com.letta.mobile.data.model.CanvasElementId;com.letta.mobile.data.model.CanvasActorId){}[0]
+final suspend fun (com.letta.mobile.data.lanes.reply/ReplyStore?).com.letta.mobile.data.lanes.reply/attachment(com.letta.mobile.data.lanes.reply/ReplyOrigin, com.letta.mobile.data.lanes.reply/ReplyInputToken): com.letta.mobile.data.lanes.reply/ReplyAttachment // com.letta.mobile.data.lanes.reply/attachment|attachment@com.letta.mobile.data.lanes.reply.ReplyStore?(com.letta.mobile.data.lanes.reply.ReplyOrigin;com.letta.mobile.data.lanes.reply.ReplyInputToken){}[0]
 final suspend fun (com.letta.mobile.data.repository.api/IAgentRepository).com.letta.mobile.data.repository.api/rosterForLists(kotlin/Long = ...): kotlin.collections/List<com.letta.mobile.data.model/Agent> // com.letta.mobile.data.repository.api/rosterForLists|rosterForLists@com.letta.mobile.data.repository.api.IAgentRepository(kotlin.Long){}[0]
 final suspend fun (com.letta.mobile.data.repository.modelcontrol/ConversationModelSelections).com.letta.mobile.data.repository.modelcontrol/followHost(kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.letta.mobile.data.model/Conversation>>) // com.letta.mobile.data.repository.modelcontrol/followHost|followHost@com.letta.mobile.data.repository.modelcontrol.ConversationModelSelections(kotlinx.coroutines.flow.Flow<kotlin.collections.List<com.letta.mobile.data.model.Conversation>>){}[0]
 final suspend fun (com.letta.mobile.data.runtime/AppServerTurnEngine).com.letta.mobile.data.runtime/reanswerReplayedApproval(com.letta.mobile.data.controller.fanout/ApprovalDecisionCache.CachedDecision): com.letta.mobile.data.controller/ApprovalSubmitResult // com.letta.mobile.data.runtime/reanswerReplayedApproval|reanswerReplayedApproval@com.letta.mobile.data.runtime.AppServerTurnEngine(com.letta.mobile.data.controller.fanout.ApprovalDecisionCache.CachedDecision){}[0]
