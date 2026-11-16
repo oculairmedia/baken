@@ -455,3 +455,15 @@ internal fun retagStreamDeltaFrameForOptimisticDedup(rawFrame: String): String =
         put("delta", taggedDelta)
     }.toString()
 }.getOrDefault(rawFrame)
+
+/** Constructs the existing relayed turn command from its prepared user content. */
+internal fun relayedInputCommand(
+    input: com.letta.mobile.data.transport.appserver.AppServerCommand.Input,
+    message: com.letta.mobile.runtime.TurnInput.UserMessage,
+): com.letta.mobile.runtime.TurnCommand = com.letta.mobile.runtime.TurnCommand(
+    backendId = com.letta.mobile.runtime.BackendId("iroh-node-server"),
+    runtimeId = com.letta.mobile.runtime.RuntimeId("iroh-node:${input.runtime.agentId}:${input.runtime.conversationId}"),
+    agentId = com.letta.mobile.data.model.AgentId(input.runtime.agentId),
+    conversationId = ConversationId(input.runtime.conversationId),
+    input = message,
+)

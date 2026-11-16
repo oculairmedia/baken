@@ -12,8 +12,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 
 /** Binds the shared reply policy to the host identity directory's atomic journal. */
-fun fileReplyStore(identityDirectory: File, clock: () -> Long = System::currentTimeMillis): ReplyStore {
-    val file = File(identityDirectory, "reply-routing/pending.json").toPath().toAbsolutePath()
+fun fileReplyStore(identityDirectory: String? = null, clock: () -> Long = System::currentTimeMillis): ReplyStore {
+    val identityRoot = identityDirectory?.let(::File) ?: File(System.getProperty("user.home"), ".letta/iroh/identities")
+    val file = File(identityRoot, "reply-routing/pending.json").toPath().toAbsolutePath()
     return ReplyStore(transaction = { update ->
         withContext(Dispatchers.IO) {
             AtomicJsonFile.withProcessLock(file) {
@@ -25,7 +26,7 @@ fun fileReplyStore(identityDirectory: File, clock: () -> Long = System::currentT
                 next
             }
         }
-    }, clock = clock, endpointFor = { IrohAgentIdentity.knownNodeIdHex(com.letta.mobile.data.model.AgentId(it), identityDirectory) },
+    }, clock = clock, endpointFor = { IrohAgentIdentity.knownNodeIdHex(com.letta.mobile.data.model.AgentId(it), identityRoot) },
         processEpoch = replyProcessEpoch,
         canonicalAgent = com.letta.mobile.data.model.AgentIdNamespace::normalizeToBareId)
 }

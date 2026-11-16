@@ -144,7 +144,7 @@ class CustomIrohMessagingTool(
     private suspend fun sendExpectingReply(validated: Validated.Ok, caller: ExternalToolCaller): ExternalToolResult {
         val store = replies ?: return ExternalToolResult.Error("reply routing is not configured")
         val address = store.request(ReplyOrigin(validated.fromAgentId, requireNotNull(caller.conversationId)),
-            validated.toAgentId)
+            com.letta.mobile.data.lanes.reply.ReplyAgent(validated.toAgentId))
         val result = dispatchValidated(validated.fromAgentId, validated.toAgentId, validated.body,
             validated.options.copy(replyTo = address))
         return when (result) {

@@ -154,7 +154,7 @@ fun buildA2aWiring(
         },
         authenticate = { message, peer -> authenticateSender(config, message, peer) },
         journalFile = config.receiptsFile,
-        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(config.identityDir),
+        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(config.identityDir.path),
     )
     return A2aWiring(
         receiver = receiver,
@@ -470,7 +470,6 @@ internal suspend fun handleCreateAndDeliver(
 }
 
 private fun deliveredBody(message: IrohAgentMessage): String {
-    if (message.lane == null && message.correlation == null && message.replyTo == null) return message.body
     val metadata = buildJsonObject {
         message.replyTo?.let { address -> put("reply_to", buildJsonObject {
             put("correlation_id", address.correlationId)
@@ -481,7 +480,7 @@ private fun deliveredBody(message: IrohAgentMessage): String {
             put("correlation", buildJsonObject { values.forEach { (key, value) -> put(key, value) } })
         }
     }
-    return "${message.body}\n\n[a2a metadata] $metadata"
+    return if (metadata.isEmpty()) message.body else "${message.body}\n\n[a2a metadata] $metadata"
 }
 
 private suspend fun inputOnConversation(

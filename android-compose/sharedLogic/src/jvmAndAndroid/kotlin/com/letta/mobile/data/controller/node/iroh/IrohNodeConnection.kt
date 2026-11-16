@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.lanes.reply.attachment
+
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.extras.relay.AppToolRelay
@@ -15,9 +17,7 @@ import com.letta.mobile.data.transport.appserver.AppServerPermissionMode
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
-import com.letta.mobile.runtime.BackendId
 import com.letta.mobile.runtime.ConversationId
-import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.TurnCommand
 import com.letta.mobile.runtime.TurnInput
 import computer.iroh.BiStream
@@ -926,33 +926,17 @@ class IrohNodeConnection(
             }
             return
         }
-        val heldReplies = replies?.held(com.letta.mobile.data.lanes.reply.ReplyOrigin(input.runtime.agentId, input.runtime.conversationId),
-            clientMsgId ?: UUID.randomUUID().toString()).orEmpty()
-        val forwardedText = com.letta.mobile.data.lanes.reply.ReplyStore.prepend(heldReplies, text)
-        val forwardedParts = if (heldReplies.isEmpty()) contentParts else contentParts?.let {
-            JsonArray(listOf(kotlinx.serialization.json.buildJsonObject {
-                put("type", JsonPrimitive("text"))
-                put("text", JsonPrimitive(com.letta.mobile.data.lanes.reply.ReplyStore.prepend(heldReplies, "")))
-            }) + it)
-        }
-        val command = TurnCommand(
-            backendId = BackendId("iroh-node-server"),
-            runtimeId = RuntimeId("iroh-node:${input.runtime.agentId}:${input.runtime.conversationId}"),
-            agentId = AgentId(input.runtime.agentId),
-            conversationId = ConversationId(input.runtime.conversationId),
-            input = TurnInput.UserMessage(
-                localMessageId = clientMsgId ?: "iroh-${UUID.randomUUID()}",
-                text = forwardedText,
-                contentPartsJson = forwardedParts?.toString(),
-            ),
-        )
+        val attachment = replies.attachment(
+            com.letta.mobile.data.lanes.reply.ReplyOrigin(input.runtime.agentId, input.runtime.conversationId),
+            com.letta.mobile.data.lanes.reply.ReplyInputToken(clientMsgId ?: UUID.randomUUID().toString()))
+        val command = relayedInputCommand(input, TurnInput.UserMessage(
+            localMessageId = clientMsgId ?: "iroh-${UUID.randomUUID()}",
+            text = attachment.text(text), contentPartsJson = attachment.parts(contentParts)?.toString()))
         // Mid-turn redial fix: the INITIATOR-ONLY parking record for this turn.
         val tracker = clientMsgId?.let { TurnFrameTracker() }
         val fanout = createTurnFanout(input, streamSend, tracker, clientMsgId)
-        val echo = clientMsgId?.let { RelayedUserEcho(it, text, contentParts) }
-        val turn = RelayedInputTurn(input, clientMsgId, fanout, relayedTurnProtocol(input, fanout, echo, ::writeControl,
-            consumeReplies = { replies?.consume(heldReplies) },
-            releaseReplies = { replies?.release(heldReplies) }), tracker)
+        val echo = RelayedUserEcho(clientMsgId, text, contentParts, attachment)
+        val turn = RelayedInputTurn(input, clientMsgId, fanout, relayedTurnProtocol(input, fanout, echo, ::writeControl), tracker)
         // letta-mobile-qygvv.3: the collector runs on the node-owned host. If this
         // connection closes first, the turn is detached, not cancelled: the server
         // turn keeps its approvals, external tools and other viewers, and its tail

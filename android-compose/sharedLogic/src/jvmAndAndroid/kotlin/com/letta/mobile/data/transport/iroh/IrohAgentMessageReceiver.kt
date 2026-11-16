@@ -118,10 +118,9 @@ class IrohAgentMessageReceiver(
         if (authenticate(message, peer)) {
             val id = message.correlationId
             if (id != null && replies != null) {
-                val match = replies.receive(id,
-                    message.toAgentId,
-                    message.fromAgentId, peer,
-                    "$peer/${message.msgId}", message.body, message.more == true)
+                val match = replies.receive(com.letta.mobile.data.lanes.reply.ReplyInbound(id, message.toAgentId,
+                    com.letta.mobile.data.lanes.reply.ReplyPeer(message.fromAgentId, peer),
+                    "$peer/${message.msgId}", message.body, message.more == true))
                 when (match) {
                     com.letta.mobile.data.lanes.reply.ReplyMatch.HELD -> return DeliveryOutcome(true, "reply_held")
                     com.letta.mobile.data.lanes.reply.ReplyMatch.MISMATCH -> return DeliveryOutcome(false, "correlation_mismatch")

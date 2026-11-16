@@ -446,23 +446,29 @@ internal fun relayedTurnProtocol(
     fanout: ConversationTurnFanout,
     echo: RelayedUserEcho?,
     writeControl: suspend (String) -> Unit,
-    consumeReplies: suspend () -> Unit = {},
-    releaseReplies: suspend () -> Unit = {},
 ) = IrohRelayedTurnProtocol(
     runtime = input.runtime,
     requestId = input.requestId,
     clientMessageId = echo?.clientMessageId,
     fanout = fanout,
     writeControl = writeControl,
-    afterRefused = releaseReplies,
-    afterConfirmed = consumeReplies,
+    afterRefused = { echo?.attachment?.release() },
+    afterConfirmed = { echo?.attachment?.consume() },
     afterAccepted = {
-        echo?.let { runCatching { fanout.broadcastUserEcho(it.clientMessageId, it.text, it.contentParts) } }
+        echo?.broadcastTo(fanout)
     },
 )
 
 /** The sender's prompt, echoed to observers once its input is accepted. */
-internal class RelayedUserEcho(val clientMessageId: String, val text: String, val contentParts: JsonArray?)
+internal class RelayedUserEcho(
+    val clientMessageId: String?, val text: String, val contentParts: JsonArray?,
+    val attachment: com.letta.mobile.data.lanes.reply.ReplyAttachment? = null,
+) {
+    suspend fun broadcastTo(fanout: ConversationTurnFanout) {
+        val key = clientMessageId ?: return
+        runCatching { fanout.broadcastUserEcho(key, text, contentParts) }
+    }
+}
 
 /** One relayed input's node-side state, for its failure path. */
 internal class RelayedInputTurn(

@@ -11,63 +11,73 @@ class ReplyStore(
     private val canonicalAgent: (String) -> String = { it },
 ) {
     /** Records the verified caller before any request can leave the host. */
-    suspend fun request(origin: ReplyOrigin, replier: String): ReplyTo {
-        val endpoint = requireNotNull(endpointFor(replier)) { "Reply routing requires a known local replier identity" }
+    suspend fun request(origin: ReplyOrigin, replier: ReplyAgent): ReplyTo {
+        val endpoint = requireNotNull(endpointFor(replier.value)) { "Reply routing requires a known local replier identity" }
         val now = clock()
         val address = ReplyTo(uuidV7(now), now + REPLY_TTL_MS)
         transaction { state -> prune(state, now).copy(pending = prune(state, now).pending + PendingReply(
             address.correlationId, canonicalAgent(origin.agent), origin.conversation,
-            canonicalAgent(replier), endpoint, now, address.expiresAt,
+            canonicalAgent(replier.value), endpoint, now, address.expiresAt,
         )) }
         return address
     }
 
     /** A successful return means the held body and its duplicate key are journaled. */
-    suspend fun receive(id: String, recipient: String, sender: String, endpoint: String,
-                        messageKey: String, body: String, more: Boolean = false): ReplyMatch {
+    suspend fun receive(message: ReplyInbound): ReplyMatch {
         var match = ReplyMatch.INBOX
         val now = clock()
         transaction { original ->
-            val row = original.pending.firstOrNull { it.correlationId == id && it.originAgent == canonicalAgent(recipient) }
             val state = prune(original, now)
-            val receipt = state.received.firstOrNull { it.messageKey == messageKey }
-            when {
-                receipt != null -> {
-                    match = if (receipt.correlationId == id && receipt.recipient == canonicalAgent(recipient) &&
-                        receipt.sender == canonicalAgent(sender) && receipt.endpoint == endpoint) ReplyMatch.HELD else ReplyMatch.MISMATCH
-                    state
-                }
-                row == null || row.expiresAt <= now -> if (state.deadLetters.any { it.messageKey == messageKey }) state
-                    else state.copy(deadLetters = state.deadLetters + ReplyDeadLetter(
-                        id, messageKey, if (row == null && id !in state.expired) "unknown" else "expired", now,
-                    ))
-                row.expectedReplier != canonicalAgent(sender) || row.expectedEndpoint != endpoint -> {
-                    match = ReplyMatch.MISMATCH
-                    state
-                }
-                else -> {
-                    match = ReplyMatch.HELD
-                    state.copy(pending = if (more) state.pending else state.pending.filterNot { it.correlationId == id },
-                        held = state.held + HeldReply(row, canonicalAgent(sender), messageKey, body),
-                        received = state.received + ReplyReceipt(messageKey, id, canonicalAgent(recipient),
-                            canonicalAgent(sender), endpoint, now + RECEIPT_TTL_MS))
-                }
+            val row = original.pending.firstOrNull {
+                it.correlationId == message.correlation && it.originAgent == canonicalAgent(message.recipient)
+            }
+            val receipt = state.received.firstOrNull { it.messageKey == message.messageKey }
+            match = classify(row, receipt, message, now)
+            when (match) {
+                ReplyMatch.MISMATCH -> state
+                ReplyMatch.INBOX -> deadLetter(state, message, now)
+                ReplyMatch.HELD -> if (receipt != null) state else hold(state, checkNotNull(row), message, now)
             }
         }
         return match
     }
 
+    private fun classify(row: PendingReply?, receipt: ReplyReceipt?, message: ReplyInbound, now: Long): ReplyMatch = when {
+        receipt != null -> if (receiptMatches(receipt, message)) ReplyMatch.HELD else ReplyMatch.MISMATCH
+        row == null -> ReplyMatch.INBOX
+        row.expiresAt <= now -> ReplyMatch.INBOX
+        row.expectedReplier != canonicalAgent(message.sender.agent) -> ReplyMatch.MISMATCH
+        row.expectedEndpoint != message.sender.endpoint -> ReplyMatch.MISMATCH
+        else -> ReplyMatch.HELD
+    }
+
+    private fun receiptMatches(receipt: ReplyReceipt, message: ReplyInbound): Boolean =
+        listOf(receipt.correlationId == message.correlation, receipt.recipient == canonicalAgent(message.recipient),
+            receipt.sender == canonicalAgent(message.sender.agent), receipt.endpoint == message.sender.endpoint).all { it }
+
+    private fun deadLetter(state: ReplySnapshot, message: ReplyInbound, now: Long): ReplySnapshot {
+        if (state.deadLetters.any { it.messageKey == message.messageKey }) return state
+        val reason = if (message.correlation in state.expired) "expired" else "unknown"
+        return state.copy(deadLetters = state.deadLetters + ReplyDeadLetter(message.correlation, message.messageKey, reason, now))
+    }
+
+    private fun hold(state: ReplySnapshot, row: PendingReply, message: ReplyInbound, now: Long): ReplySnapshot =
+        state.copy(pending = if (message.more) state.pending else state.pending.filterNot { it.correlationId == message.correlation },
+            held = state.held + HeldReply(row, canonicalAgent(message.sender.agent), message.messageKey, message.body),
+            received = state.received + ReplyReceipt(message.messageKey, message.correlation, canonicalAgent(message.recipient),
+                canonicalAgent(message.sender.agent), message.sender.endpoint, now + RECEIPT_TTL_MS))
+
     /** Claims live replies for one input; other simultaneous inputs cannot attach them. */
-    suspend fun held(origin: ReplyOrigin, inputToken: String): List<HeldReply> =
+    suspend fun held(origin: ReplyOrigin, inputToken: ReplyInputToken): List<HeldReply> =
         transaction { original ->
             val state = prune(original, clock())
             state.copy(held = state.held.map { reply ->
                 val scopeMatches = reply.request.originAgent == canonicalAgent(origin.agent) &&
                     reply.request.originConversation == origin.conversation
                 val available = reply.inputToken == null || reply.processEpoch != processEpoch
-                if (scopeMatches && available) reply.copy(inputToken = inputToken, processEpoch = processEpoch) else reply
+                if (scopeMatches && available) reply.copy(inputToken = inputToken.value, processEpoch = processEpoch) else reply
             })
-        }.held.filter { it.inputToken == inputToken && it.processEpoch == processEpoch &&
+        }.held.filter { it.inputToken == inputToken.value && it.processEpoch == processEpoch &&
             it.request.originAgent == canonicalAgent(origin.agent) && it.request.originConversation == origin.conversation }
 
     /** A refused input releases its claim without losing the held reply. */

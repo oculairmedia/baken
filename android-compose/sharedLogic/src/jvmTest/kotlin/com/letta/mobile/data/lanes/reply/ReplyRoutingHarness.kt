@@ -45,7 +45,7 @@ import kotlinx.serialization.json.JsonPrimitive
 internal class ReplyRoutingHarness(private val scope: CoroutineScope) : AutoCloseable {
     val directory = Files.createTempDirectory("reply-routing").toFile()
     var now = 1_800_000_000_000L
-    var store = fileReplyStore(directory) { now }
+    var store = fileReplyStore(directory.path) { now }
     val senderEndpoint = IrohAgentIdentity.loadOrCreate(REPLIER, directory).nodeIdHex
     val otherEndpoint = IrohAgentIdentity.loadOrCreate(OTHER, directory).nodeIdHex
     val origin = ReplyOrigin(RECIPIENT, ORIGIN_CONVERSATION)
@@ -123,7 +123,7 @@ internal class ReplyRoutingHarness(private val scope: CoroutineScope) : AutoClos
         }
     }
 
-    fun restart() { store = fileReplyStore(directory) { now } }
+    fun restart() { store = fileReplyStore(directory.path) { now } }
 
     fun input(conversation: String, body: String) = AppServerCommand.Input(
         requestId = "input-${sequence++}", runtime = AppServerRuntimeScope(RECIPIENT, conversation),

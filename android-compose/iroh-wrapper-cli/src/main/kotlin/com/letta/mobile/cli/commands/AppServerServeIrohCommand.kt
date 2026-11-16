@@ -472,7 +472,7 @@ class AppServerServeIrohCommand : CliktCommand(
         canvasRelay = canvasRelay,
         protocolHandlers = protocolHandlers,
         turnIdentity = turnIdentity,
-        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(a2aConfig().identityDir),
+        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(a2aConfig().identityDir.path),
     )
 
     /**
@@ -1155,8 +1155,7 @@ internal fun buildProductionExternalToolRegistryForTesting(
         binary = binary,
         identityDir = identityDir,
         addressStore = addressStore,
-        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(
-            identityDir?.let { java.io.File(it) } ?: java.io.File(System.getProperty("user.home"), ".letta/iroh/identities")),
+        replies = com.letta.mobile.data.lanes.reply.persistence.fileReplyStore(identityDir),
     )
     val discovery = localBackendDir?.takeIf { it.isNotBlank() }?.let {
         AgentDiscoveryTool(LocalBackendAgentDiscoverySource(LocalBackendAdminStore(java.io.File(it))))
