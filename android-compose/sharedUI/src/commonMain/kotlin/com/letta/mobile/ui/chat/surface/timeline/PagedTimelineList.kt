@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.letta.mobile.ui.chat.surface.collectForChatSurface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +99,7 @@ private fun PagedTimelineContent(params: PagedTimelineParams, modifier: Modifier
         presentation.settled.map { page -> page.filter { !queued.containsQueuedPrompt(it.item) } }
     }
     val settled = visibleSettled.collectAsPagedTimelineItems()
-    val live by presentation.live.collectAsState()
+    val live by presentation.live.collectForChatSurface()
     val visibleLive = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
     val rows = rememberPagedRows(visibleLive, settled, if (params.thinking) 1 else 0)
     ObserveResidentRows(presentation, settled) {
