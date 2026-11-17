@@ -35,14 +35,14 @@ internal fun rememberMemoryNodeLabels(
     view: MemoryGraphView,
     palette: MemoryGraphPalette,
     compact: Boolean,
-    fontScale: Float = 1f,
+    labelScale: Float = 1f,
 ): Map<String, MemoryNodeLabel> {
     val measurer = rememberTextMeasurer()
     val rootBase = LettaTextStyles.labelSemibold
     val leafBase = MaterialTheme.typography.labelMedium
     // The tuning's label scale on top of the named styles; 1 leaves them as they are.
-    val rootStyle = rootBase.merge(TextStyle(color = palette.label, fontSize = rootBase.fontSize.scaledBy(fontScale)))
-    val leafStyle = leafBase.merge(TextStyle(color = palette.label, fontSize = leafBase.fontSize.scaledBy(fontScale)))
+    val rootStyle = rootBase.merge(TextStyle(color = palette.label, fontSize = rootBase.fontSize.scaledBy(labelScale)))
+    val leafStyle = leafBase.merge(TextStyle(color = palette.label, fontSize = leafBase.fontSize.scaledBy(labelScale)))
     val density = LocalDensity.current
     val resting = if (compact) LettaDimens.Pane.nodeLabelMaxWidth else GraphDimens.labelWidth
     val shortWidth = with(density) { resting.roundToPx() }
