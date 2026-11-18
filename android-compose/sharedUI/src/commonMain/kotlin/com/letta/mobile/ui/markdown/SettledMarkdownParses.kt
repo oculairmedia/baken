@@ -18,7 +18,7 @@ value class MarkdownSource(val text: String)
  */
 internal class SettledMarkdownParses(private val capacity: Int = SETTLED_MARKDOWN_PARSES) {
     private val parses = KeptBySource<State.Success>(capacity)
-    private val linkMaps = KeptBySource<Map<String, String>>(capacity)
+    private val linkMaps = KeptBySource<Map<String, String?>>(capacity)
     private val documents = KeptBySource<StreamingMarkdownDocument>(capacity)
     private val tables = KeptBySource<ParsedMarkdownTable>(capacity)
 
@@ -27,9 +27,9 @@ internal class SettledMarkdownParses(private val capacity: Int = SETTLED_MARKDOW
     operator fun contains(source: MarkdownSource): Boolean = source in parses
 
     /** The reference-style link targets parsed with [source], or empty when it carried none. */
-    fun links(source: MarkdownSource): Map<String, String> = linkMaps[source].orEmpty()
+    fun links(source: MarkdownSource): Map<String, String?> = linkMaps[source].orEmpty()
 
-    fun keep(parsed: State.Success, links: Map<String, String> = emptyMap()) {
+    fun keep(parsed: State.Success, links: Map<String, String?> = emptyMap()) {
         val source = MarkdownSource(parsed.content)
         parses.keep(source, parsed)
         if (links.isNotEmpty()) linkMaps.keep(source, links) else linkMaps.remove(source)
