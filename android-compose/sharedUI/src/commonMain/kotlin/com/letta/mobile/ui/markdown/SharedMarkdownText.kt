@@ -193,10 +193,10 @@ private fun KeepSettledParse(parses: SettledMarkdownParses, state: MarkdownState
 /** A state that is already [parsed]: the renderer draws it on its first frame. */
 private class SettledMarkdownState(
     private val parsed: State.Success,
-    links: Map<String, String>,
+    links: Map<String, String?>,
 ) : MarkdownState {
     override val state: StateFlow<State> = MutableStateFlow(parsed)
-    override val links: StateFlow<Map<String, String>> = MutableStateFlow(links)
+    override val links: StateFlow<Map<String, String?>> = MutableStateFlow(links)
 
     override suspend fun parse(): State = parsed
 }
