@@ -25,10 +25,20 @@ import com.letta.mobile.data.voice.audio.line.PcmOutputLine
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** The attributes every assistant playback uses (speech, assistant usage). */
-internal val assistantAttributes: AudioAttributes = AudioAttributes.Builder()
-    .setUsage(AudioAttributes.USAGE_ASSISTANT)
-    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+/**
+ * Spoken replies play as media, so the phone's volume keys set their loudness. Assistant usage plays
+ * on the assistant volume stream, which has no control a person can reach and can sit at zero on the
+ * phone's speaker: every reply then plays muted (seen on a Pixel 9 Pro, letta-mobile-fs20b).
+ */
+internal const val SPEECH_USAGE: Int = AudioAttributes.USAGE_MEDIA
+
+/** Spoken replies are speech, whatever stream carries them. */
+internal const val SPEECH_CONTENT_TYPE: Int = AudioAttributes.CONTENT_TYPE_SPEECH
+
+/** The attributes every spoken reply and its audio focus request use (speech on the media stream). */
+internal val speechAttributes: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(SPEECH_USAGE)
+    .setContentType(SPEECH_CONTENT_TYPE)
     .build()
 
 private const val BYTES_PER_SAMPLE = 2
@@ -156,7 +166,7 @@ private class AudioRecordInputLine(
     }
 }
 
-/** Speaker lines on `AudioTrack` in stream mode with assistant usage; any rate the platform accepts. */
+/** Speaker lines on `AudioTrack` in stream mode on the media stream; any rate the platform accepts. */
 internal class AudioTrackOutputDevice(private val context: Context, private val device: AudioDeviceSelection) : PcmOutputDevice {
     override fun open(format: PcmFormat): PcmOutputLine {
         val mask = AudioFormat.CHANNEL_OUT_MONO
@@ -164,7 +174,7 @@ internal class AudioTrackOutputDevice(private val context: Context, private val 
         if (minimum <= 0) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
         val track = runCatching {
             AudioTrack.Builder()
-                .setAudioAttributes(assistantAttributes)
+                .setAudioAttributes(speechAttributes)
                 .setAudioFormat(pcm16(format.sampleRateHz, mask))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(minimum * 2)

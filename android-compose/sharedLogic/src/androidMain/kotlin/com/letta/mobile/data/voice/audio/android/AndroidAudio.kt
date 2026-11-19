@@ -103,7 +103,7 @@ class AndroidAudio(private val context: Context) {
         FrameAudioCapture({ format -> frameSource(format, options) })
 
     /**
-     * A speaker on a streaming `AudioTrack` with assistant usage, playing PCM as it arrives. Each
+     * A speaker on a streaming `AudioTrack` on the media stream, playing PCM as it arrives. Each
      * stream holds transient audio focus that lets other apps duck, abandoned when it has played
      * out; losing focus stops it with PLAYBACK_FAILED.
      */
@@ -146,7 +146,7 @@ internal class FocusedPlayer(private val delegate: AudioPlayer, private val mana
         val playing = launch(start = CoroutineStart.LAZY) { delegate.play(chunks, onLevel) }
         val lost = AtomicBoolean(false)
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(assistantAttributes)
+            .setAudioAttributes(speechAttributes)
             .setOnAudioFocusChangeListener { change ->
                 if (change in stoppingChanges) {
                     lost.set(true)
