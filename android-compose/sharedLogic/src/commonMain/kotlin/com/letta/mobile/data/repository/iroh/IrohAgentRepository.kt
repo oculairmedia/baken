@@ -89,8 +89,10 @@ class IrohAgentRepository(
     private suspend fun refreshAgentsLocked() {
         refreshingFlow.value = true
         try {
-            val newAgents = directory().listAgents()
             val currentAgents = agentsFlow.value
+            // List rows carry list fields only; merged over the cached record, detail survives a refresh.
+            val cachedById = currentAgents.associateBy { it.id }
+            val newAgents = directory().listAgents().map { row -> cachedById[row.id]?.refreshedBy(row) ?: row }
 
             // Diff against the cached list to avoid unnecessary StateFlow emissions.
             // StateFlow notifies collectors on every assignment, which triggers

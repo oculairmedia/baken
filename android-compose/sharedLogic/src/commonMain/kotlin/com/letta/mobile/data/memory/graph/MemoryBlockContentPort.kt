@@ -1,5 +1,6 @@
 package com.letta.mobile.data.memory.graph
 
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Block
 import com.letta.mobile.data.model.BlockUpdateParams
 import com.letta.mobile.data.repository.api.AgentBlockTarget
@@ -57,8 +58,16 @@ class SessionGraphMemoryBlockPort(
 
     private fun graph(): SessionRepositoryGraph = sessionGraphProvider.current
 
-    private fun embeddedBlocks(agentId: String): List<Block> =
-        graph().agentRepository.agents.value.firstOrNull { it.id.value == agentId }?.coreBlocks.orEmpty()
+    /**
+     * The agent's embedded core memory. A cached list row carries no memory, so it says nothing about
+     * the blocks; only then is the agent's detail read (`agent.get`).
+     */
+    private suspend fun embeddedBlocks(agentId: String): List<Block> {
+        val agents = graph().agentRepository
+        val cached = agents.agents.value.firstOrNull { it.id.value == agentId }
+        val detailed = cached?.takeIf { it.hasMemoryDetail } ?: agents.getFreshAgent(AgentId(agentId))
+        return detailed.coreBlocks
+    }
 
     private fun List<Block>.pick(ref: MemoryBlockRef): Block? =
         firstOrNull { it.id.value == ref.blockId } ?: firstOrNull { it.label == ref.label }

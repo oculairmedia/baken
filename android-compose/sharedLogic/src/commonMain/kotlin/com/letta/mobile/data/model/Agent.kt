@@ -149,6 +149,32 @@ data class Agent(
      * only emits the canonical shape.
      */
     val coreBlocks: ImmutableList<Block> get() = blocks ?: memory?.blocks ?: persistentListOf()
+
+    /** False for a list row: `agent.list` never carries memory, so [coreBlocks] says nothing about it. */
+    val hasMemoryDetail: Boolean get() = blocks != null || memory != null
+
+    /** False for a slim list row (agent.list slim-list-v1), which carries neither system prompt nor memory. */
+    val hasDetail: Boolean get() = system != null || hasMemoryDetail
+
+    /**
+     * The cached record after a roster refresh brought [row]. A row with detail (an older host's full
+     * row) replaces it; a slim row updates only the list fields, so it never erases the system prompt,
+     * tools or memory an earlier `agent.get` brought in.
+     */
+    fun refreshedBy(row: Agent): Agent = if (row.hasDetail) row else copy(
+        name = row.name,
+        description = row.description,
+        tags = row.tags,
+        hidden = row.hidden,
+        metadata = row.metadata,
+        model = row.model,
+        modelSettings = row.modelSettings,
+        llmConfig = row.llmConfig,
+        contextWindowLimit = row.contextWindowLimit,
+        lastRunCompletion = row.lastRunCompletion,
+        createdAt = row.createdAt,
+        updatedAt = row.updatedAt,
+    )
 }
 
 /** The `memory` sub-object of a canonical Letta `AgentState`. */

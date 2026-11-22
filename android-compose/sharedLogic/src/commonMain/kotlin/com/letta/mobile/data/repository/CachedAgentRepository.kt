@@ -227,7 +227,11 @@ open class CachedAgentRepository(
     private fun publishRosterLocked(fresh: List<Agent>, completed: Boolean) {
         // A targeted read, push or deletion after this list started wins over its older snapshot.
         val current = _agents.value.filter { it.id in changedDuringRefresh }
-        _agents.value = fresh.filterNot { it.id in changedDuringRefresh } + current
+        // A list row carries list fields only; merge it over the cached record so detail survives.
+        val cachedById = _agents.value.associateBy { it.id }
+        val listed = fresh.filterNot { it.id in changedDuringRefresh }
+            .map { row -> cachedById[row.id]?.refreshedBy(row) ?: row }
+        _agents.value = listed + current
         cachePublicationRevision += 1
         detailedAgents.retainAll(changedDuringRefresh)
         agentFetchedAt.keys.retainAll(_agents.value.map { it.id }.toSet())
