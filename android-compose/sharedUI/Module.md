@@ -173,6 +173,10 @@ Shared enter and exit motion for surfaces that are not rows. LettaPanelMotion is
 
 A status strip attached to the edge of the control it speaks about (the composer's error and context warning sit on the prompt card). LettaAttachedStatus draws one tone-coloured message line that shares the control's width and corner, announces itself as a live region, and grows and shrinks in place, snapping under reduced motion. Callers own the message, tone and dismiss callback; this owns shape, colour, spacing and semantics. The package imports only Compose, `ui.icons`, `ui.theme.tokens`, `ui.components.foundation` and `ui.components.motion`, never `ui.theme` or a page, so any page can import it without closing a package cycle.
 
+# Package com.letta.mobile.ui.components.field
+
+The border of a text input (the prompt card, a field) in its three looks: a quiet line at rest, a firmer one under the pointer, the primary colour while it or a control inside it holds focus. rememberLettaField tracks the look, Modifier.lettaField wires hover and focus into it, and lettaFieldBorder gives the stroke for a look, easing between looks and switching at once under reduced motion. The package imports only Compose and `ui.theme.tokens`, never `ui.theme` or a page, so any page can import it without closing a package cycle.
+
 # Package com.letta.mobile.ui.components.list
 
 Roster models, sections, row parts and drag/reorder affordances. Extend through roster models, row-content slots and action callbacks; ordering persistence and deletion policy belong to the owner of the list.
