@@ -136,9 +136,24 @@ private fun ContextUsageRow(segment: ContextWindowSegment) {
 
 @Composable
 internal fun contextSegmentColor(kind: ContextWindowSegmentKind): Color {
-    val palette = LettaContextPalette.forSurface(MaterialTheme.colorScheme.surface)
-    return palette.colourOf(kind) ?: MaterialTheme.colorScheme.surfaceContainerHighest
+    val slot = CONTEXT_SECTION_ORDER.indexOf(kind)
+    if (slot < 0) return MaterialTheme.colorScheme.surfaceContainerHighest
+    return LettaContextPalette.forSurface(MaterialTheme.colorScheme.surface).all[slot]
 }
+
+/** Section kinds in the palette's slot order; free space has no section colour. */
+private val CONTEXT_SECTION_ORDER: List<ContextWindowSegmentKind> = listOf(
+    ContextWindowSegmentKind.System,
+    ContextWindowSegmentKind.ToolDefinitions,
+    ContextWindowSegmentKind.ToolRules,
+    ContextWindowSegmentKind.CoreMemory,
+    ContextWindowSegmentKind.MemoryFiles,
+    ContextWindowSegmentKind.Directories,
+    ContextWindowSegmentKind.SummaryMemory,
+    ContextWindowSegmentKind.ExternalMemorySummary,
+    ContextWindowSegmentKind.Messages,
+    ContextWindowSegmentKind.Unitemised,
+)
 
 /** Keeps sub-percent sections visible in the bar instead of collapsing to nothing. */
 private const val MinimumBarWeight = 0.004f
