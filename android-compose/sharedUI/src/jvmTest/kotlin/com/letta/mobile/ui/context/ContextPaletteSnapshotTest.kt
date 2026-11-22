@@ -36,11 +36,6 @@ import kotlin.test.assertTrue
  * build/context-palette-snapshots.
  */
 class ContextPaletteSnapshotTest {
-    private fun LettaContextPalette.all() = listOf(
-        system, toolDefinitions, toolRules, coreMemory, memoryFiles,
-        directories, summaryMemory, externalSummary, messages, unitemised,
-    )
-
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
         return (hi + 0.05f) / (lo + 0.05f)
@@ -51,7 +46,7 @@ class ContextPaletteSnapshotTest {
         val light = listOf(LettaColorTokens.LIGHT_SURFACE, LettaColorTokens.LIGHT_BACKGROUND, LettaColorTokens.LIGHT_SURFACE_VARIANT)
         val dark = listOf(LettaColorTokens.DARK_SURFACE, LettaColorTokens.DARK_BACKGROUND, LettaColorTokens.DARK_SURFACE_CONTAINER_HIGH)
         for ((palette, surfaces) in listOf(LettaContextPalette.Light to light, LettaContextPalette.Dark to dark)) {
-            for (colour in palette.all()) for (surface in surfaces) {
+            for (colour in palette.all) for (surface in surfaces) {
                 val ratio = contrast(colour, Color(surface))
                 assertTrue(ratio >= MIN_GRAPHIC_CONTRAST, "$colour on ${surface.toString(16)} is $ratio:1")
             }
