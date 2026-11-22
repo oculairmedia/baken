@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
+import com.letta.mobile.ui.components.choice.LettaChoiceOption
+import com.letta.mobile.ui.components.choice.LettaRadioChoice
+import com.letta.mobile.ui.components.choice.LettaRadioList
 import com.letta.mobile.ui.components.choice.LettaSegment
 import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
 import com.letta.mobile.ui.components.choice.LettaSegmentedControl
@@ -69,8 +72,6 @@ import com.letta.mobile.ui.components.foundation.LettaBusyBar
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import com.letta.mobile.ui.components.foundation.LettaNavChevron
-import com.letta.mobile.ui.components.choice.LettaChoiceOption
-import com.letta.mobile.ui.components.choice.LettaRadioList
 
 /** Test handles of the settings primitives; a row's tag is its prefix plus the row key. */
 object SettingsSectionTags {
@@ -373,12 +374,14 @@ private fun RadioChoice(row: SettingsRow.Choice, lock: String?) {
     ) {
         RowWordsColumn(RowWords(row.title, lock ?: row.supporting), enabled)
         LettaRadioList(
-            options = row.options.map {
-                LettaChoiceOption(it.key, it.label, it.description, tag = SettingsSectionTags.OPTION_PREFIX + row.key + "-" + it.key)
-            },
-            selected = row.selected,
+            choice = LettaRadioChoice(
+                options = row.options.map {
+                    LettaChoiceOption(it.key, it.label, it.description, tag = SettingsSectionTags.OPTION_PREFIX + row.key + "-" + it.key)
+                },
+                selected = row.selected,
+                enabled = enabled,
+            ),
             onSelect = row.onSelect,
-            enabled = enabled,
         )
     }
 }
