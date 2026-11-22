@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.theme.tokens
 
 import androidx.compose.runtime.Immutable
+import com.letta.mobile.data.context.ContextWindowSegmentKind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
@@ -13,43 +14,42 @@ import androidx.compose.ui.graphics.luminance
  * a light surface.
  */
 @Immutable
-internal class LettaContextPalette(
-    val system: Color,
-    val toolDefinitions: Color,
-    val toolRules: Color,
-    val coreMemory: Color,
-    val memoryFiles: Color,
-    val directories: Color,
-    val summaryMemory: Color,
-    val externalSummary: Color,
-    val messages: Color,
-    val unitemised: Color,
-) {
+internal class LettaContextPalette(private val colours: Map<ContextWindowSegmentKind, Color>) {
+    /** This set's colour for [kind]; null for a kind that has no section colour (free space). */
+    fun colourOf(kind: ContextWindowSegmentKind): Color? = colours[kind]
+
+    /** Every section colour in this set, in segment order. */
+    val all: List<Color> get() = colours.values.toList()
+
     companion object {
         val Light: LettaContextPalette = LettaContextPalette(
-            system = Color(0xFFC0760E),
-            toolDefinitions = Color(0xFF3D83FF),
-            toolRules = Color(0xFF7C6CF0),
-            coreMemory = Color(0xFF29986D),
-            memoryFiles = Color(0xFF2793A6),
-            directories = Color(0xFFA56AEE),
-            summaryMemory = Color(0xFFDB55A4),
-            externalSummary = Color(0xFFD9534F),
-            messages = Color(0xFFE75924),
-            unitemised = Color(0xFF7E889D),
+            mapOf(
+                ContextWindowSegmentKind.System to Color(0xFFC0760E),
+                ContextWindowSegmentKind.ToolDefinitions to Color(0xFF3D83FF),
+                ContextWindowSegmentKind.ToolRules to Color(0xFF7C6CF0),
+                ContextWindowSegmentKind.CoreMemory to Color(0xFF29986D),
+                ContextWindowSegmentKind.MemoryFiles to Color(0xFF2793A6),
+                ContextWindowSegmentKind.Directories to Color(0xFFA56AEE),
+                ContextWindowSegmentKind.SummaryMemory to Color(0xFFDB55A4),
+                ContextWindowSegmentKind.ExternalMemorySummary to Color(0xFFD9534F),
+                ContextWindowSegmentKind.Messages to Color(0xFFE75924),
+                ContextWindowSegmentKind.Unitemised to Color(0xFF7E889D),
+            ),
         )
 
         val Dark: LettaContextPalette = LettaContextPalette(
-            system = Color(0xFFF0A030),
-            toolDefinitions = Color(0xFF4C8DFF),
-            toolRules = Color(0xFF7C6CF0),
-            coreMemory = Color(0xFF34C08A),
-            memoryFiles = Color(0xFF2FB0C7),
-            directories = Color(0xFFB07CF0),
-            summaryMemory = Color(0xFFE06CB0),
-            externalSummary = Color(0xFFD9534F),
-            messages = Color(0xFFE8622F),
-            unitemised = Color(0xFF8A93A6),
+            mapOf(
+                ContextWindowSegmentKind.System to Color(0xFFF0A030),
+                ContextWindowSegmentKind.ToolDefinitions to Color(0xFF4C8DFF),
+                ContextWindowSegmentKind.ToolRules to Color(0xFF7C6CF0),
+                ContextWindowSegmentKind.CoreMemory to Color(0xFF34C08A),
+                ContextWindowSegmentKind.MemoryFiles to Color(0xFF2FB0C7),
+                ContextWindowSegmentKind.Directories to Color(0xFFB07CF0),
+                ContextWindowSegmentKind.SummaryMemory to Color(0xFFE06CB0),
+                ContextWindowSegmentKind.ExternalMemorySummary to Color(0xFFD9534F),
+                ContextWindowSegmentKind.Messages to Color(0xFFE8622F),
+                ContextWindowSegmentKind.Unitemised to Color(0xFF8A93A6),
+            ),
         )
 
         /** The set that reads on [surface]: [Light] on a light surface, [Dark] on a dark one. */
