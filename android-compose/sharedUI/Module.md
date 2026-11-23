@@ -24,6 +24,10 @@ Compose rendering of A2UI surfaces and supported widgets. Integrate through rend
 
 Agent-editor page, identity section and adaptive panes. Supply the editor controller and host bindings to the page; keep identity persistence and backend validation out of pane composition.
 
+# Package com.letta.mobile.ui.brand
+
+The product's display identity at runtime. `Brand` is generated at build time from `branding/brand.properties` (the `com.letta.mobile.brand` plugin), so window titles, the shell header and notifications read the product name from that one file; nothing here is edited by hand.
+
 # Package com.letta.mobile.ui.canvas
 
 Interactive canvas layers, gestures, cameras, selection, notes, formatting and synchronization status. Compose CanvasWorkspace around a supplied CanvasSession and asset/image bindings; durable document storage and replication belong to sharedLogic rather than gesture handlers.

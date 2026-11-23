@@ -47,7 +47,8 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
-internal const val LETTA_DESKTOP_APP_NAME = "Letta Desktop"
+/** The product name from branding/brand.properties: window title, notifications, tray and dock. */
+internal const val LETTA_DESKTOP_APP_NAME = com.letta.mobile.ui.brand.Brand.NAME
 fun main(args: Array<String>) {
     com.letta.mobile.util.Telemetry.installRecorder(com.letta.mobile.util.TelemetryRecorder()).use {
         installBeamShaderTelemetry()
@@ -123,7 +124,7 @@ private fun runDesktopApplication(
             SingleInstanceRestoreEffect {
                 activationHandler.showUserThatAppIsRunning()
             }
-            var windowTitle by remember { mutableStateOf("Letta Desktop") }
+            var windowTitle by remember { mutableStateOf(LETTA_DESKTOP_APP_NAME) }
             // Lifted the same way as windowTitle: LettaDesktopApp owns the live
             // chat/shell state the header needs (identity block + sidebar
             // toggle), but the header itself renders in the custom title bar,
@@ -272,7 +273,7 @@ internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFacto
         }
         crashShutdown.request {
             runCatching {
-                JOptionPane.showMessageDialog(window, message, "Letta Desktop", JOptionPane.ERROR_MESSAGE)
+                JOptionPane.showMessageDialog(window, message, LETTA_DESKTOP_APP_NAME, JOptionPane.ERROR_MESSAGE)
             }
         }
     }

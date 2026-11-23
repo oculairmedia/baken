@@ -35,7 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun runDesktopPhoneApplication(args: Array<String>) {
-    println("PHONE: launching Letta Desktop as a phone ($PHONE_ENV_VARIABLE). Press F1 in the window for the shortcuts.")
+    val appName = com.letta.mobile.desktop.LETTA_DESKTOP_APP_NAME
+    println("PHONE: launching $appName as a phone ($PHONE_ENV_VARIABLE). Press F1 in the window for the shortcuts.")
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
     val quickQuery = DesktopQuickQueryCoordinator()
     nucleusApplication(args = args, backend = NucleusBackend.Awt, enableSingleInstance = false) {

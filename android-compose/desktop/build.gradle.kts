@@ -83,6 +83,8 @@ plugins {
     // commonMain that pulls in JVM/Android-only SDK classes â€” applying
     // it there breaks Kotlin/Native test targets.
     id("io.kotzilla.kotzilla-plugin")
+    // The `brand` extension: product name and icon paths from branding/brand.properties.
+    id("com.letta.mobile.brand")
 }
 
 composeCompiler {
@@ -212,13 +214,43 @@ val stageDesktopMermaidNative = tasks.register<Sync>("stageDesktopMermaidNative"
     into(mermaidNativeDir)
 }
 
+// The window/taskbar icon (DesktopBrandIcon.kt) is the brand source's PNG, the same file the
+// installers use, copied onto the classpath as brand/app-icon.png.
+val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
+    from(rootProject.file(brand.iconPng)) { rename { "app-icon.png" } }
+    into(layout.buildDirectory.dir("generated/brand-resources/brand"))
+}
+
 sourceSets.main {
     resources.srcDir(mermaidNativeDir)
     resources.srcDir(tabletNativeDir)
+    resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
 tasks.named("processResources") {
-    dependsOn(stageDesktopMermaidNative, stageDesktopTabletNative)
+    dependsOn(stageDesktopMermaidNative, stageDesktopTabletNative, stageDesktopBrandIcon)
+}
+
+// Renders the installer icons (brand.icon.png/.ico/.icns) from the brand SVG with Skia. Run it after
+// changing brand.icon.svg and commit the output: `./gradlew :desktop:renderBrandIcons`. The tool lives
+// in its own source set (src/brandIcons) so it never reaches the shipped jar.
+val brandIcons: SourceSet = sourceSets.create("brandIcons")
+configurations.named("brandIconsImplementation") { extendsFrom(configurations.implementation.get()) }
+configurations.named("brandIconsRuntimeOnly") { extendsFrom(configurations.runtimeOnly.get()) }
+configurations.named("brandIconsCompileClasspath") {
+    shouldResolveConsistentlyWith(configurations.getByName("brandIconsRuntimeClasspath"))
+}
+tasks.register<JavaExec>("renderBrandIcons") {
+    group = "branding"
+    description = "Renders the desktop installer icons (PNG, ICO, ICNS) from the brand SVG."
+    mainClass.set("com.letta.mobile.desktop.brand.BrandIconRendererKt")
+    classpath = brandIcons.runtimeClasspath
+    args(
+        rootProject.file(brand.iconSvg).absolutePath,
+        rootProject.file(brand.iconPng).absolutePath,
+        rootProject.file(brand.iconIco).absolutePath,
+        rootProject.file(brand.iconIcns).absolutePath,
+    )
 }
 
 // Keep the Java API and every non-Linux native member from the pinned upstream
@@ -669,13 +701,18 @@ nucleus.application {
         // linked. -PnucleusAotCache=false skips the training run for a quicker local package.
         // Keep the Windows AOT behavior. Linux starts without a machine-specific training cache.
         enableAotCache = providers.gradleProperty("nucleusAotCache").orNull?.toBoolean() ?: !isLinuxHost
+        // packageName is install identity, not display: the jpackage launcher and .cfg name, the
+        // Windows install GUID and the single-instance lock derive from it, so it keeps the old name.
+        // Everything the user reads comes from the brand source (branding/brand.properties).
         packageName = "Meridian Desktop"
+        appName = brand.name
         packageVersion = computeDesktopPackageVersion().get()
-        description = "Desktop client foundation for the Meridian AI platform."
+        description = "Desktop client for ${brand.name}."
         copyright = "Copyright (C) 2026 Oculair"
         vendor = "Oculair"
         artifactName = $$"${name}-${version}-${os}-${arch}.${ext}"
-        protocol("Meridian", "meridian")
+        // The label is display; the meridian:// scheme is identity and stays.
+        protocol(brand.name, "meridian")
 
         publish {
             github {
@@ -690,7 +727,8 @@ nucleus.application {
         windows {
             // Preserve the existing installer identity and discoverability
             // while moving packaging from Compose Desktop to Nucleus.
-            menuGroup = "Meridian"
+            menuGroup = brand.name
+            iconFile.set(rootProject.file(brand.iconIco))
             menu = true
             shortcut = true
             perUserInstall = true
@@ -713,7 +751,8 @@ nucleus.application {
         macOS {
             bundleID = "ca.oculair.meridian.desktop"
             appCategory = "public.app-category.productivity"
-            dockName = "Meridian"
+            dockName = brand.name
+            iconFile.set(rootProject.file(brand.iconIcns))
             providers.environmentVariable("APPLE_SIGNING_IDENTITY").orNull?.let { signingIdentity ->
                 signing {
                     sign.set(true)
@@ -734,7 +773,9 @@ nucleus.application {
 
         linux {
             appCategory = "Utility"
+            // Identity: ties running windows to the installed launcher, so it follows packageName.
             startupWMClass = "Meridian Desktop"
+            iconFile.set(rootProject.file(brand.iconPng))
         }
     }
 }

@@ -66,6 +66,7 @@ internal fun DesktopJewelWindow(
             onCloseRequest = onCloseRequest,
             state = state,
             title = title,
+            icon = rememberBrandWindowIcon(),
         ) {
             // The pen, read from Windows Ink and posted as ordinary mouse input, so it can draw
             // AND press things. AWT reports no stylus of its own — measured, see

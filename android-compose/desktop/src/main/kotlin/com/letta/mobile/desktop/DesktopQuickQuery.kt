@@ -146,7 +146,8 @@ internal fun DesktopQuickQueryWindow(coordinator: DesktopQuickQueryCoordinator) 
         transparent = true,
         resizable = false,
         alwaysOnTop = true,
-        title = "Letta Quick Query",
+        title = "$LETTA_DESKTOP_APP_NAME Quick Query",
+        icon = rememberBrandWindowIcon(),
     ) {
         DisposableEffect(window) {
             // Close on click-away — but only once the window has actually held

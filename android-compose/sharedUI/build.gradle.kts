@@ -10,6 +10,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("io.gitlab.arturbosch.detekt")
     id("org.jetbrains.kotlinx.kover")
+    // The `brand` extension: the product name from branding/brand.properties.
+    id("com.letta.mobile.brand")
+}
+
+// The runtime `Brand` object (com.letta.mobile.ui.brand.Brand.NAME), generated from the brand source
+// so the desktop, web and Android shells read the product name from branding/brand.properties.
+val generateBrandSource = tasks.register<com.letta.mobile.brand.GenerateBrandSourceTask>("generateBrandSource") {
+    packageName = "com.letta.mobile.ui.brand"
+    source = brand.kotlinSource("com.letta.mobile.ui.brand")
+    outputDirectory = layout.buildDirectory.dir("generated/brand/commonMain/kotlin")
 }
 
 kover {
@@ -59,6 +69,7 @@ kotlin {
 
     sourceSets {
         commonMain {
+            kotlin.srcDir(generateBrandSource)
             dependencies {
                 // Domain/transport contracts and projection models stay in
                 // :sharedLogic; this module renders them.

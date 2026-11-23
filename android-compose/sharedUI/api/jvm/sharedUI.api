@@ -132,6 +132,12 @@ public final class com/letta/mobile/ui/agenteditor/ComposableSingletons$AgentEdi
 	public final fun getLambda$464044840$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
 
+public final class com/letta/mobile/ui/brand/Brand {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/brand/Brand;
+	public static final field NAME Ljava/lang/String;
+}
+
 public final class com/letta/mobile/ui/canvas/BlockButton {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/ui/canvas/BlockKind;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;)V
