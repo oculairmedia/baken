@@ -51,7 +51,7 @@ class AdminChatComposerCoordinatorTest {
             backendKind = { BackendKind.DIRECT_WS },
             slashCommandRepository = slashCommandRepository,
             isStreaming = { false },
-            projectContextAvailable = true,
+            projectContextAvailable = false,
         )
     }
 
@@ -100,7 +100,7 @@ class AdminChatComposerCoordinatorTest {
             backendKind = { BackendKind.DIRECT_WS },
             slashCommandRepository = slashCommandRepository,
             isStreaming = { true },
-            projectContextAvailable = true,
+            projectContextAvailable = false,
         )
         
         uiState.value = ChatUiState(conversationState = ConversationState.Ready("conv_123"), isStreaming = true)
@@ -135,7 +135,7 @@ class AdminChatComposerCoordinatorTest {
             isStreaming = { true },
             pendingUserInput = { pending },
             submitUserInput = { input, reason -> submitted += input to reason },
-            projectContextAvailable = true,
+            projectContextAvailable = false,
         )
 
         coordinator.submitComposer("route over Iroh")

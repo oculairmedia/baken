@@ -15,18 +15,4 @@ data class AgentChatRoute(
     // own conversation opens with full tool/turn detail rather than simple.
     val initialChatMode: String? = null,
     val scrollToMessageId: String? = null,
-    val projectIdentifier: String? = null,
-    val projectName: String? = null,
-    val projectLettaFolderId: String? = null,
-    val projectFilesystemPath: String? = null,
-    val projectGitUrl: String? = null,
-    val projectLastSyncAt: String? = null,
-    val projectActiveCodingAgents: String? = null,
-    val projectStartAction: String? = null,
 )
-
-object ProjectChatStartAction {
-    const val ACTIVE_AGENTS = "active_agents"
-    const val PROJECT_BRIEF = "project_brief"
-    const val BUG_REPORT = "bug_report"
-}

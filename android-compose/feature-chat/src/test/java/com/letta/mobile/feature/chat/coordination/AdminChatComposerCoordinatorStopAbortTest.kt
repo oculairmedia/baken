@@ -56,7 +56,7 @@ class AdminChatComposerCoordinatorStopAbortTest {
             backendKind = { BackendKind.DIRECT_WS },
             slashCommandRepository = slashCommandRepository,
             isStreaming = { uiState.value.isStreaming },
-            projectContextAvailable = true,
+            projectContextAvailable = false,
         )
     }
 

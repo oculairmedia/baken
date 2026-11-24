@@ -12,10 +12,6 @@
     <ID>LargeClass:WsChatSendCoordinatorTest.kt$WsChatSendCoordinatorTest</ID>
     <ID>LongMethod:AdminChatViewModel.kt$AdminChatViewModel$private suspend fun beginTimelineObserver(conversationId: String)</ID>
     <ID>LongMethod:AgentScaffoldBodyState.kt$@Composable internal fun rememberAgentScaffoldRuntimeState(params: AgentScaffoldBodyParams): AgentScaffoldRuntimeState</ID>
-    <ID>LongMethod:AgentScaffoldDrawer.kt$@Composable internal fun ProjectAgentsCard( state: ProjectAgentsUiState, onRetry: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
-    <ID>LongMethod:AgentScaffoldDrawer.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun ProjectBugReportSheet( state: ProjectBugReportUiState, onDismiss: () -&gt; Unit, onSubmit: (ProjectBugReportDraft) -&gt; Unit, )</ID>
-    <ID>LongMethod:AgentScaffoldDrawer.kt$@androidx.annotation.VisibleForTesting @Composable internal fun ProjectBriefCard( brief: ProjectBriefUiState, onRetry: () -&gt; Unit, onSaveSection: (ProjectBriefSectionKey, String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
-    <ID>LongMethod:AgentScaffoldDrawer.kt$@androidx.annotation.VisibleForTesting @Composable internal fun ProjectContextCard( project: ProjectChatContext, expanded: Boolean, onExpandedChange: (Boolean) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:ChatScreen.kt$@Composable internal fun ChatScreen( modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(), chatBackground: ChatBackground = ChatBackground.Default, chatMode: String = "simple", onBugCommand: (() -&gt; Unit)? = null, onViewSubagentConversation: ((String, String) -&gt; Unit)? = null, onOpenAgentPane: (() -&gt; Unit)? = null, onOpenCanvas: (() -&gt; Unit)? = null, onOpenAgentSwitcher: (() -&gt; Unit)? = null, /** letta-mobile-bzvro.15/.16: opens a conversation (agent id, conversation id); a fork opens here. */ onOpenConversation: ((String, String) -&gt; Unit)? = null, /** The shared page's canvas mode wants the board's top clear: true while the host's header should hide. */ onHostHeaderHiddenChange: ((Boolean) -&gt; Unit)? = null, /** letta-mobile-y5q9z: the agent's conversations for the shared page's canvas bubble "+". */ recentInteractions: com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions? = null, activeSubagentSource: ActiveSubagentSource? = null, selfTodoSource: SelfTodoSource? = null, viewModel: AdminChatViewModel = hiltViewModel(), )</ID>
     <ID>LongMethod:ChatTimelineObserver.kt$ChatTimelineObserver$private fun launchObserver( binding: TimelineObserverBinding, generation: ChatHydrationTrace.Generation?, ): Job</ID>
     <ID>LongMethod:ChatTimelineObserverTest.kt$ChatTimelineObserverTest$@Test fun `historical a2ui blocks fold into one surface snapshot without rendering raw blocks`()</ID>
@@ -48,8 +44,6 @@
     <ID>MaxLineLength:AdminChatViewModelStartupTest.kt$AdminChatViewModelStartupTest$val overflow = com.letta.mobile.data.canvas.CanvasShare.createChatImageAttachment("overflow".encodeToByteArray(), com.letta.mobile.data.canvas.CanvasMimeType.PNG)</ID>
     <ID>MaxLineLength:AgentScaffoldAgentPickerTest.kt$AgentScaffoldAgentPickerTest$val agent1 = Agent(id = AgentId("agent-1"), name = "Agent One", description = "First agent", createdAt = "2023-01-01T00:00:00Z", updatedAt = "2023-01-01T00:00:00Z")</ID>
     <ID>MaxLineLength:AgentScaffoldAgentPickerTest.kt$AgentScaffoldAgentPickerTest$val agent2 = Agent(id = AgentId("agent-2"), name = "Agent Two", description = "Second agent", createdAt = "2023-01-01T00:00:00Z", updatedAt = "2023-01-01T00:00:00Z")</ID>
-    <ID>MaxLineLength:AgentScaffoldDrawer.kt$CircularProgressIndicator(modifier = Modifier.size(LettaDimens.Control.iconButtonSm), strokeWidth = LettaDimens.Space.hair)</ID>
-    <ID>MaxLineLength:AgentScaffoldDrawer.kt$label = { Text(stringResource(R.string.screen_project_bug_report_title), style = MaterialTheme.typography.listItemHeadline) }</ID>
     <ID>MaxLineLength:AgentScaffoldHiltTest.kt$AgentScaffoldHiltTest$every { viewModel.conversationModelSelections } returns MutableStateFlow(com.letta.mobile.data.repository.modelcontrol.ConversationModelChoices())</ID>
     <ID>MaxLineLength:ChatApprovalCoordinatorTest.kt$ChatApprovalCoordinatorTest$answer = ChatApprovalAnswer("perm-tool-1", listOf("tool-1"), approve = true, reason = null, selectedSuggestionIds = listOf("rule-1"))</ID>
     <ID>MaxLineLength:ChatHistoryPagerTest.kt$ChatHistoryPagerTest$coEvery { harness.messageRepository.fetchOlderMessagesPage(AgentId("agent-1"), ConversationId("conv-1"), any()) } coAnswers { a.await() }</ID>
@@ -57,8 +51,6 @@
     <ID>MaxLineLength:ChatTimelineObserverTest.kt$ChatTimelineObserverTest$flow.value = Timeline("conv-1", events = persistentListOf(confirmed("assistant-2", "after reconnect", TimelineMessageType.ASSISTANT)))</ID>
     <ID>MaxLineLength:FeatureChatDisclosureChevronContractTest.kt$FeatureChatDisclosureChevronContractTest.Companion$"""Icon\s*\(.*?(LettaIcons\.(ExpandMore|ExpandLess|ChevronDown|ChevronUp)|Lucide\.(ChevronDown|ChevronUp)|Icons\.[A-Za-z0-9_]+\.Expand)"""</ID>
     <ID>MaxLineLength:MessageGroupingTest.kt$MessageGroupingTest$UiToolCall(name = "Bash", arguments = """{"command":"ls"}""", result = "file.txt", status = "success", toolCallId = "call-1")</ID>
-    <ID>MaxLineLength:ProjectChatCoordinatorTest.kt$ProjectChatCoordinatorTest$coEvery { mockAgentRepository.getContextWindow(AgentId(testAgentId), ConversationId(testConversationId)) } throws RuntimeException("API error")</ID>
-    <ID>MaxLineLength:ProjectChatCoordinatorTest.kt$ProjectChatCoordinatorTest$val updatedBlock = Block(label = "project_description", value = "New desc", id = BlockId("b1"), limit = 1000, updatedAt = "2023-01-01T00:00:00Z")</ID>
     <ID>MaxLineLength:RelayedPendingApprovalTimelineTest.kt$RelayedPendingApprovalTimelineTest$toolCalls = listOf(UiToolCall(name = "Bash", arguments = """{"command":"ls -la"}""", result = null, status = null, toolCallId = CALL_ID))</ID>
     <ID>MaxLineLength:RelayedPendingApprovalTimelineTest.kt$RelayedPendingApprovalTimelineTest$val narration = UiMessage(id = "n1", role = "assistant", content = "Let me check the tree.", timestamp = "2026-10-12T10:00:00Z", runId = RUN_ID)</ID>
     <ID>MaxLineLength:RowParityScreenshotTest.kt$RowParityScreenshotTest$ParityResult(themeName, row.id, row.label, null, null, null, "render failed: ${failure::class.simpleName}: ${failure.message?.take(MAX_NOTE)}")</ID>
@@ -99,7 +91,6 @@
     <ID>TooGenericExceptionCaught:ChatHistoryPager.kt$ChatHistoryPager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ChatSearchCoordinator.kt$ChatSearchCoordinator$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ChatTimelineObserver.kt$ChatTimelineObserver$failure: Exception</ID>
-    <ID>TooGenericExceptionCaught:ProjectChatCoordinator.kt$ProjectChatCoordinator$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SharedNavDrawerViewModel.kt$SharedNavDrawerViewModel$error: Exception</ID>
     <ID>TooGenericExceptionCaught:TimelineSendCoordinator.kt$TimelineSendCoordinator$e: Exception</ID>
     <ID>TooManyFunctions:AdminChatActions.kt$AdminChatActions : ChatExtensionActions</ID>
@@ -119,8 +110,6 @@
     <ID>UnusedImports:AdminChatParityTest.kt$import io.mockk.verify</ID>
     <ID>UnusedImports:AdminChatViewModelReconcileStabilityTest.kt$import io.mockk.every</ID>
     <ID>UnusedImports:AdminChatViewModelReconcileStabilityTest.kt$import io.mockk.mockk</ID>
-    <ID>UnusedImports:AgentScaffoldDrawer.kt$import androidx.compose.material3.Icon</ID>
-    <ID>UnusedImports:AgentScaffoldDrawer.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:AgentScaffoldProjectContextTest.kt$import org.junit.Assert.assertTrue</ID>
     <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import com.letta.mobile.data.model.MessageSearchRequest</ID>
     <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import io.mockk.verify</ID>
