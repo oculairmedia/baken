@@ -403,6 +403,10 @@ Meridian command catalog, parser/router and tool-offer modes. Requests are mappe
 
 Caller-bound Meridian tool service and request/response wire handling. Live-call tracking and token comparison support the local command endpoint; a display label does not authenticate a caller. Keep caller identity independent of display labels; bind authenticated callers through [MeridianCallerBinder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.meridian.endpoint/-meridian-caller-binder/index.html) and expose tool execution through [MeridianToolsService](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.meridian.endpoint/-meridian-tools-service/index.html).
 
+# Package com.letta.mobile.data.meridian.socket
+
+The host's local `meridian/tools/1` endpoint on JVM hosts: a Unix socket where the platform has one, else loopback TCP whose port and bearer token sit in a file only the host's user can read. Callers are bound to live `meridian` shell calls before any tool runs. Keep platform transport choice in the node's host bindings; start the endpoint through [MeridianToolsEndpoint](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.meridian.socket/-meridian-tools-endpoint/index.html) with a [MeridianToolsConfig](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.meridian.socket/-meridian-tools-config/index.html).
+
 # Package com.letta.mobile.data.messaging
 
 Inter-agent delivery routing and structured provenance. Stable sender/recipient relationships and delivery state remain separate from display-only labels used by presentation. Keep display labels out of routing trust decisions; carry identity and provenance through [AgentMessageClientId](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.messaging/-agent-message-client-id/index.html) and [AgentMessageProvenanceProjection](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.messaging/-agent-message-provenance-projection/index.html) when integrating [IrohAgentMessageRouter](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.messaging/-iroh-agent-message-router/index.html).
@@ -468,6 +472,10 @@ The review contract is `docs/reference/contracts/object-verbs-v1.md` (letta-mobi
 # Package com.letta.mobile.data.node
 
 One Baken node composed from configuration and ports: the runtime controller over its App Server, the admin_rpc router and its publishers, the durable turn journal and feed, and the Iroh endpoint that serves them. Hosts (the Linux service, the desktop) differ only in the ports they bind: App Server HTTP clients, the node log, App Server process identity and the local tools socket. Keep command-line parsing and platform process handling in the host's binding, not here.
+
+# Package com.letta.mobile.data.node.host
+
+Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
 
 # Package com.letta.mobile.data.pairing
 
