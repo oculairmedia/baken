@@ -4,6 +4,7 @@ import com.letta.mobile.data.node.JvmAppServerHttpClients
 import com.letta.mobile.data.node.NodeLog
 import com.letta.mobile.data.node.NodePorts
 import com.letta.mobile.data.node.NodeToolsSocket
+import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import java.nio.file.Path
 
 /** The wrapper's node log: status lines to stdout and failures to stderr, each tagged with [prefix]. */
@@ -15,19 +16,22 @@ internal class ConsoleNodeLog(private val prefix: String) : NodeLog {
 
 /**
  * The Linux host's node ports: App Server process identity from an operator-bound systemd MainPID
- * file and `/proc`, and the wrapper's local tools socket.
+ * file and `/proc`, the runtime patch set, and the wrapper's local tools socket.
  *
  * @param externalServerUrl the external App Server URL; null when the node owns its App Server or
  *   has none, which leaves the process identity unknown.
  * @param pidFile the trusted MainPID file of that App Server.
+ * @param runtimePatches where the node reads its App Server's applied patch set; unknown by default.
  */
 internal fun linuxNodePorts(
     externalServerUrl: String?,
     pidFile: Path?,
+    runtimePatches: RuntimePatchSetSource = RuntimePatchSetSource.Unknown,
     toolsSocket: NodeToolsSocket,
 ): NodePorts = NodePorts(
     httpClients = JvmAppServerHttpClients,
     log = ConsoleNodeLog("[iroh-app-server]"),
     processIdentity = LinuxAppServerProcessIdentity(externalServerUrl, pidFile),
     toolsSocket = toolsSocket,
+    runtimePatches = runtimePatches,
 )

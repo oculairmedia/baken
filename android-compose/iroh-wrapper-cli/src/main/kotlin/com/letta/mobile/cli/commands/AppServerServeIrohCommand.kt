@@ -37,6 +37,10 @@ import com.letta.mobile.data.node.NodeComposition
 import com.letta.mobile.data.node.NodeConfig
 import com.letta.mobile.data.node.NodeEndpointConfig
 import com.letta.mobile.data.node.NodeEndpointParts
+import com.letta.mobile.data.node.NodeIdentityConfig
+import com.letta.mobile.data.node.info.NodeInfoWire
+import com.letta.mobile.data.node.info.RuntimePatchBootLineObserver
+import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.runtime.host.ownedLocalAppServerHost
@@ -339,6 +343,9 @@ class AppServerServeIrohCommand : CliktCommand(
             "Only used with --own-app-server.",
     ).default("letta")
 
+    /** The owned App Server's patch loader boot summary, read from its output for `node.info`. */
+    private val runtimePatches = RuntimePatchBootLineObserver()
+
     @Suppress("NoDetachedCoroutineLifecycle")
     override fun run() = runBlocking {
         if (notebookGrantsFile != null) com.letta.mobile.wrapper.notebook.requireNotebookHostDurability()
@@ -554,12 +561,19 @@ class AppServerServeIrohCommand : CliktCommand(
             localBackendDir = localBackendDir ?: System.getenv("LETTA_LOCAL_BACKEND_DIR"),
             runRecordsFile = wrapperStores.runRecordsFile,
         ),
+        identity = NodeIdentityConfig(
+            appVersion = AppServerServeIrohCommand::class.java.`package`?.implementationVersion ?: NodeInfoWire.UNKNOWN,
+        ),
     )
 
-    /** The Linux node ports: the external App Server's MainPID identity and the meridian tools socket. */
+    /**
+     * The Linux node ports: the external App Server's MainPID identity, the meridian tools socket, and the runtime
+     * patch set an owned App Server's boot line reports (an external App Server's boot output is not visible here).
+     */
     private fun nodePorts() = linuxNodePorts(
         externalServerUrl = appServerUrl.takeUnless { ownAppServer },
         pidFile = appServerPidFile?.let(java.nio.file.Path::of),
+        runtimePatches = runtimePatches.takeIf { ownAppServer } ?: RuntimePatchSetSource.Unknown,
     ) { scope, client -> startMeridianTools(scope, client) }
 
     /** The notebook grant methods over [notebooks], or null without `--notebook-grants-file`. */
@@ -635,7 +649,10 @@ class AppServerServeIrohCommand : CliktCommand(
     }
 
     private fun ownedAppServerHost(scope: CoroutineScope, backendDir: java.io.File): LocalAppServerHost {
-        return ownedLocalAppServerHost(listOf(lettaCommand), backendDir.path, scope) { System.err.println("[app-server] $it") }
+        return ownedLocalAppServerHost(listOf(lettaCommand), backendDir.path, scope) { line ->
+            System.err.println("[app-server] $line")
+            runtimePatches.observe(line)
+        }
     }
 
     /**

@@ -21,6 +21,7 @@ import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCred
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStatePublisher
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStateRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
+import com.letta.mobile.data.node.info.NodeFacts
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
@@ -159,6 +160,12 @@ class NodeComposition(
             // Non-LLM service credentials live beside them too; the secrets in an owner-only file.
             serviceCredentialRoutes = ServiceCredentialRoutes.forHost(stateDir),
             feedRoutes = FeedRoutes.forHost(feedJournal, pushes = true),
+            nodeFacts = NodeFacts(
+                os = config.identity.os,
+                appVersion = config.identity.appVersion,
+                capabilities = config.identity.capabilities,
+                runtimePatches = ports.runtimePatches,
+            ),
         )
     }
 }
