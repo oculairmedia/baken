@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.CanonicalRuntime
 import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -99,6 +100,7 @@ class IrohChannelTransportEndToEndTest {
         val notebookAlpn = "/letta/notebook/1".encodeToByteArray()
         val resultPeer = CompletableDeferred<String>()
         val server = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.PeerAllowlist(setOf("other-app-server-peer")),
             protocolHandlers = listOf(createHandler(resultPeer)),
@@ -159,6 +161,7 @@ class IrohChannelTransportEndToEndTest {
     @Test
     fun deviceSendOverIrohRoundTripsAssistantResponse() = runBlocking {
         val server = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
         )
@@ -267,6 +270,7 @@ class IrohChannelTransportEndToEndTest {
     @Test
     fun multipleTurnsOverOneIrohConnectionEachGetResponse() = runBlocking {
         val server = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
         )
@@ -423,6 +427,7 @@ class IrohChannelTransportEndToEndTest {
         // Simulates real-world timing: first turn takes 500ms (LLM latency),
         // second turn should still work after it completes (c0qm0 regression guard).
         val server = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
         )
@@ -533,6 +538,7 @@ class IrohChannelTransportEndToEndTest {
     @Test
     fun largeFrameDoesNotCauseOom() = runBlocking {
         val server = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
         )

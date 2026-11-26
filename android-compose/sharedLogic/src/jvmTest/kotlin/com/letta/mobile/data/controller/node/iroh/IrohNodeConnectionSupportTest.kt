@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.controller.node.IrohRelayConfig
+import com.letta.mobile.data.node.serveIrohCarrierLink
 import computer.iroh.Connection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ class IrohNodeConnectionSupportTest {
     fun endpointRejectsDuplicateProtocolAlpnsBeforeBinding() {
         assertFailsWith<IllegalArgumentException> {
             IrohNodeEndpoint(
+                appServerLinks = ::serveIrohCarrierLink,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                 binding = IrohEndpointBinding(
                     relayConfig = IrohRelayConfig.Default,
@@ -39,6 +41,7 @@ class IrohNodeConnectionSupportTest {
     @Test
     fun endpointRefusesUnregisteredOutboundProtocol() = runBlocking {
         val endpoint = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
         )
