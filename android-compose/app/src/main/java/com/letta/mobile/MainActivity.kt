@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 LocalSnackbarDispatcher provides snackbarDispatcher,
                 LocalWindowSizeClass provides windowSizeClass,
                 LocalAttentionPrefs provides deps.attentionPrefs,
+                com.letta.mobile.ui.host.LocalPaneWindowSemantics provides rootDebugSemantics(),
                 LocalAgentDefaults provides deps.agentDefaults,
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
@@ -119,8 +120,7 @@ class MainActivity : ComponentActivity() {
                         settings = deps.secureSettingsStore,
                         runs = deps.conversationRunRegistry,
                     ) {
-                        val rootModifier = debugRootPointerObserver().then(rootDebugSemantics())
-                        Surface(modifier = rootModifier, color = MaterialTheme.colorScheme.background) {
+                        Surface(modifier = debugRootPointerObserver().then(rootDebugSemantics()), color = MaterialTheme.colorScheme.background) {
                             OverlayHostRoot(overlays) {
                                 MascotTransportLayer {
                                     com.letta.mobile.ui.screens.canvas.AndroidCanvasHost(deps, canvasOwner) {
