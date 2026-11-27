@@ -484,6 +484,10 @@ The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarr
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
 
+# Package com.letta.mobile.data.node.info
+
+What a node tells a peer about itself and how a peer judges the answer: the `node.info` wire shape (identity, protocol and store format versions, runtime patch set), the service that assembles it from host facts, the handshake that asks for it, and the compatibility rule that turns the answer into a verdict with named reasons. Hosts supply facts through ports; nothing here reads a platform.
+
 # Package com.letta.mobile.data.pairing
 
 Pair-invite parsing, flow state, device access and paired-host storage ports. Scanned data moves through explicit invite/session states before becoming a stored connection. Keep scanners, QR drawing and platform storage outside pairing state; provide effects through [PairingRedeemer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-pairing-redeemer/index.html), [PairedHostStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-paired-host-store/index.html), [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-qr-encoder/index.html) and [BackendConfigSink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-backend-config-sink/index.html).
