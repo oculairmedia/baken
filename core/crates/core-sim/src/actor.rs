@@ -1319,21 +1319,12 @@ fn record_divergences(world: &World, name: u8, log: LogId, view: &MembershipView
     let Some(agent) = analysis.agent_id.clone() else {
         return;
     };
-    // A divergence another holder already recorded on the line is not recorded twice.
-    let recorded: Vec<core_store::DivergenceId> = analysis
-        .line
-        .iter()
-        .filter(|e| e.kind == kind::DIVERGENCE)
-        .filter_map(|e| match payload(node, e) {
-            Some(Payload::Divergence(d)) => Some(d.divergence_id),
-            _ => None,
-        })
-        .collect();
+    // A divergence any holder already recorded on the line is not recorded twice.
     for divergence in &analysis.divergences {
-        let id = divergence.inputs.id();
-        if recorded.contains(&id) {
+        if divergence.recorded_entry.is_some() {
             continue;
         }
+        let id = divergence.inputs.id();
         let tail: Vec<StoredEntry> = divergence
             .tail
             .iter()
