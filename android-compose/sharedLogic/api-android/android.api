@@ -22329,6 +22329,11 @@ public final class com/letta/mobile/data/diff/DiffLineKind : java/lang/Enum {
 	public static fun values ()[Lcom/letta/mobile/data/diff/DiffLineKind;
 }
 
+public final class com/letta/mobile/data/diff/IntraLineDiff {
+	public static final field INSTANCE Lcom/letta/mobile/data/diff/IntraLineDiff;
+	public final fun changedRanges (Ljava/util/List;)Ljava/util/Map;
+}
+
 public final class com/letta/mobile/data/diff/UnifiedDiff {
 	public static final field INSTANCE Lcom/letta/mobile/data/diff/UnifiedDiff;
 	public final fun looksLikeDiff (Ljava/lang/String;)Z
