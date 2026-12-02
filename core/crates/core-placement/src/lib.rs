@@ -12,15 +12,19 @@
 //! - [`record`]: the [`PlacementRecord`] derived from the log, and the input [`Gate`].
 //! - [`failover`]: the failover policy evaluator, self-fence and startup rules.
 //! - [`fenced`]: the fenced-holder report and its assessment.
+//! - [`feed`]: the feed v1 placement amendment.
+//! - [`wire`]: `baken/place/1` messages.
 //! - [`backoff`]: retry schedules behind [`RetrySchedule`].
 
 pub mod backoff;
 pub mod failover;
+pub mod feed;
 pub mod fenced;
 pub mod judge;
 pub mod record;
 pub mod vote;
 pub mod voter;
+pub mod wire;
 
 pub use backoff::RetrySchedule;
 pub use failover::{FailoverDecision, FailoverInput, Liveness, NodeClass, PeerFacts};
@@ -29,3 +33,4 @@ pub use judge::{ClaimVerdict, MembershipJudge};
 pub use record::{Gate, PlacementRecord};
 pub use vote::{ClaimVote, SignedVote, VoteError};
 pub use voter::{ClaimRequest, Refusal, Tally};
+pub use wire::PlaceMessage;
