@@ -342,6 +342,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Placement v1: placement, handoff and failover \(X1/X6\)](reference/contracts/placement/placement-v1.md)
 
+### reference/contracts/projection
+
+- [Projection v1: the letta-code store as log payloads, and back \(R2\)](reference/contracts/projection/projection-v1.md)
+
 ### reference/contracts/reflection.get
 
 - [reflection.get: Reflection Settings v2](reference/contracts/reflection.get/settings-v2.md)
