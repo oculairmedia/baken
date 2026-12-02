@@ -40417,6 +40417,11 @@ public final class com/letta/mobile/data/node/carrier/iroh/IrohNodePeerLinkKt {
 	public static final fun serveIrohNodePeer (Lcomputer/iroh/Connection;Lcom/letta/mobile/data/node/carrier/NodePeerAcceptor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/letta/mobile/data/node/core/AndroidCoreNodeDirs {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/core/AndroidCoreNodeDirs;
+	public final fun slice (Landroid/content/Context;)Ljava/io/File;
+}
+
 public abstract interface class com/letta/mobile/data/node/core/AppServerTurnLedger {
 	public abstract fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;

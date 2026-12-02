@@ -40690,8 +40690,8 @@ public abstract class com/letta/mobile/data/node/core/CoreSliceLauncher {
 	public abstract fun host ()Lcom/letta/mobile/core/ffi/RuntimeHost;
 	public abstract fun keys ()Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;
 	public final fun run (Ljava/io/File;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun startIfRequested (Lcom/letta/mobile/data/node/core/CoreSliceLaunch;)V
-	public static synthetic fun startIfRequested$default (Lcom/letta/mobile/data/node/core/CoreSliceLauncher;Lcom/letta/mobile/data/node/core/CoreSliceLaunch;ILjava/lang/Object;)V
+	public final fun startIfRequested (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreSliceLaunch;)V
+	public static synthetic fun startIfRequested$default (Lcom/letta/mobile/data/node/core/CoreSliceLauncher;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreSliceLaunch;ILjava/lang/Object;)V
 }
 
 public final class com/letta/mobile/data/node/core/CoreSliceLauncher$Companion {
