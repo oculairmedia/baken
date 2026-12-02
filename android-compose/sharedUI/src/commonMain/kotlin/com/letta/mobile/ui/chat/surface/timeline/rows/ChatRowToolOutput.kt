@@ -20,8 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import com.letta.mobile.data.diff.DiffLine
 import com.letta.mobile.data.diff.DiffLineKind
+import com.letta.mobile.data.diff.IntraLineDiff
 import com.letta.mobile.data.diff.UnifiedDiff
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.rows_diff_not_shown
@@ -39,9 +42,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun DiffBlock(text: String, maxRows: Int = ChatRowDimens.diffVisibleLines) {
-    val lines = remember(text) {
-        UnifiedDiff.parse(text).filterNot { it.kind == DiffLineKind.FileHeader }
-    }
+    val parsed = remember(text) { UnifiedDiff.parse(text) }
+    val changes = remember(parsed) { IntraLineDiff.changedRanges(parsed) }
+    val lines = remember(parsed) { parsed.withIndex().filterNot { it.value.kind == DiffLineKind.FileHeader } }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag(ChatRowTestTags.DIFF_BLOCK),
         shape = ChatRowInsetShape,
@@ -49,7 +52,7 @@ internal fun DiffBlock(text: String, maxRows: Int = ChatRowDimens.diffVisibleLin
     ) {
         SelectionContainer {
             Column(modifier = Modifier.padding(vertical = LettaDimens.Space.sm)) {
-                lines.take(maxRows).forEach { DiffBlockRow(it) }
+                lines.take(maxRows).forEach { (index, line) -> DiffBlockRow(line, changes[index]) }
                 if (lines.size > maxRows) {
                     Text(
                         text = stringResource(Res.string.rows_diff_not_shown, lines.size - maxRows),
@@ -80,9 +83,19 @@ private fun diffRowStyle(kind: DiffLineKind): DiffRowStyle {
 }
 
 @Composable
-private fun DiffBlockRow(line: DiffLine) {
+private fun DiffBlockRow(line: DiffLine, changedRange: IntRange?) {
     val style = diffRowStyle(line.kind)
     val mono = LettaTextStyles.mono
+    val annotatedText = buildAnnotatedString {
+        append(line.text)
+        if (changedRange != null) {
+            addStyle(
+                SpanStyle(background = style.text.copy(alpha = ChatRowAlpha.diffRowTint * 2)),
+                changedRange.first,
+                changedRange.last + 1,
+            )
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -94,7 +107,7 @@ private fun DiffBlockRow(line: DiffLine) {
         DiffGutter(line.newLine)
         Text(text = style.marker, style = mono, color = style.text, modifier = Modifier.width(LettaDimens.Space.md))
         Text(
-            text = line.text,
+            text = annotatedText,
             style = if (line.kind == DiffLineKind.Removed) mono.copy(textDecoration = RemovedTextDecoration) else mono,
             color = style.text,
             modifier = Modifier.weight(1f),

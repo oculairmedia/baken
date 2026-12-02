@@ -81584,6 +81584,10 @@ final object com.letta.mobile.data.desktopshell/TabPickerSearch { // com.letta.m
     final fun filter(kotlin.collections/List<com.letta.mobile.data.desktopshell/TabPickerItem>, kotlin/String): kotlin.collections/List<com.letta.mobile.data.desktopshell/TabPickerItem> // com.letta.mobile.data.desktopshell/TabPickerSearch.filter|filter(kotlin.collections.List<com.letta.mobile.data.desktopshell.TabPickerItem>;kotlin.String){}[0]
 }
 
+final object com.letta.mobile.data.diff/IntraLineDiff { // com.letta.mobile.data.diff/IntraLineDiff|null[0]
+    final fun changedRanges(kotlin.collections/List<com.letta.mobile.data.diff/DiffLine>): kotlin.collections/Map<kotlin/Int, kotlin.ranges/IntRange> // com.letta.mobile.data.diff/IntraLineDiff.changedRanges|changedRanges(kotlin.collections.List<com.letta.mobile.data.diff.DiffLine>){}[0]
+}
+
 final object com.letta.mobile.data.diff/UnifiedDiff { // com.letta.mobile.data.diff/UnifiedDiff|null[0]
     final fun looksLikeDiff(kotlin/String): kotlin/Boolean // com.letta.mobile.data.diff/UnifiedDiff.looksLikeDiff|looksLikeDiff(kotlin.String){}[0]
     final fun parse(kotlin/String): kotlin.collections/List<com.letta.mobile.data.diff/DiffLine> // com.letta.mobile.data.diff/UnifiedDiff.parse|parse(kotlin.String){}[0]
