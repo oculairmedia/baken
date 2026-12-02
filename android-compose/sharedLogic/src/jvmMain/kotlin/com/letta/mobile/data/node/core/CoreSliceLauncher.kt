@@ -9,7 +9,6 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
@@ -74,12 +73,11 @@ abstract class CoreSliceLauncher {
         return report
     }
 
-    /** Starts the slice on its own scope when this launch asked for it; otherwise does nothing. */
-    fun startIfRequested(launch: CoreSliceLaunch = CoreSliceLaunch.fromSystem()) {
+    /** Starts the slice in the caller's [scope] when this launch asked for it; otherwise does nothing. */
+    fun startIfRequested(scope: CoroutineScope, launch: CoreSliceLaunch = CoreSliceLaunch.fromSystem()) {
         if (!launch.requested) return
         val library = launch.library ?: return log("baken_core is not in this distribution's resources; skipped")
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             try {
                 run(library, this)
             } catch (e: CancellationException) {
