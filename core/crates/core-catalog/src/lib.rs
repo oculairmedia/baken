@@ -11,7 +11,8 @@
 //!   core-log's derivation.
 //! - [`canonical`], [`view`]: the canonical JSON of a raw document and the typed views with the app
 //!   conflict rules (layer 3).
-//! - [`wire`]: the samod message fields the gate reads.
+//! - [`policy`], [`gate`], [`wire`]: `may(principal, doc)`, the per-message gate (layer 2) and the
+//!   samod message fields it reads.
 //! - [`rollover`]: rollover at 2 MiB with C1's `catalog_root_move`, the late-change sweep and
 //!   container repair.
 //!
@@ -21,8 +22,10 @@
 
 pub mod canonical;
 pub mod error;
+pub mod gate;
 pub mod ids;
 pub mod model;
+pub mod policy;
 pub mod rollover;
 pub mod secrets;
 pub mod view;
@@ -30,5 +33,7 @@ pub mod wire;
 pub mod write;
 
 pub use error::CatalogError;
+pub use gate::{DocGate, GateAccess, Inbound, QuarantineReason, Quarantined, Verdict};
 pub use ids::{DocClass, DocUrl};
+pub use policy::{Access, CatalogPolicy, DocPolicy, NotebookGrant, NotebookGrants, Standing};
 pub use view::{CatalogView, ViewContext, Violation, view};
