@@ -91,9 +91,17 @@ class ClientPersistenceRulesTest {
                 val root = File(context.filesDir, "letta-code")
             }
         """.trimIndent()
+        val coreNode = """
+            package com.letta.mobile.data.node.core
+
+            class CoreStoreDirs(private val dataDir: File) {
+                val store = File(dataDir, "store")
+            }
+        """.trimIndent()
         assertEquals(0, ClientPersistenceOutsideClientStore().lint(clientStore).size)
         assertEquals(0, ClientPersistenceOutsideClientStore().lint(host).size)
         assertEquals(0, ClientPersistenceOutsideClientStore().lint(onDeviceRuntime).size)
+        assertEquals(0, ClientPersistenceOutsideClientStore().lint(coreNode).size)
     }
 
     @Test

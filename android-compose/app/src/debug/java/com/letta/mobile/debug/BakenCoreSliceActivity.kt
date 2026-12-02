@@ -8,11 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import ca.oculair.meridian.BuildConfig
 import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.data.node.core.AndroidCoreNodeDirs
 import com.letta.mobile.data.node.core.CoreNodeSlice
 import com.letta.mobile.data.node.core.CoreNodeSliceConfig
 import com.letta.mobile.data.node.core.NoRuntimeHost
 import com.letta.mobile.data.security.KeystoreIrohIdentityStore
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -32,7 +32,7 @@ class BakenCoreSliceActivity : ComponentActivity() {
         val output = TextView(this).apply { setTextIsSelectable(true) }
         setContentView(output)
         val slice = CoreNodeSlice(KeystoreIrohIdentityStore.forApp(applicationContext), NoRuntimeHost(), SystemClock::elapsedRealtime)
-        val config = CoreNodeSliceConfig(File(noBackupFilesDir, "core-slice"), NodeClass.PHONE, BuildConfig.VERSION_NAME, WORKER_THREADS)
+        val config = CoreNodeSliceConfig(AndroidCoreNodeDirs.slice(this), NodeClass.PHONE, BuildConfig.VERSION_NAME, WORKER_THREADS)
         lifecycleScope.launch {
             val lines = try {
                 val report = slice.run(config, this)
