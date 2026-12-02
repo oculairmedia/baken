@@ -1,0 +1,548 @@
+//! Restarts and quorum claims on real nodes over the in-process carrier: the startup probe before
+//! a restarted holder resumes (with and without a quorum), a move interrupted after its seal and
+//! finished from the log alone once both nodes restart, and a failover that claims only with a
+//! majority of votes.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use core_carrier::in_process::InProcessNetwork;
+use core_carrier::{NodeAddr, VerifiedPeer};
+use core_log::{AgentLog, Incoming, Pos, SignedEntry};
+use core_membership::{
+    CatalogRoot, MembershipLog, MembershipView, Op, OpHeader, OpId, OpPayload, Preset, SignedOp,
+};
+use core_node::{
+    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
+    RuntimeHost, RuntimeInfo,
+};
+use core_placement::{Gate, MembershipJudge, PlacementRecord};
+use core_projection::Gitoxide;
+use core_projection::testing::FixtureStore;
+use core_proto::bcbor::Value as Cbor;
+use core_proto::crypto::NodeKey;
+use core_proto::{AgentId, Epoch, NodeId};
+use core_store::{BindingKey, MemoryStore, PlacementState, Store};
+use core_testkit::contract_path;
+
+/// A runtime host that runs nothing and records its calls.
+#[derive(Default)]
+struct FakeHost {
+    calls: Mutex<Vec<String>>,
+}
+
+impl FakeHost {
+    fn started(&self) -> bool {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(|c| c.starts_with("start"))
+    }
+
+    fn note(&self, call: String) {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(call);
+    }
+}
+
+#[async_trait]
+impl RuntimeHost for FakeHost {
+    fn info(&self) -> RuntimeInfo {
+        RuntimeInfo {
+            letta_code_version: Some("0.34.70".into()),
+            patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
+            patches_applied: Some((2, 0)),
+            models: vec!["profile/main".into(), "profile/fast".into()],
+        }
+    }
+
+    async fn start(&self, spec: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
+        self.note(format!("start {}", spec.agent_id.as_str()));
+        Ok(AppServerEndpoint {
+            url: "ws://127.0.0.1:0".into(),
+        })
+    }
+
+    async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        self.note(format!("stop {}", agent.as_str()));
+        Ok(())
+    }
+
+    async fn quiesce(&self, _agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+        Ok(Quiesce::Idle)
+    }
+
+    async fn checkpoint(&self, _agent: &AgentId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+
+    async fn abort_turn(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        self.note(format!("abort {}", agent.as_str()));
+        Ok(())
+    }
+
+    fn endpoint(&self) -> Option<AppServerEndpoint> {
+        None
+    }
+}
+
+fn key(n: u8) -> NodeKey {
+    NodeKey::from_seed(&[n; 32])
+}
+
+fn id(n: u8) -> NodeId {
+    key(n).node_id()
+}
+
+fn op(
+    payload: OpPayload,
+    parents: BTreeSet<OpId>,
+    constellation: Option<OpId>,
+    ts: u64,
+) -> SignedOp {
+    SignedOp::sign(
+        &Op {
+            header: OpHeader {
+                constellation,
+                issuer: id(1),
+                parents,
+                ts_ms: ts,
+            },
+            payload,
+            extensions: BTreeMap::new(),
+        },
+        &key(1),
+    )
+    .expect("op")
+}
+
+/// Node 1 founds the constellation; nodes 2 and 3 join as desktop nodes; then `policy`, if any.
+fn membership(policy: Option<Cbor>) -> (OpId, Vec<SignedOp>) {
+    let genesis = op(
+        OpPayload::Genesis {
+            caps: Preset::FirstDevice.capabilities(),
+            name: Some("node-a".into()),
+            label: None,
+            catalog_root: CatalogRoot([0; 16]),
+        },
+        BTreeSet::new(),
+        None,
+        1,
+    );
+    let constellation = genesis.id();
+    let mut ops = vec![genesis];
+    for (n, name) in [(2_u8, "node-b"), (3, "node-c")] {
+        let parent = ops.last().expect("op").id();
+        ops.push(op(
+            OpPayload::Add {
+                subject: id(n),
+                caps: Preset::DesktopNode.capabilities(),
+                name: Some(name.into()),
+            },
+            BTreeSet::from([parent]),
+            Some(constellation),
+            u64::from(n),
+        ));
+    }
+    if let Some(policy) = policy {
+        let parent = ops.last().expect("op").id();
+        ops.push(op(
+            OpPayload::PolicySet { policy },
+            BTreeSet::from([parent]),
+            Some(constellation),
+            9,
+        ));
+    }
+    let mut log = MembershipLog::new(constellation);
+    for op in &ops {
+        log.insert(op.clone()).expect("insert");
+    }
+    assert!(log.evaluate().rejections.is_empty());
+    (constellation, ops)
+}
+
+fn view(constellation: OpId, ops: &[SignedOp]) -> MembershipView {
+    let mut log = MembershipLog::new(constellation);
+    for op in ops {
+        log.insert(op.clone()).expect("insert");
+    }
+    log.evaluate().view
+}
+
+/// A quorum of nodes 1-3 (the voters sorted, as BCBOR sets are), majority required.
+fn quorum_of_three() -> Cbor {
+    let mut voters: Vec<NodeId> = (1..=3).map(id).collect();
+    voters.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+    Cbor::Map(BTreeMap::from([(
+        0,
+        Cbor::Array(
+            voters
+                .iter()
+                .map(|v| Cbor::Bytes(v.as_bytes().to_vec()))
+                .collect(),
+        ),
+    )]))
+}
+
+struct TestNode {
+    node: Node<MemoryStore>,
+    host: Arc<FakeHost>,
+    store: Arc<MemoryStore>,
+    backend: PathBuf,
+}
+
+struct Cluster {
+    network: InProcessNetwork,
+    root: PathBuf,
+    constellation: OpId,
+    ops: Vec<SignedOp>,
+}
+
+impl Cluster {
+    fn new(root: &Path, policy: Option<Cbor>) -> Self {
+        let (constellation, ops) = membership(policy);
+        Self {
+            network: InProcessNetwork::new(),
+            root: root.to_path_buf(),
+            constellation,
+            ops,
+        }
+    }
+
+    /// Starts node `n` on `store` (a fresh one, or the store of an earlier run: a restart).
+    async fn start(&self, n: u8, store: Option<Arc<MemoryStore>>) -> TestNode {
+        let backend = self.root.join(format!("node{n}")).join("backend");
+        let data = self.root.join(format!("node{n}")).join("data");
+        std::fs::create_dir_all(&backend).expect("backend");
+        let store = store.unwrap_or_else(|| {
+            let store = Arc::new(MemoryStore::new());
+            for (profile, handle) in [
+                ("profile/main", "lmstudio/x-main"),
+                ("profile/fast", "lmstudio/x-fast"),
+            ] {
+                store
+                    .bindings()
+                    .set_binding(
+                        &BindingKey::ModelProfile(profile.into()),
+                        &format!("{handle}-{n}"),
+                    )
+                    .expect("binding");
+            }
+            store
+        });
+        let mut config = NodeConfig::new(
+            Arc::new(key(n)),
+            backend.clone(),
+            data,
+            self.constellation,
+            self.ops.clone(),
+        );
+        config.tick = Duration::from_millis(100);
+        config.startup_probe = Duration::from_millis(300);
+        let host = Arc::new(FakeHost::default());
+        let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
+        let node = Node::start(
+            config,
+            Arc::clone(&store),
+            carrier,
+            Arc::clone(&host) as Arc<dyn RuntimeHost>,
+        )
+        .await
+        .expect("start node");
+        self.network.serve(id(n), node.protocols());
+        TestNode {
+            node,
+            host,
+            store,
+            backend,
+        }
+    }
+
+    fn partition(&self, a: u8, b: u8) {
+        self.network
+            .partition(VerifiedPeer::Node(id(a)), VerifiedPeer::Node(id(b)));
+    }
+
+    fn heal(&self, a: u8, b: u8) {
+        self.network
+            .heal(VerifiedPeer::Node(id(a)), VerifiedPeer::Node(id(b)));
+    }
+}
+
+async fn connect(from: &TestNode, to: &TestNode) {
+    from.node
+        .connect(NodeAddr::new(to.node.id()))
+        .await
+        .expect("connect");
+}
+
+async fn eventually(what: &str, mut check: impl FnMut() -> bool) {
+    for _ in 0..300 {
+        if check() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("timed out waiting for {what}");
+}
+
+fn record(node: &TestNode, agent: &AgentId) -> Option<PlacementRecord> {
+    node.node.placement(agent).ok().flatten()
+}
+
+fn tip(node: &TestNode, agent: &AgentId) -> Option<Pos> {
+    record(node, agent).map(|r| r.tip)
+}
+
+fn fixture() -> FixtureStore {
+    let fixture: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    FixtureStore::from_json(&fixture)
+}
+
+/// Node 1 creates the agent over the fixture store and holds it.
+async fn create_on(a: &TestNode, store: &FixtureStore) -> AgentId {
+    let agent = AgentId::new(store.agent.clone());
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    a.node.create_agent(&agent).await.expect("create agent");
+    agent
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_a_quorum_a_restarted_holder_resumes_alone_after_its_probe() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+
+    // No peer answers; `resume_alone` is true without a quorum, so the window's end lets it resume.
+    let a = cluster.start(1, Some(store)).await;
+    eventually("A to resume holding", || a.host.started()).await;
+    a.node.agent(&agent).flush().await.expect("A writes again");
+    a.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn with_a_quorum_a_restarted_holder_waits_for_a_majority_of_voters() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(BTreeMap::from([(5, quorum_of_three())]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+
+    let a = cluster.start(1, Some(store)).await;
+    // Well past the probe window with no voter heard: no resume alone under a quorum.
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert!(
+        !a.host.started(),
+        "no majority answered, so A must not resume"
+    );
+    assert!(
+        a.node.agent(&agent).flush().await.is_err(),
+        "A must not write before its probe passes"
+    );
+
+    // B dials A: with A itself, two of three voters answered.
+    let b = cluster.start(2, None).await;
+    connect(&b, &a).await;
+    eventually("A to resume once a majority answered", || a.host.started()).await;
+    a.node.agent(&agent).flush().await.expect("A writes again");
+    eventually("B to replicate A's line", || {
+        tip(&b, &agent).is_some() && tip(&b, &agent) == tip(&a, &agent)
+    })
+    .await;
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// Writes A's seal to `(2, B)` over its checkpoint straight into A's store (as the source would
+/// have just before crashing) and the same signed seal into B's store (B received it, then
+/// crashed before its open). Returns the seal.
+fn seal_in_both(
+    view: &MembershipView,
+    agent: &AgentId,
+    a_store: &MemoryStore,
+    b_store: &MemoryStore,
+) -> Pos {
+    let log_id = core_log::hashes::log_id(agent);
+    let judge = MembershipJudge::new(view, Some(agent));
+    let log = AgentLog::new(log_id, &judge);
+    let (seal, bytes) = a_store
+        .write(|txn| {
+            let record = PlacementRecord::derive(&log, &*txn)?.expect("a record");
+            assert_eq!(record.state, PlacementState::Active);
+            let entry = log.seal(
+                txn,
+                &key(1),
+                Some(Epoch {
+                    n: record.max_n_seen + 1,
+                    claimant: id(2),
+                }),
+                record.tip,
+                1_764_300_000_000,
+            )?;
+            let stored = txn.entry(&entry.hash())?.expect("stored seal");
+            let bytes = txn.blob(&stored.payload_hash)?.expect("seal payload");
+            Ok::<_, NodeError>((entry, bytes))
+        })
+        .expect("seal");
+    b_store
+        .write(|txn| {
+            log.receive(txn, &seal, &Incoming::Inline(bytes))?;
+            log.evaluate(txn)?;
+            Ok::<_, NodeError>(())
+        })
+        .expect("receive the seal");
+    Pos {
+        seq: seal.header().seq,
+        hash: seal.hash(),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let b = cluster.start(2, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    connect(&a, &b).await;
+    eventually("B to replicate A's line", || {
+        tip(&b, &agent).is_some() && tip(&b, &agent) == tip(&a, &agent)
+    })
+    .await;
+    let (a_store, b_store) = (Arc::clone(&a.store), Arc::clone(&b.store));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+
+    // Both crashed with the seal written and received, and no open yet.
+    let view = view(cluster.constellation, &cluster.ops);
+    let seal = seal_in_both(&view, &agent, &a_store, &b_store);
+    let sealed: SignedEntry = a_store
+        .read(|txn| txn.entry(&seal.hash))
+        .expect("read")
+        .and_then(|e| SignedEntry::from_stored(&e).ok())
+        .expect("seal entry");
+    assert_eq!(sealed.header().seq, seal.seq);
+
+    // The source restarts sealed: it resends commit and never holds again. The target restarts
+    // with the seal naming it: after its probe it writes the open and takes over.
+    let a = cluster.start(1, Some(a_store)).await;
+    let b = cluster.start(2, Some(b_store)).await;
+    connect(&a, &b).await;
+    connect(&b, &a).await;
+    eventually("B to open its epoch and hold the agent", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started()
+    })
+    .await;
+    let opened = record(&b, &agent).expect("B's record");
+    assert_eq!(
+        opened.epoch,
+        Epoch {
+            n: 2,
+            claimant: b.node.id()
+        }
+    );
+    eventually("A to see B's open", || {
+        a.node.gate(&agent).ok() == Some(Gate::NotHolder)
+            && record(&a, &agent).is_some_and(|r| r.epoch == opened.epoch)
+    })
+    .await;
+    assert!(!a.host.started(), "a sealed source never resumes holding");
+    assert!(
+        a.node.agent(&agent).flush().await.is_err(),
+        "A may not write"
+    );
+    b.node.agent(&agent).flush().await.expect("B writes");
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_quorum_failover_claims_only_with_a_majority_of_votes() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    // Automatic failover after 1 s, B the only candidate, a quorum of A, B and C.
+    let policy = Cbor::Map(BTreeMap::from([
+        (1, Cbor::Uint(1_000)),
+        (2, Cbor::Uint(200)),
+        (3, Cbor::Array(vec![Cbor::Bytes(id(2).as_bytes().to_vec())])),
+        (5, quorum_of_three()),
+    ]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let a = cluster.start(1, None).await;
+    let b = cluster.start(2, None).await;
+    let c = cluster.start(3, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    for (from, to) in [(&a, &b), (&a, &c), (&b, &a), (&b, &c), (&c, &a), (&c, &b)] {
+        connect(from, to).await;
+    }
+    eventually("B and C to replicate A's line", || {
+        tip(&b, &agent).is_some()
+            && tip(&b, &agent) == tip(&a, &agent)
+            && tip(&c, &agent) == tip(&a, &agent)
+    })
+    .await;
+    let parent = tip(&a, &agent).expect("tip");
+
+    // B loses A and C: only its own vote, one of the two required. No claim.
+    cluster.partition(1, 2);
+    cluster.partition(2, 3);
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!b.host.started(), "one vote is not a certificate");
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert_eq!(
+        record(&b, &agent).expect("record").epoch.claimant,
+        a.node.id()
+    );
+
+    // B reaches C again and C loses A: C votes once it has not heard A for the window.
+    cluster.heal(2, 3);
+    cluster.partition(1, 3);
+    eventually("B to claim with a certificate and hold", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started()
+    })
+    .await;
+    let claimed = record(&b, &agent).expect("record").epoch;
+    assert_eq!(
+        claimed,
+        Epoch {
+            n: 2,
+            claimant: b.node.id()
+        }
+    );
+    // C accepted B's open, so the certificate verified on C too, and C's promise names it.
+    eventually("C to adopt B's epoch", || {
+        record(&c, &agent).is_some_and(|r| r.epoch == claimed)
+    })
+    .await;
+    let log_id = core_log::hashes::log_id(&agent);
+    let promise = c
+        .store
+        .read(|txn| txn.vote_promise(&log_id))
+        .expect("read")
+        .expect("C promised");
+    assert_eq!(promise.epoch, claimed);
+    assert_eq!(
+        (promise.parent_seq, promise.parent_hash),
+        (parent.seq, parent.hash)
+    );
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+    c.node.shutdown().await;
+}

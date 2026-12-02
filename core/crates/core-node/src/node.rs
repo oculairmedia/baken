@@ -87,10 +87,14 @@ pub struct NodeConfig {
     pub tick: Duration,
     /// The backend watcher's debounce.
     pub watch_debounce: Duration,
+    /// How long a restarted holder waits for peers to answer its startup probe before it decides
+    /// with no answer (placement-v1 P-44).
+    pub startup_probe: Duration,
 }
 
 impl NodeConfig {
-    /// A config with the defaults: desktop class, 4 workers, a 500 ms tick, a 200 ms debounce.
+    /// A config with the defaults: desktop class, 4 workers, a 500 ms tick, a 200 ms debounce, a
+    /// 10 s startup probe.
     #[must_use]
     pub fn new(
         key: Arc<NodeKey>,
@@ -111,6 +115,7 @@ impl NodeConfig {
             peer_classes: BTreeMap::new(),
             tick: Duration::from_millis(500),
             watch_debounce: Duration::from_millis(200),
+            startup_probe: Duration::from_secs(10),
         }
     }
 
@@ -350,6 +355,7 @@ impl<S: Store + 'static> Inner<S> {
             | PlaceMessage::Prepare { log_id, .. }
             | PlaceMessage::ClaimRequest { log_id, .. } => Some(*log_id),
             PlaceMessage::Fenced(report) => Some(report.log_id),
+            PlaceMessage::ClaimVote { vote } => Some(vote.vote().log_id),
             PlaceMessage::Commit { seal } => SignedEntry::from_bytes(seal)
                 .ok()
                 .map(|entry| entry.header().log_id),

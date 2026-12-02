@@ -18,13 +18,20 @@ use std::time::Duration;
 
 use core_log::payload::{Checkpoint, EpochOpen, Payload, Reason, kind};
 use core_log::{AgentLog, Pos, SignedEntry};
-use core_placement::failover::{FailoverDecision, FailoverInput, Liveness, PeerFacts, evaluate};
+use core_membership::Capability;
+use core_membership::policy::Quorum;
+use core_placement::failover::{
+    FailoverDecision, FailoverInput, Liveness, PeerFacts, StartupProbe, claim_retry_at, evaluate,
+    majority_heard_at, may_resume,
+};
 use core_placement::fenced::{FencedAssessment, assess, report_if_fenced};
 use core_placement::pipeline::{
     MoveOptions, MoveSource, MoveTarget, Prepare, SourceAction, SourceEvent, SourcePhase,
     TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
+    recover_source, recover_target,
 };
-use core_placement::{PlaceMessage, PlacementRecord};
+use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
+use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
 use core_projection::lint::SecretScanner;
 use core_projection::materialize::install;
 use core_projection::{
@@ -187,6 +194,8 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         holder: None,
         source: None,
         target: None,
+        probe: None,
+        claim: None,
         subagents: Vec::new(),
     };
     tokio::spawn(actor.run(rx));
@@ -218,6 +227,21 @@ struct TargetMove {
     commit: Option<Pos>,
 }
 
+/// A restarted node's startup probe (C1 §5.6): it may resume, or open a sealed-to epoch, once
+/// peers answered (a majority of voters with a quorum) or, with no answer, when `resume_alone`.
+struct Probe {
+    started_ms: u64,
+    deadline_ms: u64,
+}
+
+/// A failover claim waiting for a quorum certificate (C1 §5.8).
+struct PendingClaim {
+    request: ClaimRequest,
+    tally: Tally,
+    attempt: u32,
+    retry_at_ms: u64,
+}
+
 struct Actor<S: Store + 'static> {
     inner: Arc<Inner<S>>,
     log_id: LogId,
@@ -226,6 +250,8 @@ struct Actor<S: Store + 'static> {
     holder: Option<Holder>,
     source: Option<SourceMove>,
     target: Option<TargetMove>,
+    probe: Option<Probe>,
+    claim: Option<PendingClaim>,
     subagents: Vec<AgentId>,
     started_ms: u64,
 }
@@ -579,6 +605,15 @@ impl<S: Store + 'static> Actor<S> {
         {
             self.drive_source(SourceEvent::TargetOpened).await;
         }
+        // Any epoch above the one the seal named also ends the source's part.
+        if let Some(source) = &self.source
+            && source.machine.committed()
+        {
+            let proposed = source.machine.prepare().proposed;
+            if record.epoch > proposed || record.max_n_seen > proposed.n {
+                self.drive_source(SourceEvent::HigherEpochSeen).await;
+            }
+        }
         // F4: a holder that sees a higher epoch stops at once.
         if let Some(holder) = &self.holder
             && !record.may_append(&self.me())
@@ -595,6 +630,11 @@ impl<S: Store + 'static> Actor<S> {
             self.report_fenced(&record, held);
         }
         self.advance_target(&record).await;
+        if self.probe.is_some() {
+            self.advance_probe().await;
+        } else {
+            self.open_if_sealed_to_me(&record).await;
+        }
     }
 
     fn report_fenced(&self, record: &PlacementRecord, held: Epoch) {
@@ -677,20 +717,173 @@ impl<S: Store + 'static> Actor<S> {
                 }
                 if let Some(record) = self.record() {
                     self.advance_target(&record).await;
+                    if self.target.is_none() && self.probe.is_none() {
+                        self.open_if_sealed_to_me(&record).await;
+                    }
                 }
             }
             PlaceMessage::Fenced(report) => self.on_fenced(from, report),
-            PlaceMessage::ClaimRequest { .. } => {
-                // Quorum voting is not served by this node yet.
-                self.inner.send_place(
-                    from,
-                    &PlaceMessage::ClaimRefused {
-                        reason: "not_voter".into(),
-                    },
-                );
+            PlaceMessage::ClaimRequest {
+                log_id,
+                epoch,
+                parent,
+                reason,
+            } => {
+                let request = ClaimRequest {
+                    log_id,
+                    epoch,
+                    parent,
+                    manual: reason == Reason::Takeover,
+                };
+                if let Some(reply) = self.vote(&request) {
+                    self.inner.send_place(from, &reply);
+                }
             }
-            PlaceMessage::ClaimVote { .. } | PlaceMessage::ClaimRefused { .. } => {}
+            PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
+            // A refusal only means fewer votes; the claim retries on its schedule.
+            PlaceMessage::ClaimRefused { .. } => {}
         }
+    }
+
+    // ----- quorum votes -----
+
+    /// Answers a `claim_request` as a voter (V1-V4): the promise is persisted in the same
+    /// transaction that decides, and that transaction commits before the vote is sent.
+    fn vote(&mut self, request: &ClaimRequest) -> Option<PlaceMessage> {
+        if request.log_id != self.log_id {
+            return None;
+        }
+        let view = self.inner.membership.view();
+        let me = self.me();
+        let now = self.now();
+        // V3 asks whether this voter heard the holder; a voter that is the holder hears itself.
+        let holder_heard_ms = self.record().and_then(|r| r.holder()).and_then(|holder| {
+            if holder == me {
+                Some(now)
+            } else {
+                self.inner.last_heard(&holder)
+            }
+        });
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let key = Arc::clone(&self.inner.key);
+        let cast = self.inner.store.write(|txn| {
+            let line = log.canonical_line(&*txn)?;
+            let complete_seq = line.last().map_or(0, |e| e.seq);
+            let voter = VoterView {
+                me,
+                policy: view.policy(),
+                line: &line,
+                complete_seq,
+                holder_heard_ms,
+                now_ms: now,
+            };
+            match cast_vote(txn, &key, request, &voter) {
+                Ok(vote) => Ok(Ok(vote)),
+                Err(CastError::Refused(refusal)) => Ok(Err(refusal.code())),
+                // The store keeps one fork point per epoch and never lowers a promise (V1).
+                Err(CastError::Store(
+                    core_store::StoreError::Fenced { .. } | core_store::StoreError::Conflict(_),
+                )) => Ok(Err("promised")),
+                Err(CastError::Store(error)) => Err(NodeError::Store(error)),
+                Err(CastError::Vote(_)) => Err(NodeError::Refused("vote".into())),
+            }
+        });
+        match cast {
+            Ok(Ok(vote)) => Some(PlaceMessage::ClaimVote { vote }),
+            Ok(Err(reason)) => Some(PlaceMessage::ClaimRefused {
+                reason: reason.to_owned(),
+            }),
+            Err(_) => None,
+        }
+    }
+
+    /// Counts a vote for this node's pending claim; claims once the certificate is complete.
+    async fn on_vote(&mut self, vote: SignedVote) {
+        let Some(claim) = &mut self.claim else {
+            return;
+        };
+        if !claim.tally.add(vote) {
+            return;
+        }
+        self.claim_if_certified().await;
+    }
+
+    async fn claim_if_certified(&mut self) {
+        let Some(votes) = self.claim.as_ref().and_then(|c| c.tally.certificate()) else {
+            return;
+        };
+        let Some(claim) = self.claim.take() else {
+            return;
+        };
+        let Some(record) = self.record() else {
+            return;
+        };
+        // The certificate is for exactly this parent and epoch; a changed log means a new claim.
+        if record.tip != claim.request.parent
+            || claim_epoch(&record, &self.me()) != claim.request.epoch
+        {
+            return;
+        }
+        let _ = self.claim_failover(&record, votes).await;
+    }
+
+    /// Asks every voter for a vote on a failover claim over the canonical tip (C1 §5.8), voting
+    /// itself when it is a voter. Re-asks on `stagger_ms × 2^attempt`; after the last attempt it
+    /// waits a full window.
+    async fn request_votes(&mut self, record: &PlacementRecord, quorum: &Quorum) {
+        let now = self.now();
+        let me = self.me();
+        let request = ClaimRequest {
+            log_id: self.log_id,
+            epoch: claim_epoch(record, &me),
+            parent: record.tip,
+            manual: false,
+        };
+        let same = self.claim.as_ref().is_some_and(|c| c.request == request);
+        if same && self.claim.as_ref().is_some_and(|c| now < c.retry_at_ms) {
+            return;
+        }
+        let view = self.inner.membership.view();
+        let policy = view.policy();
+        let attempt = self
+            .claim
+            .as_ref()
+            .filter(|_| same)
+            .map_or(0, |c| c.attempt + 1);
+        let (attempt, retry_at_ms) = match claim_retry_at(policy, attempt, now) {
+            Some(at) => (attempt, at),
+            None => (0, now.saturating_add(policy.after_ms)),
+        };
+        // Votes already in stay valid for the same claim.
+        let tally = match self.claim.take() {
+            Some(claim) if same => claim.tally,
+            _ => Tally::new(request, quorum.clone()),
+        };
+        self.claim = Some(PendingClaim {
+            request,
+            tally,
+            attempt,
+            retry_at_ms,
+        });
+        let message = PlaceMessage::ClaimRequest {
+            log_id: request.log_id,
+            epoch: request.epoch,
+            parent: request.parent,
+            reason: Reason::Failover,
+        };
+        for voter in &quorum.voters {
+            if *voter == me {
+                if let Some(PlaceMessage::ClaimVote { vote }) = self.vote(&request)
+                    && let Some(claim) = &mut self.claim
+                {
+                    claim.tally.add(vote);
+                }
+            } else {
+                self.inner.send_place(*voter, &message);
+            }
+        }
+        self.claim_if_certified().await;
     }
 
     fn on_fenced(&mut self, from: core_proto::NodeId, report: core_placement::FencedReport) {
@@ -1235,7 +1428,9 @@ impl<S: Store + 'static> Actor<S> {
         {
             let _ = self.write_checkpoint();
         }
-        if self.holder.is_none() && self.target.is_none() {
+        if self.probe.is_some() {
+            self.advance_probe().await;
+        } else if self.holder.is_none() && self.target.is_none() {
             self.consider_failover().await;
         }
     }
@@ -1278,17 +1473,30 @@ impl<S: Store + 'static> Actor<S> {
             now_ms: self.now(),
         };
         if let FailoverDecision::Claim { .. } = evaluate(&input) {
-            let _ = self.claim_failover(&record).await;
+            match &view.policy().quorum {
+                None => {
+                    let _ = self.claim_failover(&record, Vec::new()).await;
+                }
+                Some(quorum) => self.request_votes(&record, quorum).await,
+            }
+        } else {
+            // The holder came back, the log moved on, or this node is no longer due.
+            self.claim = None;
         }
     }
 
-    /// Claims by failover over the canonical tip, then materializes and takes over.
-    async fn claim_failover(&mut self, record: &PlacementRecord) -> Result<(), NodeError> {
+    /// Claims by failover over the canonical tip (with the quorum certificate when the policy has
+    /// one), then materializes and takes over.
+    async fn claim_failover(
+        &mut self,
+        record: &PlacementRecord,
+        votes: Vec<core_proto::bcbor::Value>,
+    ) -> Result<(), NodeError> {
         let open = EpochOpen {
             agent_id: None,
             reason: Reason::Failover,
             prior_epoch: Some(record.epoch),
-            votes: Vec::new(),
+            votes,
             store_format: core_log::allowlist::STORE_FORMAT,
             runtime_parity: Some(self.inner.parity.clone()),
             prior_head_seen: Some(record.tip),
@@ -1303,6 +1511,13 @@ impl<S: Store + 'static> Actor<S> {
             .store
             .write(|txn| log.claim(txn, &key, &open, record.tip, ts))?;
         self.inner.publish(self.log_id, &[entry]);
+        self.install_canonical().await
+    }
+
+    /// Materializes the whole canonical line into staging, installs it into the backend and
+    /// becomes holder (after a claim whose own staging was not verified: failover, or an open
+    /// recovered after a restart).
+    async fn install_canonical(&mut self) -> Result<(), NodeError> {
         let staging = self
             .inner
             .config
@@ -1325,14 +1540,185 @@ impl<S: Store + 'static> Actor<S> {
         self.become_holder().await.map(|_| ())
     }
 
-    /// After a restart: a holder of record resumes holding (its local store is the materialized
-    /// one); everything else waits for replication.
+    // ----- restart: the crash table and the startup probe -----
+
+    /// After a restart, from the log alone (C1 §5.5 crash table): a source that sealed keeps
+    /// resending `commit` and never writes again; a holder of record, or a target whose seal has
+    /// no open yet, first runs the startup probe; anything else discards stale staging and waits
+    /// for replication.
     async fn resume(&mut self) {
+        let Some(record) = self.record() else {
+            return;
+        };
+        let me = self.me();
+        match recover_source(&record, &me) {
+            SourceRecovery::ResendCommit { to, seal } => {
+                self.resend_commit(&record, to, seal).await;
+            }
+            SourceRecovery::ResumeAfterStartupCheck => self.start_probe(),
+            SourceRecovery::NotHolder => match recover_target(&record, &me) {
+                TargetRecovery::WriteOpen { .. } | TargetRecovery::ResumeAfterStartupCheck => {
+                    self.start_probe();
+                }
+                TargetRecovery::Nothing => {
+                    let _ = std::fs::remove_dir_all(self.staging_dir());
+                }
+            },
+        }
+    }
+
+    fn staging_dir(&self) -> PathBuf {
+        self.inner
+            .config
+            .data_dir
+            .join("staging")
+            .join(hex::encode(self.log_id.as_bytes()))
+    }
+
+    /// A source restarted after its seal: committed, resending `commit` to the target until its
+    /// `epoch_open` (or any higher epoch) is seen.
+    async fn resend_commit(&mut self, record: &PlacementRecord, to: Epoch, seal: Pos) {
+        let (machine, actions) = MoveSource::resume_committed(
+            record,
+            to,
+            seal,
+            core_log::allowlist::STORE_FORMAT,
+            self.inner.parity.clone(),
+            self.now(),
+        );
+        self.inner.note_move(to.claimant, self.log_id);
+        self.source = Some(SourceMove {
+            machine,
+            target: to.claimant,
+            reply: None,
+        });
+        for action in actions {
+            let _ = self.perform_source(action).await;
+        }
+    }
+
+    fn start_probe(&mut self) {
+        let now = self.now();
+        let window = u64::try_from(self.inner.config.startup_probe.as_millis()).unwrap_or(u64::MAX);
+        self.probe = Some(Probe {
+            started_ms: now,
+            deadline_ms: now.saturating_add(window),
+        });
+    }
+
+    /// What the startup probe found so far: store peers heard since it started (no quorum), or a
+    /// majority of voters heard (quorum); `NoAnswer` once the window has passed without that.
+    fn probe_outcome(&self, probe: &Probe) -> Option<StartupProbe> {
+        let view = self.inner.membership.view();
+        let policy = view.policy();
+        let me = self.me();
+        let now = self.now();
+        let heard_since = |node: &core_proto::NodeId| {
+            self.inner
+                .last_heard(node)
+                .filter(|t| *t >= probe.started_ms)
+        };
+        let answered = match &policy.quorum {
+            Some(quorum) => {
+                let heard: BTreeMap<core_proto::NodeId, u64> = quorum
+                    .voters
+                    .iter()
+                    .filter_map(|voter| heard_since(voter).map(|t| (*voter, t)))
+                    .collect();
+                majority_heard_at(policy, &me, &heard, now).map(|_| StartupProbe::MajorityAnswered)
+            }
+            None => view
+                .members()
+                .filter(|node| **node != me && view.has_capability(node, Capability::STORE))
+                .any(|node| heard_since(node).is_some())
+                .then_some(StartupProbe::PeerAnswered),
+        };
+        answered.or((now >= probe.deadline_ms).then_some(StartupProbe::NoAnswer))
+    }
+
+    /// Ends the probe once its outcome allows resuming (P-44), then acts on the log as it is now:
+    /// resume holding, or open the epoch a seal names for this node. A peer that revealed a higher
+    /// epoch has fenced this node through the log by then. Without an outcome that allows it, the
+    /// node keeps waiting for answers.
+    async fn advance_probe(&mut self) {
+        let Some(probe) = &self.probe else {
+            return;
+        };
+        let Some(outcome) = self.probe_outcome(probe) else {
+            return;
+        };
+        if !may_resume(self.inner.membership.view().policy(), outcome) {
+            return;
+        }
+        self.probe = None;
         let Some(record) = self.record() else {
             return;
         };
         if record.may_append(&self.me()) {
             let _ = self.become_holder().await;
+        } else {
+            self.open_if_sealed_to_me(&record).await;
         }
+    }
+
+    /// The target's crash-table row without a move in progress: a seal names this node's epoch
+    /// and no open followed. Once the seal is stored with its payload, writes the `epoch_open` over
+    /// it (the epoch and seq are fixed by the seal), materializes the line and takes over.
+    async fn open_if_sealed_to_me(&mut self, record: &PlacementRecord) {
+        if self.target.is_some() || self.holder.is_some() {
+            return;
+        }
+        let TargetRecovery::WriteOpen {
+            prior_epoch, seal, ..
+        } = recover_target(record, &self.me())
+        else {
+            return;
+        };
+        let stored = self
+            .inner
+            .store
+            .read(|txn| txn.entry(&seal.hash))
+            .ok()
+            .flatten()
+            .is_some_and(|e| e.payload_state == PayloadState::Stored);
+        if !stored {
+            return;
+        }
+        let open = EpochOpen {
+            agent_id: None,
+            reason: Reason::Move,
+            prior_epoch: Some(prior_epoch),
+            votes: Vec::new(),
+            store_format: core_log::allowlist::STORE_FORMAT,
+            runtime_parity: Some(self.inner.parity.clone()),
+            prior_head_seen: None,
+            uncertain: Vec::new(),
+        };
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let key = Arc::clone(&self.inner.key);
+        let ts = self.inner.clock.wall_ms();
+        let Ok((entry, _)) = self
+            .inner
+            .store
+            .write(|txn| log.claim(txn, &key, &open, seal, ts))
+        else {
+            return;
+        };
+        self.inner.publish(self.log_id, &[entry]);
+        let _ = self.install_canonical().await;
+    }
+}
+
+/// The epoch a claim over `record`'s canonical tip takes: `max_n_seen + 1`, above the sealed-to
+/// epoch when the tip is a seal (as `AgentLog::claim` computes it), claimed by `me`.
+fn claim_epoch(record: &PlacementRecord, me: &core_proto::NodeId) -> Epoch {
+    let sealed_to = match record.state {
+        core_store::PlacementState::SealedTo(next) => next.n,
+        _ => 0,
+    };
+    Epoch {
+        n: record.max_n_seen.max(sealed_to) + 1,
+        claimant: *me,
     }
 }

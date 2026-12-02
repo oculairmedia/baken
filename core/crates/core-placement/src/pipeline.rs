@@ -373,6 +373,38 @@ impl MoveSource {
         (source, vec![SourceAction::SendPrepare(prepare)])
     }
 
+    /// A source that restarted after its seal ([`SourceRecovery::ResendCommit`]): committed from
+    /// the start, it sends `commit {seal}` now and every [`COMMIT_RESEND_MS`] until the target's
+    /// `epoch_open` (or any higher epoch) is seen. `record` is the source's record, sealed to `to`.
+    #[must_use]
+    pub fn resume_committed(
+        record: &PlacementRecord,
+        to: Epoch,
+        seal: Pos,
+        store_format: u64,
+        runtime_parity: String,
+        now_ms: u64,
+    ) -> (Self, Vec<SourceAction>) {
+        let source = Self {
+            prepare: Prepare {
+                log_id: record.log_id,
+                from: record.epoch,
+                proposed: to,
+                store_format,
+                runtime_parity,
+            },
+            options: MoveOptions {
+                quiesce_timeout_ms: 0,
+                stop_turn: false,
+            },
+            phase: SourcePhase::Committed {
+                seal,
+                resend_at_ms: now_ms.saturating_add(COMMIT_RESEND_MS),
+            },
+        };
+        (source, vec![SourceAction::SendCommit { seal }])
+    }
+
     /// The current phase.
     #[must_use]
     pub const fn phase(&self) -> &SourcePhase {
