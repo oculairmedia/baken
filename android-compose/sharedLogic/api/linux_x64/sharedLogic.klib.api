@@ -55612,12 +55612,20 @@ final class com.letta.mobile.data.node.info/RuntimePatchSet { // com.letta.mobil
     final object Companion { // com.letta.mobile.data.node.info/RuntimePatchSet.Companion|null[0]
         final const val SOURCE_BOOT_LINE // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_BOOT_LINE|{}SOURCE_BOOT_LINE[0]
             final fun <get-SOURCE_BOOT_LINE>(): kotlin/String // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_BOOT_LINE.<get-SOURCE_BOOT_LINE>|<get-SOURCE_BOOT_LINE>(){}[0]
+        final const val SOURCE_STATUS_FILE // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_STATUS_FILE|{}SOURCE_STATUS_FILE[0]
+            final fun <get-SOURCE_STATUS_FILE>(): kotlin/String // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_STATUS_FILE.<get-SOURCE_STATUS_FILE>|<get-SOURCE_STATUS_FILE>(){}[0]
 
         final val UNKNOWN // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.UNKNOWN|{}UNKNOWN[0]
             final fun <get-UNKNOWN>(): com.letta.mobile.data.node.info/RuntimePatchSet // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.UNKNOWN.<get-UNKNOWN>|<get-UNKNOWN>(){}[0]
 
         final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.node.info/RuntimePatchSet> // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.serializer|serializer(){}[0]
     }
+}
+
+final class com.letta.mobile.data.node.info/RuntimePatchStatusFileSource : com.letta.mobile.data.node.info/RuntimePatchSetSource { // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource|null[0]
+    constructor <init>(kotlin/Function0<kotlin/String?>) // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource.<init>|<init>(kotlin.Function0<kotlin.String?>){}[0]
+
+    final fun current(): com.letta.mobile.data.node.info/RuntimePatchSet // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource.current|current(){}[0]
 }
 
 final class com.letta.mobile.data.node.info/StoreFormatVersion { // com.letta.mobile.data.node.info/StoreFormatVersion|null[0]

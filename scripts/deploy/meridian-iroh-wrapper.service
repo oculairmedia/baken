@@ -45,6 +45,7 @@ ExecStart=/opt/meridian/iroh-wrapper/current/bin/meridian-iroh-wrapper \
   app-server-serve-iroh \
   --app-server-url ws://127.0.0.1:4500 \
   --app-server-pid-file /run/meridian-appserver/main.pid \
+  --runtime-patch-status-file /run/meridian-appserver/lcp-patches.status \
   --iroh-port 4501 \
   --iroh-secret-key-file /etc/meridian/iroh-secret.key \
   --pairing-store-file /etc/meridian/paired-peers.json \

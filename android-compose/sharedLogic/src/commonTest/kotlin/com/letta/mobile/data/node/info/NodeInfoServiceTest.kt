@@ -20,6 +20,49 @@ class NodeInfoServiceTest {
     }
 
     @Test
+    fun bootLineParsesTheIdsDigestWhenTheLoaderPrintsOne() {
+        val digest = "0123456789abcdef".repeat(4)
+
+        val set = RuntimePatchBootLine.parse("[letta-code-patch] lcp-patches applied=43 skipped=0 ids_sha256=$digest")
+
+        assertEquals(RuntimePatchSet(RuntimePatchSet.SOURCE_BOOT_LINE, applied = 43, skipped = 0, digest = digest), set)
+        assertNull(RuntimePatchBootLine.parse("lcp-patches applied=43 skipped=0 ids_sha256=NOT-HEX")?.digest)
+        assertNull(RuntimePatchBootLine.parse("lcp-patches applied=43 skipped=0 ids_sha256=${digest}ff")?.digest)
+    }
+
+    @Test
+    fun statusFileSourceReadsTheLoaderSummaryOnEveryCall() {
+        val digest = "fedcba9876543210".repeat(4)
+        var text: String? = null
+        val source = RuntimePatchStatusFileSource { text }
+
+        assertEquals(RuntimePatchSet.UNKNOWN, source.current(), "no file yet")
+
+        text = "lcp-patches applied=43 skipped=0 ids_sha256=$digest\n"
+        assertEquals(RuntimePatchSet(RuntimePatchSet.SOURCE_STATUS_FILE, applied = 43, skipped = 0, digest = digest), source.current())
+
+        text = "lcp-patches applied=42 skipped=1 ids_sha256=$digest\n"
+        assertEquals(42, source.current().applied, "a rewritten file is read again")
+
+        text = "garbage"
+        assertEquals(RuntimePatchSet.UNKNOWN, source.current())
+        assertEquals(RuntimePatchSet.UNKNOWN, RuntimePatchStatusFileSource { error("unreadable") }.current())
+    }
+
+    @Test
+    fun aStatusFileDigestReachesTheWire() = runTest {
+        val digest = "0f".repeat(32)
+        val facts = NodeFacts(
+            runtimePatches = RuntimePatchStatusFileSource { "lcp-patches applied=43 skipped=0 ids_sha256=$digest" },
+        )
+
+        val patches = NodeInfoService(facts).readJson().jsonObject.getValue("runtime_patches").jsonObject
+
+        assertEquals("\"status_file\"", patches.getValue("source").toString())
+        assertEquals("\"$digest\"", patches.getValue("patch_ids_sha256").toString())
+    }
+
+    @Test
     fun observerKeepsTheLatestBootSummaryOnly() {
         val observer = RuntimePatchBootLineObserver()
         assertEquals(RuntimePatchSet.UNKNOWN, observer.current())

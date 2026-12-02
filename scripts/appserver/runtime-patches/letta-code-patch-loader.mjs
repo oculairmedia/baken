@@ -37,10 +37,16 @@
  * text we're matching, this loader logs a warning and returns the
  * original module unchanged. Better unpatched than refusing to start.
  */
+import { createHash } from "node:crypto";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve as resolvePath } from "node:path";
 
 const TARGET_PATH = process.env["LETTA_CLI_PATH_REAL"] ?? "";
+
+// Where the loader also writes its boot summary line, so a node that does not supervise this
+// process (a separate service unit) can read the applied patch set. Unset: no file is written.
+const STATUS_FILE = process.env["LETTA_PATCH_STATUS_FILE"] ?? "";
 
 // lcp-path-parity: children inherit this loader through NODE_OPTIONS but resolve `letta` from
 // PATH, so a PATH entry that is a different @letta-ai/letta-code install (a self-updated global)
@@ -3223,8 +3229,9 @@ const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
   }`,
 }], "orphaned backend runs cannot be aborted after the listener loses its turn");
 
-// Patch order is significant: each step receives the previous step's output.
-const PATCH_STEPS = [
+// Patch order is significant: each step receives the previous step's output. Each key is the
+// step's patch id, the name its applied units are reported under in the boot summary digest.
+const PATCH_STEPS = {
   agentTaskStatus,
   retryOtid,
   agentLazyload,
@@ -3264,18 +3271,79 @@ const PATCH_STEPS = [
   conversationTurnLock,
   liveTokens,
   abortOrphanedRun,
-];
+};
 
 /**
+ * Runs every patch step and names each applied unit: a step that lands one patch reports its id,
+ * a step that lands several (one per anchor family) reports `id`, `id#2`, `id#3`, ... so the id
+ * list always has `appliedPatches` entries.
+ *
  * @param {string} raw
  * @param {string} path
  * @param {boolean} warn
- * @returns {{ source: string; appliedPatches: number; skippedPatches: number }}
+ * @returns {{ source: string; appliedPatches: number; skippedPatches: number; appliedIds: string[] }}
  */
 function patchLettaCodeSource(raw, path, warn) {
   const state = { patched: raw, appliedPatches: 0, skippedPatches: 0, path, warn };
-  for (const step of PATCH_STEPS) step(state);
-  return { source: state.patched, appliedPatches: state.appliedPatches, skippedPatches: state.skippedPatches };
+  /** @type {string[]} */
+  const appliedIds = [];
+  for (const [id, step] of Object.entries(PATCH_STEPS)) {
+    const before = state.appliedPatches;
+    step(state);
+    for (let unit = 1; unit <= state.appliedPatches - before; unit += 1) {
+      appliedIds.push(unit === 1 ? id : `${id}#${unit}`);
+    }
+  }
+  return {
+    source: state.patched,
+    appliedPatches: state.appliedPatches,
+    skippedPatches: state.skippedPatches,
+    appliedIds,
+  };
+}
+
+/**
+ * The lowercase hex sha256 of the applied patch ids, sorted by code unit and joined with `\n`:
+ * the `lcp:` part of the runtime parity string. Two runtimes that applied the same patches
+ * report the same digest whatever order the steps ran in.
+ *
+ * @param {readonly string[]} ids
+ * @returns {string}
+ */
+export function patchIdsDigest(ids) {
+  return createHash("sha256").update([...ids].sort().join("\n"), "utf8").digest("hex");
+}
+
+/**
+ * The boot summary line, without the `[letta-code-patch] ` prefix or a newline.
+ *
+ * @param {{ appliedPatches: number; skippedPatches: number; appliedIds: readonly string[] }} result
+ * @returns {string}
+ */
+export function bootSummary({ appliedPatches, skippedPatches, appliedIds }) {
+  return `lcp-patches applied=${appliedPatches} skipped=${skippedPatches} ids_sha256=${patchIdsDigest(appliedIds)}`;
+}
+
+/**
+ * Replaces LETTA_PATCH_STATUS_FILE with [summary] through a rename, so a reader never sees a
+ * half-written file. A failure is reported and never stops the boot.
+ *
+ * @param {string} summary
+ * @returns {void}
+ */
+function writeStatusFile(summary) {
+  if (!STATUS_FILE) return;
+  const temp = `${STATUS_FILE}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temp, `${summary}\n`, "utf8");
+    renameSync(temp, STATUS_FILE);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    process.stderr.write(
+      `[letta-code-patch] WARN: cannot write LETTA_PATCH_STATUS_FILE=${STATUS_FILE}: ` +
+      `${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  }
 }
 
 /**
@@ -3385,15 +3453,17 @@ export async function load(url, context, nextLoad) {
   const raw = sourceText(result.source);
   if (raw === null) return result;
 
-  const { source: patched, appliedPatches, skippedPatches } = patchLettaCodeSource(raw, path, !appliedOnce);
+  const outcome = patchLettaCodeSource(raw, path, !appliedOnce);
+  const { source: patched, appliedPatches } = outcome;
 
   if (!appliedOnce) {
     // Boot-summary drift alert: after any bundle update the runbook check is
     // that `applied=` matches the expected patch count — a silent fail-open
-    // shows up here instead of only as a buried per-patch stderr warn.
-    process.stderr.write(
-      `[letta-code-patch] lcp-patches applied=${appliedPatches} skipped=${skippedPatches}\n`,
-    );
+    // shows up here instead of only as a buried per-patch stderr warn. The
+    // ids digest lets a node compare the exact patch set, not just its size.
+    const summary = bootSummary(outcome);
+    process.stderr.write(`[letta-code-patch] ${summary}\n`);
+    writeStatusFile(summary);
   }
 
   if (appliedPatches === 0) return result;
