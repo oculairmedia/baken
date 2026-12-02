@@ -2,14 +2,18 @@
 //! state machines of core-log and core-placement.
 //!
 //! - **Holder:** turns and tool calls append through [`AgentLog::append`] after the F4 gate, the
-//!   startup probe and the quorum self-fence; divergences are recorded as
+//!   startup probe, the move gate and the quorum self-fence; divergences are recorded as
 //!   `divergence` entries.
-//! - **Failover:** the evaluator of core-placement each tick, the probe dial, and claims.
+//! - **Move:** [`MoveSource`] and [`MoveTarget`] driven by `baken/place/1` messages; the checkpoint
+//!   is folded with [`StateFold`] and verified by the target the same way. Crashes can be injected
+//!   at the nine points of [`MovePoint`].
+//! - **Failover:** the evaluator of core-placement each tick, the probe dial, claims with or
+//!   without a quorum (votes cast with persisted promises), and restart recovery.
 //!
 //! Turns are atomic here (a turn appends all its entries in one transaction), so a move's quiesce
 //! completes at once.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use core_log::driver::Notice;
@@ -20,16 +24,22 @@ use core_log::{
     AgentLog, DivergenceProjection, EpochOpen, LogError, Payload, Pos, Reason, SignedEntry,
     TouchedConversation,
 };
+use core_membership::policy::FailoverPolicy;
 use core_membership::{MemberStatus, MembershipView};
 use core_placement::failover::{
     self, FailoverDecision, FailoverInput, Liveness, PeerFacts, StartupProbe,
 };
-use core_placement::{PlaceMessage, PlacementRecord};
-use core_proto::{AgentId, ConversationId, NodeId};
+use core_placement::pipeline::{
+    MoveOptions, Prepare, SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent,
+    TargetFacts, TargetPhase, check_prepare, check_request, recover_target,
+};
+use core_placement::voter::{ClaimRequest, VoterView, cast_vote};
+use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, Tally};
+use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::{EntryHash, LogId, PayloadState, PlacementState, Store, StoredEntry};
 
 use crate::model::{PARITY, PROBE_INTERVAL_MS, STARTUP_PROBE_MS, STORE_FORMAT, TICK_MS};
-use crate::world::{AgentState, Node, World, probe};
+use crate::world::{AgentState, MovePoint, Node, PendingClaim, World, crash, probe, send_place};
 
 /// Why a node refused a turn (the input gate, C1 §5.6).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,6 +59,17 @@ pub enum Refusal {
     SelfFenced,
     /// The log refused the append.
     Log(String),
+}
+
+/// Why a move could not start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoveRefusal {
+    /// The node is down or holds no log.
+    NoLog,
+    /// core-placement's request check refused it.
+    Request(String),
+    /// A move or claim is already running.
+    Busy,
 }
 
 fn read<T>(node: &Node, f: impl FnOnce(&dyn core_store::Txn) -> Result<T, LogError>) -> Option<T> {
@@ -129,6 +150,20 @@ fn view(node: &Node) -> Option<MembershipView> {
     node.judge.view()
 }
 
+fn crash_point(world: &World, name: u8, point: MovePoint) -> bool {
+    let armed = world.node(name).st.borrow().crash_at == Some(point);
+    if armed {
+        world
+            .node(name)
+            .st
+            .borrow_mut()
+            .move_log
+            .push(format!("crash at {point:?}"));
+        crash(world, name);
+    }
+    armed
+}
+
 fn note(world: &World, name: u8, text: String) {
     world.node(name).st.borrow_mut().move_log.push(text);
 }
@@ -174,6 +209,9 @@ fn gate(node: &Node, log: LogId) -> Result<(), Refusal> {
         return Err(Refusal::StartupProbe);
     }
     let agent = st.agents.get(&log);
+    if agent.is_some_and(|a| a.moving) {
+        return Err(Refusal::Moving);
+    }
     if agent.is_some_and(|a| a.self_fenced) {
         return Err(Refusal::SelfFenced);
     }
@@ -353,13 +391,61 @@ pub(crate) fn manual_claim(
     let node = world.node(name);
     let log = log_id(agent);
     let record = record(node, log).ok_or("no log")?;
+    let policy = view(node).ok_or("no membership")?.policy().clone();
+    if reason == Reason::Takeover && policy.quorum.is_some() {
+        start_quorum_claim(world, name, log, &record, reason, &policy);
+        return Ok(());
+    }
     let open = takeover_open(node, log, &record, reason, Vec::new());
     claim(world, name, log, &open, record.tip)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
 
-// ----- checkpoints -----
+// ----- moves -----
+
+/// Starts moving `agent` from node `name` (the holder) to `target`.
+pub(crate) fn start_move(
+    world: &World,
+    name: u8,
+    agent: &AgentId,
+    target: NodeId,
+) -> Result<(), MoveRefusal> {
+    let node = world.node(name);
+    let log = log_id(agent);
+    if !node.is_up() {
+        return Err(MoveRefusal::NoLog);
+    }
+    let record = record(node, log).ok_or(MoveRefusal::NoLog)?;
+    let view = view(node).ok_or(MoveRefusal::NoLog)?;
+    check_request(&record, &view, &node.id, &target)
+        .map_err(|r| MoveRefusal::Request(format!("{r:?}")))?;
+    {
+        let st = node.st.borrow();
+        if st
+            .agents
+            .get(&log)
+            .is_some_and(|a| a.source.is_some() || a.claim.is_some())
+        {
+            return Err(MoveRefusal::Busy);
+        }
+    }
+    let now = world.now_ms();
+    let (source, actions) = MoveSource::start(
+        &record,
+        target,
+        STORE_FORMAT,
+        PARITY.into(),
+        MoveOptions {
+            quiesce_timeout_ms: view.policy().quiesce_timeout_ms,
+            stop_turn: false,
+        },
+        now,
+    );
+    note(world, name, format!("move to {target} started at {now}"));
+    drive_source(world, name, log, target, source, actions, VecDeque::new());
+    Ok(())
+}
 
 pub(crate) fn checkpoint_payload(node: &Node, log: LogId) -> Payload {
     let line = line(node, log);
@@ -377,19 +463,573 @@ pub(crate) fn checkpoint_payload(node: &Node, log: LogId) -> Payload {
     })
 }
 
+#[allow(clippy::too_many_lines)]
+fn drive_source(
+    world: &World,
+    name: u8,
+    log: LogId,
+    target: NodeId,
+    mut source: MoveSource,
+    mut actions: Vec<SourceAction>,
+    mut events: VecDeque<SourceEvent>,
+) {
+    let node = world.node(name);
+    loop {
+        for action in std::mem::take(&mut actions) {
+            match action {
+                SourceAction::SendPrepare(p) => {
+                    send_place(
+                        world,
+                        name,
+                        target,
+                        &PlaceMessage::Prepare {
+                            log_id: p.log_id,
+                            from: p.from,
+                            proposed: p.proposed,
+                            store_format: p.store_format,
+                            runtime_parity: p.runtime_parity,
+                        },
+                    );
+                    if crash_point(world, name, MovePoint::SourceAfterPrepare) {
+                        return;
+                    }
+                }
+                SourceAction::GateMoving => {
+                    agent_mut(node, log, |a| a.moving = true);
+                    if crash_point(world, name, MovePoint::SourceAfterQuiesce) {
+                        return;
+                    }
+                    events.push_back(SourceEvent::TurnIdle);
+                }
+                SourceAction::GateReopen => agent_mut(node, log, |a| a.moving = false),
+                SourceAction::StopTurn => events.push_back(SourceEvent::TurnIdle),
+                SourceAction::WriteCheckpoint => {
+                    // The holder writes through the log directly: its own gate is `moving`.
+                    match append(world, node, log, &[checkpoint_payload(node, log)]) {
+                        Ok(pos) => {
+                            if crash_point(world, name, MovePoint::SourceAfterCheckpoint) {
+                                return;
+                            }
+                            events.push_back(SourceEvent::CheckpointWritten(pos));
+                        }
+                        Err(_) => events.push_back(SourceEvent::HigherEpochSeen),
+                    }
+                }
+                SourceAction::TopUp => {}
+                SourceAction::WriteSeal {
+                    next_epoch,
+                    checkpoint,
+                } => {
+                    let judge = Rc::clone(&node.judge);
+                    let now = world.now_ms();
+                    let sealed = node.store().write(|txn| {
+                        AgentLog::new(log, &*judge).seal(
+                            txn,
+                            &node.key,
+                            Some(next_epoch),
+                            checkpoint,
+                            now,
+                        )
+                    });
+                    match sealed {
+                        Ok(entry) => {
+                            publish(node, log, vec![entry.hash()]);
+                            note(world, name, format!("sealed to {next_epoch:?} at {now}"));
+                            if crash_point(world, name, MovePoint::SourceAfterSeal) {
+                                return;
+                            }
+                            events.push_back(SourceEvent::SealWritten(Pos {
+                                seq: entry.header().seq,
+                                hash: entry.hash(),
+                            }));
+                        }
+                        Err(_) => events.push_back(SourceEvent::HigherEpochSeen),
+                    }
+                }
+                SourceAction::SendCommit { seal } => {
+                    send_commit(world, name, log, target, seal);
+                    if crash_point(world, name, MovePoint::SourceAfterCommit) {
+                        return;
+                    }
+                }
+                SourceAction::SendAbort(reason) => {
+                    note(world, name, format!("move aborted: {}", reason.code()));
+                    send_place(
+                        world,
+                        name,
+                        target,
+                        &PlaceMessage::Abort {
+                            reason: reason.code().into(),
+                        },
+                    );
+                }
+            }
+        }
+        let Some(event) = events.pop_front() else {
+            break;
+        };
+        actions = source.handle(&event, world.now_ms());
+    }
+    let finished = matches!(source.phase(), SourcePhase::Done | SourcePhase::Aborted(_));
+    if !node.is_up() {
+        return;
+    }
+    if finished {
+        note(
+            world,
+            name,
+            format!("move source finished: {:?}", source.phase()),
+        );
+    }
+    agent_mut(node, log, |a| {
+        if finished {
+            a.source = None;
+            a.moving = false;
+        } else {
+            a.source = Some((target, source));
+        }
+    });
+}
+
+fn send_commit(world: &World, name: u8, log: LogId, target: NodeId, seal: Pos) {
+    let node = world.node(name);
+    let Some(entry) = read(node, |txn| Ok(txn.entry(&seal.hash)?)).flatten() else {
+        return;
+    };
+    let Ok(signed) = SignedEntry::from_stored(&entry) else {
+        return;
+    };
+    let now = world.now_ms();
+    agent_mut(node, log, |a| a.last_commit_ms = Some(now));
+    send_place(
+        world,
+        name,
+        target,
+        &PlaceMessage::Commit {
+            seal: signed.to_bytes(),
+        },
+    );
+}
+
 fn agent_mut(node: &Node, log: LogId, f: impl FnOnce(&mut AgentState)) {
     f(node.st.borrow_mut().agents.entry(log).or_default());
 }
 
+/// The target's view of one move.
+fn find_checkpoint(node: &Node, log: LogId, from: Epoch, after_seq: u64) -> Option<Pos> {
+    let line = line(node, log);
+    let checkpoint = line
+        .iter()
+        .rev()
+        .find(|e| e.kind == kind::CHECKPOINT && e.epoch == from && e.seq > after_seq)?;
+    let complete = line
+        .iter()
+        .take_while(|e| e.seq <= checkpoint.seq)
+        .all(StoredEntry::payload_complete);
+    complete.then_some(Pos {
+        seq: checkpoint.seq,
+        hash: checkpoint.entry_hash,
+    })
+}
+
+/// Materializes the canonical line below `checkpoint` and compares it with the checkpoint.
+fn verify(node: &Node, log: LogId, checkpoint: Pos) -> bool {
+    let line = line(node, log);
+    let Some(entry) = line.iter().find(|e| e.entry_hash == checkpoint.hash) else {
+        return false;
+    };
+    let Some(Payload::Checkpoint(expected)) = payload(node, entry) else {
+        return false;
+    };
+    let before: Vec<StoredEntry> = line
+        .iter()
+        .take_while(|e| e.seq < checkpoint.seq)
+        .cloned()
+        .collect();
+    let (fold, _) = fold_line(node, &before);
+    fold.matches(&expected) && !node.st.borrow().corrupt_materialize
+}
+
+fn move_open(prior_epoch: Epoch) -> EpochOpen {
+    EpochOpen {
+        agent_id: None,
+        reason: Reason::Move,
+        prior_epoch: Some(prior_epoch),
+        votes: Vec::new(),
+        store_format: STORE_FORMAT,
+        runtime_parity: Some(PARITY.into()),
+        prior_head_seen: None,
+        uncertain: Vec::new(),
+    }
+}
+
+/// The target's machine plus what it needs that the machine keeps private.
+#[derive(Debug)]
+pub(crate) struct TargetMove {
+    pub(crate) source: NodeId,
+    pub(crate) from: Epoch,
+    pub(crate) prepared_seq: u64,
+    pub(crate) machine: MoveTarget,
+}
+
+fn drive_target(world: &World, name: u8, log: LogId, mut mv: TargetMove, first: Vec<TargetEvent>) {
+    let node = world.node(name);
+    let mut events: VecDeque<TargetEvent> = first.into();
+    while let Some(event) = events.pop_front() {
+        for action in mv.machine.handle(&event, world.now_ms()) {
+            match action {
+                TargetAction::Materialize { checkpoint } => {
+                    events.push_back(TargetEvent::Materialized {
+                        matches: verify(node, log, checkpoint),
+                    });
+                }
+                TargetAction::SendVerified(checkpoint) => {
+                    send_place(
+                        world,
+                        name,
+                        mv.source,
+                        &PlaceMessage::Verified { checkpoint },
+                    );
+                    if crash_point(world, name, MovePoint::TargetAfterVerified) {
+                        return;
+                    }
+                }
+                TargetAction::SendVerifyFailed => {
+                    note(world, name, "verify failed".into());
+                    send_place(
+                        world,
+                        name,
+                        mv.source,
+                        &PlaceMessage::VerifyFailed {
+                            diffs: Vec::new(),
+                            refs_mismatch: false,
+                        },
+                    );
+                }
+                TargetAction::WriteOpen { prior_epoch, seal } => {
+                    if crash_point(world, name, MovePoint::TargetAfterCommit) {
+                        return;
+                    }
+                    if claim(world, name, log, &move_open(prior_epoch), seal).is_ok() {
+                        if crash_point(world, name, MovePoint::TargetAfterOpen) {
+                            return;
+                        }
+                        events.push_back(TargetEvent::OpenWritten);
+                    }
+                }
+                TargetAction::SendAbort(reason) => send_place(
+                    world,
+                    name,
+                    mv.source,
+                    &PlaceMessage::Abort {
+                        reason: reason.code().into(),
+                    },
+                ),
+                TargetAction::TakeOver | TargetAction::DiscardStaging => {}
+            }
+        }
+    }
+    if !node.is_up() {
+        return;
+    }
+    let finished = matches!(
+        mv.machine.phase(),
+        TargetPhase::Opened | TargetPhase::Aborted(_)
+    );
+    let mut st = node.st.borrow_mut();
+    let agent = st.agents.entry(log).or_default();
+    if finished {
+        agent.pending_commit = None;
+    } else {
+        st.targets.insert(log, mv);
+    }
+}
+
+// ----- quorum claims -----
+
+fn start_quorum_claim(
+    world: &World,
+    name: u8,
+    log: LogId,
+    record: &PlacementRecord,
+    reason: Reason,
+    policy: &FailoverPolicy,
+) {
+    let Some(quorum) = policy.quorum.clone() else {
+        return;
+    };
+    let node = world.node(name);
+    let now = world.now_ms();
+    let request = ClaimRequest {
+        log_id: log,
+        epoch: Epoch {
+            n: record.max_n_seen + 1,
+            claimant: node.id,
+        },
+        parent: record.tip,
+        manual: reason == Reason::Takeover,
+    };
+    let mut tally = Tally::new(request, quorum.clone());
+    if quorum.voters.contains(&node.id)
+        && let Some(vote) = vote(world, name, &request)
+    {
+        tally.add(vote);
+    }
+    let attempt = node
+        .st
+        .borrow()
+        .agents
+        .get(&log)
+        .map_or(0, |a| a.claim_attempt);
+    let wait = policy
+        .stagger_ms
+        .max(TICK_MS)
+        .saturating_mul(1 << attempt.min(16));
+    agent_mut(node, log, |a| {
+        a.claim = Some(PendingClaim {
+            tally,
+            reason,
+            prior: record.epoch,
+            parent: record.tip,
+            deadline_ms: now + wait,
+        });
+    });
+    for voter in quorum.voters.iter().filter(|v| **v != node.id) {
+        send_place(
+            world,
+            name,
+            *voter,
+            &PlaceMessage::ClaimRequest {
+                log_id: log,
+                epoch: request.epoch,
+                parent: request.parent,
+                reason,
+            },
+        );
+    }
+    try_certified_claim(world, name, log);
+}
+
+fn try_certified_claim(world: &World, name: u8, log: LogId) {
+    let node = world.node(name);
+    let ready = {
+        let st = node.st.borrow();
+        st.agents.get(&log).and_then(|a| {
+            a.claim
+                .as_ref()
+                .and_then(|c| c.tally.certificate().map(|cert| (cert, c.clone())))
+        })
+    };
+    let Some((certificate, pending)) = ready else {
+        return;
+    };
+    agent_mut(node, log, |a| a.claim = None);
+    let Some(record) = record(node, log) else {
+        return;
+    };
+    let open = EpochOpen {
+        votes: certificate,
+        prior_epoch: Some(pending.prior),
+        ..takeover_open(node, log, &record, pending.reason, Vec::new())
+    };
+    match claim(world, name, log, &open, pending.parent) {
+        Ok(_) => agent_mut(node, log, |a| a.claim_attempt = 0),
+        Err(error) => note(world, name, format!("certified claim refused: {error}")),
+    }
+}
+
+/// Casts this node's vote for `request` (V1-V4), persisting the promise first.
+fn vote(world: &World, name: u8, request: &ClaimRequest) -> Option<core_placement::SignedVote> {
+    let node = world.node(name);
+    let view = view(node)?;
+    let record = record(node, request.log_id)?;
+    let line = line(node, request.log_id);
+    let now = world.now_ms();
+    let holder = record.holder();
+    let holder_heard_ms = match holder {
+        Some(h) if h == node.id => Some(now),
+        Some(h) => node.st.borrow().heard.get(&h).copied(),
+        None => None,
+    };
+    let voter_view = VoterView {
+        me: node.id,
+        policy: view.policy(),
+        line: &line,
+        complete_seq: record.tip.seq,
+        holder_heard_ms,
+        now_ms: now,
+    };
+    node.store()
+        .write(|txn| {
+            cast_vote(txn, &node.key, request, &voter_view)
+                .map_err(|e| core_store::StoreError::Invalid(e.to_string()))
+        })
+        .ok()
+}
+
 // ----- messages -----
 
-/// A `baken/place/1` message from `peer`: it proves `peer` is alive.
-pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, _message: PlaceMessage) {
+/// Handles one `baken/place/1` message from `peer` at node `name`.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: PlaceMessage) {
     let node = world.node(name);
     if !node.is_up() {
         return;
     }
-    node.st.borrow_mut().heard.insert(peer, world.now_ms());
+    let now = world.now_ms();
+    node.st.borrow_mut().heard.insert(peer, now);
+    let source_log = |node: &Node| -> Option<LogId> {
+        node.st
+            .borrow()
+            .agents
+            .iter()
+            .find(|(_, a)| a.source.as_ref().is_some_and(|(t, _)| *t == peer))
+            .map(|(log, _)| *log)
+    };
+    let source_event = |event: SourceEvent| {
+        if let Some(log) = source_log(node) {
+            let taken = agent_take_source(node, log);
+            if let Some((target, source)) = taken {
+                drive_source(
+                    world,
+                    name,
+                    log,
+                    target,
+                    source,
+                    Vec::new(),
+                    VecDeque::from([event]),
+                );
+            }
+        }
+    };
+    match message {
+        PlaceMessage::Prepare {
+            log_id,
+            from,
+            proposed,
+            store_format,
+            runtime_parity,
+        } => {
+            let Some(view) = view(node) else { return };
+            let record = record(node, log_id);
+            let facts = TargetFacts {
+                store_format: STORE_FORMAT,
+                runtime_parity: PARITY.into(),
+                missing_profiles: Vec::new(),
+                h1_violations: Vec::new(),
+                replica: record.as_ref().map(|r| r.tip),
+            };
+            let prepare = Prepare {
+                log_id,
+                from,
+                proposed,
+                store_format,
+                runtime_parity,
+            };
+            match check_prepare(&prepare, &view, &node.id, &facts) {
+                Ok(complete) => {
+                    node.st.borrow_mut().targets.insert(
+                        log_id,
+                        TargetMove {
+                            source: peer,
+                            from,
+                            prepared_seq: complete.seq,
+                            machine: MoveTarget::new(prepare, now),
+                        },
+                    );
+                    send_place(world, name, peer, &PlaceMessage::Prepared { complete });
+                    crash_point(world, name, MovePoint::TargetAfterPrepared);
+                }
+                Err(refusal) => send_place(
+                    world,
+                    name,
+                    peer,
+                    &PlaceMessage::Refused {
+                        reason: refusal.code().into(),
+                    },
+                ),
+            }
+        }
+        PlaceMessage::Prepared { complete } => source_event(SourceEvent::Prepared { complete }),
+        PlaceMessage::Refused { reason } => source_event(SourceEvent::Refused(reason)),
+        PlaceMessage::Verified { checkpoint } => source_event(SourceEvent::Verified(checkpoint)),
+        PlaceMessage::VerifyFailed { .. } => source_event(SourceEvent::VerifyFailed),
+        PlaceMessage::Abort { reason } => {
+            if source_log(node).is_some() {
+                source_event(SourceEvent::PeerAborted(reason));
+            } else {
+                let log = node
+                    .st
+                    .borrow()
+                    .targets
+                    .iter()
+                    .find(|(_, t)| t.source == peer)
+                    .map(|(log, _)| *log);
+                if let Some(log) = log {
+                    let mv = node.st.borrow_mut().targets.remove(&log);
+                    if let Some(mv) = mv {
+                        drive_target(world, name, log, mv, vec![TargetEvent::PeerAborted(reason)]);
+                    }
+                }
+            }
+        }
+        PlaceMessage::Commit { seal } => {
+            let Ok(entry) = SignedEntry::from_bytes(&seal) else {
+                return;
+            };
+            let log = entry.header().log_id;
+            let pos = Pos {
+                seq: entry.header().seq,
+                hash: entry.hash(),
+            };
+            if node.st.borrow().targets.contains_key(&log) {
+                agent_mut(node, log, |a| a.pending_commit = Some(pos));
+                target_tick(world, name, log);
+            } else {
+                recover(world, name, log);
+            }
+        }
+        PlaceMessage::ClaimRequest {
+            log_id,
+            epoch,
+            parent,
+            reason,
+        } => {
+            let request = ClaimRequest {
+                log_id,
+                epoch,
+                parent,
+                manual: reason == Reason::Takeover,
+            };
+            let reply = vote(world, name, &request).map_or(
+                PlaceMessage::ClaimRefused {
+                    reason: "refused".into(),
+                },
+                |vote| PlaceMessage::ClaimVote { vote },
+            );
+            send_place(world, name, peer, &reply);
+        }
+        PlaceMessage::ClaimVote { vote } => {
+            let log = vote.vote().log_id;
+            agent_mut(node, log, |a| {
+                if let Some(c) = a.claim.as_mut() {
+                    c.tally.add(vote);
+                }
+            });
+            try_certified_claim(world, name, log);
+        }
+        PlaceMessage::ClaimRefused { .. }
+        | PlaceMessage::MoveRequest { .. }
+        | PlaceMessage::Fenced(_) => {}
+    }
+}
+
+fn agent_take_source(node: &Node, log: LogId) -> Option<(NodeId, MoveSource)> {
+    node.st
+        .borrow_mut()
+        .agents
+        .get_mut(&log)
+        .and_then(|a| a.source.take())
 }
 
 // ----- the tick -----
@@ -417,10 +1057,14 @@ pub(crate) fn tick(world: &Rc<World>, name: u8) {
         if !node.is_up() {
             return;
         }
+        if !node.st.borrow().recovered {
+            recover(world, name, log);
+        }
         agent_tick(world, name, log, &view, now);
     }
     if node.is_up() {
         let mut st = node.st.borrow_mut();
+        st.recovered = true;
         st.all_dirty = false;
     }
 }
@@ -458,6 +1102,51 @@ fn startup_probe(world: &World, name: u8, view: &MembershipView, now: u64) {
     }
 }
 
+/// Restart recovery from the log alone (C1 §5.5 crash table): a target that finds a seal addressed
+/// to it writes its `epoch_open`.
+fn recover(world: &World, name: u8, log: LogId) {
+    let node = world.node(name);
+    let Some(record) = record(node, log) else {
+        return;
+    };
+    if let core_placement::TargetRecovery::WriteOpen {
+        prior_epoch, seal, ..
+    } = recover_target(&record, &node.id)
+    {
+        let _ = claim(world, name, log, &move_open(prior_epoch), seal);
+    }
+}
+
+fn target_tick(world: &World, name: u8, log: LogId) {
+    let node = world.node(name);
+    let Some(mv) = node.st.borrow_mut().targets.remove(&log) else {
+        return;
+    };
+    let mut events = vec![TargetEvent::Tick];
+    if matches!(mv.machine.phase(), TargetPhase::AwaitingCheckpoint { .. })
+        && let Some(checkpoint) = find_checkpoint(node, log, mv.from, mv.prepared_seq)
+    {
+        events.push(TargetEvent::CheckpointComplete(checkpoint));
+    }
+    let pending = node
+        .st
+        .borrow()
+        .agents
+        .get(&log)
+        .and_then(|a| a.pending_commit);
+    if let Some(seal) = pending {
+        let stored = read(node, |txn| Ok(txn.entry(&seal.hash)?))
+            .flatten()
+            .and_then(|e| payload(node, &e));
+        if let Some(Payload::EpochSeal(s)) = stored
+            && s.next_epoch.is_some_and(|e| e.claimant == node.id)
+        {
+            events.push(TargetEvent::Commit { seal });
+        }
+    }
+    drive_target(world, name, log, mv, events);
+}
+
 #[allow(clippy::too_many_lines)]
 fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, now: u64) {
     let node = world.node(name);
@@ -467,6 +1156,46 @@ fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, no
     let policy = view.policy().clone();
     let me = node.id;
 
+    // The move source.
+    if let Some((target, source)) = agent_take_source(node, log) {
+        let mut events = VecDeque::new();
+        let proposed = source.prepare().proposed;
+        if source.committed() {
+            if record.max_n_seen >= proposed.n {
+                events.push_back(SourceEvent::TargetOpened);
+            }
+        } else if record.epoch != source.prepare().from || record.max_n_seen > record.epoch.n {
+            events.push_back(SourceEvent::HigherEpochSeen);
+        }
+        events.push_back(SourceEvent::Tick);
+        drive_source(world, name, log, target, source, Vec::new(), events);
+        if !node.is_up() {
+            return;
+        }
+    }
+
+    // A sealed source keeps sending `commit` until the target opens (also after a restart).
+    if let PlacementState::SealedTo(next) = record.state
+        && record.epoch.claimant == me
+        && record.max_n_seen < next.n
+    {
+        let last = node
+            .st
+            .borrow()
+            .agents
+            .get(&log)
+            .and_then(|a| a.last_commit_ms);
+        if last.is_none_or(|t| now >= t + core_placement::pipeline::COMMIT_RESEND_MS) {
+            send_commit(world, name, log, next.claimant, record.tip);
+        }
+    }
+
+    // The move target.
+    target_tick(world, name, log);
+    if !node.is_up() {
+        return;
+    }
+
     // Holder duties.
     let holding = record.may_append(&me);
     let heard = node.st.borrow().heard.clone();
@@ -475,7 +1204,7 @@ fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, no
     if holding {
         let ready = {
             let st = node.st.borrow();
-            st.resumed
+            st.resumed && !st.agents.get(&log).is_some_and(|a| a.moving)
         };
         let dirty = {
             let mut st = node.st.borrow_mut();
@@ -484,6 +1213,35 @@ fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, no
         if ready && dirty {
             record_divergences(world, name, log, view);
         }
+        return;
+    }
+
+    // Quorum claims in flight.
+    let pending_deadline = node
+        .st
+        .borrow()
+        .agents
+        .get(&log)
+        .and_then(|a| a.claim.as_ref().map(|c| c.deadline_ms));
+    if let Some(deadline) = pending_deadline {
+        if now >= deadline {
+            agent_mut(node, log, |a| {
+                a.claim = None;
+                a.claim_attempt += 1;
+                a.claim_retry_at = failover::claim_retry_at(&policy, a.claim_attempt, now)
+                    .unwrap_or(now + policy.after_ms);
+            });
+        }
+        return;
+    }
+    let busy = node
+        .st
+        .borrow()
+        .agents
+        .get(&log)
+        .is_some_and(|a| a.source.is_some() || now < a.claim_retry_at)
+        || node.st.borrow().targets.contains_key(&log);
+    if busy {
         return;
     }
 
@@ -536,9 +1294,13 @@ fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, no
             }
         }
         FailoverDecision::Claim { .. } => {
-            let open = takeover_open(node, log, &record, Reason::Failover, Vec::new());
-            if let Err(error) = claim(world, name, log, &open, record.tip) {
-                note(world, name, format!("failover claim refused: {error}"));
+            if policy.quorum.is_some() {
+                start_quorum_claim(world, name, log, &record, Reason::Failover, &policy);
+            } else {
+                let open = takeover_open(node, log, &record, Reason::Failover, Vec::new());
+                if let Err(error) = claim(world, name, log, &open, record.tip) {
+                    note(world, name, format!("failover claim refused: {error}"));
+                }
             }
         }
         FailoverDecision::Wait { .. } | FailoverDecision::Idle(_) => {}

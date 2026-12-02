@@ -26,8 +26,8 @@ use core_carrier::{
 use core_log::driver::{Clock, Hub, run_session};
 use core_log::{AgentLog, Mode, SessionConfig, SessionEvent};
 use core_membership::{Inserted, MembershipLog, NodeKey, OpId, SignedOp};
-use core_placement::{PlaceMessage, PlacementRecord};
-use core_proto::NodeId;
+use core_placement::{MoveSource, PlaceMessage, PlacementRecord, Tally};
+use core_proto::{Epoch, NodeId};
 use core_store::{LogId, MemoryStore, Segment, Store, StoreError};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::{AbortHandle, spawn_local};
@@ -39,14 +39,86 @@ use crate::model::{
 };
 use crate::stream::{self, FrameCounts, Tap};
 
+/// A point of the move pipeline (C1 §5.5) at which a crash can be injected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MovePoint {
+    /// The source, right after sending `prepare`.
+    SourceAfterPrepare,
+    /// The target, right after replying `prepared`.
+    TargetAfterPrepared,
+    /// The source, after setting its gate to `moving`, before the checkpoint.
+    SourceAfterQuiesce,
+    /// The source, after appending the checkpoint.
+    SourceAfterCheckpoint,
+    /// The target, after sending `verified`.
+    TargetAfterVerified,
+    /// The source, after appending the seal (the commit point), before sending `commit`.
+    SourceAfterSeal,
+    /// The source, after sending `commit`.
+    SourceAfterCommit,
+    /// The target, after `commit` arrived, before its `epoch_open`.
+    TargetAfterCommit,
+    /// The target, after appending its `epoch_open`.
+    TargetAfterOpen,
+}
+
+impl MovePoint {
+    /// The nine points, in pipeline order.
+    pub const ALL: [Self; 9] = [
+        Self::SourceAfterPrepare,
+        Self::TargetAfterPrepared,
+        Self::SourceAfterQuiesce,
+        Self::SourceAfterCheckpoint,
+        Self::TargetAfterVerified,
+        Self::SourceAfterSeal,
+        Self::SourceAfterCommit,
+        Self::TargetAfterCommit,
+        Self::TargetAfterOpen,
+    ];
+
+    /// Whether the point is on the source side.
+    #[must_use]
+    pub const fn on_source(self) -> bool {
+        matches!(
+            self,
+            Self::SourceAfterPrepare
+                | Self::SourceAfterQuiesce
+                | Self::SourceAfterCheckpoint
+                | Self::SourceAfterSeal
+                | Self::SourceAfterCommit
+        )
+    }
+}
+
+/// A quorum claim waiting for votes.
+#[derive(Clone, Debug)]
+pub(crate) struct PendingClaim {
+    pub(crate) tally: Tally,
+    pub(crate) reason: core_log::Reason,
+    pub(crate) prior: Epoch,
+    pub(crate) parent: core_log::Pos,
+    pub(crate) deadline_ms: u64,
+}
+
 /// One node's in-memory state for one agent (lost on a crash).
 #[derive(Debug, Default)]
 pub(crate) struct AgentState {
+    pub(crate) source: Option<(NodeId, MoveSource)>,
+    pub(crate) pending_commit: Option<core_log::Pos>,
+    pub(crate) moving: bool,
+    pub(crate) claim: Option<PendingClaim>,
+    pub(crate) claim_attempt: u32,
+    pub(crate) claim_retry_at: u64,
+    pub(crate) last_commit_ms: Option<u64>,
     pub(crate) self_fenced: bool,
 }
 
 /// One node's mutable state.
 #[derive(Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent flags (up, resumed, recovered, a fault, a dirty mark), not a hidden state machine"
+)]
 pub(crate) struct NodeState {
     pub(crate) up: bool,
     pub(crate) members: MembershipLog,
@@ -58,7 +130,11 @@ pub(crate) struct NodeState {
     pub(crate) last_probe: BTreeMap<NodeId, u64>,
     pub(crate) started_ms: u64,
     pub(crate) resumed: bool,
+    pub(crate) recovered: bool,
     pub(crate) agents: BTreeMap<LogId, AgentState>,
+    pub(crate) targets: BTreeMap<LogId, crate::actor::TargetMove>,
+    pub(crate) corrupt_materialize: bool,
+    pub(crate) crash_at: Option<MovePoint>,
     pub(crate) rejected: Vec<&'static str>,
     pub(crate) move_log: Vec<String>,
     /// Logs whose entries or judgement changed since the holder last looked for divergences.
@@ -158,7 +234,11 @@ impl World {
                         last_probe: BTreeMap::new(),
                         started_ms: 0,
                         resumed: true,
+                        recovered: true,
                         agents: BTreeMap::new(),
+                        targets: BTreeMap::new(),
+                        corrupt_materialize: false,
+                        crash_at: None,
                         rejected: Vec::new(),
                         move_log: Vec::new(),
                         dirty: BTreeSet::new(),
@@ -366,6 +446,18 @@ fn pusher_lacks(world: &World, name: u8, heads: &[OpId]) -> bool {
 }
 
 // ----- placement messages -----
+
+/// Sends one `baken/place/1` message from node `name` to `to`, fire and forget.
+pub(crate) fn send_place(world: &World, name: u8, to: NodeId, message: &PlaceMessage) {
+    if !world.node(name).is_up() {
+        return;
+    }
+    let frame = Frame::new(hex::encode(message.encode_frame()));
+    let carrier = world.carrier(name);
+    spawn_owned(world, name, async move {
+        let _ = one_shot(&carrier, to, PLACE_ALPN, frame).await;
+    });
+}
 
 /// One exchange on its own link: dial, open a call lane carrying `frame`, and wait until the
 /// node's handler has read it and closed the link.
@@ -620,6 +712,7 @@ pub(crate) fn start(world: &Rc<World>, name: u8, fresh: bool) {
         st.inbox = Some(tx.clone());
         st.started_ms = now;
         st.resumed = fresh;
+        st.recovered = fresh;
         st.all_dirty = true;
         st.sessions.clear();
         // A node starts watching every peer when it starts (C1 §5.8 liveness).
@@ -678,6 +771,8 @@ pub(crate) fn crash(world: &World, name: u8) {
         st.inbox = None;
         st.sessions.clear();
         st.agents.clear();
+        st.targets.clear();
+        st.crash_at = None;
         std::mem::take(&mut st.tasks)
     };
     for task in tasks {

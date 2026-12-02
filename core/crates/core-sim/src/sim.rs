@@ -3,10 +3,11 @@
 //! [`run`] builds a tokio current-thread runtime with the clock paused, so every timer (session
 //! pings, the failover window, delays the network injects) fires in virtual time and a run is a
 //! function of its seed and its steps. [`Sim`] is the handle a scenario drives; [`Step`] is the
-//! same vocabulary as data, for the scripted schedules. [`Sim::quiesce`] lets the network
-//! settle.
+//! same vocabulary as data, for the scripted and generated schedules. Every step that changes the
+//! world is followed by the safety check; [`Sim::quiesce`] lets the network settle and then checks
+//! the convergence invariants.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::rc::Rc;
@@ -25,10 +26,11 @@ use core_proto::{AgentId, ConversationId, NodeId};
 use core_store::{LogId, MemoryStore, Store, StoreError};
 use tokio::task::{AbortHandle, LocalSet, spawn_local};
 
-use crate::actor::{self, Refusal};
+use crate::actor::{self, MoveRefusal, Refusal};
+use crate::check::{self, Checker, Violation};
 use crate::model::{NodeSpec, Policy, TICK_MS, key, node_id};
 use crate::stream::FrameCounts;
-use crate::world::{self, World};
+use crate::world::{self, MovePoint, World};
 
 /// Runs `scenario` on a fresh simulator with `specs` as its nodes, node `founder` holding the
 /// constellation's genesis (every capability). The runtime is current-thread with tokio's clock
@@ -36,7 +38,7 @@ use crate::world::{self, World};
 ///
 /// # Panics
 ///
-/// When the runtime cannot be built, or the scenario panics.
+/// When the runtime cannot be built, or the scenario panics (a violated invariant).
 pub fn run<F, Fut>(seed: u64, specs: &[NodeSpec], founder: u8, scenario: F)
 where
     F: FnOnce(Sim) -> Fut,
@@ -108,6 +110,15 @@ pub enum Step {
         /// Whether it finishes.
         finish: bool,
     },
+    /// `move(agent, to)`, started at `from`.
+    Move {
+        /// The holder.
+        from: u8,
+        /// The agent.
+        agent: String,
+        /// The target.
+        to: u8,
+    },
     /// `claim(node, agent, reason)`: a manual claim.
     Claim {
         /// The claimant.
@@ -119,6 +130,8 @@ pub enum Step {
     },
     /// `crash(node)`.
     Crash(u8),
+    /// `crash(node, at)`: arm a crash at a move point.
+    CrashAt(u8, MovePoint),
     /// `restart(node)`.
     Restart(u8),
     /// `partition([[...],[...]])`.
@@ -136,7 +149,9 @@ pub enum Step {
 /// The simulator: N nodes on an in-process network, on a paused clock.
 pub struct Sim {
     world: Rc<World>,
+    checker: RefCell<Checker>,
     partitions: RefCell<BTreeSet<(u8, u8)>>,
+    topology_ms: Cell<u64>,
     backups: RefCell<Vec<MemoryStore>>,
     ticker: AbortHandle,
 }
@@ -185,7 +200,9 @@ impl Sim {
         .abort_handle();
         Self {
             world,
+            checker: RefCell::new(Checker::default()),
             partitions: RefCell::new(BTreeSet::new()),
+            topology_ms: Cell::new(0),
             backups: RefCell::new(Vec::new()),
             ticker,
         }
@@ -199,9 +216,10 @@ impl Sim {
         self.world.now_ms()
     }
 
-    /// Lets `ms` of virtual time pass.
+    /// Lets `ms` of virtual time pass, then checks the safety invariants.
     pub async fn advance(&self, ms: u64) {
         tokio::time::sleep(Duration::from_millis(ms)).await;
+        self.check();
     }
 
     /// Whether `a` and `b` are up, not partitioned from each other, and admit each other.
@@ -217,6 +235,37 @@ impl Sim {
                     .view()
                     .is_some_and(|v| v.is_member(&na.id) && v.is_member(&nb.id))
             })
+    }
+
+    /// The safety invariants on every node.
+    ///
+    /// # Panics
+    ///
+    /// When one is violated.
+    pub fn check(&self) {
+        let violations = self.violations();
+        assert!(
+            violations.is_empty(),
+            "invariants violated at {} ms:\n{}",
+            self.now_ms(),
+            violations
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+
+    /// The safety violations now (the fuzz runner reports them instead of panicking).
+    pub fn violations(&self) -> Vec<Violation> {
+        let now = self.now_ms();
+        let topology = self.topology_ms.get();
+        let connected = |a: u8, b: u8| {
+            self.connected(a, b) && now.saturating_sub(topology) > check::P1_GRACE_MS
+        };
+        self.checker
+            .borrow_mut()
+            .safety(&self.world, now, &connected)
     }
 
     /// The components of up, mutually connected nodes.
@@ -252,9 +301,10 @@ impl Sim {
         components
     }
 
-    /// Lets the network settle: no new entries, ops or placement changes for 5 virtual seconds,
-    /// at most `max_ms`.
-    pub async fn settle(&self, max_ms: u64) {
+    /// Lets the network settle (no new entries, ops or placement changes for 5 virtual seconds,
+    /// at most `max_ms`), then checks the safety invariants and the convergence invariants per
+    /// component. Returns the violations instead of panicking when `report` is set.
+    pub async fn settle(&self, max_ms: u64) -> Vec<Violation> {
         let deadline = self.now_ms() + max_ms;
         let mut last = self.fingerprint();
         let mut stable = 0;
@@ -268,11 +318,30 @@ impl Sim {
                 last = now;
             }
         }
+        let mut violations = self.violations();
+        for component in self.components() {
+            violations.extend(check::quiescent(&self.world, &component));
+        }
+        violations
     }
 
-    /// [`settle`](Self::settle) for up to two virtual minutes.
+    /// [`settle`](Self::settle) for up to two virtual minutes, asserting every invariant.
+    ///
+    /// # Panics
+    ///
+    /// When an invariant is violated.
     pub async fn quiesce(&self) {
-        self.settle(120_000).await;
+        let violations = self.settle(120_000).await;
+        assert!(
+            violations.is_empty(),
+            "invariants violated at quiescence ({} ms):\n{}",
+            self.now_ms(),
+            violations
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
     }
 
     fn fingerprint(&self) -> Vec<(u8, usize, usize, Option<PlacementRecord>)> {
@@ -325,6 +394,7 @@ impl Sim {
         };
         let signed = SignedOp::sign(&op, &node.key).map_err(|e| e.to_string())?;
         world::insert_ops(&self.world, issuer, vec![signed]);
+        self.check();
         Ok(())
     }
 
@@ -381,7 +451,9 @@ impl Sim {
     ///
     /// The log's refusal.
     pub fn create_agent(&self, node: u8, agent: &str) -> Result<(), LogError> {
-        actor::create_agent(&self.world, node, &AgentId::new(agent))
+        let result = actor::create_agent(&self.world, node, &AgentId::new(agent));
+        self.check();
+        result
     }
 
     /// A turn of `n` messages at `node`.
@@ -390,7 +462,9 @@ impl Sim {
     ///
     /// The input gate's refusal.
     pub fn turn(&self, node: u8, agent: &str, conv: &str, n: usize) -> Result<Pos, Refusal> {
-        actor::turn(&self.world, node, &AgentId::new(agent), conv, n)
+        let result = actor::turn(&self.world, node, &AgentId::new(agent), conv, n);
+        self.check();
+        result
     }
 
     /// A tool call at `node`: `started`, and `finished` too when `finish`.
@@ -416,7 +490,9 @@ impl Sim {
         if finish {
             payloads.push(status(ActionState::Finished));
         }
-        actor::write(&self.world, node, &AgentId::new(agent), &payloads)
+        let result = actor::write(&self.world, node, &AgentId::new(agent), &payloads);
+        self.check();
+        result
     }
 
     /// Writes whole files as holder (an agent record, a memory edit).
@@ -429,7 +505,9 @@ impl Sim {
             .iter()
             .map(|(path, content)| Payload::file_put(path, content.to_vec(), false))
             .collect();
-        actor::write(&self.world, node, &AgentId::new(agent), &payloads)
+        let result = actor::write(&self.world, node, &AgentId::new(agent), &payloads);
+        self.check();
+        result
     }
 
     /// Appends a `checkpoint` of the canonical line as holder.
@@ -439,7 +517,9 @@ impl Sim {
     /// The input gate's refusal.
     pub fn checkpoint(&self, node: u8, agent: &str) -> Result<Pos, Refusal> {
         let payload = actor::checkpoint_payload(self.world.node(node), Self::log_id(agent));
-        actor::write(&self.world, node, &AgentId::new(agent), &[payload])
+        let result = actor::write(&self.world, node, &AgentId::new(agent), &[payload]);
+        self.check();
+        result
     }
 
     /// Compacts `agent`'s log at `node` (core-log's `prune`); returns the entries pruned.
@@ -456,9 +536,11 @@ impl Sim {
         let n = self.world.node(node);
         let judge = Rc::clone(&n.judge);
         let log = Self::log_id(agent);
-        n.store().write(|txn| {
+        let result = n.store().write(|txn| {
             core_log::prune::prune(&core_log::AgentLog::new(log, &*judge), txn, retention)
-        })
+        });
+        self.check();
+        result
     }
 
     /// Every node's stored entry hashes, sorted, and its notes: equal for equal runs.
@@ -490,16 +572,33 @@ impl Sim {
             .collect()
     }
 
+    /// Starts moving `agent` from `from` to `to`.
+    ///
+    /// # Errors
+    ///
+    /// When the request is refused before anything starts.
+    pub fn move_agent(&self, from: u8, agent: &str, to: u8) -> Result<(), MoveRefusal> {
+        let result = actor::start_move(&self.world, from, &AgentId::new(agent), node_id(to));
+        self.check();
+        result
+    }
+
     /// A manual claim (`takeover` or `takeover_forced`) at `node`.
     ///
     /// # Errors
     ///
     /// When the claim is refused.
     pub fn claim(&self, node: u8, agent: &str, reason: Reason) -> Result<(), String> {
-        actor::manual_claim(&self.world, node, &AgentId::new(agent), reason)
+        let result = actor::manual_claim(&self.world, node, &AgentId::new(agent), reason);
+        self.check();
+        result
     }
 
     // ----- faults -----
+
+    fn topology_changed(&self) {
+        self.topology_ms.set(self.now_ms());
+    }
 
     /// Partitions the nodes into `groups`: links between groups are lost and dials fail. Nodes in
     /// no group are cut off from every group.
@@ -517,12 +616,16 @@ impl Sim {
                 }
             }
         }
+        self.topology_changed();
+        self.check();
     }
 
     /// Heals every partition.
     pub fn heal(&self) {
         self.world.net.heal_all();
         self.partitions.borrow_mut().clear();
+        self.topology_changed();
+        self.check();
     }
 
     /// Drops the transport under the links between `a` and `b` once.
@@ -531,6 +634,8 @@ impl Sim {
             VerifiedPeer::Node(node_id(a)),
             VerifiedPeer::Node(node_id(b)),
         );
+        self.topology_changed();
+        self.check();
     }
 
     /// Loses a link with probability `per_million` per frame, between every pair.
@@ -558,13 +663,27 @@ impl Sim {
     /// Crashes `node`: tasks stop, links are lost, in-memory state is gone; the store stays.
     pub fn crash(&self, node: u8) {
         world::crash(&self.world, node);
+        self.topology_changed();
+        self.check();
+    }
+
+    /// Arms a crash of `node` at a move point.
+    pub fn crash_at(&self, node: u8, point: MovePoint) {
+        self.world.node(node).st.borrow_mut().crash_at = Some(point);
     }
 
     /// Restarts a crashed `node`: startup probe, then recovery from its log.
     pub fn restart(&self, node: u8) {
         if !self.world.node(node).is_up() {
             world::start(&self.world, node, false);
+            self.topology_changed();
         }
+        self.check();
+    }
+
+    /// Makes `node`'s materialization differ from the checkpoint (one byte), so its verify fails.
+    pub fn corrupt_materialize(&self, node: u8, corrupt: bool) {
+        self.world.node(node).st.borrow_mut().corrupt_materialize = corrupt;
     }
 
     /// Takes a backup of `node`'s store; returns its number.
@@ -586,9 +705,14 @@ impl Sim {
         let copy = self.backups.borrow()[number].backup();
         *n.store.borrow_mut() = Arc::new(copy);
         n.record_cache.borrow_mut().clear();
+        self.checker.borrow_mut().reset(node);
     }
 
     /// Applies one step.
+    ///
+    /// # Panics
+    ///
+    /// When a safety invariant is violated afterwards.
     pub async fn step(&self, step: &Step) {
         match step {
             Step::Add {
@@ -611,12 +735,14 @@ impl Sim {
                 key,
                 finish,
             } => drop(self.tool_call(*node, agent, "conv-1", key, *finish)),
+            Step::Move { from, agent, to } => drop(self.move_agent(*from, agent, *to)),
             Step::Claim {
                 node,
                 agent,
                 reason,
             } => drop(self.claim(*node, agent, *reason)),
             Step::Crash(node) => self.crash(*node),
+            Step::CrashAt(node, point) => self.crash_at(*node, *point),
             Step::Restart(node) => self.restart(*node),
             Step::Partition(groups) => {
                 let groups: Vec<&[u8]> = groups.iter().map(Vec::as_slice).collect();
