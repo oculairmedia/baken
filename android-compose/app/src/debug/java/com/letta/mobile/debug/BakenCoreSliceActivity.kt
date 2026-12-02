@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  * the step timings and logs them under the `BakenCoreSlice` tag. Nothing else in the app starts
  * the core; this runs only when launched by ADB:
  *
- *   adb shell am start -n ca.oculair.meridian.dev/com.letta.mobile.debug.BakenCoreSliceActivity
+ *   adb shell am start -n com.letta.mobile.dev/com.letta.mobile.debug.BakenCoreSliceActivity
  *
  * Launched into a stopped app, the native load timing is a cold one.
  */
