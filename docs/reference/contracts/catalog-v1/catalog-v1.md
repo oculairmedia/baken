@@ -279,8 +279,23 @@ closeReason?, quarantine?}}`. Each vector runs on a fresh gate.
 
 ### 8.3 `sync/<case>.json`
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+Step scripts run over the in-process carrier: `node`, `create`, `create_notebook`, `grant`, `register`,
+`connect`, `find`, `edit`, `settle`, `membership`, `raw_join`, `dial_refused`, and the assertions
+`expect_heads_equal`, `expect_nodes`, `expect_field`, `expect_no_copy`, `expect_not_found`,
+`expect_closed`, `expect_quarantine`. Frames are asserted by effect, never by bytes.
 
 ## 9. Running the JVM interop test
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+`core/crates/core-catalog/tests/jvm_interop.rs` dials a Kotlin node's `AutomergeIrohRepoProtocol` over
+Iroh through the full gate and syncs one notebook. It is skipped unless the environment names the node.
+
+1. Pick a Rust secret key: `BAKEN_RUST_SECRET_HEX=<64 hex>`. Its endpoint id is printed by the test.
+2. Start the Kotlin host with notebook sync, allowlisting that endpoint id:
+   `./gradlew :iroh-wrapper-cli:run --args="app-server serve-iroh --iroh-port 4433
+   --iroh-secret-key-file <file> --notebook-dir <dir> --notebook-peer-ids <rust endpoint id> …"`
+   and create a notebook in it (its samod peer id is already its endpoint id).
+3. Run:
+   `BAKEN_KOTLIN_AUTOMERGE_NODE=<kotlin endpoint id>@127.0.0.1:4433 BAKEN_KOTLIN_NOTEBOOK_URL=automerge:<id>
+   BAKEN_RUST_SECRET_HEX=<hex> cargo test -p core-catalog --test jvm_interop -- --nocapture`.
+
+The test passes when the Rust node receives the notebook and reads `schema = "notebook/1"`.
