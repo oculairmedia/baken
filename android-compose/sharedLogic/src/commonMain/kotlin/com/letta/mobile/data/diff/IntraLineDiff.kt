@@ -10,69 +10,98 @@ object IntraLineDiff {
         val result = mutableMapOf<Int, IntRange>()
         var index = 0
         while (index < lines.size) {
-            if (lines[index].kind != DiffLineKind.Removed) {
-                index++
-                continue
-            }
-            val removedStart = index
-            while (index < lines.size && lines[index].kind == DiffLineKind.Removed) index++
-            val addedStart = index
-            while (index < lines.size && lines[index].kind == DiffLineKind.Added) index++
-            val count = minOf(addedStart - removedStart, index - addedStart)
-            for (offset in 0 until count) {
-                val removed = removedStart + offset
-                val added = addedStart + offset
-                val (oldRange, newRange) = changedPair(lines[removed].text, lines[added].text)
-                if (oldRange != null) result[removed] = oldRange
-                if (newRange != null) result[added] = newRange
+            index = if (lines[index].kind == DiffLineKind.Removed) {
+                pairRun(lines, index, result)
+            } else {
+                index + 1
             }
         }
         return result
+    }
+
+    /** Pairs the removed run starting at [start] with the added run after it; returns the next index. */
+    private fun pairRun(lines: List<DiffLine>, start: Int, result: MutableMap<Int, IntRange>): Int {
+        val addedStart = runEnd(lines, start, DiffLineKind.Removed)
+        val end = runEnd(lines, addedStart, DiffLineKind.Added)
+        repeat(minOf(addedStart - start, end - addedStart)) { offset ->
+            val removed = start + offset
+            val added = addedStart + offset
+            val ranges = changedPair(lines[removed].text, lines[added].text)
+            ranges.first?.let { result[removed] = it }
+            ranges.second?.let { result[added] = it }
+        }
+        return end
+    }
+
+    private fun runEnd(lines: List<DiffLine>, start: Int, kind: DiffLineKind): Int {
+        var end = start
+        while (end < lines.size && lines[end].kind == kind) end++
+        return end
     }
 
     private fun changedPair(old: String, new: String): Pair<IntRange?, IntRange?> {
-        val oldTokens = tokens(old)
-        val newTokens = tokens(new)
-        var prefix = 0
-        while (prefix < oldTokens.size && prefix < newTokens.size &&
-            old.substring(oldTokens[prefix]) == new.substring(newTokens[prefix])
-        ) prefix++
-        var oldEnd = oldTokens.size
-        var newEnd = newTokens.size
-        while (oldEnd > prefix && newEnd > prefix &&
-            old.substring(oldTokens[oldEnd - 1]) == new.substring(newTokens[newEnd - 1])
-        ) {
-            oldEnd--
-            newEnd--
-        }
-        val oldRange = if (prefix < oldEnd) oldTokens[prefix].first..oldTokens[oldEnd - 1].last else null
-        val newRange = if (prefix < newEnd) newTokens[prefix].first..newTokens[newEnd - 1].last else null
-        return oldRange to newRange
+        val oldTokens = TokenizedLine(old)
+        val newTokens = TokenizedLine(new)
+        val prefix = commonPrefix(oldTokens, newTokens)
+        val suffix = commonSuffix(oldTokens, newTokens, prefix)
+        return oldTokens.span(prefix, oldTokens.size - suffix) to newTokens.span(prefix, newTokens.size - suffix)
     }
 
-    private fun tokens(text: String): List<IntRange> {
-        val result = mutableListOf<IntRange>()
-        var start = 0
-        while (start < text.length) {
-            val kind = tokenKind(text[start])
-            var end = nextCharacter(text, start)
-            while (end < text.length && tokenKind(text[end]) == kind) end = nextCharacter(text, end)
-            result.add(start until end)
-            start = end
-        }
-        return result
+    private fun commonPrefix(a: TokenizedLine, b: TokenizedLine): Int {
+        val limit = minOf(a.size, b.size)
+        var count = 0
+        while (count < limit && a.text(count) == b.text(count)) count++
+        return count
     }
 
-    private fun nextCharacter(text: String, index: Int): Int =
-        if (text[index] in '\uD800'..'\uDBFF' && index + 1 < text.length && text[index + 1] in '\uDC00'..'\uDFFF') {
-            index + 2
-        } else {
-            index + 1
-        }
-
-    private fun tokenKind(char: Char): Int = when {
-        char.isWhitespace() -> 0
-        char.isLetterOrDigit() || char == '_' -> 1
-        else -> 2
+    /** Matching tokens at the end, never overlapping the shared [prefix]. */
+    private fun commonSuffix(a: TokenizedLine, b: TokenizedLine, prefix: Int): Int {
+        val limit = minOf(a.size, b.size) - prefix
+        var count = 0
+        while (count < limit && a.text(a.size - 1 - count) == b.text(b.size - 1 - count)) count++
+        return count
     }
+
+    private class TokenizedLine(private val line: String) {
+        private val ranges: List<IntRange> = tokenize(line)
+        val size: Int get() = ranges.size
+
+        fun text(index: Int): String = line.substring(ranges[index])
+
+        /** The characters covered by tokens [from] until [until], or null when that span is empty. */
+        fun span(from: Int, until: Int): IntRange? =
+            if (from < until) ranges[from].first..ranges[until - 1].last else null
+    }
+}
+
+/** Splits [text] into runs of whitespace, word characters, or other symbols. */
+private fun tokenize(text: String): List<IntRange> {
+    val result = mutableListOf<IntRange>()
+    var start = 0
+    while (start < text.length) {
+        val end = tokenEnd(text, start)
+        result.add(start until end)
+        start = end
+    }
+    return result
+}
+
+private fun tokenEnd(text: String, start: Int): Int {
+    val kind = tokenKind(text[start])
+    var end = nextCharacter(text, start)
+    while (end < text.length && tokenKind(text[end]) == kind) end = nextCharacter(text, end)
+    return end
+}
+
+/** Advances past one character, keeping a surrogate pair together. */
+private fun nextCharacter(text: String, index: Int): Int =
+    if (startsSurrogatePair(text, index)) index + 2 else index + 1
+
+private fun startsSurrogatePair(text: String, index: Int): Boolean =
+    text[index].isHighSurrogate() && index + 1 < text.length && text[index + 1].isLowSurrogate()
+
+private fun tokenKind(char: Char): Int = when {
+    char.isWhitespace() -> 0
+    char.isLetterOrDigit() || char == '_' -> 1
+    else -> 2
 }
