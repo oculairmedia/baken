@@ -6,10 +6,14 @@
 //! security settings are C1 signed records, and the catalog carries only verifiable copies.
 //!
 //! - [`ids`]: document URLs (`automerge:<bs58check>`) and classes.
-//! - [`model`]: the exact catalog-v1 keys, with the [`secrets`] check for host paths and secret
-//!   shapes.
+//! - [`model`], [`write`]: the exact catalog-v1 keys, genesis per class and every allowed write,
+//!   with the [`secrets`] check before anything reaches Automerge. Divergence node ids reuse
+//!   core-log's derivation.
 //! - [`canonical`], [`view`]: the canonical JSON of a raw document and the typed views with the app
 //!   conflict rules (layer 3).
+//! - [`wire`]: the samod message fields the gate reads.
+//! - [`rollover`]: rollover at 2 MiB with C1's `catalog_root_move`, the late-change sweep and
+//!   container repair.
 //!
 //! This is the only crate in the core that names `automerge` or `samod`. Both are pinned to the
 //! versions the JVM binding `org.automerge:automerge` 0.0.9 bundles: automerge 0.8.0 and samod-core
@@ -19,8 +23,11 @@ pub mod canonical;
 pub mod error;
 pub mod ids;
 pub mod model;
+pub mod rollover;
 pub mod secrets;
 pub mod view;
+pub mod wire;
+pub mod write;
 
 pub use error::CatalogError;
 pub use ids::{DocClass, DocUrl};

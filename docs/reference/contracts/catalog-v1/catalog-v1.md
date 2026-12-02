@@ -162,11 +162,41 @@ are hidden and listed as `violations: [{path, reason}]`, never deleted. Reasons:
 
 ## 6. Writes
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+### 6.1 Writers
+
+The holder writes node creation, titles, activity, subagent status, placement, subagent links and
+divergence records. Any catalog writer writes `deletedAtMs` and `resolution`. Writers refuse a document
+whose `supersededBy` is set.
+
+### 6.2 Secrets and paths
+
+Every value is checked before it reaches Automerge, and the fixture test walks every string of every
+fixture:
+
+- structural strings: no absolute path (`^[A-Za-z]:[\\/]`, `^\\\\`,
+  `^/(home|Users|root|var|tmp|opt|etc|mnt|data)/`, `file://`), no secret shape (`sk-…`, `ghp_…`,
+  `xox[abp]-`, `Bearer `, `-----BEGIN`, a JWT), and no run of 32 or more characters above 4.5 bits per
+  character, except in fields holding ids, URLs, refs or positions (`id`, `…Id`, `…Url`, `…Claimant`,
+  `holder`, `signer`, `pos`, `memfsBranch`, …);
+- prose fields (`title`, `name`, `description`, `valueJson`): the secret checks only;
+- map keys are checked as ids; `bytes` values are skipped.
+
+### 6.3 Repair
+
+When a root container is missing or not a map, a writer finds the newest change at which it was a map,
+creates a fresh map at the key and copies the entries it held then.
 
 ## 7. Rollover
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+- Triggers: saved size over 2 MiB; more than half an agent doc's nodes deleted; a breaking change.
+- Hard cap 3.5 MiB: writers refuse non-essential writes until rollover.
+- The successor's genesis is the materialised view: conflicts resolved (containers unioned), unknown keys
+  kept, `supersededBy` null, deleted leaf nodes folded into `deleted`, tombstones older than 180 days
+  dropped. Deleted nodes with live children stay.
+- The old document gets `supersededBy`. For 7 days the rolling node sweeps entries that still arrive there
+  into the successor (keyed, so idempotent; tombstones keep deleted nodes out). After 30 days the old
+  document is retired.
+- A constellation rollover also issues C1's `catalog_root_move {new_root, prev_root}`.
 
 ## 8. Fixtures
 
