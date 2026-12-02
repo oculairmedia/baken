@@ -1,7 +1,7 @@
 # Node carrier v1: Rust core notes
 
-Status: **implemented by `core/crates/core-carrier` (SPI, in-process carrier, contract suite), which passes the
-node-carrier v1 fixture. The Iroh adapter lands later in this stack.** The normative contract is
+Status: **implemented by `core/crates/core-carrier` (SPI, in-process carrier, contract suite) and
+`core/crates/core-carrier-iroh` (the Iroh adapter). Both pass the node-carrier v1 fixture.** The normative contract is
 [node-carrier-v1.md](node-carrier-v1.md); this file records how the Rust core maps onto it and where it adds to it. It
 changes no wire behaviour.
 
@@ -43,7 +43,21 @@ only be read by whoever holds it.
 
 ## Iroh carrier
 
-Lands with the `core-carrier-iroh` adapter, later in this stack.
+- iroh pinned `=1.5.0`, default features off, `tls-ring` on. iroh 1.x declares its wire stable across 1.x; the Kotlin
+  side is `computer.iroh` 1.2.0.
+- One `IrohNode` per node: one `Endpoint` (one key) and one iroh `Router` with every ALPN of the node's `Protocols`.
+  `IrohNode::carrier()` dials from that same endpoint, so outgoing links prove the node's own NodeId.
+- Dialler: `connect`, then `open_bi` (control), then `open_bi` (push) with its send half finished at once (N-2.1). It
+  writes `frame_part`s when a frame exceeds 1 MiB and reassembles up to 32 MiB.
+- Node: first `accept_bi` is control, second is push (it reads at most one byte of it), every later one is a call lane.
+  It writes plain frames only until `on_peer_capabilities` reports `frame_part`, and its decoders hold the pre-auth
+  1 MiB reassembly limit until then (N-5.4, N-5.7). A frame the peer cannot read fails `CarrierError::Frame` and the
+  link stays open. A stream that breaks the codec ends that lane.
+- Closure: `close` records the closure, then closes the QUIC connection with the code (capped at 2^62 − 1) and the
+  reason bytes. A remote application close maps back unchanged; any other connection error is `Lost`. A `Link` that
+  is dropped while open closes as `0 closed` (a detach).
+- An unserved ALPN fails the handshake; the Iroh carrier reports it as `Unreachable` (the error does not say which
+  ALPN was missing), where the in-process carrier reports `NoProtocol`.
 
 ## In-process carrier
 
@@ -78,4 +92,20 @@ sends an application close, and a silent drop only shows after the idle timeout.
 
 ## Interop with the Kotlin node
 
-Lands with the `core-carrier-iroh` adapter, later in this stack.
+`core-carrier-iroh/tests/kotlin_interop.rs` dials a running Kotlin node, authenticates with a token, checks the
+`auth_response` (success, `frame_part`, `event_seq_ordered_v1`) and calls `health.check` on a call lane. It runs only
+when `BAKEN_KOTLIN_NODE` and `BAKEN_KOTLIN_TOKEN` are set. To run it by hand:
+
+```sh
+# 1. Start the hermetic Kotlin stub node (from android-compose/; prints "Node ID: <hex>").
+./gradlew :cli:run -PcliArgs="app-server-serve-iroh-stub --iroh-port 47123 \
+  --iroh-secret-key-file /tmp/kstub/iroh.key --auth-token rust-interop-token-0123456789abcdef --admin-port 0"
+
+# 2. In core/, once "Listening on Iroh" is printed:
+BAKEN_KOTLIN_NODE="<hex>@127.0.0.1:47123" BAKEN_KOTLIN_TOKEN=rust-interop-token-0123456789abcdef \
+  cargo test -p core-carrier-iroh --test kotlin_interop -- --nocapture
+```
+
+The key file must not exist beforehand (the stub creates it). Run this way against the stub on Windows, the test
+passed: iroh 1.5.0 (Rust) and `computer.iroh` 1.2.0 (Kotlin) interoperate on `/letta/appserver/0`. It is not in CI
+yet, because CI would have to build and start the JVM host next to the cargo job.
