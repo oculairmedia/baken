@@ -13,7 +13,9 @@ projection-v1. The runtime model is core-architecture's: one tokio runtime per n
 
 ## 2. What a node holds
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+The node store, membership (the signed op log, the view evaluated from it, a claim judge over the current view), the
+catalog node (samod), the carrier with the protocols below, the log hub (stored entries relayed to every session), the
+feed journal index, and one actor per agent log it stores.
 
 ## 3. Protocols
 
@@ -48,11 +50,44 @@ Not yet specified here: this section lands with the module that implements it, l
 
 ## 4. The node session (subset)
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+- N-8 `auth` with a `request_id` from a member NodeId, or from the in-process shell, is accepted (`Pairing::NotReported`);
+  anything else is refused `pairing_required`; a missing `request_id` is refused `request_id is required`.
+- N-9 Before `auth`, every other frame is answered `error {message: unauthorized}`. After it, `admin_rpc` `node.info`
+  returns `admin_rpc_response {success: true, result: <node.info>}`; another method fails with
+  `Unknown admin method: <method>`; another frame type is `Unknown command type: <type>`. Turn commands stay with the
+  App Server at the runtime host's endpoint.
 
 ## 5. The agent actor
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+One actor per agent log, the only writer of this node's entries for that agent. Commands are serialized, so input
+refused during a move's quiesce is refused by construction.
+
+- N-10 **Create** writes the genesis `epoch_open` (store format, runtime parity) and becomes holder.
+- N-11 **Becoming holder** (genesis, move, failover, restart as holder): seed the exporter with the canonical line, start
+  the backend watcher and the runtime (`RuntimeHost::start`), export anything newer, and write a checkpoint (E4: after
+  every `epoch_open`).
+- N-12 **Export.** A watcher burst or an explicit flush scans and appends one batch in one transaction, then publishes it to
+  the hub. A checkpoint follows every 500 entries or 10 minutes after the first unchecked entry, at quiesce, and after
+  every `epoch_open`. `feed_heads` are the highest feed seq per conversation on the line.
+- N-13 **Feed journal.** The holder appends `feed_append` with `feed_seq = journal head + 1` and indexes the row in the same
+  transaction. Replicas index every canonical `feed_append` when their log changes.
+- N-14 **Move, source.** `check_request`, then placement's `MoveSource`: `prepare` to the target; on `prepared`, quiesce
+  through the runtime host (then `RuntimeHost::checkpoint` so letta-code commits memory), flush and write the checkpoint;
+  the tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
+  every 5 s until the target's `epoch_open` is canonical); then stop the runtime and the exporter.
+- N-15 **Move, target.** `check_prepare` with the target's facts: store format, runtime parity, missing model-profile
+  bindings (every `profile/…` model in the agent and conversation records of the line must have a `ModelProfile`
+  binding), the latest checkpoint's `h1_violations`, and the replica's tip. On a checkpoint at the tip of the source's
+  epoch above the prepared position: materialize into `data/staging/<log id>` and verify; on `commit`, once the seal is
+  stored with its payload, claim `epoch_open {reason: move}` over the seal, install staging into the backend, and become
+  holder.
+- N-16 **Fencing (F4).** A holder whose log shows a higher epoch (other than its own committed move) aborts the turn, stops
+  the runtime and the exporter, and sends `fenced {log_id, epoch, head}` to the new holder.
+- N-17 **Fenced report.** The holder assesses it (placement-v1 §7) and, for each divergence of that epoch not yet recorded,
+  appends a `divergence` entry from projection-v1 §5.
+- N-18 **Failover.** Each tick a replica that is not in a move runs placement's evaluator with its liveness view (last heard,
+  last failed dial) and the configured node classes. On `claim` it claims `epoch_open {reason: failover}` over its canonical
+  tip (`prior_head_seen` = that tip), materializes the whole line, installs it and becomes holder.
 
 ## 6. The runtime host and node.info
 
