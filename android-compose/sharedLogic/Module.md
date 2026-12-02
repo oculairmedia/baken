@@ -27,6 +27,10 @@ Host App Server command specifications and argument validation shared by the com
 
 The product's display identity at runtime. `Brand` is generated at build time from `branding/brand.properties` (the `com.letta.mobile.brand` Gradle plugin), so window titles, the shell header, notifications and `DisplayNames.PRODUCT` read the product name from that one file. Nothing here is edited by hand.
 
+# Package com.letta.mobile.core.ffi
+
+The UniFFI bindings of the Rust core's combined library (`baken_core`), generated from the core-ffi crate and committed under `src/jvmAndAndroid/generated/uniffi`. Nothing here is edited by hand: regenerate it as `docs/reference/contracts/ffi/ffi-v1.md` describes, and use it only through `com.letta.mobile.data.node.core`.
+
 # Package com.letta.mobile.data.chat.layout
 
 Stable view identities for the shared chat content lane. The shell layout owns their order and protects the transcript and composer; chat presentation owns responsive docking, overlays and gestures. No transient run state is persisted in the layout.
