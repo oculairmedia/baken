@@ -15,7 +15,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Turn-level control of the running letta-code App Server, which the core asks for around moves
- * and checkpoints. The App Server host itself only starts and stops the process.
+ * and checkpoints. The App Server host itself only starts and stops the process;
+ * [TrackedRuntimeTurnControl] answers from the turns the App Server clients run.
  */
 interface RuntimeTurnControl {
     /** Waits up to [timeout] for [agent]'s turn to finish; true when idle. */

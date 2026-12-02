@@ -40417,9 +40417,9 @@ public final class com/letta/mobile/data/node/carrier/iroh/IrohNodePeerLinkKt {
 	public static final fun serveIrohNodePeer (Lcomputer/iroh/Connection;Lcom/letta/mobile/data/node/carrier/NodePeerAcceptor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/letta/mobile/data/node/core/AndroidCoreNodeDirs {
-	public static final field INSTANCE Lcom/letta/mobile/data/node/core/AndroidCoreNodeDirs;
-	public final fun slice (Landroid/content/Context;)Ljava/io/File;
+public abstract interface class com/letta/mobile/data/node/core/AppServerTurnLedger {
+	public abstract fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
 }
 
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : java/lang/AutoCloseable {
@@ -40502,6 +40502,12 @@ public final class com/letta/mobile/data/node/core/CorePlatformHooks : com/letta
 	public fun nodeSecretKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {
+	public fun <init> (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;)V
+	public fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
+}
+
 public final class com/letta/mobile/data/node/core/LocalAppServerRuntimeHost : com/letta/mobile/core/ffi/RuntimeHost {
 	public fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -40544,6 +40550,22 @@ public final class com/letta/mobile/data/node/core/RuntimeTurnControl$Untracked 
 	public fun abortTurn-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun checkpoint-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun quiesce-lUFgXSk (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/core/TrackedRuntimeTurnControl : com/letta/mobile/data/node/core/RuntimeTurnControl {
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/core/AppServerTurnLedger;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/core/AppServerTurnLedger;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun abortTurn-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun checkpoint-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun quiesce-lUFgXSk (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/core/TurnLedgerRegistry : com/letta/mobile/data/node/core/AppServerTurnLedger {
+	public fun <init> ()V
+	public fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
+	public final fun install (Lcom/letta/mobile/data/node/core/AppServerTurnLedger;)Ljava/lang/AutoCloseable;
+	public final fun install (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;)Ljava/lang/AutoCloseable;
 }
 
 public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mobile/data/node/core/CoreNodeHandle {

@@ -86,6 +86,13 @@ jobs:
           # never write a competing snapshot (ci-speedup-pr2).
           cache-read-only: true
 
+      - name: Build the Rust core for the APK (arm64-v8a, ffi-release)
+        # A release APK without libbaken_core.so fails its build (app/build.gradle.kts, verifyBakenCoreJniLibs).
+        id: core
+        uses: ./.github/actions/baken-core
+        with:
+          abi: arm64-v8a
+
       - name: Decode signing keystore
         run: echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > app/letta-release.jks
 
@@ -100,7 +107,8 @@ jobs:
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           SENTRY_URL: ${{ secrets.SENTRY_URL }}
           EMBED: ${{ matrix.variant == 'full' }}
-        run: ./gradlew :app:assemblePlayRelease -PembedLettaCodeNative="$EMBED" -PembedLettaCodeAssets="$EMBED" --build-cache
+          BAKEN_CORE_JNI_LIBS: ${{ steps.core.outputs.jni-libs }}
+        run: ./gradlew :app:assemblePlayRelease -PembedLettaCodeNative="$EMBED" -PembedLettaCodeAssets="$EMBED" -PbakenCoreJniLibs="$BAKEN_CORE_JNI_LIBS" --build-cache
 
       - name: Remove signing keystore
         # Runner is ephemeral, but don't leave the decoded keystore on disk
@@ -123,7 +131,7 @@ jobs:
           fi
           echo "OK: embedded runtime (libnode.so) present in $apk"
 
-      - name: Verify shipped Automerge JNI and 16 KiB ELF LOAD alignment
+      - name: Verify shipped Automerge JNI, baken_core and 16 KiB ELF LOAD alignment
         # Inspect the built APK, not Gradle intermediates or the upstream AAR.
         # This is a packaging/ELF check, not a device-load or license clearance claim.
         working-directory: android-compose/app/build/outputs/apk/play/release
@@ -160,12 +168,19 @@ jobs:
               for lib in variant_libs:
                   if full != any(n.endswith(f"/{lib}") for n in names):
                       sys.exit(f"{lib} must ship {'in' if full else 'only in the full APK, not in'} {os.environ['VARIANT']}")
+              aligned = []
               for abi in abis:
                   for lib in (jni, *variant_libs) if full else (jni,):
                       entry = f"lib/{abi}/{lib}"
                       if entry not in names:
                           sys.exit(f"Missing shipped native library: {entry}")
-                  entry = f"lib/{abi}/{jni}"
+                  aligned.append(f"lib/{abi}/{jni}")
+              # The Rust core ships arm64-v8a in both variants (the other ABIs do not carry it yet).
+              core = "lib/arm64-v8a/libbaken_core.so"
+              if core not in names:
+                  sys.exit(f"Missing shipped native library: {core}")
+              aligned.append(core)
+              for entry in aligned:
                   data = apk.read(entry)
                   if data[:4] != b"\x7fELF" or data[5] != 1 or data[4] not in (1, 2):
                       sys.exit(f"Invalid little-endian ELF: {entry}")
@@ -298,16 +313,29 @@ jobs:
           bash avatar/renderer-rive/native/desktop/build-bridge.sh /d/rb/work /d/rb/out
           echo 'LETTA_RIVE_BRIDGE_DLL=D:\rb\out\rive_desktop_bridge.dll' >> "$GITHUB_ENV"
 
+      - name: Build the Rust core (baken_core.dll, ffi-release)
+        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore).
+        id: core
+        uses: ./.github/actions/baken-core
+
       - name: Build Windows EXE + MSI installers
         env:
           # Match desktop CI's drive-root workspace so WiX source paths stay
           # below the Win32 MAX_PATH boundary in release packaging too.
           LETTA_DESKTOP_BUILD_DIR: D:\l
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         # Output:
         #   D:\l\compose\binaries\main\exe\*.exe
         #   D:\l\compose\binaries\main\msi\*.msi
         # Same packaging configuration-cache hole as desktop.yml.
         run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
+
+      - name: Verify the Rust core is in the app image
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem 'D:\l\compose\binaries\main\app\*\app\resources\baken_core.dll' -ErrorAction SilentlyContinue
+          if (-not $dll) { throw "baken_core.dll is missing from the packaged app resources" }
+          Write-Host "Packaged $($dll.FullName) ($($dll.Length) bytes)"
 
       - name: Upload desktop installers
         uses: actions/upload-artifact@v4
@@ -392,9 +420,19 @@ jobs:
           path: ${{ runner.temp }}/linux-rive-smoke/
           if-no-files-found: warn
 
+      - name: Build the Rust core (libbaken_core.so, ffi-release)
+        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore). Same rule
+        # as the Rive bridge above: no restored build state for a release artifact.
+        id: core
+        uses: ./.github/actions/baken-core
+        with:
+          cache: 'false'
+
       - name: Build Linux x86-64 AppImage
         # Nucleus AppImage uses the real jpackage app image, JBR, Node and shared UI.
         # Includes the native EGL/OpenGL Rive renderer; packaging rejects a missing bridge.
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
 
       - name: Verify and stage the shipped Linux desktop

@@ -6,6 +6,7 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.core.CoreSliceLaunch
 import com.letta.mobile.data.node.core.CoreSliceLauncher
+import com.letta.mobile.data.node.core.LocalAppServerRuntimeHost
 import com.letta.mobile.data.node.core.NoRuntimeHost
 import java.io.File
 import java.nio.file.Files
@@ -40,8 +41,8 @@ class DesktopCoreSliceLauncherTest {
     }
 
     @Test
-    fun theDesktopBindsNoRuntimeAndItsOwnStore() {
-        assertTrue(DesktopCoreSliceLauncher.host() is NoRuntimeHost)
+    fun theDesktopBindsItsAppServerAndItsOwnStore() {
+        assertTrue(DesktopCoreSliceLauncher.host() is LocalAppServerRuntimeHost)
         assertTrue(DesktopCoreSliceLauncher.dataDir().path.endsWith("core-slice"))
     }
 

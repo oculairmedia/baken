@@ -192,21 +192,39 @@ fun computeVersionCode(versionName: String): Int {
     return (major * 10_000 + minor * 100 + patch).coerceAtLeast(1)
 }
 
-// The Rust core (libbaken_core.so per ABI) for debug builds only (BakenCoreSliceActivity). The source is
-// cargo-ndk's `-o` tree, -PbakenCoreJniLibs=<dir> or core/target/jniLibs; only libbaken_core.so is taken
-// from it (cargo-ndk also copies unrelated dylib artifacts there). Without it the APK is unchanged.
+// The Rust core (libbaken_core.so per ABI). The source is cargo-ndk's `-o` tree, -PbakenCoreJniLibs=<dir> or
+// core/target/jniLibs; only libbaken_core.so is taken from it (cargo-ndk also copies unrelated dylib artifacts
+// there). Debug builds take it when it is there (BakenCoreSliceActivity) and are unchanged without it. Release
+// builds must carry the arm64-v8a library (verifyBakenCoreJniLibs) unless -PallowMissingBakenCore=true.
 val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").orNull?.let(::file)
     ?: rootDir.resolve("../core/target/jniLibs")
 val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
+val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
 val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
     from(bakenCoreJniLibsSource) { include("*/libbaken_core.so") }
     into(bakenCoreStagedJniLibs)
 }
+val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
+    dependsOn(stageBakenCoreJniLibs)
+    val required = bakenCoreStagedJniLibs.map { it.file("arm64-v8a/libbaken_core.so") }
+    val source = bakenCoreJniLibsSource
+    val allowMissing = allowMissingBakenCore
+    doLast {
+        if (allowMissing) return@doLast
+        check(required.get().asFile.isFile) {
+            "No arm64-v8a/libbaken_core.so in $source: this release APK would ship without the Rust core. " +
+                "Build it from core/ with `cargo ndk --platform 26 -t arm64-v8a -o <dir> build -p core-ffi --lib " +
+                "--profile ffi-release` and pass -PbakenCoreJniLibs=<dir>, or -PallowMissingBakenCore=true " +
+                "for a local build that does not need it."
+        }
+    }
+}
 tasks.configureEach {
-    if (name.startsWith("merge") && name.contains("Debug") &&
+    if (name.startsWith("merge") && (name.contains("Debug") || name.contains("Release")) &&
         (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))
     ) {
         dependsOn(stageBakenCoreJniLibs)
+        if (name.contains("Release")) dependsOn(verifyBakenCoreJniLibs)
     }
 }
 
@@ -431,8 +449,11 @@ android {
             // it must not be coupled to the unrelated embedded LettaCode native flag.
             jniLibs.directories.add(file("src/rootDebug/jniLibs").absolutePath)
         }
-        // The Rust core for the debug-only core slice (BakenCoreSliceActivity): see stageBakenCoreJniLibs.
+        // The Rust core, optional in debug and required in release: see stageBakenCoreJniLibs.
         getByName("debug") {
+            jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
+        }
+        getByName("release") {
             jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
         }
         // The `benchmark` buildType (macrobenchmark target) uses the same
