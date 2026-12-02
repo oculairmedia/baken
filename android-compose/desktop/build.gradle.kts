@@ -638,7 +638,7 @@ nucleus.application {
     // bisecting a layer-disposal crash: -PcomposeLayers=COMPONENT.
     providers.gradleProperty("composeLayers").orNull?.let { jvmArgs("-Dcompose.layers.type=$it") }
 
-    // -PbakenCoreSlice=true runs the opt-in Rust core slice at startup (DesktopCoreNodeSlice); off by default.
+    // -PbakenCoreSlice=true runs the opt-in Rust core slice at startup (CoreSliceLauncher); off by default.
     providers.gradleProperty("bakenCoreSlice").orNull?.let { jvmArgs("-Dbaken.coreSlice=$it") }
 
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
@@ -1014,7 +1014,7 @@ tasks.configureEach {
 
 /*
  * The Rust core's combined library (core-ffi, ffi-release profile) for the opt-in core slice
- * (-PbakenCoreSlice=true, -Dbaken.coreSlice=true or BAKEN_CORE_SLICE=1; DesktopCoreNodeSlice). Handed in
+ * (-PbakenCoreSlice=true, -Dbaken.coreSlice=true or BAKEN_CORE_SLICE=1; CoreSliceLauncher). Handed in
  * like the Rive bridge, -PbakenCoreLibrary=path or BAKEN_CORE_LIBRARY, or found in core/target/ffi-release.
  * Staged into the app resources, so `:desktop:run` and the installed app both find it through
  * compose.application.resources.dir. Without it nothing is staged and the app is unchanged.

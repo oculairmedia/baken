@@ -60,8 +60,6 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
             { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
             { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
         ).start()
-        // The Rust core slice: off unless -Dbaken.coreSlice=true / BAKEN_CORE_SLICE=1.
-        com.letta.mobile.desktop.core.DesktopCoreNodeSlice.startIfRequested(this)
         com.letta.mobile.desktop.startup.DesktopAotTrainingExit().install() // packaging's AOT training run exits itself
         initializeDesktopLifecycleMainThread()
         // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it

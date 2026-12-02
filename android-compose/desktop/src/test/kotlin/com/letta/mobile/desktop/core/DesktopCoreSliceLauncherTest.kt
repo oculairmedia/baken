@@ -1,7 +1,11 @@
 package com.letta.mobile.desktop.core
 
+import com.letta.mobile.core.ffi.RuntimeHost
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import com.letta.mobile.data.node.core.CoreSliceLaunch
+import com.letta.mobile.data.node.core.CoreSliceLauncher
 import com.letta.mobile.data.node.core.NoRuntimeHost
 import java.io.File
 import java.nio.file.Files
@@ -25,7 +29,7 @@ import kotlin.test.assertTrue
  * loads it, starts a node and reads node.info. Elsewhere, including CI's Kotlin jobs, the native
  * case is skipped.
  */
-class DesktopCoreNodeSliceTest {
+class DesktopCoreSliceLauncherTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dir: File = Files.createTempDirectory("desktop-core-slice").toFile()
 
@@ -36,26 +40,37 @@ class DesktopCoreNodeSliceTest {
     }
 
     @Test
+    fun theDesktopBindsNoRuntimeAndItsOwnStore() {
+        assertTrue(DesktopCoreSliceLauncher.host() is NoRuntimeHost)
+        assertTrue(DesktopCoreSliceLauncher.dataDir().path.endsWith("core-slice"))
+    }
+
+    @Test
     fun theSliceIsOffUnlessTheFlagAsksForIt() {
         File(dir, "baken_core.dll").writeText("")
-        assertFalse(DesktopCoreSliceLaunch.from(null, null, dir.path, "Windows 11").requested)
-        assertFalse(DesktopCoreSliceLaunch.from("false", "0", dir.path, "Windows 11").requested)
-        assertTrue(DesktopCoreSliceLaunch.from("true", null, dir.path, "Windows 11").requested)
-        assertTrue(DesktopCoreSliceLaunch.from(null, "1", dir.path, "Windows 11").requested)
-        assertEquals(File(dir, "baken_core.dll"), DesktopCoreSliceLaunch.from("true", null, dir.path, "Windows 11").library)
-        assertNull(DesktopCoreSliceLaunch.from("true", null, dir.path, "Linux").library)
-        assertNull(DesktopCoreSliceLaunch.from("true", null, null, "Windows 11").library)
+        assertFalse(CoreSliceLaunch.from(null, null, dir.path, "Windows 11").requested)
+        assertFalse(CoreSliceLaunch.from("false", "0", dir.path, "Windows 11").requested)
+        assertTrue(CoreSliceLaunch.from("true", null, dir.path, "Windows 11").requested)
+        assertTrue(CoreSliceLaunch.from(null, "1", dir.path, "Windows 11").requested)
+        assertEquals(File(dir, "baken_core.dll"), CoreSliceLaunch.from("true", null, dir.path, "Windows 11").library)
+        assertNull(CoreSliceLaunch.from("true", null, dir.path, "Linux").library)
+        assertNull(CoreSliceLaunch.from("true", null, null, "Windows 11").library)
     }
 
     @Test
     fun theFlagPathStartsACoreNodeAndReadsNodeInfo(): Unit = runBlocking {
         val libraryDir = System.getProperty("bakenCore.libraryDir")
         assumeTrue(libraryDir != null, "baken_core is not built; build core-ffi with the ffi-release profile to run this.")
-        val launch = DesktopCoreSliceLaunch.from("true", null, libraryDir, System.getProperty("os.name"))
+        val launch = CoreSliceLaunch.from("true", null, libraryDir, System.getProperty("os.name"))
         val library = assertNotNull(launch.library)
         val key = ByteArray(KEY_BYTES) { 7 }
 
-        val report = DesktopCoreNodeSlice(FixedIrohSecretKeyStore(key), NoRuntimeHost(), dir).run(library, scope)
+        val launcher = object : CoreSliceLauncher() {
+            override fun keys(): IrohSecretKeyStore = FixedIrohSecretKeyStore(key)
+            override fun host(): RuntimeHost = NoRuntimeHost()
+            override fun dataDir(): File = dir
+        }
+        val report = launcher.run(library, scope)
 
         assertEquals(nodeIdOfSecretKey(key), report.nodeHex)
         assertEquals(1u, report.info.schema)
