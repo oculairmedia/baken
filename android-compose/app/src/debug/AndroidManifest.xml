@@ -58,5 +58,12 @@
             android:name="com.letta.mobile.debug.MascotDebugActivity"
             android:exported="true"
             android:label="Mascot bench" />
+
+        <!-- Rust core slice: starts a core node, shows node.info and timings. Debug-only, launched by ADB:
+             am start -n <applicationId>/com.letta.mobile.debug.BakenCoreSliceActivity -->
+        <activity
+            android:name="com.letta.mobile.debug.BakenCoreSliceActivity"
+            android:exported="true"
+            android:label="Core slice" />
     </application>
 </manifest>
