@@ -171,3 +171,12 @@ jobs:
           if [ "$size" -gt "$FFI_SIZE_BUDGET_BYTES" ]; then
             echo "::warning::libbaken_core.so (${{ matrix.abi }}) is $size bytes, over the $FFI_SIZE_BUDGET_BYTES byte budget"
           fi
+      - name: APK size delta estimate (report-only)
+        run: |
+          # The APK job does not build Rust, so this estimates what the debug-only core slice adds per ABI:
+          # the library stored uncompressed (AGP's default packaging) and deflated (legacy packaging).
+          lib="$RUNNER_TEMP/jniLibs/${{ matrix.abi }}/libbaken_core.so"
+          stored=$(stat -c %s "$lib")
+          deflated=$(gzip -9 -c "$lib" | wc -c)
+          echo "APK delta ${{ matrix.abi }}: $stored bytes stored, $deflated bytes deflated (estimate)"
+          echo "### APK delta ${{ matrix.abi }} (estimate): $stored bytes stored, $deflated bytes deflated" >> "$GITHUB_STEP_SUMMARY"
