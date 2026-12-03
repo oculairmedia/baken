@@ -1,7 +1,5 @@
 package com.letta.mobile.data.platform
 
-import com.letta.mobile.util.Telemetry
-import com.letta.mobile.util.attr
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryType
 import java.util.Timer
@@ -21,6 +19,8 @@ class HeapPressurePoller(
     private val gate: HeapPressureGate,
     private val emit: (MemoryPressureLevel) -> Unit,
     private val sample: () -> CollectionSample? = ::sampleCollectionUsage,
+    /** Hears whether [start] armed the poller: the host's telemetry, which this package does not import. */
+    private val onStart: (available: Boolean, period: Duration) -> Unit = { _, _ -> },
 ) {
     private var lastCollections = -1L
 
@@ -38,14 +38,10 @@ class HeapPressurePoller(
      */
     fun start(period: Duration): AutoCloseable {
         val available = sample() != null
-        Telemetry.event(TAG, "poller.start", "available" attr available, "periodMs" attr period.inWholeMilliseconds)
+        onStart(available, period)
         if (!available) return AutoCloseable {}
         val poller: Timer = timer(name = "heap-pressure", daemon = true, period = period.inWholeMilliseconds) { poll() }
         return AutoCloseable { poller.cancel() }
-    }
-
-    private companion object {
-        const val TAG = "HeapPressure"
     }
 }
 

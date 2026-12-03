@@ -42752,8 +42752,8 @@ public final class com/letta/mobile/data/platform/HeapPressureGate {
 }
 
 public final class com/letta/mobile/data/platform/HeapPressurePoller {
-	public fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun poll ()V
 	public final fun start-LRDsOJo (J)Ljava/lang/AutoCloseable;
 }
@@ -76829,14 +76829,6 @@ public final class com/letta/mobile/data/transport/iroh/IrohPairingRedeemer$Comp
 	public final fun outcomeOf (Lcom/letta/mobile/data/transport/appserver/AppServerInboundFrame$AuthResponse;Lcom/letta/mobile/data/pairing/PairedHost;)Lcom/letta/mobile/data/pairing/RedeemOutcome;
 }
 
-public final class com/letta/mobile/data/transport/iroh/IrohReadinessProbe {
-	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/IrohReadinessProbe;
-	public static final field PROPERTY Ljava/lang/String;
-	public final fun report-8Mi8wO0 (Ljava/io/File;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun requestedMarker (Ljava/lang/String;)Ljava/io/File;
-	public static synthetic fun requestedMarker$default (Lcom/letta/mobile/data/transport/iroh/IrohReadinessProbe;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
-}
-
 public final class com/letta/mobile/data/transport/iroh/IrohRunId {
 	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/transport/iroh/IrohRunId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
@@ -77126,6 +77118,14 @@ public final class com/letta/mobile/data/transport/iroh/RuntimeEventServerFrameM
 	public final fun getTurnId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun report-8Mi8wO0 (Ljava/io/File;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requestedMarker (Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun requestedMarker$default (Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/transport/teardown/TransportTeardown : java/lang/AutoCloseable {
