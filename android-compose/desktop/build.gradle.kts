@@ -191,6 +191,31 @@ sourceSets.main {
 tasks.named("processResources") {
     dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
 }
+// The native image's metadata for the native bindings' whole shape: every JNA Structure, Callback and
+// Library type of the UniFFI bindings (Iroh, the Rust core) and every class of Automerge's JNI surface,
+// constructors, fields and methods. The agent only records the members a traced run touched, and some
+// paths only run live (an Iroh path event needs a connection; a notebook is created for a new
+// conversation), so these are generated from the runtime classpath instead; new UniFFI types are
+// covered without a re-trace. scripts/desktop/NativeBindingMetadata.java does the scan.
+val nativeBindingMetadataDir = layout.buildDirectory.dir("generated/graalvm-bindings")
+val generateNativeBindingMetadata = tasks.register<Exec>("generateNativeBindingMetadata") {
+    val classpath = configurations.named("runtimeClasspath")
+    val generator = rootDir.resolve("../scripts/desktop/NativeBindingMetadata.java")
+    val output = nativeBindingMetadataDir.map { it.file("reachability-metadata.json") }
+    inputs.file(generator)
+    inputs.files(classpath)
+    outputs.file(output)
+    executable = File(System.getProperty("java.home"), "bin/java").absolutePath
+    // The classpath outgrows Windows' command line: the launcher reads it from an @argfile.
+    val argFile = layout.buildDirectory.file("tmp/generateNativeBindingMetadata/args.txt")
+    args("@${argFile.get().asFile.absolutePath}")
+    doFirst {
+        val lines = listOf(generator.absolutePath, output.get().asFile.absolutePath) + classpath.get().files.map { it.absolutePath }
+        argFile.get().asFile.apply { parentFile.mkdirs() }
+            .writeText(lines.joinToString("\n") { "\"" + it.replace("\\", "\\\\") + "\"" })
+    }
+}
+
 // The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
 tasks.configureEach {
     if (name == "generateGraalvmProjectResourceMetadata") {
@@ -198,7 +223,11 @@ tasks.configureEach {
     }
     // The compile task passes the committed metadata directory to native-image without declaring
     // it, so an edited reachability-metadata.json would otherwise leave the image up to date.
-    if (name == "nativeImageCompile") inputs.dir(layout.projectDirectory.dir("src/main/graalvm"))
+    if (name == "nativeImageCompile") {
+        inputs.dir(layout.projectDirectory.dir("src/main/graalvm"))
+        dependsOn(generateNativeBindingMetadata)
+        inputs.dir(nativeBindingMetadataDir)
+    }
 }
 
 // Keep the Java API and every non-Linux native member from the pinned upstream
@@ -583,6 +612,8 @@ nucleus.application {
         // deeper than the 1 MB a Windows linker reserves by default; Linux takes ulimit's 8 MB.
         if (isWindowsHost) buildArgs.add("-H:NativeLinkerOption=/STACK:16777216")
         nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
+        // The native bindings' full shape, generated from the classpath (generateNativeBindingMetadata).
+        buildArgs.add("-H:ConfigurationFileDirectories=${nativeBindingMetadataDir.get().asFile.absolutePath}")
     }
 
     // Nucleus' JVM startup pack: compact heap (-Xms32m, MaxRAMPercentage=25), one flattened jar,
