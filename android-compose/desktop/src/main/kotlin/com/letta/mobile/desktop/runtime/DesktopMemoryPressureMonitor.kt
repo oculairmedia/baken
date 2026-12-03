@@ -5,6 +5,8 @@ import com.letta.mobile.data.platform.HeapPressureGate
 import com.letta.mobile.data.platform.HeapPressurePoller
 import com.letta.mobile.data.platform.MemoryPressure
 import com.letta.mobile.data.platform.MemoryPressureLevel
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
 import dev.nucleusframework.core.runtime.ExecutableRuntime
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryNotificationInfo
@@ -40,7 +42,9 @@ internal fun installDesktopMemoryPressure(
     monitor: DesktopMemoryPressureMonitor = DesktopMemoryPressureMonitor(),
 ): AutoCloseable {
     val gate = HeapPressureGate(floorWindow = Duration.ZERO, repeatAfter = 30.seconds)
-    if (ExecutableRuntime.isGraalVmNativeImage) return HeapPressurePoller(gate, MemoryPressure::emit).start(5.seconds)
+    if (ExecutableRuntime.isGraalVmNativeImage) {
+        return HeapPressurePoller(gate, MemoryPressure::emit, onStart = ::reportPollerStart).start(5.seconds)
+    }
     val pools = ManagementFactory.getMemoryPoolMXBeans().filter(::isTenuredHeap)
     pools.forEach { pool ->
         val max = HeapPressure.effectiveMax(pool.usage.max, pool.usage.committed)
@@ -53,6 +57,10 @@ internal fun installDesktopMemoryPressure(
         emitter.removeNotificationListener(listener)
         pools.forEach { it.collectionUsageThreshold = 0L }
     }
+}
+
+private fun reportPollerStart(available: Boolean, period: Duration) {
+    Telemetry.event("HeapPressure", "poller.start", "available" attr available, "periodMs" attr period.inWholeMilliseconds)
 }
 
 /** Old-generation pools: heap pools that take both a usage and a collection-usage threshold. */

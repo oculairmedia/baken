@@ -1,14 +1,15 @@
-package com.letta.mobile.data.transport.iroh
+package com.letta.mobile.data.transport.iroh.readiness
 
+import com.letta.mobile.data.transport.iroh.IrohDiagnostics
 import computer.iroh.AddrChangeCallback
 import computer.iroh.Endpoint
 import computer.iroh.EndpointAddr
 import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 
 /**
  * Proves the Iroh stack is up in this process, for smoke launches of a packaged build (the GraalVM

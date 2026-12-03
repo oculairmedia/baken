@@ -32,7 +32,7 @@ import dev.nucleusframework.launcher.windows.WindowsJumpListManager
 import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import com.letta.mobile.data.shell.ShellRouteWalk
-import com.letta.mobile.data.transport.iroh.IrohReadinessProbe
+import com.letta.mobile.data.transport.iroh.readiness.IrohReadinessProbe
 import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.delay
