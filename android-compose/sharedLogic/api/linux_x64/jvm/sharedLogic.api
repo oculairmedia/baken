@@ -27127,19 +27127,6 @@ public final class com/letta/mobile/data/media/EngineMediaPlayer : com/letta/mob
 	public fun setVolume (F)V
 }
 
-public final class com/letta/mobile/data/media/JavaSoundMediaPlayer : com/letta/mobile/data/media/MediaPlayer {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
-	public fun load (Lcom/letta/mobile/data/media/MediaSource;)V
-	public fun pause ()V
-	public fun play ()V
-	public fun release ()V
-	public fun seekTo (J)V
-	public fun setMuted (Z)V
-	public fun setVolume (F)V
-}
-
 public final class com/letta/mobile/data/media/MediaClockKt {
 	public static final fun formatMediaClock (J)Ljava/lang/String;
 }

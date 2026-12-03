@@ -62,10 +62,6 @@ compose-bom = "2026.03.01"
 compose-material3 = "1.5.0-alpha25"
 camerax = "1.4.2"
 exifinterface = "1.4.2"
-# Inline audio/video playback in the chat on Android and the web, behind the MediaPlayer SPI (sharedUI
-# composeMediaMain ComposeMediaEngine). MIT. Android drives Media3 ExoPlayer (Apache-2.0, transitive); the
-# web uses an HTML video element. Not on desktop: upstream #249 (crash on release) and #267 (audio-only).
-composemediaplayer = "0.11.4"
 work = "2.11.2"
 sentry = "8.42.0"
 startup = "1.2.0"
@@ -221,7 +217,6 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
-composemediaplayer = { module = "io.github.kdroidfilter:composemediaplayer", version.ref = "composemediaplayer" }
 androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "metrics" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
@@ -277,6 +272,11 @@ nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+# Inline chat audio and video on every platform, behind the MediaEngine SPI (sharedUI NucleusMediaEngine):
+# Media3 on Android, Media Foundation / AVFoundation / GStreamer 1.20+ (a system package) on desktop, an
+# HTML media element on the web.
+nucleus-media-engine = { module = "dev.nucleusframework:nucleus.media-engine", version.ref = "nucleus" }
+nucleus-media-player = { module = "dev.nucleusframework:nucleus.media-player", version.ref = "nucleus" }
 jewel-int-ui-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-desktop-material3" }
 compose-desktop-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-desktop-material-icons" }

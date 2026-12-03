@@ -18,4 +18,5 @@
     <string name="media_unsupported">This format does not play here</string>
     <string name="media_not_kept">The file was not kept on this device</string>
     <string name="media_too_large">Too large to play inline</string>
+    <string name="media_needs_gstreamer">Install GStreamer 1.20 or later to play audio and video here</string>
 </resources>

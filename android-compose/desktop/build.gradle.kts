@@ -684,6 +684,10 @@ nucleus.application {
             appCategory = "Utility"
             // Identity: ties running windows to the installed launcher entry.
             startupWMClass = "Meridian Desktop"
+            // Inline chat audio and video play through the system's GStreamer (1.20+ with playbin3 and
+            // the base, good, bad and libav plugins); Nucleus media does not bundle it and the AppImage
+            // cannot declare it. Without it the cards say what to install instead of offering controls.
+            // A deb, rpm or Flatpak build must depend on those packages.
         }
     }
 }
