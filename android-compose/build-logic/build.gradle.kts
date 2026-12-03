@@ -59,4 +59,6 @@ tasks.test {
     // TestKit fixtures start with an empty Gradle user home; they read this one's dependency cache
     // (GRADLE_RO_DEP_CACHE) before going to the network. See FixtureRunner.
     systemProperty(GRADLE_USER_HOME_PROPERTY, gradle.gradleUserHomeDir.absolutePath)
+    // A failed fixture build's message carries its whole output; print it, not just the test's line.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
