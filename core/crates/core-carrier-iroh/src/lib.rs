@@ -33,7 +33,10 @@ use thiserror::Error;
 pub use link::closure_of;
 
 /// How to bind a node's endpoint.
-#[derive(Clone, Debug)]
+///
+/// `Debug` is written by hand so the secret key never reaches a log or a panic message: it shows the
+/// public NodeId the key belongs to instead.
+#[derive(Clone)]
 pub struct IrohConfig {
     /// The node's Ed25519 secret key; its public key is the NodeId.
     pub secret_key: [u8; 32],
@@ -41,6 +44,17 @@ pub struct IrohConfig {
     pub bind: SocketAddr,
     /// Relay URLs to use. Empty disables relays: only direct addresses are dialled.
     pub relays: Vec<String>,
+}
+
+impl std::fmt::Debug for IrohConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IrohConfig")
+            .field("secret_key", &"<redacted>")
+            .field("node_id", &node_id_of_secret(&self.secret_key))
+            .field("bind", &self.bind)
+            .field("relays", &self.relays)
+            .finish()
+    }
 }
 
 impl IrohConfig {
@@ -233,5 +247,35 @@ fn connect_error(error: &ConnectError) -> CarrierError {
             CarrierError::Closed(closure)
         }
         _ => CarrierError::Unreachable(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod debug_redaction_tests {
+    use super::IrohConfig;
+
+    #[test]
+    fn debug_never_prints_the_secret_key() {
+        let secret = [0x5a_u8; 32];
+        let config = IrohConfig {
+            secret_key: secret,
+            bind: "127.0.0.1:0".parse().unwrap(),
+            relays: Vec::new(),
+        };
+        let shown = format!("{config:?}");
+        assert!(shown.contains("<redacted>"), "{shown}");
+        let as_list = format!("{secret:?}");
+        assert!(
+            !shown.contains(&as_list),
+            "the raw key bytes leaked: {shown}"
+        );
+        assert!(
+            !shown.contains("90, 90, 90"),
+            "no run of key bytes either: {shown}"
+        );
+        assert!(
+            shown.contains("node_id"),
+            "the public NodeId is shown instead: {shown}"
+        );
     }
 }
