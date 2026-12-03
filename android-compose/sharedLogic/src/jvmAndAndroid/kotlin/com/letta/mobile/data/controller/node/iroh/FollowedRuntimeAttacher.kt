@@ -24,7 +24,8 @@ import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
  * off the read path. A reconnect (the controller leaving and re-entering a connected state) is a new generation: every
  * conversation that still has a viewer is attached again on it. The App Server has no cheap detach, so a runtime stays
  * attached after its last follower leaves; only [maxFollowed] are remembered for re-attachment, least recently followed
- * forgotten first, and one no longer viewed is dropped at the next re-attachment. Nothing here scales with the roster.
+ * forgotten first, and one none of whose names is viewed any more is dropped at the next re-attachment. Nothing here
+ * scales with the roster.
  *
  * A read needs only `chat.read`, while starting a runtime is a send-tier action, so the runtime is started under the
  * conversation's owner by the host's own records ([recordedOwner]: the journal, then the App Server), never under the agent
@@ -51,10 +52,11 @@ internal class FollowedRuntimeAttacher(
     private var connected = true
 
     /**
-     * Followed runtimes (the App Server's `{agent, conversation}` scope), least recently followed first, each with the name
-     * its follower views it by.
+     * Followed runtimes (the App Server's `{agent, conversation}` scope), least recently followed first, each with every name
+     * its followers view it by (`conv-default-<agent>` and the bare `default` are two names for one runtime), the name last
+     * followed last and at most [MAX_NAMES_PER_RUNTIME] kept.
      */
-    private val wanted = LinkedHashMap<Followed, ConversationId>()
+    private val wanted = LinkedHashMap<Followed, LinkedHashSet<ConversationId>>()
 
     /** The generation each runtime's attachment was begun on (in flight or done). */
     private val attempted = HashMap<Followed, Long>()
@@ -70,8 +72,11 @@ internal class FollowedRuntimeAttacher(
         scope.launch {
             val followed = resolve(agent, viewedAs) ?: return@launch
             val attachOn = synchronized(lock) {
-                wanted.remove(followed)
-                wanted[followed] = viewedAs
+                val names = wanted.remove(followed) ?: LinkedHashSet()
+                names.remove(viewedAs)
+                names.add(viewedAs)
+                while (names.size > MAX_NAMES_PER_RUNTIME) names.remove(names.first())
+                wanted[followed] = names
                 trimLocked()
                 claimLocked(followed)
             } ?: return@launch
@@ -97,7 +102,12 @@ internal class FollowedRuntimeAttacher(
                 state !is AppServerControllerState.Connected || connected -> return
                 else -> {
                     connected = true
-                    wanted.entries.removeAll { !stillFollowed(it.value) }
+                    // A runtime is kept while any of its names is still followed: only the names nobody views any
+                    // more are pruned, and the runtime is dropped once none remain.
+                    wanted.entries.removeAll { entry ->
+                        entry.value.removeAll { !stillFollowed(it) }
+                        entry.value.isEmpty()
+                    }
                     wanted.keys.mapNotNull { followed -> claimLocked(followed)?.let { followed to it } }
                 }
             }
@@ -181,6 +191,9 @@ private const val TAG = "IrohNode"
 
 /** Followed runtimes remembered for re-attachment: eight connections' worth of followed conversations. */
 private const val MAX_FOLLOWED_RUNTIMES = DEFAULT_MAX_FOLLOWED_CONVERSATIONS * 8
+
+/** Viewing names remembered per followed runtime (`conv-default-<agent>` and the bare `default` are two of them). */
+private const val MAX_NAMES_PER_RUNTIME = 8
 
 /** How long a runtime whose start was refused waits before a follow may try it again on the same generation. */
 private const val FAILED_START_BACKOFF_MS = 60_000L

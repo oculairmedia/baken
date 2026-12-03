@@ -145,6 +145,35 @@ class FeedReaderReceivesForeignTurnsTest {
     }
 
     /**
+     * Two spellings name one runtime: a `conv-default-<agent>` alias and the bare `default` with the agent named. The reader
+     * of one spelling leaving must not drop the runtime the other still views, so a reconnect attaches it once more.
+     */
+    @Test
+    fun aRuntimeFollowedUnderTwoNamesIsReattachedWhileEitherNameIsStillFollowed() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry)
+        val phone = feedReader(appServer.controller, journal, registry)
+        val tablet = feedReader(appServer.controller, journal, registry, endpoint = TABLET)
+
+        phone.feedSubscribe(AGENT.value, IdFormats.defaultConversationIdFor(AGENT.value))
+        runCurrent()
+        tablet.feedSubscribe(AGENT.value, IdFormats.DEFAULT_CONVERSATION_ID)
+        runCurrent()
+        assertEquals(listOf(IdFormats.DEFAULT_CONVERSATION_ID), appServer.starts, "both spellings are one runtime")
+
+        tablet.leave() // the bare `default` reader disconnects; the alias's reader stays
+        with(appServer) { reconnect() }
+        runCurrent()
+        assertEquals(
+            listOf(IdFormats.DEFAULT_CONVERSATION_ID, IdFormats.DEFAULT_CONVERSATION_ID),
+            appServer.starts,
+            "the runtime is attached once on the new generation for the follower that stayed",
+        )
+    }
+
+    /**
      * A read names an agent, but only the host's records may say whose runtime it starts: with no recorded owner the host asks
      * the App Server whose conversation it is, and attaches under that owner, never under the one the read named.
      */
