@@ -1,11 +1,10 @@
 package com.letta.mobile.data.runtime.host
 
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStores
+import com.letta.mobile.data.node.JvmHttpClients
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicy
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicyConfig
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -66,7 +65,7 @@ fun ownedLocalAppServerHost(
 ): LocalAppServerHost = LocalAppServerHost(
     launcher = JvmLocalAppServerLauncher(),
     launch = { LocalAppServerLaunch(command = lettaCommand, backendDir = File(backendDir).absolutePath) },
-    readyz = AppServerDiscovery(HttpClient(CIO))::readyz,
+    readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
     scope = scope,
     logLine = logLine,
     policy = RuntimeCrashPolicy(RuntimeCrashPolicyConfig(maxCrashesInWindow = 1)),

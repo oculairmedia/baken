@@ -1,11 +1,10 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.node.JvmHttpClients
 import com.letta.mobile.data.runtime.host.JvmLocalAppServerLauncher
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +111,7 @@ internal object DesktopLocalRuntimeHost {
     val appServer = LocalAppServerHost(
         launcher = JvmLocalAppServerLauncher(onSpawned = ::recordSpawn),
         launch = ::nextLaunch,
-        readyz = AppServerDiscovery(HttpClient(CIO))::readyz,
+        readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = supervisorScope,
         logLine = { line -> appendLog(localRuntimeLogFile(), line) },
     )
