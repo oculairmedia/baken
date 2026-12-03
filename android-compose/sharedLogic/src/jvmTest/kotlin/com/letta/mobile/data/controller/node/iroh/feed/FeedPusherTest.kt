@@ -79,6 +79,39 @@ class FeedPusherTest {
         assertEquals(201L, marker.getValue("after_seq").jsonPrimitive.long, "after_seq at the head: any viewer below it resyncs")
     }
 
+    /** letta-mobile-qr6mr: a device reading B's feed (another tab, a preview) still gets A's live entries. */
+    @Test
+    fun aDeviceThatReadsAThenBIsStillPushedA() = runTest {
+        val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
+        val other = Conv.of("conv-2")
+        val phone = host.device("phone").also { subscribe(it); subscribe(it, other.conversation.value) }
+
+        host.journal.writerFor(conv, TurnName("cm-1")).append(Delta.toolCall(CallId("t1")))
+        advanceTimeBy(budget + 1)
+        runCurrent()
+
+        val pushedFor = phone.received.map { it.getValue(ConversationFeedWire.CONVERSATION).jsonPrimitive.content }
+        assertEquals(listOf(conv.conversation.value), pushedFor, "the first conversation read is still pushed")
+    }
+
+    /** letta-mobile-qr6mr: a refused read of B neither follows B nor stops A. */
+    @Test
+    fun aRefusedReadOfAnotherConversationKeepsThePushesOfTheFirst() = runTest {
+        val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
+        val writer = host.journal.writerFor(conv, TurnName("cm-1")).also { it.append(Delta.toolCall(CallId("t0"))) }
+        val phone = host.device("phone", agents = setOf(Ids.agent.value)).also { subscribe(it) }
+        val unknown = "conv-unknown"
+        val refused = phone.call(ConversationFeedWire.SUBSCRIBE, buildJsonObject { put(ConversationFeedWire.CONVERSATION_ID, unknown) })
+        assertTrue(!refused.success, "a scoped peer's read of a conversation with no known owner is refused")
+
+        writer.append(Delta.toolCall(CallId("t1")))
+        advanceTimeBy(budget + 1)
+        runCurrent()
+
+        assertEquals(1, phone.received.size, "the refused read left the first conversation followed")
+        assertTrue(!host.registry.isViewed(com.letta.mobile.data.model.ConversationId(unknown)), "and did not follow the refused one")
+    }
+
     @Test
     fun aConversationNobodyViewsCostsNoWorkAtAll() = runTest {
         val journal = FeedJournalStore(Files.createTempDirectory("feed-idle")) { 1000 }

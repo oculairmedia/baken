@@ -4,12 +4,13 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.ConnectionRegistry
+import com.letta.mobile.data.controller.node.iroh.ConversationViewerSubscription
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.ViewerHandle
-import com.letta.mobile.data.controller.node.iroh.ViewerRegistration
 import com.letta.mobile.data.feed.client.FeedLink
 import com.letta.mobile.data.feed.client.FeedReply
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
+import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineScope
@@ -26,9 +27,9 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * One real host: the production journal, `feed.subscribe` route, connection registry and push, served through the real
  * [AdminRpcRouter] (capability matrix, scope guards) and shared by every [device]. A device that calls `feed.subscribe`
- * is registered as a viewer of the conversation it names and marked as reading the feed, exactly as
- * `IrohNodeConnection.observeAdminMethod` does for a real connection (IrohNodeConnection.kt, the `feed.subscribe`
- * branch), and a rejected call leaves it unregistered. Nothing here accepts what the real host would refuse.
+ * follows the conversation it names through the production [ConversationViewerSubscription] and
+ * [AdminRpcRouter.dispatchObserving], exactly as `IrohNodeConnection.observeAdminMethod` does for a real connection, and a
+ * rejected call leaves it unregistered. Nothing here accepts what the real host would refuse.
  */
 internal class RouterFeedHost(
     private val scope: CoroutineScope,
@@ -84,8 +85,7 @@ internal class RouterFeedHost(
         private val pushFrames = MutableSharedFlow<JsonObject>(extraBufferCapacity = 64)
         private var epoch = 1
         private var readsFeed = false
-        private var registration: ViewerRegistration? = null
-        private var viewed: String? = null
+        private var subscription: ConversationViewerSubscription? = null
 
         /** Every `feed_delta` frame the host wrote to this device. */
         val received = mutableListOf<JsonObject>()
@@ -111,7 +111,7 @@ internal class RouterFeedHost(
             authenticated = true,
             authenticatedEndpointId = endpoint,
             authorizedAgentIds = agents,
-            authorizedConversationIds = viewed?.let { conversations?.plus(it) } ?: conversations,
+            authorizedConversationIds = subscription?.currentConversation?.let { conversations?.plus(it) } ?: conversations,
             grantedCapabilities = IrohPeerCapabilities.CHAT_ROLE,
         )
 
@@ -127,28 +127,30 @@ internal class RouterFeedHost(
         override suspend fun call(method: String, params: JsonObject): FeedReply {
             if (!connected.value) error("link is down")
             if (method == ConversationFeedWire.SUBSCRIBE) reads += params
-            val conversation = params[ConversationFeedWire.CONVERSATION_ID]?.jsonPrimitive?.content
-            val joined = if (method == ConversationFeedWire.SUBSCRIBE && conversation != null) observe(conversation) else false
-            val response = Json.parseToJsonElement(router.dispatch(AdminRpcInvocation("r", method, params, context()))).jsonObject
+            val invocation = AdminRpcInvocation("r", method, params, context())
+            val response = Json.parseToJsonElement(
+                router.dispatchObserving(
+                    invocation,
+                    observe = { observe(method, params) },
+                    dispatch = router::dispatch,
+                    settle = { settle, succeeded -> settle?.invoke(succeeded) },
+                ),
+            ).jsonObject
             val ok = response.getValue("success").jsonPrimitive.boolean
-            if (!ok && joined) leave()
             return FeedReply(ok, response["result"], response["error"]?.jsonPrimitive?.content)
         }
 
-        /** The connection's observer signal: view [conversation] and be pushed its feed. */
-        private suspend fun observe(conversation: String): Boolean {
-            val held = registration ?: registry.claim(this).also { registration = it }
-            viewed?.takeIf { it != conversation }?.let { registry.unregister(it, this) }
-            viewed = conversation
+        /** The connection's observer signal, as `IrohNodeConnection.observeAdminMethod` gives it: follow [params]' conversation. */
+        private suspend fun observe(method: String, params: JsonObject): (suspend (Boolean) -> Unit)? {
+            if (method != ConversationFeedWire.SUBSCRIBE) return null
             readsFeed = true
-            return registry.register(conversation, held)
+            val conversation = params[ConversationFeedWire.CONVERSATION_ID]?.jsonPrimitive?.content
+            if (conversation.isNullOrEmpty()) return null
+            return subscription().observe(RuntimeConversationId(conversation))
         }
 
-        private suspend fun leave() {
-            viewed?.let { registry.unregister(it, this) }
-            viewed = null
-            readsFeed = false
-        }
+        private suspend fun subscription(): ConversationViewerSubscription =
+            subscription ?: ConversationViewerSubscription(registry, registry.claim(this)).also { subscription = it }
     }
 
     private companion object {

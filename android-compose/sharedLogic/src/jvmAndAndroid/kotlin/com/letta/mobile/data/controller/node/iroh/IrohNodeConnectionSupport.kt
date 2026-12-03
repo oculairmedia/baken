@@ -71,30 +71,44 @@ class ProcessScopedClientMessageDedupe(
 }
 
 /**
- * Per-connection conversation-viewer subscription with the Option A
- * de-scope rule.
+ * Per-connection set of followed conversations.
  *
- * A single [IrohNodeConnection] owns ONE [ViewerHandle] identity (its
- * selfViewer) and, at any time, views exactly ONE conversation — its
- * most-recently hydrated (message.list) or started (runtime_start) one. Both
- * subscription signals funnel through [subscribe]; a signal for a DIFFERENT
- * conversation unregisters the previously-viewed conversation before
- * registering the new one, so a client switching conversations never leaves a
- * stale viewer entry behind. Idempotent for the same conversation.
+ * A single [IrohNodeConnection] owns ONE [ViewerHandle] identity (its selfViewer) and follows a bounded set of
+ * conversations: every conversation it read successfully (`message.list`, `feed.subscribe`) or sent into
+ * (`runtime_start`), up to [maxFollowed]. Reading another conversation adds it and never drops the others, so a client
+ * with several open surfaces (desktop tabs, previews, docked and subagent views, each running its own read) keeps
+ * receiving pushes for all of them. The only de-scope is eviction of the least recently read conversation once the set
+ * is full, reported through [onEvicted]; disconnect releases them all ([ConnectionRegistry.release]).
  *
- * The two signal paths arrive on DIFFERENT BiStreams (control channel vs an
- * admin_rpc stream), so [subscribe] is guarded by an internal mutex to keep the
- * view state consistent under concurrent signals. Registry mutations are
- * best-effort — a failing register/unregister never propagates into the caller
- * (a subscription hiccup must not break a turn or an admin RPC).
+ * A request's conversation is followed while the request runs and stays followed only if the request succeeds: a failed
+ * request never leaves a conversation followed that was not followed before it, even when several requests fail
+ * concurrently.
+ *
+ * [currentConversation] is still ONE conversation: the newest one in good standing (the newest confirmed read, or a newer
+ * request still running). It scopes what a peer bounded to the conversation it views may read
+ * ([IrohPeerCapabilities.conversationScope]); following more conversations deliberately grants no wider read access.
+ *
+ * Signals arrive on different BiStreams (control channel vs admin_rpc streams), so every change runs under [mutex].
+ * Registry mutations are best-effort: a failing register/unregister never propagates into the caller.
  */
 internal class ConversationViewerSubscription(
     private val registry: ConnectionRegistry,
     private val registration: ViewerRegistration,
+    private val maxFollowed: Int = DEFAULT_MAX_FOLLOWED_CONVERSATIONS,
+    private val onEvicted: (conversation: ConversationId) -> Unit = {},
 ) {
+    init {
+        require(maxFollowed > 0) { "a connection must be able to follow at least one conversation" }
+    }
+
     private val mutex = Mutex()
     private val viewer: ViewerHandle = registration.viewer
-    private var viewed: String? = null
+
+    /** Conversations a completed request (or a direct [subscribe]) confirmed, least recently read first. */
+    private val followed = LinkedHashSet<String>()
+
+    /** The conversation [currentConversation] reports. */
+    @Volatile private var viewed: String? = null
 
     /** Order of every subscription signal; a higher number is a newer signal. */
     private var signals: Long = 0
@@ -105,39 +119,46 @@ internal class ConversationViewerSubscription(
 
     /** Observations whose request has not finished yet, by signal number. */
     private val inFlight = mutableMapOf<Long, String>()
+    /** Conversations evicted past the bound while a read of them was in flight; their cleanup waits for that read. */
+    private val deferredEvictions = mutableSetOf<String>()
 
-    /** The conversation currently viewed (test/telemetry). */
+    /** The newest conversation in good standing (test/telemetry, and the scope of a bounded peer). */
     val currentConversation: String? get() = viewed
 
+    /** Snapshot of the followed conversations, least recently read first (test/telemetry); readable without the lock. */
+    val followedConversations: List<String> get() = followedSnapshot
+
+    @Volatile private var followedSnapshot: List<String> = emptyList()
+
     /**
-     * Register [viewer] as a viewer of [conversationId], de-scoping any prior
-     * conversation. No-op when already viewing [conversationId]. A direct subscribe
-     * (runtime_start) is confirmed at once.
+     * Follow [conversationId] at once (runtime_start: the conversation the client sends into). Returns true when this made
+     * the connection a new viewer of it.
      */
-    suspend fun subscribe(conversationId: String) {
-        mutex.withLock {
-            signals += 1
-            confirmed = conversationId
-            confirmedAt = signals
-            applyLocked(conversationId)
-        }
+    suspend fun subscribe(conversationId: String): Boolean = mutex.withLock {
+        signals += 1
+        confirmed = conversationId
+        confirmedAt = signals
+        val joined = registerLocked(conversationId)
+        if (joined != null) followLocked(conversationId)
+        viewed = conversationId.takeIf { joined != null }
+        joined == true
     }
 
     /**
-     * View [conversationId] while its request runs, returning a settle callback the caller
-     * invokes once with whether the request succeeded. The connection always views the
-     * newest view still in good standing: the newest confirmed view, or a newer request
-     * that is still running. A failed request never leaves its conversation viewed, even
-     * when several requests fail concurrently. [onJoined] runs only when this made the
-     * connection a new viewer of [conversationId]; a repeat page of the viewed conversation
-     * is not a registration.
+     * Follow [conversationId] while its request runs, returning a settle callback the caller invokes once with whether the
+     * request succeeded. Success keeps it followed (most recently read); failure drops it unless it was already followed
+     * or another request for it is still running. [onJoined] runs only when this made the connection a new viewer of
+     * [conversationId]; a repeat page of a followed conversation is not a registration, but it does heal a registration
+     * the registry dropped.
      */
     // letta-mobile-wisqe.2 F2: rollback guard for concurrent admin_rpc streams.
     suspend fun observe(conversationId: ConversationId, onJoined: () -> Unit = {}): suspend (Boolean) -> Unit {
         val signal = mutex.withLock {
             signals += 1
             inFlight[signals] = conversationId.value
-            if (applyLocked(conversationId.value)) onJoined()
+            val joined = registerLocked(conversationId.value)
+            if (joined != null) viewed = conversationId.value
+            if (joined == true) onJoined()
             signals
         }
         return { succeeded -> settle(signal, succeeded) }
@@ -146,50 +167,70 @@ internal class ConversationViewerSubscription(
     private suspend fun settle(signal: Long, succeeded: Boolean) {
         mutex.withLock {
             val target = inFlight.remove(signal) ?: return
-            if (succeeded && signal > confirmedAt) {
-                confirmed = target
-                confirmedAt = signal
+            if (succeeded) {
+                deferredEvictions -= target
+                followLocked(target)
+                if (signal > confirmedAt) {
+                    confirmed = target
+                    confirmedAt = signal
+                }
+            } else if (target !in followed && target !in inFlight.values) {
+                runCatching { registry.unregister(target, viewer) }
+                if (deferredEvictions.remove(target)) runCatching { onEvicted(ConversationId(target)) }
             }
             val newest = inFlight.filterKeys { it > confirmedAt }.maxByOrNull { it.key }?.value
-            val view = newest ?: confirmed
-            if (view == null) unsubscribeLocked() else if (view != viewed) applyLocked(view)
+            viewed = (newest ?: confirmed)?.takeIf { it in followed || it in inFlight.values }
         }
     }
 
-    /** Remove this connection from its current conversation, if any. */
+    /** Stop following every conversation. */
     suspend fun unsubscribe() {
         mutex.withLock {
             signals += 1
             confirmed = null
             confirmedAt = signals
+            val all = followed + inFlight.values
             inFlight.clear()
-            unsubscribeLocked()
+            deferredEvictions.clear()
+            followed.clear()
+            followedSnapshot = emptyList()
+            viewed = null
+            all.forEach { runCatching { registry.unregister(it, viewer) } }
         }
     }
 
-    /** Views [target]; true when that made this connection a new viewer of it. */
-    private suspend fun applyLocked(target: String): Boolean {
-        val previous = viewed
-        // De-scope only a DIFFERENT prior conversation (Option A) — unchanged.
-        if (previous != null && previous != target) {
-            runCatching { registry.unregister(previous, viewer) }
-        }
-        // ALWAYS (re-)register while this connection still owns the endpoint
-        // claim. A stale generation is rejected atomically, so late polling
-        // from an overlapped reconnect cannot reclaim or evict its successor.
-        val joined = runCatching {
-            registry.registerJoining(com.letta.mobile.data.model.ConversationId(target), registration)
-        }.getOrNull()
-        viewed = target.takeIf { joined != null }
-        return joined == true
-    }
+    /**
+     * (Re-)registers [target] while this connection still owns the endpoint claim. A stale generation is rejected
+     * atomically, so late polling from an overlapped reconnect cannot reclaim or evict its successor. True for a new
+     * viewer, false for a repeat, null when refused.
+     */
+    private suspend fun registerLocked(target: String): Boolean? = runCatching {
+        registry.registerJoining(com.letta.mobile.data.model.ConversationId(target), registration)
+    }.getOrNull()
 
-    private suspend fun unsubscribeLocked() {
-        val previous = viewed ?: return
-        runCatching { registry.unregister(previous, viewer) }
-        viewed = null
+    /** Marks [target] the most recently read followed conversation, evicting the least recently read past the bound. */
+    private suspend fun followLocked(target: String) {
+        followed.remove(target)
+        followed.add(target)
+        while (followed.size > maxFollowed) {
+            val eldest = followed.first()
+            followed.remove(eldest)
+            if (eldest in inFlight.values) {
+                deferredEvictions += eldest
+                continue
+            }
+            runCatching { registry.unregister(eldest, viewer) }
+            runCatching { onEvicted(ConversationId(eldest)) }
+        }
+        followedSnapshot = followed.toList()
     }
 }
+
+/**
+ * Most conversations one connection follows by default. One desktop on the live host read among 20-25 conversations; 32
+ * covers that working set with margin, and a followed conversation costs one registry entry until it is written to.
+ */
+internal const val DEFAULT_MAX_FOLLOWED_CONVERSATIONS = 32
 
 /**
  * Advertised in every auth_response. [IrohViewerHandle] draws each frame's

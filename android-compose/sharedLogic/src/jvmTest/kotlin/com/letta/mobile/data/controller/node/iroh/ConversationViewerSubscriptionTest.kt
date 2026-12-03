@@ -22,13 +22,14 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * eaczz.3 (S3-T): a connection subscribes to a conversation on BOTH signals —
- * runtime_start (initiator/sender) AND admin_rpc message.list (passive observer
- * hydrate) — with the Option A de-scope rule: a connection views only its
- * most-recently started/hydrated conversation.
+ * runtime_start (initiator/sender) AND admin_rpc message.list / feed.subscribe (reads).
+ * letta-mobile-qr6mr replaced the Option A single-slot rule: a connection follows a
+ * bounded set of every conversation it read or sent into, and only eviction of the
+ * least recently read one past the bound de-scopes.
  *
  * Two independent seams are exercised:
- *  - [ConversationViewerSubscription]: the de-scope bookkeeping the connection
- *    delegates to (runtime_start(convA) then message.list(convB) => now B, not A).
+ *  - [ConversationViewerSubscription]: the follow-set bookkeeping the connection
+ *    delegates to (runtime_start(convA) then message.list(convB) => follows both).
  *  - [AdminRpcStreamServer.onMethodObserved]: the wrinkle wiring — admin_rpc runs
  *    on its OWN BiStream, so the message.list->viewer association is made at the
  *    accept layer via this hook, not in the shared static handler.
@@ -36,6 +37,9 @@ import kotlin.time.Duration.Companion.seconds
 class ConversationViewerSubscriptionTest {
     private companion object {
         const val REPEATED_PAGES = 20
+
+        /** The follow bound a connection gets by default. */
+        const val FOLLOW_BOUND = DEFAULT_MAX_FOLLOWED_CONVERSATIONS
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -70,7 +74,7 @@ class ConversationViewerSubscriptionTest {
         subscription.observe(ConversationId("convY"))(true)
         settleX(false)
 
-        assertViewing(registry, connViewer, subscription, "convY", gone = listOf("convA", "convX"))
+        assertViewing(registry, connViewer, subscription, "convY", gone = listOf("convX"), stillFollowed = listOf("convA"))
     }
 
     @Test
@@ -115,7 +119,152 @@ class ConversationViewerSubscriptionTest {
         subscription.observe(ConversationId("convY"))
         settleX(false)
 
-        assertViewing(registry, connViewer, subscription, "convY", gone = listOf("convA", "convX"))
+        assertViewing(registry, connViewer, subscription, "convY", gone = listOf("convX"), stillFollowed = listOf("convA"))
+    }
+
+    // ---- letta-mobile-qr6mr: a connection follows every conversation it reads, not only the last ----
+
+    /** The live bug: each open presentation runs its own feed.subscribe, and reading B used to stop A's pushes. */
+    @Test
+    fun feedReadsOfAThenBKeepFollowingA() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "reading B must not stop A's pushes")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convB"))
+    }
+
+    @Test
+    fun aMessageListOfAnotherConversationDoesNotStopTheConversationSentInto() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.subscribe("convA")
+        subscription.observe(ConversationId("convB"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "a page read of B must not take over A")
+        assertEquals("convB", subscription.currentConversation, "the newest read stays the scoping conversation")
+    }
+
+    @Test
+    fun aFailedReadOfBLeavesAFollowedAndDoesNotFollowB() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(false)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"))
+        assertTrue(registry.viewersFor("convB").isEmpty(), "a failed read never leaves its conversation followed")
+        assertEquals("convA", subscription.currentConversation)
+    }
+
+    @Test
+    fun followingPastTheBoundDropsOnlyTheLeastRecentlyRead() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+        val conversations = (0..FOLLOW_BOUND).map { "conv$it" }
+
+        conversations.forEach { subscription.observe(ConversationId(it))(true) }
+
+        assertTrue(registry.viewersFor("conv0").isEmpty(), "the least recently read conversation is evicted")
+        conversations.drop(1).forEach { assertEquals(setOf<ViewerHandle>(v), registry.viewersFor(it), "$it stays followed") }
+        assertEquals(FOLLOW_BOUND, registry.conversationCount())
+    }
+
+    @Test
+    fun eachEvictionIsReportedOnceAndAFailedReadEvictsNothing() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val evicted = mutableListOf<String>()
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+        subscription.observe(ConversationId("convX"))(false)
+        assertEquals(emptyList(), evicted, "a failed read never pushes a followed conversation out")
+
+        subscription.observe(ConversationId("convC"))(true)
+        assertEquals(listOf("convA"), evicted)
+        assertEquals(listOf("convB", "convC"), subscription.followedConversations)
+        assertTrue(registry.viewersFor("convA").isEmpty())
+    }
+
+    @Test
+    fun anEvictionDeferredByAnInFlightReadIsReportedWhenThatReadFails() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val evicted = mutableListOf<String>()
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+        // A reread of convA is in flight when convC pushes convA past the bound: its eviction is deferred.
+        val rereadA = subscription.observe(ConversationId("convA"))
+        subscription.observe(ConversationId("convC"))(true)
+        assertEquals(emptyList(), evicted, "an in-flight read keeps its conversation until it settles")
+
+        rereadA(false)
+        assertEquals(listOf("convA"), evicted, "the deferred eviction is reported once the read fails")
+        assertTrue(registry.viewersFor("convA").isEmpty())
+        assertEquals(listOf("convB", "convC"), subscription.followedConversations)
+    }
+
+    @Test
+    fun anEvictionDeferredByAnInFlightReadIsCancelledWhenThatReadSucceeds() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val evicted = mutableListOf<String>()
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+        val rereadA = subscription.observe(ConversationId("convA"))
+        subscription.observe(ConversationId("convC"))(true)
+
+        rereadA(true)
+        assertEquals(listOf("convB"), evicted, "the successful reread refreshes convA, so convB is the eldest")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "convA stays followed")
+        assertEquals(listOf("convC", "convA"), subscription.followedConversations)
+    }
+
+    @Test
+    fun reReadingAConversationRefreshesItSoAnotherIsEvicted() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        (0 until FOLLOW_BOUND).forEach { subscription.observe(ConversationId("conv$it"))(true) }
+        subscription.observe(ConversationId("conv0"))(true)
+        subscription.observe(ConversationId("convNew"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("conv0"), "a re-read conversation is recent again")
+        assertTrue(registry.viewersFor("conv1").isEmpty(), "the least recently read one goes instead")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convNew"))
+    }
+
+    @Test
+    fun disconnectRemovesTheConnectionFromEveryFollowedConversation() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val registration = registry.claim(v)
+        val subscription = ConversationViewerSubscription(registry, registration)
+        subscription.subscribe("convA")
+        subscription.observe(ConversationId("convB"))(true)
+        subscription.observe(ConversationId("convC"))(true)
+        assertEquals(3, registry.conversationCount(), "the connection follows all three before it disconnects")
+
+        registry.release(registration)
+
+        listOf("convA", "convB", "convC").forEach { assertTrue(registry.viewersFor(it).isEmpty(), "$it must be released") }
+        assertEquals(0, registry.conversationCount())
     }
 
     private suspend fun viewingA(): Triple<ConnectionRegistry, IrohViewerHandle, ConversationViewerSubscription> {
@@ -132,14 +281,16 @@ class ConversationViewerSubscriptionTest {
         subscription: ConversationViewerSubscription,
         expected: String,
         gone: List<String>,
+        stillFollowed: List<String> = emptyList(),
     ) {
         assertEquals(expected, subscription.currentConversation)
         assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor(expected))
         gone.forEach { assertTrue(registry.viewersFor(it).isEmpty(), "$it must not stay viewed") }
+        stillFollowed.forEach { assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor(it), "$it stays followed") }
     }
 
     @Test
-    fun runtimeStartThenMessageListDeScopesToTheNewConversation() = runTest {
+    fun runtimeStartThenMessageListFollowsBothConversations() = runTest {
         val registry = ConnectionRegistry()
         val connViewer = viewer("conn-A")
         val subscription = subscription(registry, connViewer)
@@ -150,13 +301,14 @@ class ConversationViewerSubscriptionTest {
         assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor("convA"))
         assertTrue(registry.viewersFor("convB").isEmpty())
 
-        // Signal 2: message.list(convB) — the observer hydrate path. De-scope
-        // rule: convA is unregistered, convB registered.
-        subscription.subscribe("convB")
+        // Signal 2: message.list(convB) — the observer hydrate path. qr6mr: convB
+        // joins the follow set and convA stays in it.
+        subscription.observe(ConversationId("convB"))(true)
         assertEquals("convB", subscription.currentConversation)
-        assertTrue(registry.viewersFor("convA").isEmpty(), "convA must be de-scoped")
+        assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor("convA"), "convA stays followed")
         assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor("convB"))
-        assertEquals(1, registry.conversationCount(), "connection views exactly one conversation")
+        assertEquals(2, registry.conversationCount(), "connection follows both conversations")
+        assertEquals(listOf("convA", "convB"), subscription.followedConversations)
     }
 
     @Test
