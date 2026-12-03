@@ -210,7 +210,7 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/Desktop
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/security/DesktopIrohIdentityStore.kt 66
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/security/DesktopSecretVault.kt 84
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopTouchOrigin.kt 52
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopWindowsTouchKeyboard.kt 314
+android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopWindowsTouchKeyboard.kt 253
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopMemfsBinding.kt 8
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopSecretsBinding.kt 8
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopWorkspaceSources.kt 52

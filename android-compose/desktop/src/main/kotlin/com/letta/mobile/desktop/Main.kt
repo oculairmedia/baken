@@ -31,7 +31,11 @@ import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.launcher.windows.WindowsJumpListManager
 import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
+import com.letta.mobile.data.shell.ShellRouteWalk
+import com.letta.mobile.data.transport.iroh.IrohReadinessProbe
+import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration.Companion.seconds
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
@@ -48,6 +52,7 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
+private const val LINUX_APP_ID = "ca.oculair.meridian.desktop"
 internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.PRODUCT
 
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
@@ -59,6 +64,8 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         keepWindowsAwtHeadful()
         dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     }
+    // No launcher passes a native image jvmArgs: Linux gets the app id they carry (MPRIS registration) here.
+    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null) System.setProperty("nucleus.app.id", LINUX_APP_ID)
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
@@ -159,6 +166,16 @@ private fun runDesktopApplication(
                             // undecorated frame.
                             DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
                             activationHandler.completeHides(nucleusWindow)
+                        }
+                        // Unattended launches only (CI smoke, native metadata tracing): prove Iroh is up, walk every page, quit.
+                        LaunchedEffect(Unit) {
+                            IrohReadinessProbe.requestedMarker()?.let { IrohReadinessProbe.report(it, timeout = 60.seconds) }
+                            val dwell = ShellRouteWalk.requestedDwell() ?: return@LaunchedEffect
+                            ShellRouteWalk.walk(dwell) { deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), URI(it)) }
+                            quickQuery.open()
+                            delay(dwell)
+                            quickQuery.close()
+                            nucleusScope.exitApplication()
                         }
                         // Ctrl+scroll scales app type, persisted across
                         // launches. Wraps the shell only, so the custom title
