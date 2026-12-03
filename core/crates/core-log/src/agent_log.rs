@@ -299,11 +299,7 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             .filter(|e| e.seq == parent.seq && e.log_id == self.log_id)
             .ok_or_else(|| LogError::ClaimRejected("unknown parent".into()))?;
         let parent_payload = load_payload(store, &parent_entry)?;
-        // log-v1 R-52 requires the sealed-to term before allocating a non-move claim.
-        if parent_entry.kind == kind::EPOCH_SEAL
-            && open.reason != Reason::Move
-            && parent_payload.is_none()
-        {
+        if claim_needs_missing_seal_term(&parent_entry, open, parent_payload.as_ref()) {
             return Err(LogError::ClaimRejected("missing seal payload".into()));
         }
         // A claim over a seal (other than the move the seal names) goes above the sealed-to epoch,
@@ -980,6 +976,17 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
     ) -> Result<Vec<StoredEntry>, LogError> {
         Ok(self.analyze(store)?.line)
     }
+}
+
+/// log-v1 R-52: a claim over a seal (other than the move the seal names) needs the sealed-to
+/// epoch, which only the seal's payload carries; without it the epoch cannot be allocated.
+fn claim_needs_missing_seal_term(
+    parent: &StoredEntry,
+    open: &EpochOpen,
+    parent_payload: Option<&Payload>,
+) -> bool {
+    let over_a_seal = parent.kind == kind::EPOCH_SEAL && open.reason != Reason::Move;
+    over_a_seal && parent_payload.is_none()
 }
 
 fn canonical_open<S: LogStore + ?Sized>(
