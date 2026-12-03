@@ -3,6 +3,7 @@ package com.letta.mobile.desktop
 import com.letta.mobile.desktop.chat.desktopSubagentViewSessions
 import com.letta.mobile.desktop.chat.subagentParent
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
+import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
 import com.letta.mobile.data.session.agentRosterOrEmpty
 import com.letta.mobile.data.backend.SessionRoute
@@ -106,13 +107,18 @@ internal fun rememberDesktopShellFrame(context: DesktopShellContext, chatState: 
     val focus = rememberDesktopAgentFocus(context, surface)
     val activity = rememberDesktopShellActivity(context, surface)
     val libraries = collectLibraryStates(context.panels.libraries)
+    val lists = rememberDesktopShellLists(context, surface, focus, libraries.memory)
     return DesktopShellFrame(
         chatState = surface,
         focus = focus,
         activity = activity,
         libraries = libraries,
-        lists = rememberDesktopShellLists(context, surface, focus, libraries.memory),
-        subagentViews = rememberSubagentDualView(surface.subagentParent, desktopSubagentViewSessions(context.core.chatController)),
+        lists = lists,
+        subagentViews = rememberSubagentDualView(
+            surface.subagentParent,
+            desktopSubagentViewSessions(context.core.chatController),
+            statuses = SubagentViewStatuses { lists.subagentsWithHistory },
+        ),
     )
 }
 

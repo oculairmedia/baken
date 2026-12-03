@@ -16,14 +16,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.feature.chat.screen.ChatScreenNavigationCallbacks
 import com.letta.mobile.feature.chat.screen.ChatScreenSubagentBarState
 import com.letta.mobile.feature.chat.subagent.ActiveSubagentSource
 import com.letta.mobile.feature.chat.subagent.SelfTodoSource
+import com.letta.mobile.runtime.ToolCallId
 import com.letta.mobile.ui.chat.subagents.ActiveSubagent
 import com.letta.mobile.ui.chat.subagents.ActiveSubagentRings
 import com.letta.mobile.ui.chat.subagents.BackgroundTasksLauncher
 import com.letta.mobile.ui.chat.subagents.LocalSubagentTodoSheetOpener
+import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
+import com.letta.mobile.ui.chat.subagents.openExternalDispatch
 import com.letta.mobile.ui.chat.subagents.SubagentRoster
 import com.letta.mobile.ui.chat.subagents.SubagentTodoLoader
 import com.letta.mobile.ui.chat.subagents.SubagentTodoSheetHost
@@ -54,7 +58,7 @@ internal data class SharedChatSubagentInputs(
  */
 @Stable
 internal class SharedChatSubagentSheetState(
-    private val source: ActiveSubagentSource,
+    internal val source: ActiveSubagentSource,
     private val scope: CoroutineScope,
 ) {
     var target: SubagentTodoSheetTarget? by mutableStateOf(null)
@@ -71,6 +75,23 @@ internal class SharedChatSubagentSheetState(
     /** The shared page's `ChatSurfaceHost.openSubagent`. */
     fun openDispatch(toolCallId: String, subagentAgentId: String?, description: String) =
         open(SubagentTodoSheetTarget(toolCallId, description, subagentAgentId))
+
+    /**
+     * The page's `ChatSurfaceHost.openSubagent` with a dual view bound: a Letta dispatch opens its
+     * todo sheet ([openDispatch]) exactly as before; an external coding agent's dispatch (Claude
+     * Code, Codex) opens its status view in [dualView] instead - the sheet has no todos to offer a
+     * run whose transcript lives in its harness, and the view's pane shows the host's status for
+     * it. Without a dual view, or while the registry has not resolved the run, the sheet keeps it.
+     */
+    fun openDispatch(dualView: SubagentDualViewBinding?, toolCallId: String, subagentAgentId: String?, description: String) {
+        val opened = dualView?.holder?.openExternalDispatch(
+            entries = source.rosterEntriesWithHistory.value,
+            call = ToolCallId(toolCallId),
+            childAgent = subagentAgentId?.takeIf { it.isNotBlank() }?.let(::AgentId),
+            description = description,
+        ) == true
+        if (!opened) openDispatch(toolCallId, subagentAgentId, description)
+    }
 
     fun dismiss() {
         target = null

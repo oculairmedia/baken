@@ -30,9 +30,9 @@ class LocalBackendMessageReaderSubagentTest {
         val regularView = dispatchView(regularAgent)
         val localView = dispatchView(localAgent)
 
-        assertEquals("conv-default-$localAgent", localView.conversationId.value)
-        assertEquals(listOf("regular transcript"), reader.readTexts(regularView.conversationId.value))
-        assertEquals(listOf("local subagent transcript"), reader.readTexts(localView.conversationId.value))
+        assertEquals("conv-default-$localAgent", localView.conversationId?.value)
+        assertEquals(listOf("regular transcript"), reader.readTexts(requireNotNull(regularView.conversationId).value))
+        assertEquals(listOf("local subagent transcript"), reader.readTexts(requireNotNull(localView.conversationId).value))
     }
 
     @Test

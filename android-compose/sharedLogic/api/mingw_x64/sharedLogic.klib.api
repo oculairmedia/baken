@@ -66168,12 +66168,14 @@ final class com.letta.mobile.data.subagents/SubagentRosterItem { // com.letta.mo
 }
 
 final class com.letta.mobile.data.subagents/SubagentView { // com.letta.mobile.data.subagents/SubagentView|null[0]
-    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ...) // com.letta.mobile.data.subagents/SubagentView.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind){}[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId?, kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ..., com.letta.mobile.data.subagents/SubagentIdentity = ...) // com.letta.mobile.data.subagents/SubagentView.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId?;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind;com.letta.mobile.data.subagents.SubagentIdentity){}[0]
 
     final val agentId // com.letta.mobile.data.subagents/SubagentView.agentId|{}agentId[0]
         final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.subagents/SubagentView.agentId.<get-agentId>|<get-agentId>(){}[0]
     final val conversationId // com.letta.mobile.data.subagents/SubagentView.conversationId|{}conversationId[0]
-        final fun <get-conversationId>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.subagents/SubagentView.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+        final fun <get-conversationId>(): com.letta.mobile.data.model/ConversationId? // com.letta.mobile.data.subagents/SubagentView.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val identity // com.letta.mobile.data.subagents/SubagentView.identity|{}identity[0]
+        final fun <get-identity>(): com.letta.mobile.data.subagents/SubagentIdentity // com.letta.mobile.data.subagents/SubagentView.identity.<get-identity>|<get-identity>(){}[0]
     final val key // com.letta.mobile.data.subagents/SubagentView.key|{}key[0]
         final fun <get-key>(): com.letta.mobile.data.subagents/SubagentViewKey // com.letta.mobile.data.subagents/SubagentView.key.<get-key>|<get-key>(){}[0]
     final val kind // com.letta.mobile.data.subagents/SubagentView.kind|{}kind[0]
@@ -66184,10 +66186,11 @@ final class com.letta.mobile.data.subagents/SubagentView { // com.letta.mobile.d
         final fun <get-title>(): kotlin/String? // com.letta.mobile.data.subagents/SubagentView.title.<get-title>|<get-title>(){}[0]
 
     final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.subagents/SubagentView.component1|component1(){}[0]
-    final fun component2(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.subagents/SubagentView.component2|component2(){}[0]
+    final fun component2(): com.letta.mobile.data.model/ConversationId? // com.letta.mobile.data.subagents/SubagentView.component2|component2(){}[0]
     final fun component3(): kotlin/String? // com.letta.mobile.data.subagents/SubagentView.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.subagents/SubagentViewKind // com.letta.mobile.data.subagents/SubagentView.component4|component4(){}[0]
-    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId = ..., kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ...): com.letta.mobile.data.subagents/SubagentView // com.letta.mobile.data.subagents/SubagentView.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind){}[0]
+    final fun component5(): com.letta.mobile.data.subagents/SubagentIdentity // com.letta.mobile.data.subagents/SubagentView.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId? = ..., kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ..., com.letta.mobile.data.subagents/SubagentIdentity = ...): com.letta.mobile.data.subagents/SubagentView // com.letta.mobile.data.subagents/SubagentView.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId?;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind;com.letta.mobile.data.subagents.SubagentIdentity){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.subagents/SubagentView.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.subagents/SubagentView.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.subagents/SubagentView.toString|toString(){}[0]
@@ -85126,6 +85129,7 @@ final fun (kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextLink>)
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Agent>).com.letta.mobile.data.model/visibleInLists(): kotlin.collections/List<com.letta.mobile.data.model/Agent> // com.letta.mobile.data.model/visibleInLists|visibleInLists@kotlin.collections.List<com.letta.mobile.data.model.Agent>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/visibleConversationsInLists(): kotlin.collections/List<com.letta.mobile.data.model/Conversation> // com.letta.mobile.data.model/visibleConversationsInLists|visibleConversationsInLists@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/MessageContentPart>).com.letta.mobile.data.model/toJsonArray(): kotlinx.serialization.json/JsonArray // com.letta.mobile.data.model/toJsonArray|toJsonArray@kotlin.collections.List<com.letta.mobile.data.model.MessageContentPart>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/entryForExternalView(com.letta.mobile.data.subagents/SubagentView): com.letta.mobile.data.model/SubagentEntry? // com.letta.mobile.data.subagents/entryForExternalView|entryForExternalView@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(com.letta.mobile.data.subagents.SubagentView){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/subagentViewForDispatch(com.letta.mobile.data.subagents/SubagentDispatchTarget): com.letta.mobile.data.subagents/SubagentView? // com.letta.mobile.data.subagents/subagentViewForDispatch|subagentViewForDispatch@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(com.letta.mobile.data.subagents.SubagentDispatchTarget){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/visibleRunningCount(): kotlin/Int // com.letta.mobile.data.subagents/visibleRunningCount|visibleRunningCount@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>).com.letta.mobile.data.model/todoProgress(): com.letta.mobile.data.model/SubagentTodoProgressWire // com.letta.mobile.data.model/todoProgress|todoProgress@kotlin.collections.List<com.letta.mobile.data.model.SubagentTodo>(){}[0]
@@ -85390,7 +85394,7 @@ final suspend fun com.letta.mobile.data.transport.appserver/openAppServerWebSock
 final suspend fun com.letta.mobile.ui.chat.render/chatSearchRemoteHits(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>): kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage> // com.letta.mobile.ui.chat.render/chatSearchRemoteHits|chatSearchRemoteHits(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>){}[0]
 final suspend inline fun <#A: kotlin/Any?> com.letta.mobile.util/runCatchingCancellable(kotlin.coroutines/SuspendFunction0<#A>): kotlin/Result<#A> // com.letta.mobile.util/runCatchingCancellable|runCatchingCancellable(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 
-// Targets: [mingwX64.hostNative]
+// Targets: [linuxX64.hostNative]
 final class com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta : kotlinx.atomicfu.locks/SynchronizedObject { // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 

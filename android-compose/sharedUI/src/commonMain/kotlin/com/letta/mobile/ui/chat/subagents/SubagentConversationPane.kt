@@ -1,7 +1,13 @@
 package com.letta.mobile.ui.chat.subagents
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,10 +22,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.data.subagents.SubagentRosterStatus
 import com.letta.mobile.data.subagents.SubagentView
+import com.letta.mobile.data.subagents.entryForExternalView
+import com.letta.mobile.data.subagents.projectSubagentRoster
 import com.letta.mobile.sharedui.resources.Res
+import com.letta.mobile.sharedui.resources.subagent_view_external_status
 import com.letta.mobile.sharedui.resources.subagent_view_read_only
 import com.letta.mobile.sharedui.resources.subagent_view_unavailable
+import com.letta.mobile.ui.chat.AgentActivity
+import com.letta.mobile.ui.chat.AgentActivityOrb
 import com.letta.mobile.ui.chat.session.ChatSurfaceModeReducer
 import com.letta.mobile.ui.chat.session.ChatSurfacePresentation
 import com.letta.mobile.ui.chat.session.ReadOnlySubagentSessionPort
@@ -27,6 +40,8 @@ import com.letta.mobile.ui.chat.session.SubagentViewSession
 import com.letta.mobile.ui.chat.session.SubagentViewSessions
 import com.letta.mobile.ui.chat.surface.ChatSurface
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.tokens.LettaTextStyles
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -34,6 +49,10 @@ import org.jetbrains.compose.resources.stringResource
  * every chat page draws, as its full-screen page, over a [ReadOnlySubagentSessionPort]: the composer
  * takes no input and says to reply in the parent. The child's session lives as long as its view is
  * shown and stops when the reader moves to another view or closes it.
+ *
+ * An external coding agent (Claude Code, Codex) has no Letta conversation to read here, so its pane
+ * is the status the host reports for its harness session ([ExternalAgentStatusPane]) - a Letta
+ * conversation is never invented for it.
  */
 @Composable
 fun SubagentConversationPane(
@@ -41,13 +60,18 @@ fun SubagentConversationPane(
     sessions: SubagentViewSessions,
     options: SubagentDualViewOptions,
     modifier: Modifier = Modifier,
+    statuses: SubagentViewStatuses = SubagentViewStatuses { emptyList() },
 ) {
     key(view.key) {
-        val session = rememberSubagentViewSession(view, sessions)
-        if (session == null) {
-            UnavailablePane(modifier)
+        if (view.conversationId == null) {
+            ExternalAgentStatusPane(view, statuses, modifier)
         } else {
-            ReadOnlyConversation(session, options, modifier)
+            val session = rememberSubagentViewSession(view, sessions)
+            if (session == null) {
+                UnavailablePane(modifier)
+            } else {
+                ReadOnlyConversation(session, options, modifier)
+            }
         }
     }
 }
@@ -90,6 +114,81 @@ private fun UnavailablePane(modifier: Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(LettaDimens.Space.lg).testTag(SubagentDualViewTags.UNAVAILABLE),
+        )
+    }
+}
+
+/**
+ * An external coding agent's pane: the status its host reports for its harness session - the
+ * dispatch's description, the harness badge, the run's state, its tokens and the latest activity
+ * lines the host exposes - projected by the same [projectSubagentRoster] the roster's cards use,
+ * so an external agent reads the same on every client. Nothing here opens or reads a Letta
+ * conversation: the transcript stays in the harness.
+ */
+@Composable
+private fun ExternalAgentStatusPane(view: SubagentView, statuses: SubagentViewStatuses, modifier: Modifier) {
+    // Read per composition, so a status the host reports while the pane is open shows the moment the
+    // page recomposes; the projection alone is keyed to the entry it was computed from.
+    val entry = statuses.entries().entryForExternalView(view)
+    val item = remember(entry) {
+        entry?.let { current ->
+            projectSubagentRoster(listOf(current), Clock.System.now().toEpochMilliseconds())
+                .let { roster -> (roster.running + roster.finished + roster.background).firstOrNull() }
+        }
+    }
+    if (item == null) {
+        ExternalStatusUnavailable(modifier)
+        return
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(LettaDimens.Space.lg)
+            .testTag(SubagentDualViewTags.EXTERNAL_STATUS),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item.status.isTerminal) {
+                RosterStatusGlyph(item.status)
+            } else {
+                AgentActivityOrb(
+                    size = LettaDimens.Orb.sm,
+                    activity = if (item.status == SubagentRosterStatus.QUIET) AgentActivity.Idle else AgentActivity.Working,
+                )
+            }
+            Text(
+                text = view.title ?: item.title,
+                style = LettaTextStyles.titleSemibold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ExternalAgentBadge(view.identity)
+        }
+        Text(
+            text = item.subtitle(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.activity.forEach { line -> ActivityLine(line) }
+    }
+}
+
+/** The host holds no registry entry for this harness session, so there is no status to show. */
+@Composable
+private fun ExternalStatusUnavailable(modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(Res.string.subagent_view_external_status),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(LettaDimens.Space.lg).testTag(SubagentDualViewTags.EXTERNAL_STATUS),
         )
     }
 }

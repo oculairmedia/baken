@@ -83,9 +83,13 @@ internal fun resolveDesktopTimelineRouting(
     conversation: DesktopConversationSummary,
 ): DesktopTimelineRouting = resolveDesktopTimelineRouting(gateway, ConversationId(conversation.id), conversation.agentId?.let(::AgentId))
 
-/** Child history is conversation-scoped, including addressable local-agent default conversations. */
-internal fun desktopSubagentTimelineRoute(gateway: DesktopChatGateway, view: SubagentView): SubagentTimelineRoute =
-    SubagentTimelineRoute(gateway, view.conversationId)
+/**
+ * Child history is conversation-scoped, including addressable local-agent default conversations.
+ * An external coding agent's view has no conversation to read, so it has no route: its pane shows
+ * the host's status instead.
+ */
+internal fun desktopSubagentTimelineRoute(gateway: DesktopChatGateway, view: SubagentView): SubagentTimelineRoute? =
+    view.conversationId?.let { SubagentTimelineRoute(gateway, it) }
 
 private fun resolveDesktopTimelineRouting(
     gateway: DesktopChatGateway,
