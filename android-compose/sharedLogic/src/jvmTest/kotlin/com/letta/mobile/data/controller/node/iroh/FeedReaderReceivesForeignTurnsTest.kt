@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.controller.AppServerController
+import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.CanonicalRuntime
 import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.iroh.ServerStartedTurnFixtures.AGENT
@@ -20,6 +21,8 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -59,15 +62,7 @@ class FeedReaderReceivesForeignTurnsTest {
         val appServer = RuntimeRoutingAppServer()
         val journal = FeedJournalStore()
         val registry = ConnectionRegistry()
-        val endpoint = IrohNodeEndpoint(
-            appServerLinks = ::serveIrohCarrierLink,
-            scope = backgroundScope,
-            authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
-            connectionRegistry = registry,
-            turnJournal = journal,
-        )
-        endpoint.startTurnHost(appServer.controller)
-        runCurrent()
+        startHost(appServer, journal, registry)
         val phone = feedReader(appServer.controller, journal, registry)
 
         // The phone opens the chat after (re)connecting: feed.subscribe, no runtime_start (it has sent nothing yet).
@@ -87,14 +82,91 @@ class FeedReaderReceivesForeignTurnsTest {
         )
     }
 
+    /** However many reads (pages, catch-ups, a second device) follow one conversation, the host attaches it once per App Server generation. */
+    @Test
+    fun manyFeedReadsOfOneConversationAttachItsRuntimeOncePerGeneration() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry)
+        val phone = feedReader(appServer.controller, journal, registry)
+        val tablet = feedReader(appServer.controller, journal, registry, endpoint = TABLET)
+
+        repeat(3) { phone.feedSubscribe(AGENT.value, CONVERSATION.value) }
+        tablet.feedSubscribe(AGENT.value, CONVERSATION.value)
+        runCurrent()
+
+        assertEquals(listOf(CONVERSATION.value), appServer.starts, "one runtime_start for the followed conversation")
+    }
+
+    /** A reconnect is a new App Server connection that has attached nothing: every conversation still followed is attached again. */
+    @Test
+    fun aReconnectReattachesEveryConversationStillFollowed() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry)
+        val phone = feedReader(appServer.controller, journal, registry)
+        phone.feedSubscribe(AGENT.value, CONVERSATION.value)
+        runCurrent()
+
+        with(appServer) { reconnect() }
+        runCurrent()
+        assertEquals(listOf(CONVERSATION.value, CONVERSATION.value), appServer.starts, "attached once per generation")
+        phone.feedSubscribe(AGENT.value, CONVERSATION.value)
+        runCurrent()
+        assertEquals(2, appServer.starts.size, "a later read on the new generation attaches nothing more")
+
+        appServer.anotherClientRunsATurn(CONVERSATION.value, serverStartedTurn())
+        runCurrent()
+        val kinds = journalEntries(journal).map { it.kind }
+        assertTrue("turn_open" in kinds && "turn_closed" in kinds, "the turn after the reconnect is journaled: $kinds")
+    }
+
+    /** A conversation nobody follows any more is not re-attached after a reconnect. */
+    @Test
+    fun aReconnectDoesNotReattachAConversationNobodyFollows() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry)
+        val phone = feedReader(appServer.controller, journal, registry)
+        phone.feedSubscribe(AGENT.value, CONVERSATION.value)
+        runCurrent()
+        phone.leave()
+
+        with(appServer) { reconnect() }
+        runCurrent()
+
+        assertEquals(listOf(CONVERSATION.value), appServer.starts, "only the first generation attached it")
+    }
+
+    private fun TestScope.startHost(appServer: RuntimeRoutingAppServer, journal: FeedJournalStore, registry: ConnectionRegistry) {
+        val endpoint = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
+            scope = backgroundScope,
+            authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
+            connectionRegistry = registry,
+            turnJournal = journal,
+        )
+        endpoint.startTurnHost(appServer.controller)
+        runCurrent()
+    }
+
     /**
      * The App Server as measured: a client receives a runtime's frames only after it has `runtime_start`ed that runtime on its
-     * connection (the wrapper's connection is the [controller]).
+     * connection (the wrapper's connection is the [controller]). A new connection (a reconnect) has started nothing.
      */
     private class RuntimeRoutingAppServer {
         val attached = mutableSetOf<String>()
+
+        /** Every runtime_start the wrapper sent, by conversation, across connections. */
+        val starts = mutableListOf<String>()
         private val frames = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
+        private val state = MutableStateFlow<AppServerControllerState>(AppServerControllerState.Connected)
         val controller: AppServerController = object : AppServerController by FakeAppServerController() {
+            override val state: Flow<AppServerControllerState> = this@RuntimeRoutingAppServer.state
+
             override suspend fun startRuntime(
                 agentId: AgentId,
                 conversationId: ConversationId,
@@ -103,11 +175,20 @@ class FeedReaderReceivesForeignTurnsTest {
                 recoverApprovals: Boolean,
                 forceDeviceStatus: Boolean,
             ): CanonicalRuntime {
+                starts += conversationId.value
                 attached += conversationId.value
                 return CanonicalRuntime(AppServerRuntimeScope(agentId.value, conversationId.value))
             }
 
             override fun observeRuntimeFrames(): Flow<AppServerReceivedFrame> = frames
+        }
+
+        /** The wrapper's App Server connection drops and, once the host has seen it drop, a new one comes up. */
+        fun TestScope.reconnect() {
+            state.value = AppServerControllerState.Disconnected("transport")
+            attached.clear()
+            runCurrent()
+            state.value = AppServerControllerState.Connected
         }
 
         suspend fun anotherClientRunsATurn(conversation: String, turn: List<AppServerReceivedFrame>) {
@@ -116,7 +197,14 @@ class FeedReaderReceivesForeignTurnsTest {
         }
     }
 
-    private class FeedReader(private val connection: IrohNodeConnection) {
+    private class FeedReader(
+        private val connection: IrohNodeConnection,
+        private val registry: ConnectionRegistry,
+        private val registration: ViewerRegistration,
+    ) {
+        /** The device disconnects: it follows nothing any more. */
+        suspend fun leave() = registry.release(registration)
+
         suspend fun feedSubscribe(agent: String, conversation: String): JsonObject {
             val frame = buildJsonObject {
                 put("request_id", "feed-1")
@@ -138,10 +226,11 @@ class FeedReaderReceivesForeignTurnsTest {
         controller: AppServerController,
         journal: FeedJournalStore,
         registry: ConnectionRegistry,
+        endpoint: String = PHONE,
     ): FeedReader {
         val router = AdminRpcRouter().also { FeedRoutes.forHost(journal, pushes = true).register(it) }
         val peerStore = InMemoryPairedPeerStore().apply {
-            save(PairedPeer(nodeId = PHONE, name = PHONE, pairedAtMs = 0L, capabilities = IrohPeerCapabilities.CHAT_ROLE))
+            save(PairedPeer(nodeId = endpoint, name = endpoint, pairedAtMs = 0L, capabilities = IrohPeerCapabilities.CHAT_ROLE))
         }
         val connection = IrohNodeConnection(
             controller = controller,
@@ -149,25 +238,27 @@ class FeedReaderReceivesForeignTurnsTest {
             authentication = IrohConnectionAuthentication(
                 authPolicy = IrohAuthPolicy.PairedPeersOnly,
                 pairingService = IrohPairingService(peerStore),
-                remoteEndpointId = PHONE,
+                remoteEndpointId = endpoint,
             ),
             connectionRegistry = registry,
         )
         val viewer = object : ViewerHandle {
-            override val connectionId = PHONE
+            override val connectionId = endpoint
 
             override suspend fun writeFrame(frame: String): Boolean = true
         }
-        val subscription = ConversationViewerSubscription(registry, registry.claim(viewer))
+        val registration = registry.claim(viewer)
+        val subscription = ConversationViewerSubscription(registry, registration)
         IrohNodeConnection::class.java.getDeclaredField("viewerSubscription").also { field ->
             field.isAccessible = true
             field.set(connection, subscription)
         }
-        return FeedReader(connection)
+        return FeedReader(connection, registry, registration)
     }
 
     private companion object {
         const val PHONE = "pixel-2-xl"
+        const val TABLET = "pixel-tablet"
     }
 }
 

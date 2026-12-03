@@ -184,6 +184,14 @@ class ConnectionRegistry {
 
     private val joinListeners = java.util.concurrent.CopyOnWriteArrayList<ViewerJoinedListener>()
 
+    /**
+     * letta-mobile-qr6mr: told when a connection's `feed.subscribe` of a conversation was answered, with the agent the read
+     * named (if any) and the conversation as the connection views it. The endpoint's current turn host sets it, so the host
+     * attaches that conversation's runtime on its App Server connection; null drops the signal. It must never block.
+     */
+    @Volatile
+    internal var feedFollowListener: ((agent: AgentId?, viewedAs: ConversationId) -> Unit)? = null
+
     /** Hear each connection that starts viewing a conversation. */
     fun addViewerJoinedListener(listener: ViewerJoinedListener) {
         joinListeners += listener

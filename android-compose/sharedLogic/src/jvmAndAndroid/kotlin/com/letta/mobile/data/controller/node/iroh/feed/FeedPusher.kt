@@ -14,6 +14,7 @@ import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +46,10 @@ class FeedPusher(
     private val writes = ObserverWriteQueue(scope)
     private val queued = ConcurrentHashMap<ViewerHandle, Int>()
 
+    /** Tests: told of each push's outcome once all its writes have ended, as `pushed` reports it. */
+    @Volatile
+    internal var onPushed: ((PushOutcome) -> Unit)? = null
+
     init {
         journal.onAppended = ::appended
     }
@@ -72,11 +77,8 @@ class FeedPusher(
         if (audience.isEmpty()) return
         val page = journal.page(key, FeedCursor(journal.epoch, after), PUSH_MAX_ENTRIES)
         val frame = frameOf(key, after, page)
-        val delivered = audience.count { send(it, frame) }
-        Telemetry.event(
-            TAG, "pushed", "viewers" attr audience.size, "delivered" attr delivered, "entries" attr page.entries.size,
-            "resync" attr page.entries.isEmpty(),
-        )
+        val tally = PushTally(viewers = audience.size, entries = page.entries.size, resync = page.entries.isEmpty())
+        audience.forEach { send(it, frame, tally) }
     }
 
     /**
@@ -98,21 +100,51 @@ class FeedPusher(
         return LettaJson.wire.encodeToJsonElement(FeedDeltaFrame.serializer(), frame).toString()
     }
 
-    /** Hands [frame] to [viewer]'s ordered queue; a viewer already [MAX_QUEUED_FRAMES] behind drops it and learns from the next. */
-    private fun send(viewer: ViewerHandle, frame: String): Boolean {
+    /**
+     * Hands [frame] to [viewer]'s ordered queue; a viewer already [MAX_QUEUED_FRAMES] behind drops it and learns from the
+     * next. The [tally] hears whether it was queued and, once the write ends, whether it was written: a frame is delivered
+     * only when the viewer's write completed, never merely because it was queued (a write can fail or time out).
+     */
+    private fun send(viewer: ViewerHandle, frame: String, tally: PushTally) {
         val behind = queued.merge(viewer, 1, Int::plus) ?: 1
         if (behind > MAX_QUEUED_FRAMES) {
             release(viewer)
-            return false
+            tally.settle(queued = false, written = false)
+            return
         }
         writes.enqueue(viewer) {
+            var written = false
             try {
-                withTimeoutOrNull(WRITE_TIMEOUT_MS) { viewer.writeFrame(frame) }
+                written = withTimeoutOrNull(WRITE_TIMEOUT_MS) { viewer.writeFrame(frame) } == true
             } finally {
                 release(viewer)
+                tally.settle(queued = true, written = written)
             }
         }
-        return true
+    }
+
+    /**
+     * One push to a conversation's audience. Once every viewer's frame has been dropped or its write has ended, it reports
+     * `pushed`: `viewers`, how many frames were `queued`, and how many were `delivered` (written; `dropped` = queue full,
+     * `failed` = the write failed or timed out). Counts only, never an id.
+     */
+    private inner class PushTally(private val viewers: Int, private val entries: Int, private val resync: Boolean) {
+        private val pending = AtomicInteger(viewers)
+        private val queuedCount = AtomicInteger(0)
+        private val written = AtomicInteger(0)
+
+        fun settle(queued: Boolean, written: Boolean) {
+            if (queued) queuedCount.incrementAndGet()
+            if (written) this.written.incrementAndGet()
+            if (pending.decrementAndGet() != 0) return
+            val outcome = PushOutcome(viewers, queuedCount.get(), this.written.get())
+            onPushed?.invoke(outcome)
+            Telemetry.event(
+                TAG, "pushed", "viewers" attr viewers, "queued" attr outcome.queued, "delivered" attr outcome.delivered,
+                "dropped" attr (viewers - outcome.queued), "failed" attr (outcome.queued - outcome.delivered),
+                "entries" attr entries, "resync" attr resync,
+            )
+        }
     }
 
     private fun release(viewer: ViewerHandle) {
@@ -137,6 +169,9 @@ class FeedPusher(
         return listOf(own, IdFormats.defaultConversationIdFor(key.agentId.value))
     }
 }
+
+/** What one push reached: of [viewers], how many frames were [queued] and how many were [delivered] (written). */
+internal data class PushOutcome(val viewers: Int, val queued: Int, val delivered: Int)
 
 private const val TAG = "FeedPush"
 

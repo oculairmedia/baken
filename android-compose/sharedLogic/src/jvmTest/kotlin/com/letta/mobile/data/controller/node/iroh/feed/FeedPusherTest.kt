@@ -112,6 +112,51 @@ class FeedPusherTest {
         assertTrue(!host.registry.isViewed(com.letta.mobile.data.model.ConversationId(unknown)), "and did not follow the refused one")
     }
 
+    /**
+     * letta-mobile-qr6mr: `delivered` counted a frame once it was queued, before (and whatever) its write did, so the host
+     * logged delivered=2 to a phone that never received the frames. Only a completed write is delivered.
+     */
+    @Test
+    fun onlyAFrameWhoseWriteCompletedCountsAsDelivered() = runTest {
+        val registry = ConnectionRegistry()
+        val journal = FeedJournalStore(Files.createTempDirectory("feed-written")) { 1000 }
+        val pusher = FeedPusher(backgroundScope, journal, { registry.viewersFor(it.value) }, registry::isViewed, budget)
+        val outcomes = mutableListOf<PushOutcome>()
+        pusher.onPushed = { outcomes += it }
+        val written = PushViewer("written") { true }
+        val failed = PushViewer("failed") { false }
+        val wedged = PushViewer("wedged") { kotlinx.coroutines.awaitCancellation() }
+        listOf(written, failed, wedged).forEach { registry.register(conv.conversation.value, it) }
+
+        journal.writerFor(conv, TurnName("cm-1")).append(Delta.toolCall(CallId("t1")))
+        advanceTimeBy(budget + 1)
+        runCurrent()
+        assertTrue(outcomes.isEmpty(), "nothing is reported while a write is still running: $outcomes")
+
+        advanceTimeBy(WRITE_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals(listOf(PushOutcome(viewers = 3, queued = 3, delivered = 1)), outcomes, "a failed or timed-out write is not delivered")
+        assertEquals(1, written.attempts)
+    }
+
+    /** A feed viewer whose writes [write] decides. */
+    private class PushViewer(override val connectionId: String, private val write: suspend () -> Boolean) :
+        com.letta.mobile.data.controller.node.iroh.ViewerHandle {
+        var attempts = 0
+
+        override suspend fun writeFrame(frame: String): Boolean {
+            attempts += 1
+            return write()
+        }
+
+        override fun receivesFeedPushes(): Boolean = true
+
+        override fun adminContext() = com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext(
+            authenticated = true,
+            grantedCapabilities = com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities.CHAT_ROLE,
+        )
+    }
+
     @Test
     fun aConversationNobodyViewsCostsNoWorkAtAll() = runTest {
         val journal = FeedJournalStore(Files.createTempDirectory("feed-idle")) { 1000 }
@@ -127,3 +172,5 @@ class FeedPusherTest {
         assertEquals(0, asked, "with no viewer the pusher never even looks one up, and schedules no frame")
     }
 }
+
+private const val WRITE_TIMEOUT_MS = 5_000L

@@ -499,7 +499,12 @@ class IrohNodeConnection internal constructor(
         return { succeeded ->
             settle(succeeded)
             // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
-            if (succeeded && method == ConversationFeedWire.SUBSCRIBE) feedConversations += ModelConversationId(conversationId)
+            if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
+                feedConversations += ModelConversationId(conversationId)
+                // letta-mobile-qr6mr: the host attaches the followed conversation's runtime, so turns other clients run
+                // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
+                connectionRegistry?.feedFollowListener?.invoke(feedReadAgent(params), ModelConversationId(conversationId))
+            }
             if (!succeeded) {
                 Telemetry.event(
                     "IrohNode", "viewer.registration_rolled_back",
@@ -511,6 +516,10 @@ class IrohNodeConnection internal constructor(
             }
         }
     }
+
+    /** The agent a `feed.subscribe` read named, if any. */
+    private fun feedReadAgent(params: JsonObject?): AgentId? =
+        (params?.get(ConversationFeedWire.AGENT_ID) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let(::AgentId)
 
     /** Settle an observation with its request's outcome; cancellation cannot skip it. */
     private suspend fun settleObservedAdminMethod(settle: (suspend (Boolean) -> Unit)?, succeeded: Boolean) {

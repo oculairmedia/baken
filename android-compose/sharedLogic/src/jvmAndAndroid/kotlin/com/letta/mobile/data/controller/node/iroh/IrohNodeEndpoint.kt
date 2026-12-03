@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.runCatchingCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -426,6 +427,7 @@ class IrohNodeEndpoint(
         val host = NodeTurnHost.childOf(scope, turnJournal)
         turnHost = host
         servingController = controller
+        attachFollowedRuntimes(host, controller)
         controller.observeRuntimeFrames()?.let { frames ->
             host.relayServerStartedTurns(
                 frames,
@@ -437,6 +439,25 @@ class IrohNodeEndpoint(
             )
         }
         return host
+    }
+
+    /**
+     * letta-mobile-qr6mr: every conversation a connection follows through the feed is attached on [controller]'s App Server
+     * connection (once per App Server generation, and again after a reconnect), so the turns other clients run there reach
+     * the [host]'s server-started relay, the feed journal and the followers' pushes.
+     */
+    private fun attachFollowedRuntimes(host: NodeTurnHost, controller: AppServerController) {
+        val attacher = FollowedRuntimeAttacher(
+            scope = host.scope,
+            controller = controller,
+            stillFollowed = connectionRegistry::isViewed,
+            ownerOf = turnJournal::ownerOf,
+        )
+        connectionRegistry.feedFollowListener = attacher::follow
+        host.scope.launch {
+            runCatchingCancellable { controller.state.collect(attacher::onState) }
+                .onFailure { Telemetry.event("IrohNode", "feed_follow.state_lost", "error" attr (it.message ?: it.toString())) }
+        }
     }
 
     fun start(controller: AppServerController) {
