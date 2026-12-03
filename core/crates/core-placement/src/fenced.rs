@@ -95,13 +95,6 @@ pub fn assess<S: LogStore + ?Sized>(
             epoch: report.epoch,
         });
     }
-    if analysis
-        .line
-        .iter()
-        .any(|e| e.entry_hash == report.head.hash)
-    {
-        return Ok(FencedAssessment::Clean);
-    }
     let mut to_record = Vec::new();
     let mut recorded = 0;
     for divergence in analysis
@@ -117,6 +110,16 @@ pub fn assess<S: LogStore + ?Sized>(
         } else {
             to_record.push(divergence.clone());
         }
+    }
+    // Recorded divergences remain Divergent, even when no new record is needed.
+    if to_record.is_empty()
+        && recorded == 0
+        && analysis
+            .line
+            .iter()
+            .any(|e| e.entry_hash == report.head.hash)
+    {
+        return Ok(FencedAssessment::Clean);
     }
     Ok(FencedAssessment::Divergent {
         to_record,
