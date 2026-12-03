@@ -49,6 +49,7 @@ object DesktopNativeProbes {
             add(probe("secret-vault") { vaultRoundTrip() })
             add(probe("imageio-png") { pngRoundTrip() })
             if (Platform.Current == Platform.Windows) add(probe("awt-clipboard-flavors") { awtClipboardFlavors() })
+            DesktopBindingProbes.all().forEach { (name, block) -> add(probe(name, block)) }
             extra.forEach { (name, block) -> add(probe(name, block)) }
         }
 
@@ -62,8 +63,15 @@ object DesktopNativeProbes {
     internal suspend fun probe(name: String, block: suspend () -> String): DesktopNativeProbeResult =
         runCatching { block() }.fold(
             { DesktopNativeProbeResult(name, passed = true, detail = it) },
-            { DesktopNativeProbeResult(name, passed = false, detail = "${it::class.qualifiedName}: ${it.message}") },
+            { DesktopNativeProbeResult(name, passed = false, detail = failure(it)) },
         )
+
+    /** The error and its root cause, where a missing registration usually names itself. */
+    private fun failure(error: Throwable): String {
+        val root = generateSequence(error) { it.cause }.last()
+        val head = "${error::class.qualifiedName}: ${error.message}"
+        return if (root === error) head else "$head; root ${root::class.qualifiedName}: ${root.message}"
+    }
 
     /**
      * Reads what is there first (the smoke puts a known string there and compares digests), then

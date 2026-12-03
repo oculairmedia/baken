@@ -1,0 +1,64 @@
+package com.letta.mobile.desktop.probes
+
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.letta.mobile.data.canvas.CanvasDocument
+import com.letta.mobile.data.canvas.NotebookCanvasDocumentStore
+import com.letta.mobile.data.canvas.NotebookLocalStore
+import com.letta.mobile.data.model.CanvasId
+import java.util.UUID
+import java.util.concurrent.FutureTask
+
+/**
+ * Probes of the native bindings on the paths a live session takes but a page walk does not: the
+ * UniFFI callback structs a foreign future returns through (built when an Iroh path event fires on a
+ * real connection), and an Automerge document created on an IO worker (what opening a conversation
+ * that needs a new notebook does). Both run where the app runs them, off the UI thread.
+ */
+internal object DesktopBindingProbes {
+    /** One callback result struct per UniFFI binding; each nests the binding's RustCallStatus by value. */
+    private val CALLBACK_STRUCTS = listOf(
+        "computer.iroh.UniffiForeignFutureResultVoid\$UniffiByValue",
+        "com.letta.mobile.core.ffi.UniffiForeignFutureResultVoid\$UniffiByValue",
+    )
+
+    fun all(): Map<String, suspend () -> String> = mapOf(
+        "uniffi-callback-structs" to suspend { withContext(Dispatchers.Default) { callbackStructs() } },
+        "automerge-create" to suspend { automergeCreate() },
+    )
+
+    /** JNA lays a struct out (and instantiates its nested by-value structs) on construction. */
+    private fun callbackStructs(): String {
+        CALLBACK_STRUCTS.forEach { name ->
+            val struct = Class.forName(name).getDeclaredConstructor().newInstance() as com.sun.jna.Structure
+            check(struct.size() > 0) { "$name has no layout" }
+        }
+        return "${CALLBACK_STRUCTS.size} laid out"
+    }
+
+    /**
+     * A throwaway notebook store on a temp directory, opened on a large-stack thread as the app opens
+     * its own (DesktopNotebookCanvasStore), then a notebook created on an IO worker, where opening a
+     * conversation that needs a new notebook creates it (NotebookCanvasDocumentStore runs it there).
+     */
+    private suspend fun automergeCreate(): String {
+        val directory = Files.createTempDirectory("letta-automerge-probe")
+        try {
+            val open = FutureTask { NotebookLocalStore(directory, UUID.randomUUID().toString()) }
+            Thread(null, open, "automerge-probe-open", LOAD_STACK_BYTES).apply { isDaemon = true }.start()
+            val store = open.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val created = store.use { notebooks ->
+                val board = CanvasDocument(id = CanvasId("probe-${UUID.randomUUID()}"), conversationId = "probe", title = "letta native probe")
+                NotebookCanvasDocumentStore(notebooks).createForConversationIfAbsent(board)
+            }
+            return "created ${created.id}"
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    private const val LOAD_STACK_BYTES = 32L shl 20
+    private const val PROBE_TIMEOUT_SECONDS = 30L
+}

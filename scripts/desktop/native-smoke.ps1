@@ -4,7 +4,8 @@
   window, reaches its ready state (an Iroh endpoint bound and its native callback delivered:
   IrohReadinessProbe, through -Dletta.desktop.readyFile) and every native probe passes
   (DesktopNativeProbes, through -Dletta.desktop.probeFile): the clipboard, the DPAPI vault, ImageIO,
-  the touch keyboard pane and the foreground window title.
+  the touch keyboard pane, the foreground window title, the file dialogs (each opened and cancelled)
+  and java.awt.Desktop.
 .DESCRIPTION
   The clipboard is checked both ways with the OS's own tools: a nonce put there with Set-Clipboard
   must be what the app reads (the report carries only its SHA-256), and the token the app writes must
