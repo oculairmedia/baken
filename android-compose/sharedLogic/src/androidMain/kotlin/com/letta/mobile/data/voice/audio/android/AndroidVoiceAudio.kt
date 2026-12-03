@@ -5,7 +5,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
-import com.letta.mobile.data.voice.local.android.AndroidLocalSpeechRecognizer
+import com.letta.mobile.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.VoiceAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -15,11 +15,11 @@ import kotlinx.coroutines.flow.Flow
  * cancellation lets the person talk over the reply (the microphone reports `echoCancelled` when the
  * device offers the canceller), and `AudioTrack` with assistant usage. Capture
  * fails with PERMISSION_REQUIRED until `RECORD_AUDIO` is granted. The device's own recogniser is
- * [AndroidLocalSpeechRecognizer].
+ * [androidLocalSpeechRecognizer].
  */
 class AndroidVoiceAudio(context: Context) : VoiceAudio {
     private val audio = AndroidAudio(context.applicationContext)
-    private val recognizer = AndroidLocalSpeechRecognizer(context)
+    private val recognizer = androidLocalSpeechRecognizer(context)
 
     override fun microphone(format: AudioFrameFormat): AudioFrameSource =
         audio.frameSource(format, AndroidCaptureOptions(mode = AndroidCaptureMode.COMMUNICATION))

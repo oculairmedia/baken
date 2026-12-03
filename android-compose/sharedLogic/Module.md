@@ -871,9 +871,9 @@ The client of the voice-endpoint v1 contract over the host connection. `IrohHost
 
 Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one [LocalVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-voice-ear/index.html) over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
 
-# Package com.letta.mobile.data.voice.local.android
+# Package com.letta.mobile.data.voice.local.nucleus
 
-Android's binding of the local recognition port: [AndroidLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.android/-android-local-speech-recognizer/index.html) drives `SpeechRecognizer` (on-device where the device has it, else the platform service preferring offline, partial results on) from the main thread and maps its callbacks and error codes onto the port. Voice mode and dictation both listen through it.
+The local recognition port over Nucleus speech recognition: [NucleusLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.nucleus/-nucleus-local-speech-recognizer/index.html) drives the platform's own recogniser (Android's `SpeechRecognizer`, Windows SAPI dictation, macOS `SFSpeechRecognizer`) and recognises one utterance per recognition, mapping Nucleus' transcripts, levels and error kinds onto the port. Linux has no recogniser and reports it unavailable; the platform runs one session at a time, and on Android a session ends when its activity pauses. Voice mode and dictation both listen through it; the speech server stays the fallback and the Server setting's ear.
 
 # Package com.letta.mobile.data.voice.loop
 

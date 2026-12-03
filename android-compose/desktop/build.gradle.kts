@@ -660,6 +660,16 @@ nucleus.application {
             appCategory = "public.app-category.productivity"
             dockName = brand.name
             iconFile.set(rootProject.file(brand.iconIcns))
+            // Voice mode records through Java Sound and dictates through Nucleus speech recognition
+            // (SFSpeechRecognizer), which refuses to ask without both usage descriptions.
+            infoPlist {
+                extraKeysRawXml = """
+                    <key>NSMicrophoneUsageDescription</key>
+                    <string>Voice mode and dictation use the microphone.</string>
+                    <key>NSSpeechRecognitionUsageDescription</key>
+                    <string>Dictation transcribes your speech on this Mac.</string>
+                """.trimIndent()
+            }
             providers.environmentVariable("APPLE_SIGNING_IDENTITY").orNull?.let { signingIdentity ->
                 signing {
                     sign.set(true)

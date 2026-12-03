@@ -79527,6 +79527,17 @@ public abstract interface class com/letta/mobile/data/voice/local/VoiceEarFallba
 	public abstract fun ear ()Lcom/letta/mobile/data/voice/engine/VoiceEar;
 }
 
+public final class com/letta/mobile/data/voice/local/nucleus/NucleusLocalSpeechRecognizer : com/letta/mobile/data/voice/local/LocalSpeechRecognizer {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun availability (Ljava/lang/String;)Lcom/letta/mobile/data/voice/local/LocalSpeechAvailability;
+	public fun getEchoCancelled ()Z
+	public fun open (Lcom/letta/mobile/data/voice/local/LocalRecognitionRequest;)Lcom/letta/mobile/data/voice/local/LocalRecognizerSession;
+}
+
+public final class com/letta/mobile/data/voice/local/nucleus/NucleusLocalSpeechRecognizer_jvmKt {
+	public static final fun getDesktopLocalSpeechRecognizer ()Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
+}
+
 public final class com/letta/mobile/data/voice/loop/ReplySegmentation {
 	public fun <init> (IIIII)V
 	public final fun component1 ()I

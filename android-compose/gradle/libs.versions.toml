@@ -277,6 +277,7 @@ nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+nucleus-speech-recognition = { module = "dev.nucleusframework:nucleus.speech-recognition", version.ref = "nucleus" }
 jewel-int-ui-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-desktop-material3" }
 compose-desktop-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-desktop-material-icons" }

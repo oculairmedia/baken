@@ -154,6 +154,9 @@ kotlin {
                 implementation(libs.ktor.client.cio)
                 // Peer-owned notebook documents persist locally on both JVM and Android.
                 implementation(libs.automerge)
+                // The platform's own speech recogniser (Android, Windows, macOS) behind the
+                // LocalSpeechRecognizer port; Linux has none and reports it unavailable.
+                implementation(libs.nucleus.speech.recognition)
             }
         }
 
