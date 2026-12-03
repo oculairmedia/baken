@@ -23,7 +23,7 @@ class DesktopSubagentHistoryTest {
 
     @Test
     fun sharedDefaultChildHydratesThroughItsAddressableConversation() = runTest {
-        assertHistory { gateway, view -> SubagentTimelineRoute(gateway, view.conversationId) }
+        assertHistory { gateway, view -> view.conversationId?.let { SubagentTimelineRoute(gateway, it) } }
     }
 
     @Test
@@ -43,7 +43,7 @@ class DesktopSubagentHistoryTest {
     }
 
     private suspend fun kotlinx.coroutines.test.TestScope.assertHistory(
-        route: (FakeDesktopChatGateway, SubagentView) -> SubagentTimelineRoute,
+        route: (FakeDesktopChatGateway, SubagentView) -> SubagentTimelineRoute?,
     ) {
         val beforeRequests = mutableListOf<Pair<String, String>>()
         val gateway = object : FakeDesktopChatGateway() {
@@ -87,7 +87,7 @@ class DesktopSubagentHistoryTest {
         assertEquals(listOf(conversation.value), gateway.conversationMessageRequests)
         assertTrue(gateway.agentMessageRequests.isEmpty(), "Child history must not request gated agent history")
         // Older history goes through the same route and still names the child's conversation.
-        val resolved = route(gateway, view)
+        val resolved = requireNotNull(route(gateway, view))
         resolved.transport.listConversationMessagesBefore(resolved.loopConversationId, 20, "older-cursor", "desc")
         assertEquals(listOf(conversation.value to "older-cursor"), beforeRequests)
         session.close()

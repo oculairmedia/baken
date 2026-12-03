@@ -8,6 +8,7 @@ import com.letta.mobile.runtime.ToolCallId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -91,6 +92,31 @@ class SubagentDualViewTest {
 
         assertEquals(ConversationId("conv-default-agent-web"), emptyList<SubagentEntry>().subagentViewForDispatch(target)?.conversationId)
         assertNull(emptyList<SubagentEntry>().subagentViewForDispatch(target.copy(childAgent = null)))
+    }
+
+    @Test
+    fun anExternalTaskOpensItsHostStatusWithoutInventingAConversation() {
+        listOf(
+            Triple("claude_2f4a6c8d", "claude-code", SubagentIdentity.CLAUDE_CODE),
+            Triple("codex_9b7d5f3a", "codex", SubagentIdentity.CODEX),
+        ).forEach { (sessionId, harness, identity) ->
+            val external = entry(conversation = null).copy(
+                taskId = "task-17",
+                subagentType = harness,
+                subagentAgentId = sessionId,
+                status = SubagentStatus.RUNNING,
+                totalTokens = 12_345,
+            )
+
+            val opened = listOf(external).subagentViewForDispatch(
+                SubagentDispatchTarget(ToolCallId("task-17"), description = "Audit the build"),
+            )
+
+            assertNotNull(opened, "$harness should open its status")
+            assertEquals(sessionId, opened.agentId.value)
+            assertNull(opened.conversationId)
+            assertEquals(identity, subagentIdentityOf(harness, listOf(sessionId)))
+        }
     }
 
     @Test

@@ -52,6 +52,23 @@ fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries
         },
     )
 
+/**
+ * Opens an external coding agent's status view (Claude Code, Codex: no Letta conversation) for the
+ * dispatch [call], found in [entries] by its tool call or task id; true when it opened one. A Letta
+ * run, or a run [entries] have not resolved, opens nothing here, so a caller keeps its own route for it.
+ */
+fun SubagentDualViewHolder.openExternalDispatch(
+    entries: List<SubagentEntry>,
+    call: ToolCallId,
+    childAgent: AgentId?,
+    description: String,
+): Boolean {
+    val view = entries.subagentViewForDispatch(SubagentDispatchTarget(call, childAgent, description))
+    if (view == null || view.conversationId != null) return false
+    open(view)
+    return true
+}
+
 /** The newest run described as [description], for a caller that knows the run only by its words. */
 private fun List<SubagentEntry>.viewByDescription(description: String): SubagentView? {
     if (description.isBlank()) return null

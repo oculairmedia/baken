@@ -52,7 +52,9 @@ import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.chat.surface.DefaultFontScaleRange
 import com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions
+import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewFrame
+import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
 import com.letta.mobile.ui.chat.subagents.backgroundTasksLauncherReserve
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
 import com.letta.mobile.ui.components.audio.HoldToDictateButton
@@ -143,8 +145,19 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     val currentSubagents by rememberUpdatedState(params.subagents)
     val agentMessages = LocalAndroidAgentMessageContext.current
     val modelPicker = LocalChatModelPicker.current
-    val host = remember(params.navigation, subagentSheet, agentMessages, modelPicker) {
-        params.navigation.toSurfaceHost(subagentSheet, modelPicker).withAgentMessages(agentMessages)
+    // The registry's entries feed an external coding agent's status pane as Compose state, so a
+    // status the host reports while the pane is open shows without waiting for another read.
+    val rosterEntries by params.subagents.source.rosterEntriesWithHistory.collectAsStateWithLifecycle()
+    // letta-mobile-bglj6.1.19: the shared page reads the OS "Remove animations" setting through
+    // sharedUI's LocalReducedMotion, the same preference the legacy chat honours.
+    val dualView = rememberSubagentDualView(
+        parent = target.conversationId?.let(::ConversationId),
+        sessions = params.viewSessions,
+        onOpenFullView = params.fullSubagentView(),
+        statuses = SubagentViewStatuses { rosterEntries },
+    )
+    val host = remember(params.navigation, subagentSheet, agentMessages, modelPicker, dualView) {
+        params.navigation.toSurfaceHost(subagentSheet, modelPicker, dualView).withAgentMessages(agentMessages)
     }
     val hasCanvasSlot = canvasSlot != null
     val onIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
@@ -159,9 +172,6 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     )
     val canvas = canvasContent(canvasSlot, target, params.topChromeInset)
     val appearance = rememberSharedChatAppearance(params, rememberSharedChatDisplayOptions())
-    // letta-mobile-bglj6.1.19: the shared page reads the OS "Remove animations" setting through
-    // sharedUI's LocalReducedMotion, the same preference the legacy chat honours.
-    val dualView = rememberSubagentDualView(target.conversationId?.let(::ConversationId), params.viewSessions, params.fullSubagentView())
     val platform = rememberAndroidChatSurfacePlatform(
         pageBackground = params.pageBackground,
         onComposerHeightChange = params.onComposerHeightChange,
@@ -300,12 +310,15 @@ internal fun routesToCanvasNavigation(
 private fun ChatScreenNavigationCallbacks.toSurfaceHost(
     subagents: SharedChatSubagentSheetState,
     modelPicker: ModelPickerBinding?,
+    dualView: SubagentDualViewBinding?,
 ): ChatSurfaceHost {
     val openPane = onOpenAgentPane
     return ChatSurfaceHost(
         openCanvas = onOpenCanvas,
         openAgent = openPane?.let { { _: String -> it() } },
-        openSubagent = subagents::openDispatch,
+        // A dispatch opens its subagent: a Letta run's todo sheet, an external coding agent's status
+        // view in the dual view (where the host has resolved it).
+        openSubagent = { call, agent, description -> subagents.openDispatch(dualView, call, agent, description) },
         modelPicker = modelPicker,
         // The composer companion mascot opens the agent drawer, as the legacy page's does.
         openAgentPane = openPane,

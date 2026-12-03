@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,7 +18,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.SubagentActivitySnapshot
+import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.UiMessage
+import com.letta.mobile.data.subagents.SubagentIdentity
 import com.letta.mobile.data.subagents.SubagentView
 import com.letta.mobile.ui.chat.render.ChatUiState
 import com.letta.mobile.ui.chat.render.ConversationState
@@ -41,6 +45,14 @@ class SubagentDualViewUiTest {
 
     private val second = SubagentView(AgentId("agent-second"), ConversationId("conv-default-agent-second"), "Second task")
 
+    /** A Claude Code dispatch: a harness session id, no Letta conversation to open. */
+    private val claudeSession = SubagentView(
+        agentId = AgentId("claude_2f4a6c8d-0000-4000-8000-000000000001"),
+        conversationId = null,
+        title = "Audit the build",
+        identity = SubagentIdentity.CLAUDE_CODE,
+    )
+
     private val childState = ChatUiState(
         conversationState = ConversationState.Ready("conv-default-agent-child-1234"),
         isLoadingMessages = false,
@@ -61,11 +73,12 @@ class SubagentDualViewUiTest {
         holder: SubagentDualViewHolder,
         width: Dp,
         sessions: SubagentViewSessions = this@SubagentDualViewUiTest.sessions,
+        statuses: SubagentViewStatuses = SubagentViewStatuses { emptyList() },
     ) {
         setContent {
             MaterialTheme {
                 Box(Modifier.size(width = width, height = 720.dp)) {
-                    SubagentDualViewFrame(SubagentDualViewBinding(holder, sessions)) { modifier ->
+                    SubagentDualViewFrame(SubagentDualViewBinding(holder, sessions, statuses = statuses)) { modifier ->
                         Box(modifier) { Text("PARENT") }
                     }
                 }
@@ -183,5 +196,42 @@ class SubagentDualViewUiTest {
         show(holder, width = 1_200.dp, sessions = SubagentViewSessions { _, _ -> null })
         runOnIdle { holder.open(child) }
         onNodeWithTag(SubagentDualViewTags.UNAVAILABLE, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun anExternalAgentOpensItsHostStatusWithoutAConversation() = runComposeUiTest {
+        val entry = SubagentEntry(
+            toolCallId = "toolu_1",
+            taskId = "task-17",
+            description = "Audit the build",
+            subagentType = "claude-code",
+            status = "running",
+            subagentAgentId = "claude_2f4a6c8d-0000-4000-8000-000000000001",
+            totalTokens = 12_345L,
+            activity = SubagentActivitySnapshot(lines = listOf("Reading the build files")),
+        )
+        val holder = SubagentDualViewHolder()
+        show(holder, width = 1_200.dp, statuses = SubagentViewStatuses { listOf(entry) })
+        runOnIdle { holder.open(claudeSession) }
+
+        awaitText("Audit the build")
+        onNodeWithTag(SubagentDualViewTags.PARENT).assertExists()
+        // The harness is named, and the host's status shows: the type, the tokens it reported.
+        onNodeWithTag(EXTERNAL_AGENT_BADGE_TAG, useUnmergedTree = true).assertTextEquals("Claude Code")
+        onNodeWithText("claude-code · 12.3k tok").assertExists()
+        awaitText("› Reading the build files")
+        // No Letta conversation was invented for it: no session ever opened.
+        runOnIdle { assertEquals(emptyList(), opened) }
+    }
+
+    @Test
+    fun anExternalAgentWithoutARegistryEntrySaysSoAndStillOpensNoConversation() = runComposeUiTest {
+        val holder = SubagentDualViewHolder()
+        show(holder, width = 1_200.dp)
+        runOnIdle { holder.open(claudeSession) }
+
+        onNodeWithTag(SubagentDualViewTags.EXTERNAL_STATUS, useUnmergedTree = true).assertExists()
+        onNodeWithTag(SubagentDualViewTags.PARENT).assertExists()
+        runOnIdle { assertEquals(emptyList(), opened) }
     }
 }
