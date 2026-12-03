@@ -470,7 +470,7 @@ class IrohConnectionSupervisor(
     private fun scheduleRedialLocked(reason: String) {
         if (redialJob?.isActive == true || closed || stopped) return
         val attempt = failureCount + shortSessionStreak + 1
-        val delayMs = backoffPolicy.delayMs(attempt, randomJitterMs, unstable = shortSessionStreak > 0)
+        val delayMs = backoffPolicy.delayMs(attempt, unstable = shortSessionStreak > 0, jitter = randomJitterMs)
         redialJob = scope.launch {
             Telemetry.event(
                 "IrohSupervisor",
@@ -526,7 +526,7 @@ class IrohConnectionSupervisor(
         /** The ceiling while sessions keep closing at once, above [maxMs] so a host's auth rate limit can clear. */
         val unstableMaxMs: Long = 30_000L,
     ) {
-        fun delayMs(attempt: Int, jitter: (Long) -> Long, unstable: Boolean = false): Long {
+        fun delayMs(attempt: Int, unstable: Boolean = false, jitter: (Long) -> Long): Long {
             val exponent = (attempt - 1).coerceAtLeast(0).coerceAtMost(30)
             val base = initialMs * (1L shl exponent)
             return min(if (unstable) unstableMaxMs else maxMs, base) + jitter(jitterMs)

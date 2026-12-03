@@ -405,7 +405,7 @@ class IrohConnectionSupervisorTest {
     @Test
     fun unstableBackoffRisesPastTheStableCeiling() {
         val policy = IrohConnectionSupervisor.BackoffPolicy(initialMs = 500, maxMs = 8_000, jitterMs = 0, unstableMaxMs = 30_000)
-        val delays = (5..8).map { attempt -> policy.delayMs(attempt, { 0 }, unstable = true) }
+        val delays = (5..8).map { attempt -> policy.delayMs(attempt, unstable = true) { 0 } }
         assertEquals(listOf(8_000L, 16_000L, 30_000L, 30_000L), delays)
     }
 
