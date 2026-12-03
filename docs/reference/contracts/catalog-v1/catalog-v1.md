@@ -1,0 +1,201 @@
+# catalog-v1: catalog documents and per-document authorization
+
+Status: normative. Implemented by `core/crates/core-catalog`. Fixtures beside this file are run by that
+crate's tests (`docs/`, `gate/`, `sync/`).
+
+Rule: **the catalog holds nothing authoritative.** Membership, placement and security settings are C1
+signed records (membership v1, log v1). The catalog carries verifiable copies; readers verify them.
+
+## 1. Engine and wire
+
+- Documents are Automerge documents synced by samod (the automerge-repo protocol).
+- Versions are pinned to what the JVM binding `org.automerge:automerge` 0.0.9 bundles:
+  `automerge = "=0.8.0"`, `samod-core = "=0.9.0"`. The async repository is `samod = "=0.9.0"`, whose
+  `samod-core` dependency is 0.9.0 (crates.io), so no hand-written driver is needed.
+- ALPN `meridian/automerge-repo/1`. One bidirectional stream per connection (the dialler's first stream).
+  Each frame is a u32 big-endian length, then one samod CBOR message. Frames over 4 MiB close the link
+  `4413 frame_too_large`; the length prefix is checked before the payload is read.
+- samod's peer id is the node's endpoint id, as 64 lowercase hex characters. The samod connection URL is
+  `iroh://<endpoint id hex>`.
+- On core-carrier the ALPN is a byte-stream protocol: `ProtocolsBuilder::accept_stream` serves it and
+  `Carrier::dial_stream` dials it. The carrier never parses what crosses the stream.
+
+## 2. Documents, ids, discovery
+
+| Class | Count | Created by |
+|---|---|---|
+| `constellation` | 1 per constellation | the genesis node |
+| `shell` | 1 per constellation | the genesis node |
+| `agent` | 1 per standard agent (subagents live in their dispatcher's doc) | the agent's holder |
+| `notebook` | existing `notebook/1` docs | unchanged |
+
+- Document ids are random 16-byte samod `DocumentId`s, referenced as `automerge:<bs58check>`.
+- Discovery: C1's genesis op carries `catalog_root` (the constellation doc id); `catalog_root_move`
+  replaces it on rollover. The constellation doc lists `docs.shell` and `agents[a].docUrl`.
+- **Registry.** Every node keeps the documents it knows in core-store's `DocRegistry`
+  (`doc_id, class, agent_id, state ∈ {live, superseded, retired}`). The gate serves only registered,
+  non-retired documents. A node registers a document when the root pointer, the constellation doc or the
+  notebook index lists it, then `find`s it.
+- **samod storage** is core-store's `KvStore`, namespace `samod`. A samod key (a list of components) is
+  stored under core-store's key-path encoding, so a component prefix is a byte prefix (`load_range`).
+
+## 3. Schemas
+
+### 3.1 Conventions
+
+- Root keys of every class: `schema` (`"baken.catalog.<class>/<major>"`), `v` (int, additive minor,
+  starts at 1), `constellationId` (str), `createdAtMs` (int), `supersededBy` (str URL or null), `ext` (map).
+- Times are int milliseconds, named `…AtMs`. Signatures and record bytes are `bytes`. Titles and names
+  are `str` (the `text` type is not used). Counters only where stated.
+- `ActorRef = {t: "user"|"agent"|"node", nodeId: str, clientId: str|null, agentId: str|null}`, display
+  only.
+- *Atomic* objects are written by putting a new map at their key, never edited field by field.
+- Containers are created only in the genesis change, by repair (§6.3) or by rollover (§7).
+- A key holding conflicting map containers is read as the union of their entries, the Automerge winner
+  first on duplicate keys.
+
+### 3.2 constellation (`baken.catalog.constellation/1`)
+
+```
+meta           { name: str, iconToken: str|null }
+docs           { shell: str (automerge URL) }
+membershipOps  <opIdHex> -> atomic { body: bytes, sig: bytes, issuer: str }
+members        <nodeIdHex> -> atomic { name, caps: [str], state: "active"|"revoked", addedBy, addedAtMs,
+                                       revokedAtMs: int|null, derivedFromHead }
+nodes          <nodeIdHex> -> atomic { name, platform, roles: [str], appVersion, lettaCodeVersion: str|null,
+                                       storeFormat: int, infoUpdatedAtMs }
+agents         <agentId> -> { agentId, kind: "standard"|"subagent", name, description, avatarToken,
+                              docUrl: str|null, treeAgentId: str|null, createdAtMs, createdBy, deletedAtMs }
+settings       { signed: <kind> -> atomic { body, sig, issuer }, display: <key> -> atomic { valueJson,
+                 updatedAtMs, updatedBy } }
+```
+
+A `membershipOps` entry is valid when `body` + `sig` verify as a C1 signed op and the key is its op id.
+
+### 3.3 shell (`baken.catalog.shell/1`)
+
+```
+docRev    counter                       shell-state v1 document_revision
+entries   <key> -> atomic Entry
+pinsRev   counter                       pins v1 revision
+pins      <agentId> -> atomic { pos: str, pinnedAtMs: int, by: ActorRef }
+archived  <conversationId> -> atomic { agentId, atMs, by }
+devices   <nodeIdHex> -> { entries: <key> -> atomic Entry }
+Entry = { valueJson: str (≤ 8192 bytes), rev: int, updatedBy: ActorRef, updatedAtMs: int }
+```
+
+Every accepted entry write increments `docRev` by 1 and stores the value this replica then sees as `rev`.
+Pins are ordered by `(pos, agentId)`, bytewise; at most 200 are shown.
+
+### 3.4 agent (`baken.catalog.agent/1`)
+
+```
+agentId            str
+placement          atomic PlacementCopy | null
+conversations      <conversationId> -> Node
+deleted            <conversationId> -> int (deletedAtMs)
+subagentLinks      <subagentAgentId> -> atomic { dispatchedFrom: str, atMs: int }
+memoryDivergences  <id> -> MemoryDivergence
+```
+
+**PlacementCopy** `{holder, epochN, epochClaimant, state, prevHolder, record: bytes, sig: bytes, signer,
+copiedAtMs, copiedBy}`. `record` is the 168-byte header of the claimant's `epoch_open` log entry (log v1)
+and `sig` its 64-byte signature. A copy is verified when the header decodes, its kind is `epoch_open`, its
+`log_id` is the agent's log id, `signer` is the epoch claimant and the signature verifies. Readers use the
+decoded epoch, never the plain fields.
+
+**Node**: immutable `id` (= key), `agentId`, `parentId` (null exactly for `root`), `kind`
+(`root|fork|edit|rerun|aside|subagent|divergence`), `forkPoint` (atomic `{lastSharedMessageId, logEpochN,
+logEpochClaimant, logSeq}`, null for root), `createdBy` (atomic), `createdAtMs`; mutable `title`,
+`titleSource`, `lastActivityAtMs`, `deletedAtMs`, `ext`; and `detail`:
+
+- `edit {replacedMessageId}`; `rerun {rerunMessageId}`;
+- `aside {anchorMessageId, returnedAtMs, summaryMessageId}`;
+- `subagent {toolCallId, dispatchMessageId, subagentType, status: running|done|failed|cancelled,
+  startedAtMs, endedAtMs}` (only `status` and `endedAtMs` change);
+- `divergence {strandedHolder, strandedEpochN, strandedEpochClaimant, winningEpochN, winningEpochClaimant,
+  lastCommonMessageId, lastCommonLogSeq, detectedAtMs, detectedBy, resolution: {state:
+  open|kept|dismissed, atMs, by}}`. Everything but `resolution` is written once with the node.
+
+**Divergence node id**: the bare UUIDv8 (no prefix) of the first 16 bytes of
+`blake3("baken.divergence.v1" ‖ agentId ‖ 0x00 ‖ conversationId ‖ 0x00 ‖ u64be(n) ‖ claimant)` for the
+stranded epoch; it is core-log's `DivergenceInputs::catalog_node_id`. The branch conversation is
+`local-conv-<same uuid>`. `parentId` is the conversation that continued on both sides.
+
+**MemoryDivergence** `{id, strandedEpochN, strandedEpochClaimant, memfsBranch, detectedAtMs, detectedBy,
+resolution}`. `id` is the UUIDv8 of `blake3("baken.memdiv.v1" ‖ agentId ‖ 0x00 ‖ u64be(n) ‖ claimant)`.
+`memfsBranch` is C1's ref without `refs/heads/`: `divergence/<n>-<first 8 hex of claimant>/<leaf>`.
+
+### 3.5 Versioning
+
+Additive changes bump `v`; unknown keys are kept; unknown enum values read as `unknown`. A node whose
+known minor is below `v` reads but does not write (`header.writable = false`). A breaking change is a new
+major, made only by rollover; an unknown major is unavailable and never written.
+
+## 4. Authorization
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
+
+## 5. Typed views and conflict rules (layer 3)
+
+Views are computed from the canonical JSON (§8.1), so every conflicting value is visible. Invalid entries
+are hidden and listed as `violations: [{path, reason}]`, never deleted. Reasons: `missing_container`,
+`container_conflict_unioned`, `bad_shape`, `id_mismatch`, `unknown_enum`, `parent_rule`, `cycle`,
+`immutable_changed`, `id_reused_after_tombstone`, `unverified_op`, `unverified_placement`,
+`stale_member_row`, `over_pin_cap`, `bad_url`.
+
+| Field | Rule |
+|---|---|
+| atomic objects, entries, pins, archive flags, titles, names | Automerge's winner |
+| container keys | union of entries |
+| `agents[a].docUrl` | the lowest id bytes win; the others are reported as `supersededDocUrls` (merge and supersede them) |
+| `deletedAtMs` (directory and nodes) | non-null wins (the largest) |
+| `members[n]` | when it disagrees with the local evaluation, the row is replaced and flagged |
+| `placement` | the highest verified epoch among conflicting copies; `effective` = max with the local high-water mark |
+| node `lastActivityAtMs` | max |
+| subagent `status` | terminal beats `running`; between terminals the later `endedAtMs`, then `cancelled` > `failed` > `done` |
+| divergence `resolution` | `kept` > `dismissed` > `open` |
+| node immutable fields | the earliest value (lowest op id) is used and the field is flagged |
+| `deleted[c]` vs a live node | the tombstone wins unless the node's `createdAtMs` is later (flagged) |
+| cycles | a node whose parent chain returns to itself is shown as a root and flagged |
+| orphans | a node whose parent is absent is shown with `orphan: true` |
+
+## 6. Writes
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
+
+## 7. Rollover
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
+
+## 8. Fixtures
+
+### 8.1 `docs/`
+
+For each case: `<case>.automerge` (`save()` output), `<case>.json` (canonical JSON) and `<case>.meta.json`
+(`class`, `documentId`, sorted `heads`, `schemaMajor`, `v`, `context`, `expectedView`,
+`expectedViolations`). `index.json` lists the cases; `size_benchmark.json` records a 2,000-node agent doc.
+
+Canonical JSON: keys sorted; `str`, `bool`, `null` as themselves; `int` as a number within ±(2^53 − 1),
+else `{"$int": "…"}`; `{"$uint": "…"}`, `{"$f64": n}`, `{"$bytes": "<base64url, no padding>"}`,
+`{"$counter": n}`, `{"$timestamp": n}`, `{"$text": "…"}`; a conflicted key is
+`{"$conflict": [winner, …others in op id order]}`.
+
+Fixtures are generated with actor `0x00…0n` for simulated node n and commit time 0, so they are
+byte-reproducible. A binding loads each binary and must produce the same canonical JSON and typed view,
+and a re-save must keep the heads. When `context.membershipFromDocOps` is true, the view is computed with
+the membership evaluated from the document's verified `membershipOps`.
+
+Regenerate: `BAKEN_REGEN_FIXTURES=1 cargo test -p core-catalog --test doc_fixtures --test gate_vectors`.
+
+### 8.2 `gate/vectors.json`
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
+
+### 8.3 `sync/<case>.json`
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
+
+## 9. Running the JVM interop test
+
+Not yet specified here: this section lands with the module that implements it, later in this stack.
