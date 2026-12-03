@@ -397,6 +397,11 @@ impl MoveSource {
                 self.phase = P::Aborted(AbortReason::Fenced);
                 vec![A::SendAbort(AbortReason::Fenced)]
             }
+            // Once the seal append is in flight it may already be durable: only its outcome
+            // decides the move, so peer refusals and aborts cannot reopen the gate here.
+            (P::Sealing { .. }, SourceEvent::Refused(_) | SourceEvent::PeerAborted(_)) => {
+                Vec::new()
+            }
             (_, SourceEvent::Refused(reason)) => {
                 self.abort(AbortReason::Refused(reason.clone()), gate_set)
             }
