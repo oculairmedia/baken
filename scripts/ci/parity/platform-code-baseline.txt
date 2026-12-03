@@ -131,7 +131,6 @@ android-compose/app/src/release/java/com/letta/mobile/performance/DebugPerforman
 android-compose/app/src/root/java/com/letta/mobile/platform/root/SuRootShellBridge.kt 321
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopAppState.kt 128
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopCrashReporter.kt 99
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopCrashShutdown.kt 22
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopDeepLinkRouting.kt 55
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopFadingEdges.kt 32
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopImageIngressSupport.kt 168
@@ -194,16 +193,10 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/data/DesktopSet
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/data/DesktopTimelineBoundedStore.kt 304
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/data/DesktopTimelineImageBodies.kt 96
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/home/DesktopHomeBinding.kt 18
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/input/TabletBridge.kt 76
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/input/TabletPen.kt 308
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/input/TabletPenAwtMapper.kt 104
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/input/TabletPenConnection.kt 72
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/input/TabletPenDecoder.kt 59
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/memory/DesktopBlockApi.kt 49
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneApplication.kt 75
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneShortcuts.kt 99
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneState.kt 174
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneTouchPointer.kt 116
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/DesktopPluginViews.kt 103
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/BrowserRuntime.kt 88
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefAppStarter.kt 70
@@ -227,8 +220,6 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/Desktop
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/DesktopRuntimeLaunchSettings.kt 194
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/security/DesktopIrohIdentityStore.kt 66
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/security/DesktopSecretVault.kt 84
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/ComposeTouchInjector.kt 202
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopTouchEchoFilter.kt 146
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopTouchOrigin.kt 52
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopWindowsTouchKeyboard.kt 314
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopMemfsBinding.kt 8

@@ -142,7 +142,7 @@ def extract_jar_natives(jar, native_dir):
             if not name.endswith('.so'):
                 continue
             if not (re.search(r'(?:x86_64.*linux|linux.*(?:x86[-_]?64|x64|amd64))', name) or Path(name).name in {
-                    'libletta_mermaid_renderer.so', 'libletta_tablet_input.so'}):
+                    'libletta_mermaid_renderer.so'}):
                 continue
             data = archive.read(name)
             elf_x64(data, f'{jar.name}!{name}')
@@ -173,7 +173,7 @@ def inspect(root, native_dir, forbidden=()):
     natives = inspect_loose_natives(root)
     jars = list(root.rglob('*.jar'))
     require(jars, 'Desktop runtime JARs missing')
-    required = {'libautomerge_jni.so', 'libiroh_ffi.so', 'libletta_mermaid_renderer.so', 'libletta_tablet_input.so',
+    required = {'libautomerge_jni.so', 'libiroh_ffi.so', 'libletta_mermaid_renderer.so',
                 'libnucleus_global_hotkey.so'}
     extracted = [path for jar in jars for path in extract_jar_natives(jar, native_dir)]
     natives.extend(extracted)

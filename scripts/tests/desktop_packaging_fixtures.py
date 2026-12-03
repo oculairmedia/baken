@@ -57,7 +57,7 @@ class LinuxPackageFixtures(DesktopSmokeFixtures):
         with zipfile.ZipFile(self.jar, 'w') as z:
             z.writestr('mascot/mascot.riv', b'fixture-riv')
             for name in ['native/x86_64-unknown-linux-gnu/libautomerge_jni.so',
-                         'linux-x86-64/libiroh_ffi.so', 'libletta_mermaid_renderer.so', 'libletta_tablet_input.so']:
+                         'linux-x86-64/libiroh_ffi.so', 'libletta_mermaid_renderer.so']:
                 z.writestr(name, elf())
             # Cross-platform upstream JAR members are allowed and never selected as Linux JNI.
             z.writestr('native/aarch64-unknown-linux-gnu/libautomerge_jni.so', elf(183))

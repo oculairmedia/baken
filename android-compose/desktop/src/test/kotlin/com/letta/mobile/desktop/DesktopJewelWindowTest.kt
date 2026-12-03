@@ -230,15 +230,13 @@ class DesktopJewelWindowTest {
         assertContains(source, "BasicTitleBar(")
         assertContains(source, "style = titleBarStyle")
         assertFalse(source.lineSequence().any { it.trim().startsWith("undecorated = true") })
-        val hasCore = build.contains("implementation(\"dev.nucleusframework:nucleus.decorated-window-core:") ||
-            build.contains("libs.nucleus.decorated.window.core")
-        kotlin.test.assertTrue(hasCore, "build.gradle.kts must include nucleus.decorated-window-core")
-        val hasAwt = build.contains("implementation(\"dev.nucleusframework:nucleus.decorated-window-awt:") ||
-            build.contains("libs.nucleus.decorated.window.awt")
-        kotlin.test.assertTrue(hasAwt, "build.gradle.kts must include nucleus.decorated-window-awt")
-        val hasJni = build.contains("implementation(\"dev.nucleusframework:nucleus.decorated-window-jni:") ||
-            build.contains("libs.nucleus.decorated.window.jni")
-        kotlin.test.assertTrue(hasJni, "build.gradle.kts must include nucleus.decorated-window-jni")
+        // Nucleus 3 has one window runtime (Tao), which nucleus-application brings; the AWT and JNI
+        // decorated-window backends are gone and must not come back.
+        assertContains(source, "import dev.nucleusframework.application.DecoratedWindow")
+        assertContains(build, "libs.nucleus.application")
+        listOf("decorated.window.awt", "decorated.window.jni", "decorated-window-awt", "decorated-window-jni").forEach {
+            assertFalse(build.contains(it), "build.gradle.kts must not bring back the $it backend")
+        }
     }
 }
 

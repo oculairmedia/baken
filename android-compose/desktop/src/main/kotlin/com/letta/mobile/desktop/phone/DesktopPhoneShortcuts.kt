@@ -18,7 +18,6 @@ internal enum class PhoneShortcut(val keys: String, val description: String) {
     DisplaySize("Ctrl+Shift+D", "Display size: default, large, larger"),
     Theme("Ctrl+L", "Light / dark"),
     ReducedMotion("Ctrl+M", "Reduced motion (remove animations)"),
-    TouchPointer("Ctrl+T", "Mouse acts as touch (on / off)"),
     Frame("Ctrl+Shift+F", "Device frame (on / off)"),
     Screenshot("Ctrl+Shift+S", "Save a screenshot of the phone"),
     Help("F1", "Show / hide this list"),
@@ -39,7 +38,6 @@ internal enum class PhoneShortcut(val keys: String, val description: String) {
                 Key.D -> DisplaySize.takeIf { shift }
                 Key.L -> Theme.takeUnless { shift }
                 Key.M -> ReducedMotion.takeUnless { shift }
-                Key.T -> TouchPointer.takeUnless { shift }
                 Key.S -> Screenshot.takeIf { shift }
                 else -> null
             }
@@ -80,10 +78,6 @@ internal fun DesktopPhoneState.apply(shortcut: PhoneShortcut) {
         PhoneShortcut.ReducedMotion -> {
             reducedMotion = !reducedMotion
             announce(if (reducedMotion) "Reduced motion on" else "Reduced motion off")
-        }
-        PhoneShortcut.TouchPointer -> {
-            touchPointer = !touchPointer
-            announce(if (touchPointer) "Mouse acts as touch" else "Mouse acts as a mouse")
         }
         PhoneShortcut.Frame -> deviceFrame = !deviceFrame
         PhoneShortcut.Help -> showShortcuts = !showShortcuts
