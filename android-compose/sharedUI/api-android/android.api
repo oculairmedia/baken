@@ -553,9 +553,9 @@ public final class com/letta/mobile/ui/canvas/CanvasWorkspaceKt {
 public final class com/letta/mobile/ui/canvas/ComposableSingletons$CanvasHistoryDialogKt {
 	public static final field INSTANCE Lcom/letta/mobile/ui/canvas/ComposableSingletons$CanvasHistoryDialogKt;
 	public fun <init> ()V
-	public final fun getLambda$-456457965$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-115153762$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-138632265$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1198801031$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$1622509388$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/letta/mobile/ui/canvas/ComposableSingletons$CanvasPropertyControlKt {
@@ -1797,6 +1797,7 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewOpenersKt 
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewOptions {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/surface/ChatSurfaceAppearance;Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/surface/ChatSurfaceAppearance;Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;FLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/chat/surface/ChatSurfaceAppearance;
@@ -2055,6 +2056,7 @@ public final class com/letta/mobile/ui/chat/surface/ChatSurfaceKt {
 public final class com/letta/mobile/ui/chat/surface/ChatSurfacePlatform {
 	public static final field $stable I
 	public static final field Companion Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lkotlin/jvm/functions/Function3;
@@ -2854,6 +2856,7 @@ public final class com/letta/mobile/ui/components/disclosure/LettaDisclosureCont
 public final class com/letta/mobile/ui/components/disclosure/LettaMenuIndicatorStyle {
 	public static final field $stable I
 	public static final field Companion Lcom/letta/mobile/ui/components/disclosure/LettaMenuIndicatorStyle$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/ui/components/disclosure/ChevronEmphasis;ZJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/ui/components/disclosure/ChevronEmphasis;ZJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/components/disclosure/ChevronEmphasis;
@@ -2993,6 +2996,7 @@ public final class com/letta/mobile/ui/components/foundation/LettaIconKt {
 
 public final class com/letta/mobile/ui/components/foundation/LettaIconStyle {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (FJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-D9Ej5fM ()F
@@ -3343,6 +3347,7 @@ public final class com/letta/mobile/ui/components/list/RosterModelKt {
 
 public final class com/letta/mobile/ui/components/list/RosterOptions {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -4895,6 +4900,7 @@ public final class com/letta/mobile/ui/host/PaneAnchor : java/lang/Enum {
 public final class com/letta/mobile/ui/host/PaneSize {
 	public static final field $stable I
 	public static final field Companion Lcom/letta/mobile/ui/host/PaneSize$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-D9Ej5fM ()F
@@ -5837,7 +5843,7 @@ public final class com/letta/mobile/ui/modelcontrol/ComposableSingletons$ModelsE
 public final class com/letta/mobile/ui/modelcontrol/ComposableSingletons$ProviderManagementPaneKt {
 	public static final field INSTANCE Lcom/letta/mobile/ui/modelcontrol/ComposableSingletons$ProviderManagementPaneKt;
 	public fun <init> ()V
-	public final fun getLambda$-1865753847$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-170067131$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-58003716$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$2090397115$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$605924785$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function2;
@@ -5858,9 +5864,9 @@ public final class com/letta/mobile/ui/modelcontrol/ComposableSingletons$Provide
 	public fun <init> ()V
 	public final fun getLambda$-1124398355$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-1156835964$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-1283157524$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-1330102711$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-1492504527$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-775248294$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1706790549$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1738255132$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$630488688$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
@@ -5887,10 +5893,10 @@ public final class com/letta/mobile/ui/modelcontrol/ComposableSingletons$Service
 public final class com/letta/mobile/ui/modelcontrol/ComposableSingletons$ServicesPageKt {
 	public static final field INSTANCE Lcom/letta/mobile/ui/modelcontrol/ComposableSingletons$ServicesPageKt;
 	public fun <init> ()V
-	public final fun getLambda$-1656087383$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-275994904$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-684018519$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$781995953$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-730069155$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1068122469$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$831952646$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$998758757$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/letta/mobile/ui/modelcontrol/EffortSetting {
@@ -7140,8 +7146,8 @@ public final class com/letta/mobile/ui/schedules/CalendarTone : java/lang/Enum {
 public final class com/letta/mobile/ui/schedules/ComposableSingletons$ScheduleHistoryViewKt {
 	public static final field INSTANCE Lcom/letta/mobile/ui/schedules/ComposableSingletons$ScheduleHistoryViewKt;
 	public fun <init> ()V
-	public final fun getLambda$1207821133$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$814956457$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1359792855$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2065889787$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/letta/mobile/ui/schedules/ComposableSingletons$ScheduleMonthCalendarKt {
@@ -7405,6 +7411,7 @@ public final class com/letta/mobile/ui/search/LettaSearchChipTagsKt {
 
 public final class com/letta/mobile/ui/search/LettaSearchConfig {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/search/LettaSearchToggle;Ljava/util/List;Ljava/util/List;ZZLandroidx/compose/ui/unit/Dp;ZZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/search/LettaSearchToggle;Ljava/util/List;Ljava/util/List;ZZLandroidx/compose/ui/unit/Dp;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -10688,8 +10695,8 @@ public final class com/letta/mobile/ui/shell/rail/ComposableSingletons$ShellAgen
 	public static final field INSTANCE Lcom/letta/mobile/ui/shell/rail/ComposableSingletons$ShellAgentRailKt;
 	public fun <init> ()V
 	public final fun getLambda$-1750385159$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function4;
+	public final fun getLambda$-1839440827$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1744046584$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function4;
-	public final fun getLambda$68650483$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$943511031$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function4;
 }
 
@@ -11400,6 +11407,7 @@ public final class com/letta/mobile/ui/shell/sidebar/ShellCanvasRowModel {
 
 public final class com/letta/mobile/ui/shell/sidebar/ShellCanvasScope {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/sidebar/ShellArchiveFilter;Ljava/util/Set;Lcom/letta/mobile/data/model/CanvasId;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/sidebar/ShellArchiveFilter;Ljava/util/Set;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-hzr7vF4 ()Ljava/lang/String;
@@ -11724,12 +11732,12 @@ public final class com/letta/mobile/ui/shell/workspace/ComposableSingletons$Shel
 	public static final field INSTANCE Lcom/letta/mobile/ui/shell/workspace/ComposableSingletons$ShellDocumentModuleKt;
 	public fun <init> ()V
 	public final fun getLambda$-1176053500$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-1214912758$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-146018637$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-1958376124$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-649303998$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-832080371$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-994009631$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1244612492$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1595919018$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1920503931$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$370358104$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
@@ -12875,6 +12883,7 @@ public final class com/letta/mobile/ui/theme/pill/LettaPillColors {
 
 public final class com/letta/mobile/ui/theme/tokens/CustomColors {
 	public static final field $stable I
+	public fun <init> ()V
 	public synthetic fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-0d7_KjU ()J
