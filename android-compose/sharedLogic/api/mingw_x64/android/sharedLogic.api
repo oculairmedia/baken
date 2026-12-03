@@ -22766,6 +22766,7 @@ public final class com/letta/mobile/data/controller/node/iroh/NoTurnJournal : co
 	public fun knowsTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public fun noteInitiatorMissedTail ()V
 	public fun openTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/TurnJournalWriter;
+	public fun ownerOf-a2YFlvI (Ljava/lang/String;)Ljava/lang/String;
 	public fun replayForInitiator-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/InitiatorReplay;
 }
 
@@ -23135,7 +23136,12 @@ public final class com/letta/mobile/data/controller/node/iroh/ToolAdminHandlers 
 public abstract interface class com/letta/mobile/data/controller/node/iroh/TurnJournal {
 	public abstract fun knowsTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public abstract fun openTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/TurnJournalWriter;
+	public fun ownerOf-a2YFlvI (Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun replayForInitiator-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/InitiatorReplay;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/TurnJournal$DefaultImpls {
+	public static fun ownerOf-a2YFlvI (Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/controller/node/iroh/TurnJournalWriter {
@@ -23306,7 +23312,7 @@ public final class com/letta/mobile/data/controller/node/iroh/feed/FeedJournalSt
 	public final fun getEpochPersisted ()Z
 	public fun knowsTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public fun openTurn-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/TurnJournalWriter;
-	public final fun ownerOf-a2YFlvI (Ljava/lang/String;)Ljava/lang/String;
+	public fun ownerOf-a2YFlvI (Ljava/lang/String;)Ljava/lang/String;
 	public final fun page (Lcom/letta/mobile/data/controller/node/iroh/feed/JournalKey;Lcom/letta/mobile/data/feed/wire/FeedCursor;I)Lcom/letta/mobile/data/feed/wire/FeedPage;
 	public fun replayForInitiator-eAxutHE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/InitiatorReplay;
 }

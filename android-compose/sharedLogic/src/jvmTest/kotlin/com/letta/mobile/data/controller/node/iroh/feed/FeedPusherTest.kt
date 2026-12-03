@@ -79,7 +79,7 @@ class FeedPusherTest {
         assertEquals(201L, marker.getValue("after_seq").jsonPrimitive.long, "after_seq at the head: any viewer below it resyncs")
     }
 
-    /** letta-mobile-qr6mr: a device reading B's feed (another tab, a preview) still gets A's live entries. */
+    /** A device reading B's feed (another tab, a preview) still gets A's live entries. */
     @Test
     fun aDeviceThatReadsAThenBIsStillPushedA() = runTest {
         val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
@@ -94,7 +94,7 @@ class FeedPusherTest {
         assertEquals(listOf(conv.conversation.value), pushedFor, "the first conversation read is still pushed")
     }
 
-    /** letta-mobile-qr6mr: a refused read of B neither follows B nor stops A. */
+    /** A refused read of B neither follows B nor stops A. */
     @Test
     fun aRefusedReadOfAnotherConversationKeepsThePushesOfTheFirst() = runTest {
         val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
@@ -112,6 +112,52 @@ class FeedPusherTest {
         assertTrue(!host.registry.isViewed(com.letta.mobile.data.model.ConversationId(unknown)), "and did not follow the refused one")
     }
 
+    /**
+     * Counting a frame as `delivered` once it was merely queued, before (and whatever) its write did, would log frames as
+     * delivered to a phone that never received them. Only a completed write is delivered.
+     */
+    @Test
+    fun onlyAFrameWhoseWriteCompletedCountsAsDelivered() = runTest {
+        val registry = ConnectionRegistry()
+        val journal = FeedJournalStore(Files.createTempDirectory("feed-written")) { 1000 }
+        val pusher = FeedPusher(backgroundScope, journal, { registry.viewersFor(it.value) }, registry::isViewed, budget)
+        // (viewers, queued, delivered) per push.
+        val outcomes = mutableListOf<Triple<Int, Int, Int>>()
+        pusher.onPushed = { viewers, queued, delivered -> outcomes += Triple(viewers, queued, delivered) }
+        val written = PushViewer("written") { true }
+        val failed = PushViewer("failed") { false }
+        val wedged = PushViewer("wedged") { kotlinx.coroutines.awaitCancellation() }
+        listOf(written, failed, wedged).forEach { registry.register(conv.conversation.value, it) }
+
+        journal.writerFor(conv, TurnName("cm-1")).append(Delta.toolCall(CallId("t1")))
+        advanceTimeBy(budget + 1)
+        runCurrent()
+        assertTrue(outcomes.isEmpty(), "nothing is reported while a write is still running: $outcomes")
+
+        advanceTimeBy(WRITE_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals(listOf(Triple(3, 3, 1)), outcomes, "a failed or timed-out write is not delivered")
+        assertEquals(1, written.attempts)
+    }
+
+    /** A feed viewer whose writes [write] decides. */
+    private class PushViewer(override val connectionId: String, private val write: suspend () -> Boolean) :
+        com.letta.mobile.data.controller.node.iroh.ViewerHandle {
+        var attempts = 0
+
+        override suspend fun writeFrame(frame: String): Boolean {
+            attempts += 1
+            return write()
+        }
+
+        override fun receivesFeedPushes(): Boolean = true
+
+        override fun adminContext() = com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext(
+            authenticated = true,
+            grantedCapabilities = com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities.CHAT_ROLE,
+        )
+    }
+
     @Test
     fun aConversationNobodyViewsCostsNoWorkAtAll() = runTest {
         val journal = FeedJournalStore(Files.createTempDirectory("feed-idle")) { 1000 }
@@ -127,3 +173,5 @@ class FeedPusherTest {
         assertEquals(0, asked, "with no viewer the pusher never even looks one up, and schedules no frame")
     }
 }
+
+private const val WRITE_TIMEOUT_MS = 5_000L
