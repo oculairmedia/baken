@@ -11,7 +11,7 @@ minSdk = "26"
 minSdkBaselineProfile = "28"
 
 agp = "9.3.1"
-kotlin = "2.4.10"
+kotlin = "2.4.21"
 ksp = "2.3.11"
 coroutines = "1.11.0"
 ktor = "3.5.0"
@@ -87,7 +87,7 @@ jackson-yaml = "2.20.2"
 compose-runtime = "1.8.3"
 nucleus = "2.1.5"
 nucleus-native-tray = "2.1.6"
-jewel = "0.37.0-262.4852.51"
+jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
 colorpicker = "1.2.0"
 texty = "1.0.0-alpha"
@@ -101,13 +101,13 @@ kotzilla = "2.3.3"
 # Gradle plugin versions that have no library sibling above.
 kover = "0.9.8"
 dependency-analysis = "3.5.1"
-compose-multiplatform = "1.10.0"
+compose-multiplatform = "1.13.0"
 compose-hot-reload = "1.2.0"
 paparazzi = "2.0.0-alpha05"
 sentry-gradle = "6.8.1"
 androidx-baselineprofile = "1.5.0-alpha06"
-compose-desktop-ui-test = "1.11.1"
-compose-desktop-material3 = "1.9.0"
+compose-desktop-ui-test = "1.13.0"
+compose-desktop-material3 = "1.13.0"
 compose-desktop-material-icons = "1.7.3"
 
 [libraries]
@@ -308,8 +308,8 @@ hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependency-analysis" }
-# Keep the project plugin on 1.10.0 for the shared macOS x64 target, which Compose 1.11 no longer
-# publishes; see the root build script.
+# Compose Multiplatform: the Gradle plugin and every Compose library. sharedLogic alone keeps a 1.10.0
+# floor for its Intel-Mac hostNative target (runtime-macosx64 ends at 1.11.0-alpha01); see the root build script.
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "compose-hot-reload" }
 nucleus = { id = "dev.nucleusframework", version.ref = "nucleus" }

@@ -66,11 +66,11 @@ kotlin {
                 // The mascot's identity model (shape + colour) and presence vocabulary; the picker
                 // and the size-tiered avatar composable render them.
                 api(project(":avatar:core"))
-                api("org.jetbrains.compose.runtime:runtime:1.10.0")
-                api("org.jetbrains.compose.foundation:foundation:1.10.0")
-                api("org.jetbrains.compose.material3:material3:1.9.0")
-                api("org.jetbrains.compose.ui:ui:1.10.0")
-                api("org.jetbrains.compose.animation:animation:1.10.0")
+                api("org.jetbrains.compose.runtime:runtime:1.13.0")
+                api("org.jetbrains.compose.foundation:foundation:1.13.0")
+                api("org.jetbrains.compose.material3:material3:1.13.0")
+                api("org.jetbrains.compose.ui:ui:1.13.0")
+                api("org.jetbrains.compose.animation:animation:1.13.0")
                 api("com.composables:icons-lucide:1.1.0")
                 // Material icon set the lifted desktop composables still use (Lucide is the target; see letta-mobile-nm9te).
                 api(libs.compose.desktop.material.icons)
@@ -102,7 +102,7 @@ kotlin {
                 implementation(libs.filekit.dialogs.compose)
                 // letta-mobile-bglj6.1: the shared chat page's strings (Compose Multiplatform resources,
                 // so Android and desktop read one copy instead of R.string and literals).
-                implementation("org.jetbrains.compose.components:components-resources:1.10.0")
+                implementation("org.jetbrains.compose.components:components-resources:1.13.0")
                 // The shared chat page's paged canonical timeline (LazyPagingItems over
                 // CanonicalTimelinePresentation.settled). KMP: android, jvm and wasm.
                 implementation(libs.androidx.paging.compose)
