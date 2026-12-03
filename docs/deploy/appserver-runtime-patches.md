@@ -65,6 +65,7 @@ tokens while a local subagent ran (external coding-agent workers already report 
 
 | `lcp-abort-orphaned-run` | Allows aborting a backend run when the listener has lost its turn lifecycle. Cancellation is scoped to the conversation and optional run ID; an unconfirmed cancellation returns false. |
 | `lcp-lean-subagent` | Custom subagent frontmatter controls for lean workers. `skills: none` launches the subagent with `--no-skills` and preloads nothing (instead of a skill named "none"); `harnessTools: none` drops the injected `SendAgentMessage` and `Agent` tools. Omitting either keeps current behaviour; builtin subagents are unchanged. |
+| `lcp-subagent-model-settings` | Custom subagent frontmatter `contextWindow`, `maxOutputTokens` (positive integers) and `reasoning` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`). Invalid values fail the definition load. The parent passes them in `LETTA_SUBAGENT_MODEL_SETTINGS`; the child applies them after taking its turn lock and before its first turn, to its conversation or, when it runs in its agent's `default` conversation, to that agent. The output limit is merged into the stored `model_settings` because the local backend's update helper drops `max_output_tokens`. |
 
 `lcp-live-tokens` adds one to the boot count. The tests, including a 1,000-lifecycle
 retention check, are in `test/patch-loader-live-tokens.test.ts`.
