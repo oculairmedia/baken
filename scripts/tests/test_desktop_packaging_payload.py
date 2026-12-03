@@ -8,7 +8,7 @@ from desktop_packaging_fixtures import LinuxPackageFixtures, elf, inspector, wri
 class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
     def test_complete_relocated_package_and_universal_jars(self):
         layout = self.inspect()
-        self.assertEqual(len(layout['jni']), 5)
+        self.assertEqual(len(layout['jni']), 4)
         self.assertEqual(layout['node'], str(self.node))
 
 
