@@ -70,8 +70,8 @@ test("pinned anchors apply once and drift is atomic", () => {
   const raw = readFileSync(path, "utf8");
   assert.equal(raw.split(anchor).length, 2);
   const result = patchLettaCodeSourceResultForTest(raw);
-  assert.equal(result.appliedPatches, 43); assert.equal(result.skippedPatches, 0);
+  assert.equal(result.appliedPatches, 44); assert.equal(result.skippedPatches, 0);
   const drift = patchLettaCodeSourceResultForTest(raw.replace(anchor, anchor.replace("return false;", "return  false;")));
-  assert.equal(drift.appliedPatches, 42); assert.equal(drift.skippedPatches, 1);
+  assert.equal(drift.appliedPatches, 43); assert.equal(drift.skippedPatches, 1);
   assert.ok(!drift.source.includes("lcp-abort-orphaned-run"));
 });

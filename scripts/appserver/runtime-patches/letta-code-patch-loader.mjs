@@ -3223,6 +3223,25 @@ const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
   }`,
 }], "orphaned backend runs cannot be aborted after the listener loses its turn");
 
+const leanSubagent = exactOncePatch("lcp-lean-subagent", [
+  {
+    "token": "    skills: parseSkills(getStringField(frontmatter, \"skills\")),",
+    "replacement": "    disableSkills: getStringField(frontmatter, \"skills\") === \"none\",\n    harnessTools: getStringField(frontmatter, \"harnessTools\"),\n    skills: getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\")),"
+  },
+  {
+    "token": "    skills: hasFrontmatterField(frontmatter, \"skills\") ? parseSkills(getStringField(frontmatter, \"skills\")) : [...inherited.skills],",
+    "replacement": "    disableSkills: hasFrontmatterField(frontmatter, \"skills\") ? getStringField(frontmatter, \"skills\") === \"none\" : inherited.disableSkills,\n    harnessTools: hasFrontmatterField(frontmatter, \"harnessTools\") ? getStringField(frontmatter, \"harnessTools\") : inherited.harnessTools,\n    skills: hasFrontmatterField(frontmatter, \"skills\") ? (getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\"))) : [...inherited.skills],"
+  },
+  {
+    "token": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    }",
+    "replacement": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    } else if (config2.disableSkills) {\n      args.push(\"--no-skills\");\n    }"
+  },
+  {
+    "token": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {",
+    "replacement": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {\n  if (config2.harnessTools === \"none\") return [];"
+  }
+], "lean subagent controls unavailable");
+
 // Patch order is significant: each step receives the previous step's output.
 const PATCH_STEPS = [
   agentTaskStatus,
@@ -3264,6 +3283,7 @@ const PATCH_STEPS = [
   conversationTurnLock,
   liveTokens,
   abortOrphanedRun,
+  leanSubagent,
 ];
 
 /**
