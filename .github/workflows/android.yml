@@ -154,7 +154,6 @@ jobs:
           name: api-contract-windows-${{ github.sha }}
           path: |
             android-compose/**/build/kotlin/abi/**
-            android-compose/**/build/api-contract/**
           if-no-files-found: warn
           retention-days: 7
 
@@ -932,7 +931,7 @@ jobs:
           node sharedLogic/karma.config.test.cjs
 
       # Moved with apiCheck from test-workload (ci-speedup-pr1): only apiCheck's
-      # abi/android dump tasks write build/kotlin/abi and build/api-contract, so
+      # ABI dump tasks write build/kotlin/abi (android dumps included), so
       # this artifact uploads from the job that runs the check.
       - name: Upload actual API signatures for review
         if: always()
@@ -941,7 +940,6 @@ jobs:
           name: api-contract-${{ github.sha }}
           path: |
             android-compose/**/build/kotlin/abi/**
-            android-compose/**/build/api-contract/**
           # A missing dump is an error only when the job otherwise succeeded; after an earlier
           # failure the API step never ran, and a second "no files" error just hides the real one.
           if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}

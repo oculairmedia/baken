@@ -59,11 +59,16 @@ class ApiContractPluginTest {
         android.writeText("package example; class AndroidOnly { fun value(): Int = 1 }")
         runner("apiDump").build()
         runner("apiCheck").build()
-        val snapshot = projectDir.resolve("api-android/android.api").readText()
-        assertTrue(snapshot.contains("AndroidOnly"))
+        // Kotlin's built-in validator owns the AGP KMP Android target: its reference dump sits
+        // beside the JVM one, and only the Android dump may carry the Android-only declaration.
+        val snapshot = projectDir.resolve("api/android/android-api-contract-fixture.api")
+        assertTrue(snapshot.readText().contains("AndroidOnly"))
+        assertTrue(!projectDir.resolve("api/jvm/android-api-contract-fixture.api").readText().contains("AndroidOnly"))
+        assertTrue(!projectDir.resolve("api-android").exists())
         android.writeText("package example; class AndroidOnly { fun value(): String = \"one\" }")
         val failure = runner("apiCheck").buildAndFail()
-        assertTrue(failure.output.contains("Android API changed"))
+        assertTrue(failure.output.contains("ABI", ignoreCase = true))
+        assertTrue(failure.output.contains("AndroidOnly"), failure.output)
         runner("apiDump").build()
         runner("apiCheck").build()
     }
