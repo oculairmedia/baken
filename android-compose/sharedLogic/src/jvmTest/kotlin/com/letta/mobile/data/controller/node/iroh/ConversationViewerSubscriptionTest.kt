@@ -36,6 +36,9 @@ import kotlin.time.Duration.Companion.seconds
 class ConversationViewerSubscriptionTest {
     private companion object {
         const val REPEATED_PAGES = 20
+
+        /** The follow bound a connection gets by default (ConversationViewerSubscription.DEFAULT_MAX_FOLLOWED). */
+        const val FOLLOW_BOUND = 32
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -116,6 +119,95 @@ class ConversationViewerSubscriptionTest {
         settleX(false)
 
         assertViewing(registry, connViewer, subscription, "convY", gone = listOf("convA", "convX"))
+    }
+
+    // ---- letta-mobile-qr6mr: a connection follows every conversation it reads, not only the last ----
+
+    /** The live bug: each open presentation runs its own feed.subscribe, and reading B used to stop A's pushes. */
+    @Test
+    fun feedReadsOfAThenBKeepFollowingA() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "reading B must not stop A's pushes")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convB"))
+    }
+
+    @Test
+    fun aMessageListOfAnotherConversationDoesNotStopTheConversationSentInto() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.subscribe("convA")
+        subscription.observe(ConversationId("convB"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "a page read of B must not take over A")
+        assertEquals("convB", subscription.currentConversation, "the newest read stays the scoping conversation")
+    }
+
+    @Test
+    fun aFailedReadOfBLeavesAFollowedAndDoesNotFollowB() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(false)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"))
+        assertTrue(registry.viewersFor("convB").isEmpty(), "a failed read never leaves its conversation followed")
+        assertEquals("convA", subscription.currentConversation)
+    }
+
+    @Test
+    fun followingPastTheBoundDropsOnlyTheLeastRecentlyRead() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+        val conversations = (0..FOLLOW_BOUND).map { "conv$it" }
+
+        conversations.forEach { subscription.observe(ConversationId(it))(true) }
+
+        assertTrue(registry.viewersFor("conv0").isEmpty(), "the least recently read conversation is evicted")
+        conversations.drop(1).forEach { assertEquals(setOf<ViewerHandle>(v), registry.viewersFor(it), "$it stays followed") }
+        assertEquals(FOLLOW_BOUND, registry.conversationCount())
+    }
+
+    @Test
+    fun reReadingAConversationRefreshesItSoAnotherIsEvicted() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val subscription = subscription(registry, v)
+
+        (0 until FOLLOW_BOUND).forEach { subscription.observe(ConversationId("conv$it"))(true) }
+        subscription.observe(ConversationId("conv0"))(true)
+        subscription.observe(ConversationId("convNew"))(true)
+
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("conv0"), "a re-read conversation is recent again")
+        assertTrue(registry.viewersFor("conv1").isEmpty(), "the least recently read one goes instead")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convNew"))
+    }
+
+    @Test
+    fun disconnectRemovesTheConnectionFromEveryFollowedConversation() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val registration = registry.claim(v)
+        val subscription = ConversationViewerSubscription(registry, registration)
+        subscription.subscribe("convA")
+        subscription.observe(ConversationId("convB"))(true)
+        subscription.observe(ConversationId("convC"))(true)
+        assertEquals(3, registry.conversationCount(), "the connection follows all three before it disconnects")
+
+        registry.release(registration)
+
+        listOf("convA", "convB", "convC").forEach { assertTrue(registry.viewersFor(it).isEmpty(), "$it must be released") }
+        assertEquals(0, registry.conversationCount())
     }
 
     private suspend fun viewingA(): Triple<ConnectionRegistry, IrohViewerHandle, ConversationViewerSubscription> {

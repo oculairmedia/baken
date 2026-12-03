@@ -197,7 +197,7 @@ class FeedPresentationSelectionTest {
         settle()
         assertEquals(listOf("Second"), two.live.value.map { it.text() })
         assertTrue(host.registry.isViewed(second.conversation), "the device now views the conversation it switched to")
-        assertFalse(host.registry.isViewed(first.conversation), "and no longer the one it left")
+        assertTrue(host.registry.isViewed(first.conversation), "and still follows the one it read first (qr6mr: a read never drops another)")
 
         host.journal.writerFor(first, TurnName("cm-3")).append(text("cm-3", "lm-3", "Elsewhere", 1))
         host.journal.writerFor(second, TurnName("cm-4")).append(text("cm-4", "lm-4", "Here", 1))
