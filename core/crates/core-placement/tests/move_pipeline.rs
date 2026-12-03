@@ -753,3 +753,46 @@ fn a_move_racing_a_failover_resolves_by_epoch_order_everywhere() {
         "exactly one holder"
     );
 }
+
+/// Drives a fresh source to `Sealing` (the seal write is in flight).
+fn source_sealing() -> (MoveSource, Pos) {
+    let (mut source, _) = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    );
+    source.handle(
+        &SourceEvent::Prepared {
+            complete: pos(2, 2),
+        },
+        100,
+    );
+    source.handle(&SourceEvent::TurnIdle, 200);
+    let k = pos(4, 4);
+    source.handle(&SourceEvent::CheckpointWritten(k), 300);
+    source.handle(&SourceEvent::Acked(k), 400);
+    source.handle(&SourceEvent::Verified(k), 500);
+    assert!(matches!(source.phase(), SourcePhase::Sealing { .. }));
+    (source, k)
+}
+
+#[test]
+fn a_peer_abort_during_the_seal_write_does_not_drop_a_durable_commit() {
+    let (mut source, _) = source_sealing();
+    // The target aborts while the seal append is in flight; the seal then lands.
+    let on_abort = source.handle(&SourceEvent::PeerAborted("target gone".into()), 550);
+    assert!(
+        !on_abort.contains(&SourceAction::GateReopen),
+        "the gate must stay shut: the seal may already be durable"
+    );
+    let seal = pos(5, 5);
+    assert_eq!(
+        source.handle(&SourceEvent::SealWritten(seal), 600),
+        vec![SourceAction::SendCommit { seal }],
+        "a durable seal is the commit point even after a peer abort"
+    );
+    assert!(source.committed());
+}
