@@ -4,6 +4,7 @@ import com.letta.mobile.data.platform.HeapPressure
 import com.letta.mobile.data.platform.HeapPressureGate
 import com.letta.mobile.data.platform.MemoryPressure
 import com.letta.mobile.data.platform.MemoryPressureLevel
+import dev.nucleusframework.core.runtime.ExecutableRuntime
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryNotificationInfo
 import java.lang.management.MemoryPoolMXBean
@@ -31,11 +32,13 @@ internal class DesktopMemoryPressureMonitor(
 
 /**
  * Arms a collection-usage threshold at the MODERATE watermark on each tenured heap pool; the JVM
- * then notifies after every collection that leaves the pool above it. Closing disarms them.
+ * then notifies after every collection that leaves the pool above it. Closing disarms them. A GraalVM
+ * native image has no collection-usage thresholds, so there nothing is armed (its idle GC and heap cap stand in).
  */
 internal fun installDesktopMemoryPressure(
     monitor: DesktopMemoryPressureMonitor = DesktopMemoryPressureMonitor(),
 ): AutoCloseable {
+    if (ExecutableRuntime.isGraalVmNativeImage) return AutoCloseable {}
     val pools = ManagementFactory.getMemoryPoolMXBeans().filter(::isTenuredHeap)
     pools.forEach { pool ->
         val max = HeapPressure.effectiveMax(pool.usage.max, pool.usage.committed)
