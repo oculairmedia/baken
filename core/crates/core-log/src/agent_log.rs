@@ -299,6 +299,9 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             .filter(|e| e.seq == parent.seq && e.log_id == self.log_id)
             .ok_or_else(|| LogError::ClaimRejected("unknown parent".into()))?;
         let parent_payload = load_payload(store, &parent_entry)?;
+        if claim_needs_missing_seal_term(&parent_entry, open, parent_payload.as_ref()) {
+            return Err(LogError::ClaimRejected("missing seal payload".into()));
+        }
         // A claim over a seal (other than the move the seal names) goes above the sealed-to epoch,
         // so a late open by the seal's target is a divergent tail rather than a tie on `n`.
         let sealed_to = match &parent_payload {
@@ -312,11 +315,15 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             .unwrap_or(0)
             .max(parent_entry.epoch.n)
             .max(sealed_to);
+        // A seal naming the last epoch leaves no room above it; reject instead of overflowing.
+        let n = max_n
+            .checked_add(1)
+            .ok_or_else(|| LogError::ClaimRejected("no epoch above the sealed-to epoch".into()))?;
         let epoch = Epoch {
-            n: max_n + 1,
+            n,
             claimant: key.node_id(),
         };
-        if epoch.n > parent_entry.epoch.n + EPOCH_N_MAX_STEP {
+        if epoch.n > parent_entry.epoch.n.saturating_add(EPOCH_N_MAX_STEP) {
             return Err(LogError::ClaimRejected("epoch step too large".into()));
         }
         let payload = Payload::EpochOpen(open.clone());
@@ -969,6 +976,17 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
     ) -> Result<Vec<StoredEntry>, LogError> {
         Ok(self.analyze(store)?.line)
     }
+}
+
+/// log-v1 R-52: a claim over a seal (other than the move the seal names) needs the sealed-to
+/// epoch, which only the seal's payload carries; without it the epoch cannot be allocated.
+fn claim_needs_missing_seal_term(
+    parent: &StoredEntry,
+    open: &EpochOpen,
+    parent_payload: Option<&Payload>,
+) -> bool {
+    let over_a_seal = parent.kind == kind::EPOCH_SEAL && open.reason != Reason::Move;
+    over_a_seal && parent_payload.is_none()
 }
 
 fn canonical_open<S: LogStore + ?Sized>(

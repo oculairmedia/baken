@@ -10,9 +10,9 @@ use core_log::{AgentLog, EpochOpen, Payload, Pos, Reason};
 use core_membership::{MembershipView, Preset};
 use core_placement::failover::{self, FailoverDecision, Liveness, NodeClass, PeerFacts};
 use core_placement::pipeline::{
-    AbortReason, MoveOptions, Prepare, PrepareRefusal, RequestRefusal, SourceAction, SourceEvent,
-    SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
-    recover_source, recover_target,
+    AbortReason, CHECKPOINT_TIMEOUT_MS, MoveOptions, Prepare, PrepareRefusal, RequestRefusal,
+    SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase,
+    check_prepare, check_request, recover_source, recover_target,
 };
 use core_placement::{
     FailoverInput, MembershipJudge, MoveSource, MoveTarget, PlacementRecord, SourceRecovery,
@@ -232,13 +232,28 @@ fn a_clean_move_walks_every_step_and_commits_at_the_seal() {
         "commit is resent every 5 s"
     );
     assert_eq!(
-        target.handle(&TargetEvent::Commit { seal }, 5_600),
+        target.handle(
+            &TargetEvent::Commit {
+                seal,
+                checkpoint: k
+            },
+            5_600
+        ),
         vec![TargetAction::WriteOpen {
             prior_epoch: epoch(1, 1),
             seal
         }]
     );
-    assert_eq!(target.handle(&TargetEvent::Commit { seal }, 5_700), vec![]);
+    assert_eq!(
+        target.handle(
+            &TargetEvent::Commit {
+                seal,
+                checkpoint: k
+            },
+            5_700
+        ),
+        vec![]
+    );
     assert_eq!(
         target.handle(&TargetEvent::OpenWritten, 5_800),
         vec![TargetAction::TakeOver]
@@ -751,5 +766,170 @@ fn a_move_racing_a_failover_resolves_by_epoch_order_everywhere() {
         holders.iter().filter(|h| **h).count(),
         1,
         "exactly one holder"
+    );
+}
+
+/// Drives a fresh source to `Sealing` (the seal write is in flight).
+fn source_sealing() -> (MoveSource, Pos) {
+    let (mut source, _) = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    );
+    source.handle(
+        &SourceEvent::Prepared {
+            complete: pos(2, 2),
+        },
+        100,
+    );
+    source.handle(&SourceEvent::TurnIdle, 200);
+    let k = pos(4, 4);
+    source.handle(&SourceEvent::CheckpointWritten(k), 300);
+    source.handle(&SourceEvent::Acked(k), 400);
+    source.handle(&SourceEvent::Verified(k), 500);
+    assert!(matches!(source.phase(), SourcePhase::Sealing { .. }));
+    (source, k)
+}
+
+#[test]
+fn a_peer_abort_during_the_seal_write_does_not_drop_a_durable_commit() {
+    let (mut source, _) = source_sealing();
+    // The target aborts while the seal append is in flight; the seal then lands.
+    let on_abort = source.handle(&SourceEvent::PeerAborted("target gone".into()), 550);
+    assert!(
+        !on_abort.contains(&SourceAction::GateReopen),
+        "the gate must stay shut: the seal may already be durable"
+    );
+    let seal = pos(5, 5);
+    assert_eq!(
+        source.handle(&SourceEvent::SealWritten(seal), 600),
+        vec![SourceAction::SendCommit { seal }],
+        "a durable seal is the commit point even after a peer abort"
+    );
+    assert!(source.committed());
+}
+
+/// Drives a fresh source to `Checkpointing` (the checkpoint write is in flight).
+fn source_checkpointing() -> MoveSource {
+    let (mut source, _) = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    );
+    source.handle(
+        &SourceEvent::Prepared {
+            complete: pos(2, 2),
+        },
+        100,
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::TurnIdle, 200),
+        vec![SourceAction::WriteCheckpoint]
+    );
+    source
+}
+
+#[test]
+fn a_failed_checkpoint_write_aborts_and_reopens_the_gate() {
+    let mut source = source_checkpointing();
+    let actions = source.handle(&SourceEvent::CheckpointFailed, 300);
+    assert_eq!(
+        actions,
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointFailed),
+            SourceAction::GateReopen
+        ],
+        "P-34: a failure before the seal aborts and reopens the gate"
+    );
+    assert_eq!(
+        source.phase(),
+        &SourcePhase::Aborted(AbortReason::CheckpointFailed)
+    );
+}
+
+#[test]
+fn a_checkpoint_write_that_never_reports_back_times_out() {
+    let mut source = source_checkpointing();
+    assert_eq!(
+        source.handle(&SourceEvent::Tick, 200 + CHECKPOINT_TIMEOUT_MS - 1),
+        vec![]
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::Tick, 200 + CHECKPOINT_TIMEOUT_MS),
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointTimeout),
+            SourceAction::GateReopen
+        ]
+    );
+}
+
+#[test]
+fn a_target_that_lost_its_staging_rematerializes_before_taking_over() {
+    // The target verified staging, then restarted: recovery discards unfinished staging, so a
+    // fresh MoveTarget has never materialized. The source's resent commit must not take over
+    // without staging that matches the checkpoint.
+    let prepare = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    )
+    .0
+    .prepare()
+    .clone();
+    let mut target = MoveTarget::new(prepare, 0);
+    let seal = pos(5, 5);
+    let checkpoint = pos(4, 4);
+    let on_commit = target.handle(&TargetEvent::Commit { seal, checkpoint }, 100);
+    assert_eq!(
+        on_commit,
+        vec![TargetAction::Materialize { checkpoint }],
+        "no verified staging yet: materialize the sealed checkpoint before opening"
+    );
+    assert_eq!(
+        target.handle(&TargetEvent::Materialized { matches: true }, 200),
+        vec![TargetAction::WriteOpen {
+            prior_epoch: epoch(1, 1),
+            seal
+        }]
+    );
+    assert_eq!(
+        target.handle(&TargetEvent::OpenWritten, 300),
+        vec![TargetAction::TakeOver]
+    );
+}
+
+#[test]
+fn a_target_with_verified_staging_opens_on_commit_directly() {
+    let prepare = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    )
+    .0
+    .prepare()
+    .clone();
+    let mut target = MoveTarget::new(prepare, 0);
+    let checkpoint = pos(4, 4);
+    target.handle(&TargetEvent::CheckpointComplete(checkpoint), 100);
+    target.handle(&TargetEvent::Materialized { matches: true }, 200);
+    let seal = pos(5, 5);
+    assert_eq!(
+        target.handle(&TargetEvent::Commit { seal, checkpoint }, 300),
+        vec![TargetAction::WriteOpen {
+            prior_epoch: epoch(1, 1),
+            seal
+        }]
     );
 }

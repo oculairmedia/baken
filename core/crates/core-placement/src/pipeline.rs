@@ -20,6 +20,9 @@ pub const PREPARE_TIMEOUT_MS: u64 = 10_000;
 pub const TOP_UP_TIMEOUT_MS: u64 = 600_000;
 /// Verify timeout.
 pub const VERIFY_TIMEOUT_MS: u64 = 300_000;
+/// How long the source waits for its checkpoint append before aborting (P-34: a failure before
+/// the seal aborts and reopens the gate).
+pub const CHECKPOINT_TIMEOUT_MS: u64 = 60_000;
 /// `commit` is resent this often until the target's `epoch_open` is seen.
 pub const COMMIT_RESEND_MS: u64 = 5_000;
 
@@ -175,6 +178,10 @@ pub enum AbortReason {
     TopUpTimeout,
     /// No verify result in time.
     VerifyTimeout,
+    /// The checkpoint append failed.
+    CheckpointFailed,
+    /// The checkpoint append did not report back in time.
+    CheckpointTimeout,
     /// The target's materialization did not match the checkpoint.
     VerifyFailed,
     /// The other side aborted.
@@ -193,6 +200,8 @@ impl AbortReason {
             Self::QuiesceTimeout => "quiesce_timeout",
             Self::TopUpTimeout => "top_up_timeout",
             Self::VerifyTimeout => "verify_timeout",
+            Self::CheckpointFailed => "checkpoint_failed",
+            Self::CheckpointTimeout => "checkpoint_timeout",
             Self::VerifyFailed => "verify_failed",
             Self::PeerAborted(_) => "peer_aborted",
             Self::Fenced => "fenced",
@@ -214,7 +223,10 @@ pub enum SourcePhase {
         deadline_ms: Option<u64>,
     },
     /// The checkpoint is being written.
-    Checkpointing,
+    Checkpointing {
+        /// Abort after this.
+        deadline_ms: u64,
+    },
     /// Streaming the tail to the target.
     ToppingUp {
         /// The checkpoint.
@@ -263,6 +275,8 @@ pub enum SourceEvent {
     TurnIdle,
     /// The checkpoint entry was appended.
     CheckpointWritten(Pos),
+    /// The checkpoint append failed.
+    CheckpointFailed,
     /// The target acked this position of the source's segment.
     Acked(Pos),
     /// `verified {checkpoint}`.
@@ -397,6 +411,11 @@ impl MoveSource {
                 self.phase = P::Aborted(AbortReason::Fenced);
                 vec![A::SendAbort(AbortReason::Fenced)]
             }
+            // Once the seal append is in flight it may already be durable: only its outcome
+            // decides the move, so peer refusals and aborts cannot reopen the gate here.
+            (P::Sealing { .. }, SourceEvent::Refused(_) | SourceEvent::PeerAborted(_)) => {
+                Vec::new()
+            }
             (_, SourceEvent::Refused(reason)) => {
                 self.abort(AbortReason::Refused(reason.clone()), gate_set)
             }
@@ -411,10 +430,15 @@ impl MoveSource {
                 vec![A::GateMoving]
             }
             (P::Quiescing { .. }, SourceEvent::TurnIdle) => {
-                self.phase = P::Checkpointing;
+                self.phase = P::Checkpointing {
+                    deadline_ms: now_ms.saturating_add(CHECKPOINT_TIMEOUT_MS),
+                };
                 vec![A::WriteCheckpoint]
             }
-            (P::Checkpointing, SourceEvent::CheckpointWritten(checkpoint)) => {
+            (P::Checkpointing { .. }, SourceEvent::CheckpointFailed) => {
+                self.abort(AbortReason::CheckpointFailed, gate_set)
+            }
+            (P::Checkpointing { .. }, SourceEvent::CheckpointWritten(checkpoint)) => {
                 self.phase = P::ToppingUp {
                     checkpoint: *checkpoint,
                     deadline_ms: now_ms.saturating_add(TOP_UP_TIMEOUT_MS),
@@ -468,6 +492,9 @@ impl MoveSource {
                 } else {
                     self.abort(AbortReason::QuiesceTimeout, true)
                 }
+            }
+            P::Checkpointing { deadline_ms } if now_ms >= deadline_ms => {
+                self.abort(AbortReason::CheckpointTimeout, true)
             }
             P::ToppingUp { deadline_ms, .. } if now_ms >= deadline_ms => {
                 self.abort(AbortReason::TopUpTimeout, true)
@@ -533,6 +560,14 @@ pub enum TargetPhase {
         /// The verified checkpoint.
         checkpoint: Pos,
     },
+    /// A commit arrived before staging was verified for its checkpoint (the target restarted and
+    /// discarded staging): materializing it before opening.
+    Rematerializing {
+        /// The seal to open on.
+        seal: Pos,
+        /// The checkpoint the seal names.
+        checkpoint: Pos,
+    },
     /// The `epoch_open` is being written.
     Opening {
         /// Its parent, the seal.
@@ -558,6 +593,8 @@ pub enum TargetEvent {
     Commit {
         /// The seal.
         seal: Pos,
+        /// The checkpoint the seal names (`epoch_seal.checkpoint`).
+        checkpoint: Pos,
     },
     /// The `epoch_open` was appended.
     OpenWritten,
@@ -620,9 +657,16 @@ impl MoveTarget {
         &self.phase
     }
 
+    fn open_on(&mut self, seal: Pos) -> Vec<TargetAction> {
+        self.phase = TargetPhase::Opening { seal };
+        vec![TargetAction::WriteOpen {
+            prior_epoch: self.prepare.from,
+            seal,
+        }]
+    }
+
     /// Feeds one event at `now_ms`.
     pub fn handle(&mut self, event: &TargetEvent, now_ms: u64) -> Vec<TargetAction> {
-        use TargetAction as A;
         use TargetPhase as P;
         match (&self.phase, event) {
             // A commit is authoritative whenever it arrives (the seal is the source's commit);
@@ -632,19 +676,49 @@ impl MoveTarget {
             }
             (P::Opening { .. }, TargetEvent::OpenWritten) => {
                 self.phase = P::Opened;
-                vec![A::TakeOver]
+                vec![TargetAction::TakeOver]
             }
-            (_, TargetEvent::Commit { seal }) => {
-                self.phase = P::Opening { seal: *seal };
-                vec![A::WriteOpen {
-                    prior_epoch: self.prepare.from,
-                    seal: *seal,
-                }]
-            }
+            (P::Rematerializing { .. }, _) => self.handle_rematerializing(event),
+            (_, TargetEvent::Commit { seal, checkpoint }) => self.on_commit(*seal, *checkpoint),
             (_, TargetEvent::PeerAborted(reason)) => {
                 self.phase = P::Aborted(AbortReason::PeerAborted(reason.clone()));
-                vec![A::DiscardStaging]
+                vec![TargetAction::DiscardStaging]
             }
+            _ => self.handle_before_commit(event, now_ms),
+        }
+    }
+
+    /// A commit before the target holds verified staging for the sealed checkpoint builds it
+    /// first; with matching staging it opens directly.
+    fn on_commit(&mut self, seal: Pos, checkpoint: Pos) -> Vec<TargetAction> {
+        if matches!(self.phase, TargetPhase::AwaitingCommit { checkpoint: verified } if verified == checkpoint)
+        {
+            return self.open_on(seal);
+        }
+        self.phase = TargetPhase::Rematerializing { seal, checkpoint };
+        vec![TargetAction::Materialize { checkpoint }]
+    }
+
+    /// Rebuilding staging after a commit: open on a match. The seal is the commit point, so a
+    /// mismatch cannot abort the move; it retries materializing.
+    fn handle_rematerializing(&mut self, event: &TargetEvent) -> Vec<TargetAction> {
+        let TargetPhase::Rematerializing { seal, checkpoint } = self.phase else {
+            return Vec::new();
+        };
+        match event {
+            TargetEvent::Materialized { matches: true } => self.open_on(seal),
+            TargetEvent::Materialized { matches: false } => {
+                vec![TargetAction::Materialize { checkpoint }]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Top-up, verify and their timeouts, before any commit.
+    fn handle_before_commit(&mut self, event: &TargetEvent, now_ms: u64) -> Vec<TargetAction> {
+        use TargetAction as A;
+        use TargetPhase as P;
+        match (&self.phase, event) {
             (P::AwaitingCheckpoint { .. }, TargetEvent::CheckpointComplete(checkpoint)) => {
                 self.phase = P::Verifying {
                     checkpoint: *checkpoint,
@@ -655,29 +729,36 @@ impl MoveTarget {
                 }]
             }
             (P::Verifying { checkpoint, .. }, TargetEvent::Materialized { matches }) => {
-                let checkpoint = *checkpoint;
-                if *matches {
-                    self.phase = P::AwaitingCommit { checkpoint };
-                    vec![A::SendVerified(checkpoint)]
-                } else {
-                    self.phase = P::Aborted(AbortReason::VerifyFailed);
-                    vec![A::SendVerifyFailed, A::DiscardStaging]
-                }
+                self.on_verified(*checkpoint, *matches)
             }
             (
                 P::AwaitingCheckpoint { deadline_ms } | P::Verifying { deadline_ms, .. },
                 TargetEvent::Tick,
-            ) if now_ms >= *deadline_ms => {
-                let reason = if matches!(self.phase, P::AwaitingCheckpoint { .. }) {
-                    AbortReason::TopUpTimeout
-                } else {
-                    AbortReason::VerifyTimeout
-                };
-                self.phase = P::Aborted(reason.clone());
-                vec![A::SendAbort(reason), A::DiscardStaging]
-            }
+            ) if now_ms >= *deadline_ms => self.time_out(),
             _ => Vec::new(),
         }
+    }
+
+    fn on_verified(&mut self, checkpoint: Pos, matches: bool) -> Vec<TargetAction> {
+        if matches {
+            self.phase = TargetPhase::AwaitingCommit { checkpoint };
+            return vec![TargetAction::SendVerified(checkpoint)];
+        }
+        self.phase = TargetPhase::Aborted(AbortReason::VerifyFailed);
+        vec![TargetAction::SendVerifyFailed, TargetAction::DiscardStaging]
+    }
+
+    fn time_out(&mut self) -> Vec<TargetAction> {
+        let reason = if matches!(self.phase, TargetPhase::AwaitingCheckpoint { .. }) {
+            AbortReason::TopUpTimeout
+        } else {
+            AbortReason::VerifyTimeout
+        };
+        self.phase = TargetPhase::Aborted(reason.clone());
+        vec![
+            TargetAction::SendAbort(reason),
+            TargetAction::DiscardStaging,
+        ]
     }
 }
 
