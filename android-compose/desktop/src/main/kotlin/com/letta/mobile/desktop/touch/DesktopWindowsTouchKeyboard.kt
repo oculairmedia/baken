@@ -145,11 +145,12 @@ internal object DesktopWindowsInputPane {
         val interop = activationFactory() ?: return false
         try {
             val out = PointerByReference()
-            val pane = out.takeIf { COMUtils.SUCCEEDED(interop.call(GET_FOR_WINDOW, hwnd, IID_INPUT_PANE2, it)) }?.value ?: return false
+            val found = COMUtils.SUCCEEDED(interop.getForWindow(GET_FOR_WINDOW, hwnd, IID_INPUT_PANE2, out))
+            val pane = out.value?.takeIf { found } ?: return false
             val inputPane = WinRtObject(pane)
             try {
                 val result = ByteByReference()
-                return COMUtils.SUCCEEDED(inputPane.call(slot, result)) && result.value.toInt() != 0
+                return COMUtils.SUCCEEDED(inputPane.callWithByteResult(slot, result)) && result.value.toInt() != 0
             } finally {
                 inputPane.Release()
             }
@@ -179,7 +180,12 @@ internal object DesktopWindowsInputPane {
 
     /** A WinRT object called by vtable slot, the object itself passed first. */
     private class WinRtObject(pointer: Pointer) : Unknown(pointer) {
-        fun call(slot: Int, vararg args: Any): Int = _invokeNativeInt(slot, listOf<Any>(this.pointer).plus(args).toTypedArray())
+        /** IInputPaneInterop::GetForWindow: the pane for [hwnd] as [iid], written to [pane]. */
+        fun getForWindow(slot: Int, hwnd: WinDef.HWND, iid: Guid.IID, pane: PointerByReference): Int =
+            _invokeNativeInt(slot, arrayOf(this.pointer, hwnd, iid, pane))
+
+        /** A method whose only argument is a one-byte out value (IInputPane2::TryShow/TryHide). */
+        fun callWithByteResult(slot: Int, result: ByteByReference): Int = _invokeNativeInt(slot, arrayOf(this.pointer, result))
     }
 }
 
