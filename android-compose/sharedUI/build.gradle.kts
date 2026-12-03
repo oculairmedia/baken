@@ -108,6 +108,9 @@ kotlin {
                 // letta-mobile-c3np7.3.11: the shared Home page's drag-to-reorder pinned grid - the
                 // library both hosts already use for it. KMP: android, jvm and wasm.
                 implementation(libs.reorderable)
+                // The OS share sheet behind OutgoingShareSheet (NucleusShareSheet): Android's chooser,
+                // Windows' Share UI, macOS' picker, the Linux portal, the Web Share API.
+                implementation(libs.nucleus.share)
                 // DrawBoxController inherits from androidx.lifecycle.ViewModel; exposed as api so consumers resolve ViewModel hierarchy.
                 api(libs.androidx.lifecycle.viewmodel)
             }

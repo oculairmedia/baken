@@ -60,6 +60,7 @@ import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.markdown.LocalSharedRichMarkdownRenderer
 import com.letta.mobile.ui.theme.LocalReducedMotion
+import com.letta.mobile.ui.share.NucleusShareSheet
 import com.letta.mobile.ui.shell.pages.workspace.WorkspaceFiles
 import kotlinx.coroutines.launch
 
@@ -368,10 +369,11 @@ private fun rememberAndroidChatSurfacePlatform(
 @Composable
 private fun rememberAndroidImageActions(context: android.content.Context): ChatImageActions {
     val scope = rememberCoroutineScope()
-    return remember(context, scope) {
+    val sheet = remember { NucleusShareSheet() }
+    return remember(context, scope, sheet) {
         ChatImageActions(
             save = { image -> scope.launch { saveAttachment(context, image) } },
-            share = { image -> scope.launch { shareAttachment(context, image) } },
+            share = { image -> scope.launch { shareAttachment(context, sheet, image) } },
         )
     }
 }

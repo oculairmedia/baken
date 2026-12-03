@@ -193,7 +193,7 @@ private fun desktopSettingsInputs(context: DesktopShellContext, frame: DesktopSh
         localBackendDirectory = core.localConfig.directoryState,
         pairing = installAndPairBindings(
             com.letta.mobile.desktop.pairing.DesktopPairingPorts(core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc),
-            com.letta.mobile.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator),
+            com.letta.mobile.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator, core.chatScope),
         ),
         localRuntime = core.localConfig.runtime,
     )
