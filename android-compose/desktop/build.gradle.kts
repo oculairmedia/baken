@@ -133,10 +133,15 @@ fun computeDesktopPackageVersion() = providers.provider {
         },
     )
 
-// Compile against the versions the app runs with. :drawbox (and Nucleus) bring Compose 1.11.1 and
-// Skia 0.150 onto the runtime classpath only, while this module's own Compose is 1.10, so it
-// compiled against Skia 0.144 and crashed at run time: Skia's Matrix33 became a value class in
-// 0.150, and RuntimeShaderBuilder.makeShader(Matrix33) no longer exists (letta-mobile-o40hp).
+// Jewel 0.43's IntelliJ icon libraries declare IntelliJ's own fork of kotlinx-coroutines
+// (org.jetbrains.intellij.deps.kotlinx), which carries the same kotlinx.coroutines classes as the
+// upstream release the app already uses. One package from two jars is a split package, so the fork
+// stays off the classpath.
+configurations.configureEach { exclude(group = "org.jetbrains.intellij.deps.kotlinx") }
+
+// Compile against the versions the app runs with: a library that brings a newer Compose or Skia
+// onto the runtime classpath only once compiled this module against an older Skia, and it crashed
+// at run time (Skia's Matrix33 became a value class).
 mapOf("compileClasspath" to "runtimeClasspath", "testCompileClasspath" to "testRuntimeClasspath").forEach { (compile, runtime) ->
     configurations.named(compile) { shouldResolveConsistentlyWith(configurations.getByName(runtime)) }
 }

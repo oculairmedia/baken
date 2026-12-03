@@ -46,6 +46,16 @@ dependencyResolutionManagement {
         // resolves via pluginManagement above; runtime SDK deps need this
         // fallback to find their per-platform variants.
         gradlePluginPortal()
+        // Jewel 0.43 and the IntelliJ icon libraries it uses ship from the IntelliJ artifact
+        // repository only (Maven Central stops at Jewel 0.42). Scoped to those groups so nothing
+        // else is probed there.
+        maven("https://www.jetbrains.com/intellij-repository/snapshots") {
+            name = "IntelliJ snapshots (Jewel)"
+            content {
+                includeGroup("org.jetbrains.jewel")
+                includeGroup("com.jetbrains.intellij.platform")
+            }
+        }
         ivy("https://nodejs.org/dist/") {
             name = "Node.js distributions"
             content {
