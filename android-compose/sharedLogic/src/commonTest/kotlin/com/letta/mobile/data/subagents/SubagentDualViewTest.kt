@@ -115,7 +115,7 @@ class SubagentDualViewTest {
             assertNotNull(opened, "$harness should open its status")
             assertEquals(sessionId, opened.agentId.value)
             assertNull(opened.conversationId)
-            assertEquals(identity, subagentIdentityOf(harness, listOf(sessionId)))
+            assertEquals(identity, opened.identity)
         }
     }
 

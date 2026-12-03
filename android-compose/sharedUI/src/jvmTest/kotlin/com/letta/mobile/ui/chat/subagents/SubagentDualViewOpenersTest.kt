@@ -94,4 +94,31 @@ class SubagentDualViewOpenersTest {
 
         assertFalse(holder.state.isOpen)
     }
+
+    @Test
+    fun aFreshChipWhoseIdIsUnknownNeverOpensAnOlderExternalRunWithTheSameDescription() {
+        val older = external("task-17", "claude-code", "claude_2f4a6c8d-0000-4000-8000-000000000001")
+            .copy(status = SubagentStatus.COMPLETED)
+
+        host(listOf(older)).openSubagent!!("task-99", null, "Audit the build")
+
+        assertFalse(holder.state.isOpen, "external runs match by tool-call/task id only, never by description")
+    }
+
+    @Test
+    fun aLettaChipStillFallsBackToTheNewestRunWithTheSameDescription() {
+        val letta = SubagentEntry(
+            toolCallId = "toolu_9",
+            taskId = "task-9",
+            description = "Reflect",
+            subagentType = "General-purpose",
+            status = SubagentStatus.COMPLETED,
+            subagentAgentId = "agent-child",
+            subagentConversationId = "conv-child",
+        )
+
+        host(listOf(letta)).openSubagent!!("task-unknown", null, "Reflect")
+
+        assertEquals("conv-child", holder.state.active?.conversationId?.value)
+    }
 }
