@@ -216,6 +216,17 @@
     native <methods>;
 }
 
+# UniFFI-generated Rust core binding (libbaken_core.so): the same failure class as the
+# Iroh binding above. Its RustBuffer/RustCallStatus Structures are written by name from
+# native code and its Library interface methods are bound to native symbols by name, so
+# R8 renaming any of them breaks the core in minified release builds only.
+-dontwarn com.letta.mobile.core.ffi.**
+-keep class com.letta.mobile.core.ffi.** { *; }
+-keepclassmembers class com.letta.mobile.core.ffi.** {
+    <fields>;
+    native <methods>;
+}
+
 # Automerge notebook JNI resolves repository pointers, result variants and
 # callbacks by their Java names. The Android native AAR supplies the .so files
 # but no consumer rules, so retain the Java bridge in minified builds as well.
