@@ -20,6 +20,9 @@ pub const PREPARE_TIMEOUT_MS: u64 = 10_000;
 pub const TOP_UP_TIMEOUT_MS: u64 = 600_000;
 /// Verify timeout.
 pub const VERIFY_TIMEOUT_MS: u64 = 300_000;
+/// How long the source waits for its checkpoint append before aborting (P-34: a failure before
+/// the seal aborts and reopens the gate).
+pub const CHECKPOINT_TIMEOUT_MS: u64 = 60_000;
 /// `commit` is resent this often until the target's `epoch_open` is seen.
 pub const COMMIT_RESEND_MS: u64 = 5_000;
 
@@ -175,6 +178,10 @@ pub enum AbortReason {
     TopUpTimeout,
     /// No verify result in time.
     VerifyTimeout,
+    /// The checkpoint append failed.
+    CheckpointFailed,
+    /// The checkpoint append did not report back in time.
+    CheckpointTimeout,
     /// The target's materialization did not match the checkpoint.
     VerifyFailed,
     /// The other side aborted.
@@ -193,6 +200,8 @@ impl AbortReason {
             Self::QuiesceTimeout => "quiesce_timeout",
             Self::TopUpTimeout => "top_up_timeout",
             Self::VerifyTimeout => "verify_timeout",
+            Self::CheckpointFailed => "checkpoint_failed",
+            Self::CheckpointTimeout => "checkpoint_timeout",
             Self::VerifyFailed => "verify_failed",
             Self::PeerAborted(_) => "peer_aborted",
             Self::Fenced => "fenced",
@@ -214,7 +223,10 @@ pub enum SourcePhase {
         deadline_ms: Option<u64>,
     },
     /// The checkpoint is being written.
-    Checkpointing,
+    Checkpointing {
+        /// Abort after this.
+        deadline_ms: u64,
+    },
     /// Streaming the tail to the target.
     ToppingUp {
         /// The checkpoint.
@@ -263,6 +275,8 @@ pub enum SourceEvent {
     TurnIdle,
     /// The checkpoint entry was appended.
     CheckpointWritten(Pos),
+    /// The checkpoint append failed.
+    CheckpointFailed,
     /// The target acked this position of the source's segment.
     Acked(Pos),
     /// `verified {checkpoint}`.
@@ -416,10 +430,15 @@ impl MoveSource {
                 vec![A::GateMoving]
             }
             (P::Quiescing { .. }, SourceEvent::TurnIdle) => {
-                self.phase = P::Checkpointing;
+                self.phase = P::Checkpointing {
+                    deadline_ms: now_ms.saturating_add(CHECKPOINT_TIMEOUT_MS),
+                };
                 vec![A::WriteCheckpoint]
             }
-            (P::Checkpointing, SourceEvent::CheckpointWritten(checkpoint)) => {
+            (P::Checkpointing { .. }, SourceEvent::CheckpointFailed) => {
+                self.abort(AbortReason::CheckpointFailed, gate_set)
+            }
+            (P::Checkpointing { .. }, SourceEvent::CheckpointWritten(checkpoint)) => {
                 self.phase = P::ToppingUp {
                     checkpoint: *checkpoint,
                     deadline_ms: now_ms.saturating_add(TOP_UP_TIMEOUT_MS),
@@ -473,6 +492,9 @@ impl MoveSource {
                 } else {
                     self.abort(AbortReason::QuiesceTimeout, true)
                 }
+            }
+            P::Checkpointing { deadline_ms } if now_ms >= deadline_ms => {
+                self.abort(AbortReason::CheckpointTimeout, true)
             }
             P::ToppingUp { deadline_ms, .. } if now_ms >= deadline_ms => {
                 self.abort(AbortReason::TopUpTimeout, true)

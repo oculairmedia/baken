@@ -10,9 +10,9 @@ use core_log::{AgentLog, EpochOpen, Payload, Pos, Reason};
 use core_membership::{MembershipView, Preset};
 use core_placement::failover::{self, FailoverDecision, Liveness, NodeClass, PeerFacts};
 use core_placement::pipeline::{
-    AbortReason, MoveOptions, Prepare, PrepareRefusal, RequestRefusal, SourceAction, SourceEvent,
-    SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
-    recover_source, recover_target,
+    AbortReason, CHECKPOINT_TIMEOUT_MS, MoveOptions, Prepare, PrepareRefusal, RequestRefusal,
+    SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase,
+    check_prepare, check_request, recover_source, recover_target,
 };
 use core_placement::{
     FailoverInput, MembershipJudge, MoveSource, MoveTarget, PlacementRecord, SourceRecovery,
@@ -795,4 +795,61 @@ fn a_peer_abort_during_the_seal_write_does_not_drop_a_durable_commit() {
         "a durable seal is the commit point even after a peer abort"
     );
     assert!(source.committed());
+}
+
+/// Drives a fresh source to `Checkpointing` (the checkpoint write is in flight).
+fn source_checkpointing() -> MoveSource {
+    let (mut source, _) = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    );
+    source.handle(
+        &SourceEvent::Prepared {
+            complete: pos(2, 2),
+        },
+        100,
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::TurnIdle, 200),
+        vec![SourceAction::WriteCheckpoint]
+    );
+    source
+}
+
+#[test]
+fn a_failed_checkpoint_write_aborts_and_reopens_the_gate() {
+    let mut source = source_checkpointing();
+    let actions = source.handle(&SourceEvent::CheckpointFailed, 300);
+    assert_eq!(
+        actions,
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointFailed),
+            SourceAction::GateReopen
+        ],
+        "P-34: a failure before the seal aborts and reopens the gate"
+    );
+    assert_eq!(
+        source.phase(),
+        &SourcePhase::Aborted(AbortReason::CheckpointFailed)
+    );
+}
+
+#[test]
+fn a_checkpoint_write_that_never_reports_back_times_out() {
+    let mut source = source_checkpointing();
+    assert_eq!(
+        source.handle(&SourceEvent::Tick, 200 + CHECKPOINT_TIMEOUT_MS - 1),
+        vec![]
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::Tick, 200 + CHECKPOINT_TIMEOUT_MS),
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointTimeout),
+            SourceAction::GateReopen
+        ]
+    );
 }
