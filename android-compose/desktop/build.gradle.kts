@@ -396,6 +396,10 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("runJcefUiTest").orElse(providers.systemProperty("runJcefUiTest")).orNull
         ?.let { systemProperty("runJcefUiTest", it) }
     providers.gradleProperty("jcefDir").orNull?.let { systemProperty("letta.pluginViews.jcefDir", it) }
+    // The Rust core slice's native case runs only where core-ffi is built (ffi-release); elsewhere it skips.
+    rootDir.resolve("../core/target/ffi-release")
+        .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so").any { dir.resolve(it).isFile } }
+        ?.let { dir -> systemProperty("bakenCore.libraryDir", dir.absolutePath) }
 }
 
 // letta-mobile-0s5bi spike: native Rive (rive-runtime + D3D11 Rive Renderer) as a Compose node.
@@ -633,6 +637,9 @@ nucleus.application {
     // scene "layers" (the default), or as separate heavyweight components. Overridable for
     // bisecting a layer-disposal crash: -PcomposeLayers=COMPONENT.
     providers.gradleProperty("composeLayers").orNull?.let { jvmArgs("-Dcompose.layers.type=$it") }
+
+    // -PbakenCoreSlice=true runs the opt-in Rust core slice at startup (CoreSliceLauncher); off by default.
+    providers.gradleProperty("bakenCoreSlice").orNull?.let { jvmArgs("-Dbaken.coreSlice=$it") }
 
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
@@ -1003,6 +1010,44 @@ val stageDesktopRiveBridge = tasks.register("stageDesktopRiveBridge") {
 
 tasks.configureEach {
     if (name == "prepareAppResources") dependsOn(stageDesktopRiveBridge)
+}
+
+/*
+ * The Rust core's combined library (core-ffi, ffi-release profile) for the opt-in core slice
+ * (-PbakenCoreSlice=true, -Dbaken.coreSlice=true or BAKEN_CORE_SLICE=1; CoreSliceLauncher). Handed in
+ * like the Rive bridge, -PbakenCoreLibrary=path or BAKEN_CORE_LIBRARY, or found in core/target/ffi-release.
+ * Staged into the app resources, so `:desktop:run` and the installed app both find it through
+ * compose.application.resources.dir. Without it nothing is staged and the app is unchanged.
+ */
+val bakenCoreFileName = if (isWindowsHost) "baken_core.dll" else "libbaken_core.so"
+val bakenCoreExplicit: String? = providers.gradleProperty("bakenCoreLibrary")
+    .orElse(providers.environmentVariable("BAKEN_CORE_LIBRARY"))
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+val bakenCoreSource: File? = bakenCoreExplicit?.let(::File)
+    ?: rootDir.resolve("../core/target/ffi-release/$bakenCoreFileName").takeIf { it.isFile }
+val stagedBakenCore = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$bakenCoreFileName") }
+val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
+    val source = bakenCoreSource
+    val target = stagedBakenCore.get().asFile
+    enabled = isDesktopRuntimeHost
+    inputs.property("source", source?.absolutePath.orEmpty())
+    source?.takeIf { it.isFile }?.let { inputs.file(it) }
+    outputs.file(target)
+    doLast {
+        if (source == null) {
+            target.delete()
+            return@doLast
+        }
+        require(source.isFile) { "baken_core not found at $source (-PbakenCoreLibrary / BAKEN_CORE_LIBRARY)" }
+        target.parentFile.mkdirs()
+        source.copyTo(target, overwrite = true)
+        logger.lifecycle("stageDesktopBakenCore: staged $source")
+    }
+}
+
+tasks.configureEach {
+    if (name == "prepareAppResources") dependsOn(stageDesktopBakenCore)
 }
 
 tasks.configureEach {

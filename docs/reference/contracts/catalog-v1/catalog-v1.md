@@ -134,7 +134,60 @@ major, made only by rollover; an unknown major is unavailable and never written.
 
 ## 4. Authorization
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+`may(principal, doc) → none | read | write` (the `DocPolicy` trait) is a pure function of C1's evaluation,
+the registry and the notebook grants:
+
+| Class | read | write |
+|---|---|---|
+| constellation, shell, agent | active member | active member with `catalog.write` |
+| notebook | active member, or a guest with `mayRead` for that doc | member with `catalog.write`, or a guest with `mayEdit` |
+| unregistered or retired | nobody | nobody |
+
+**Layer 0 (connection hook).** A carrier `AccessHook` admits active members and notebook-grant principals
+on this ALPN; others close `4403 peer_not_allowed` before any handler runs.
+
+**Layer 1 (link).** The principal is the carrier's verified peer. Its standing (refused, guest with its
+grants, member with or without `catalog.write`) is taken at admission. When a policy update moves it, the
+node closes the link: `4403 peer_not_allowed` when it became refused, `4409 caps_changed` otherwise. The
+peer re-dials with fresh sync state.
+
+**Layer 2 (per-message gate).** Inbound:
+
+| Message | Rule |
+|---|---|
+| over 4 MiB | close `4413 frame_too_large` |
+| bad CBOR, not a map, no text `type` | close `4400 malformed_frame` |
+| `join` | `senderId` ≠ principal: close `4403 peer_id_mismatch`; else pass |
+| `peer` | as `join`, and `targetId` ≠ us: close `4400` |
+| any other message with a sender | `senderId` ≠ principal or `targetId` ≠ us: close `4400` |
+| `request`/`sync`, unregistered doc | drop, no reply |
+| `request`/`sync`, `none` | reply `doc-unavailable` (senderId us, targetId principal); count a denial |
+| `request`/`sync`, `read` | no changes: pass the original bytes. Changes: strip them, pass the rewritten frame, quarantine `unauthorized_change`; the 3rd violation on the link closes `4403 write_not_permitted` |
+| `request`/`sync`, `write` | the change chunks must load; a single change over 1 MiB is `oversized_change`, a chunk that does not load is `malformed_change`: quarantine and close `4400`. Else pass the original bytes |
+| `doc-unavailable`, `error` | pass; if it names a doc, the doc must be registered, else drop |
+| `ephemeral` | pass only for a notebook the principal may read; drop for catalog classes |
+| `remote-heads-changed` | pass when the doc is readable, else drop |
+| `remote-subscription-change` | filter `add` and `remove` to readable docs; pass (rewritten if changed), drop when empty |
+| `leave` | pass |
+| unknown `type` | drop |
+
+More than 32 denials in 60 s close `4429 too_many_denials`.
+
+Outbound: a message about a doc the principal cannot read is dropped, `ephemeral` for catalog classes is
+dropped, and when this node may only read a doc its own `request`/`sync` messages are sent with the changes
+stripped. The local Catalog API refuses writes the node may not make (`NotPermitted`).
+
+**Quarantine.** Core-store KV namespace `catalog.quarantine`, a ring of JSON rows `{id, receivedAt,
+principal, docId, reason, changeHashes, bytes}` capped at 16 MiB. Rows are never applied. Each raises a
+`catalog_violation` event.
+
+**Stated limits (v1).** Authorship is unauthenticated (trusted-relay model); actor ids are not bound to
+node ids; changes a revoked node hands to an uninformed member are relayed. Signed copies stay verifiable,
+so authority never depends on any of this.
+
+**Kotlin nodes** until they run the core: layer 0, layer 1 and the doc-id part of layer 2 (the gate vectors
+with `needsSyncDecode: false`); read-only principals are refused on the ALPN with `4403
+write_not_permitted`.
 
 ## 5. Typed views and conflict rules (layer 3)
 
@@ -162,11 +215,41 @@ are hidden and listed as `violations: [{path, reason}]`, never deleted. Reasons:
 
 ## 6. Writes
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+### 6.1 Writers
+
+The holder writes node creation, titles, activity, subagent status, placement, subagent links and
+divergence records. Any catalog writer writes `deletedAtMs` and `resolution`. Writers refuse a document
+whose `supersededBy` is set.
+
+### 6.2 Secrets and paths
+
+Every value is checked before it reaches Automerge, and the fixture test walks every string of every
+fixture:
+
+- structural strings: no absolute path (`^[A-Za-z]:[\\/]`, `^\\\\`,
+  `^/(home|Users|root|var|tmp|opt|etc|mnt|data)/`, `file://`), no secret shape (`sk-…`, `ghp_…`,
+  `xox[abp]-`, `Bearer `, `-----BEGIN`, a JWT), and no run of 32 or more characters above 4.5 bits per
+  character, except in fields holding ids, URLs, refs or positions (`id`, `…Id`, `…Url`, `…Claimant`,
+  `holder`, `signer`, `pos`, `memfsBranch`, …);
+- prose fields (`title`, `name`, `description`, `valueJson`): the secret checks only;
+- map keys are checked as ids; `bytes` values are skipped.
+
+### 6.3 Repair
+
+When a root container is missing or not a map, a writer finds the newest change at which it was a map,
+creates a fresh map at the key and copies the entries it held then.
 
 ## 7. Rollover
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+- Triggers: saved size over 2 MiB; more than half an agent doc's nodes deleted; a breaking change.
+- Hard cap 3.5 MiB: writers refuse non-essential writes until rollover.
+- The successor's genesis is the materialised view: conflicts resolved (containers unioned), unknown keys
+  kept, `supersededBy` null, deleted leaf nodes folded into `deleted`, tombstones older than 180 days
+  dropped. Deleted nodes with live children stay.
+- The old document gets `supersededBy`. For 7 days the rolling node sweeps entries that still arrive there
+  into the successor (keyed, so idempotent; tombstones keep deleted nodes out). After 30 days the old
+  document is retired.
+- A constellation rollover also issues C1's `catalog_root_move {new_root, prev_root}`.
 
 ## 8. Fixtures
 
@@ -190,12 +273,29 @@ Regenerate: `BAKEN_REGEN_FIXTURES=1 cargo test -p core-catalog --test doc_fixtur
 
 ### 8.2 `gate/vectors.json`
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+`{case, frameHex, authenticatedId, ourId, principalAccess: {docId: {class, access}}, needsSyncDecode,
+expect: {verdict: pass_original|pass_rewritten|drop|reply|close, rewrittenHex?, replyHex?, closeCode?,
+closeReason?, quarantine?}}`. Each vector runs on a fresh gate.
 
 ### 8.3 `sync/<case>.json`
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+Step scripts run over the in-process carrier: `node`, `create`, `create_notebook`, `grant`, `register`,
+`connect`, `find`, `edit`, `settle`, `membership`, `raw_join`, `dial_refused`, and the assertions
+`expect_heads_equal`, `expect_nodes`, `expect_field`, `expect_no_copy`, `expect_not_found`,
+`expect_closed`, `expect_quarantine`. Frames are asserted by effect, never by bytes.
 
 ## 9. Running the JVM interop test
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+`core/crates/core-catalog/tests/jvm_interop.rs` dials a Kotlin node's `AutomergeIrohRepoProtocol` over
+Iroh through the full gate and syncs one notebook. It is skipped unless the environment names the node.
+
+1. Pick a Rust secret key: `BAKEN_RUST_SECRET_HEX=<64 hex>`. Its endpoint id is printed by the test.
+2. Start the Kotlin host with notebook sync, allowlisting that endpoint id:
+   `./gradlew :iroh-wrapper-cli:run --args="app-server serve-iroh --iroh-port 4433
+   --iroh-secret-key-file <file> --notebook-dir <dir> --notebook-peer-ids <rust endpoint id> …"`
+   and create a notebook in it (its samod peer id is already its endpoint id).
+3. Run:
+   `BAKEN_KOTLIN_AUTOMERGE_NODE=<kotlin endpoint id>@127.0.0.1:4433 BAKEN_KOTLIN_NOTEBOOK_URL=automerge:<id>
+   BAKEN_RUST_SECRET_HEX=<hex> cargo test -p core-catalog --test jvm_interop -- --nocapture`.
+
+The test passes when the Rust node receives the notebook and reads `schema = "notebook/1"`.

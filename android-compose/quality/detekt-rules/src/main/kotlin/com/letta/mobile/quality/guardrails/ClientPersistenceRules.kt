@@ -19,9 +19,11 @@ internal fun KtFile.mayPersistClientState(): Boolean {
         HOST_PACKAGES.any { name == it || name.startsWith("$it.") }
 }
 
-// The host side: the node (server host), its durable state files, and the on-device runtime host.
+// The host side: the node (server host), the Rust core node and its store, its durable state
+// files, and the on-device runtime host.
 private val HOST_PACKAGES = listOf(
     "com.letta.mobile.data.controller.node",
+    "com.letta.mobile.data.node.core",
     "com.letta.mobile.data.hoststate",
     "com.letta.mobile.runtime.local",
 )
