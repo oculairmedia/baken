@@ -523,3 +523,38 @@ fn pruning_keeps_the_chain_and_the_materialized_manifest() {
     .expect("prune");
     assert!(again.is_empty());
 }
+
+#[test]
+fn claim_requires_missing_seal_payload_before_judging() {
+    let store = MemoryStore::new();
+    let judge = StructuralJudge;
+    let log = AgentLog::for_agent(&agent(), &judge);
+    let g = common::build(1, 1, None, &genesis_payload(), 1);
+    let seal = common::build(
+        1,
+        1,
+        Some(&g),
+        &common::seal_payload(Some(common::epoch(9, 2)), g.pos()),
+        2,
+    );
+    w(&store, |t| {
+        log.receive(t, &g.entry, &Incoming::Inline(g.payload.clone()))?;
+        log.receive(t, &seal.entry, &Incoming::ByHash)?;
+        Ok(())
+    })
+    .unwrap();
+    let error = w(&store, |t| {
+        log.claim(
+            t,
+            &key(3),
+            &open_of(Reason::Failover, common::epoch(1, 1)),
+            seal.pos(),
+            3,
+        )
+    })
+    .unwrap_err();
+    assert!(
+        matches!(error, LogError::ClaimRejected(ref message) if message.contains("seal payload")),
+        "{error:?}"
+    );
+}
