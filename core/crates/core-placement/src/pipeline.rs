@@ -560,6 +560,14 @@ pub enum TargetPhase {
         /// The verified checkpoint.
         checkpoint: Pos,
     },
+    /// A commit arrived before staging was verified for its checkpoint (the target restarted and
+    /// discarded staging): materializing it before opening.
+    Rematerializing {
+        /// The seal to open on.
+        seal: Pos,
+        /// The checkpoint the seal names.
+        checkpoint: Pos,
+    },
     /// The `epoch_open` is being written.
     Opening {
         /// Its parent, the seal.
@@ -585,6 +593,8 @@ pub enum TargetEvent {
     Commit {
         /// The seal.
         seal: Pos,
+        /// The checkpoint the seal names (`epoch_seal.checkpoint`).
+        checkpoint: Pos,
     },
     /// The `epoch_open` was appended.
     OpenWritten,
@@ -647,6 +657,14 @@ impl MoveTarget {
         &self.phase
     }
 
+    fn open_on(&mut self, seal: Pos) -> Vec<TargetAction> {
+        self.phase = TargetPhase::Opening { seal };
+        vec![TargetAction::WriteOpen {
+            prior_epoch: self.prepare.from,
+            seal,
+        }]
+    }
+
     /// Feeds one event at `now_ms`.
     pub fn handle(&mut self, event: &TargetEvent, now_ms: u64) -> Vec<TargetAction> {
         use TargetAction as A;
@@ -661,11 +679,34 @@ impl MoveTarget {
                 self.phase = P::Opened;
                 vec![A::TakeOver]
             }
-            (_, TargetEvent::Commit { seal }) => {
-                self.phase = P::Opening { seal: *seal };
-                vec![A::WriteOpen {
-                    prior_epoch: self.prepare.from,
+            (P::Rematerializing { .. }, TargetEvent::Commit { .. }) => Vec::new(),
+            (P::Rematerializing { seal, .. }, TargetEvent::Materialized { matches: true }) => {
+                self.open_on(*seal)
+            }
+            (
+                P::Rematerializing { checkpoint, .. },
+                TargetEvent::Materialized { matches: false },
+            ) => {
+                // The seal is the commit point, so this target cannot abort the move; it keeps
+                // the seal and retries materializing.
+                vec![A::Materialize {
+                    checkpoint: *checkpoint,
+                }]
+            }
+            (
+                P::AwaitingCommit {
+                    checkpoint: verified,
+                },
+                TargetEvent::Commit { seal, checkpoint },
+            ) if verified == checkpoint => self.open_on(*seal),
+            (_, TargetEvent::Commit { seal, checkpoint }) => {
+                // No staging verified for this checkpoint (or for another one): build it first.
+                self.phase = P::Rematerializing {
                     seal: *seal,
+                    checkpoint: *checkpoint,
+                };
+                vec![A::Materialize {
+                    checkpoint: *checkpoint,
                 }]
             }
             (_, TargetEvent::PeerAborted(reason)) => {
