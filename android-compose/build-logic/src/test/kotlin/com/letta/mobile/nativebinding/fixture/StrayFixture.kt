@@ -1,0 +1,12 @@
+@file:Suppress("unused")
+
+package com.letta.mobile.nativebinding.fixture.stray
+
+import com.sun.jna.Structure
+
+// A third-party Structure that no binding declares, for NativeBindingCoverageTest.
+open class StrayStruct : Structure() {
+    @JvmField var value: Int = 0
+
+    override fun getFieldOrder(): List<String> = listOf("value")
+}
