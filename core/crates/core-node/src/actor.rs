@@ -728,6 +728,29 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    /// The checkpoint a stored seal names, or `None` while the seal or its payload is missing.
+    fn seal_checkpoint(&self, seal: &Pos) -> Option<Pos> {
+        self.inner
+            .store
+            .read(|txn| {
+                let Some(entry) = txn.entry(&seal.hash)? else {
+                    return Ok(None);
+                };
+                if entry.payload_state != PayloadState::Stored {
+                    return Ok(None);
+                }
+                let bytes = txn.blob(&entry.payload_hash)?;
+                Ok::<_, core_store::StoreError>(bytes.and_then(|bytes| {
+                    match Payload::decode(entry.kind, &bytes) {
+                        Ok(Payload::EpochSeal(s)) => Some(s.checkpoint),
+                        _ => None,
+                    }
+                }))
+            })
+            .ok()
+            .flatten()
+    }
+
     fn tail_payloads(&self, tail: &[EntryHash]) -> Vec<(Pos, Payload)> {
         self.inner
             .store
@@ -1034,18 +1057,12 @@ impl<S: Store + 'static> Actor<S> {
                 (tip_is_checkpoint && record.tip.seq > target.complete.seq)
                     .then_some(TargetEvent::CheckpointComplete(record.tip))
             }
-            // The seal must be stored with its payload before the open can name it as parent.
-            TargetPhase::AwaitingCommit { .. } => target
-                .commit
-                .filter(|seal| {
-                    self.inner
-                        .store
-                        .read(|txn| txn.entry(&seal.hash))
-                        .ok()
-                        .flatten()
-                        .is_some_and(|e| e.payload_state == PayloadState::Stored)
-                })
-                .map(|seal| TargetEvent::Commit { seal }),
+            // The seal must be stored with its payload before the open can name it as parent; the
+            // commit carries the checkpoint that payload names.
+            TargetPhase::AwaitingCommit { .. } => target.commit.and_then(|seal| {
+                self.seal_checkpoint(&seal)
+                    .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
+            }),
             _ => None,
         };
         if let Some(event) = event {
