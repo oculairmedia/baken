@@ -22,10 +22,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.desktop.chat.DesktopImageAttachmentLoader
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 internal data class DesktopImageIngressConfig(
     val enabled: Boolean,
@@ -39,9 +39,14 @@ internal data class DesktopImageIngressConfig(
  * One window's image ingress: files dropped anywhere on the window and images pasted with
  * Ctrl/Cmd+V go to whichever chat registered a sink ([DesktopImageIngressEffect]). The window
  * root carries [dropTarget] and offers its key events to [onPreviewKeyEvent].
+ *
+ * The clipboard is read through [clipboard] ([DesktopClipboardContents.forWindow]); the window binds
+ * its Compose clipboard once its content composes.
  */
 @OptIn(ExperimentalComposeUiApi::class)
-internal class DesktopImageIngressRouter {
+internal class DesktopImageIngressRouter(
+    var clipboard: DesktopClipboardContents = AwtClipboardContents,
+) {
     private val sink: MutableState<DesktopImageIngressSink?> = mutableStateOf(null)
 
     /** Whether an OS drag is hovering the window, for the drop-hint overlay. */
@@ -54,17 +59,26 @@ internal class DesktopImageIngressRouter {
         return { if (sink.value === next) sink.value = null }
     }
 
-    /** An image paste goes to the chat; anything else is left to the focused text field. */
+    /**
+     * An image paste goes to the chat; anything else is left to the focused text field. When the
+     * clipboard cannot be read without waiting (the GTK clipboard on Linux), the key event goes on to
+     * the text field and an image or image file found afterwards is attached as well.
+     */
     fun onPreviewKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown || event.key != Key.V) return false
         if (!event.isCtrlPressed && !event.isMetaPressed) return false
         val target = sink.value ?: return false
-        val transferable = clipboardTransferable() ?: return false
-        return when {
-            transferable.isDataFlavorSupported(DataFlavor.imageFlavor) -> handleClipboardImagePaste(transferable, target)
-            transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) -> handleClipboardImageFilePaste(transferable, target)
-            else -> false
-        }
+        val source = clipboard
+        val now = source.readNow()
+        if (now != null) return pasteImage(now, target)
+        target.scope.launch { source.read()?.let { pasteImage(it, target) } }
+        return false
+    }
+
+    private fun pasteImage(transferable: Transferable, target: DesktopImageIngressSink): Boolean = when {
+        transferable.isDataFlavorSupported(DataFlavor.imageFlavor) -> handleClipboardImagePaste(transferable, target)
+        transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) -> handleClipboardImageFilePaste(transferable, target)
+        else -> false
     }
 
     val dropTarget: DragAndDropTarget = object : DragAndDropTarget {
@@ -87,9 +101,6 @@ internal class DesktopImageIngressRouter {
             return true
         }
     }
-
-    private fun clipboardTransferable(): Transferable? =
-        runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }.getOrNull()
 }
 
 /** The window's image ingress; null outside a desktop window (previews, tests). */
