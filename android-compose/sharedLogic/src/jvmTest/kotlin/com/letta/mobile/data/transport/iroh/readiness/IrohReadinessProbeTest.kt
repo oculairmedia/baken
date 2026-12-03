@@ -1,4 +1,4 @@
-package com.letta.mobile.data.transport.iroh
+package com.letta.mobile.data.transport.iroh.readiness
 
 import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory

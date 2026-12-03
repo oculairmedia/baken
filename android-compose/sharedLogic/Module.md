@@ -803,6 +803,10 @@ App Server commands/frames, correlated requests, WebSocket transport and client 
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
 
+# Package com.letta.mobile.data.transport.iroh.readiness
+
+IrohReadinessProbe: proof that the Iroh stack is up in a packaged build's smoke launch (the GraalVM native image above all). It binds a relay-free endpoint, waits for the native address callback and writes `ready <endpoint id>` or `failed <reason>` to the marker file the launch names. It runs only when that marker is requested and holds no state.
+
 # Package com.letta.mobile.data.transport.teardown
 
 Releasing a transport's resources (a QUIC endpoint and its transport, a WebSocket and its HTTP client) in order, once, off the caller's thread: each step is capped and isolated, and a shutdown hook gives running teardowns a bounded wait at exit. Keep connection setup and reconnect policy outside it; hand the ordered release steps to [TransportTeardown](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.teardown/-transport-teardown/index.html) and close it from any thread, a UI thread included.
