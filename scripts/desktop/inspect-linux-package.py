@@ -286,7 +286,7 @@ def run_isolated_checks(layout, work, env, javac):
     check_bundled_node(layout, env, work)
     check_bundled_jvm(layout, work, env=env, javac=javac)
     check_bundled_rive(layout, work, env)
-    print(f"Verified {len(layout['natives'])} Linux x64 ELF files and five required JNI libraries")
+    print(f"Verified {len(layout['natives'])} Linux x64 ELF files and four required JNI libraries")
 
 
 def check_bundled_rive(layout, work, env):
