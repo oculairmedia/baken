@@ -45,14 +45,14 @@ internal object DesktopLettaCodeRuntimeLocator {
 
     internal fun locate(inputs: DesktopRuntimeLocationInputs): DesktopLettaCodeInstallation? {
         explicitInstallation(inputs)?.let { return it.validatedOrNull() }
-        if (!inputs.isWindows) return null
         val resourcesRoot = inputs.resourcesRoot ?: return null
+        val (platformDir, node) = if (inputs.isWindows) "windows" to "node.exe" else "linux" to "node"
         return sequenceOf(
             File(resourcesRoot, "letta-code-runtime"),
-            File(resourcesRoot, "windows/letta-code-runtime"),
+            File(resourcesRoot, "$platformDir/letta-code-runtime"),
         ).map { runtimeRoot ->
             DesktopLettaCodeInstallation(
-                nodeExecutable = File(runtimeRoot, "node.exe"),
+                nodeExecutable = File(runtimeRoot, node),
                 lettaEntryPoint = File(runtimeRoot, "node_modules/@letta-ai/letta-code/letta.js"),
             )
         }.mapNotNull { it.validatedOrNull() }.firstOrNull()
