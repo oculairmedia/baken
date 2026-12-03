@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,6 +55,40 @@ class BackgroundProcessGatewayTest {
         runCurrent()
         assertTrue(host.value.backgroundProcesses.isNotEmpty())
     }
+
+    /** A host that answers not-found has no such process to stop: no error sticks, and the row stays until its snapshot ends. */
+    @Test
+    fun notFoundDoesNotStickAndTheNextSnapshotClearsTheRow() = runTest(UnconfinedTestDispatcher()) {
+        val socket = ScriptedAppServerTransport { command ->
+            listOf("""{"type":"admin_rpc_response","request_id":"${command.requestId}","success":false,"error":"Monitor not found"}""")
+        }
+        val client = DefaultAppServerClient(socket, parentScope = backgroundScope)
+        val gateway = IrohAdminRpcChatGateway(AppServerClientChannel(client, backgroundScope))
+        val runtime = AppServerRuntimeScope("agent-1", "conv-1")
+        val host = backgroundProcessHost(backgroundScope, gateway.deviceStatuses.map { it[runtime] },
+            MutableStateFlow(runtime), gateway.stopBackgroundProcess)
+        runCurrent()
+        socket.push("""{"type":"toolset_status",
+            "runtime":{"agent_id":"agent-1","conversation_id":"conv-1"},
+            "device_status":{"background_processes":[{"process_id":"task-1","kind":"agent_task"}]}}""")
+        runCurrent()
+
+        host.value.stopBackgroundProcess?.invoke("task-1")
+        runCurrent()
+        val call = socket.sent.single { it["method"]?.jsonPrimitive?.content == "monitor.stop" }
+        assertEquals("task-1", call.getValue("params").jsonObject["process_id"]?.jsonPrimitive?.content)
+        runCurrent()
+
+        assertNull(host.value.backgroundProcessError)
+        assertEquals(listOf("task-1"), host.value.backgroundProcesses.map { it.id })
+
+        socket.push("""{"type":"toolset_status",
+            "runtime":{"agent_id":"agent-1","conversation_id":"conv-1"},
+            "device_status":{"background_processes":[]}}""")
+        runCurrent()
+        assertTrue(host.value.backgroundProcesses.isEmpty())
+    }
+
     @Test
     fun switchingHostsRetiresCallbacksEvenWhenRuntimeIdsMatch() = runTest(UnconfinedTestDispatcher()) {
         fun socket() = ScriptedAppServerTransport { command ->
@@ -86,6 +121,19 @@ class BackgroundProcessGatewayTest {
         assertTrue(first.sent.none { it["method"]?.jsonPrimitive?.content == "monitor.stop" })
         runCurrent()
         assertEquals(1, next.sent.count { it["method"]?.jsonPrimitive?.content == "monitor.stop" })
+    }
+
+    /** The same binding over the native client: a not-found reply completes the stop instead of throwing. */
+    @Test
+    fun localNativeBindingTreatsNotFoundAsAlreadyFinished() = runTest(UnconfinedTestDispatcher()) {
+        val socket = ScriptedAppServerTransport { command ->
+            listOf("""{"type":"monitor_stop_response","request_id":"${command.requestId}","success":false,"error":"Monitor not found"}""")
+        }
+        val client = DefaultAppServerClient(socket, parentScope = backgroundScope)
+
+        client.stopBackgroundProcess(AppServerRuntimeScope("agent-1", "conv-1"), ProcessId("task-1"))
+
+        assertEquals("monitor_stop", socket.sent.single()["type"]?.jsonPrimitive?.content)
     }
 
     @Test

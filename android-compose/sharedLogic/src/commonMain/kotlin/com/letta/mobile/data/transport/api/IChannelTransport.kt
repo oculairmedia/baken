@@ -3,6 +3,7 @@ package com.letta.mobile.data.transport.api
 import com.letta.mobile.data.model.process.ProcessId
 
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.data.transport.appserver.isMonitorNotFound
 import com.letta.mobile.data.transport.ChannelTransportDefaults
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
@@ -199,7 +200,10 @@ data class RedialWhileTurnActive(
     val connectionGeneration: Long = 0L,
 )
 
-/** Stop one host-owned process. The next host snapshot, rather than this acknowledgement, removes its row. */
+/**
+ * Stop one host-owned process. The next host snapshot, rather than this acknowledgement, removes its row.
+ * A not-found reply means the requested process is already absent, so it completes like a stop.
+ */
 suspend fun IChannelTransport.stopBackgroundProcess(
     runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
     processId: ProcessId,
@@ -210,5 +214,7 @@ suspend fun IChannelTransport.stopBackgroundProcess(
         put("process_id", kotlinx.serialization.json.JsonPrimitive(processId.value))
     }
     val response = adminRpc("monitor.stop", "", body.toString())
-    check(response.success) { response.error ?: "Could not stop background process" }
+    check(response.success || isMonitorNotFound(response.error)) {
+        response.error ?: "Could not stop background process"
+    }
 }
