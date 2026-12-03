@@ -1,0 +1,874 @@
+{
+    "reflection": [
+        {
+            "type": "androidx.compose.ui.awt.ComposeWindow",
+            "fields": [
+                {
+                    "name": "composePanel"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.awt.ComposeWindowPanel",
+            "fields": [
+                {
+                    "name": "_composeContainer"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.platform.GlobalSnapshotManager$Registration"
+        },
+        {
+            "type": "androidx.compose.ui.scene.ComposeContainer",
+            "fields": [
+                {
+                    "name": "mediator"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.scene.ComposeSceneMediator",
+            "methods": [
+                {
+                    "name": "access$getContainer$p",
+                    "parameterTypes": [
+                        "androidx.compose.ui.scene.ComposeSceneMediator"
+                    ]
+                },
+                {
+                    "name": "access$getScene",
+                    "parameterTypes": [
+                        "androidx.compose.ui.scene.ComposeSceneMediator"
+                    ]
+                },
+                {
+                    "name": "getContentComponent",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.scene.skia.SurfaceSkiaLayerComponent$hierarchyRoot$1"
+        },
+        {
+            "type": "java.lang.CharSequence",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "charAt",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                },
+                {
+                    "name": "length",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "subSequence",
+                    "parameterTypes": [
+                        "int",
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Class",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "forName",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "forName",
+                    "parameterTypes": [
+                        "java.lang.String",
+                        "boolean",
+                        "java.lang.ClassLoader"
+                    ]
+                },
+                {
+                    "name": "getClassLoader",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getComponentType",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getName",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.String",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]"
+                    ]
+                },
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]",
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "getBytes",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getBytes",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "intern",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "toCharArray",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Thread",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "currentThread",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getContextClassLoader",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getId",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getName",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "setContextClassLoader",
+                    "parameterTypes": [
+                        "java.lang.ClassLoader"
+                    ]
+                },
+                {
+                    "name": "setName",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Collection",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "add",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "clear",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "contains",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "isEmpty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "iterator",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "size",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "toArray",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.HashMap",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "put",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.List",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "add",
+                    "parameterTypes": [
+                        "int",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Map",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "clear",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "containsKey",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "containsValue",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "entrySet",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "getOrDefault",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "isEmpty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "keySet",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "put",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "putAll",
+                    "parameterTypes": [
+                        "java.util.Map"
+                    ]
+                },
+                {
+                    "name": "putIfAbsent",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "replace",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "replace",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "size",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "values",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Optional",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "empty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isPresent",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "of",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "kotlinx.atomicfu.AtomicBoolean"
+        },
+        {
+            "type": "kotlinx.coroutines.ThreadState"
+        },
+        {
+            "type": "org.automerge.repo.HubResults",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.util.List",
+                        "java.util.Map",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "boolean"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoResult",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "payload"
+                },
+                {
+                    "name": "taskId"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.IoTaskId",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoTask",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "action"
+                },
+                {
+                    "name": "taskId"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.IoTaskId",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoTaskId",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult"
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult$Loaded",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.RepoSys$HubPointer"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult$NeedIo",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.util.List"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.Repo",
+            "fields": [
+                {
+                    "name": "runtime"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoRuntime",
+            "fields": [
+                {
+                    "name": "documentExecutor"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoSys$HubPointer",
+            "unsafeAllocated": true,
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "pointer"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoSys$SamodLoaderPointer",
+            "unsafeAllocated": true,
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "pointer"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageKey",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "parts"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.lang.String[]"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageResult"
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$Load",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageTask"
+        },
+        {
+            "type": "org.automerge.repo.StorageTask$Load",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "key"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.StorageKey"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.FontMetrics",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "java.lang.Float",
+                        "java.lang.Float",
+                        "java.lang.Float",
+                        "java.lang.Float"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.skottie.LogLevel",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "ERROR"
+                },
+                {
+                    "name": "WARNING"
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.skottie.Logger",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "log",
+                    "parameterTypes": [
+                        "org.jetbrains.skia.skottie.LogLevel",
+                        "java.lang.String",
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skiko.redrawer.Direct3DRedrawer",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "isAdapterSupported",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.slf4j.Logger",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "debug",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "error",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "info",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "isDebugEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isErrorEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isInfoEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isTraceEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isWarnEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "trace",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "warn",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.slf4j.LoggerFactory",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getLogger",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.awt.AWTAccessor",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getComponentAccessor",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getMouseEventAccessor",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.awt.AWTAccessor$MouseEventAccessor"
+        },
+        {
+            "type": "sun.net.www.protocol.http.Handler",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.text.resources.cldr.FormatData_en"
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.DesktopWindowsChrome$DwmApi"
+                ]
+            }
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$LoadRange"
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$Put"
+        },
+        {
+            "type": "org.automerge.repo.StorageTask$Put",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "key"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.StorageKey",
+                        "byte[]"
+                    ]
+                }
+            ]
+        }
+    ],
+    "resources": [
+        {
+            "glob": "composetray/native/win32-x64/WinTray.dll"
+        },
+        {
+            "glob": "letta_tablet_input.dll"
+        },
+        {
+            "glob": "icudtl.dat"
+        }
+    ]
+}

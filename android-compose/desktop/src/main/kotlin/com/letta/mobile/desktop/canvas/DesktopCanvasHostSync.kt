@@ -43,7 +43,16 @@ internal object DesktopNotebookCanvasStore {
         require(id.isNotBlank()) { "Empty desktop notebook peer ID" }
         id
     }
-    val notebooks: NotebookLocalStore by lazy { NotebookLocalStore(directory, peerId) }
+    /**
+     * Opened on its own thread whoever asks first: automerge's native loader needs more stack than
+     * a UI thread has, and the first composition then only waits for the load startup began.
+     */
+    private const val LOAD_STACK_BYTES = 32L shl 20
+    private val notebookLoad = java.util.concurrent.FutureTask { NotebookLocalStore(directory, peerId) }
+    val notebooks: NotebookLocalStore by lazy {
+        Thread(null, notebookLoad, "notebook-store-load", LOAD_STACK_BYTES).apply { isDaemon = true }.start()
+        notebookLoad.get()
+    }
     val documents: NotebookCanvasDocumentStore by lazy { NotebookCanvasDocumentStore(notebooks) }
 }
 
