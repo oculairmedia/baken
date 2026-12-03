@@ -5,6 +5,9 @@
 dokka = "2.2.0"
 # Android SDK constants — consume via libs.versions.compileSdk/minSdk/targetSdk.
 compileSdk = "37"
+# AndroidX Compose 1.13 (which Compose Multiplatform 1.13 brings on Android) needs compileSdk 37.1;
+# applications compile against that minor release. targetSdk is unchanged.
+compileSdkMinor = "1"
 targetSdk = "36"
 minSdk = "26"
 # AGP baseline-profile producer requires 28; keep this as the only minSdk exception.

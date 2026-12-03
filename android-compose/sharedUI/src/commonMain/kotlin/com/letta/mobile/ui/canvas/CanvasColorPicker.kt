@@ -17,6 +17,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.github.skydoves.colorpicker.compose.BrightnessSlider
+import com.github.skydoves.colorpicker.compose.ColorPickerController
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 import androidx.compose.foundation.layout.aspectRatio
@@ -183,28 +184,15 @@ fun CanvasColorPicker(
                     allowNone = false,
                 ) { onPick(it, true) }
             }
-            // The colour wheel and brightness slider (skydoves' colorpicker-compose), driven from
-            // this screen's colour: the hex field and the swatches move it, and only the person's
-            // own drags come back as picks. The alpha is ours to carry, or a translucent colour
-            // comes back opaque from an unrelated edit.
+            // Only the person's own drags on the wheel come back as picks; the alpha is ours to
+            // carry, or a translucent colour comes back opaque from an unrelated edit.
             val wheel = rememberColorPickerController()
-            LaunchedEffect(wheel, current) { wheel.selectByColor(current.copy(alpha = 1f), fromUser = false) }
-            HsvColorPicker(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                controller = wheel,
-                initialColor = hsl.toColor().copy(alpha = 1f),
-                onColorChanged = { envelope ->
-                    if (!envelope.fromUser) return@HsvColorPicker
-                    hsl = envelope.color.toHsl().copy(alpha = hsl.alpha)
-                    val color = hsl.toColor()
-                    hexText = color.toHex()
-                    onPick(color, false)
-                },
-            )
-            BrightnessSlider(
-                modifier = Modifier.fillMaxWidth().height(LettaDimens.Control.iconButtonSm),
-                controller = wheel,
-            )
+            CanvasColorWheel(wheel, current) { picked ->
+                hsl = picked.toHsl().copy(alpha = hsl.alpha)
+                val color = hsl.toColor()
+                hexText = color.toHex()
+                onPick(color, false)
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
                 LettaColorSwatch(LettaSwatch(hsl.toColor(), size = LettaDimens.Control.iconButtonSm))
                 BasicTextField(
@@ -229,6 +217,26 @@ fun CanvasColorPicker(
             }
         }
     }
+}
+
+/**
+ * The colour wheel and brightness slider (skydoves' colorpicker-compose). It follows [current]
+ * (swatches, recents) and the hex field, which selects on [wheel] directly; [onUserPick] hears
+ * only the person's own drags, as an opaque colour.
+ */
+@Composable
+private fun CanvasColorWheel(wheel: ColorPickerController, current: Color, onUserPick: (Color) -> Unit) {
+    LaunchedEffect(wheel, current) { wheel.selectByColor(current.copy(alpha = 1f), fromUser = false) }
+    HsvColorPicker(
+        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        controller = wheel,
+        initialColor = current.copy(alpha = 1f),
+        onColorChanged = { envelope -> if (envelope.fromUser) onUserPick(envelope.color) },
+    )
+    BrightnessSlider(
+        modifier = Modifier.fillMaxWidth().height(LettaDimens.Control.iconButtonSm),
+        controller = wheel,
+    )
 }
 
 @Composable
