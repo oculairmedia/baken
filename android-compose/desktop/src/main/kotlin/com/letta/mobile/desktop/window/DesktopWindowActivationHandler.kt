@@ -1,4 +1,4 @@
-package com.letta.mobile.desktop
+package com.letta.mobile.desktop.window
 
 import dev.nucleusframework.application.NucleusWindow
 import java.util.concurrent.atomic.AtomicBoolean
