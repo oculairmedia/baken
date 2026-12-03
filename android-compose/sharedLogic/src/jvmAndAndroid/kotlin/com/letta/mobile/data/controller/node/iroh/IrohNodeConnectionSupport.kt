@@ -119,6 +119,8 @@ internal class ConversationViewerSubscription(
 
     /** Observations whose request has not finished yet, by signal number. */
     private val inFlight = mutableMapOf<Long, String>()
+    /** Conversations evicted past the bound while a read of them was in flight; their cleanup waits for that read. */
+    private val deferredEvictions = mutableSetOf<String>()
 
     /** The newest conversation in good standing (test/telemetry, and the scope of a bounded peer). */
     val currentConversation: String? get() = viewed
@@ -166,6 +168,7 @@ internal class ConversationViewerSubscription(
         mutex.withLock {
             val target = inFlight.remove(signal) ?: return
             if (succeeded) {
+                deferredEvictions -= target
                 followLocked(target)
                 if (signal > confirmedAt) {
                     confirmed = target
@@ -173,6 +176,7 @@ internal class ConversationViewerSubscription(
                 }
             } else if (target !in followed && target !in inFlight.values) {
                 runCatching { registry.unregister(target, viewer) }
+                if (deferredEvictions.remove(target)) runCatching { onEvicted(target) }
             }
             val newest = inFlight.filterKeys { it > confirmedAt }.maxByOrNull { it.key }?.value
             viewed = (newest ?: confirmed)?.takeIf { it in followed || it in inFlight.values }
@@ -187,6 +191,7 @@ internal class ConversationViewerSubscription(
             confirmedAt = signals
             val all = followed + inFlight.values
             inFlight.clear()
+            deferredEvictions.clear()
             followed.clear()
             followedSnapshot = emptyList()
             viewed = null
@@ -210,7 +215,10 @@ internal class ConversationViewerSubscription(
         while (followed.size > maxFollowed) {
             val eldest = followed.first()
             followed.remove(eldest)
-            if (eldest in inFlight.values) continue
+            if (eldest in inFlight.values) {
+                deferredEvictions += eldest
+                continue
+            }
             runCatching { registry.unregister(eldest, viewer) }
             runCatching { onEvicted(eldest) }
         }

@@ -198,6 +198,44 @@ class ConversationViewerSubscriptionTest {
     }
 
     @Test
+    fun anEvictionDeferredByAnInFlightReadIsReportedWhenThatReadFails() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val evicted = mutableListOf<String>()
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it }
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+        // A reread of convA is in flight when convC pushes convA past the bound: its eviction is deferred.
+        val rereadA = subscription.observe(ConversationId("convA"))
+        subscription.observe(ConversationId("convC"))(true)
+        assertEquals(emptyList(), evicted, "an in-flight read keeps its conversation until it settles")
+
+        rereadA(false)
+        assertEquals(listOf("convA"), evicted, "the deferred eviction is reported once the read fails")
+        assertTrue(registry.viewersFor("convA").isEmpty())
+        assertEquals(listOf("convB", "convC"), subscription.followedConversations)
+    }
+
+    @Test
+    fun anEvictionDeferredByAnInFlightReadIsCancelledWhenThatReadSucceeds() = runTest {
+        val registry = ConnectionRegistry()
+        val v = viewer("conn-A")
+        val evicted = mutableListOf<String>()
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it }
+
+        subscription.observe(ConversationId("convA"))(true)
+        subscription.observe(ConversationId("convB"))(true)
+        val rereadA = subscription.observe(ConversationId("convA"))
+        subscription.observe(ConversationId("convC"))(true)
+
+        rereadA(true)
+        assertEquals(listOf("convB"), evicted, "the successful reread refreshes convA, so convB is the eldest")
+        assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "convA stays followed")
+        assertEquals(listOf("convC", "convA"), subscription.followedConversations)
+    }
+
+    @Test
     fun reReadingAConversationRefreshesItSoAnotherIsEvicted() = runTest {
         val registry = ConnectionRegistry()
         val v = viewer("conn-A")
