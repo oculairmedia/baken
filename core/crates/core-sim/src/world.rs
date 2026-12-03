@@ -452,7 +452,11 @@ pub(crate) fn send_place(world: &World, name: u8, to: NodeId, message: &PlaceMes
     if !world.node(name).is_up() {
         return;
     }
-    let frame = Frame::new(hex::encode(message.encode_frame()));
+    // A message over the frame limit is dropped, as the wire would refuse it.
+    let Ok(bytes) = message.encode_frame() else {
+        return;
+    };
+    let frame = Frame::new(hex::encode(bytes));
     let carrier = world.carrier(name);
     spawn_owned(world, name, async move {
         let _ = one_shot(&carrier, to, PLACE_ALPN, frame).await;

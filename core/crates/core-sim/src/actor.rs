@@ -1141,7 +1141,10 @@ fn target_tick(world: &World, name: u8, log: LogId) {
         if let Some(Payload::EpochSeal(s)) = stored
             && s.next_epoch.is_some_and(|e| e.claimant == node.id)
         {
-            events.push(TargetEvent::Commit { seal });
+            events.push(TargetEvent::Commit {
+                seal,
+                checkpoint: s.checkpoint,
+            });
         }
     }
     drive_target(world, name, log, mv, events);
