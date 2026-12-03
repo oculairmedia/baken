@@ -21,7 +21,9 @@ function patchedSource(): string {
 
 /** The real buildSubagentArgs from [source], with its module-level dependencies stubbed. */
 function buildArgs(source: string) {
-  const body = extract(source, "function buildSubagentArgs(");
+  // lcp-subagent-no-tools moves the --tools decision into a helper buildSubagentArgs calls.
+  const helper = source.includes("function subagentToolsArgs(") ? extract(source, "function subagentToolsArgs(") : "";
+  const body = `${extract(source, "function buildSubagentArgs(")}\n${helper}`;
   const make = new Function(
     "platform8", "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
     `${body}\nreturn buildSubagentArgs;`,

@@ -3364,6 +3364,40 @@ const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
   },
 ], "custom subagents cannot set their context window, output limit or reasoning effort");
 
+// lcp-subagent-no-tools: `tools: none` gives a custom subagent zero tools. Stock parseTools maps an
+// empty tool list to "all", and buildSubagentArgs only emits --tools for a non-empty list, so there
+// was no way to ask for none. The child already honours `--tools ""`: its execution snapshot
+// filters the built-in registry, external tools and mod tools by that empty allowlist.
+const SUBAGENT_NO_TOOLS_HELPERS = `
+function parseSubagentTools(frontmatter) {
+  const raw = getStringField(frontmatter, "tools");
+  return typeof raw === "string" && raw.trim().toLowerCase() === "none" ? [] : parseTools(raw);
+}
+function subagentToolsArgs(config2, extraTools) {
+  if (!Array.isArray(config2.allowedTools)) return undefined;
+  if (config2.allowedTools.length === 0) return ""; // lcp-subagent-no-tools: none at all
+  return Array.from(new Set([...config2.allowedTools, ...extraTools ?? []])).join(",");
+}
+`;
+const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
+  {
+    token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
+    replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
+  },
+  {
+    token: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseTools(getStringField(frontmatter, "tools")) : cloneAllowedTools(inherited.allowedTools),',
+    replacement: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseSubagentTools(frontmatter) : cloneAllowedTools(inherited.allowedTools), // lcp-subagent-no-tools',
+  },
+  {
+    token: '  if (config2.allowedTools !== "all" && Array.isArray(config2.allowedTools) && config2.allowedTools.length > 0) {\n    const scopedTools = Array.from(new Set([...config2.allowedTools ?? [], ...options.extraTools ?? []]));\n    args.push("--tools", scopedTools.join(","));\n  }',
+    replacement: '  const scopedToolsArg = subagentToolsArgs(config2, options.extraTools); // lcp-subagent-no-tools\n  if (scopedToolsArg !== undefined) {\n    args.push("--tools", scopedToolsArg);\n  }',
+  },
+  {
+    token: "function cloneAllowedTools(allowedTools) {",
+    replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
+  },
+], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
+
 // Patch order is significant: each step receives the previous step's output.
 const PATCH_STEPS = [
   agentTaskStatus,
@@ -3407,6 +3441,7 @@ const PATCH_STEPS = [
   abortOrphanedRun,
   leanSubagent,
   subagentModelSettings,
+  subagentNoTools,
 ];
 
 /**
