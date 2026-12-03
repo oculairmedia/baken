@@ -3229,6 +3229,181 @@ const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
   }`,
 }], "orphaned backend runs cannot be aborted after the listener loses its turn");
 
+const leanSubagent = exactOncePatch("lcp-lean-subagent", [
+  {
+    "token": "    skills: parseSkills(getStringField(frontmatter, \"skills\")),",
+    "replacement": "    disableSkills: getStringField(frontmatter, \"skills\") === \"none\",\n    harnessTools: getStringField(frontmatter, \"harnessTools\"),\n    skills: getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\")),"
+  },
+  {
+    "token": "    skills: hasFrontmatterField(frontmatter, \"skills\") ? parseSkills(getStringField(frontmatter, \"skills\")) : [...inherited.skills],",
+    "replacement": "    disableSkills: hasFrontmatterField(frontmatter, \"skills\") ? getStringField(frontmatter, \"skills\") === \"none\" : inherited.disableSkills,\n    harnessTools: hasFrontmatterField(frontmatter, \"harnessTools\") ? getStringField(frontmatter, \"harnessTools\") : inherited.harnessTools,\n    skills: hasFrontmatterField(frontmatter, \"skills\") ? (getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\"))) : [...inherited.skills],"
+  },
+  {
+    "token": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    }",
+    "replacement": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    } else if (config2.disableSkills) {\n      args.push(\"--no-skills\");\n    }"
+  },
+  {
+    "token": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {",
+    "replacement": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {\n  if (config2.harnessTools === \"none\") return [];"
+  }
+], "lean subagent controls unavailable");
+
+// lcp-subagent-model-settings: a custom subagent's frontmatter can set its context window,
+// output limit and reasoning effort. The parent passes them in LETTA_SUBAGENT_MODEL_SETTINGS; the
+// child applies them to its conversation once it exists, before the first turn.
+const SUBAGENT_MODEL_SETTINGS_HELPERS = `
+var SUBAGENT_MODEL_SETTINGS_ENV = "LETTA_SUBAGENT_MODEL_SETTINGS";
+var SUBAGENT_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"];
+function unsetSubagentField(raw) {
+  return raw === undefined || raw === "";
+}
+function isPositiveInteger(value) {
+  return Number.isInteger(value) && value > 0;
+}
+function parseSubagentPositiveInt(frontmatter, field) {
+  const raw = getStringField(frontmatter, field);
+  if (unsetSubagentField(raw)) return undefined;
+  const value = Number(raw);
+  if (!isPositiveInteger(value)) throw new Error(field + " must be a positive integer, got " + JSON.stringify(raw));
+  return value;
+}
+function parseSubagentReasoning(frontmatter) {
+  const raw = getStringField(frontmatter, "reasoning");
+  if (unsetSubagentField(raw)) return undefined;
+  if (!SUBAGENT_REASONING_EFFORTS.includes(raw)) throw new Error("reasoning must be one of " + SUBAGENT_REASONING_EFFORTS.join(", ") + ", got " + JSON.stringify(raw));
+  return raw;
+}
+// A profile/ handle resolves through the profile-provider binding, which treats max_tokens as a
+// provider-bound default and drops a stored value, so an output limit would silently not apply.
+function rejectProfileOutputLimit(frontmatter) {
+  const model = getStringField(frontmatter, "model");
+  if (typeof model !== "string" || !model.startsWith("profile/")) return;
+  if (unsetSubagentField(getStringField(frontmatter, "maxOutputTokens"))) return;
+  throw new Error("maxOutputTokens is not supported for profile/ models (" + model + "): the profile binding drops it");
+}
+function parseSubagentModelSettings(frontmatter) {
+  rejectProfileOutputLimit(frontmatter);
+  const settings = {
+    context_window: parseSubagentPositiveInt(frontmatter, "contextWindow"),
+    max_output_tokens: parseSubagentPositiveInt(frontmatter, "maxOutputTokens"),
+    reasoning_effort: parseSubagentReasoning(frontmatter),
+  };
+  const present = Object.entries(settings).filter(([, value]) => value !== undefined);
+  return present.length > 0 ? Object.fromEntries(present) : undefined;
+}
+function overlaySubagentModelSettings(frontmatter, inherited) {
+  return parseSubagentModelSettings(frontmatter) ?? inherited.modelSettings;
+}
+// A local subagent child runs in its agent's "default" conversation (createSubagentConversation),
+// so its settings go on that agent, which was created for this child alone.
+async function applySubagentModelSettings(agentId, conversationId) {
+  const json2 = process.env[SUBAGENT_MODEL_SETTINGS_ENV];
+  delete process.env[SUBAGENT_MODEL_SETTINGS_ENV];
+  if (!json2) return false;
+  const settings = JSON.parse(json2);
+  const target = conversationId === "default" ? subagentAgentTarget(agentId) : subagentConversationTarget(conversationId);
+  const modelHandle = await target.modelHandle();
+  if (!modelHandle) throw new Error("subagent model settings: no model handle for " + target.label);
+  await target.update(modelHandle, settings, subagentContextOverride(settings));
+  await applySubagentOutputLimit(target, modelHandle, settings.max_output_tokens);
+  return true;
+}
+function subagentAgentTarget(agentId) {
+  return {
+    label: agentId,
+    modelHandle: () => resolveAgentModelHandle(getBackend(), agentId),
+    update: (handle, args, options) => updateAgentLLMConfig(agentId, handle, args, options),
+    retrieve: () => getBackend().retrieveAgent(agentId),
+    patch: (body) => getBackend().updateAgent(agentId, body),
+  };
+}
+function subagentConversationTarget(conversationId) {
+  return {
+    label: conversationId,
+    modelHandle: () => resolveConversationModelHandle(conversationId),
+    update: (handle, args, options) => updateConversationLLMConfig(conversationId, handle, args, options),
+    retrieve: () => getBackend().retrieveConversation(conversationId),
+    patch: (body) => getBackend().updateConversation(conversationId, body),
+  };
+}
+// updateConversationLLMConfig drops max_output_tokens on the local backend
+// (maxTokensForUpdatePayload), but requests read model_settings.max_tokens. Merge it into the
+// settings the first update just stored, so the reasoning effort and context window survive.
+async function applySubagentOutputLimit(target, modelHandle, maxOutputTokens) {
+  if (typeof maxOutputTokens !== "number") return;
+  const current = await target.retrieve();
+  const stored = isRecord2(current?.model_settings) ? current.model_settings : {};
+  await target.patch({ model: modelHandle, model_settings: { ...stored, max_tokens: maxOutputTokens } });
+}
+function subagentContextOverride(settings) {
+  return typeof settings.context_window === "number" ? { contextWindowOverride: settings.context_window } : undefined;
+}
+async function resolveConversationModelHandle(conversationId) {
+  const conversation = await getBackend().retrieveConversation(conversationId);
+  if (typeof conversation?.model === "string" && conversation.model.length > 0) return conversation.model;
+  const agentId = conversation?.agent_id;
+  return typeof agentId === "string" ? resolveAgentModelHandle(getBackend(), agentId) : null;
+}
+`;
+const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
+  {
+    token: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile"))\n  };',
+    replacement: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile")),\n    modelSettings: parseSubagentModelSettings(frontmatter) // lcp-subagent-model-settings\n  };',
+  },
+  {
+    token: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile',
+    replacement: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile,\n    modelSettings: overlaySubagentModelSettings(frontmatter, inherited) // lcp-subagent-model-settings',
+  },
+  {
+    token: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);',
+    replacement: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);\n    delete childEnv[SUBAGENT_MODEL_SETTINGS_ENV];\n    if (config2.modelSettings)\n      childEnv[SUBAGENT_MODEL_SETTINGS_ENV] = JSON.stringify(config2.modelSettings); // lcp-subagent-model-settings',
+  },
+  // After lcp-conversation-turn-lock's acquire, which already follows HEADLESS_CONVERSATION_READY:
+  // the settings land while this child holds the conversation, before its first turn.
+  {
+    token: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  setConversationId(conversationId);',
+    replacement: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  await applySubagentModelSettings(agent.id, conversationId); // lcp-subagent-model-settings\n  setConversationId(conversationId);',
+  },
+  {
+    token: "function takeSubagentCloudOptions() {",
+    replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
+  },
+], "custom subagents cannot set their context window, output limit or reasoning effort");
+
+// lcp-subagent-no-tools: `tools: none` gives a custom subagent zero tools. Stock parseTools maps an
+// empty tool list to "all", and buildSubagentArgs only emits --tools for a non-empty list, so there
+// was no way to ask for none. The child already honours `--tools ""`: its execution snapshot
+// filters the built-in registry, external tools and mod tools by that empty allowlist.
+const SUBAGENT_NO_TOOLS_HELPERS = `
+function parseSubagentTools(frontmatter) {
+  const raw = getStringField(frontmatter, "tools");
+  return typeof raw === "string" && raw.trim().toLowerCase() === "none" ? [] : parseTools(raw);
+}
+function subagentToolsArgs(config2, extraTools) {
+  if (!Array.isArray(config2.allowedTools)) return undefined;
+  if (config2.allowedTools.length === 0) return ""; // lcp-subagent-no-tools: none at all
+  return Array.from(new Set([...config2.allowedTools, ...extraTools ?? []])).join(",");
+}
+`;
+const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
+  {
+    token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
+    replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
+  },
+  {
+    token: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseTools(getStringField(frontmatter, "tools")) : cloneAllowedTools(inherited.allowedTools),',
+    replacement: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseSubagentTools(frontmatter) : cloneAllowedTools(inherited.allowedTools), // lcp-subagent-no-tools',
+  },
+  {
+    token: '  if (config2.allowedTools !== "all" && Array.isArray(config2.allowedTools) && config2.allowedTools.length > 0) {\n    const scopedTools = Array.from(new Set([...config2.allowedTools ?? [], ...options.extraTools ?? []]));\n    args.push("--tools", scopedTools.join(","));\n  }',
+    replacement: '  const scopedToolsArg = subagentToolsArgs(config2, options.extraTools); // lcp-subagent-no-tools\n  if (scopedToolsArg !== undefined) {\n    args.push("--tools", scopedToolsArg);\n  }',
+  },
+  {
+    token: "function cloneAllowedTools(allowedTools) {",
+    replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
+  },
+], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -3271,6 +3446,9 @@ const PATCH_STEPS = {
   conversationTurnLock,
   liveTokens,
   abortOrphanedRun,
+  leanSubagent,
+  subagentModelSettings,
+  subagentNoTools,
 };
 
 /**

@@ -95,17 +95,15 @@ internal class OrderedTurnRelay(
             "conversationId" attr draft.conversationId?.value,
         )
     }
-
-    private companion object {
-        const val CANCELLED_RELEASE_TIMEOUT_MS = 5_000L
-
-        /**
-         * How long the terminal waits for the server's `turn_finished` to reach the tap. The engine
-         * ends on that frame or on the one just before it, so this is normally already satisfied.
-         */
-        const val SERVER_TAIL_WAIT_MS = 1_000L
-    }
 }
+
+private const val CANCELLED_RELEASE_TIMEOUT_MS = 5_000L
+
+/**
+ * How long the terminal waits for the server's `turn_finished` to reach the tap. The engine
+ * ends on that frame or on the one just before it, so this is normally already satisfied.
+ */
+private const val SERVER_TAIL_WAIT_MS = 1_000L
 
 /**
  * Writes a turn's end from the App Server's own frames: the frames the

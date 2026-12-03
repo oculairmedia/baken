@@ -373,6 +373,13 @@ fn a_returning_holder_reports_and_its_tail_is_recorded_once() {
     assert_eq!((to_record.len(), recorded), (1, 0));
     assert_eq!(to_record[0].inputs.stranded_epoch, epoch(1, 1));
     assert_eq!(to_record[0].tail_head, head);
+    // A canonical reported head must not hide another tail of the same epoch.
+    let canonical_report = core_placement::FencedReport { head: a1, ..report };
+    assert!(matches!(
+        new.read(|txn| assess(&canonical_report, &node(1), &a, txn))
+            .unwrap(),
+        FencedAssessment::Divergent { .. }
+    ));
     write(&new, &view, |log, txn| {
         log.record_divergence(
             txn,

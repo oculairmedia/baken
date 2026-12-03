@@ -92,7 +92,7 @@ class FeedJournalStore internal constructor(
      * The agent the journal recorded as owning [conversation], or null when it holds nothing for it. The bare default
      * conversation belongs to every agent, so it has no recorded owner: its reader must name one.
      */
-    fun ownerOf(conversation: ConversationId): AgentId? = synchronized(lock) {
+    override fun ownerOf(conversation: ConversationId): AgentId? = synchronized(lock) {
         if (conversation.value == IdFormats.DEFAULT_CONVERSATION_ID) return null
         logs.keys().firstOrNull { it.conversationId == conversation }?.agentId ?: root?.let { FeedDirectory.ownerOnDisk(it, conversation) }
     }

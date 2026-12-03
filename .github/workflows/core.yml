@@ -1,20 +1,16 @@
 name: Rust core
 
 # The greenfield Rust core (core/) and the contract fixtures it runs (docs/reference/contracts/).
-# Not a required check; branch protection is decided separately.
+# Runs on every PR and every main push: the `changes` job applies the Rust path
+# filter at the job level so `rust-core-pass` can be a REQUIRED status check —
+# a trigger-level `paths:` filter never reported on PRs that touch no Rust
+# path, which would leave a required context pending forever (the same reason
+# iroh-probe.yml moved its filter into a `changes` job).
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - 'core/**'
-      - 'docs/reference/contracts/**'
-      - '.github/workflows/core.yml'
   push:
     branches: [main]
-    paths:
-      - 'core/**'
-      - 'docs/reference/contracts/**'
-      - '.github/workflows/core.yml'
 
 permissions:
   contents: read
@@ -31,8 +27,76 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # Cheap job-level replacement for the old trigger-level `paths:` filter: it
+  # decides whether this run must exercise the Rust workspace at all. Without
+  # it, a required `rust-core-pass` would stay pending forever on PRs that
+  # touch no Rust path. PRs diff against the PR base, main pushes against the
+  # previous main commit; an unresolvable base runs the Rust jobs in full —
+  # a required verdict must never rest on a guessed skip.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so the PR base / previous main commit is present for
+          # the diff (same as the path gates in android.yml and iroh-probe.yml).
+          fetch-depth: 0
+      - name: Resolve whether Rust paths changed
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          event="${{ github.event_name }}"
+          if [ "$event" = "workflow_dispatch" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "Rust core: full run (manual dispatch)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$event" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            # push: the tip main pointed at before this push.
+            base="${{ github.event.before }}"
+          fi
+          if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
+            if [ "$event" = "pull_request" ]; then
+              # The recorded base is gone (force-pushed base branch): fall back to the branch tip.
+              git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" 2>/dev/null \
+                || git fetch --no-tags origin "${{ github.base_ref }}"
+              base="origin/${{ github.base_ref }}"
+            else
+              # Unresolvable previous tip (e.g. the zero SHA of a branch creation): run in full.
+              echo "rust=true" >> "$GITHUB_OUTPUT"
+              echo "Rust core: could not resolve the previous main commit; running the Rust jobs in full." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          # --no-renames: a rename shows both its old and new path, so a file
+          # moved out of core/ still counts as a Rust-path change (the old
+          # trigger-level paths filter matched either side of a rename too).
+          if ! changed="$(git diff --name-only --no-renames --diff-filter=ACMRD "${base}...HEAD")"; then
+            echo "::error::failed to diff ${base}...HEAD"
+            exit 1
+          fi
+          printf 'changed files:\n%s\n' "$changed"
+          if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi/|^\.github/workflows/core\.yml$' <<<"$changed"; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "Rust core: Rust paths changed vs ${base}; running the Rust jobs." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "Rust core: skipped on this run."
+              echo "No file changed vs ${base} touches core/**, docs/reference/contracts/**, the generated uniffi bindings or this workflow; rust-core-pass stays green by design."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   rust:
     name: fmt, clippy, test, wasm32
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -64,3 +128,154 @@ jobs:
         run: cargo build --locked -p core-membership --target wasm32-unknown-unknown
       - name: core-placement builds for wasm32
         run: cargo build --locked -p core-placement --target wasm32-unknown-unknown
+
+  ffi:
+    name: core-ffi library, bindings, size
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: core
+    env:
+      # Report-only for now (ffi-v1 F-23): over budget warns, never fails.
+      FFI_SIZE_BUDGET_BYTES: '16777216'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.97.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: core -> target
+          key: ffi
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the combined library (ffi-release)
+        run: cargo build --locked -p core-ffi --lib --profile ffi-release
+      - name: Generated Kotlin bindings match the library
+        run: |
+          # The shipped Linux library has its symbols stripped, and UniFFI reads its metadata from them:
+          # generate from the unstripped dev build. The bindings do not depend on the profile.
+          cargo build --locked -p core-ffi --lib
+          out="$RUNNER_TEMP/uniffi"
+          cargo run --locked -p core-ffi --features bindgen --bin uniffi-bindgen -- generate \
+            --library target/debug/libbaken_core.so --language kotlin --no-format --out-dir "$out"
+          diff -ru ../android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi "$out" \
+            || { echo "::error::Regenerate the bindings (docs/reference/contracts/ffi/ffi-v1.md F-6)"; exit 1; }
+      - name: Size report (report-only)
+        run: |
+          size=$(stat -c %s target/ffi-release/libbaken_core.so)
+          echo "### baken_core size" >> "$GITHUB_STEP_SUMMARY"
+          echo "| target | bytes | MiB | budget MiB |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          awk -v s="$size" -v b="$FFI_SIZE_BUDGET_BYTES" \
+            'BEGIN { printf "| x86_64-unknown-linux-gnu | %d | %.2f | %.0f |\n", s, s / 1048576, b / 1048576 }' \
+            >> "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -gt "$FFI_SIZE_BUDGET_BYTES" ]; then
+            echo "::warning::libbaken_core.so is $size bytes, over the $FFI_SIZE_BUDGET_BYTES byte budget"
+          fi
+      - name: Per-crate breakdown (cargo bloat)
+        run: |
+          cargo install --locked cargo-bloat --version 0.12.1
+          # Symbols are needed for the breakdown; the shipped library stays stripped.
+          CARGO_PROFILE_FFI_RELEASE_STRIP=none cargo bloat -p core-ffi --lib --profile ffi-release \
+            --crates -n 30 | tee "$RUNNER_TEMP/bloat.txt"
+          { echo '```'; cat "$RUNNER_TEMP/bloat.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  ffi-android:
+    name: core-ffi for Android (${{ matrix.abi }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+          - abi: x86
+            target: i686-linux-android
+          - abi: x86_64
+            target: x86_64-linux-android
+    defaults:
+      run:
+        working-directory: core
+    env:
+      FFI_SIZE_BUDGET_BYTES: '16777216'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: 1.97.1
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: core -> target
+          key: ffi-${{ matrix.abi }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk --version 4.1.2
+      - name: Build for ${{ matrix.abi }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          rustup target add ${{ matrix.target }}
+          cargo ndk --platform 26 -t ${{ matrix.abi }} -o "$RUNNER_TEMP/jniLibs" \
+            build --locked -p core-ffi --lib --profile ffi-release
+      - name: Size report (report-only)
+        run: |
+          lib="$RUNNER_TEMP/jniLibs/${{ matrix.abi }}/libbaken_core.so"
+          size=$(stat -c %s "$lib")
+          echo "### baken_core ${{ matrix.abi }}: $size bytes (budget $FFI_SIZE_BUDGET_BYTES)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -gt "$FFI_SIZE_BUDGET_BYTES" ]; then
+            echo "::warning::libbaken_core.so (${{ matrix.abi }}) is $size bytes, over the $FFI_SIZE_BUDGET_BYTES byte budget"
+          fi
+      - name: APK size delta estimate (report-only)
+        run: |
+          # The APK job does not build Rust, so this estimates what the debug-only core slice adds per ABI:
+          # the library stored uncompressed (AGP's default packaging) and deflated (legacy packaging).
+          lib="$RUNNER_TEMP/jniLibs/${{ matrix.abi }}/libbaken_core.so"
+          stored=$(stat -c %s "$lib")
+          deflated=$(gzip -9 -c "$lib" | wc -c)
+          echo "APK delta ${{ matrix.abi }}: $stored bytes stored, $deflated bytes deflated (estimate)"
+          echo "### APK delta ${{ matrix.abi }} (estimate): $stored bytes stored, $deflated bytes deflated" >> "$GITHUB_STEP_SUMMARY"
+
+  # Single stable context for branch protection (mirrors android.yml's
+  # build-apk-pass): green when no Rust path changed (the Rust jobs skip by
+  # design) or when `rust` passed; red when `rust` failed or was cancelled, and
+  # when the `changes` job itself could not decide the scope. This workflow
+  # runs on every PR, so the context reports on every PR — that is what makes
+  # it safe to require, unlike the old trigger-level `paths:` filter.
+  rust-core-pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [changes, rust]
+    if: always()
+    steps:
+      - name: Verify the Rust core gate
+        run: |
+          changes_result="${{ needs.changes.result }}"
+          rust_scope="${{ needs.changes.outputs.rust }}"
+          rust_result="${{ needs.rust.result }}"
+          echo "changes job: ${changes_result} (rust scope: ${rust_scope})"
+          echo "rust job: ${rust_result}"
+          if [ "${changes_result}" != "success" ]; then
+            echo "the changes job did not succeed (${changes_result}); the Rust scope is unknown"
+            exit 1
+          fi
+          if [ "${rust_scope}" != "true" ]; then
+            echo "no Rust path changed; the Rust jobs were skipped by design"
+            exit 0
+          fi
+          if [ "${rust_result}" != "success" ]; then
+            echo "the rust job did not succeed (${rust_result})"
+            exit 1
+          fi
+          echo "the rust job succeeded"

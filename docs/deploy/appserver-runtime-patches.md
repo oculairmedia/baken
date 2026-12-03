@@ -79,9 +79,22 @@ tokens while a local subagent ran (external coding-agent workers already report 
 | `lcp-live-tokens` | The per-step `usage_statistics` messages in the subagent child's stream-json (one per model call, `step_count: 1`, that call's tokens) are summed into a `usageTokens` field on the per-subagent stream state and published through the same `updateSubagent(subagentId, { totalTokens })` call the result envelope uses, so the card shows a running total while the subagent runs. Only the number is read; the event object is never stored. The store write never goes below the reported total (a retried subagent reuses the id with fresh state), and the final result envelope still overwrites unconditionally at completion. |
 
 | `lcp-abort-orphaned-run` | Allows aborting a backend run when the listener has lost its turn lifecycle. Cancellation is scoped to the conversation and optional run ID; an unconfirmed cancellation returns false. |
+| `lcp-lean-subagent` | Custom subagent frontmatter controls for lean workers. `skills: none` launches the subagent with `--no-skills` and preloads nothing (instead of a skill named "none"); `harnessTools: none` drops the injected `SendAgentMessage` and `Agent` tools. Omitting either keeps current behaviour; builtin subagents are unchanged. |
+| `lcp-subagent-model-settings` | Custom subagent frontmatter `contextWindow`, `maxOutputTokens` (positive integers) and `reasoning` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`). Invalid values fail the definition load. The parent passes them in `LETTA_SUBAGENT_MODEL_SETTINGS`; the child applies them after taking its turn lock and before its first turn, to its conversation or, when it runs in its agent's `default` conversation, to that agent. The output limit is merged into the stored `model_settings` because the local backend's update helper drops `max_output_tokens`. |
+| `lcp-subagent-no-tools` | Custom subagent frontmatter `tools: none` gives the subagent zero tools: it launches with `--tools ""`, which the child applies to its built-in registry, external tools and mod tools. Previously an empty tool list parsed to "all" and no `--tools` was passed. An omitted or blank `tools` still means every tool; a named list launches as before. Measured through the real `Agent` tool: 2,290 input tokens per turn with `tools: none`, 2,623 with `tools: Read`. |
 
 `lcp-live-tokens` adds one to the boot count. The tests, including a 1,000-lifecycle
 retention check, are in `test/patch-loader-live-tokens.test.ts`.
+
+The other half of `lcp-subagent-no-tools`'s criterion — a parent's explicit named `tools:` list is
+an exact allowlist over the child's FINAL composed registry, MCP/mod/harness tools included — needed
+no patch on 0.34.70: the parent keeps non-bundled names (the settings `clientToolset.include` path
+rejects them with `Unknown bundled client tool`, which is why the frontmatter list is the only way
+to name an MCP or mod tool), and the child's execution snapshot (`capturePreparedToolExecutionContext`)
+filters its built-in registry, external tools and mod tools by the `--tools` allowlist (the same
+filter the per-input `client_tool_allowlist` reaches). `test/patch-loader-subagent-tool-allowlist.test.ts`
+pins that behaviour against the deployed bundle, so a letta-code upgrade that unwires any of the
+three filters, or makes the parent reject a non-bundled name, goes red there first.
 
 ## Host-neutral agent store
 

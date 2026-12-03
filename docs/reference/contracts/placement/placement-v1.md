@@ -15,7 +15,7 @@ Fixtures beside this file:
 | File | Contents |
 |---|---|
 | `placement-v1-eval.json` | `judge`: membership ops plus a log script, giving each claim's verdict, the canonical epoch, the placement state and segment states; some cases change membership afterwards (`then`). Every case MUST give the same result in script order, reversed and rotated. `failover`: evaluator inputs and the expected decision |
-| `placement-v1-vectors.json` | Lands with the `baken/place/1` and feed modules, later in this stack |
+| `placement-v1-vectors.json` | Epoch order pairs, feed epochs (including n = 2^32 − 1), a claim vote (body, `vote_id`, envelope), certificates under a 3-voter policy with their expected result, one framed example of every `baken/place/1` message, and frames that MUST NOT decode. Generated; see its `generator` field |
 
 Test keys: `N<k>` is the Ed25519 key whose RFC 8032 seed is the byte `k` repeated 32 times. N1 founds the constellation
 with every capability.
@@ -86,7 +86,44 @@ segment that a valid later segment descends from.
 
 ## 5. The move pipeline
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, checkpoint written, ack, `verified`,
+`verify_failed`, seal written, target opened, higher epoch seen, tick. Target events: checkpoint complete, materialized
+(match or not), `commit`, open written, peer `abort`, tick.
+
+- **P-30 Request.** The holder accepts `move_request` only when it may append (P-3), the target is another node, and the
+  target is an active member with `node.execute` and `store`. Moves of one agent are serialized by the actor.
+- **P-31 Prepare.** The source sends `prepare {log_id, from, proposed = (max_n_seen + 1, target), store_format,
+  runtime_parity}`. The target refuses, in this order: `not_eligible` (not active with `node.execute` and `store`),
+  `bad_epoch` (the proposed epoch does not name it or is not above `from`), `store_format`, `runtime_parity` (I6),
+  `missing_profiles` (no binding for the agent's model profile or a conversation override's, I2), `h1_violations` (in the
+  latest checkpoint), `no_replica`. Otherwise it replies `prepared {complete}`.
+- **P-32 Quiesce.** On `prepared` the source sets its gate to `moving`. When the in-flight turn finishes (memory committed)
+  it writes a checkpoint. On `quiesce_timeout_ms` it aborts, or, if the user chose "stop the turn and move", stops the turn
+  and keeps waiting.
+- **P-33 Top-up and verify.** The source streams the tail on `baken/log/1`. The target, once complete up to the
+  checkpoint, materializes into staging and compares manifest and refs exactly; it replies `verified {checkpoint}` or
+  `verify_failed {diffs, refs_mismatch}`.
+- **P-34 Commit point.** On `verified` for its checkpoint the source appends `epoch_seal {next_epoch: proposed,
+  checkpoint}`. **Writing the seal is the commit point.** Before it, every failure (refusal, peer abort, `verify_failed`,
+  a timeout) aborts: the source sends `abort` and reopens its gate, and has written nothing but the checkpoint (P5).
+  After it nothing aborts: the source sends `commit {seal}` and resends it every 5 s until the target's open is seen
+  (or any higher epoch).
+- **P-35** On `commit` (in any phase: the seal is authoritative) the target appends `epoch_open {reason: move,
+  prior_epoch}` with the seal as parent, then takes over (swap staging, start the runtime, post-open checkpoint, open
+  the gate, re-authorize grants, update the catalog copy).
+- **P-36** A higher epoch seen by the source before the seal aborts with `fenced`; its gate stays shut through the record.
+
+Timeouts: `prepare` 10 s, top-up 10 min, verify 5 min, `commit` resend 5 s, quiesce from the policy (default 120 s).
+
+**Crash table** (recovery reads the log alone):
+
+| Crash | Recovery |
+|---|---|
+| Source before the seal | `ResumeAfterStartupCheck`: no move happened; the source resumes after §5.6's startup probe |
+| Source after the seal, before the target has it | `ResendCommit {to, seal}`: the source never writes again and keeps sending `commit`; any peer relays the seal |
+| Target unreachable after a seal for `after_ms` | The record is `sealed_to(T)`; candidates watch T (section 6) and claim with the seal as parent, above T's epoch (P-11); T's late open is a divergent tail, and nothing is lost because the seal is the last entry |
+| Target after receiving the seal, before its open | `WriteOpen {epoch, prior_epoch, seal}`: the epoch and seq are fixed by the seal, so this is idempotent |
+| A move racing a failover | The epoch order decides on every replica; the loser's segment is a divergent tail, and exactly one node passes the gate |
 
 ## 6. The failover evaluator
 
@@ -125,11 +162,44 @@ Defaults (open questions Q4, Q5, Q12): no quorum; `after_ms` 5 min and `stagger_
 
 ## 8. Feed v1 amendment
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+Hosts advertise `conversation_feed_placement_v1` beside `conversation_feed_v1`.
+
+- **P-60** `feed_epoch = (n << 21) | (u32_be(blake3(claimant)[0..4]) >> 11)` for the epoch of the most recent `epoch_open`
+  on the canonical line whose reason is genesis, failover, takeover or takeover_forced. Moves and rekeys keep it; it
+  stays below 2^53 and grows with n.
+- **P-61** `cursor.line` = hex of the first 8 bytes of the entry hash of the log entry holding the cursor's feed entry.
+- **P-62 Classification** of a cursor against a node's journal: no cursor → `snapshot(no_cursor)`; another feed epoch →
+  `snapshot(epoch_changed)`; below `base_seq` → `snapshot(behind_horizon)`; above `head_seq` → `replay` with no
+  entries, the client's own cursor and `"lagging": true` on a replica, `snapshot(ahead_of_head)` on the holder (it lost
+  data); within range with an echoed `line` that differs from the entry's → `snapshot(line_changed)`; else `replay`.
+- **P-63 Refusals.** A turn command for an agent this node does not hold (or holds while moving):
+  `{"error": "not_holder: agent lives on <hex or none>", "placement": {"agent_id", "holder_node_id": hex or null,
+  "epoch": {"n", "claimant"}, "state", "retry_after_ms"}}`. `state` is `active`, `moving` (the holder is quiescing, or
+  a seal names a target that has not opened; the holder is then the target), `placeless` or `superseded_unknown`.
+  `retry_after_ms` (2000) only with `moving`. `feed.subscribe` on a node with no replica answers `moved: agent lives on
+  ...` with the same object.
+- **P-64 Page additions** (optional): `served_by {node_id, is_holder}`, `placement`, `lagging` (omitted when false),
+  `cursor.line`, the resync reason `line_changed`. Unknown fields are ignored on both sides.
 
 ## 9. `baken/place/1`
 
-Not yet specified here: this section lands with the module that implements it, later in this stack.
+Framing as log v1: a `u32 BE` length, then a BCBOR map whose key 0 is the type, at most 1 MiB. Keys above a type's own
+and below 64 are rejected.
+
+| Type | Message | Fields |
+|---|---|---|
+| 1 | `move_request` | `1: log_id, 2: target` |
+| 2 | `prepare` | `1: log_id, 2: from Epoch, 3: proposed Epoch, 4: store_format, 5: runtime_parity` |
+| 3 | `prepared` | `1: complete Pos` |
+| 4 | `refused` | `1: reason` |
+| 5 | `verified` | `1: checkpoint Pos` |
+| 6 | `verify_failed` | `1: [[path, expected sha256, actual sha256 or null]…], 2: refs_mismatch` |
+| 7 | `commit` | `1: seal (232-byte signed entry)` |
+| 8 | `abort` | `1: reason` |
+| 9 | `claim_request` | `1: log_id, 2: epoch, 3: parent Pos, 4: reason (2 failover, 3 takeover)` |
+| 10 | `claim_vote` | `1: vote envelope [body, sig]` |
+| 11 | `claim_refused` | `1: reason` |
+| 12 | `fenced` | `1: log_id, 2: epoch, 3: head Pos` |
 
 ## 10. Invariants covered here
 

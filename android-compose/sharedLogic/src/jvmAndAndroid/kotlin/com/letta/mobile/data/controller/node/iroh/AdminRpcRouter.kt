@@ -283,6 +283,11 @@ class AdminRpcRouter(
         }
     }
 
+    /** The owner of [conversation] by the host's records (cached, else [conversationOwner]); null when it cannot say. */
+    internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
+        knownOwners[conversation.value] ?: lookUpOwner(conversation.value)
+    }
+
     /** [conversationOwner] within [OWNER_LOOKUP_TIMEOUT_MS]; a failure or timeout answers null (a denial), a hit is kept. */
     private val lookUpOwner: suspend (String) -> String? = { conversation ->
         try {
