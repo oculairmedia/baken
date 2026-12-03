@@ -57,7 +57,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         LinuxAwtScale().run()
         DesktopCrashReporter.installGlobalHandler()
         // JDK connections (the updater, HttpURLConnection) follow the operating system's proxy, PAC included.
-        com.letta.mobile.data.node.JvmHttpClients.installOsProxy()
+        com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
         com.letta.mobile.desktop.startup.DesktopStartupPrewarm(

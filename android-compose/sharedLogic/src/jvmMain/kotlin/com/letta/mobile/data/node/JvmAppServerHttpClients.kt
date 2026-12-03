@@ -1,6 +1,7 @@
 package com.letta.mobile.data.node
 
 import com.letta.mobile.data.transport.appserver.applyAppServerDefaults
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets

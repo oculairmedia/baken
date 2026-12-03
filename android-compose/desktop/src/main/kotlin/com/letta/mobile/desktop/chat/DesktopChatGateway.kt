@@ -1,8 +1,8 @@
 package com.letta.mobile.desktop.chat
 
 import com.letta.mobile.data.chat.runtime.ChatGateway
-import com.letta.mobile.data.node.JvmHttpClients
 import com.letta.mobile.data.transport.appserver.applyAppServerDefaults
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

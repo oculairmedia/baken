@@ -1,4 +1,4 @@
-package com.letta.mobile.data.node
+package com.letta.mobile.data.transport.http
 
 import dev.nucleusframework.nativessl.NativeTrustManager
 import io.ktor.client.engine.cio.CIOEngineConfig

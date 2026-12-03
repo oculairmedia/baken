@@ -1,10 +1,10 @@
 package com.letta.mobile.data.runtime.host
 
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStores
-import com.letta.mobile.data.node.JvmHttpClients
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicy
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicyConfig
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
