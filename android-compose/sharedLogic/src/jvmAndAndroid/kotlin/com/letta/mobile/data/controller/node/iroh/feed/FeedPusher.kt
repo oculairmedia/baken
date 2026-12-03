@@ -46,9 +46,12 @@ class FeedPusher(
     private val writes = ObserverWriteQueue(scope)
     private val queued = ConcurrentHashMap<ViewerHandle, Int>()
 
-    /** Tests: told of each push's outcome once all its writes have ended, as `pushed` reports it. */
+    /**
+     * Tests: told of each push's outcome once all its writes have ended, as `pushed` reports it: of `viewers`, how many
+     * frames were `queued` and how many were `delivered` (written).
+     */
     @Volatile
-    internal var onPushed: ((PushOutcome) -> Unit)? = null
+    internal var onPushed: ((viewers: Int, queued: Int, delivered: Int) -> Unit)? = null
 
     init {
         journal.onAppended = ::appended
@@ -137,11 +140,12 @@ class FeedPusher(
             if (queued) queuedCount.incrementAndGet()
             if (written) this.written.incrementAndGet()
             if (pending.decrementAndGet() != 0) return
-            val outcome = PushOutcome(viewers, queuedCount.get(), this.written.get())
-            onPushed?.invoke(outcome)
+            val queued = queuedCount.get()
+            val delivered = this.written.get()
+            onPushed?.invoke(viewers, queued, delivered)
             Telemetry.event(
-                TAG, "pushed", "viewers" attr viewers, "queued" attr outcome.queued, "delivered" attr outcome.delivered,
-                "dropped" attr (viewers - outcome.queued), "failed" attr (outcome.queued - outcome.delivered),
+                TAG, "pushed", "viewers" attr viewers, "queued" attr queued, "delivered" attr delivered,
+                "dropped" attr (viewers - queued), "failed" attr (queued - delivered),
                 "entries" attr entries, "resync" attr resync,
             )
         }
@@ -169,9 +173,6 @@ class FeedPusher(
         return listOf(own, IdFormats.defaultConversationIdFor(key.agentId.value))
     }
 }
-
-/** What one push reached: of [viewers], how many frames were [queued] and how many were [delivered] (written). */
-internal data class PushOutcome(val viewers: Int, val queued: Int, val delivered: Int)
 
 private const val TAG = "FeedPush"
 

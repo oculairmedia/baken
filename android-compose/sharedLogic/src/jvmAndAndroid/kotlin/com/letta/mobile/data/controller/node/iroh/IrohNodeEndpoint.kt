@@ -442,7 +442,7 @@ class IrohNodeEndpoint(
     }
 
     /**
-     * letta-mobile-qr6mr: every conversation a connection follows through the feed is attached on [controller]'s App Server
+     * Every conversation a connection follows through the feed is attached on [controller]'s App Server
      * connection (once per App Server generation, and again after a reconnect), so the turns other clients run there reach
      * the [host]'s server-started relay, the feed journal and the followers' pushes.
      */

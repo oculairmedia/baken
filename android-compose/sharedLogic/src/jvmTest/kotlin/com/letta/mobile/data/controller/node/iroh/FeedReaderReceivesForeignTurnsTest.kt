@@ -41,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * letta-mobile-qr6mr: an open chat that never catches up.
+ * An open chat that never catches up.
  *
  * Reproduced live on the mini test host (wrapper 61135ea02771) on 2026-12-03. The App Server (`letta server`) routes a runtime's
  * frames only to the WebSocket clients that have `runtime_start`ed that runtime: a bare second client saw nothing, and the same

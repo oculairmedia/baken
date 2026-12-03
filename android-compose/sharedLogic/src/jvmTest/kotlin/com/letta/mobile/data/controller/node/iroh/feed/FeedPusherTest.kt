@@ -79,7 +79,7 @@ class FeedPusherTest {
         assertEquals(201L, marker.getValue("after_seq").jsonPrimitive.long, "after_seq at the head: any viewer below it resyncs")
     }
 
-    /** letta-mobile-qr6mr: a device reading B's feed (another tab, a preview) still gets A's live entries. */
+    /** A device reading B's feed (another tab, a preview) still gets A's live entries. */
     @Test
     fun aDeviceThatReadsAThenBIsStillPushedA() = runTest {
         val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
@@ -94,7 +94,7 @@ class FeedPusherTest {
         assertEquals(listOf(conv.conversation.value), pushedFor, "the first conversation read is still pushed")
     }
 
-    /** letta-mobile-qr6mr: a refused read of B neither follows B nor stops A. */
+    /** A refused read of B neither follows B nor stops A. */
     @Test
     fun aRefusedReadOfAnotherConversationKeepsThePushesOfTheFirst() = runTest {
         val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
@@ -113,16 +113,17 @@ class FeedPusherTest {
     }
 
     /**
-     * letta-mobile-qr6mr: `delivered` counted a frame once it was queued, before (and whatever) its write did, so the host
-     * logged delivered=2 to a phone that never received the frames. Only a completed write is delivered.
+     * Counting a frame as `delivered` once it was merely queued, before (and whatever) its write did, would log frames as
+     * delivered to a phone that never received them. Only a completed write is delivered.
      */
     @Test
     fun onlyAFrameWhoseWriteCompletedCountsAsDelivered() = runTest {
         val registry = ConnectionRegistry()
         val journal = FeedJournalStore(Files.createTempDirectory("feed-written")) { 1000 }
         val pusher = FeedPusher(backgroundScope, journal, { registry.viewersFor(it.value) }, registry::isViewed, budget)
-        val outcomes = mutableListOf<PushOutcome>()
-        pusher.onPushed = { outcomes += it }
+        // (viewers, queued, delivered) per push.
+        val outcomes = mutableListOf<Triple<Int, Int, Int>>()
+        pusher.onPushed = { viewers, queued, delivered -> outcomes += Triple(viewers, queued, delivered) }
         val written = PushViewer("written") { true }
         val failed = PushViewer("failed") { false }
         val wedged = PushViewer("wedged") { kotlinx.coroutines.awaitCancellation() }
@@ -135,7 +136,7 @@ class FeedPusherTest {
 
         advanceTimeBy(WRITE_TIMEOUT_MS + 1)
         runCurrent()
-        assertEquals(listOf(PushOutcome(viewers = 3, queued = 3, delivered = 1)), outcomes, "a failed or timed-out write is not delivered")
+        assertEquals(listOf(Triple(3, 3, 1)), outcomes, "a failed or timed-out write is not delivered")
         assertEquals(1, written.attempts)
     }
 

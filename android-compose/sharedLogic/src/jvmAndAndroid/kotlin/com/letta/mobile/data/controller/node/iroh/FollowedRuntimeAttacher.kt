@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
 
 /**
- * letta-mobile-qr6mr: keeps the host's App Server connection attached to every conversation a client follows through the
+ * Keeps the host's App Server connection attached to every conversation a client follows through the
  * feed, so the host records the turns other clients start there.
  *
  * The App Server routes a runtime's frames only to the clients that `runtime_start`ed it. A client that reads a conversation
@@ -35,16 +35,16 @@ internal class FollowedRuntimeAttacher(
     private val ownerOf: (ConversationId) -> AgentId?,
     private val maxFollowed: Int = MAX_FOLLOWED_RUNTIMES,
 ) {
-    /** One followed runtime: the App Server's `{agent, conversation}` scope. */
-    private data class Followed(val agent: AgentId, val conversation: ConversationId)
-
     private val lock = Any()
 
     /** Bumped when the App Server connection is lost: an attachment belongs to the generation it was made on. */
     private var generation = 0L
     private var connected = true
 
-    /** Followed runtimes, least recently followed first, each with the name its follower views it by. */
+    /**
+     * Followed runtimes (the App Server's `{agent, conversation}` scope), least recently followed first, each with the name
+     * its follower views it by.
+     */
     private val wanted = LinkedHashMap<Followed, ConversationId>()
 
     /** The generation each runtime's attachment was begun on (in flight or done). */
@@ -61,7 +61,7 @@ internal class FollowedRuntimeAttacher(
             Telemetry.event(TAG, "feed_follow.owner_unknown")
             return
         }
-        val followed = Followed(owner, conversation)
+        val followed: Followed = owner to conversation
         val attachOn = synchronized(lock) {
             wanted.remove(followed)
             wanted[followed] = viewedAs
@@ -104,8 +104,8 @@ internal class FollowedRuntimeAttacher(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             runCatchingCancellable {
                 controller.startRuntime(
-                    agentId = followed.agent,
-                    conversationId = RuntimeConversationId(followed.conversation.value),
+                    agentId = followed.first,
+                    conversationId = RuntimeConversationId(followed.second.value),
                     mode = null,
                     recoverApprovals = false,
                     forceDeviceStatus = false,
@@ -130,11 +130,12 @@ internal class FollowedRuntimeAttacher(
             attempted.remove(eldest)
         }
     }
-
-    private companion object {
-        const val TAG = "IrohNode"
-
-        /** Followed runtimes remembered for re-attachment: eight connections' worth of followed conversations. */
-        const val MAX_FOLLOWED_RUNTIMES = DEFAULT_MAX_FOLLOWED_CONVERSATIONS * 8
-    }
 }
+
+/** One followed runtime: the App Server's `{agent, conversation}` scope. */
+private typealias Followed = Pair<AgentId, ConversationId>
+
+private const val TAG = "IrohNode"
+
+/** Followed runtimes remembered for re-attachment: eight connections' worth of followed conversations. */
+private const val MAX_FOLLOWED_RUNTIMES = DEFAULT_MAX_FOLLOWED_CONVERSATIONS * 8
