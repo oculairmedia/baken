@@ -558,3 +558,39 @@ fn claim_requires_missing_seal_payload_before_judging() {
         "{error:?}"
     );
 }
+
+#[test]
+fn a_seal_naming_the_last_epoch_is_rejected_rather_than_overflowing() {
+    let store = MemoryStore::new();
+    let judge = StructuralJudge;
+    let log = AgentLog::for_agent(&agent(), &judge);
+    let g = common::build(1, 1, None, &genesis_payload(), 1);
+    let last = common::epoch(u64::MAX, 2);
+    let seal = common::build(
+        1,
+        1,
+        Some(&g),
+        &common::seal_payload(Some(last), g.pos()),
+        2,
+    );
+    w(&store, |t| {
+        log.receive(t, &g.entry, &Incoming::Inline(g.payload.clone()))?;
+        log.receive(t, &seal.entry, &Incoming::Inline(seal.payload.clone()))?;
+        Ok(())
+    })
+    .unwrap();
+    let error = w(&store, |t| {
+        log.claim(
+            t,
+            &key(3),
+            &open_of(Reason::Failover, common::epoch(1, 1)),
+            seal.pos(),
+            3,
+        )
+    })
+    .unwrap_err();
+    assert!(
+        matches!(error, LogError::ClaimRejected(ref message) if message.contains("epoch")),
+        "{error:?}"
+    );
+}
