@@ -269,6 +269,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [canvas.mount.resolve: Canvas Mount v1](reference/contracts/canvas.mount.resolve/canvas-mount-v1.md)
 
+### reference/contracts/catalog-v1
+
+- [catalog-v1: catalog documents and per-document authorization](reference/contracts/catalog-v1/catalog-v1.md)
+
 ### reference/contracts/conversation.list
 
 - [conversation.list: Visible Recents v1](reference/contracts/conversation.list/visible-recents-v1.md)
@@ -284,6 +288,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/feed.subscribe
 
 - [feed.subscribe: conversation feed v1](reference/contracts/feed.subscribe/feed-v1.md)
+
+### reference/contracts/ffi
+
+- [FFI v1: the combined library and its exported surface \(core-ffi\)](reference/contracts/ffi/ffi-v1.md)
 
 ### reference/contracts/health.check
 
@@ -313,6 +321,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [monitor.stop: Background process stop v1](reference/contracts/monitor.stop/process-v1.md)
 
+### reference/contracts/node
+
+- [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
+
 ### reference/contracts/node-carrier
 
 - [Node carrier v1: one client stack over any transport](reference/contracts/node-carrier/node-carrier-v1.md)
@@ -337,6 +349,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/placement
 
 - [Placement v1: placement, handoff and failover \(X1/X6\)](reference/contracts/placement/placement-v1.md)
+
+### reference/contracts/projection
+
+- [Projection v1: the letta-code store as log payloads, and back \(R2\)](reference/contracts/projection/projection-v1.md)
 
 ### reference/contracts/reflection.get
 
@@ -397,6 +413,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/shell.state.propose
 
 - [shell.state.propose: shell state v1](reference/contracts/shell.state.propose/shell-state-v1.md)
+
+### reference/contracts/simulator
+
+- [Baken core simulator v1](reference/contracts/simulator/simulator-v1.md)
 
 ### reference/contracts/slash\_command.execute
 

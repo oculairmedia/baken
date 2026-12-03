@@ -192,6 +192,24 @@ fun computeVersionCode(versionName: String): Int {
     return (major * 10_000 + minor * 100 + patch).coerceAtLeast(1)
 }
 
+// The Rust core (libbaken_core.so per ABI) for debug builds only (BakenCoreSliceActivity). The source is
+// cargo-ndk's `-o` tree, -PbakenCoreJniLibs=<dir> or core/target/jniLibs; only libbaken_core.so is taken
+// from it (cargo-ndk also copies unrelated dylib artifacts there). Without it the APK is unchanged.
+val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").orNull?.let(::file)
+    ?: rootDir.resolve("../core/target/jniLibs")
+val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
+val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
+    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so") }
+    into(bakenCoreStagedJniLibs)
+}
+tasks.configureEach {
+    if (name.startsWith("merge") && name.contains("Debug") &&
+        (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))
+    ) {
+        dependsOn(stageBakenCoreJniLibs)
+    }
+}
+
 val computedVersionName = computeVersionName().get() ?: "0.0.0-dev"
 val computedVersionCode = computeVersionCode(computedVersionName)
 
@@ -412,6 +430,10 @@ android {
             // is required by every build variant that exposes Iroh transport;
             // it must not be coupled to the unrelated embedded LettaCode native flag.
             jniLibs.directories.add(file("src/rootDebug/jniLibs").absolutePath)
+        }
+        // The Rust core for the debug-only core slice (BakenCoreSliceActivity): see stageBakenCoreJniLibs.
+        getByName("debug") {
+            jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
         }
         // The `benchmark` buildType (macrobenchmark target) uses the same
         // no-op DebugPerformanceMonitor as release so benchmarks measure
