@@ -148,7 +148,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     // The registry's entries feed an external coding agent's status pane as Compose state, so a
     // status the host reports while the pane is open shows without waiting for another read.
     val rosterEntries by params.subagents.source.rosterEntriesWithHistory.collectAsStateWithLifecycle()
-    // letta-mobile-bglj6.1.19: the shared page reads the OS "Remove animations" setting through
+    // The shared page reads the OS "Remove animations" setting through
     // sharedUI's LocalReducedMotion, the same preference the legacy chat honours.
     val dualView = rememberSubagentDualView(
         parent = target.conversationId?.let(::ConversationId),
