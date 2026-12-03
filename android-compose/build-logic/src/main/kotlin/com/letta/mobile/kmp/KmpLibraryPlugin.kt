@@ -16,7 +16,8 @@ import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
  * source sets).
  *
  * - every `jvm()` target compiles to JVM 17;
- * - the KMP `android {}` target gets `compileSdk`/`minSdk` from the version catalog and JVM 17.
+ * - the KMP `android {}` target gets `compileSdk` (with its minor API level)/`minSdk` from the
+ *   version catalog and JVM 17.
  *
  * desktop / appserver-cli / iroh-wrapper-cli stay on JVM 21 (computer.iroh:iroh needs 21+) and do
  * not apply this plugin. The host-native test target is opt-in per module via [hostNative].
@@ -31,10 +32,12 @@ class KmpLibraryPlugin : Plugin<Project> {
         }
         project.pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
             val compileSdk = project.catalogInt("compileSdk")
+            val compileSdkMinor = project.catalogInt("compileSdkMinor")
             val minSdk = project.catalogInt("minSdk")
             val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
             kotlin.targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
-                this.compileSdk = compileSdk
+                // Includes the minor API level: AndroidX Compose 1.13 AARs require 37.1.
+                compileSdk { version = release(compileSdk) { minorApiLevel = compileSdkMinor } }
                 this.minSdk = minSdk
                 compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
             }
