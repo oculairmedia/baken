@@ -88,7 +88,6 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPh
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneShellUi.kt 173 legacy-pending(ckmub.3)
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneSystemChrome.kt 300 legacy-pending(ckmub.3)
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneWindow.kt 168 legacy-pending(ckmub.3)
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefPluginViewHost.kt 153 platform-service
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/touch/DesktopTouchKeyboardHost.kt 46 legacy-pending(ckmub.3)
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopDreamingPane.kt 108 legacy-pending(ckmub.3)
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/workspace/DesktopWorkspaceFiles.kt 54 legacy-pending(ckmub.3)

@@ -1,7 +1,7 @@
 # Plugin view bridge `lcp-view/1` — for plugin page authors
 
 A plugin page (an `.html` file under `pages/` in your `.lcp` package, declared in the manifest's
-`pages`) runs in a sandbox: an Android WebView, desktop JCEF, or (later) a wasm iframe. It talks to
+`pages`) runs in a sandbox: an Android WebView, a sandboxed frame in the desktop's WebView, or (later) a wasm iframe. It talks to
 the host through **one** API on every platform, `window.lettaView`, which a small shim installs
 before your page's own scripts. Underneath it is JSON-RPC 2.0 over postMessage with a fixed method
 set. Nothing outside that set is answered.
@@ -132,21 +132,23 @@ page lives, and calls `teardown(reason)` to end it. `PluginViewTransport` (pages
 implemented by the `meridian/plugin-view/1` ALPN (s416w.32). `PluginViewTransport.Unavailable` is
 the offline case.
 
-### Desktop (JCEF)
+### Desktop (Nucleus WebView)
 
-The desktop host (`desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/`,
-letta-mobile-s416w.14) serves each page at `letta-plugin://<pluginId>/<pageId>?v=<version>`, a
-standard, secure custom scheme, so every plugin is its own origin. The response carries the CSP and
-`Permissions-Policy` above as real headers, plus `nosniff`, `no-store` and `no-referrer`. The shim
-is an inline script placed first in the page's `<head>`, and `__lettaViewPost` goes through JCEF's
-message router under the name `__lettaCefQuery`. Only the main frame showing the page may post.
-Each view gets its own `CefClient` and an in-memory request context. A request handler holds the
-main frame to the page, subframes to `frameDomains`, and resources to the page's allowlists plus
-`data:`/`blob:`. It refuses popups, downloads and the context menu.
+The desktop host (`plugin-view/src/jvmMain/.../WebViewPluginViewHost.jvm.kt`) shows each page in
+Nucleus's WebView: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux, embedded in the
+window through `NativeView`. The engine cannot answer the page's own request with headers or show the
+host every sub-resource, so the WebView loads a host document instead, and the page runs inside it
+in an `<iframe sandbox="allow-scripts" srcdoc=...>`: an opaque origin with no cookies or storage, no
+popups, no downloads and no navigation of the host document. The page's CSP is its `<meta>` (from
+`PluginPageDocument`), first in its `<head>`, followed by the shim. The host document hands the
+frame its end of a `MessageChannel` with the per-view nonce once the frame loads
+(`PluginPageHandshake`, the same channel script Android uses) and relays what arrives to the native
+bridge; the bridge's answers go back down the channel. Main-frame navigations are refused, and each
+view uses an incognito profile.
 
-The JCEF native bundle (about 360 MB on disk for Windows x64) is downloaded by jcefmaven the first
-time a live view shows. It goes to `~/.letta-mobile/jcef/bundle` (override with
-`-Dletta.pluginViews.jcefDir=<dir>`), and later runs reuse it. While it downloads, the card shows the
-progress. If the download fails (offline on first run), the platform is unsupported, there is no
-display, or `-Dletta.pluginViews.jcef=false` is set, every element stays its fallback card with the
-reason, and the app carries on.
+What the desktop does not do that Android does: the page's `Permissions-Policy` is not delegated to
+the frame (powerful features stay off), sub-resources are held to the page's CSP alone (no
+per-request gate), the engine's default context menu is not removed, a renderer crash after the page
+started is not reported, and `host.teardown` reaches the page only if the view is still on screen
+when the element goes. Windows needs the WebView2 Runtime (or Edge); without a usable engine the
+element keeps showing its fallback card after `view.ready` times out.
