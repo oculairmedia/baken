@@ -184,7 +184,7 @@ class ConversationViewerSubscriptionTest {
         val registry = ConnectionRegistry()
         val v = viewer("conn-A")
         val evicted = mutableListOf<String>()
-        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it }
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
 
         subscription.observe(ConversationId("convA"))(true)
         subscription.observe(ConversationId("convB"))(true)
@@ -202,7 +202,7 @@ class ConversationViewerSubscriptionTest {
         val registry = ConnectionRegistry()
         val v = viewer("conn-A")
         val evicted = mutableListOf<String>()
-        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it }
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
 
         subscription.observe(ConversationId("convA"))(true)
         subscription.observe(ConversationId("convB"))(true)
@@ -222,7 +222,7 @@ class ConversationViewerSubscriptionTest {
         val registry = ConnectionRegistry()
         val v = viewer("conn-A")
         val evicted = mutableListOf<String>()
-        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it }
+        val subscription = ConversationViewerSubscription(registry, registry.claim(v), maxFollowed = 2) { evicted += it.value }
 
         subscription.observe(ConversationId("convA"))(true)
         subscription.observe(ConversationId("convB"))(true)

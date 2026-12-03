@@ -294,25 +294,25 @@ class IrohNodeConnection internal constructor(
      */
     private suspend fun registerAsViewer(conversationId: String) {
         val subscription = viewerSubscription ?: return
-        if (subscription.subscribe(conversationId)) reportJoined(subscription, conversationId)
+        if (subscription.subscribe(conversationId)) reportJoined(subscription, ConversationId(conversationId))
     }
 
-    private fun reportJoined(subscription: ConversationViewerSubscription, conversationId: String) {
+    private fun reportJoined(subscription: ConversationViewerSubscription, conversation: ConversationId) {
         Telemetry.event(
             "IrohNode", "viewer.registered",
             "remoteEndpointId" attr remoteEndpointId,
-            "conversationId" attr conversationId,
+            "conversationId" attr conversation.value,
             "followed" attr subscription.followedConversations.size,
         )
     }
 
     /** A conversation left the follow set past its bound: it stops receiving this connection's pushes. */
-    private fun onFollowEvicted(conversationId: String) {
-        feedConversations -= ModelConversationId(conversationId)
+    private fun onFollowEvicted(conversation: ConversationId) {
+        feedConversations -= ModelConversationId(conversation.value)
         Telemetry.event(
             "IrohNode", "viewer.evicted",
             "remoteEndpointId" attr remoteEndpointId,
-            "conversationId" attr conversationId,
+            "conversationId" attr conversation.value,
             "bound" attr DEFAULT_MAX_FOLLOWED_CONVERSATIONS,
         )
     }
@@ -495,7 +495,7 @@ class IrohNodeConnection internal constructor(
         val subscription = viewerSubscription ?: return null
         // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
         // real join (first read, re-join after eviction) is a registration worth reporting.
-        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, conversationId) }
+        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, ConversationId(conversationId)) }
         return { succeeded ->
             settle(succeeded)
             // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).

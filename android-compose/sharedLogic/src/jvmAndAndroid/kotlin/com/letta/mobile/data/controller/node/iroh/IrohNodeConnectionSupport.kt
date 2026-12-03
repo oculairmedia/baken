@@ -95,7 +95,7 @@ internal class ConversationViewerSubscription(
     private val registry: ConnectionRegistry,
     private val registration: ViewerRegistration,
     private val maxFollowed: Int = DEFAULT_MAX_FOLLOWED_CONVERSATIONS,
-    private val onEvicted: (conversationId: String) -> Unit = {},
+    private val onEvicted: (conversation: ConversationId) -> Unit = {},
 ) {
     init {
         require(maxFollowed > 0) { "a connection must be able to follow at least one conversation" }
@@ -176,7 +176,7 @@ internal class ConversationViewerSubscription(
                 }
             } else if (target !in followed && target !in inFlight.values) {
                 runCatching { registry.unregister(target, viewer) }
-                if (deferredEvictions.remove(target)) runCatching { onEvicted(target) }
+                if (deferredEvictions.remove(target)) runCatching { onEvicted(ConversationId(target)) }
             }
             val newest = inFlight.filterKeys { it > confirmedAt }.maxByOrNull { it.key }?.value
             viewed = (newest ?: confirmed)?.takeIf { it in followed || it in inFlight.values }
@@ -220,7 +220,7 @@ internal class ConversationViewerSubscription(
                 continue
             }
             runCatching { registry.unregister(eldest, viewer) }
-            runCatching { onEvicted(eldest) }
+            runCatching { onEvicted(ConversationId(eldest)) }
         }
         followedSnapshot = followed.toList()
     }
