@@ -69,11 +69,17 @@ internal class RecognitionEvents {
         ended -> emptyList()
         event == SpeechEvent.Started -> listOf(LocalRecognitionEvent.Ready).also { started = true }
         event is SpeechEvent.AudioLevel -> listOf(LocalRecognitionEvent.Level(AudioLevel.clamped(event.level)))
-        event is SpeechEvent.Transcript && !event.isFinal -> partial(event.text)
-        event is SpeechEvent.Transcript -> end(LocalRecognitionEvent.EndOfSpeech, LocalRecognitionEvent.Final(VoiceText(event.text.trim())))
+        event is SpeechEvent.Transcript -> transcript(event)
         event is SpeechEvent.Error -> end(LocalRecognitionEvent.Failed(errorOf(event.kind)))
         else -> end(stopped(finishing))
     }
+
+    private fun transcript(event: SpeechEvent.Transcript): List<LocalRecognitionEvent> =
+        if (event.isFinal) {
+            end(LocalRecognitionEvent.EndOfSpeech, LocalRecognitionEvent.Final(VoiceText(event.text.trim())))
+        } else {
+            partial(event.text)
+        }
 
     private fun partial(text: String): List<LocalRecognitionEvent> {
         if (text.isBlank()) return emptyList()
