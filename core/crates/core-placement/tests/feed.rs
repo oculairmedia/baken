@@ -259,3 +259,78 @@ fn the_gate_follows_f4() {
     );
     assert!(Gate::Active.accepts() && !Gate::Moving.accepts());
 }
+
+#[test]
+fn a_ratified_failover_open_without_its_payload_is_incomplete_not_an_older_epoch() {
+    let view = view();
+    let store = MemoryStore::new();
+    let owner = agent();
+    let judge = MembershipJudge::new(&view, Some(&owner));
+    let log_of = || AgentLog::new(log(), &judge);
+    let pos = |e: &core_log::SignedEntry| Pos {
+        seq: e.header().seq,
+        hash: e.hash(),
+    };
+    let (k1, k2, k3) = (key(1), key(2), key(3));
+    // genesis by N1, a failover to N3, then a rekey by N3 whose parent is the failover epoch.
+    let failover = store
+        .write(|txn| {
+            let Payload::EpochOpen(g) = genesis_payload() else {
+                unreachable!()
+            };
+            let genesis = log_of().genesis(txn, &k1, g, 1).map_err(to_store)?;
+            let (failover_open, _) = log_of()
+                .claim(
+                    txn,
+                    &k3,
+                    &open(Reason::Failover, epoch(1, 1)),
+                    pos(&genesis),
+                    2,
+                )
+                .map_err(to_store)?;
+            // N3 seals to N2 and N2 moves in: the move's epoch is valid, so it ratifies the failover.
+            let after = log_of()
+                .append(txn, &k3, &append_payload(0, "a"), 3)
+                .map_err(to_store)?;
+            let seal = log_of()
+                .seal(txn, &k3, Some(epoch(3, 2)), pos(&after), 4)
+                .map_err(to_store)?;
+            log_of()
+                .claim(
+                    txn,
+                    &k2,
+                    &open(Reason::Move, failover_open.header().epoch),
+                    pos(&seal),
+                    5,
+                )
+                .map_err(to_store)?;
+            Ok::<_, core_store::StoreError>(failover_open)
+        })
+        .expect("write");
+    let before = continuity(&store, &view).expect("line");
+    assert_eq!(
+        before,
+        failover.header().epoch,
+        "a move keeps the failover's continuity line"
+    );
+    // The failover open's payload goes missing; the later move still ratifies its epoch.
+    store
+        .write(|txn| txn.delete_blob(&failover.header().payload_hash))
+        .expect("drop the failover payload");
+    let reader = agent();
+    let judge = MembershipJudge::new(&view, Some(&reader));
+    let result = store.read(|txn| {
+        let line = AgentLog::new(log(), &judge)
+            .canonical_line(txn)
+            .map_err(to_store)?;
+        assert!(
+            line.iter().any(|e| e.entry_hash == failover.hash()),
+            "the ratified failover open stays on the canonical line"
+        );
+        continuity_epoch(&line, txn)
+    });
+    assert!(
+        matches!(result, Err(core_store::StoreError::NotFound(_))),
+        "an unheld failover open on the line must not resolve to the older genesis epoch: {result:?}"
+    );
+}

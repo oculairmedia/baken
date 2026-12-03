@@ -39,26 +39,39 @@ pub const fn breaks_continuity(reason: Reason) -> bool {
 }
 
 /// The epoch whose feed epoch the canonical `line` serves: that of its most recent `epoch_open`
-/// that breaks continuity. Opens whose payload is not held are skipped.
+/// that breaks continuity.
+///
+/// An `epoch_open` whose payload is not held cannot be classified, so the answer is unknown: it
+/// may be a failover, and skipping it would report an older epoch as current.
 ///
 /// # Errors
 ///
-/// A store error.
+/// [`StoreError::NotFound`] when an `epoch_open` newer than the answer has no held payload, or a
+/// store error.
 pub fn continuity_epoch<S: LogStore + ?Sized>(
     line: &[StoredEntry],
     store: &S,
 ) -> Result<Option<Epoch>, StoreError> {
     for entry in line.iter().rev().filter(|e| e.kind == kind::EPOCH_OPEN) {
-        let Some(bytes) = store.blob(&entry.payload_hash)? else {
-            continue;
-        };
-        if let Ok(Payload::EpochOpen(open)) = Payload::decode(entry.kind, &bytes)
-            && breaks_continuity(open.reason)
-        {
+        if opens_a_continuity_line(entry, store)? {
             return Ok(Some(entry.epoch));
         }
     }
     Ok(None)
+}
+
+/// Whether `entry`, an `epoch_open`, starts a continuity line. Its payload must be held.
+fn opens_a_continuity_line<S: LogStore + ?Sized>(
+    entry: &StoredEntry,
+    store: &S,
+) -> Result<bool, StoreError> {
+    let bytes = store
+        .blob(&entry.payload_hash)?
+        .ok_or_else(|| StoreError::NotFound(format!("epoch_open payload at seq {}", entry.seq)))?;
+    Ok(matches!(
+        Payload::decode(entry.kind, &bytes),
+        Ok(Payload::EpochOpen(open)) if breaks_continuity(open.reason)
+    ))
 }
 
 /// `cursor.line`: hex of the first 8 bytes of the entry hash of the log entry holding the
