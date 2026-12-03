@@ -138,11 +138,10 @@ internal object PluginViewTestTags {
     fun notice(elementId: String): String = "canvas-plugin-notice-$elementId"
 }
 
-/** The process's embedded browser: one per process (CEF initialises once), started only when a live view first shows. */
+/** JCEF is an AWT component a Nucleus window cannot host: every live view falls back to its card. */
 internal object DesktopPluginViews {
     val runtime: BrowserRuntime<CefApp> by lazy {
-        val config = JcefConfig.fromSystem()
-        BrowserRuntime(JcefAppStarter(config), disabledReason = config.disabledReason)
+        BrowserRuntime(JcefAppStarter(JcefConfig.fromSystem()), disabledReason = "Live web views are not available in this desktop build yet")
     }
 }
 

@@ -88,8 +88,7 @@ zxing-javase = "3.5.3"
 automerge = "0.0.9-letta1"
 jackson-yaml = "2.20.2"
 compose-runtime = "1.8.3"
-nucleus = "2.1.5"
-nucleus-native-tray = "2.1.6"
+nucleus = "3.0.1"
 jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
 colorpicker = "1.3.0"
@@ -268,6 +267,7 @@ nucleus-system-info = { module = "dev.nucleusframework:nucleus.system-info", ver
 nucleus-darkmode-detector = { module = "dev.nucleusframework:nucleus.darkmode-detector", version.ref = "nucleus" }
 nucleus-system-color = { module = "dev.nucleusframework:nucleus.system-color", version.ref = "nucleus" }
 nucleus-taskbar-progress = { module = "dev.nucleusframework:nucleus.taskbar-progress", version.ref = "nucleus" }
+nucleus-taskbar-progress-tao = { module = "dev.nucleusframework:nucleus.taskbar-progress-tao", version.ref = "nucleus" }
 nucleus-autolaunch = { module = "dev.nucleusframework:nucleus.autolaunch", version.ref = "nucleus" }
 nucleus-launcher-windows = { module = "dev.nucleusframework:nucleus.launcher-windows", version.ref = "nucleus" }
 nucleus-launcher-linux = { module = "dev.nucleusframework:nucleus.launcher-linux", version.ref = "nucleus" }
@@ -276,11 +276,8 @@ nucleus-global-hotkey = { module = "dev.nucleusframework:nucleus.global-hotkey",
 nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager", version.ref = "nucleus" }
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
-nucleus-composenativetray-jvm = { module = "dev.nucleusframework:composenativetray-jvm", version.ref = "nucleus-native-tray" }
-nucleus-decorated-window-core = { module = "dev.nucleusframework:nucleus.decorated-window-core", version.ref = "nucleus" }
-nucleus-decorated-window-awt = { module = "dev.nucleusframework:nucleus.decorated-window-awt", version.ref = "nucleus" }
-nucleus-decorated-window-jni = { module = "dev.nucleusframework:nucleus.decorated-window-jni", version.ref = "nucleus" }
-jewel-decorated-window = { module = "org.jetbrains.jewel:jewel-decorated-window", version.ref = "jewel" }
+nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+jewel-int-ui-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-desktop-material3" }
 compose-desktop-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-desktop-material-icons" }
 skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }

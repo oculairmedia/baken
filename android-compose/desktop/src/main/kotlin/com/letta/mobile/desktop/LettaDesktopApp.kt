@@ -31,13 +31,13 @@ import com.letta.mobile.desktop.chat.DesktopChatSurfaceState
 import com.letta.mobile.desktop.runtime.installDesktopMemoryPressure
 import com.letta.mobile.desktop.workspace.DesktopWorkspaceFileViewerHost
 import dev.nucleusframework.application.NucleusApplicationScope
-import java.awt.Window
+import dev.nucleusframework.application.NucleusWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Application-scoped inputs the desktop shell composes over. */
 internal data class DesktopAppShellBindings(
     val nucleusApplicationScope: NucleusApplicationScope,
-    val window: Window,
+    val window: NucleusWindow,
     val deepLinks: MutableStateFlow<DesktopDeepLinkRequest?>,
     val quickQuery: DesktopQuickQueryCoordinator,
 )

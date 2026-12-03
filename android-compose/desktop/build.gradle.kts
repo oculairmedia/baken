@@ -15,19 +15,10 @@ providers.environmentVariable("LETTA_DESKTOP_BUILD_DIR").orNull
     ?.takeIf(String::isNotBlank)
     ?.let { layout.buildDirectory.set(file(it)) }
 
-// WARNING â€” the Compose versions in libs.versions.toml are FLOORS, not the versions that ship.
-// The runtime classpath resolves the whole `org.jetbrains.compose` atomic group
-// to 1.11.1 by conflict resolution across eight requested versions (1.11.1,
-// 1.10.3, 1.10.0, 1.9.3, 1.9.1, 1.9.0, 1.7.0, 1.7.0-beta01). The 1.11.1 comes
-// transitively from `dev.nucleusframework:composenativetray-jvm`, so a Nucleus
-// bump silently moves the entire Compose runtime under us â€” that is exactly how
-// Jewel's LocalTextContextMenu ABI broke (see the bridge in DesktopJewelTheme).
-// Verify with:
+// Compose on the desktop is 1.13, the version Nucleus 3 is built against (its runtime fails the build
+// when org.jetbrains.compose.ui:ui-desktop resolves lower). Verify with:
 //   ./gradlew :desktop:dependencyInsight --configuration runtimeClasspath \
-//     --dependency org.jetbrains.compose.runtime:runtime
-// Pinning the group deliberately is worth doing, but it must be validated
-// against Jewel AND Nucleus together (both are compiled against different
-// Compose baselines) â€” do it as its own change, not as a drive-by bump.
+//     --dependency org.jetbrains.compose.ui:ui-desktop
 val desktopNodeVersion = "24.13.1"
 // THE letta-code pin (letta-mobile-by4vm.110 D1), shared with the embedded runtime and the wire
 // contract. desktop/runtime/{package.json,package-lock.json,runtime-manifest.json} mirror it
@@ -180,43 +171,6 @@ val buildDesktopMermaidNative = tasks.register<Exec>("buildDesktopMermaidNative"
         manifest.asFile.absolutePath,
     )
 }
-// The pen bridge (native/tablet_input): Windows Ink read directly, because AWT never reports a
-// stylus and Compose Desktop has no stylus path at all. Built and staged exactly like the Mermaid
-// renderer above.
-val tabletNativeLibraryName = when {
-    System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "letta_tablet_input.dll"
-    System.getProperty("os.name").startsWith("Mac", ignoreCase = true) -> "libletta_tablet_input.dylib"
-    else -> "libletta_tablet_input.so"
-}
-val tabletInputDir = rootProject.layout.projectDirectory.dir("native/tablet_input")
-// Its own staging directory: Sync clears whatever it does not own, so two of them pointed at one
-// directory would take turns deleting each other's library.
-val tabletNativeDir = layout.buildDirectory.dir("generated/tablet-native")
-val buildDesktopTabletNative = tasks.register<Exec>("buildDesktopTabletNative") {
-    val manifest = tabletInputDir.file("Cargo.toml")
-    inputs.files(
-        manifest,
-        tabletInputDir.file("Cargo.lock"),
-        fileTree(tabletInputDir.dir("src")),
-        tabletInputDir.file("build.rs"),
-        fileTree(rootProject.layout.projectDirectory.dir("native/octotablet")),
-    )
-    outputs.file(tabletInputDir.file("target/release/$tabletNativeLibraryName"))
-    commandLine(
-        providers.environmentVariable("CARGO").orElse("cargo").get(),
-        "build",
-        "--release",
-        "--locked",
-        "--manifest-path",
-        manifest.asFile.absolutePath,
-    )
-}
-val stageDesktopTabletNative = tasks.register<Sync>("stageDesktopTabletNative") {
-    dependsOn(buildDesktopTabletNative)
-    from(tabletInputDir.file("target/release/$tabletNativeLibraryName"))
-    into(tabletNativeDir)
-}
-
 val stageDesktopMermaidNative = tasks.register<Sync>("stageDesktopMermaidNative") {
     dependsOn(buildDesktopMermaidNative)
     from(mermaidRendererDir.file("target/release/$mermaidNativeLibraryName"))
@@ -232,12 +186,11 @@ val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
 
 sourceSets.main {
     resources.srcDir(mermaidNativeDir)
-    resources.srcDir(tabletNativeDir)
     resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
 tasks.named("processResources") {
-    dependsOn(stageDesktopMermaidNative, stageDesktopTabletNative, stageDesktopBrandIcon)
+    dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
 }
 
 // Keep the Java API and every non-Linux native member from the pinned upstream
@@ -333,38 +286,13 @@ dependencies {
     implementation(libs.nucleus.energy.manager)
     implementation(libs.nucleus.media.control)
     implementation(libs.nucleus.linux.hidpi)
-    // The tray drags in Nucleus's Tao window backend, which registers a
-    // MainDispatcherFactory at load priority 100 and so wins Dispatchers.Main
-    // over kotlinx-coroutines-swing for the WHOLE process. Its dispatcher only
-    // queues: it drains when the native Tao event loop pumps, and this app runs
-    // NucleusBackend.Awt, so that loop never exists and every task dispatched to
-    // Dispatchers.Main is lost forever. paging-compose hardcodes Dispatchers.Main
-    // as its presenter dispatcher on desktop, which is why the canonical
-    // transcript sat on a spinner with rows already loaded (letta-mobile-x13xi).
-    // We never call Tao â€” the backend below is AWT + JNI â€” so keep it off the
-    // classpath entirely rather than leaving a dead Main dispatcher installed.
-    implementation(libs.nucleus.composenativetray.jvm) {
-        exclude(group = "dev.nucleusframework", module = "nucleus.decorated-window-tao")
-    }
-    // Letta Desktop embeds JCEF and uses Swing/AWT integration, so Nucleus must
-    // use its portable JNI-backed AWT window backend rather than Tao.
-    //
-    // letta-mobile-scedm: `DecoratedWindow`/`TitleBar` (core+awt, compile-time
-    // API) plus the JNI native backend (runtime-only â€” installs a real Win32
-    // WndProc subclass on Windows) replace the hand-rolled
-    // `undecorated = true` Window + DwmSetWindowAttribute-only chrome. That
-    // combination lost Aero Snap, Snap Layouts, DWM min/max/restore
-    // animations, and the standard drop shadow because the OS never saw a
-    // real WS_CAPTION/WS_THICKFRAME frame. Nucleus's JNI backend keeps a real
-    // native frame under custom-drawn chrome instead â€” the maintained
-    // alternative to subclassing GWLP_WNDPROC ourselves via JNA.
-    implementation(libs.nucleus.decorated.window.core)
-    implementation(libs.nucleus.decorated.window.awt)
-    // `DecoratedWindow`/`TitleBar` themselves (the public entry points we call
-    // from DesktopJewelWindow.kt) are published from this module, not -core â€”
-    // it must be a compile-time dependency, not runtimeOnly.
-    implementation(libs.nucleus.decorated.window.jni)
-    implementation(libs.jewel.decorated.window)
+    // The native tray icon and its menu (Nucleus's own, no AWT SystemTray).
+    implementation(libs.nucleus.tray)
+    // Taskbar progress and attention on a Nucleus window (the AWT overloads in taskbar-progress need a
+    // java.awt.Window, which a Tao window is not).
+    implementation(libs.nucleus.taskbar.progress.tao)
+    // Jewel's Int UI theme and controls for the desktop panes; the window itself is Nucleus's.
+    implementation(libs.jewel.int.ui.standalone)
     implementation(libs.compose.desktop.material3)
     implementation(libs.compose.desktop.material.icons)
     implementation(libs.skiko.awt)
@@ -458,19 +386,6 @@ tasks.register<JavaExec>("runShaderLookdev") {
     classpath = sourceSets.main.get().runtimeClasspath
     // Variant carousel folder: *.sksl files here are polled live by the window.
     systemProperty("lookdev.shaderDir", layout.projectDirectory.dir("lookdev-shaders").asFile.absolutePath)
-}
-
-/**
- * Drives the "open a new canvas" crash on its own, in a loop, so it can be bisected without a
- * person clicking. Exits 1 on REPRO-FAILED, 0 on REPRO-CLEAN. Takes the same -PcomposeLayers
- * override as the app.
- */
-tasks.register<JavaExec>("runCanvasCrashRepro") {
-    group = "verification"
-    description = "Reproduces the RootNodeOwner-disposed crash when a new canvas is opened."
-    mainClass.set("com.letta.mobile.desktop.canvas.CanvasOpenCrashReproKt")
-    classpath = sourceSets.main.get().runtimeClasspath
-    providers.gradleProperty("composeLayers").orNull?.let { systemProperty("compose.layers.type", it) }
 }
 
 // Dedicated runner for the Canvas Workspace debug window (P0 interactive review).
@@ -601,11 +516,6 @@ nucleus.application {
     // text components, so the touch keyboard never pops).
     javaHome = packagingJavaHome
 
-    // Windows touch: AWT still turns each finger into touch-caused mouse events,
-    // and the only flag that says so sits behind sun.awt.AWTAccessor.
-    // DesktopTouchEchoFilter reads it to drop that copy, since fingers reach
-    // Compose as real touch (ComposeTouchInjector).
-    //
     // The Windows touch keyboard: DesktopWindowsTouchKeyboard reflects onto
     // WToolkit.showTouchKeyboard/hideTouchKeyboard to raise the touch
     // keyboard, since the COM ITipInvocation route is dead on Windows 11
@@ -618,10 +528,7 @@ nucleus.application {
     // --java-options, so dev runs and installed builds stay in sync; verify a
     // packaged build with:
     //   findstr add-opens "<install dir>\app\Meridian Desktop.cfg"
-    jvmArgs(
-        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
-        "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
-    )
+    jvmArgs("--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED")
 
     if (isLinuxHost) {
         // jpackage expands $APPDIR to lib/app at launch, including after AppImage relocation.
@@ -1308,7 +1215,6 @@ fun JavaExec.configurePhoneLaunch() {
     group = "application"
     workingDir = projectDir
     jvmArgs(
-        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
         "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
         "-XX:+ExplicitGCInvokesConcurrent",
     )
