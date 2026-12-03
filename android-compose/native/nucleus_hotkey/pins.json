@@ -1,12 +1,13 @@
 {
-  "version": "2.1.5",
-  "commit": "d6bbfea323b1899b0db47acb3ae351859819c80f",
-  "jar_sha256": "b819415f34cb8e86bcf0e55e61d85fb8a5518bc9cc3b4086d82b483ad88673e1",
+  "version": "3.0.1",
+  "commit": "583497f9f597bbd9a85cd6b09b0dc61d69d22d43",
+  "jar_sha256": "bb83f0beb17b63ddf71f99dd0f4cbba2b237f69e5a858af0088888c0e7462627",
   "files": {
-    "global-hotkey/src/main/native/linux/nucleus_global_hotkey_linux.c": "66f102edbdd02f82605e5772172ca4a65c9d7cc2e5034c31e7778977ef6119dd",
-    "global-hotkey/src/main/native/linux/nucleus_hotkey_keys.h": "02c0158800ca341e72604e74defe388766f3e8d60d536bd10ffa680961f1e4cc",
+    "global-hotkey/src/main/native/linux/nucleus_global_hotkey_linux.c": "2962e01255e012e599c8bd8e768b2d036902a507c7572f0bdd43be5c72c8767c",
+    "global-hotkey/src/main/native/linux/nucleus_hotkey_keys.h": "fbd1b1e9d72202c7240e1a24dadff06252e1f4ea8b0583c0ec5bd2e659bc9436",
     "global-hotkey/src/main/native/linux/build.sh": "0704698157a802a59ada5533b1a8ca8b726df94c4217b2eb9b1b6dc318b56b13",
-    "LICENSE": "6381573681eaf927c04185acf8a3fd73399f4e3bdd7e827ddd5adda5fc12d541"
+    "native-common/nucleus_jni.h": "6441d275192d414ef21c62326239ef2d2e3869f6ab81f56eca35be8a067f43d5",
+    "LICENSE": "4d4ebaa732afbe7f9d1c9e932db0ed75662471f53786c8c2bf38353927f62a54"
   },
-  "patched_source_sha256": "bb4d1c125a0fa3e75b98bf5625988604dc055d8355c5480494419495194deabf"
+  "patched_source_sha256": "caaf59344c9083fe0f1dae35925f067ee2320fb227cd7c32bf724821d8b22f2b"
 }

@@ -1,12 +1,13 @@
 # Linux Nucleus hotkey JNI
 
-Nucleus 2.1.5 `x11_grab` discards the process's previous XErrorHandler,
+Nucleus `x11_grab` (2.1.5 through the pinned 3.0.1) discards the process's previous XErrorHandler,
 leaving Xlib's fatal default installed. PR #2233's packaged GDB trace proves
 this makes a later AWT SetInputFocus BadMatch terminate the app.
 
 `pins.json` identifies the exact upstream commit, Maven JAR and SHA-256 of
 each downloaded source input (including upstream build definitions and MIT
-license). `preserve-xerror-handler.patch` changes only the two handler calls.
+license, and the shared `native-common/nucleus_jni.h` header the 3.x source includes).
+`preserve-xerror-handler.patch` changes only the two handler calls.
 The Gradle Linux-only dependency builds a derived JAR under `desktop/build`,
 replacing just `nucleus/native/linux-x64/libnucleus_global_hotkey.so`.
 Every other member is checked byte-for-byte; Windows uses its original Maven
