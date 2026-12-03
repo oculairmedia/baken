@@ -12,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
 import com.letta.mobile.data.controller.node.iroh.feed.FeedRoutes
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.transport.appserver.AppServerPermissionMode
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -69,6 +71,7 @@ class FeedReaderReceivesForeignTurnsTest {
         val read = phone.feedSubscribe(AGENT.value, CONVERSATION.value)
         assertEquals("true", read["success"]?.jsonPrimitive?.content, "the feed read is answered: $read")
         assertEquals(1, registry.viewersFor(CONVERSATION.value).size, "the phone follows the conversation")
+        runCurrent() // the host resolves the owner and attaches off the read path
 
         // Another client (CLI, cron, a second device) runs a turn in that conversation.
         appServer.anotherClientRunsATurn(CONVERSATION.value, serverStartedTurn())
@@ -141,7 +144,93 @@ class FeedReaderReceivesForeignTurnsTest {
         assertEquals(listOf(CONVERSATION.value), appServer.starts, "only the first generation attached it")
     }
 
-    private fun TestScope.startHost(appServer: RuntimeRoutingAppServer, journal: FeedJournalStore, registry: ConnectionRegistry) {
+    /**
+     * A read names an agent, but only the host's records may say whose runtime it starts: with no recorded owner the host asks
+     * the App Server whose conversation it is, and attaches under that owner, never under the one the read named.
+     */
+    @Test
+    fun aFollowedConversationIsAttachedUnderItsAppServerOwnerNotTheAgentTheReadNamed() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry, serverOwner = { OWNER_C })
+        val phone = feedReader(appServer.controller, journal, registry)
+
+        phone.feedSubscribe(NAMED_B, CONVERSATION.value)
+        runCurrent()
+
+        assertEquals(listOf("$OWNER_C/${CONVERSATION.value}"), appServer.startedAs, "attached under the App Server's owner only")
+    }
+
+    /** The journal's recorded owner decides, whatever agent the read named. */
+    @Test
+    fun theJournalsRecordedOwnerWinsOverTheAgentTheReadNamed() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        journal.openTurn(AGENT, CONVERSATION, "earlier-turn").append("""{"message_type":"assistant_message","content":"hi"}""")
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry, serverOwner = { null })
+        val phone = feedReader(appServer.controller, journal, registry)
+
+        phone.feedSubscribe(NAMED_B, CONVERSATION.value)
+        runCurrent()
+
+        assertEquals(listOf("${AGENT.value}/${CONVERSATION.value}"), appServer.startedAs, "attached under the recorded owner only")
+    }
+
+    /** A `conv-default-<agent>` alias names its own owner: that agent's default conversation is attached. */
+    @Test
+    fun aDefaultConversationAliasIsAttachedUnderTheAgentItNames() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry, serverOwner = { error("an alias needs no lookup") })
+        val phone = feedReader(appServer.controller, journal, registry)
+
+        phone.feedSubscribe(NAMED_B, IdFormats.defaultConversationIdFor(AGENT.value))
+        runCurrent()
+
+        assertEquals(listOf("${AGENT.value}/${IdFormats.DEFAULT_CONVERSATION_ID}"), appServer.startedAs)
+    }
+
+    /** When neither the journal nor the App Server can say who owns a conversation, the host starts nothing for a read. */
+    @Test
+    fun aConversationWhoseOwnerTheHostCannotResolveIsNotAttached() = runTest {
+        val appServer = RuntimeRoutingAppServer()
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry, serverOwner = { null })
+        val phone = feedReader(appServer.controller, journal, registry)
+
+        phone.feedSubscribe(NAMED_B, CONVERSATION.value)
+        runCurrent()
+
+        assertEquals(emptyList(), appServer.startedAs, "no runtime started under the agent a read named")
+    }
+
+    /** A refused start is retried later, not on every read of the conversation. */
+    @Test
+    fun aRefusedStartIsNotRetriedOnEveryRead() = runTest {
+        val appServer = RuntimeRoutingAppServer().apply { refuseStarts = true }
+        val journal = FeedJournalStore()
+        val registry = ConnectionRegistry()
+        startHost(appServer, journal, registry)
+        val phone = feedReader(appServer.controller, journal, registry)
+
+        repeat(3) {
+            phone.feedSubscribe(AGENT.value, CONVERSATION.value)
+            runCurrent()
+        }
+
+        assertEquals(1, appServer.starts.size, "one refused start, then back off: ${appServer.starts}")
+    }
+
+    private fun TestScope.startHost(
+        appServer: RuntimeRoutingAppServer,
+        journal: FeedJournalStore,
+        registry: ConnectionRegistry,
+        serverOwner: suspend (com.letta.mobile.data.model.ConversationId) -> String? = { AGENT.value },
+    ) {
         val endpoint = IrohNodeEndpoint(
             appServerLinks = ::serveIrohCarrierLink,
             scope = backgroundScope,
@@ -149,6 +238,9 @@ class FeedReaderReceivesForeignTurnsTest {
             connectionRegistry = registry,
             turnJournal = journal,
         )
+        // The App Server's answer to conversation_retrieve, as the host's admin routes install it.
+        endpoint.adminRpcRouter.conversationOwner = serverOwner
+        endpoint.journalReads = EmptyCoroutineContext
         endpoint.startTurnHost(appServer.controller)
         runCurrent()
     }
@@ -162,6 +254,12 @@ class FeedReaderReceivesForeignTurnsTest {
 
         /** Every runtime_start the wrapper sent, by conversation, across connections. */
         val starts = mutableListOf<String>()
+
+        /** Every runtime_start the wrapper sent, as `agent/conversation`. */
+        val startedAs = mutableListOf<String>()
+
+        /** The App Server refuses every runtime_start (an agent it does not know, say). */
+        var refuseStarts = false
         private val frames = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
         private val state = MutableStateFlow<AppServerControllerState>(AppServerControllerState.Connected)
         val controller: AppServerController = object : AppServerController by FakeAppServerController() {
@@ -176,6 +274,8 @@ class FeedReaderReceivesForeignTurnsTest {
                 forceDeviceStatus: Boolean,
             ): CanonicalRuntime {
                 starts += conversationId.value
+                startedAs += "${agentId.value}/${conversationId.value}"
+                if (refuseStarts) error("runtime_start refused")
                 attached += conversationId.value
                 return CanonicalRuntime(AppServerRuntimeScope(agentId.value, conversationId.value))
             }
@@ -259,6 +359,8 @@ class FeedReaderReceivesForeignTurnsTest {
     private companion object {
         const val PHONE = "pixel-2-xl"
         const val TABLET = "pixel-tablet"
+        const val NAMED_B = "agent-b0000000-0000-0000-0000-00000000000b"
+        const val OWNER_C = "agent-c0000000-0000-0000-0000-00000000000c"
     }
 }
 

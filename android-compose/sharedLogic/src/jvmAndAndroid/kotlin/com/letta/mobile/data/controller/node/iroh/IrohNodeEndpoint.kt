@@ -28,7 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.runCatchingCancellable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
@@ -38,6 +40,7 @@ import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.controller.node.link.NodeConnectionWire
 
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.Json
@@ -441,6 +444,9 @@ class IrohNodeEndpoint(
         return host
     }
 
+    /** Where the followed-runtime attacher reads the journal's recorded owners (which may read its files); tests run it inline. */
+    internal var journalReads: CoroutineContext = Dispatchers.IO
+
     /**
      * Every conversation a connection follows through the feed is attached on [controller]'s App Server
      * connection (once per App Server generation, and again after a reconnect), so the turns other clients run there reach
@@ -451,7 +457,11 @@ class IrohNodeEndpoint(
             scope = host.scope,
             controller = controller,
             stillFollowed = connectionRegistry::isViewed,
-            ownerOf = turnJournal::ownerOf,
+            // The journal may read its files; the App Server answers conversation_retrieve (cached by the router).
+            recordedOwner = { conversation ->
+                withContext(journalReads) { turnJournal.ownerOf(conversation) }
+                    ?: adminRpcRouter.recordedOwnerOf(conversation)?.let(::AgentId)
+            },
         )
         connectionRegistry.feedFollowListener = attacher::follow
         host.scope.launch {
