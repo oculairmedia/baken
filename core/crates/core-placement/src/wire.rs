@@ -228,13 +228,19 @@ impl PlaceMessage {
     }
 
     /// The framed bytes: `u32 BE` length, then the body.
-    #[must_use]
-    pub fn encode_frame(&self) -> Vec<u8> {
+    ///
+    /// # Errors
+    /// Returns a length error when the body exceeds the frame limit.
+    pub fn encode_frame(&self) -> Result<Vec<u8>, PlaceWireError> {
         let body = self.encode_body();
+        if body.len() > MAX_FRAME {
+            return Err(PlaceWireError::Length);
+        }
+        let len = u32::try_from(body.len()).map_err(|_| PlaceWireError::Length)?;
         let mut out = Vec::with_capacity(body.len() + 4);
-        out.extend_from_slice(&u32::try_from(body.len()).unwrap_or(u32::MAX).to_be_bytes());
+        out.extend_from_slice(&len.to_be_bytes());
         out.extend_from_slice(&body);
-        out
+        Ok(out)
     }
 
     /// Decodes a framed message.

@@ -274,7 +274,7 @@ fn generate() -> Json {
     let wire: Vec<Json> = messages()
         .into_iter()
         .map(|(name, m)| {
-            json!({"name": name, "type": m.type_number(), "hex": encode_hex(&m.encode_frame())})
+            json!({"name": name, "type": m.type_number(), "hex": encode_hex(&m.encode_frame().expect("frame"))})
         })
         .collect();
     let log_bytes = || Value::Bytes(log().as_bytes().to_vec());
@@ -323,7 +323,9 @@ fn vectors_are_current() {
     let path = contract_path(FILE);
     if std::env::var_os("BAKEN_REGEN_FIXTURES").is_some() {
         let text = serde_json::to_string_pretty(&generated).expect("json") + "\n";
-        std::fs::write(&path, text).expect("write fixture");
+        let staged = path.with_extension("json.tmp");
+        std::fs::write(&staged, text).expect("write staged fixture");
+        std::fs::rename(&staged, &path).expect("replace fixture");
     }
     let stored = load_value(FILE).expect("fixture loads");
     assert_eq!(
@@ -390,7 +392,12 @@ fn vectors_verify() {
         let bytes = decode_hex(case["hex"].as_str().expect("hex")).expect("hex");
         let message = PlaceMessage::decode_frame(&bytes).expect("decodes");
         assert_eq!(message.type_number(), case["type"].as_u64().expect("type"));
-        assert_eq!(message.encode_frame(), bytes, "{}", case["name"]);
+        assert_eq!(
+            message.encode_frame().expect("frame"),
+            bytes,
+            "{}",
+            case["name"]
+        );
     }
     for case in f["wire_errors"].as_array().expect("errors") {
         let bytes = decode_hex(case["hex"].as_str().expect("hex")).expect("hex");
