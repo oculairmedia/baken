@@ -299,6 +299,13 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             .filter(|e| e.seq == parent.seq && e.log_id == self.log_id)
             .ok_or_else(|| LogError::ClaimRejected("unknown parent".into()))?;
         let parent_payload = load_payload(store, &parent_entry)?;
+        // log-v1 R-52 requires the sealed-to term before allocating a non-move claim.
+        if parent_entry.kind == kind::EPOCH_SEAL
+            && open.reason != Reason::Move
+            && parent_payload.is_none()
+        {
+            return Err(LogError::ClaimRejected("missing seal payload".into()));
+        }
         // A claim over a seal (other than the move the seal names) goes above the sealed-to epoch,
         // so a late open by the seal's target is a divergent tail rather than a tie on `n`.
         let sealed_to = match &parent_payload {
