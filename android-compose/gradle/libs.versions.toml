@@ -94,7 +94,6 @@ kuiver = "0.3.0"
 colorpicker = "1.3.0"
 texty = "1.0.0-alpha"
 calendar = "2.10.1"
-jcefmaven = "146.0.10"
 rive = "11.12.0"
 jna = "5.17.0"
 skiko = "0.9.37.3"
@@ -277,6 +276,7 @@ nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+nucleus-webview = { module = "dev.nucleusframework:nucleus.webview", version.ref = "nucleus" }
 jewel-int-ui-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-desktop-material3" }
 compose-desktop-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-desktop-material-icons" }
@@ -286,7 +286,6 @@ kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
 colorpicker = { module = "com.github.skydoves:colorpicker-compose", version.ref = "colorpicker" }
 texty = { module = "com.arjunjadeja:texty", version.ref = "texty" }
 calendar-compose-multiplatform = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
-jcefmaven = { module = "me.friwi:jcefmaven", version.ref = "jcefmaven" }
 rive-android = { module = "app.rive:rive-android", version.ref = "rive" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
