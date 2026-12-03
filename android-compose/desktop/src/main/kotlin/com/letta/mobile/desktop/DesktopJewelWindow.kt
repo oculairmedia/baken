@@ -111,12 +111,9 @@ internal fun DesktopJewelWindow(
                         }
                     }
                     val quoteSink = remember { com.letta.mobile.ui.text.QuoteSink() }
-                    // Image paste reads the clipboard this window's text fields paste from: on the Linux
-                    // native image AWT is headless and only the Tao (GTK) clipboard answers.
+                    // Image paste reads this window's clipboard: on the Linux native image only Tao's (GTK) answers.
                     val windowClipboard = androidx.compose.ui.platform.LocalClipboard.current
-                    androidx.compose.runtime.SideEffect {
-                        ingress.clipboard = DesktopClipboardContents.forWindow(windowClipboard)
-                    }
+                    androidx.compose.runtime.SideEffect { ingress.clipboard = com.letta.mobile.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard) }
                     CompositionLocalProvider(
                         com.letta.mobile.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,

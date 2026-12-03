@@ -22,6 +22,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.desktop.chat.DesktopImageAttachmentLoader
+import com.letta.mobile.ui.clipboard.AwtClipboardTransfers
+import com.letta.mobile.ui.clipboard.ClipboardTransfers
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import kotlinx.coroutines.CoroutineScope
@@ -38,15 +40,10 @@ internal data class DesktopImageIngressConfig(
 /**
  * One window's image ingress: files dropped anywhere on the window and images pasted with
  * Ctrl/Cmd+V go to whichever chat registered a sink ([DesktopImageIngressEffect]). The window
- * root carries [dropTarget] and offers its key events to [onPreviewKeyEvent].
- *
- * The clipboard is read through [clipboard] ([DesktopClipboardContents.forWindow]); the window binds
- * its Compose clipboard once its content composes.
+ * root carries [dropTarget] and offers its key events to [onPreviewKeyEvent], which reads [clipboard].
  */
 @OptIn(ExperimentalComposeUiApi::class)
-internal class DesktopImageIngressRouter(
-    var clipboard: DesktopClipboardContents = AwtClipboardContents,
-) {
+internal class DesktopImageIngressRouter(var clipboard: ClipboardTransfers = AwtClipboardTransfers) {
     private val sink: MutableState<DesktopImageIngressSink?> = mutableStateOf(null)
 
     /** Whether an OS drag is hovering the window, for the drop-hint overlay. */
@@ -59,18 +56,13 @@ internal class DesktopImageIngressRouter(
         return { if (sink.value === next) sink.value = null }
     }
 
-    /**
-     * An image paste goes to the chat; anything else is left to the focused text field. When the
-     * clipboard cannot be read without waiting (the GTK clipboard on Linux), the key event goes on to
-     * the text field and an image or image file found afterwards is attached as well.
-     */
+    /** An image paste goes to the chat, else to the text field; a clipboard that answers late (GTK) feeds both. */
     fun onPreviewKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown || event.key != Key.V) return false
         if (!event.isCtrlPressed && !event.isMetaPressed) return false
         val target = sink.value ?: return false
         val source = clipboard
-        val now = source.readNow()
-        if (now != null) return pasteImage(now, target)
+        source.readNow()?.let { return pasteImage(it, target) }
         target.scope.launch { source.read()?.let { pasteImage(it, target) } }
         return false
     }

@@ -2530,6 +2530,31 @@ public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public final fun getStore ()Lcom/letta/mobile/data/voice/session/VoiceSetupStore;
 }
 
+public final class com/letta/mobile/ui/clipboard/AwtClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/clipboard/AwtClipboardTransfers;
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readNow ()Ljava/awt/datatransfer/Transferable;
+}
+
+public abstract interface class com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field Companion Lcom/letta/mobile/ui/clipboard/ClipboardTransfers$Companion;
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readNow ()Ljava/awt/datatransfer/Transferable;
+}
+
+public final class com/letta/mobile/ui/clipboard/ClipboardTransfers$Companion {
+	public final fun forWindow (Landroidx/compose/ui/platform/Clipboard;Z)Lcom/letta/mobile/ui/clipboard/ClipboardTransfers;
+	public static synthetic fun forWindow$default (Lcom/letta/mobile/ui/clipboard/ClipboardTransfers$Companion;Landroidx/compose/ui/platform/Clipboard;ZILjava/lang/Object;)Lcom/letta/mobile/ui/clipboard/ClipboardTransfers;
+}
+
+public final class com/letta/mobile/ui/clipboard/ComposeClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field $stable I
+	public fun <init> (Landroidx/compose/ui/platform/Clipboard;)V
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readNow ()Ljava/awt/datatransfer/Transferable;
+}
+
 public final class com/letta/mobile/ui/components/ComposableSingletons$ImageDropOverlayKt {
 	public static final field INSTANCE Lcom/letta/mobile/ui/components/ComposableSingletons$ImageDropOverlayKt;
 	public fun <init> ()V

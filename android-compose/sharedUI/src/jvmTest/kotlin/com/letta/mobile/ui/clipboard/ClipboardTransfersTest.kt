@@ -1,4 +1,4 @@
-package com.letta.mobile.desktop
+package com.letta.mobile.ui.clipboard
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
@@ -13,7 +13,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
-class DesktopClipboardContentsTest {
+class ClipboardTransfersTest {
     private val image = object : Transferable {
         val pixels = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
 
@@ -34,19 +34,19 @@ class DesktopClipboardContentsTest {
 
     @Test
     fun headlessAwtReadsTheWindowClipboard() {
-        val contents = DesktopClipboardContents.forWindow(FakeClipboard(null), headless = true)
-        assertTrue(contents is ComposeClipboardContents, "a headless AWT (the Linux native image) has no system clipboard")
+        val contents = ClipboardTransfers.forWindow(FakeClipboard(null), headless = true)
+        assertTrue(contents is ComposeClipboardTransfers, "a headless AWT (the Linux native image) has no system clipboard")
     }
 
     @Test
     fun headfulAwtKeepsTheSynchronousSystemClipboard() {
-        assertSame(AwtClipboardContents, DesktopClipboardContents.forWindow(FakeClipboard(null), headless = false))
-        assertSame(AwtClipboardContents, DesktopClipboardContents.forWindow(null, headless = true))
+        assertSame(AwtClipboardTransfers, ClipboardTransfers.forWindow(FakeClipboard(null), headless = false))
+        assertSame(AwtClipboardTransfers, ClipboardTransfers.forWindow(null, headless = true))
     }
 
     @Test
     fun theWindowClipboardHandsOverItsImageFlavor() = runTest {
-        val contents = ComposeClipboardContents(FakeClipboard(ClipEntry(image)))
+        val contents = ComposeClipboardTransfers(FakeClipboard(ClipEntry(image)))
         assertNull(contents.readNow(), "the GTK clipboard is never read on the key event itself")
         val read = contents.read()
         assertTrue(read?.isDataFlavorSupported(DataFlavor.imageFlavor) == true)
@@ -54,6 +54,6 @@ class DesktopClipboardContentsTest {
 
     @Test
     fun anEmptyWindowClipboardReadsAsNothing() = runTest {
-        assertNull(ComposeClipboardContents(FakeClipboard(null)).read())
+        assertNull(ComposeClipboardTransfers(FakeClipboard(null)).read())
     }
 }
