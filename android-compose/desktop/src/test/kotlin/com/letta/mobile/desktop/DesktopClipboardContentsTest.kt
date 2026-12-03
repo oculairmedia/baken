@@ -30,8 +30,6 @@ class DesktopClipboardContentsTest {
         override suspend fun setClipEntry(clipEntry: ClipEntry?) {
             entry = clipEntry
         }
-
-        override val nativeClipboard: java.awt.datatransfer.Clipboard = java.awt.datatransfer.Clipboard("fake")
     }
 
     @Test
