@@ -31,6 +31,9 @@ import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import com.letta.mobile.data.shell.ShellRouteWalk
 import com.letta.mobile.data.transport.iroh.readiness.IrohReadinessProbe
+import com.letta.mobile.desktop.probes.DesktopNativeProbes
+import com.letta.mobile.desktop.touch.DesktopWindowsInputPane
+import androidx.compose.ui.platform.LocalClipboard
 import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.delay
@@ -165,8 +168,15 @@ private fun runDesktopApplication(
                             DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
                             activationHandler.completeHides(nucleusWindow)
                         }
-                        // Unattended launches only (CI smoke, native metadata tracing): prove Iroh is up, walk every page, quit.
+                        // Unattended launches only (CI smoke, native metadata tracing): probe the native paths
+                        // user actions reach, prove Iroh is up, walk every page, quit.
+                        val clipboard = LocalClipboard.current
                         LaunchedEffect(Unit) {
+                            val probeReport = DesktopNativeProbes.requestedReport()
+                            if (probeReport != null || ShellRouteWalk.requestedDwell() != null) {
+                                val results = DesktopNativeProbes.runAll(clipboard, windowNativeProbes())
+                                probeReport?.let { DesktopNativeProbes.report(it, results) }
+                            }
                             IrohReadinessProbe.requestedMarker()?.let { IrohReadinessProbe.report(it, timeout = 60.seconds) }
                             val dwell = ShellRouteWalk.requestedDwell() ?: return@LaunchedEffect
                             ShellRouteWalk.walk(dwell) { deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), URI(it)) }
@@ -313,6 +323,17 @@ internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
 private fun keepWindowsAwtHeadful() {
     if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
 }
+
+/** The native probes of this window's own Windows bindings: the touch keyboard pane and the quick query's title read. */
+private fun windowNativeProbes(): Map<String, suspend () -> String> =
+    if (Platform.Current != Platform.Windows) {
+        emptyMap()
+    } else {
+        mapOf(
+            "touch-keyboard-pane" to suspend { "hide answered ${DesktopWindowsInputPane.hide()}" },
+            "foreground-window" to suspend { "title ${foregroundWindowTitleOrThrow()?.length ?: 0} chars" },
+        )
+    }
 
 /** What Compose throws when it measures a scene layer whose root node has gone. */
 private const val DISPOSED_SCENE_OWNER = "RootNodeOwner is already disposed"
