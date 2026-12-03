@@ -81,7 +81,6 @@ class ApiContractPluginTest {
                 when {
                     System.getProperty("os.name").startsWith("Windows") -> mingwX64("hostNative")
                     System.getProperty("os.name") == "Mac OS X" && System.getProperty("os.arch") == "aarch64" -> macosArm64("hostNative")
-                    System.getProperty("os.name") == "Mac OS X" -> macosX64("hostNative")
                     else -> linuxX64("hostNative")
                 }
             }

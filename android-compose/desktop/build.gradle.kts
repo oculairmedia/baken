@@ -75,16 +75,20 @@ plugins {
     id("io.gitlab.arturbosch.detekt")
     id("org.jetbrains.compose")
     id("dev.nucleusframework")
-    // Kotzilla observability â€” JVM (Desktop) target. The plugin's
-    // generated `io.kotzilla.generated.initKotzillaConfig()` is called
-    // from Desktop's `main()` via the shared `startKotzillaMonitoring()`
-    // wrapper in sharedLogic/jvmMain. Per-platform wiring because
-    // sharedLogic is a KMP module and the plugin generates code into
-    // commonMain that pulls in JVM/Android-only SDK classes â€” applying
-    // it there breaks Kotlin/Native test targets.
-    id("io.kotzilla.kotzilla-plugin")
     // The `brand` extension: product name and icon paths from branding/brand.properties.
     id("com.letta.mobile.brand")
+}
+
+// Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true).
+// The plugin's generated `io.kotzilla.generated.initKotzillaConfig()` is called from main() through
+// the shared startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively
+// and does nothing when the plugin was not applied. Not applied by default because its Compose
+// instrumentation is a compiler plugin that still registers the legacy ComponentRegistrar, which
+// Kotlin 2.4.21 removed (this build is on 2.5.0): with the plugin applied, the desktop compilation
+// fails while the compiler loads plugins (NoClassDefFoundError: ComponentRegistrar). Turn it back on
+// by default once Kotzilla ships a plugin that loads under the repo's Kotlin.
+if (providers.gradleProperty("kotzilla").orNull == "true") {
+    apply(plugin = "io.kotzilla.kotzilla-plugin")
 }
 
 composeCompiler {

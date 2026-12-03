@@ -259,9 +259,9 @@ stops at the first failure. Artifacts may therefore contain only outputs complet
 before that failure; missing output is not evidence that a contract is unchanged.
 The artifacts are `api-contract-<commit>` (Linux) and
 `api-contract-windows-<commit>` (Windows). Preserve the real compiler output bytes;
-never relabel one platform's dump as another. macOS uses its own compiler target
-root (`api/macos_arm64` or `api/macos_x64`); initialize it with `apiDump` before
-checking on a Mac. Linux and Windows are the CI-verified host contracts.
+never relabel one platform's dump as another. Apple-silicon macOS uses its own compiler target
+root (`api/macos_arm64`); initialize it with `apiDump` before checking on a Mac.
+Intel Macs have no host-native target (Kotlin 2.5.0 dropped macOS x64). Linux and Windows are the CI-verified host contracts.
 
 To prepare both host snapshots from any workstation, dispatch the isolated
 capture workflow on the branch containing the intended API change:

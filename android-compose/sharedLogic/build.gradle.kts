@@ -25,7 +25,7 @@ plugins {
     // plugin per-platform instead:
     //   - :app (Android) — gated by -Pkotzilla=true, applies kotzilla.json
     //     from this module's source set
-    //   - :desktop (JVM) — applied unconditionally, uses the same kotzilla.json
+    //   - :desktop (JVM) — gated by -Pkotzilla=true, uses the same kotzilla.json
     // The shared `KotzillaKmpMonitoring` wrapper lives in this module's
     // jvmMain (JVM-only reflection) and is callable from both.
 }
