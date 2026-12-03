@@ -90,7 +90,8 @@ class FeedPusherTest {
         advanceTimeBy(budget + 1)
         runCurrent()
 
-        assertEquals(listOf(conv.conversation.value), phone.received.map { it.getValue("conversation_id").jsonPrimitive.content })
+        val pushedFor = phone.received.map { it.getValue(ConversationFeedWire.CONVERSATION).jsonPrimitive.content }
+        assertEquals(listOf(conv.conversation.value), pushedFor, "the first conversation read is still pushed")
     }
 
     /** letta-mobile-qr6mr: a refused read of B neither follows B nor stops A. */

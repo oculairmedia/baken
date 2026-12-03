@@ -228,18 +228,20 @@ class IrohNodeConnection internal constructor(
     private var viewerRegistration: ViewerRegistration? = null
 
     /**
-     * This connection's viewer subscription state (Option A de-scope
-     * rule). Built alongside [selfViewer] once the turn stream opens; null when
-     * there is no [connectionRegistry] (legacy/test constructions). Both
-     * subscription signals — runtime_start and message.list — call
-     * [registerAsViewer], which delegates the de-scope bookkeeping here.
+     * The bounded set of conversations this connection follows. Built alongside [selfViewer] once
+     * the turn stream opens; null when there is no [connectionRegistry] (legacy/test constructions). runtime_start,
+     * message.list and feed.subscribe each add their conversation; none drops another, and only eviction of the least
+     * recently read one past the bound de-scopes.
      */
     private var viewerSubscription: ConversationViewerSubscription? = null
 
     /** This connection has called `feed.subscribe`: only then is it pushed `feed_delta` frames, so a client that never reads the feed never receives them. */
     private val readsFeed = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream fanout. */
+    /**
+     * The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream
+     * fanout. A conversation evicted from [viewerSubscription] leaves it too, so it stays within the same bound.
+     */
     private val feedConversations: MutableSet<ModelConversationId> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /**
@@ -286,22 +288,32 @@ class IrohNodeConnection internal constructor(
     }
 
     /**
-     * Register this connection as the viewer of [conversationId],
-     * applying the Option A de-scope rule (a new signal for a DIFFERENT
-     * conversation unregisters the prior one first). No-op when there is no
-     * registry / no live stream (subscription is null). Safe to call from either
-     * signal path (control channel runtime_start, admin_rpc message.list)
-     * concurrently.
+     * Follow [conversationId] (runtime_start: the conversation this connection sends into), keeping every other followed
+     * conversation. No-op when there is no registry / no live stream (subscription is null). Safe to call concurrently
+     * with the admin_rpc signal paths.
      */
     private suspend fun registerAsViewer(conversationId: String) {
         val subscription = viewerSubscription ?: return
-        val previous = subscription.currentConversation
-        subscription.subscribe(conversationId)
+        if (subscription.subscribe(conversationId)) reportJoined(subscription, conversationId)
+    }
+
+    private fun reportJoined(subscription: ConversationViewerSubscription, conversationId: String) {
         Telemetry.event(
             "IrohNode", "viewer.registered",
             "remoteEndpointId" attr remoteEndpointId,
             "conversationId" attr conversationId,
-            "deregistered" attr (previous?.takeIf { it != conversationId } ?: ""),
+            "followed" attr subscription.followedConversations.size,
+        )
+    }
+
+    /** A conversation left the follow set past its bound: it stops receiving this connection's pushes. */
+    private fun onFollowEvicted(conversationId: String) {
+        feedConversations -= ModelConversationId(conversationId)
+        Telemetry.event(
+            "IrohNode", "viewer.evicted",
+            "remoteEndpointId" attr remoteEndpointId,
+            "conversationId" attr conversationId,
+            "bound" attr DEFAULT_MAX_FOLLOWED_CONVERSATIONS,
         )
     }
 
@@ -321,7 +333,7 @@ class IrohNodeConnection internal constructor(
                 connectionRegistry?.let { registry ->
                     val registration = registry.claim(viewer)
                     viewerRegistration = registration
-                    viewerSubscription = ConversationViewerSubscription(registry, registration)
+                    viewerSubscription = ConversationViewerSubscription(registry, registration, onEvicted = ::onFollowEvicted)
                 }
 
                 val controlJob = launch {
@@ -378,8 +390,8 @@ class IrohNodeConnection internal constructor(
             // eaczz.3: the OBSERVER signal. admin_rpc runs on its own BiStream,
             // so the shared message.list handler has no connection identity —
             // associate it HERE, where remoteEndpointId + selfViewer are in
-            // scope. When a connection hydrates conversation X via message.list,
-            // register it as a viewer of X (de-scoping any prior conversation).
+            // scope. When a connection reads conversation X (message.list,
+            // feed.subscribe) it follows X, keeping its other followed conversations.
             onMethodObserved = ::observeAdminMethod,
         )
         server.serveCalls { wire.nextCall() }
@@ -469,8 +481,11 @@ class IrohNodeConnection internal constructor(
     }
 
     /**
-     * The OBSERVER signal: a connection that hydrates conversation X with `message.list` (or reads its feed with
-     * `feed.subscribe`, so it is told of later entries) becomes X's viewer (de-scoping any prior conversation), on either admin_rpc path.
+     * The OBSERVER signal, on either admin_rpc path: a connection that reads conversation X with `feed.subscribe` (it asks
+     * to be told of later entries) or hydrates it with `message.list` follows X, without dropping any conversation it
+     * already follows. `message.list` still follows: a client on the stream path (no feed) relies on that read to receive
+     * X's turns, and since a read no longer takes over, a one-off page read costs at most one slot of the bounded set. A
+     * failed read never leaves X followed.
      */
     private suspend fun observeAdminMethod(method: String, params: JsonObject?): (suspend (Boolean) -> Unit)? {
         if (method == ConversationFeedWire.SUBSCRIBE) readsFeed.set(true)
@@ -478,17 +493,9 @@ class IrohNodeConnection internal constructor(
         val conversationId = params?.get("conversation_id")?.let { (it as? JsonPrimitive)?.contentOrNull }
         if (conversationId.isNullOrEmpty()) return null
         val subscription = viewerSubscription ?: return null
-        val previous = subscription.currentConversation
-        // letta-mobile-wbgpc: every page and catch-up re-observes the viewed conversation; only a
-        // real join (first view, switch, re-join after eviction) is a registration worth reporting.
-        val settle = subscription.observe(ConversationId(conversationId)) {
-            Telemetry.event(
-                "IrohNode", "viewer.registered",
-                "remoteEndpointId" attr remoteEndpointId,
-                "conversationId" attr conversationId,
-                "deregistered" attr (previous?.takeIf { it != conversationId } ?: ""),
-            )
-        }
+        // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
+        // real join (first read, re-join after eviction) is a registration worth reporting.
+        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, conversationId) }
         return { succeeded ->
             settle(succeeded)
             // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
@@ -499,6 +506,7 @@ class IrohNodeConnection internal constructor(
                     "remoteEndpointId" attr remoteEndpointId,
                     "failedConversationId" attr conversationId,
                     "nowViewing" attr (subscription.currentConversation ?: ""),
+                    "followed" attr subscription.followedConversations.size,
                 )
             }
         }
