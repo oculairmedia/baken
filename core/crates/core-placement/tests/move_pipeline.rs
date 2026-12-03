@@ -232,13 +232,28 @@ fn a_clean_move_walks_every_step_and_commits_at_the_seal() {
         "commit is resent every 5 s"
     );
     assert_eq!(
-        target.handle(&TargetEvent::Commit { seal }, 5_600),
+        target.handle(
+            &TargetEvent::Commit {
+                seal,
+                checkpoint: k
+            },
+            5_600
+        ),
         vec![TargetAction::WriteOpen {
             prior_epoch: epoch(1, 1),
             seal
         }]
     );
-    assert_eq!(target.handle(&TargetEvent::Commit { seal }, 5_700), vec![]);
+    assert_eq!(
+        target.handle(
+            &TargetEvent::Commit {
+                seal,
+                checkpoint: k
+            },
+            5_700
+        ),
+        vec![]
+    );
     assert_eq!(
         target.handle(&TargetEvent::OpenWritten, 5_800),
         vec![TargetAction::TakeOver]
@@ -851,5 +866,70 @@ fn a_checkpoint_write_that_never_reports_back_times_out() {
             SourceAction::SendAbort(AbortReason::CheckpointTimeout),
             SourceAction::GateReopen
         ]
+    );
+}
+
+#[test]
+fn a_target_that_lost_its_staging_rematerializes_before_taking_over() {
+    // The target verified staging, then restarted: recovery discards unfinished staging, so a
+    // fresh MoveTarget has never materialized. The source's resent commit must not take over
+    // without staging that matches the checkpoint.
+    let prepare = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    )
+    .0
+    .prepare()
+    .clone();
+    let mut target = MoveTarget::new(prepare, 0);
+    let seal = pos(5, 5);
+    let checkpoint = pos(4, 4);
+    let on_commit = target.handle(&TargetEvent::Commit { seal, checkpoint }, 100);
+    assert_eq!(
+        on_commit,
+        vec![TargetAction::Materialize { checkpoint }],
+        "no verified staging yet: materialize the sealed checkpoint before opening"
+    );
+    assert_eq!(
+        target.handle(&TargetEvent::Materialized { matches: true }, 200),
+        vec![TargetAction::WriteOpen {
+            prior_epoch: epoch(1, 1),
+            seal
+        }]
+    );
+    assert_eq!(
+        target.handle(&TargetEvent::OpenWritten, 300),
+        vec![TargetAction::TakeOver]
+    );
+}
+
+#[test]
+fn a_target_with_verified_staging_opens_on_commit_directly() {
+    let prepare = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        options(),
+        0,
+    )
+    .0
+    .prepare()
+    .clone();
+    let mut target = MoveTarget::new(prepare, 0);
+    let checkpoint = pos(4, 4);
+    target.handle(&TargetEvent::CheckpointComplete(checkpoint), 100);
+    target.handle(&TargetEvent::Materialized { matches: true }, 200);
+    let seal = pos(5, 5);
+    assert_eq!(
+        target.handle(&TargetEvent::Commit { seal, checkpoint }, 300),
+        vec![TargetAction::WriteOpen {
+            prior_epoch: epoch(1, 1),
+            seal
+        }]
     );
 }
