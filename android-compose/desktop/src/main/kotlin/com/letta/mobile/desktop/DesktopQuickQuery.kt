@@ -61,15 +61,16 @@ internal class DesktopQuickQueryCoordinator {
  * invokes the quick-query hotkey — never monitored continuously. Windows-only
  * for now (JNA user32); other platforms return null.
  */
-internal fun captureForegroundWindowTitle(): String? {
+internal fun captureForegroundWindowTitle(): String? = runCatching { foregroundWindowTitleOrThrow() }.getOrNull()
+
+/** [captureForegroundWindowTitle] without the guard, so a native probe sees a broken binding fail. */
+internal fun foregroundWindowTitleOrThrow(): String? {
     if (Platform.Current != Platform.Windows) return null
-    return runCatching {
-        val user32 = com.sun.jna.platform.win32.User32.INSTANCE
-        val hwnd = user32.GetForegroundWindow() ?: return null
-        val buffer = CharArray(FOREGROUND_TITLE_MAX_CHARS)
-        val length = user32.GetWindowText(hwnd, buffer, buffer.size)
-        if (length <= 0) null else String(buffer, 0, length).trim().takeIf { it.isNotEmpty() }
-    }.getOrNull()
+    val user32 = com.sun.jna.platform.win32.User32.INSTANCE
+    val hwnd = user32.GetForegroundWindow() ?: return null
+    val buffer = CharArray(FOREGROUND_TITLE_MAX_CHARS)
+    val length = user32.GetWindowText(hwnd, buffer, buffer.size)
+    return if (length <= 0) null else String(buffer, 0, length).trim().takeIf { it.isNotEmpty() }
 }
 
 private const val FOREGROUND_TITLE_MAX_CHARS = 1024

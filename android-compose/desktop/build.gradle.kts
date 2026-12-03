@@ -564,10 +564,12 @@ nucleus.application {
 
     // Unattended runs. -ProuteWalk=<ms per page> walks every shell page and quits (ShellRouteWalk);
     // -PreadyFile=<path> writes "ready <endpoint id>" once an Iroh endpoint is up (IrohReadinessProbe);
-    // -PdesktopUserHome=<dir> runs against another profile. The native image takes the same three as
-    // -D arguments on its command line.
+    // -PprobeFile=<path> writes one pass/fail line per native path user actions reach (DesktopNativeProbes,
+    // which the route walk also runs); -PdesktopUserHome=<dir> runs against another profile. The native
+    // image takes the same four as -D arguments on its command line.
     providers.gradleProperty("routeWalk").orNull?.let { jvmArgs("-Dletta.desktop.routeWalk=$it") }
     providers.gradleProperty("readyFile").orNull?.let { jvmArgs("-Dletta.desktop.readyFile=$it") }
+    providers.gradleProperty("probeFile").orNull?.let { jvmArgs("-Dletta.desktop.probeFile=$it") }
     providers.gradleProperty("desktopUserHome").orNull?.let { jvmArgs("-Duser.home=$it") }
 
     // The GraalVM native image is the release build (release.yml, desktop.yml); the JVM distribution
