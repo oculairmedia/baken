@@ -220,8 +220,10 @@ test("lcp-conversation-turn-lock: one counted patch on the deployed bundle, ever
 
   // Drift: one anchor gone skips this patch only, and says so; the other patches are unchanged.
   const drifted = patchLettaCodeSourceResultForTest(bundle.replace(SITES.headlessStart, SITES.headlessStart.replace("setConversationId", "setConversationId2")));
-  assert.equal(drifted.appliedPatches, patched.appliedPatches - 1, "exactly one counted patch");
-  assert.equal(drifted.skippedPatches, 1, "a missing anchor is counted as skipped, not silently ignored");
+  // lcp-subagent-model-settings anchors on this patch's headless line, so drifting it skips both.
+  assert.equal(drifted.appliedPatches, patched.appliedPatches - 2, "this patch and the one stacked on it are skipped");
+  assert.equal(drifted.skippedPatches, 2, "a missing anchor is counted as skipped, not silently ignored");
+  assert.ok(!drifted.source.includes(MARK), "the turn lock applies all or nothing");
   assert.equal(drifted.source.includes(MARK), false, "nothing is half-applied");
 });
 
