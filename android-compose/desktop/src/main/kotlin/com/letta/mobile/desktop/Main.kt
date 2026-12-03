@@ -31,6 +31,7 @@ import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import com.letta.mobile.data.shell.ShellRouteWalk
 import com.letta.mobile.data.transport.iroh.readiness.IrohReadinessProbe
+import com.letta.mobile.desktop.probes.DesktopDialogProbes
 import com.letta.mobile.desktop.probes.DesktopNativeProbes
 import com.letta.mobile.desktop.touch.DesktopWindowsInputPane
 import androidx.compose.ui.platform.LocalClipboard
@@ -324,7 +325,10 @@ private fun keepWindowsAwtHeadful() {
     if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
 }
 
-/** The native probes of this window's own Windows bindings: the touch keyboard pane and the quick query's title read. */
+/**
+ * The native probes of this window's own Windows bindings (the touch keyboard pane, the quick query's
+ * title read) and of the platform file dialogs and folder opener.
+ */
 private fun windowNativeProbes(): Map<String, suspend () -> String> =
     if (Platform.Current != Platform.Windows) {
         emptyMap()
@@ -332,7 +336,7 @@ private fun windowNativeProbes(): Map<String, suspend () -> String> =
         mapOf(
             "touch-keyboard-pane" to suspend { "hide answered ${DesktopWindowsInputPane.hide()}" },
             "foreground-window" to suspend { "title ${foregroundWindowTitleOrThrow()?.length ?: 0} chars" },
-        )
+        ) + DesktopDialogProbes.all()
     }
 
 /** What Compose throws when it measures a scene layer whose root node has gone. */
