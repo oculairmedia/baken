@@ -216,6 +216,14 @@ jobs:
           if-no-files-found: error
 
   # ── Desktop: Windows EXE + MSI installers ───────────────────────────────
+  # The desktop release build: GraalVM native installers (Windows EXE/MSI, Linux AppImage), each
+  # smoke-launched until its window opens and an Iroh endpoint is up.
+  desktop-native:
+    uses: ./.github/workflows/desktop-graalvm.yml
+    with:
+      ref: ${{ github.event.inputs.tag || github.ref }}
+
+  # The JVM fallback installers, published beside the native ones with a -jvm suffix.
   desktop-installers:
     runs-on: windows-latest
     defaults:
@@ -308,6 +316,13 @@ jobs:
         #   D:\l\compose\binaries\main\msi\*.msi
         # Same packaging configuration-cache hole as desktop.yml.
         run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
+
+      - name: Mark the JVM installers as the fallback
+        # Same electron-builder names as the native installers; the updater must only see those.
+        shell: pwsh
+        run: |
+          Get-ChildItem 'D:\l\compose\binaries\main\exe\*.exe', 'D:\l\compose\binaries\main\msi\*.msi' |
+            ForEach-Object { Rename-Item $_.FullName ($_.BaseName + '-jvm' + $_.Extension) }
 
       - name: Upload desktop installers
         uses: actions/upload-artifact@v4
@@ -410,7 +425,7 @@ jobs:
           test "${#images[@]}" -eq 1
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash ../scripts/desktop/linux-package-smoke.sh "${images[0]}"
           mkdir -p desktop/build/linux-release
-          name="baken-${ARTIFACT_TAG}-linux-x64.AppImage"
+          name="baken-${ARTIFACT_TAG}-linux-x64-jvm.AppImage"
           cp -f "${images[0]}" "desktop/build/linux-release/$name"
           cd desktop/build/linux-release
           sha256sum "$name" > "$name.sha256"
@@ -480,7 +495,7 @@ jobs:
   # ── Publish: gather Android, Windows, Linux desktop and wrapper assets ──
   publish:
     runs-on: ubuntu-latest
-    needs: [android-apk, desktop-installers, linux-desktop, server-wrapper]
+    needs: [android-apk, desktop-native, desktop-installers, linux-desktop, server-wrapper]
     steps:
       - name: Download APK artifacts
         uses: actions/download-artifact@v4
@@ -494,6 +509,13 @@ jobs:
         with:
           name: desktop-installers
           path: release-assets
+
+      - name: Download native desktop installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-native-*
+          merge-multiple: true
+          path: release-assets/native
 
       - name: Download Linux desktop AppImage
         uses: actions/download-artifact@v4
@@ -533,7 +555,8 @@ jobs:
             channel="latest"
           fi
           release_date="$(date -u +'%Y-%m-%dT%H:%M:%S.000Z')"
-          mapfile -d '' installers < <(find release-assets -type f \( -iname '*.exe' -o -iname '*.msi' \) -print0 | sort -z)
+          # Native installers only: the JVM fallback (*-jvm.*) is a manual download, never an update target.
+          mapfile -d '' installers < <(find release-assets/native -type f \( -iname '*.exe' -o -iname '*.msi' \) -print0 | sort -z)
           if [ "${#installers[@]}" -eq 0 ]; then
             echo "No Windows installers found for updater metadata" >&2
             exit 1
@@ -566,6 +589,10 @@ jobs:
           # desktop artifact. Match both flat and nested so all three attach.
           files: |
             release-assets/*.apk
+            release-assets/native/*.exe
+            release-assets/native/*.msi
+            release-assets/native/*.AppImage
+            release-assets/native/*.AppImage.sha256
             release-assets/exe/*.exe
             release-assets/msi/*.msi
             release-assets/*.AppImage

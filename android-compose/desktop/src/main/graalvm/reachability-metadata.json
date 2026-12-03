@@ -833,6 +833,20 @@
             }
         },
         {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.avatar.rive.RiveBridgeNative"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.touch.Combase"
+                ]
+            }
+        },
+        {
             "type": "org.automerge.repo.StorageResult$LoadRange"
         },
         {
@@ -869,6 +883,1391 @@
                     "name": "pbData"
                 }
             ]
+        },
+        {
+            "type": "computer.iroh.ForeignBytes",
+            "fields": [
+                {
+                    "name": "data"
+                },
+                {
+                    "name": "len"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.ForeignBytes$ByValue",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.RustBuffer",
+            "fields": [
+                {
+                    "name": "capacity"
+                },
+                {
+                    "name": "data"
+                },
+                {
+                    "name": "len"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.RustBuffer$ByValue",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceAddrChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceHomeRelayCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceNetworkChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePathChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePathEventCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePresetMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolCreatorMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod1",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallbackStruct",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiLib"
+        },
+        {
+            "type": "computer.iroh.UniffiRustCallStatus",
+            "fields": [
+                {
+                    "name": "code"
+                },
+                {
+                    "name": "error_buf"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceAddrChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceAddrChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceHomeRelayCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceHomeRelayCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceNetworkChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceNetworkChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathEventCallback",
+            "fields": [
+                {
+                    "name": "onEvent"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathEventCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePreset",
+            "fields": [
+                {
+                    "name": "apply"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePreset$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolCreator",
+            "fields": [
+                {
+                    "name": "create"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolCreator$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolHandler",
+            "fields": [
+                {
+                    "name": "accept"
+                },
+                {
+                    "name": "shutdown"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolHandler$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$apply",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$create",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "io.ktor.websocket.DefaultWebSocketSessionImpl"
+        },
+        {
+            "type": "sun.security.provider.SecureRandom",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteF32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteF64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteRustBuffer",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteVoid",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallbackStruct$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI16$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI8$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultRustBuffer",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultRustBuffer$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU16$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU8$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultVoid",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultVoid$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiRustFutureContinuationCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown$callback$$inlined$uniffiTraitInterfaceCallAsync$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiForeignFutureDroppedCallbackImpl",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiRustFutureContinuationCallbackImpl",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceAddrChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceClone"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceFree"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceHomeRelayCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceNetworkChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePathChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePathEventCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePresetMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolCreatorMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod1"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteF32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteF64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI16"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI8"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteRustBuffer"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU16"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU8"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteVoid"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureDroppedCallback"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiRustFutureContinuationCallback"
+                ]
+            }
         },
         {
             "type": {

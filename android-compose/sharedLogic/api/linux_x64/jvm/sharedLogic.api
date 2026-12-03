@@ -42728,6 +42728,21 @@ public final class com/letta/mobile/data/pins/wire/AgentPinsWire {
 	public final fun getMETHODS ()Ljava/util/Set;
 }
 
+public final class com/letta/mobile/data/platform/CollectionSample {
+	public fun <init> (JJJ)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun copy (JJJ)Lcom/letta/mobile/data/platform/CollectionSample;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/platform/CollectionSample;JJJILjava/lang/Object;)Lcom/letta/mobile/data/platform/CollectionSample;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCollections ()J
+	public final fun getMaxBytes ()J
+	public final fun getUsedBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/platform/HeapPressure {
 	public static final field CRITICAL_RATIO D
 	public static final field INSTANCE Lcom/letta/mobile/data/platform/HeapPressure;
@@ -42740,6 +42755,17 @@ public final class com/letta/mobile/data/platform/HeapPressureGate {
 	public synthetic fun <init> (JJLkotlin/time/TimeSource$WithComparableMarks;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJLkotlin/time/TimeSource$WithComparableMarks;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun offer (JJ)Lcom/letta/mobile/data/platform/MemoryPressureLevel;
+}
+
+public final class com/letta/mobile/data/platform/HeapPressurePoller {
+	public fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun poll ()V
+	public final fun start-LRDsOJo (J)Ljava/lang/AutoCloseable;
+}
+
+public final class com/letta/mobile/data/platform/HeapPressurePollerKt {
+	public static final fun sampleCollectionUsage ()Lcom/letta/mobile/data/platform/CollectionSample;
 }
 
 public final class com/letta/mobile/data/platform/MemoryPressure {
@@ -57969,6 +57995,15 @@ public final class com/letta/mobile/data/shell/ShellRoute {
 	public static final field INSTANCE Lcom/letta/mobile/data/shell/ShellRoute;
 	public final fun decode (Ljava/lang/String;)Lcom/letta/mobile/data/shell/ShellDestination;
 	public final fun encode (Lcom/letta/mobile/data/shell/ShellDestination;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/shell/ShellRouteWalk {
+	public static final field INSTANCE Lcom/letta/mobile/data/shell/ShellRouteWalk;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun destinations ()Ljava/util/List;
+	public final fun requestedDwell-LV8wdWc (Ljava/lang/String;)Lkotlin/time/Duration;
+	public static synthetic fun requestedDwell-LV8wdWc$default (Lcom/letta/mobile/data/shell/ShellRouteWalk;Ljava/lang/String;ILjava/lang/Object;)Lkotlin/time/Duration;
+	public final fun walk-KLykuaI (JLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/shell/ShellSettingsSection : java/lang/Enum {
@@ -76798,6 +76833,14 @@ public final class com/letta/mobile/data/transport/iroh/IrohPairingRedeemer : co
 
 public final class com/letta/mobile/data/transport/iroh/IrohPairingRedeemer$Companion {
 	public final fun outcomeOf (Lcom/letta/mobile/data/transport/appserver/AppServerInboundFrame$AuthResponse;Lcom/letta/mobile/data/pairing/PairedHost;)Lcom/letta/mobile/data/pairing/RedeemOutcome;
+}
+
+public final class com/letta/mobile/data/transport/iroh/IrohReadinessProbe {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/IrohReadinessProbe;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun report-8Mi8wO0 (Ljava/io/File;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requestedMarker (Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun requestedMarker$default (Lcom/letta/mobile/data/transport/iroh/IrohReadinessProbe;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohRunId {

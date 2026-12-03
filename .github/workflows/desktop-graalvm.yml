@@ -1,30 +1,28 @@
 name: Desktop Native Image
 
-# Builds the :desktop client as a GraalVM native image (Nucleus `graalvm { }`) on Windows and Linux
-# and checks that the binary starts and keeps its main window up. The JVM distribution in
-# desktop.yml stays the shipping build; this is the native preview beside it, so it is not a
-# required check. Like desktop.yml it runs on main pushes that touch the desktop and on demand
-# (workflow_dispatch) for any branch: a native-image build takes 10-20 minutes per OS.
-# GraalVM itself is provisioned by the Nucleus Gradle plugin and cached below.
+# The desktop release build: the :desktop client as a GraalVM native image (Nucleus `graalvm { }`),
+# packaged into the Windows EXE/MSI installers and the Linux AppImage. desktop.yml (main pushes) and
+# release.yml (tags) call this workflow; it also runs on demand for any branch. Each OS job builds
+# the native distribution with the Rive mascot renderer, then launches the native binary and fails
+# unless its main window opens and an Iroh endpoint comes up (scripts/desktop/native-smoke.*).
+#
+# retrace: true first re-runs the reachability-metadata trace: it walks every shell page under the
+# GraalVM agent (-ProuteWalk, ShellRouteWalk) and uploads the merged reachability-metadata.json to
+# commit under desktop/src/main/graalvm; the build that follows uses it.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/desktop-graalvm.yml"
-      - "android-compose/desktop/**"
-      - "android-compose/sharedUI/**"
-      - "android-compose/sharedLogic/**"
-      - "android-compose/plugin-view/**"
-      - "android-compose/avatar/**"
-      - "android-compose/gradle/**"
-      - "android-compose/settings.gradle.kts"
-      - "android-compose/build.gradle.kts"
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build (defaults to the calling ref).
+        type: string
+        default: ""
   workflow_dispatch:
-
-concurrency:
-  group: desktop-graalvm-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    inputs:
+      retrace:
+        description: Re-trace reachability metadata with the route walk and upload it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,16 +31,16 @@ env:
   GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
 
 jobs:
-  native-image:
-    name: Native image - ${{ matrix.name }}
+  native:
+    name: Native ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows x64, os: windows-latest }
-          - { name: Linux x64, os: ubuntu-22.04 }
+          - { name: Windows x64, os: windows-latest, key: windows }
+          - { name: Linux x64, os: ubuntu-22.04, key: linux }
     defaults:
       run:
         working-directory: android-compose
@@ -50,8 +48,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0  # git describe --tags for the package version
           persist-credentials: false
+
+      # WiX resolves sources through MAX_PATH-limited APIs: keep the Windows build at the drive root.
+      - name: Choose the build directory
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then echo 'LETTA_DESKTOP_BUILD_DIR=D:\l' >> "$GITHUB_ENV"; fi
 
       # Same daemon/build JDK pair as desktop.yml: gradle-daemon-jvm.properties wants 21.
       - name: Setup Java 21 (Gradle daemon JVM)
@@ -92,51 +96,132 @@ jobs:
         with:
           arch: x64
 
-      - name: Install native-image and X11 smoke dependencies
+      - name: Install native-image, Rive and X11 smoke dependencies
         if: runner.os == 'Linux'
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc g++ zlib1g-dev patchelf xvfb xauth dbus-x11 \
+          bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc g++ clang make pkg-config patch zlib1g-dev patchelf \
+            xvfb xauth xdotool dbus-x11 binutils libegl1-mesa-dev libgl1-mesa-dev libglib2.0-dev \
             libx11-dev libxext-dev libxi-dev libxrender-dev libxtst-dev libfreetype6-dev libfontconfig1-dev libasound2-dev \
-            libgl1 libegl1 libgtk-3-0
+            libgl1 libegl1 libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 libnotify4
 
-      # The Rive mascot bridge is built outside Gradle (desktop.yml); without it the native app draws
-      # the gradient orbs, which is fine for a startup check.
-      - name: Build the native image
-        run: ./gradlew --no-configuration-cache :desktop:packageGraalvmNative -PnucleusGraalvm=true -PallowMissingRiveBridge=true
+      - name: Restore the rive-runtime build (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\rb\work\sdk
+          key: ${{ runner.os }}-rive-runtime-sdk-${{ hashFiles('android-compose/avatar/renderer-rive/native/desktop/rive-runtime.version', 'android-compose/avatar/renderer-rive/native/desktop/tools/**', 'android-compose/avatar/renderer-rive/native/desktop/build-bridge.sh') }}
 
-      - name: Smoke the native binary (starts and keeps its window)
+      - name: Restore the rive-runtime build (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/rive-linux
+          key: ubuntu-22.04-rive-gl-${{ hashFiles('android-compose/avatar/renderer-rive/native/desktop/rive-runtime.version', 'android-compose/avatar/renderer-rive/native/desktop/build-linux.sh', 'android-compose/avatar/renderer-rive/native/desktop/tools/**') }}
+
+      # Native packaging refuses to run without the bridge (stageDesktopRiveBridge), as JVM packaging does.
+      - name: Build the Rive desktop bridge
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bash avatar/renderer-rive/native/desktop/build-bridge.sh /d/rb/work /d/rb/out
+            echo 'LETTA_RIVE_BRIDGE_DLL=D:\rb\out\rive_desktop_bridge.dll' >> "$GITHUB_ENV"
+          else
+            bash avatar/renderer-rive/native/desktop/build-bridge.sh "$RUNNER_TEMP/rive-linux" "$RUNNER_TEMP/rive-out"
+            echo "LETTA_RIVE_BRIDGE=$RUNNER_TEMP/rive-out/librive_desktop_bridge.so" >> "$GITHUB_ENV"
+          fi
+
+      - name: Re-trace the reachability metadata (route walk under the agent)
+        if: ${{ inputs.retrace }}
+        run: |
+          set -euo pipefail
+          walk=(./gradlew --no-configuration-cache :desktop:runWithNativeAgent -PnucleusGraalvm=true -ProuteWalk=2500
+            "-PdesktopUserHome=$RUNNER_TEMP/trace-home")
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- "${walk[@]}"
+          else
+            "${walk[@]}"
+          fi
+
+      - name: Upload the re-traced metadata
+        if: ${{ inputs.retrace }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reachability-metadata-${{ matrix.key }}-${{ github.run_number }}
+          path: android-compose/desktop/src/main/graalvm/reachability-metadata.json
+          if-no-files-found: error
+
+      # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
+      - name: Build the native installers
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
+          else
+            tasks=(:desktop:packageGraalvmAppImage)
+          fi
+          ./gradlew --no-configuration-cache "${tasks[@]}" -PnucleusGraalvm=true
+
+      - name: Locate the native build
+        id: native
+        shell: pwsh
+        run: |
+          $root = Join-Path ($env:LETTA_DESKTOP_BUILD_DIR ?? 'desktop/build') 'compose/binaries/main'
+          $name = if ($IsWindows) { 'letta-desktop.exe' } else { 'letta-desktop' }
+          $exe = Get-ChildItem (Join-Path $root 'graalvm-app') -Recurse -File -Filter $name | Select-Object -First 1
+          if (-not $exe) { throw "$name not found under $root/graalvm-app" }
+          "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          "root=$((Resolve-Path $root).Path)" >> $env:GITHUB_OUTPUT
+
+      - name: Verify the mascot renderer ships beside the executable
+        shell: pwsh
+        run: |
+          $dir = Split-Path '${{ steps.native.outputs.exe }}'
+          $bridge = Get-ChildItem $dir -Recurse -File -Include 'rive_desktop_bridge.dll', 'librive_desktop_bridge.so' | Select-Object -First 1
+          if (-not $bridge) { throw 'the Rive bridge is missing from the native app' }
+          Write-Host "Packaged $($bridge.FullName)"
+
+      - name: Smoke the native binary (window up, Iroh ready)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $exe = Get-ChildItem desktop/build/compose/binaries/main/graalvm-app -Recurse -Filter 'letta-desktop.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'letta-desktop.exe not found' }
-          $p = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
-          Start-Sleep -Seconds 45
-          $p.Refresh()
-          if ($p.HasExited) { throw "native binary exited with $($p.ExitCode)" }
-          if ($p.MainWindowHandle -eq 0) { Stop-Process -Id $p.Id -Force; throw 'native binary has no main window' }
-          Write-Host "Running, window '$($p.MainWindowTitle)', working set $([math]::Round($p.WorkingSet64 / 1MB)) MB"
-          Stop-Process -Id $p.Id -Force
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts/desktop/native-smoke.ps1') `
+            -Exe '${{ steps.native.outputs.exe }}' -Evidence (Join-Path $env:RUNNER_TEMP 'native-smoke')
 
-      - name: Smoke the native binary (starts and keeps its window)
+      - name: Smoke the native binary (window up, Iroh ready)
         if: runner.os == 'Linux'
         run: |
-          set -euo pipefail
-          bin=$(find desktop/build/compose/binaries/main/graalvm-app -type f -name letta-desktop | head -n 1)
-          test -x "$bin"
-          set +e
-          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- timeout 45 "$bin" > "$RUNNER_TEMP/native-smoke.log" 2>&1
-          status=$?
-          set -e
-          tail -n 50 "$RUNNER_TEMP/native-smoke.log"
-          # 124: still running when the timeout ended it, which is the pass.
-          test "$status" -eq 124
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
+            bash ../scripts/desktop/native-smoke.sh '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-smoke"
 
-      - name: Upload the native app
-        if: success()
+      - name: Upload the native smoke evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: letta-desktop-native-${{ runner.os }}-${{ github.run_number }}
-          path: android-compose/desktop/build/compose/binaries/main/graalvm-app/
+          name: desktop-native-smoke-${{ matrix.key }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/native-smoke/
+          if-no-files-found: warn
+
+      # The installers keep electron-builder's names (baken-<version>-<os>-<arch>.<ext>): the updater
+      # picks one by extension and arch from latest.yml, and the JVM fallback is renamed instead.
+      - name: Collect the native installers
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'native-release'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $installers = @(Get-ChildItem '${{ steps.native.outputs.root }}' -Directory -Filter 'graalvm-*' |
+            Where-Object Name -ne 'graalvm-app' | Get-ChildItem -File |
+            Where-Object { $_.Extension -in '.exe', '.msi', '.AppImage' })
+          if ($installers.Count -eq 0) { throw 'No native installers were packaged' }
+          foreach ($installer in $installers) {
+            Copy-Item $installer.FullName $out -Force
+            if ($installer.Extension -eq '.AppImage') {
+              $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
+              "$hash  $($installer.Name)" | Out-File -Encoding ascii (Join-Path $out "$($installer.Name).sha256")
+            }
+            Write-Host "$($installer.Name): $([math]::Round($installer.Length / 1MB, 1)) MB"
+          }
+
+      - name: Upload the native installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-native-${{ matrix.key }}
+          path: ${{ runner.temp }}/native-release/*
           if-no-files-found: error
-          retention-days: 7

@@ -15,10 +15,20 @@ Release packaging is defined by [release.yml](../.github/workflows/release.yml).
 The retained packaging notes below describe its full/lite Android outputs;
 verify the actual workflow run and attached assets for each release.
 
+## Desktop runtime: native image first, JVM fallback
+
+The desktop release build is the GraalVM native image
+([desktop-graalvm.yml](../.github/workflows/desktop-graalvm.yml), called by
+release.yml): `baken-<version>-win-x64.exe`/`.msi` and the Linux AppImage, each
+launched in CI until its window opens and an Iroh endpoint is up
+(`scripts/desktop/native-smoke.*`). Only these feed `latest.yml`/`beta.yml`, so
+installed apps, JVM ones included, update to native. The JVM distribution below
+is still built and attached as the fallback, with a `-jvm` suffix on every file.
+
 ## Linux x86-64 desktop (Omarchy / Arch)
 
-The desktop artifact is `baken-<tag>-linux-x64.AppImage`, accompanied by
-`baken-<tag>-linux-x64.AppImage.sha256`. It runs the same shared Compose
+The JVM desktop artifact is `baken-<tag>-linux-x64-jvm.AppImage`, accompanied by
+`baken-<tag>-linux-x64-jvm.AppImage.sha256`. It runs the same shared Compose
 UI as Windows. It is separate from `meridian-iroh-wrapper-<tag>-linux-x64.tar`,
 which is a server CLI and cannot launch the desktop UI. This is a portable
 AppImage, not an Arch/pacman package; there is no validated PKGBUILD.
