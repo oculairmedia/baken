@@ -667,7 +667,6 @@ impl MoveTarget {
 
     /// Feeds one event at `now_ms`.
     pub fn handle(&mut self, event: &TargetEvent, now_ms: u64) -> Vec<TargetAction> {
-        use TargetAction as A;
         use TargetPhase as P;
         match (&self.phase, event) {
             // A commit is authoritative whenever it arrives (the seal is the source's commit);
@@ -677,42 +676,49 @@ impl MoveTarget {
             }
             (P::Opening { .. }, TargetEvent::OpenWritten) => {
                 self.phase = P::Opened;
-                vec![A::TakeOver]
+                vec![TargetAction::TakeOver]
             }
-            (P::Rematerializing { .. }, TargetEvent::Commit { .. }) => Vec::new(),
-            (P::Rematerializing { seal, .. }, TargetEvent::Materialized { matches: true }) => {
-                self.open_on(*seal)
-            }
-            (
-                P::Rematerializing { checkpoint, .. },
-                TargetEvent::Materialized { matches: false },
-            ) => {
-                // The seal is the commit point, so this target cannot abort the move; it keeps
-                // the seal and retries materializing.
-                vec![A::Materialize {
-                    checkpoint: *checkpoint,
-                }]
-            }
-            (
-                P::AwaitingCommit {
-                    checkpoint: verified,
-                },
-                TargetEvent::Commit { seal, checkpoint },
-            ) if verified == checkpoint => self.open_on(*seal),
-            (_, TargetEvent::Commit { seal, checkpoint }) => {
-                // No staging verified for this checkpoint (or for another one): build it first.
-                self.phase = P::Rematerializing {
-                    seal: *seal,
-                    checkpoint: *checkpoint,
-                };
-                vec![A::Materialize {
-                    checkpoint: *checkpoint,
-                }]
-            }
+            (P::Rematerializing { .. }, _) => self.handle_rematerializing(event),
+            (_, TargetEvent::Commit { seal, checkpoint }) => self.on_commit(*seal, *checkpoint),
             (_, TargetEvent::PeerAborted(reason)) => {
                 self.phase = P::Aborted(AbortReason::PeerAborted(reason.clone()));
-                vec![A::DiscardStaging]
+                vec![TargetAction::DiscardStaging]
             }
+            _ => self.handle_before_commit(event, now_ms),
+        }
+    }
+
+    /// A commit before the target holds verified staging for the sealed checkpoint builds it
+    /// first; with matching staging it opens directly.
+    fn on_commit(&mut self, seal: Pos, checkpoint: Pos) -> Vec<TargetAction> {
+        if matches!(self.phase, TargetPhase::AwaitingCommit { checkpoint: verified } if verified == checkpoint)
+        {
+            return self.open_on(seal);
+        }
+        self.phase = TargetPhase::Rematerializing { seal, checkpoint };
+        vec![TargetAction::Materialize { checkpoint }]
+    }
+
+    /// Rebuilding staging after a commit: open on a match. The seal is the commit point, so a
+    /// mismatch cannot abort the move; it retries materializing.
+    fn handle_rematerializing(&mut self, event: &TargetEvent) -> Vec<TargetAction> {
+        let TargetPhase::Rematerializing { seal, checkpoint } = self.phase else {
+            return Vec::new();
+        };
+        match event {
+            TargetEvent::Materialized { matches: true } => self.open_on(seal),
+            TargetEvent::Materialized { matches: false } => {
+                vec![TargetAction::Materialize { checkpoint }]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Top-up, verify and their timeouts, before any commit.
+    fn handle_before_commit(&mut self, event: &TargetEvent, now_ms: u64) -> Vec<TargetAction> {
+        use TargetAction as A;
+        use TargetPhase as P;
+        match (&self.phase, event) {
             (P::AwaitingCheckpoint { .. }, TargetEvent::CheckpointComplete(checkpoint)) => {
                 self.phase = P::Verifying {
                     checkpoint: *checkpoint,
@@ -723,29 +729,36 @@ impl MoveTarget {
                 }]
             }
             (P::Verifying { checkpoint, .. }, TargetEvent::Materialized { matches }) => {
-                let checkpoint = *checkpoint;
-                if *matches {
-                    self.phase = P::AwaitingCommit { checkpoint };
-                    vec![A::SendVerified(checkpoint)]
-                } else {
-                    self.phase = P::Aborted(AbortReason::VerifyFailed);
-                    vec![A::SendVerifyFailed, A::DiscardStaging]
-                }
+                self.on_verified(*checkpoint, *matches)
             }
             (
                 P::AwaitingCheckpoint { deadline_ms } | P::Verifying { deadline_ms, .. },
                 TargetEvent::Tick,
-            ) if now_ms >= *deadline_ms => {
-                let reason = if matches!(self.phase, P::AwaitingCheckpoint { .. }) {
-                    AbortReason::TopUpTimeout
-                } else {
-                    AbortReason::VerifyTimeout
-                };
-                self.phase = P::Aborted(reason.clone());
-                vec![A::SendAbort(reason), A::DiscardStaging]
-            }
+            ) if now_ms >= *deadline_ms => self.time_out(),
             _ => Vec::new(),
         }
+    }
+
+    fn on_verified(&mut self, checkpoint: Pos, matches: bool) -> Vec<TargetAction> {
+        if matches {
+            self.phase = TargetPhase::AwaitingCommit { checkpoint };
+            return vec![TargetAction::SendVerified(checkpoint)];
+        }
+        self.phase = TargetPhase::Aborted(AbortReason::VerifyFailed);
+        vec![TargetAction::SendVerifyFailed, TargetAction::DiscardStaging]
+    }
+
+    fn time_out(&mut self) -> Vec<TargetAction> {
+        let reason = if matches!(self.phase, TargetPhase::AwaitingCheckpoint { .. }) {
+            AbortReason::TopUpTimeout
+        } else {
+            AbortReason::VerifyTimeout
+        };
+        self.phase = TargetPhase::Aborted(reason.clone());
+        vec![
+            TargetAction::SendAbort(reason),
+            TargetAction::DiscardStaging,
+        ]
     }
 }
 

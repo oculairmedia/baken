@@ -112,17 +112,19 @@ pub fn assess<S: LogStore + ?Sized>(
         }
     }
     // Recorded divergences remain Divergent, even when no new record is needed.
-    if to_record.is_empty()
-        && recorded == 0
-        && analysis
-            .line
-            .iter()
-            .any(|e| e.entry_hash == report.head.hash)
-    {
+    let no_divergence = to_record.is_empty() && recorded == 0;
+    if no_divergence && head_on_line(analysis, report) {
         return Ok(FencedAssessment::Clean);
     }
     Ok(FencedAssessment::Divergent {
         to_record,
         recorded,
     })
+}
+
+fn head_on_line(analysis: &Analysis, report: &FencedReport) -> bool {
+    analysis
+        .line
+        .iter()
+        .any(|e| e.entry_hash == report.head.hash)
 }
