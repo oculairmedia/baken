@@ -250,7 +250,9 @@ private fun FollowTailEffect(
     val tailLength = (tail.newest as? TimelineRow.Item)?.item?.contentLength() ?: 0
     LaunchedEffect(tail.newest?.key, rowCount, tailLength, tail.thinking) {
         if (ChatViewportFollowPolicy.shouldAutoFollow(following(), rowCount) && !listState.isScrollInProgress) {
-            listState.scrollToItem(0)
+            // Lands on the next measure pass instead of forcing a remeasure inside this coroutine:
+            // composing rows there reads resources while the effect's resumption is still running.
+            listState.requestScrollToItem(0)
         }
     }
 }
