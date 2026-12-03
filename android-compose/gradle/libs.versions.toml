@@ -89,7 +89,7 @@ nucleus = "2.1.5"
 nucleus-native-tray = "2.1.6"
 jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
-colorpicker = "1.2.0"
+colorpicker = "1.3.0"
 texty = "1.0.0-alpha"
 calendar = "2.10.1"
 jcefmaven = "146.0.10"
@@ -284,7 +284,7 @@ compose-desktop-material-icons = { module = "org.jetbrains.compose.material:mate
 skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }
 skiko-web = { module = "org.jetbrains.skiko:skiko", version.ref = "web-skiko" }
 kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
-colorpicker = { module = "codes.side:colorpicker", version.ref = "colorpicker" }
+colorpicker = { module = "com.github.skydoves:colorpicker-compose", version.ref = "colorpicker" }
 texty = { module = "com.arjunjadeja:texty", version.ref = "texty" }
 calendar-compose-multiplatform = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
 jcefmaven = { module = "me.friwi:jcefmaven", version.ref = "jcefmaven" }

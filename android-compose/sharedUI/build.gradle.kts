@@ -92,9 +92,8 @@ kotlin {
                 // keeps owning the element, its selection, undo and eraser. Its graph layout and
                 // renderer are deliberately unused here.
                 implementation(libs.kuiver)
-                // Colour picking (anyColorPicker, Apache-2.0): HSL/RGB/CMYK/LAB/Okhsl pickers with
-                // zero-drift conversions, published for android and jvm like everything else here.
-                // Replaces three hand-rolled sliders that only spoke HSL and drifted on round trip.
+                // Colour picking (skydoves' colorpicker-compose, Apache-2.0): a colour wheel and a brightness
+                // slider drawn with Compose foundation only, so no Material 3 ABI to keep in step with.
                 implementation(libs.colorpicker)
                 // Picking images for a canvas: the system photo picker (several at once) on
                 // Android, a file dialog on desktop. The same library the hosts already use.
