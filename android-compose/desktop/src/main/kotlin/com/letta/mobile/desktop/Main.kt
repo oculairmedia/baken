@@ -54,6 +54,8 @@ internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.P
 private val AOT_TRAINING_SETTLE = 15.seconds
 
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
+    // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
+    if (dev.nucleusframework.core.runtime.ExecutableRuntime.isGraalVmNativeImage) dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
