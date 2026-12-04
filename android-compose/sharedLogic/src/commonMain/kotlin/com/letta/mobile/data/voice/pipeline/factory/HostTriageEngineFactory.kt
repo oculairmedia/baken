@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.pipeline.factory
 
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.endpoint.MouthOptions
 import com.letta.mobile.data.voice.host.client.turn.HostAgentRef
 import com.letta.mobile.data.voice.host.client.turn.HostConversationRef
@@ -76,7 +77,7 @@ class HostTriageEngineFactory(
         val turns = HostTurns(link, request.scope)
         val context = contextOf(request, wakeModel)
         val localEar = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = LocalEarTelemetry(telemetry)))
-        val ear = ServerTriageEar(localEar, turns, context)
+        val ear = ServerTriageEar(localEar, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE })
         val speaker = request.controls.speaker(TelemetryPlayer(audio.speaker(request.scope), telemetry))
         val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, MouthOptions.SEQUENTIAL), telemetry)
         val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
@@ -90,7 +91,7 @@ class HostTriageEngineFactory(
     /** The turn's target: the wake phrase's model when one started the session, else the agent of the chat in focus, else the primary agent. */
     private fun contextOf(request: VoiceEngineRequest, wakeModel: () -> WakeModelRef?): TriageContext = TriageContext.of {
         val wake = wakeModel()
-        val agent = request.session.agentId?.takeIf { it.isNotBlank() }
+        val agent = request.session.focusedAgentId?.takeIf { it.isNotBlank() }
         when {
             wake != null -> HostTurnTarget.Wake(wake)
             agent != null -> HostTurnTarget.Agent(HostAgentRef(agent), request.session.state.value.conversation?.let { HostConversationRef(it.value) })

@@ -58,20 +58,22 @@ internal class VoiceHostMouthHarness : MouthHarness {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val turns = HostTurns(simulator, scope)
     private val speaker = RecordingSpeaker()
-    private val seen = mutableListOf<VoiceMouthEvent>()
+    private val seen = SeenEvents<VoiceMouthEvent>()
     private val turn = VoiceTurnRef("voice-m1")
     private val collecting: Job
     override val mouth: VoiceMouth = VoiceHostMouth(turns, speaker, scope)
-    override val events: List<VoiceMouthEvent> get() = synchronized(seen) { seen.toList() }
+    override val events: List<VoiceMouthEvent> get() = seen.snapshot()
     override val played: List<Int> get() = speaker.streams.toList()
 
     init {
-        collecting = scope.launch { mouth.events.collect { synchronized(seen) { seen += it } } }
+        collecting = scope.launch { mouth.events.collect { seen.add(it) } }
     }
 
     override suspend fun host(sentences: List<SaidSentence>) {
         simulator.script = { HostScript.Answer(sentences = sentences) }
         turns.open(HostTurnRequest(turn, VoiceText("hi")))
+        // The loop speaks a sentence only after the host said it; here every sentence is said before the mouth is asked.
+        withTimeout(WAIT_MS) { while (simulator.open > 0) delay(POLL_MS) }
     }
 
     private var next = 1L
