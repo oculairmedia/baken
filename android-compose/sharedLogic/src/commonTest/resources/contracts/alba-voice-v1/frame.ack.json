@@ -1,0 +1,40 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.ack",
+  "kind": "frame",
+  "kind_byte": 8,
+  "direction": "C->S",
+  "source": "moshi/moshi/server.py recv_loop; moshi/moshi/playback.py on_ack; client/src/audio-processor.ts postAck",
+  "cases": [
+    {
+      "name": "with-drop",
+      "frame_hex": "087b2265706f6368223a20372c2022706f73223a2031322e34382c2022706c61796564223a2031322e342c202264726f7073223a205b5b31302e302c2031302e30385d5d2c2022627566223a20302e33327d",
+      "json": {
+        "epoch": 7,
+        "pos": 12.48,
+        "played": 12.4,
+        "drops": [
+          [
+            10.0,
+            10.08
+          ]
+        ],
+        "buf": 0.32
+      }
+    },
+    {
+      "name": "plain",
+      "frame_hex": "087b2265706f6368223a20372c2022706f73223a20312e362c2022706c61796564223a20312e362c202264726f7073223a205b5d2c2022627566223a20302e30387d",
+      "json": {
+        "epoch": 7,
+        "pos": 1.6,
+        "played": 1.6,
+        "drops": [],
+        "buf": 0.08
+      }
+    }
+  ],
+  "notes": [
+    "Every ~100 ms of consumed audio and at once on any drop or flush, only after the playback event. pos = stream seconds consumed (played + dropped + flushed), played = seconds actually played, drops = ranges dropped or flushed since the previous ack, buf = seconds still buffered. The server answers stale (wrong epoch or pos going backwards) or invalid (pos beyond what it sent + 1 s, or played > pos) without an error frame."
+  ]
+}

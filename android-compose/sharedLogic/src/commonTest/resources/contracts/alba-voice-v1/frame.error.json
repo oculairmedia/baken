@@ -1,0 +1,23 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.error",
+  "kind": "frame",
+  "kind_byte": 5,
+  "direction": "S->C",
+  "source": "moshi/moshi/server.py (c756643: b'\\x05busy', pin-budget error)",
+  "cases": [
+    {
+      "name": "busy",
+      "frame_hex": "0562757379",
+      "text": "busy"
+    },
+    {
+      "name": "prompt-too-long",
+      "frame_hex": "0543616e6e6f742070696e20353635206672616d65733a206174206d6f7374203531322063616e2062652070696e6e6564",
+      "text": "Cannot pin 565 frames: at most 512 can be pinned"
+    }
+  ],
+  "notes": [
+    "UTF-8 error. The exact text `busy` (alba-mobile-delegate only) means another call is active; the server then closes the socket."
+  ]
+}

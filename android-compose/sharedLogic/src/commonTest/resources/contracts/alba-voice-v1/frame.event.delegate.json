@@ -1,0 +1,24 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.event.delegate",
+  "kind": "frame",
+  "kind_byte": 7,
+  "direction": "S->C",
+  "source": "alba-mobile-delegate c756643 moshi/moshi/helper.py _ask_client",
+  "cases": [
+    {
+      "name": "lookup",
+      "frame_hex": "077b2274797065223a202264656c6567617465222c20226964223a20342c20227475726e223a20226578616d706c652072657175657374222c20226b696e64223a20226c6f6f6b7570222c20227175657374696f6e223a20226578616d706c652072657175657374227d",
+      "json": {
+        "type": "delegate",
+        "id": 4,
+        "turn": "example request",
+        "kind": "lookup",
+        "question": "example request"
+      }
+    }
+  ],
+  "notes": [
+    "Only with delegate=client. Answer with the delegate answer frame; the 45 s server timeout then follows the failed path."
+  ]
+}

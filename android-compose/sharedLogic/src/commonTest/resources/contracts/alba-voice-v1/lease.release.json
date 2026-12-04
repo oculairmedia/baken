@@ -1,0 +1,41 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "lease.release",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/lease"
+  },
+  "source": "handsfree/sidecar.py handle_lease -> Lease.release",
+  "cases": [
+    {
+      "name": "released",
+      "request": {
+        "op": "release",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 200,
+      "response": {
+        "ok": true,
+        "stale": false
+      }
+    },
+    {
+      "name": "stale-noop",
+      "request": {
+        "op": "release",
+        "device": "dtestphone0001",
+        "epoch": 2
+      },
+      "status": 200,
+      "response": {
+        "ok": false,
+        "stale": true
+      }
+    }
+  ],
+  "notes": [
+    "Release is always HTTP 200; a stale release is a no-op. The web page sends it with fetch keepalive."
+  ]
+}

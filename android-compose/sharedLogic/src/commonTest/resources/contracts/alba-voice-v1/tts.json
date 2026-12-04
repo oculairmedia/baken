@@ -1,0 +1,69 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "tts",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/tts"
+  },
+  "source": "handsfree/sidecar.py handle_tts/stream_tts",
+  "cases": [
+    {
+      "name": "in-turn-ack",
+      "request": {
+        "text": "Let me check.",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 200,
+      "headers": {
+        "Content-Type": "audio/wav",
+        "X-Text-Chars": "13"
+      },
+      "body": "WAV as for job.speech"
+    },
+    {
+      "name": "outside-a-turn",
+      "request": {
+        "text": "Your pasta timer is done."
+      },
+      "status": 200,
+      "headers": {
+        "Content-Type": "audio/wav",
+        "X-Text-Chars": "25"
+      },
+      "body": "WAV as for job.speech"
+    },
+    {
+      "name": "lease-lost",
+      "request": {
+        "text": "Let me check.",
+        "device": "dtestphone0001",
+        "epoch": 2
+      },
+      "status": 409,
+      "response": {
+        "error": "lease"
+      }
+    },
+    {
+      "name": "empty-text",
+      "request": {
+        "text": "  "
+      },
+      "status": 400,
+      "body": "empty response body"
+    },
+    {
+      "name": "tts-upstream-failure",
+      "request": {
+        "text": "Let me check."
+      },
+      "status": 502,
+      "body": "plain text: TTS HTTP <upstream status>"
+    }
+  ],
+  "notes": [
+    "text is trimmed and cut to 400 chars. With an epoch the request is lease-guarded (and an in-flight stream is cut when the lease moves); without one it is not. -1 is not special on the server: a device sends epoch only inside a turn."
+  ]
+}

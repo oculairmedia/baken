@@ -1,0 +1,67 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "chat.connect",
+  "kind": "websocket",
+  "http": {
+    "method": "GET",
+    "path": "/api/chat"
+  },
+  "source": "handsfree/sidecar.py handle_chat; client/handsfree/engine.ts startCall",
+  "cases": [
+    {
+      "name": "seeded-call",
+      "query": {
+        "text_temperature": "0.7",
+        "text_topk": "25",
+        "audio_temperature": "0.8",
+        "audio_topk": "250",
+        "pad_mult": "0",
+        "text_seed": "483920",
+        "audio_seed": "129384",
+        "repetition_penalty_context": "64",
+        "repetition_penalty": "1.0",
+        "text_prompt": "<persona, <= ~1600 chars>",
+        "voice_prompt": "alba.wav",
+        "hf_turn": "mx938bog-bvh363",
+        "hf_device": "dtestphone0001",
+        "hf_epoch": "3"
+      }
+    },
+    {
+      "name": "manual-call",
+      "query": {
+        "text_prompt": "<persona>",
+        "voice_prompt": "alba.wav",
+        "hf_device": "dtestphone0001",
+        "hf_epoch": "3"
+      }
+    },
+    {
+      "name": "client-delegation-call",
+      "query": {
+        "text_prompt": "<persona + chat excerpt>",
+        "voice_prompt": "alba.wav",
+        "hf_device": "dtestphone0001",
+        "hf_epoch": "3",
+        "delegate": "client"
+      },
+      "notes": "delegate=client exists only on the unmerged alba-mobile-delegate branch (c756643)"
+    }
+  ],
+  "close_codes": [
+    {
+      "code": 4409,
+      "reason": "another device owns the conversation",
+      "when": "no valid lease at connect time (refused before any upstream connection)"
+    },
+    {
+      "code": 4409,
+      "reason": "another device is active",
+      "when": "the lease moved (select by another device, expiry, release) while the call was open"
+    }
+  ],
+  "notes": [
+    "The sidecar strips hf_turn/hf_device/hf_epoch/seed_prefill before forwarding; a client must not send seed_prefill.",
+    "The sidecar renews the lease every min(2, ttl/3) s while the socket is open; the lease expires one TTL after the socket closes."
+  ]
+}

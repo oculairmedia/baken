@@ -1,0 +1,80 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.event.helper",
+  "kind": "frame",
+  "kind_byte": 7,
+  "direction": "S->C",
+  "source": "moshi/moshi/helper.py _event",
+  "cases": [
+    {
+      "name": "checking",
+      "frame_hex": "077b2274797065223a202268656c706572222c20226964223a20312c202277686174223a2022636865636b696e67222c20226b696e64223a20226c6f6f6b7570222c20227475726e223a20226578616d706c652072657175657374222c2022616e73776572223a2022227d",
+      "json": {
+        "type": "helper",
+        "id": 1,
+        "what": "checking",
+        "kind": "lookup",
+        "turn": "example request",
+        "answer": ""
+      }
+    },
+    {
+      "name": "ready",
+      "frame_hex": "077b2274797065223a202268656c706572222c20226964223a20312c202277686174223a20227265616479222c20226b696e64223a20226c6f6f6b7570222c20227475726e223a20226578616d706c652072657175657374222c2022616e73776572223a202249742069732073756e6e792e227d",
+      "json": {
+        "type": "helper",
+        "id": 1,
+        "what": "ready",
+        "kind": "lookup",
+        "turn": "example request",
+        "answer": "It is sunny."
+      }
+    },
+    {
+      "name": "played",
+      "frame_hex": "077b2274797065223a202268656c706572222c20226964223a20312c202277686174223a2022706c61796564222c20226b696e64223a20226c6f6f6b7570222c20227475726e223a20226578616d706c652072657175657374222c2022616e73776572223a2022222c202264657461696c223a207b227365676d656e7473223a20317d7d",
+      "json": {
+        "type": "helper",
+        "id": 1,
+        "what": "played",
+        "kind": "lookup",
+        "turn": "example request",
+        "answer": "",
+        "detail": {
+          "segments": 1
+        }
+      }
+    },
+    {
+      "name": "interrupted",
+      "frame_hex": "077b2274797065223a202268656c706572222c20226964223a20312c202277686174223a2022696e746572727570746564222c20226b696e64223a20226c6f6f6b7570222c20227475726e223a20226578616d706c652072657175657374222c2022616e73776572223a2022222c202264657461696c223a207b22726561736f6e223a2022757365725f636f6e6669726d6564222c2022706c617965645f776f726473223a20332c2022746f74616c5f776f726473223a2031322c20226f66667365745f6368617273223a2031387d7d",
+      "json": {
+        "type": "helper",
+        "id": 1,
+        "what": "interrupted",
+        "kind": "lookup",
+        "turn": "example request",
+        "answer": "",
+        "detail": {
+          "reason": "user_confirmed",
+          "played_words": 3,
+          "total_words": 12,
+          "offset_chars": 18
+        }
+      }
+    },
+    {
+      "name": "guard",
+      "frame_hex": "077b2274797065223a202268656c706572222c20226964223a20302c202277686174223a20226775617264222c20226b696e64223a20226c6f6f6b7570227d",
+      "json": {
+        "type": "helper",
+        "id": 0,
+        "what": "guard",
+        "kind": "lookup"
+      }
+    }
+  ],
+  "notes": [
+    "what: checking ready spoken played paused resumed interrupted dropped cancelled failed refused action guard (open set). Only `played` means the user heard it. answer is set (<= 300 chars) only for ready/spoken/action; turn is the user's request text (<= 120 chars)."
+  ]
+}

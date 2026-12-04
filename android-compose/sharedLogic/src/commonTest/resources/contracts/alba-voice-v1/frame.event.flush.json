@@ -1,0 +1,35 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.event.flush",
+  "kind": "frame",
+  "kind_byte": 7,
+  "direction": "S->C",
+  "source": "moshi/moshi/helper.py confirm_interruption / guard",
+  "cases": [
+    {
+      "name": "interruption",
+      "frame_hex": "077b2274797065223a2022666c757368222c202265706f6368223a20372c20227475726e223a20332c202266726f6d223a2031302e302c2022746f223a2031322e347d",
+      "json": {
+        "type": "flush",
+        "epoch": 7,
+        "turn": 3,
+        "from": 10.0,
+        "to": 12.4
+      }
+    },
+    {
+      "name": "guardrail",
+      "frame_hex": "077b2274797065223a2022666c757368222c202265706f6368223a20372c20227475726e223a202d312c202266726f6d223a2032302e30382c2022746f223a2032322e347d",
+      "json": {
+        "type": "flush",
+        "epoch": 7,
+        "turn": -1,
+        "from": 20.08,
+        "to": 22.4
+      }
+    }
+  ],
+  "notes": [
+    "Discard buffered audio in stream-seconds [from, to) at once, only when epoch matches. turn -1 is the guardrail."
+  ]
+}

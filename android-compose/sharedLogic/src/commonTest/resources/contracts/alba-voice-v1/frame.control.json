@@ -1,0 +1,17 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.control",
+  "kind": "frame",
+  "kind_byte": 3,
+  "direction": "C->S",
+  "source": "client/src/protocol/types.ts CONTROL_MESSAGES_MAP; server ignores",
+  "cases": [
+    {
+      "name": "reserved",
+      "frame_hex": "0300"
+    }
+  ],
+  "notes": [
+    "Reserved (start/endTurn/pause/restart); the server does not act on it. Clients must not send it."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.ping",
+  "kind": "frame",
+  "kind_byte": 6,
+  "direction": "S->C",
+  "source": "client/src/protocol/encoder.ts",
+  "cases": [
+    {
+      "name": "ping",
+      "frame_hex": "06"
+    }
+  ],
+  "notes": [
+    "Keepalive; no payload."
+  ]
+}

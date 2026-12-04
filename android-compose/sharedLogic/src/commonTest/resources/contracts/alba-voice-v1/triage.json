@@ -1,0 +1,397 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "triage",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/triage"
+  },
+  "source": "handsfree/sidecar.py handle_triage/_triage/decide_route",
+  "cases": [
+    {
+      "name": "direct-lookup",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "multipart/form-data: audio (24 kHz mono WAV), optional context (follow-up only, first 1200 chars)",
+      "status": 200,
+      "response": {
+        "route": "direct",
+        "why": "lookup",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "job": "j7",
+        "ack": "Let me check.",
+        "mode": "caller",
+        "speculative": false
+      }
+    },
+    {
+      "name": "direct-quick-action-timer",
+      "query": {
+        "rid": "mx938bog-bvh360",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "direct",
+        "why": "quick_action",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "timer"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "action": {
+          "kind": "timer",
+          "label": "pasta timer",
+          "fire_at": 1767226200.0,
+          "seconds": 600,
+          "recurs": null,
+          "cancel_kind": null,
+          "needs_lookup": 0.0,
+          "needs_agent": 0.0,
+          "explanation_needed": 0.0,
+          "say": "Timer set for 10 minutes.",
+          "debug": {},
+          "type": "action.set"
+        },
+        "ack": "Pasta timer set for 10 minutes."
+      }
+    },
+    {
+      "name": "direct-quick-action-cancel",
+      "query": {
+        "rid": "mx938bog-bvh361",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "direct",
+        "why": "quick_action",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "cancel"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "action": {
+          "kind": "cancel",
+          "label": "",
+          "fire_at": null,
+          "seconds": null,
+          "recurs": null,
+          "cancel_kind": "timer",
+          "needs_lookup": 0.0,
+          "needs_agent": 0.0,
+          "explanation_needed": 0.0,
+          "say": "Okay, cancelled.",
+          "debug": {},
+          "type": "action.cancel",
+          "cancel_label": "pasta timer"
+        },
+        "ack": ""
+      }
+    },
+    {
+      "name": "direct-timer-status",
+      "query": {
+        "rid": "mx938bog-bvh362",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "direct",
+        "why": "timer_status",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "action": {
+          "type": "action.status",
+          "kind": "timer"
+        },
+        "ack": ""
+      }
+    },
+    {
+      "name": "escalate-prefill",
+      "query": {
+        "rid": "mx938bog-bvh363",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "escalate",
+        "why": "needs_dialogue",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.59,
+          "needs_dialogue": 0.79,
+          "needs_lookup": 0.47,
+          "needs_agent": 0.39,
+          "explanation_needed": 0.4,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.26,
+          "jev_s": 0.1,
+          "total_s": 0.35
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "seed": "prefill"
+      }
+    },
+    {
+      "name": "escalate-replay",
+      "query": {
+        "rid": "mx938bog-bvh364",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above (audio not 24 kHz mono, or duplex has no seed support)",
+      "status": 200,
+      "response": {
+        "route": "escalate",
+        "why": "small_talk",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.2,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "seed": "replay"
+      }
+    },
+    {
+      "name": "ignore-not-addressed",
+      "query": {
+        "rid": "mx938bog-bvh365",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "ignore",
+        "why": "not_addressed",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.2,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        }
+      }
+    },
+    {
+      "name": "ignore-no-request-words",
+      "query": {
+        "rid": "mx938bog-bvh366",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "ignore",
+        "why": "no_request_words",
+        "transcript": "",
+        "timing": {
+          "stt_s": 0.21
+        }
+      }
+    },
+    {
+      "name": "busy-standby",
+      "query": {
+        "rid": "mx938bog-bvh367",
+        "device": "dtestphone0002",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "busy",
+        "why": "standby"
+      }
+    },
+    {
+      "name": "busy-lost-lease",
+      "query": {
+        "rid": "mx938bog-bvh368",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "route": "busy",
+        "why": "lost_lease",
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        }
+      }
+    },
+    {
+      "name": "replayed-first-decision",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above, a retry with the same rid",
+      "status": 200,
+      "response": {
+        "route": "direct",
+        "why": "lookup",
+        "transcript": "example transcript",
+        "probs": {
+          "addressed": 0.96,
+          "needs_dialogue": 0.02,
+          "needs_lookup": 0.82,
+          "needs_agent": 0.75,
+          "explanation_needed": 0.13,
+          "action": "none"
+        },
+        "timing": {
+          "stt_s": 0.16,
+          "jev_s": 0.12,
+          "total_s": 0.29
+        },
+        "lease": {
+          "epoch": 3,
+          "ttl_s": 20.0
+        },
+        "job": "j7",
+        "ack": "Let me check.",
+        "mode": "caller",
+        "speculative": false,
+        "replayed": true
+      }
+    },
+    {
+      "name": "error-502",
+      "query": {
+        "rid": "mx938bog-bvh369",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "takeover": "0"
+      },
+      "body": "as above",
+      "status": 502,
+      "response": {
+        "route": "error",
+        "error": "RuntimeError: Jev HTTP 503"
+      }
+    }
+  ],
+  "notes": [
+    "Idempotent per (device, rid) for 300 s; HTTP 200 decisions (including busy) are replayed with replayed=true, a 502 is not stored so a retry runs again.",
+    "takeover=1 selects this device (bumping the epoch) before the turn is claimed. epoch is optional in the query.",
+    "The 5 s direct 'ack' is empty for timer_status and for named cancels; the device speaks its own sentence."
+  ]
+}

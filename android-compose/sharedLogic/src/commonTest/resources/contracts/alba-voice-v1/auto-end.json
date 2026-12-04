@@ -1,0 +1,39 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "auto-end",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/auto_end"
+  },
+  "source": "handsfree/sidecar.py handle_auto_end_report",
+  "cases": [
+    {
+      "name": "ended",
+      "request": {
+        "what": "ended",
+        "reason": "conversation_over",
+        "ms": 3120
+      },
+      "status": 200,
+      "response": {
+        "ok": true
+      }
+    },
+    {
+      "name": "cancelled",
+      "request": {
+        "what": "cancelled",
+        "reason": "user_spoke",
+        "ms": 900
+      },
+      "status": 200,
+      "response": {
+        "ok": true
+      }
+    }
+  ],
+  "notes": [
+    "Counters only; unknown `what` values are accepted and ignored. Not lease-guarded."
+  ]
+}

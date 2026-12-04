@@ -1,0 +1,70 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "live-turn",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/live_turn?device&epoch"
+  },
+  "source": "handsfree/sidecar.py handle_live_turn",
+  "cases": [
+    {
+      "name": "classified",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "body": "multipart/form-data: audio (24 kHz mono WAV), assistant_last (<= 600 chars)",
+      "status": 200,
+      "response": {
+        "ending": 0.02,
+        "words": 2,
+        "question": false,
+        "stt_ms": 339,
+        "jev_ms": 95
+      }
+    },
+    {
+      "name": "no-words",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "body": "as above",
+      "status": 200,
+      "response": {
+        "ending": 0.0,
+        "words": 0,
+        "question": false,
+        "stt_ms": 210
+      }
+    },
+    {
+      "name": "lease-lost",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "2"
+      },
+      "body": "as above",
+      "status": 409,
+      "response": {
+        "error": "lease"
+      }
+    },
+    {
+      "name": "upstream-failure",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "body": "as above",
+      "status": 502,
+      "response": {
+        "error": "RuntimeError"
+      }
+    }
+  ],
+  "notes": [
+    "The words are never returned or logged."
+  ]
+}

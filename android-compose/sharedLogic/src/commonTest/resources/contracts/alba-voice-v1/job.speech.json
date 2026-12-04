@@ -1,0 +1,78 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "job.speech",
+  "kind": "http",
+  "http": {
+    "method": "GET",
+    "path": "/hf/job/{job}/speech?device&epoch"
+  },
+  "source": "handsfree/sidecar.py handle_job_speech/stream_parts/stream_tts; client/handsfree/stream.ts",
+  "cases": [
+    {
+      "name": "stream",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "status": 200,
+      "headers": {
+        "Content-Type": "audio/wav",
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+        "X-Text-Chars": "170"
+      },
+      "body_hex_prefix": "52494646ffffffff57415645666d74201000000001000100c05d000080bb00000200100064617461ffffffff0000ffff",
+      "body": "chunked 16-bit mono PCM WAV at 24 kHz; RIFF and data sizes are the placeholder 0xFFFFFFFF; sentences follow one another (later WAV headers are stripped by the server)"
+    },
+    {
+      "name": "cached-whole-file",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "status": 200,
+      "headers": {
+        "Content-Type": "audio/wav",
+        "Cache-Control": "no-store",
+        "X-TTS-Cache": "hit"
+      },
+      "body": "a complete WAV with real sizes and Content-Length (used for pre-rendered acks)"
+    },
+    {
+      "name": "lease-lost",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "2"
+      },
+      "status": 409,
+      "response": {
+        "error": "lease"
+      }
+    },
+    {
+      "name": "unknown-job",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "status": 404,
+      "response": {
+        "status": "unknown"
+      }
+    },
+    {
+      "name": "worker-timeout",
+      "query": {
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "status": 504,
+      "response": {
+        "status": "working"
+      }
+    }
+  ],
+  "notes": [
+    "Opened right after triage returns a job (before the answer exists); closing the connection cancels the job and aborts the Letta run. A 409 can also occur mid-stream: the stream is cut and the device must treat it as a lost lease."
+  ]
+}

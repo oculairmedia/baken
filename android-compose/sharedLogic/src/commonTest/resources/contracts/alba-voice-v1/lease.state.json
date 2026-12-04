@@ -1,0 +1,57 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "lease.state",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/lease"
+  },
+  "source": "handsfree/sidecar.py handle_lease -> Lease.state (also the answer to any unknown op)",
+  "cases": [
+    {
+      "name": "mine",
+      "request": {
+        "op": "state",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "ok": true,
+        "epoch": 3,
+        "active": "you",
+        "ttl_s": 20.0,
+        "expires_in": 20.0
+      }
+    },
+    {
+      "name": "other-device-active",
+      "request": {
+        "op": "state",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "ok": false,
+        "epoch": null,
+        "active": "other",
+        "ttl_s": 20.0,
+        "expires_in": 8.5
+      }
+    },
+    {
+      "name": "nobody-active",
+      "request": {
+        "op": "state",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "ok": false,
+        "epoch": null,
+        "active": null,
+        "ttl_s": 20.0,
+        "expires_in": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "partial",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/partial"
+  },
+  "source": "handsfree/sidecar.py handle_partial",
+  "cases": [
+    {
+      "name": "accepted-speculating",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "3"
+      },
+      "body": "audio/octet-stream: raw 24 kHz mono int16 little-endian, next piece of the capture",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "spec": true
+      }
+    },
+    {
+      "name": "accepted-pause-flagged",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "pause": "1"
+      },
+      "body": "as above; pause=1 marks the end of this chunk as a 300 ms pause",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "spec": true
+      }
+    },
+    {
+      "name": "speculation-off",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "3",
+        "spec": "0"
+      },
+      "body": "ignored",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "spec": false
+      }
+    },
+    {
+      "name": "no-lease",
+      "query": {
+        "rid": "mx938bog-bvh359",
+        "device": "dtestphone0001",
+        "epoch": "2"
+      },
+      "body": "ignored",
+      "status": 409,
+      "response": {
+        "error": "lease"
+      }
+    }
+  ],
+  "notes": [
+    "Optional query: tf=0|1 and wk=caller|direct (per-request experiments), spec=0|1. Capture is capped at 15 s; partials are purged after 60 s."
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "lease.turn",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/lease"
+  },
+  "source": "handsfree/sidecar.py handle_lease -> Lease.turn + Lease.state",
+  "cases": [
+    {
+      "name": "granted",
+      "request": {
+        "op": "turn",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 200,
+      "response": {
+        "granted": true,
+        "epoch": 3,
+        "ttl_s": 20.0,
+        "ok": true,
+        "active": "you",
+        "expires_in": 20.0
+      }
+    },
+    {
+      "name": "denied-standby",
+      "request": {
+        "op": "turn",
+        "device": "dtestphone0002",
+        "epoch": 3
+      },
+      "status": 200,
+      "response": {
+        "granted": false,
+        "reason": "standby",
+        "ok": false,
+        "epoch": null,
+        "active": "other",
+        "ttl_s": 20.0,
+        "expires_in": 11.3
+      }
+    },
+    {
+      "name": "denied-no-active-device",
+      "request": {
+        "op": "turn",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "granted": false,
+        "reason": "no_active_device",
+        "ok": false,
+        "epoch": null,
+        "active": null,
+        "ttl_s": 20.0,
+        "expires_in": 0
+      }
+    }
+  ],
+  "notes": [
+    "A denied turn is HTTP 200 with granted=false. `epoch` may be omitted; a stale epoch is denied as standby. null members equal absent members."
+  ]
+}

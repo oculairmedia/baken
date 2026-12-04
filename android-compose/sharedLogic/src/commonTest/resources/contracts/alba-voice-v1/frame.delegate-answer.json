@@ -1,0 +1,31 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.delegate-answer",
+  "kind": "frame",
+  "kind_byte": 9,
+  "direction": "C->S",
+  "source": "alba-mobile-delegate c756643 server.py recv_loop kind == 9; helper.py on_client_answer",
+  "cases": [
+    {
+      "name": "answer",
+      "frame_hex": "097b226964223a20342c20227475726e223a20226578616d706c652072657175657374222c2022616e73776572223a202249742069732073756e6e792e227d",
+      "json": {
+        "id": 4,
+        "turn": "example request",
+        "answer": "It is sunny."
+      }
+    },
+    {
+      "name": "error",
+      "frame_hex": "097b226964223a20342c20227475726e223a20226578616d706c652072657175657374222c20226572726f72223a20226167656e7420756e617661696c61626c65227d",
+      "json": {
+        "id": 4,
+        "turn": "example request",
+        "error": "agent unavailable"
+      }
+    }
+  ],
+  "notes": [
+    "OPEN ITEM: 0x09 collides with the sidecar seed on alba-int. This frame is modelled as its own type; the kind byte is a codec parameter until the server picks a byte."
+  ]
+}

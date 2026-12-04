@@ -1,0 +1,60 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "lease.renew",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/lease"
+  },
+  "source": "handsfree/sidecar.py handle_lease -> Lease.renew",
+  "cases": [
+    {
+      "name": "renewed",
+      "request": {
+        "op": "renew",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 200,
+      "response": {
+        "ok": true,
+        "epoch": 3,
+        "active": "you",
+        "ttl_s": 20.0,
+        "expires_in": 20.0
+      }
+    },
+    {
+      "name": "stale-taken-over",
+      "request": {
+        "op": "renew",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 409,
+      "response": {
+        "ok": false,
+        "epoch": null,
+        "active": "other",
+        "ttl_s": 20.0,
+        "expires_in": 14.2
+      }
+    },
+    {
+      "name": "stale-expired",
+      "request": {
+        "op": "renew",
+        "device": "dtestphone0001",
+        "epoch": 3
+      },
+      "status": 409,
+      "response": {
+        "ok": false,
+        "epoch": null,
+        "active": null,
+        "ttl_s": 20.0,
+        "expires_in": 0
+      }
+    }
+  ]
+}

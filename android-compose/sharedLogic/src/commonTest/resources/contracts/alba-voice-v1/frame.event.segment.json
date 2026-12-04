@@ -1,0 +1,38 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.event.segment",
+  "kind": "frame",
+  "kind_byte": 7,
+  "direction": "S->C",
+  "source": "moshi/moshi/helper.py on_segment (SpeechLedger Segment.summary)",
+  "cases": [
+    {
+      "name": "played",
+      "frame_hex": "077b2274797065223a20227365676d656e74222c2022736567223a20227331222c20227475726e223a20312c20226b696e64223a2022616e73776572222c20227374617465223a2022706c61796564222c2022746f6b656e73223a2031342c20227772697474656e223a2031342c2022706c61796564223a2031342c202264726f70706564223a20302c2022776f726473223a20392c2022706c617965645f776f726473223a20392c2022706c617965645f74657874223a2022222c20226672616d6573223a205b3132302c203133345d2c20227261775f6c656e223a2034302c20227261775f736861223a20223161326233633464222c2022726561736f6e223a2022227d",
+      "json": {
+        "type": "segment",
+        "seg": "s1",
+        "turn": 1,
+        "kind": "answer",
+        "state": "played",
+        "tokens": 14,
+        "written": 14,
+        "played": 14,
+        "dropped": 0,
+        "words": 9,
+        "played_words": 9,
+        "played_text": "",
+        "frames": [
+          120,
+          134
+        ],
+        "raw_len": 40,
+        "raw_sha": "1a2b3c4d",
+        "reason": ""
+      }
+    }
+  ],
+  "notes": [
+    "Diagnostic; no UI use. state: queued speaking sent played interrupted cancelled."
+  ]
+}

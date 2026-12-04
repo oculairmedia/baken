@@ -1,0 +1,101 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "job",
+  "kind": "http",
+  "http": {
+    "method": "GET",
+    "path": "/hf/job/{job}?wait=25"
+  },
+  "source": "handsfree/sidecar.py handle_job",
+  "cases": [
+    {
+      "name": "working",
+      "query": {
+        "wait": "25"
+      },
+      "status": 200,
+      "response": {
+        "id": "j7",
+        "status": "working",
+        "created": 1767225600.1,
+        "dispatched": 1767225600.2,
+        "mode": "caller",
+        "parts": [],
+        "speculative": false
+      }
+    },
+    {
+      "name": "done",
+      "query": {
+        "wait": "25"
+      },
+      "status": 200,
+      "response": {
+        "id": "j7",
+        "status": "done",
+        "created": 1767225600.1,
+        "dispatched": 1767225600.2,
+        "mode": "caller",
+        "parts": [
+          "It is sunny."
+        ],
+        "answer": "It is sunny.",
+        "searches": 1,
+        "worker_s": 3.2,
+        "first_part_s": 2.1,
+        "first_token_s": 1.8,
+        "stop_reason": "end_turn",
+        "speech_requested": 0.1,
+        "speech_first_byte_s": 2.9,
+        "speculative": false
+      }
+    },
+    {
+      "name": "done-refused",
+      "query": {
+        "wait": "25"
+      },
+      "status": 200,
+      "response": {
+        "id": "j8",
+        "status": "done",
+        "created": 1767225700.1,
+        "mode": "caller",
+        "parts": [],
+        "answer": "I couldn't confirm that right now.",
+        "refused": "no_evidence",
+        "worker_s": 4.0
+      }
+    },
+    {
+      "name": "done-error",
+      "query": {
+        "wait": "25"
+      },
+      "status": 200,
+      "response": {
+        "id": "j9",
+        "status": "done",
+        "created": 1767225800.1,
+        "mode": "normal",
+        "answer": "Sorry, I couldn't get that right now.",
+        "error": "gateway timeout",
+        "worker_s": 9.9
+      }
+    },
+    {
+      "name": "unknown-job",
+      "query": {
+        "wait": "25"
+      },
+      "status": 404,
+      "response": {
+        "status": "unknown"
+      }
+    }
+  ],
+  "notes": [
+    "wait is capped at 30 s. The response is the job record minus internal keys; other diagnostic keys (epoch, plan, tool_calls, timings, ...) may appear and clients ignore them. `epoch` may be a number or a string.",
+    "Long-poll until status=done; status 'unknown' (404) means the job was lost."
+  ]
+}

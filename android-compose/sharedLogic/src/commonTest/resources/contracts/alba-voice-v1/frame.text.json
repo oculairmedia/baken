@@ -1,0 +1,18 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.text",
+  "kind": "frame",
+  "kind_byte": 2,
+  "direction": "S->C",
+  "source": "moshi/moshi/server.py opus_loop",
+  "cases": [
+    {
+      "name": "text-piece",
+      "frame_hex": "022048656c6c6f",
+      "text": " Hello"
+    }
+  ],
+  "notes": [
+    "UTF-8 piece the model is saying; display only, sentencepiece pieces concatenate."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.seed",
+  "kind": "frame",
+  "kind_byte": 9,
+  "direction": "sidecar->S",
+  "source": "handsfree/sidecar.py handle_chat; moshi/moshi/server.py _read_seed",
+  "cases": [
+    {
+      "name": "seed-header",
+      "frame_hex": "09000000907b2276223a20312c20227372223a2032343030302c2022726964223a20226d78393338626f672d627668333633222c20227472616e736372697074223a20226578616d706c65207472616e736372697074222c2022726f757465223a2022657363616c617465222c2022776879223a20226e656564735f6469616c6f677565222c2022636f6e74657874223a2022227d00000100",
+      "json": {
+        "v": 1,
+        "sr": 24000,
+        "rid": "mx938bog-bvh363",
+        "transcript": "example transcript",
+        "route": "escalate",
+        "why": "needs_dialogue",
+        "context": ""
+      },
+      "layout": "0x09, 4-byte big-endian JSON length, JSON, then 24 kHz mono int16 little-endian PCM (the sample bytes here are 2 samples)"
+    }
+  ],
+  "notes": [
+    "Sent by the sidecar to the duplex server before the handshake; never by the phone, never to the phone. Documented because of the kind-byte collision with the delegate answer."
+  ]
+}

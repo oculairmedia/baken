@@ -18,7 +18,7 @@ FIXTURES = "android-compose/sharedLogic/src/commonTest/resources/contracts"
 INDEX = SPECS + "/README.md"
 # Explicit semantic fixtures have their own common tests; all other JSON still needs RPC coverage.
 # WireContractsTest reads this set from here, so it is the only list: keep it on one line.
-NON_RPC_FIXTURES = {"active-turn/v1.json", "object-verbs/v1.json", "current-focus/v1.json", "feed-delta/v1.json", "node-carrier/v1.json"}
+NON_RPC_FIXTURES = {"active-turn/v1.json", "object-verbs/v1.json", "current-focus/v1.json", "feed-delta/v1.json", "node-carrier/v1.json", "alba-voice-v1/auto-end.json", "alba-voice-v1/chat.connect.json", "alba-voice-v1/frame.ack.json", "alba-voice-v1/frame.audio.json", "alba-voice-v1/frame.control.json", "alba-voice-v1/frame.delegate-answer.json", "alba-voice-v1/frame.error.json", "alba-voice-v1/frame.event.delegate.json", "alba-voice-v1/frame.event.flush.json", "alba-voice-v1/frame.event.helper.json", "alba-voice-v1/frame.event.playback.json", "alba-voice-v1/frame.event.seed.json", "alba-voice-v1/frame.event.segment.json", "alba-voice-v1/frame.handshake.json", "alba-voice-v1/frame.metadata.json", "alba-voice-v1/frame.ping.json", "alba-voice-v1/frame.seed.json", "alba-voice-v1/frame.text.json", "alba-voice-v1/job.json", "alba-voice-v1/job.speech.json", "alba-voice-v1/lease.release.json", "alba-voice-v1/lease.renew.json", "alba-voice-v1/lease.select.json", "alba-voice-v1/lease.state.json", "alba-voice-v1/lease.turn.json", "alba-voice-v1/live-turn.json", "alba-voice-v1/partial.json", "alba-voice-v1/triage.json", "alba-voice-v1/tts.json"}
 NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
 

@@ -1,0 +1,15 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.audio",
+  "kind": "frame",
+  "kind_byte": 1,
+  "direction": "both",
+  "source": "moshi/moshi/server.py send_loop/recv_loop; client/src/protocol/encoder.ts",
+  "cases": [
+    {
+      "name": "opus-ogg-page",
+      "frame_hex": "014f6767530002",
+      "payload_note": "Ogg/Opus stream bytes, 24 kHz mono, 80 ms frames; C->S carries the encoder's header pages first (opus-recorder getHeaderPages) then pages"
+    }
+  ]
+}

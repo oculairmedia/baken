@@ -1,0 +1,17 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.metadata",
+  "kind": "frame",
+  "kind_byte": 4,
+  "direction": "S->C",
+  "source": "client/src/protocol/encoder.ts (decoded by the web page); not sent by alba-int",
+  "cases": [
+    {
+      "name": "metadata",
+      "frame_hex": "047b226e6f7465223a20227265736572766564227d"
+    }
+  ],
+  "notes": [
+    "Known to the web decoder; alba-int never sends it. A Baken client decodes it as an opaque JSON value."
+  ]
+}

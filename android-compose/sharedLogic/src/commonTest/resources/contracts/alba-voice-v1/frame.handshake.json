@@ -1,0 +1,17 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.handshake",
+  "kind": "frame",
+  "kind_byte": 0,
+  "direction": "S->C",
+  "source": "moshi/moshi/server.py handle_chat (ws.send_bytes(b'\\x00'))",
+  "cases": [
+    {
+      "name": "handshake",
+      "frame_hex": "00"
+    }
+  ],
+  "notes": [
+    "No payload. Send no audio before it. When the call is seeded the sidecar also holds the gate until the seed event."
+  ]
+}

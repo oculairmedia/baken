@@ -1,0 +1,22 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "frame.event.playback",
+  "kind": "frame",
+  "kind_byte": 7,
+  "direction": "S->C",
+  "source": "moshi/moshi/server.py notify_page after the handshake",
+  "cases": [
+    {
+      "name": "playback",
+      "frame_hex": "077b2274797065223a2022706c61796261636b222c202265706f6368223a20372c20226672616d655f73223a20302e30387d",
+      "json": {
+        "type": "playback",
+        "epoch": 7,
+        "frame_s": 0.08
+      }
+    }
+  ],
+  "notes": [
+    "Once per call, right after the handshake. Store epoch; every ack must carry it; acks with another epoch are ignored as stale."
+  ]
+}

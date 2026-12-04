@@ -1,0 +1,49 @@
+{
+  "contract": "alba-voice-v1",
+  "name": "lease.select",
+  "kind": "http",
+  "http": {
+    "method": "POST",
+    "path": "/hf/lease"
+  },
+  "source": "handsfree/sidecar.py handle_lease -> Lease.select + Lease.state",
+  "cases": [
+    {
+      "name": "granted-new-device",
+      "request": {
+        "op": "select",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "granted": true,
+        "epoch": 3,
+        "ttl_s": 20.0,
+        "changed": true,
+        "ok": true,
+        "active": "you",
+        "expires_in": 20.0
+      }
+    },
+    {
+      "name": "granted-already-active",
+      "request": {
+        "op": "select",
+        "device": "dtestphone0001"
+      },
+      "status": 200,
+      "response": {
+        "granted": true,
+        "epoch": 3,
+        "ttl_s": 20.0,
+        "changed": false,
+        "ok": true,
+        "active": "you",
+        "expires_in": 19.9
+      }
+    }
+  ],
+  "notes": [
+    "Selecting a device that is not the owner bumps the epoch by one and fences the previous owner (jobs abandoned, relays closed with 4409)."
+  ]
+}
