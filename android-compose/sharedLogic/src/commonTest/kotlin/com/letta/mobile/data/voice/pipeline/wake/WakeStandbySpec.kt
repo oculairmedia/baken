@@ -12,6 +12,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.host.client.turn.WakeModelRef
+import com.letta.mobile.data.voice.session.choice.WakeWordKit
 import com.letta.mobile.data.voice.wake.DetectionConfidence
 import com.letta.mobile.data.voice.wake.PhraseOutcome
 import com.letta.mobile.data.voice.wake.WakePhraseKind
