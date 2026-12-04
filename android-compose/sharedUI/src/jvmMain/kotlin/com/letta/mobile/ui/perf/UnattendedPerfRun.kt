@@ -41,11 +41,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - `session-done`, `heap …` lines, `gc-done` after a collection, then `done` and the app quits.
  *
  * A step that cannot run writes `fail <reason>` and the session ends there.
+ *
+ * One instance per window, owned by its composition ([fromSystemProperty] under `remember`), so the
+ * timeline it watches lives and dies with that window rather than with the process.
  */
-object UnattendedPerfRun {
-    const val PROPERTY: String = "letta.desktop.perfReport"
-
-    private val report: Path? = System.getProperty(PROPERTY)?.trim()?.takeIf(String::isNotEmpty)?.let(Path::of)
+class UnattendedPerfRun(private val report: Path?) {
     private val timeline = MutableStateFlow<LazyListState?>(null)
 
     /** For LocalTimelineListProbe: null (and nothing composed differently) unless a perf run asked. */
@@ -55,6 +55,14 @@ object UnattendedPerfRun {
     suspend fun runIfRequested(targets: PerfTargets) {
         val path = report ?: return
         PerfSession(PerfReport(path), targets, timeline).run()
+    }
+
+    companion object {
+        const val PROPERTY: String = "letta.desktop.perfReport"
+
+        /** The run [PROPERTY] asks for, or an inert one when the launch did not set it. */
+        fun fromSystemProperty(): UnattendedPerfRun =
+            UnattendedPerfRun(System.getProperty(PROPERTY)?.trim()?.takeIf(String::isNotEmpty)?.let(Path::of))
     }
 }
 

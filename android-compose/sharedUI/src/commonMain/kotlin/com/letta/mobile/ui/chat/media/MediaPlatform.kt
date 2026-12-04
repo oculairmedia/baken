@@ -23,7 +23,11 @@ internal fun rememberPlatformMediaPlayerFactory(): MediaPlayerFactory {
     val scope = rememberCoroutineScope()
     return remember(scope) {
         MediaPlayerFactory { kind ->
-            if (mediaEngineUnavailableReason() != null) UnsupportedMediaPlayer() else EngineMediaPlayer(NucleusMediaEngine.create(kind), scope)
+            if (mediaEngineUnavailableReason() != null) {
+                UnsupportedMediaPlayer()
+            } else {
+                EngineMediaPlayer(NucleusMediaEngine.create(kind), scope)
+            }
         }
     }
 }

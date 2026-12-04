@@ -6370,10 +6370,15 @@ public final class com/letta/mobile/ui/perf/PerfTargets {
 
 public final class com/letta/mobile/ui/perf/UnattendedPerfRun {
 	public static final field $stable I
-	public static final field INSTANCE Lcom/letta/mobile/ui/perf/UnattendedPerfRun;
+	public static final field Companion Lcom/letta/mobile/ui/perf/UnattendedPerfRun$Companion;
 	public static final field PROPERTY Ljava/lang/String;
+	public fun <init> (Ljava/nio/file/Path;)V
 	public final fun getTimelineProbe ()Lkotlin/jvm/functions/Function1;
 	public final fun runIfRequested (Lcom/letta/mobile/ui/perf/PerfTargets;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/perf/UnattendedPerfRun$Companion {
+	public final fun fromSystemProperty ()Lcom/letta/mobile/ui/perf/UnattendedPerfRun;
 }
 
 public final class com/letta/mobile/ui/plugin/RuntimeObjectView {

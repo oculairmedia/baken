@@ -89,7 +89,8 @@ class NucleusShareSheetContractTest : OutgoingShareSheetContract() {
         val copied = mutableListOf<String>()
         LinkShareLauncher(recording(supported = true), scope as CoroutineScope, "Invite", copied::add).share("https://pair/1")
         LinkShareLauncher(recording(supported = false), scope, "Invite", copied::add).share("https://pair/2")
-        LinkShareLauncher(recording(supported = true, failWith = ShareError.NoHandler), scope, "Invite", copied::add).share("https://pair/3")
+        val noHandler = recording(supported = true, failWith = ShareError.NoHandler)
+        LinkShareLauncher(noHandler, scope, "Invite", copied::add).share("https://pair/3")
         scope.runCurrent()
         assertEquals(listOf("https://pair/2", "https://pair/3"), copied)
     }

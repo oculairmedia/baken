@@ -46,6 +46,8 @@ class ComposeClipboardTransfers(private val clipboard: Clipboard) : ClipboardTra
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+        // A clipboard owned by another app can refuse the read; paste then falls back to text.
+        System.err.println("clipboard: could not read the clip entry: $failure")
         null
     }
 }

@@ -4,7 +4,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
 
 /**
  * Hands the chat timeline's scroll state to an unattended driver: the desktop perf harness scrolls
@@ -13,6 +15,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 val LocalTimelineListProbe: ProvidableCompositionLocal<((LazyListState) -> Unit)?> =
     staticCompositionLocalOf { null }
+
+/**
+ * The timeline's scroll position, one per conversation and paged presentation (so it is kept across
+ * mode changes), offered to [LocalTimelineListProbe] whenever a new one is created.
+ */
+@Composable
+internal fun rememberProbedTimelineListState(
+    conversationId: String?,
+    pagedTimeline: CanonicalTimelinePresentation?,
+): LazyListState {
+    val listState = remember(conversationId, pagedTimeline) { LazyListState() }
+    TimelineListProbeEffect(listState)
+    return listState
+}
 
 /** Offers [listState] to [LocalTimelineListProbe], whenever the page creates a new one. */
 @Composable

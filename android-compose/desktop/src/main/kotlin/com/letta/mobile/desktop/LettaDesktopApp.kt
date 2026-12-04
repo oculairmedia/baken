@@ -69,8 +69,9 @@ internal fun LettaDesktopApp(
     DesktopShellEffects(context, frame)
     DesktopShellRoutingEffects(context, frame, onActiveTitleChange)
     val current = rememberUpdatedState(context) // the shell replaces its services while the session runs
-    LaunchedEffect(Unit) {
-        UnattendedPerfRun.runIfRequested(PerfTargets({ conversation, messages ->
+    val perfRun = remember { UnattendedPerfRun.fromSystemProperty() }
+    LaunchedEffect(perfRun) {
+        perfRun.runIfRequested(PerfTargets({ conversation, messages ->
             current.value.core.chatController.presentLocalTranscript(conversation, messages)
         }, { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() }))
     }
@@ -81,7 +82,7 @@ internal fun LettaDesktopApp(
             DesktopWorkspaceFileViewerHost(context.core.chatScope, workingDirectory) {
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
-                CompositionLocalProvider(LocalTimelineListProbe provides UnattendedPerfRun.timelineProbe) {
+                CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe) {
                     DesktopShellWindowContent(context, frame, header)
                 }
             }
