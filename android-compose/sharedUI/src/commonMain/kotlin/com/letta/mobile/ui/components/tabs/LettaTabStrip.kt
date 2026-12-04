@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.ui.components.foundation.LettaButtonIcon
-import com.letta.mobile.ui.components.grabbingPointerIcon
+import com.letta.mobile.ui.input.grabbingPointerIcon
 import com.letta.mobile.ui.components.foundation.LettaIconButton
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.icons.LettaIcons

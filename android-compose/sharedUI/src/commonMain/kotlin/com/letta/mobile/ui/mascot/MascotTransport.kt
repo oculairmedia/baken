@@ -56,8 +56,8 @@ import com.letta.mobile.data.model.AgentId
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.letta.mobile.ui.components.grabPointerIcon
-import com.letta.mobile.ui.components.grabbingPointerIcon
+import com.letta.mobile.ui.input.grabPointerIcon
+import com.letta.mobile.ui.input.grabbingPointerIcon
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.input.pointerInputPassThrough
 import com.letta.mobile.ui.theme.LettaDimens

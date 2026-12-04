@@ -317,19 +317,6 @@ final enum class com.letta.mobile.ui.components.picker/PickMode : kotlin/Enum<co
     final fun values(): kotlin/Array<com.letta.mobile.ui.components.picker/PickMode> // com.letta.mobile.ui.components.picker/PickMode.values|values#static(){}[0]
 }
 
-final enum class com.letta.mobile.ui.components/ResizeDirection : kotlin/Enum<com.letta.mobile.ui.components/ResizeDirection> { // com.letta.mobile.ui.components/ResizeDirection|null[0]
-    enum entry DiagonalDown // com.letta.mobile.ui.components/ResizeDirection.DiagonalDown|null[0]
-    enum entry DiagonalUp // com.letta.mobile.ui.components/ResizeDirection.DiagonalUp|null[0]
-    enum entry Horizontal // com.letta.mobile.ui.components/ResizeDirection.Horizontal|null[0]
-    enum entry Vertical // com.letta.mobile.ui.components/ResizeDirection.Vertical|null[0]
-
-    final val entries // com.letta.mobile.ui.components/ResizeDirection.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.components/ResizeDirection> // com.letta.mobile.ui.components/ResizeDirection.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): com.letta.mobile.ui.components/ResizeDirection // com.letta.mobile.ui.components/ResizeDirection.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<com.letta.mobile.ui.components/ResizeDirection> // com.letta.mobile.ui.components/ResizeDirection.values|values#static(){}[0]
-}
-
 final enum class com.letta.mobile.ui.context/AgentSettingsLevel : kotlin/Enum<com.letta.mobile.ui.context/AgentSettingsLevel> { // com.letta.mobile.ui.context/AgentSettingsLevel|null[0]
     enum entry Model // com.letta.mobile.ui.context/AgentSettingsLevel.Model|null[0]
     enum entry Root // com.letta.mobile.ui.context/AgentSettingsLevel.Root|null[0]
@@ -441,6 +428,19 @@ final enum class com.letta.mobile.ui.host/PointerTooltipPosition : kotlin/Enum<c
 
     final fun valueOf(kotlin/String): com.letta.mobile.ui.host/PointerTooltipPosition // com.letta.mobile.ui.host/PointerTooltipPosition.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<com.letta.mobile.ui.host/PointerTooltipPosition> // com.letta.mobile.ui.host/PointerTooltipPosition.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.ui.input/ResizeDirection : kotlin/Enum<com.letta.mobile.ui.input/ResizeDirection> { // com.letta.mobile.ui.input/ResizeDirection|null[0]
+    enum entry DiagonalDown // com.letta.mobile.ui.input/ResizeDirection.DiagonalDown|null[0]
+    enum entry DiagonalUp // com.letta.mobile.ui.input/ResizeDirection.DiagonalUp|null[0]
+    enum entry Horizontal // com.letta.mobile.ui.input/ResizeDirection.Horizontal|null[0]
+    enum entry Vertical // com.letta.mobile.ui.input/ResizeDirection.Vertical|null[0]
+
+    final val entries // com.letta.mobile.ui.input/ResizeDirection.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.input/ResizeDirection> // com.letta.mobile.ui.input/ResizeDirection.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.ui.input/ResizeDirection // com.letta.mobile.ui.input/ResizeDirection.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.ui.input/ResizeDirection> // com.letta.mobile.ui.input/ResizeDirection.values|values#static(){}[0]
 }
 
 final enum class com.letta.mobile.ui.markdown/ParsedTableColumnAlignment : kotlin/Enum<com.letta.mobile.ui.markdown/ParsedTableColumnAlignment> { // com.letta.mobile.ui.markdown/ParsedTableColumnAlignment|null[0]
@@ -990,23 +990,23 @@ abstract interface com.letta.mobile.ui.chat.voice/VoiceCardFeed { // com.letta.m
     abstract fun now(): kotlin/Long // com.letta.mobile.ui.chat.voice/VoiceCardFeed.now|now(){}[0]
 }
 
-abstract interface com.letta.mobile.ui.components/HandleCursors { // com.letta.mobile.ui.components/HandleCursors|null[0]
-    abstract val grab // com.letta.mobile.ui.components/HandleCursors.grab|{}grab[0]
-        abstract fun <get-grab>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/HandleCursors.grab.<get-grab>|<get-grab>(){}[0]
-    abstract val grabbing // com.letta.mobile.ui.components/HandleCursors.grabbing|{}grabbing[0]
-        abstract fun <get-grabbing>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/HandleCursors.grabbing.<get-grabbing>|<get-grabbing>(){}[0]
-    abstract val move // com.letta.mobile.ui.components/HandleCursors.move|{}move[0]
-        abstract fun <get-move>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/HandleCursors.move.<get-move>|<get-move>(){}[0]
-    abstract val notAllowed // com.letta.mobile.ui.components/HandleCursors.notAllowed|{}notAllowed[0]
-        abstract fun <get-notAllowed>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/HandleCursors.notAllowed.<get-notAllowed>|<get-notAllowed>(){}[0]
-
-    abstract fun resize(com.letta.mobile.ui.components/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/HandleCursors.resize|resize(com.letta.mobile.ui.components.ResizeDirection){}[0]
-}
-
 abstract interface com.letta.mobile.ui.host/RowHoldDrag { // com.letta.mobile.ui.host/RowHoldDrag|null[0]
     abstract fun onDrag(kotlin/Float) // com.letta.mobile.ui.host/RowHoldDrag.onDrag|onDrag(kotlin.Float){}[0]
     abstract fun onEnd() // com.letta.mobile.ui.host/RowHoldDrag.onEnd|onEnd(){}[0]
     abstract fun onStart() // com.letta.mobile.ui.host/RowHoldDrag.onStart|onStart(){}[0]
+}
+
+abstract interface com.letta.mobile.ui.input/HandleCursors { // com.letta.mobile.ui.input/HandleCursors|null[0]
+    abstract val grab // com.letta.mobile.ui.input/HandleCursors.grab|{}grab[0]
+        abstract fun <get-grab>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/HandleCursors.grab.<get-grab>|<get-grab>(){}[0]
+    abstract val grabbing // com.letta.mobile.ui.input/HandleCursors.grabbing|{}grabbing[0]
+        abstract fun <get-grabbing>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/HandleCursors.grabbing.<get-grabbing>|<get-grabbing>(){}[0]
+    abstract val move // com.letta.mobile.ui.input/HandleCursors.move|{}move[0]
+        abstract fun <get-move>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/HandleCursors.move.<get-move>|<get-move>(){}[0]
+    abstract val notAllowed // com.letta.mobile.ui.input/HandleCursors.notAllowed|{}notAllowed[0]
+        abstract fun <get-notAllowed>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/HandleCursors.notAllowed.<get-notAllowed>|<get-notAllowed>(){}[0]
+
+    abstract fun resize(com.letta.mobile.ui.input/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/HandleCursors.resize|resize(com.letta.mobile.ui.input.ResizeDirection){}[0]
 }
 
 abstract interface com.letta.mobile.ui.mascot.frame/RiveFrameRenderer { // com.letta.mobile.ui.mascot.frame/RiveFrameRenderer|null[0]
@@ -10024,19 +10024,6 @@ final object com.letta.mobile.ui.components.tabs/LettaTabStripTags { // com.lett
     final fun tab(kotlin/String): kotlin/String // com.letta.mobile.ui.components.tabs/LettaTabStripTags.tab|tab(kotlin.String){}[0]
 }
 
-final object com.letta.mobile.ui.components/DefaultHandleCursors : com.letta.mobile.ui.components/HandleCursors { // com.letta.mobile.ui.components/DefaultHandleCursors|null[0]
-    final val grab // com.letta.mobile.ui.components/DefaultHandleCursors.grab|{}grab[0]
-        final fun <get-grab>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/DefaultHandleCursors.grab.<get-grab>|<get-grab>(){}[0]
-    final val grabbing // com.letta.mobile.ui.components/DefaultHandleCursors.grabbing|{}grabbing[0]
-        final fun <get-grabbing>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/DefaultHandleCursors.grabbing.<get-grabbing>|<get-grabbing>(){}[0]
-    final val move // com.letta.mobile.ui.components/DefaultHandleCursors.move|{}move[0]
-        final fun <get-move>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/DefaultHandleCursors.move.<get-move>|<get-move>(){}[0]
-    final val notAllowed // com.letta.mobile.ui.components/DefaultHandleCursors.notAllowed|{}notAllowed[0]
-        final fun <get-notAllowed>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/DefaultHandleCursors.notAllowed.<get-notAllowed>|<get-notAllowed>(){}[0]
-
-    final fun resize(com.letta.mobile.ui.components/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/DefaultHandleCursors.resize|resize(com.letta.mobile.ui.components.ResizeDirection){}[0]
-}
-
 final object com.letta.mobile.ui.components/LettaInlineErrorTags { // com.letta.mobile.ui.components/LettaInlineErrorTags|null[0]
     final const val DISMISS // com.letta.mobile.ui.components/LettaInlineErrorTags.DISMISS|{}DISMISS[0]
         final fun <get-DISMISS>(): kotlin/String // com.letta.mobile.ui.components/LettaInlineErrorTags.DISMISS.<get-DISMISS>|<get-DISMISS>(){}[0]
@@ -10644,6 +10631,19 @@ final object com.letta.mobile.ui.icons/LettaIcons { // com.letta.mobile.ui.icons
         final fun <get-ZoomIn>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.ZoomIn.<get-ZoomIn>|<get-ZoomIn>(){}[0]
     final val ZoomOut // com.letta.mobile.ui.icons/LettaIcons.ZoomOut|{}ZoomOut[0]
         final fun <get-ZoomOut>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.ZoomOut.<get-ZoomOut>|<get-ZoomOut>(){}[0]
+}
+
+final object com.letta.mobile.ui.input/DefaultHandleCursors : com.letta.mobile.ui.input/HandleCursors { // com.letta.mobile.ui.input/DefaultHandleCursors|null[0]
+    final val grab // com.letta.mobile.ui.input/DefaultHandleCursors.grab|{}grab[0]
+        final fun <get-grab>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.grab.<get-grab>|<get-grab>(){}[0]
+    final val grabbing // com.letta.mobile.ui.input/DefaultHandleCursors.grabbing|{}grabbing[0]
+        final fun <get-grabbing>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.grabbing.<get-grabbing>|<get-grabbing>(){}[0]
+    final val move // com.letta.mobile.ui.input/DefaultHandleCursors.move|{}move[0]
+        final fun <get-move>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.move.<get-move>|<get-move>(){}[0]
+    final val notAllowed // com.letta.mobile.ui.input/DefaultHandleCursors.notAllowed|{}notAllowed[0]
+        final fun <get-notAllowed>(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.notAllowed.<get-notAllowed>|<get-notAllowed>(){}[0]
+
+    final fun resize(com.letta.mobile.ui.input/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.resize|resize(com.letta.mobile.ui.input.ResizeDirection){}[0]
 }
 
 final object com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser { // com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser|null[0]
@@ -13762,11 +13762,8 @@ final val com.letta.mobile.ui.components/LocalConversationPurposes // com.letta.
     final fun <get-LocalConversationPurposes>(): androidx.compose.runtime/ProvidableCompositionLocal<kotlin.collections/Map<kotlin/String, com.letta.mobile.data.lanes/ConversationLane>> // com.letta.mobile.ui.components/LocalConversationPurposes.<get-LocalConversationPurposes>|<get-LocalConversationPurposes>(){}[0]
 final val com.letta.mobile.ui.components/LocalObjectVerbs // com.letta.mobile.ui.components/LocalObjectVerbs|{}LocalObjectVerbs[0]
     final fun <get-LocalObjectVerbs>(): androidx.compose.runtime/ProvidableCompositionLocal<kotlin/Function3<com.letta.mobile.data.objectverbs/ObjectRef, kotlin/String, kotlin/Boolean?, kotlin.collections/List<com.letta.mobile.ui.components.foundation/LettaMenuItem>>?> // com.letta.mobile.ui.components/LocalObjectVerbs.<get-LocalObjectVerbs>|<get-LocalObjectVerbs>(){}[0]
-final val com.letta.mobile.ui.components/com_letta_mobile_ui_components_DefaultHandleCursors$stableprop // com.letta.mobile.ui.components/com_letta_mobile_ui_components_DefaultHandleCursors$stableprop|#static{}com_letta_mobile_ui_components_DefaultHandleCursors$stableprop[0]
 final val com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop // com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop|#static{}com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop[0]
 final val com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaRefreshTags$stableprop // com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaRefreshTags$stableprop|#static{}com_letta_mobile_ui_components_LettaRefreshTags$stableprop[0]
-final val com.letta.mobile.ui.components/platformHandleCursors // com.letta.mobile.ui.components/platformHandleCursors|{}platformHandleCursors[0]
-    final fun <get-platformHandleCursors>(): com.letta.mobile.ui.components/HandleCursors // com.letta.mobile.ui.components/platformHandleCursors.<get-platformHandleCursors>|<get-platformHandleCursors>(){}[0]
 final val com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextCardBinding$stableprop // com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextCardBinding$stableprop|#static{}com_letta_mobile_ui_context_AgentContextCardBinding$stableprop[0]
 final val com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextCardDeps$stableprop // com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextCardDeps$stableprop|#static{}com_letta_mobile_ui_context_AgentContextCardDeps$stableprop[0]
 final val com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextFocus$stableprop // com.letta.mobile.ui.context/com_letta_mobile_ui_context_AgentContextFocus$stableprop|#static{}com_letta_mobile_ui_context_AgentContextFocus$stableprop[0]
@@ -13835,6 +13832,9 @@ final val com.letta.mobile.ui.host/com_letta_mobile_ui_host_PaneSpec$stableprop 
 final val com.letta.mobile.ui.host/com_letta_mobile_ui_host_RowDragTracker$stableprop // com.letta.mobile.ui.host/com_letta_mobile_ui_host_RowDragTracker$stableprop|#static{}com_letta_mobile_ui_host_RowDragTracker$stableprop[0]
 final val com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_BakenMark$stableprop // com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_BakenMark$stableprop|#static{}com_letta_mobile_ui_icons_BakenMark$stableprop[0]
 final val com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_LettaIcons$stableprop // com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_LettaIcons$stableprop|#static{}com_letta_mobile_ui_icons_LettaIcons$stableprop[0]
+final val com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop // com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop|#static{}com_letta_mobile_ui_input_DefaultHandleCursors$stableprop[0]
+final val com.letta.mobile.ui.input/platformHandleCursors // com.letta.mobile.ui.input/platformHandleCursors|{}platformHandleCursors[0]
+    final fun <get-platformHandleCursors>(): com.letta.mobile.ui.input/HandleCursors // com.letta.mobile.ui.input/platformHandleCursors.<get-platformHandleCursors>|<get-platformHandleCursors>(){}[0]
 final val com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer // com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer|{}LocalMermaidDiagramRenderer[0]
     final fun <get-LocalMermaidDiagramRenderer>(): androidx.compose.runtime/ProvidableCompositionLocal<com.letta.mobile.ui.markdown/MermaidDiagramRenderer?> // com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer.<get-LocalMermaidDiagramRenderer>|<get-LocalMermaidDiagramRenderer>(){}[0]
 final val com.letta.mobile.ui.markdown/LocalSharedRichMarkdownRenderer // com.letta.mobile.ui.markdown/LocalSharedRichMarkdownRenderer|{}LocalSharedRichMarkdownRenderer[0]
@@ -14900,17 +14900,10 @@ final fun com.letta.mobile.ui.components/LettaRefreshable(kotlin/Boolean, kotlin
 final fun com.letta.mobile.ui.components/LettaSidePane(kotlin/String, kotlin/Function0<kotlin/Unit>, androidx.compose.ui/Modifier?, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, kotlin/Boolean, kotlin/Boolean, kotlin/Function3<androidx.compose.foundation.layout/RowScope, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.components/LettaSidePane|LettaSidePane(kotlin.String;kotlin.Function0<kotlin.Unit>;androidx.compose.ui.Modifier?;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;kotlin.Boolean;kotlin.Boolean;kotlin.Function3<androidx.compose.foundation.layout.RowScope,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.components/LettaSidePaneHeader(kotlin/String, kotlin/Function0<kotlin/Unit>, androidx.compose.ui/Modifier?, kotlin/Function3<androidx.compose.foundation.layout/RowScope, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.components/LettaSidePaneHeader|LettaSidePaneHeader(kotlin.String;kotlin.Function0<kotlin.Unit>;androidx.compose.ui.Modifier?;kotlin.Function3<androidx.compose.foundation.layout.RowScope,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.components/ProvideObjectVerbs(com.letta.mobile.data.objectverbs.binding/PinBinding?, kotlin/Function2<com.letta.mobile.data.objectverbs/VerbOutcome, kotlin/Function0<kotlin/Unit>?, kotlin/Unit>?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.components/ProvideObjectVerbs|ProvideObjectVerbs(com.letta.mobile.data.objectverbs.binding.PinBinding?;kotlin.Function2<com.letta.mobile.data.objectverbs.VerbOutcome,kotlin.Function0<kotlin.Unit>?,kotlin.Unit>?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
-final fun com.letta.mobile.ui.components/com_letta_mobile_ui_components_DefaultHandleCursors$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.components/com_letta_mobile_ui_components_DefaultHandleCursors$stableprop_getter|com_letta_mobile_ui_components_DefaultHandleCursors$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop_getter|com_letta_mobile_ui_components_LettaInlineErrorTags$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaRefreshTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.components/com_letta_mobile_ui_components_LettaRefreshTags$stableprop_getter|com_letta_mobile_ui_components_LettaRefreshTags$stableprop_getter(){}[0]
-final fun com.letta.mobile.ui.components/grabPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/grabPointerIcon|grabPointerIcon(){}[0]
-final fun com.letta.mobile.ui.components/grabbingPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/grabbingPointerIcon|grabbingPointerIcon(){}[0]
-final fun com.letta.mobile.ui.components/horizontalResizePointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/horizontalResizePointerIcon|horizontalResizePointerIcon(){}[0]
 final fun com.letta.mobile.ui.components/isPointerHost(androidx.compose.runtime/Composer?, kotlin/Int): kotlin/Boolean // com.letta.mobile.ui.components/isPointerHost|isPointerHost(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
-final fun com.letta.mobile.ui.components/movePointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/movePointerIcon|movePointerIcon(){}[0]
-final fun com.letta.mobile.ui.components/notAllowedPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/notAllowedPointerIcon|notAllowedPointerIcon(){}[0]
 final fun com.letta.mobile.ui.components/objectVerbMenus(com.letta.mobile.data.objectverbs.binding/PinBinding, kotlin/Function2<com.letta.mobile.data.objectverbs/VerbOutcome, kotlin/Function0<kotlin/Unit>?, kotlin/Unit> = ...): kotlin/Function3<com.letta.mobile.data.objectverbs/ObjectRef, kotlin/String, kotlin/Boolean?, kotlin.collections/List<com.letta.mobile.ui.components.foundation/LettaMenuItem>> // com.letta.mobile.ui.components/objectVerbMenus|objectVerbMenus(com.letta.mobile.data.objectverbs.binding.PinBinding;kotlin.Function2<com.letta.mobile.data.objectverbs.VerbOutcome,kotlin.Function0<kotlin.Unit>?,kotlin.Unit>){}[0]
-final fun com.letta.mobile.ui.components/resizePointerIcon(com.letta.mobile.ui.components/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.components/resizePointerIcon|resizePointerIcon(com.letta.mobile.ui.components.ResizeDirection){}[0]
 final fun com.letta.mobile.ui.context/AgentContextCard(com.letta.mobile.data.context/AgentContextCardModel, kotlin/Function0<kotlin/Unit>, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.context/AgentContextCard|AgentContextCard(com.letta.mobile.data.context.AgentContextCardModel;kotlin.Function0<kotlin.Unit>;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.context/AgentContextCardHost(com.letta.mobile.ui.context/AgentContextCardBinding, com.letta.mobile.ui.context/AgentContextFocus, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.context/AgentContextCardHost|AgentContextCardHost(com.letta.mobile.ui.context.AgentContextCardBinding;com.letta.mobile.ui.context.AgentContextFocus;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.context/ContextLimitSlider(com.letta.mobile.ui.context/ContextLimitSetting, kotlin/Function1<kotlin/Int, kotlin/Unit>, kotlin/Function0<kotlin/Unit>?, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.context/ContextLimitSlider|ContextLimitSlider(com.letta.mobile.ui.context.ContextLimitSetting;kotlin.Function1<kotlin.Int,kotlin.Unit>;kotlin.Function0<kotlin.Unit>?;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
@@ -15001,6 +14994,13 @@ final fun com.letta.mobile.ui.host/rememberPrimaryPointer(androidx.compose.runti
 final fun com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_BakenMark$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_BakenMark$stableprop_getter|com_letta_mobile_ui_icons_BakenMark$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_LettaIcons$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_LettaIcons$stableprop_getter|com_letta_mobile_ui_icons_LettaIcons$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.image/decodeImageBitmap(kotlin/ByteArray): androidx.compose.ui.graphics/ImageBitmap? // com.letta.mobile.ui.image/decodeImageBitmap|decodeImageBitmap(kotlin.ByteArray){}[0]
+final fun com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop_getter|com_letta_mobile_ui_input_DefaultHandleCursors$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.input/grabPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/grabPointerIcon|grabPointerIcon(){}[0]
+final fun com.letta.mobile.ui.input/grabbingPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/grabbingPointerIcon|grabbingPointerIcon(){}[0]
+final fun com.letta.mobile.ui.input/horizontalResizePointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/horizontalResizePointerIcon|horizontalResizePointerIcon(){}[0]
+final fun com.letta.mobile.ui.input/movePointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/movePointerIcon|movePointerIcon(){}[0]
+final fun com.letta.mobile.ui.input/notAllowedPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/notAllowedPointerIcon|notAllowedPointerIcon(){}[0]
+final fun com.letta.mobile.ui.input/resizePointerIcon(com.letta.mobile.ui.input/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/resizePointerIcon|resizePointerIcon(com.letta.mobile.ui.input.ResizeDirection){}[0]
 final fun com.letta.mobile.ui.markdown/MessageReferenceDefinitions(kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.markdown/MessageReferenceDefinitions|MessageReferenceDefinitions(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.markdown/SharedMarkdownText(kotlin/String, androidx.compose.ui/Modifier?, androidx.compose.ui.graphics/Color, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.markdown/SharedMarkdownText|SharedMarkdownText(kotlin.String;androidx.compose.ui.Modifier?;androidx.compose.ui.graphics.Color;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.markdown/SharedMarkdownText(kotlin/String, com.letta.mobile.ui.markdown/MarkdownPaint, androidx.compose.ui/Modifier?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.markdown/SharedMarkdownText|SharedMarkdownText(kotlin.String;com.letta.mobile.ui.markdown.MarkdownPaint;androidx.compose.ui.Modifier?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]

@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.components
+package com.letta.mobile.ui.input
 
 import androidx.compose.ui.input.pointer.PointerIcon
 

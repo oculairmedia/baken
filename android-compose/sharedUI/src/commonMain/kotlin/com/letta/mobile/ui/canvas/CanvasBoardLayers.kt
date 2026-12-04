@@ -34,8 +34,8 @@ import androidx.compose.ui.semantics.semantics
 import com.letta.mobile.data.canvas.CanvasBackgroundPattern
 import com.letta.mobile.data.canvas.CanvasDocumentFrame
 import com.letta.mobile.data.canvas.CanvasSnapAnchor
-import com.letta.mobile.ui.components.grabPointerIcon
-import com.letta.mobile.ui.components.grabbingPointerIcon
+import com.letta.mobile.ui.input.grabPointerIcon
+import com.letta.mobile.ui.input.grabbingPointerIcon
 import com.letta.mobile.ui.theme.LettaDimens
 import io.ak1.drawbox.DrawBox
 import io.ak1.drawbox.PanCursors

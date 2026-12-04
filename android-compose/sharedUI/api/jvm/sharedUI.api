@@ -2215,24 +2215,6 @@ public final class com/letta/mobile/ui/components/ConversationLaneBindingKt {
 	public static final fun getLocalConversationPurposes ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
-public final class com/letta/mobile/ui/components/DefaultHandleCursors : com/letta/mobile/ui/components/HandleCursors {
-	public static final field $stable I
-	public static final field INSTANCE Lcom/letta/mobile/ui/components/DefaultHandleCursors;
-	public fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun resize (Lcom/letta/mobile/ui/components/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
-public abstract interface class com/letta/mobile/ui/components/HandleCursors {
-	public abstract fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public abstract fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public abstract fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public abstract fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public abstract fun resize (Lcom/letta/mobile/ui/components/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
 public final class com/letta/mobile/ui/components/ImageDropOverlayKt {
 	public static final fun ImageDropOverlay (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
@@ -2301,29 +2283,6 @@ public final class com/letta/mobile/ui/components/ObjectVerbMenusKt {
 	public static synthetic fun items$default (Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/objectverbs/ObjectRef;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Ljava/util/List;
 	public static final fun objectVerbMenus (Lcom/letta/mobile/data/objectverbs/binding/PinBinding;Lkotlin/jvm/functions/Function2;)Lkotlin/jvm/functions/Function3;
 	public static synthetic fun objectVerbMenus$default (Lcom/letta/mobile/data/objectverbs/binding/PinBinding;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlin/jvm/functions/Function3;
-}
-
-public final class com/letta/mobile/ui/components/ResizeDirection : java/lang/Enum {
-	public static final field DiagonalDown Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field DiagonalUp Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field Horizontal Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field Vertical Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static fun values ()[Lcom/letta/mobile/ui/components/ResizeDirection;
-}
-
-public final class com/letta/mobile/ui/components/ResizePointerIconKt {
-	public static final fun grabPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun grabbingPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun horizontalResizePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun movePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun notAllowedPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun resizePointerIcon (Lcom/letta/mobile/ui/components/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
-public final class com/letta/mobile/ui/components/ResizePointerIcon_jvmKt {
-	public static final fun getPlatformHandleCursors ()Lcom/letta/mobile/ui/components/HandleCursors;
 }
 
 public final class com/letta/mobile/ui/components/beam/BeamShaderDiagnostics {
@@ -4756,8 +4715,45 @@ public final class com/letta/mobile/ui/image/ImageBitmapDecoder_skikoKt {
 	public static final fun decodeImageBitmap ([B)Landroidx/compose/ui/graphics/ImageBitmap;
 }
 
-public final class com/letta/mobile/ui/input/TouchEchoKt {
-	public static final fun consumeTouchEcho (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
+public final class com/letta/mobile/ui/input/DefaultHandleCursors : com/letta/mobile/ui/input/HandleCursors {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/input/DefaultHandleCursors;
+	public fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun resize (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public abstract interface class com/letta/mobile/ui/input/HandleCursors {
+	public abstract fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun resize (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public final class com/letta/mobile/ui/input/HandleCursorsKt {
+	public static final fun grabPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun grabbingPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun horizontalResizePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun movePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun notAllowedPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun resizePointerIcon (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public final class com/letta/mobile/ui/input/HandleCursors_jvmKt {
+	public static final fun getPlatformHandleCursors ()Lcom/letta/mobile/ui/input/HandleCursors;
+}
+
+public final class com/letta/mobile/ui/input/ResizeDirection : java/lang/Enum {
+	public static final field DiagonalDown Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field DiagonalUp Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field Horizontal Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field Vertical Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static fun values ()[Lcom/letta/mobile/ui/input/ResizeDirection;
 }
 
 public final class com/letta/mobile/ui/markdown/MarkdownBlock {
@@ -5588,8 +5584,6 @@ public final class com/letta/mobile/ui/modelcontrol/ModelControlStrings {
 	public static final field SIGN_IN_TRY_AGAIN Ljava/lang/String;
 	public static final field SIGN_IN_WAITING Ljava/lang/String;
 	public static final field THINKING Ljava/lang/String;
-	public static final field VOICE Ljava/lang/String;
-	public static final field VOICE_DESCRIPTION Ljava/lang/String;
 	public final fun connectTitle (Ljava/lang/String;)Ljava/lang/String;
 	public final fun effortOptionsOf (Ljava/lang/String;)Ljava/lang/String;
 	public final fun noMatch (Ljava/lang/String;)Ljava/lang/String;
@@ -6442,17 +6436,14 @@ public final class com/letta/mobile/ui/providers/icons/ProviderBrand : java/lang
 	public static final field NVIDIA Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field OLLAMA Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field OPENAI Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
-	public static final field OPENCODE Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field OPENROUTER Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field PERPLEXITY Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field QWEN Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field SAMBANOVA Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field TOGETHER Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
-	public static final field TYPESAFE Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field VERCEL Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field VERTEX Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field XAI Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
-	public static final field XIAOMI Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static final field ZAI Lcom/letta/mobile/ui/providers/icons/ProviderBrand;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getLogo ()Landroidx/compose/ui/graphics/vector/ImageVector;
@@ -6466,7 +6457,6 @@ public final class com/letta/mobile/ui/providers/icons/ProviderIconKt {
 
 public final class com/letta/mobile/ui/providers/icons/ProviderIconTags {
 	public static final field $stable I
-	public static final field GLYPH_PREFIX Ljava/lang/String;
 	public static final field INITIAL_PREFIX Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/providers/icons/ProviderIconTags;
 	public static final field LOGO_PREFIX Ljava/lang/String;
@@ -6482,17 +6472,15 @@ public final class com/letta/mobile/ui/providers/icons/ProviderIcons {
 
 public final class com/letta/mobile/ui/providers/icons/ProviderIdentity {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Landroidx/compose/ui/graphics/vector/ImageVector;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Landroidx/compose/ui/graphics/vector/ImageVector;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
-	public final fun component4 ()Landroidx/compose/ui/graphics/vector/ImageVector;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Landroidx/compose/ui/graphics/vector/ImageVector;)Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Landroidx/compose/ui/graphics/vector/ImageVector;ILjava/lang/Object;)Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/ui/providers/icons/ProviderIdentity;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAliases ()Ljava/util/List;
-	public final fun getGlyph ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLabel ()Ljava/lang/String;
 	public fun hashCode ()I
