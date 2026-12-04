@@ -41,7 +41,9 @@ internal object DesktopDialogProbes : NativeProbeSet {
 
     override fun probes(): Map<String, suspend () -> String> = if (Platform.Current != Platform.Windows) emptyMap() else mapOf(
         "file-dialog-open" to suspend { cancelled { FileKit.openFilePicker(dialogSettings = settings("open")) } },
-        "file-dialog-save" to suspend { cancelled { FileKit.openFileSaver(suggestedName = "probe", extension = "md", dialogSettings = settings("save")) } },
+        "file-dialog-save" to suspend {
+            cancelled { FileKit.openFileSaver(suggestedName = "probe", extension = "md", dialogSettings = settings("save")) }
+        },
         "file-dialog-directory" to suspend { cancelled { FileKit.openDirectoryPicker(dialogSettings = settings("directory")) } },
         "awt-desktop-open" to suspend {
             check(Desktop.isDesktopSupported()) { "no java.awt.Desktop" }

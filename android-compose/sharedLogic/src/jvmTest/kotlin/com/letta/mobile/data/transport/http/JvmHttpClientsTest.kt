@@ -32,7 +32,10 @@ class JvmHttpClientsTest {
         assertEquals(corporate, JvmHttpClients.osProxyFor("wss://server.example:8443/ws?token=secret", resolve))
         assertEquals(corporate, JvmHttpClients.osProxyFor("ws://server.example/ws", resolve))
 
-        assertEquals(listOf(URI("https://server.example:8443/"), URI("http://server.example/")), asked, "no path or query reaches the resolver")
+        assertEquals(
+            listOf(URI("https://server.example:8443/"), URI("http://server.example/")),
+            asked, "no path or query reaches the resolver",
+        )
     }
 
     @Test

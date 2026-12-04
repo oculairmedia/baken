@@ -60,109 +60,123 @@ fun defaultDesktopChatSurfaceState(
 
 
 private fun sampleDesktopMessagesByConversation(): Map<String, List<UiMessage>> = mapOf(
-    "desktop-readiness" to listOf(
-        UiMessage(
-            id = "desktop-readiness-user-1",
-            role = "user",
-            content = "Where does the Windows desktop port stand after the KMP extraction work?",
-            timestamp = "2026-06-07T15:22:00Z",
+    "desktop-readiness" to (sampleDesktopReadinessMessages() + sampleDesktopReadinessResults()),
+    "research-notes" to sampleResearchMessages(),
+    "tool-approval" to sampleApprovalMessages(),
+)
+
+private fun sampleDesktopReadinessMessages(): List<UiMessage> = listOf(
+    UiMessage(
+        id = "desktop-readiness-user-1",
+        role = "user",
+        content = "Where does the Windows desktop port stand after the KMP extraction work?",
+        timestamp = "2026-06-07T15:22:00Z",
+    ),
+    UiMessage(
+        id = "desktop-readiness-reasoning-1",
+        role = "assistant",
+        content = "Checking the desktop shell, shared timeline projection, and repository-session contracts.",
+        timestamp = "2026-06-07T15:22:07Z",
+        runId = "run-desktop-readiness",
+        stepId = "step-reasoning",
+        isReasoning = true,
+    ),
+    UiMessage(
+        id = "desktop-readiness-tool-1",
+        role = "assistant",
+        content = "",
+        timestamp = "2026-06-07T15:22:11Z",
+        runId = "run-desktop-readiness",
+        stepId = "step-tool",
+        toolCalls = listOf(
+            UiToolCall(
+                name = "desktop_bootstrap_status",
+                arguments = """{"target":"windows","module":"desktop"}""",
+                result = "Compose Desktop boots with a shared session graph, no-op transport, and JVM settings adapters.",
+                status = "completed",
+                executionTimeMs = 47L,
+            ),
         ),
-        UiMessage(
-            id = "desktop-readiness-reasoning-1",
-            role = "assistant",
-            content = "Checking the desktop shell, shared timeline projection, and repository-session contracts.",
-            timestamp = "2026-06-07T15:22:07Z",
-            runId = "run-desktop-readiness",
-            stepId = "step-reasoning",
-            isReasoning = true,
+    ),
+)
+
+private fun sampleDesktopReadinessResults(): List<UiMessage> = listOf(
+    UiMessage(
+        id = "desktop-readiness-a2ui-1",
+        role = "assistant",
+        content = "Desktop can preserve generated UI payloads without depending on the Android renderer.",
+        timestamp = "2026-06-07T15:22:14Z",
+        runId = "run-desktop-readiness",
+        stepId = "step-a2ui",
+        generatedUi = UiGeneratedComponent(
+            name = "DesktopReadinessCard",
+            propsJson = """{"catalog":"basic","status":"preview","items":["shared render model",""" +
+                "\"tool call contracts\",\"A2UI payload surface\"]}",
+            fallbackText = "Shared render model, tool call contracts, and A2UI payload surface are available.",
         ),
-        UiMessage(
-            id = "desktop-readiness-tool-1",
-            role = "assistant",
-            content = "",
-            timestamp = "2026-06-07T15:22:11Z",
-            runId = "run-desktop-readiness",
-            stepId = "step-tool",
+    ),
+    UiMessage(
+        id = "desktop-readiness-assistant-1",
+        role = "assistant",
+        content = "The desktop chat shell now has a persistent conversation list, chronological detail pane, " +
+            "shared run-block rendering, tool cards, A2UI fallback cards, and a local composer queue. " +
+            "Live remote send/receive remains behind the desktop transport/repository follow-up.",
+        timestamp = "2026-06-07T15:22:19Z",
+        runId = "run-desktop-readiness",
+        stepId = "step-final",
+    ),
+)
+
+private fun sampleResearchMessages(): List<UiMessage> = listOf(
+    UiMessage(
+        id = "research-user-1",
+        role = "user",
+        content = "Summarize the extraction beads that are still relevant for Windows.",
+        timestamp = "2026-06-07T14:41:00Z",
+    ),
+    UiMessage(
+        id = "research-assistant-1",
+        role = "assistant",
+        content = "Transport/runtime interfaces and session graph contracts are now enough for a desktop shell to boot. " +
+            "The next shared layer is projection parity fixtures and real repository implementations.",
+        timestamp = "2026-06-07T14:41:12Z",
+        latencyMs = 12_000L,
+    ),
+    UiMessage(
+        id = "research-assistant-2",
+        role = "assistant",
+        content = "I also kept the A2UI payload as a contract-level card so desktop can display the generated surface " +
+            "even before the Android renderer is extracted.",
+        timestamp = "2026-06-07T14:41:16Z",
+        generatedUi = UiGeneratedComponent(
+            name = "ExtractionSummary",
+            propsJson = """{"remaining":["repository implementations","projection fixtures","desktop renderer"]}""",
+            fallbackText = "Remaining: repository implementations, projection fixtures, desktop renderer.",
+        ),
+    ),
+)
+
+private fun sampleApprovalMessages(): List<UiMessage> = listOf(
+    UiMessage(
+        id = "approval-user-1",
+        role = "user",
+        content = "Before reading local runtime logs, ask for approval.",
+        timestamp = "2026-06-06T21:03:00Z",
+    ),
+    UiMessage(
+        id = "approval-assistant-1",
+        role = "assistant",
+        content = "The agent requested approval for a filesystem read.",
+        timestamp = "2026-06-06T21:03:09Z",
+        runId = "run-tool-approval",
+        stepId = "step-approval",
+        approvalRequest = UiApprovalRequest(
+            requestId = "approval-local-logs",
             toolCalls = listOf(
-                UiToolCall(
-                    name = "desktop_bootstrap_status",
-                    arguments = """{"target":"windows","module":"desktop"}""",
-                    result = "Compose Desktop boots with a shared session graph, no-op transport, and JVM settings adapters.",
-                    status = "completed",
-                    executionTimeMs = 47L,
-                ),
-            ),
-        ),
-        UiMessage(
-            id = "desktop-readiness-a2ui-1",
-            role = "assistant",
-            content = "Desktop can preserve generated UI payloads without depending on the Android renderer.",
-            timestamp = "2026-06-07T15:22:14Z",
-            runId = "run-desktop-readiness",
-            stepId = "step-a2ui",
-            generatedUi = UiGeneratedComponent(
-                name = "DesktopReadinessCard",
-                propsJson = """{"catalog":"basic","status":"preview","items":["shared render model","tool call contracts","A2UI payload surface"]}""",
-                fallbackText = "Shared render model, tool call contracts, and A2UI payload surface are available.",
-            ),
-        ),
-        UiMessage(
-            id = "desktop-readiness-assistant-1",
-            role = "assistant",
-            content = "The desktop chat shell now has a persistent conversation list, chronological detail pane, shared run-block rendering, tool cards, A2UI fallback cards, and a local composer queue. Live remote send/receive remains behind the desktop transport/repository follow-up.",
-            timestamp = "2026-06-07T15:22:19Z",
-            runId = "run-desktop-readiness",
-            stepId = "step-final",
-        ),
-    ),
-    "research-notes" to listOf(
-        UiMessage(
-            id = "research-user-1",
-            role = "user",
-            content = "Summarize the extraction beads that are still relevant for Windows.",
-            timestamp = "2026-06-07T14:41:00Z",
-        ),
-        UiMessage(
-            id = "research-assistant-1",
-            role = "assistant",
-            content = "Transport/runtime interfaces and session graph contracts are now enough for a desktop shell to boot. The next shared layer is projection parity fixtures and real repository implementations.",
-            timestamp = "2026-06-07T14:41:12Z",
-            latencyMs = 12_000L,
-        ),
-        UiMessage(
-            id = "research-assistant-2",
-            role = "assistant",
-            content = "I also kept the A2UI payload as a contract-level card so desktop can display the generated surface even before the Android renderer is extracted.",
-            timestamp = "2026-06-07T14:41:16Z",
-            generatedUi = UiGeneratedComponent(
-                name = "ExtractionSummary",
-                propsJson = """{"remaining":["repository implementations","projection fixtures","desktop renderer"]}""",
-                fallbackText = "Remaining: repository implementations, projection fixtures, desktop renderer.",
-            ),
-        ),
-    ),
-    "tool-approval" to listOf(
-        UiMessage(
-            id = "approval-user-1",
-            role = "user",
-            content = "Before reading local runtime logs, ask for approval.",
-            timestamp = "2026-06-06T21:03:00Z",
-        ),
-        UiMessage(
-            id = "approval-assistant-1",
-            role = "assistant",
-            content = "The agent requested approval for a filesystem read.",
-            timestamp = "2026-06-06T21:03:09Z",
-            runId = "run-tool-approval",
-            stepId = "step-approval",
-            approvalRequest = UiApprovalRequest(
-                requestId = "approval-local-logs",
-                toolCalls = listOf(
-                    UiApprovalToolCall(
-                        toolCallId = "tool-read-logs",
-                        name = "read_file",
-                        arguments = """{"path":"%LOCALAPPDATA%\\Letta\\logs\\desktop.log"}""",
-                    ),
+                UiApprovalToolCall(
+                    toolCallId = "tool-read-logs",
+                    name = "read_file",
+                    arguments = """{"path":"%LOCALAPPDATA%\\Letta\\logs\\desktop.log"}""",
                 ),
             ),
         ),

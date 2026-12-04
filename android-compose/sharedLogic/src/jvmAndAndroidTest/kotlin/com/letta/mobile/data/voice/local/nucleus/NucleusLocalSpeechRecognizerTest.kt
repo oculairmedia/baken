@@ -125,7 +125,10 @@ class NucleusLocalSpeechRecognizerTest : LocalSpeechRecognizerContract() {
         )
         assertEquals(SpeechErrorKind.entries.toSet(), expected.keys, "every Nucleus kind is mapped")
         expected.forEach { (kind, error) ->
-            assertEquals(listOf<LocalRecognitionEvent>(LocalRecognitionEvent.Failed(error)), RecognitionEvents().map(SpeechEvent.Error(kind, "m"), false))
+            assertEquals(
+                listOf<LocalRecognitionEvent>(LocalRecognitionEvent.Failed(error)),
+                RecognitionEvents().map(SpeechEvent.Error(kind, "m"), false),
+            )
         }
     }
 

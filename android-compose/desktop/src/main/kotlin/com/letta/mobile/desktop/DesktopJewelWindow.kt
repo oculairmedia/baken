@@ -45,17 +45,13 @@ import dev.nucleusframework.window.styling.DecoratedWindowStyle
 import dev.nucleusframework.window.styling.TitleBarColors
 import dev.nucleusframework.window.styling.TitleBarMetrics
 import dev.nucleusframework.window.styling.TitleBarStyle
-
 /** Title-bar height: taller than a stock 32-44dp caption bar to comfortably
  * fit the two-line agent identity block (title over agent name). */
 private val TitleBarHeight = com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens.titleBarHeight
-
 /** Text-selection handles at twice the mouse-sized default, so a fingertip can take hold of them. */
 private const val TOUCH_HANDLE_SCALE = 2f
-
 /** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
-
 /**
  * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
  * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
@@ -113,7 +109,9 @@ internal fun DesktopJewelWindow(
                     val quoteSink = remember { com.letta.mobile.ui.text.QuoteSink() }
                     // Image paste reads this window's clipboard: on the Linux native image only Tao's (GTK) answers.
                     val windowClipboard = androidx.compose.ui.platform.LocalClipboard.current
-                    androidx.compose.runtime.SideEffect { ingress.clipboard = com.letta.mobile.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard) }
+                    androidx.compose.runtime.SideEffect {
+                        ingress.clipboard = com.letta.mobile.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
+                    }
                     CompositionLocalProvider(
                         com.letta.mobile.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
@@ -122,7 +120,9 @@ internal fun DesktopJewelWindow(
                         LocalLettaHost provides lettaHost,
                         LocalDesktopImageIngress provides ingress,
                     ) {
-                        val dropZone = Modifier.dragAndDropTarget(shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget)
+                        val dropZone = Modifier.dragAndDropTarget(
+                            shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
+                        )
                         Box(Modifier.fillMaxSize().recordTouchOrigin().then(dropZone)) { content() }
                         com.letta.mobile.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
@@ -131,10 +131,8 @@ internal fun DesktopJewelWindow(
         }
     }
 }
-
 /** Always leaves an unobstructed title-bar lane for native window dragging. */
 private val MinimumTitleBarDragWidth = com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens.titleBarMinDragWidth
-
 /**
  * The shared workspace header in the title bar (letta-mobile-ckmub.17.4): the workspace hoists it
  * here because the title bar composes as a sibling of the content. The free width the header leaves
@@ -148,7 +146,6 @@ internal fun DesktopTitleBarHeader(title: String, header: State<ShellWorkspaceHe
         dragLaneWidth = MinimumTitleBarDragWidth,
     )
 }
-
 /** Only geometry changes escape the title bar's observation scope. */
 @Composable
 internal fun rememberDesktopTitleBarStyle(header: State<ShellWorkspaceHeaderState?>): TitleBarStyle {
@@ -162,7 +159,6 @@ internal fun rememberDesktopTitleBarStyle(header: State<ShellWorkspaceHeaderStat
     }
     return remember(colors, geometry) { titleBarStyle(colors, geometry.first, geometry.second) }
 }
-
 private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp) = TitleBarStyle(
     colors = TitleBarColors(
         background = colorScheme.surfaceContainerLow,
@@ -172,7 +168,6 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
-
 private fun decoratedWindowStyle(colorScheme: ColorScheme) = DecoratedWindowStyle(
     colors = DecoratedWindowColors(
         border = colorScheme.outlineVariant,

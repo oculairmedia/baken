@@ -59,7 +59,8 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     }
     // No launcher passes a native image jvmArgs: Linux gets the app id they carry (MPRIS registration) here.
-    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null) System.setProperty("nucleus.app.id", LINUX_APP_ID)
+    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null)
+        System.setProperty("nucleus.app.id", LINUX_APP_ID)
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
@@ -271,12 +272,9 @@ internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFacto
 
 /** How many frames this session has lost to the disposed-layer race. */
 private val recoverableRenderFrames = java.util.concurrent.atomic.AtomicLong(0)
-
 /** When the last one was, so the gap between drops says whether they cascade. */
 private val lastRecoverableRenderFrame = java.util.concurrent.atomic.AtomicLong(0)
-
 private const val NANOS_PER_MILLI = 1_000_000L
-
 /**
  * True for the render errors the app should survive rather than exit on.
  *
@@ -292,7 +290,6 @@ private const val NANOS_PER_MILLI = 1_000_000L
 internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
     throwable is IllegalArgumentException &&
         throwable.message?.contains(DISPOSED_SCENE_OWNER, ignoreCase = true) == true
-
 /**
  * Nucleus' GraalVmInitializer makes AWT headless whenever the native-image builder ran headless,
  * which it always does, so every native image would start headless. Text fields copy and paste
@@ -305,6 +302,5 @@ internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
 private fun keepWindowsAwtHeadful() {
     if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
 }
-
 /** What Compose throws when it measures a scene layer whose root node has gone. */
 private const val DISPOSED_SCENE_OWNER = "RootNodeOwner is already disposed"

@@ -50,7 +50,6 @@ internal class DesktopImageIngressRouter(var clipboard: ClipboardTransfers = Awt
     val dragActive: MutableState<Boolean> = mutableStateOf(false)
 
     fun accepts(): Boolean = sink.value != null
-
     fun register(next: DesktopImageIngressSink): () -> Unit {
         sink.value = next
         return { if (sink.value === next) sink.value = null }
@@ -62,9 +61,11 @@ internal class DesktopImageIngressRouter(var clipboard: ClipboardTransfers = Awt
         if (!event.isCtrlPressed && !event.isMetaPressed) return false
         val target = sink.value ?: return false
         val source = clipboard
-        source.readNow()?.let { return pasteImage(it, target) }
-        target.scope.launch { source.read()?.let { pasteImage(it, target) } }
-        return false
+        val immediate = source.readNow()
+        return if (immediate != null) pasteImage(immediate, target) else {
+            target.scope.launch { source.read()?.let { pasteImage(it, target) } }
+            false
+        }
     }
 
     private fun pasteImage(transferable: Transferable, target: DesktopImageIngressSink): Boolean = when {
