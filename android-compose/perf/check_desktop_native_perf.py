@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     if options.rebaseline:
         for line in rebaseline(metrics, gates):
             print(f"[desktop-perf] rebaselined {line}")
-        options.baselines.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        options.baselines.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 0
 
     regressions, improvements, notes = evaluate(metrics, gates)
