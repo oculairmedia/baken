@@ -71,9 +71,8 @@ internal fun LettaDesktopApp(
     val current = rememberUpdatedState(context) // the shell replaces its services while the session runs
     val perfRun = remember { UnattendedPerfRun.fromSystemProperty() }
     LaunchedEffect(perfRun) {
-        perfRun.runIfRequested(PerfTargets({ conversation, messages ->
-            current.value.core.chatController.presentLocalTranscript(conversation, messages)
-        }, { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() }))
+        perfRun.runIfRequested(PerfTargets({ c, m -> current.value.core.chatController.presentLocalTranscript(c, m) },
+            { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() }))
     }
     val workingDirectory = context.core.chatController.workingDirectory.current.collectAsState().value?.path
     DesktopMaterialTheme {
