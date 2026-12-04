@@ -9,8 +9,8 @@ import java.nio.ByteOrder
 
 /**
  * Android MediaCodec-backed mono Opus codec, available on API 29 and later.
- * Provisional: encoder headers and timing, decoder buffering and end-of-stream behavior have not
- * been verified against the duplex server on a device.
+ * Unverified on device: codec drain timing, Opus headers, Ogg granules, decoder buffering and
+ * end-of-stream behavior have not been verified against the duplex server.
  */
 object AndroidOpusCodec : OpusCodec {
     override fun newDecoder(sampleRateHz: Int): OpusDecoder {
