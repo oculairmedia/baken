@@ -86,13 +86,25 @@ class OpenWakeWordEngine(
         requiredAssets = listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding) + this.models.map { it.asset },
     )
 
+    private suspend fun readModelBytes(assets: ReadyWakeWordAssets): ModelBytes = ModelBytes(
+        assets.handle(OpenWakeWordSharedModels.mel.id)!!.bytes(),
+        assets.handle(OpenWakeWordSharedModels.embedding.id)!!.bytes(),
+        models.map { assets.handle(it.asset.id)!!.bytes() },
+    )
+
     override suspend fun open(assets: ReadyWakeWordAssets): WakeWordSessionResult {
         if (!assets.covers(descriptor.requiredAssets)) return WakeWordSessionResult.Failed(WakeWordOpenFailure.ASSET_MISSING)
+        val bytes = try {
+            readModelBytes(assets)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A handle re-verifies its pinned size and digest on every read; any read failure
+            // means a provisioned asset is not usable.
+            return WakeWordSessionResult.Failed(WakeWordOpenFailure.ASSET_CORRUPT)
+        }
         return try {
-            val mel = assets.handle(OpenWakeWordSharedModels.mel.id)!!.bytes()
-            val embedding = assets.handle(OpenWakeWordSharedModels.embedding.id)!!.bytes()
-            val classifiers = models.map { assets.handle(it.asset.id)!!.bytes() }
-            WakeWordSessionResult.Opened(Session(models, inferenceFactory.open(mel, embedding, classifiers)))
+            WakeWordSessionResult.Opened(Session(models, inferenceFactory.open(bytes.mel, bytes.embedding, bytes.classifiers)))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: UnsupportedOperationException) {
@@ -102,6 +114,8 @@ class OpenWakeWordEngine(
         }
     }
 }
+
+private class ModelBytes(val mel: ByteArray, val embedding: ByteArray, val classifiers: List<ByteArray>)
 
 private const val SAMPLE_RATE = 16_000
 private const val FRAME = 1_280

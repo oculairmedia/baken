@@ -23,6 +23,11 @@ interface OpusDecoder {
 interface OpusEncoder {
     /** Returns stream bytes available after appending [pcm]. */
     fun encode(pcm: ShortArray): ByteArray
+    /**
+     * Ends the stream: flushes the encoder, returns the remaining bytes including the final Ogg page
+     * flagged end-of-stream, and makes later [encode] calls fail. Calling it again returns nothing.
+     */
+    fun finish(): ByteArray
     /** Releases native resources. */
     fun close()
 }
