@@ -76,14 +76,19 @@ fun SubagentDualViewHolder.openExternalDispatch(
  */
 fun SubagentDualViewBinding?.openDispatchOr(
     entries: List<SubagentEntry>,
-    call: String,
-    childAgent: String?,
-    description: String,
+    target: SubagentDispatchTarget,
     otherwise: () -> Unit,
 ) {
-    val agent = childAgent?.takeIf { it.isNotBlank() }?.let(::AgentId)
-    if (this?.holder?.openExternalDispatch(entries, ToolCallId(call), agent, description) != true) otherwise()
+    val opened = this?.holder?.openExternalDispatch(entries, target.dispatch, target.childAgent, target.description.orEmpty())
+    if (opened != true) otherwise()
 }
+
+/**
+ * The dispatch a tapped chip names by its raw wire values: [call]'s tool call id, the child agent
+ * when [childAgent] is not blank, and its [description].
+ */
+fun subagentDispatchTarget(call: String, childAgent: String?, description: String): SubagentDispatchTarget =
+    SubagentDispatchTarget(ToolCallId(call), childAgent?.takeIf { it.isNotBlank() }?.let(::AgentId), description)
 
 /**
  * The newest Letta run described as [description], for a caller that knows the run only by its
