@@ -893,7 +893,7 @@ One hands-free turn: the request bound to an agent by wake phrase or by name, th
 
 # Package com.letta.mobile.data.voice.host.v2.live
 
-One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and [LiveEvent](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-event/index.html), the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. [LiveSession](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-session/index.html) is what the live-session pipeline drives.
+One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and [LiveEvent](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-event/index.html), the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. [LiveSession](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-session/index.html) is what the live-session pipeline drives, and [LiveAudioLedger](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-audio-ledger/index.html) keeps the honest played and dropped sample counts that barge-in truncation reports.
 
 # Package com.letta.mobile.data.voice.host.client
 
