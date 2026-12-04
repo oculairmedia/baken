@@ -7,18 +7,14 @@ import dev.nucleusframework.window.tao.TaoPointerIcons
 // the rest, so every cursor here is one of Tao's native icons. Tao has no diagonal resize cursor:
 // a corner handle resizes both ways at once, so it shows the four-way move cursor.
 
-actual fun horizontalResizePointerIcon(): PointerIcon = TaoPointerIcons.ResizeEastWest
-
-actual fun resizePointerIcon(direction: ResizeDirection): PointerIcon = when (direction) {
-    ResizeDirection.Horizontal -> TaoPointerIcons.ResizeEastWest
-    ResizeDirection.Vertical -> TaoPointerIcons.ResizeNorthSouth
-    ResizeDirection.DiagonalDown, ResizeDirection.DiagonalUp -> TaoPointerIcons.Move
+actual val platformHandleCursors: HandleCursors = object : HandleCursors {
+    override fun resize(direction: ResizeDirection): PointerIcon = when (direction) {
+        ResizeDirection.Horizontal -> TaoPointerIcons.ResizeEastWest
+        ResizeDirection.Vertical -> TaoPointerIcons.ResizeNorthSouth
+        ResizeDirection.DiagonalDown, ResizeDirection.DiagonalUp -> TaoPointerIcons.Move
+    }
+    override val move: PointerIcon get() = TaoPointerIcons.Move
+    override val grab: PointerIcon get() = TaoPointerIcons.Grab
+    override val grabbing: PointerIcon get() = TaoPointerIcons.Grabbing
+    override val notAllowed: PointerIcon get() = TaoPointerIcons.NotAllowed
 }
-
-actual fun movePointerIcon(): PointerIcon = TaoPointerIcons.Move
-
-actual fun grabPointerIcon(): PointerIcon = TaoPointerIcons.Grab
-
-actual fun grabbingPointerIcon(): PointerIcon = TaoPointerIcons.Grabbing
-
-actual fun notAllowedPointerIcon(): PointerIcon = TaoPointerIcons.NotAllowed

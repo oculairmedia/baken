@@ -8,9 +8,6 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** A mouse's side buttons: back and forward. */
-internal enum class MouseNavigation { Back, Forward }
-
 /**
  * The side button this event pressed, or null for any other event. Platforms that turn the side
  * buttons into something else before they reach Compose (Android makes back the system Back) answer null.
