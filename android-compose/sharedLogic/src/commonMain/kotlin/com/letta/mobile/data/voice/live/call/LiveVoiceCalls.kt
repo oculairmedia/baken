@@ -1,0 +1,65 @@
+package com.letta.mobile.data.voice.live.call
+
+import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.host.client.VoiceRoute
+import com.letta.mobile.data.voice.live.LiveVoiceDriver
+import com.letta.mobile.data.voice.responder.VoiceConversationKey
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What the person was in the middle of when voice mode escalates to a live call: the words that
+ * triggered it, if any. The call factory decides how the host gets it (the session's `session.update`
+ * or an opening turn). Its [toString] carries no words.
+ */
+class LiveVoiceSeed(
+    /** The utterance that led to the escalation, or null when the person simply started a call. Never log it. */
+    val utterance: VoiceText? = null,
+) {
+    override fun toString(): String = "LiveVoiceSeed(utterance=${utterance != null})"
+}
+
+/** What a [LiveVoiceCalls] factory builds one call from. Its [toString] carries no words or addresses. */
+class LiveVoiceCallRequest(
+    /** What carries over from the turn-based session. */
+    val seed: LiveVoiceSeed,
+    /** The host route the call travels; live calls exist only through a host. */
+    val route: VoiceRoute.Host,
+    /** The conversation the call belongs to, if the chat session knows it yet. */
+    val conversation: VoiceConversationKey?,
+    /** The agent answering the call, if the chat session captured one. */
+    val agentId: String?,
+    /** Whether the microphone is muted; hand it to [LiveVoiceDriver] so muting stays one switch. */
+    val microphoneMuted: StateFlow<Boolean>,
+    /** Wraps the call's speaker so the speaker mute applies; use it on the [AudioPlayer] given to the driver. */
+    val speaker: (AudioPlayer) -> AudioPlayer,
+) {
+    override fun toString(): String = "LiveVoiceCallRequest(seed=$seed)"
+}
+
+/**
+ * Builds live calls for [VoiceModeController.escalate]. The one narrow seam between the controller
+ * and whoever owns the host session, the microphone, the speaker and the Opus codec: creating a call
+ * opens nothing (the driver does that when it runs).
+ */
+fun interface LiveVoiceCalls {
+    /** A driver for the call, or null when this device or host cannot hold one now. */
+    fun create(request: LiveVoiceCallRequest): LiveVoiceDriver?
+}
+
+/**
+ * One running call as the controller holds it: its [driver], the [job] of the scope it runs in, and
+ * whether the turn-based loop [resumeLoop] comes back when it ends. [watchers] are the coroutines in
+ * that scope that follow the driver's state.
+ */
+class LiveVoiceCallHandle(
+    /** The driver running the call. */
+    val driver: LiveVoiceDriver,
+    /** The job of the call's scope; cancelling it releases everything the call started. */
+    val job: kotlinx.coroutines.Job,
+    /** Whether the loop that was running before the call comes back when it ends. */
+    val resumeLoop: Boolean,
+) {
+    /** The coroutines that follow [driver]'s state; cancelled with the call. */
+    val watchers: MutableList<kotlinx.coroutines.Job> = mutableListOf()
+}
