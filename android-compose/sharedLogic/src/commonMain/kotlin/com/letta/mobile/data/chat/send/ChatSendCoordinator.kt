@@ -20,10 +20,12 @@ import com.letta.mobile.data.transport.WsChatBridge
 import com.letta.mobile.data.transport.WsConnectionState
 import com.letta.mobile.data.transport.WsTimelineEvent
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.backendUrlTelemetryDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -384,8 +386,12 @@ class ChatSendCoordinator(
         return config
     }
 
-    fun cancel(): Boolean {
-        val conversationId = activeConversationId() ?: turnRegistry.lastActiveConversationId ?: return false
+    /**
+     * Stops the active conversation's turn. Null when it has none; otherwise the turn's output stops
+     * at once and the returned value completes with the server's answer (see [com.letta.mobile.data.transport.api.IChannelTransport.cancel]).
+     */
+    fun cancel(): Deferred<TurnStopOutcome>? {
+        val conversationId = activeConversationId() ?: turnRegistry.lastActiveConversationId ?: return null
         return queueDriver.stop(QueueConversationId(conversationId))
     }
 

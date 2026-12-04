@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -297,7 +298,7 @@ class IrohChannelTransportConcurrentConversationsTest {
 
             // The user cancels conversation B. B has no live turn of its own —
             // this must NOT reach into A's turn.
-            assertFalse(transport.cancel(CONV_B), "cancel(B) reports that B has no active turn")
+            assertNull(transport.cancel(CONV_B), "cancel(B) reports that B has no active turn")
             // Longer than serverTerminalWaitMs, so a mis-keyed cancel would have
             // already aborted + synthesized a cancelled terminal for A by now.
             delay(600.milliseconds)

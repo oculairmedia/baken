@@ -21,8 +21,9 @@ class ChatStopRequest<K : Any>(
     /** Telemetry label for the transport the abort goes over. */
     val transport: String,
     /**
-     * Asks the server to abort the run, true once it went out. Null when the transport cannot
-     * abort, which falls straight back to the local clear.
+     * Asks the server to abort the run: true only once the server confirmed it stopped the run.
+     * False (refused, nothing to abort, no answer in time) falls back to the local clear, since
+     * the run may still be going. Null when the transport cannot abort at all.
      */
     val abort: (suspend () -> Boolean)?,
     /**
@@ -43,7 +44,7 @@ fun interface ChatRunInterruptHost<K : Any> {
     /** The run's terminal landed after the stop. */
     fun onSettled(key: K) = Unit
 
-    /** The abort threw before it reached the server; the local clear follows. */
+    /** The abort threw; the local clear follows. */
     fun onAbortFailed(key: K, failure: Exception) = Unit
 }
 
@@ -60,8 +61,8 @@ class ChatRunInterruptTelemetry(
  * Stop does not settle the UI. It enters CANCELLING ([cancelling]) and asks the server to abort;
  * the run resolves to idle only when its own terminal lands ([ChatStopRequest.awaitTerminal], or the
  * host calling [settle]). The local clear ([ChatRunInterruptHost.onForcedClear]) is the escape hatch
- * for everything else: a second press while cancelling, a transport that cannot abort, an abort that
- * never went out, and a terminal that has not landed within [terminalTimeoutMs] of the press.
+ * for everything else: a second press while cancelling, a transport that cannot abort, an abort the
+ * server did not confirm, and a terminal that has not landed within [terminalTimeoutMs] of the press.
  *
  * Call it from the host's own scope (the main thread on both clients); its bookkeeping is not
  * synchronised.
@@ -129,13 +130,13 @@ class ChatRunInterrupter<K : Any>(
 
     private suspend fun dispatch(key: K, current: Int, abort: suspend () -> Boolean) {
         val outcome = try {
-            AbortOutcome(dispatched = abort(), failure = null)
+            AbortOutcome(confirmed = abort(), failure = null)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            AbortOutcome(dispatched = false, failure = failure)
+            AbortOutcome(confirmed = false, failure = failure)
         }
-        if (!isCurrent(key, current) || outcome.dispatched) return
+        if (!isCurrent(key, current) || outcome.confirmed) return
         outcome.failure?.let { failure ->
             Telemetry.error(
                 telemetry.tag,
@@ -145,7 +146,7 @@ class ChatRunInterrupter<K : Any>(
             )
             host.onAbortFailed(key, failure)
         }
-        forceClear(key, REASON_NOT_DISPATCHED)
+        forceClear(key, REASON_NOT_CONFIRMED)
     }
 
     private suspend fun watchForTerminal(key: K, current: Int, awaitTerminal: (suspend () -> Unit)?) {
@@ -202,7 +203,7 @@ class ChatRunInterrupter<K : Any>(
     private fun attributes(key: K): Array<Pair<String, String?>> =
         (telemetry.attributes + ("conversationId" to key.toString())).toTypedArray()
 
-    private class AbortOutcome(val dispatched: Boolean, val failure: Exception?)
+    private class AbortOutcome(val confirmed: Boolean, val failure: Exception?)
 
     companion object {
         /** Upper bound on holding "stopping…" before falling back to the local clear. */
@@ -210,7 +211,8 @@ class ChatRunInterrupter<K : Any>(
 
         const val REASON_SECOND_PRESS = "secondStopPress"
         const val REASON_CANNOT_ABORT = "gatewayCannotAbort"
-        const val REASON_NOT_DISPATCHED = "abortNotDispatched"
+        /** The server did not confirm it stopped the run (refused, nothing to abort, no answer, or threw). */
+        const val REASON_NOT_CONFIRMED = "abortNotConfirmed"
         const val REASON_TERMINAL_TIMEOUT = "terminalTimeout"
     }
 }

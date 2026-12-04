@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -60,7 +61,7 @@ class IrohChannelTransportObserverTerminalCancelRaceTest {
         emitTerminal(TerminalSource.Observer, turn.runId, seq = 5)
         awaitTurnDone()
         awaitInactiveTurn()
-        assertFalse(transport.cancel(CONVERSATION_ID))
+        assertNull(transport.cancel(CONVERSATION_ID))
         emitTerminal(TerminalSource.Engine, turn.runId, seq = 6)
         releaseInput()
         assertDrained()
@@ -77,7 +78,7 @@ class IrohChannelTransportObserverTerminalCancelRaceTest {
         val turn = startTurn()
 
         // Cancel racing observer terminal while engine hangs
-        assertTrue(transport.cancel(CONVERSATION_ID))
+        assertNotNull(transport.cancel(CONVERSATION_ID))
         emitTerminal(TerminalSource.Observer, turn.runId, seq = 5)
 
         awaitInactiveTurn()
@@ -94,7 +95,7 @@ class IrohChannelTransportObserverTerminalCancelRaceTest {
     fun verifyRepeatedCancelAndRepeatedTerminalDelivery(): Unit = scenarioTest {
         val turn = startTurn()
 
-        assertTrue(transport.cancel(CONVERSATION_ID))
+        assertNotNull(transport.cancel(CONVERSATION_ID))
 
         // Retire before retrying: a second cancel must not fabricate a terminal
         // after the original turn has been removed.
@@ -103,7 +104,7 @@ class IrohChannelTransportObserverTerminalCancelRaceTest {
         releaseInput()
         awaitInactiveTurn()
         assertDrained()
-        assertFalse(transport.cancel(CONVERSATION_ID))
+        assertNull(transport.cancel(CONVERSATION_ID))
 
         val turnDones = frames.filterIsInstance<ServerFrame.TurnDone>()
         assertEquals(1, turnDones.size, "exactly 1 pre-dedupe terminal frame must be emitted across all retries")

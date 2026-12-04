@@ -1,9 +1,11 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.selects.select
 import java.util.concurrent.ConcurrentHashMap
 
 /** Per-turn state shared between streaming send jobs, observer ingest, and cancellation. */
@@ -43,8 +45,45 @@ class IrohActiveTurn(request: IrohTurnRequest) {
         while (true) {
             val current = runIdRef.value
             if (!current.isIrohSyntheticRunId() || current == candidate) return false
-            if (runIdRef.compareAndSet(current, candidate)) return true
+            if (runIdRef.compareAndSet(current, candidate)) {
+                serverRunBound.complete(IrohRunId(candidate))
+                return true
+            }
         }
+    }
+
+    /** Completes with this turn's own server run id once one has been bound to it. */
+    private val serverRunBound = CompletableDeferred<IrohRunId>().also { bound ->
+        request.runId.takeUnless { it.value.isIrohSyntheticRunId() }?.let(bound::complete)
+    }
+
+    /**
+     * This turn's own server run id once the server binds one, or null when the turn ends first.
+     * Never another turn's run: the id is only ever promoted through this turn's token.
+     */
+    internal suspend fun awaitServerRunIdOrEnd(): IrohRunId? = select {
+        serverRunBound.onAwait { it }
+        terminalReached.onAwait { null }
+    }
+
+    private val outputHidden = atomic(false)
+    private val stopClaimed = atomic(false)
+
+    /** A Stop was pressed for this turn: its output is no longer shown, only its lifecycle. */
+    internal val stopRequested: Boolean get() = outputHidden.value
+
+    /** How this turn's Stop ended; completed once by the coroutine of the Stop that claimed it. */
+    internal val stopOutcome = CompletableDeferred<TurnStopOutcome>()
+
+    /** Stops showing this turn's output; any Stop path may call it, any number of times. */
+    internal fun hideOutput() {
+        outputHidden.value = true
+    }
+
+    /** Hides the output and claims this turn's Stop; true for the first claim only. */
+    internal fun claimStop(): Boolean {
+        hideOutput()
+        return stopClaimed.compareAndSet(expect = false, update = true)
     }
 
     fun tryClaimTerminal(source: IrohTerminalSource): Boolean =

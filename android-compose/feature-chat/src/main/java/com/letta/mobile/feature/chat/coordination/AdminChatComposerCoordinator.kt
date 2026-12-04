@@ -11,6 +11,7 @@ import com.letta.mobile.data.model.GoalStatus
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.repository.api.ISlashCommandRepository
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.feature.chat.send.ChatSendContext
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.feature.chat.state.ChatBannerController
@@ -267,11 +268,25 @@ internal class AdminChatComposerCoordinator(
         )
     }
 
-    /** Asks the transport to stop the turn: true once the request went out, throws when it could not. */
-    @Suppress("UnusedParameter", "RedundantSuspendModifier") // ChatStopRequest's abort contract.
+    /**
+     * Asks the transport to stop the turn: true only when the server confirmed it stopped the run.
+     * Anything else (no turn, refused, nothing to abort, no answer in time) is false, so the shared
+     * interrupter clears the run locally instead of trusting a Stop that may not have happened.
+     */
     private suspend fun dispatchCancel(context: ChatSendContext): Boolean {
-        chatSendStrategySelector.cancel()
-        return true
+        val outcome = chatSendStrategySelector.cancel()
+        if (outcome is TurnStopOutcome.NotStopped) {
+            Telemetry.event(
+                TELEMETRY_TAG, "interrupt.abortNotConfirmed",
+                "agentId" attr agentId.value,
+                "conversationId" attr explicitConversationId,
+                "transport" attr cancelTransportLabel(context),
+                "reason" attr outcome.reason,
+                "error" attr outcome.error,
+                level = Telemetry.Level.WARN,
+            )
+        }
+        return outcome.stopped
     }
 
     /**

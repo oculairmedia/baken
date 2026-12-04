@@ -119,13 +119,13 @@ class ChatRunInterrupterTest {
     }
 
     @Test
-    fun anAbortThatDidNotGoOutClearsLocally() = runTest {
+    fun anAbortTheServerDidNotConfirmClearsLocally() = runTest {
         val interrupter = interrupter()
         interrupter.request(stop(result = false))
         runCurrent()
 
         assertNull(interrupter.cancelling.value)
-        assertEquals(listOf("cancelling:conv-1", "forced:conv-1:abortNotDispatched"), host.steps)
+        assertEquals(listOf("cancelling:conv-1", "forced:conv-1:abortNotConfirmed"), host.steps)
     }
 
     @Test
@@ -136,7 +136,7 @@ class ChatRunInterrupterTest {
 
         assertNull(interrupter.cancelling.value)
         assertEquals(
-            listOf("cancelling:conv-1", "abortFailed:conv-1:socket down", "forced:conv-1:abortNotDispatched"),
+            listOf("cancelling:conv-1", "abortFailed:conv-1:socket down", "forced:conv-1:abortNotConfirmed"),
             host.steps,
         )
     }

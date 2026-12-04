@@ -35,5 +35,6 @@ internal class ChatSendStrategySelector(
         return channelStrategy.send(text, attachments)
     }
 
-    fun cancel() = channelStrategy.cancel()
+    /** Stops the active turn through the channel route; see [ChatSendStrategy.cancel]. */
+    suspend fun cancel(): com.letta.mobile.data.transport.api.TurnStopOutcome = channelStrategy.cancel()
 }

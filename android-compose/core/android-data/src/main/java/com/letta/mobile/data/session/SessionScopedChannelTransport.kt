@@ -330,7 +330,8 @@ class SessionScopedChannelTransport internal constructor(
         startNewConversation: Boolean,
     ): Boolean = current.send(agentId, conversationId, text, otid, contentParts, startNewConversation)
 
-    override fun cancel(conversationId: String): Boolean = current.cancel(conversationId)
+    override fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? =
+        current.cancel(conversationId)
     override fun bye(): Boolean = current.bye()
     override fun subscribe(runId: String, cursor: Long): Boolean = current.subscribe(runId, cursor)
     override suspend fun adminRpc(method: String, path: String, body: String?): com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =

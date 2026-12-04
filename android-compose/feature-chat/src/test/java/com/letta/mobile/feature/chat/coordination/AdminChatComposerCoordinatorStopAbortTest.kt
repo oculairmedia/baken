@@ -3,10 +3,13 @@ package com.letta.mobile.feature.chat.coordination
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.BackendKind
 import com.letta.mobile.data.repository.api.ISlashCommandRepository
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.feature.chat.state.ChatBannerController
 import com.letta.mobile.ui.chat.render.ChatUiState
 import com.letta.mobile.ui.chat.render.ConversationState
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -41,6 +44,8 @@ class AdminChatComposerCoordinatorStopAbortTest {
     @Before
     fun setup() {
         every { composerController.state } returns MutableStateFlow(ChatComposerState())
+        // The server confirms the abort unless a test says otherwise.
+        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.Stopped
         every { composerController.payloadForSend(any()) } answers {
             ComposerSendPayload(text = firstArg(), attachments = emptyList())
         }
@@ -86,8 +91,8 @@ class AdminChatComposerCoordinatorStopAbortTest {
         assertTrue(uiState.value.isCancellingRun)
 
         testScope.runCurrent()
-        verify { chatSendStrategySelector.cancel() }
-        assertTrue("still cancelling after the abort is dispatched", uiState.value.isCancellingRun)
+        coVerify { chatSendStrategySelector.cancel() }
+        assertTrue("still cancelling after the abort is confirmed", uiState.value.isCancellingRun)
 
         deliverTerminalFrame()
         testScope.runCurrent()
@@ -167,7 +172,7 @@ class AdminChatComposerCoordinatorStopAbortTest {
     @Test
     fun `a failed abort dispatch falls back to the local clear instead of wedging`() {
         beginStreamingTurn()
-        every { chatSendStrategySelector.cancel() } throws IllegalStateException("socket down")
+        coEvery { chatSendStrategySelector.cancel() } throws IllegalStateException("socket down")
 
         coordinator.interruptRun()
         assertTrue(uiState.value.isCancellingRun)
@@ -186,6 +191,45 @@ class AdminChatComposerCoordinatorStopAbortTest {
 
         assertFalse(uiState.value.isCancelling)
         assertEquals(false, uiState.value.isCancellingRun)
-        verify(exactly = 0) { chatSendStrategySelector.cancel() }
+        coVerify(exactly = 0) { chatSendStrategySelector.cancel() }
+    }
+
+    @Test
+    fun `an abort the server answered with aborted false clears the run locally`() {
+        beginStreamingTurn()
+        // abort_message_response: success = true, aborted = false — no run of this turn was stopped.
+        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.NotStopped(TurnStopOutcome.NOT_ABORTED)
+
+        coordinator.interruptRun()
+        assertTrue(uiState.value.isCancellingRun)
+        testScope.runCurrent()
+
+        assertFalse("an unconfirmed stop must not leave the run looking stopped", uiState.value.isStreaming)
+        assertFalse(uiState.value.isCancelling)
+    }
+
+    @Test
+    fun `an abort the server refused clears the run locally`() {
+        beginStreamingTurn()
+        coEvery { chatSendStrategySelector.cancel() } returns
+            TurnStopOutcome.NotStopped(TurnStopOutcome.REFUSED, "runtime not found")
+
+        coordinator.interruptRun()
+        testScope.runCurrent()
+
+        assertFalse(uiState.value.isStreaming)
+        assertFalse(uiState.value.isCancelling)
+    }
+
+    @Test
+    fun `an abort that got no answer in time clears the run locally`() {
+        beginStreamingTurn()
+        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.NotStopped(TurnStopOutcome.UNANSWERED)
+
+        coordinator.interruptRun()
+        testScope.runCurrent()
+
+        assertFalse(uiState.value.isStreaming)
+        assertFalse(uiState.value.isCancelling)
     }
 }

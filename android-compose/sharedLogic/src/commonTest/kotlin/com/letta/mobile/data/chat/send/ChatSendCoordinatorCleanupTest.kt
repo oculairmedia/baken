@@ -1561,7 +1561,13 @@ class ChatSendCoordinatorCleanupTest {
             sentConversationIds += conversationId
             return sendResults.removeFirstOrNull() ?: true
         }
-        override fun cancel(conversationId: String): Boolean = true
+        // Like the real transport: no outcome for a conversation with no active turn.
+        override fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? =
+            if (hasActiveChatTurn(conversationId)) {
+                kotlinx.coroutines.CompletableDeferred(com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped)
+            } else {
+                null
+            }
         override fun bye(): Boolean = true
         override suspend fun disconnect() = Unit
         override fun subscribe(runId: String, cursor: Long): Boolean = true

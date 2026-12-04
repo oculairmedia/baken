@@ -65,7 +65,9 @@ class FakeChannelTransport(
     var cronListDelayMs: Long = 0L
     var subagentListDelayMs: Long = 0L
     var sendResult: Boolean = true
-    var cancelResult: Boolean = true
+    /** What [cancel] answers; null is the real transport's answer for no active turn. */
+    var cancelResult: com.letta.mobile.data.transport.api.TurnStopOutcome? =
+        com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped
     var byeResult: Boolean = true
     var subscribeResult: Boolean = true
     val sendCalls = mutableListOf<SendCall>()
@@ -164,9 +166,9 @@ class FakeChannelTransport(
 
     val cancelCalls = mutableListOf<String>()
 
-    override fun cancel(conversationId: String): Boolean {
+    override fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? {
         cancelCalls += conversationId
-        return cancelResult
+        return cancelResult?.let { kotlinx.coroutines.CompletableDeferred(it) }
     }
 
     override fun bye(): Boolean = byeResult

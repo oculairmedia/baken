@@ -77,7 +77,7 @@ interface TimelineChatSession {
  * reports that through [ChatSurfaceCapabilities] so the page hides the control.
  */
 data class TimelineChatRunControls(
-    /** Asks the server to stop the conversation's active run; true once it went out (false clears the run locally). */
+    /** Asks the server to stop the conversation's active run; true once it confirmed (false clears the run locally). */
     val stopRun: (suspend () -> Boolean)? = null,
     val answerApproval: (suspend (ChatApprovalAnswer) -> Unit)? = null,
 )

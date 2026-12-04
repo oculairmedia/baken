@@ -25,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -80,9 +81,10 @@ class IrohChannelTransportCancelTest {
             transport.send("agent-1", "conv-1", "hi", "otid-1", null, false)
             withTimeout(3.seconds) { while (frames.none { it is ServerFrame.TurnStarted }) delay(10.milliseconds) }
             withTimeout(3.seconds) { while (!client.inputReceived) delay(10.milliseconds) }
+            client.bindRealRunId(frames)
             val childrenBeforeCancel = transport.transportJob.children.toSet()
 
-            assertTrue(transport.cancel("conv-1"))
+            assertNotNull(transport.cancel("conv-1"))
             // The abort lands strictly inside the terminal-wait coroutine, before its 60s wait.
             withTimeout(3.seconds) { while (client.abortCommands.isEmpty()) delay(10.milliseconds) }
             val launchedByCancel = transport.transportJob.children.toSet() - childrenBeforeCancel
@@ -112,8 +114,9 @@ class IrohChannelTransportCancelTest {
             // runtime is established so abort has a scope to address.
             withTimeout(3.seconds) { while (frames.none { it is ServerFrame.TurnStarted }) delay(10.milliseconds) }
             withTimeout(3.seconds) { while (!client.inputReceived) delay(10.milliseconds) }
+            client.bindRealRunId(frames)
 
-            assertTrue(transport.cancel("conv-1"))
+            assertNotNull(transport.cancel("conv-1"))
 
             // The server never emits a terminal, so the synthetic fallback fires.
             withTimeout(3.seconds) {
@@ -123,6 +126,7 @@ class IrohChannelTransportCancelTest {
             delay(300.milliseconds)
 
             assertTrue(client.abortCommands.isNotEmpty(), "cancel must send an abort_message")
+            assertEquals(REAL_RUN_ID, client.abortCommands.single().runId, "the abort names the turn's own run")
             assertEquals(
                 1,
                 frames.count { it is ServerFrame.TurnDone },
@@ -147,8 +151,9 @@ class IrohChannelTransportCancelTest {
             transport.send("agent-1", "conv-1", "hi", "otid-1", null, false)
             withTimeout(3.seconds) { while (frames.none { it is ServerFrame.TurnStarted }) delay(10.milliseconds) }
             withTimeout(3.seconds) { while (!client.inputReceived) delay(10.milliseconds) }
+            client.bindRealRunId(frames)
 
-            assertTrue(transport.cancel("conv-1"))
+            assertNotNull(transport.cancel("conv-1"))
 
             withTimeout(3.seconds) { while (frames.none { it is ServerFrame.TurnDone }) delay(10.milliseconds) }
             delay(400.milliseconds) // longer than serverTerminalWaitMs to expose a stray synthetic
@@ -283,6 +288,18 @@ class IrohChannelTransportCancelTest {
                 },
             ),
         )
+
+        /**
+         * Streams the turn's first assistant delta with [REAL_RUN_ID], as a live run's first frame
+         * carries its run id, and waits until the turn has adopted it. A Stop aborts only that run.
+         */
+        suspend fun bindRealRunId(frames: List<ServerFrame>) {
+            withTimeout(3.seconds) { while (!hasEventSubscriber) delay(10.milliseconds) }
+            emitAssistant(messageId = "letta-msg-0", content = "streaming", runId = REAL_RUN_ID)
+            withTimeout(3.seconds) {
+                while (frames.none { it is ServerFrame.TurnStarted && it.runId == REAL_RUN_ID }) delay(10.milliseconds)
+            }
+        }
 
         fun emitStopReason(runId: String) = emit(
             AppServerInboundFrame.StreamDelta(

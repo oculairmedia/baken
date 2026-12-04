@@ -333,7 +333,7 @@ open class ConversationRepository(
 
     override suspend fun cancelConversation(id: ConversationId, agentId: AgentId?) {
         val channel = irohCancelTransport() ?: return remote.source().cancelConversation(id, agentId)
-        if (!channel.cancel(id.value)) throw NoActiveConversationRunException(id)
+        channel.cancel(id.value) ?: throw NoActiveConversationRunException(id)
     }
 
     private fun irohCancelTransport(): IChannelTransport? =
