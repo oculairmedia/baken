@@ -88,7 +88,10 @@ jobs:
 
       - name: Build the Rust core for the APK (arm64-v8a, ffi-release)
         # A release APK without libbaken_core.so fails its build (app/build.gradle.kts, verifyBakenCoreJniLibs).
+        # A manual release of a tag cut before the core shipped has no baken-core action in its
+        # checkout (local actions resolve from the workspace), so it packages the way it did then.
         id: core
+        if: hashFiles('.github/actions/baken-core/action.yml') != ''
         uses: ./.github/actions/baken-core
         with:
           abi: arm64-v8a
@@ -137,6 +140,7 @@ jobs:
         working-directory: android-compose/app/build/outputs/apk/play/release
         env:
           VARIANT: ${{ matrix.variant }}
+          SHIPS_CORE: ${{ steps.core.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -176,10 +180,12 @@ jobs:
                           sys.exit(f"Missing shipped native library: {entry}")
                   aligned.append(f"lib/{abi}/{jni}")
               # The Rust core ships arm64-v8a in both variants (the other ABIs do not carry it yet).
+              # Tags cut before the core shipped (SHIPS_CORE false) carry none.
               core = "lib/arm64-v8a/libbaken_core.so"
-              if core not in names:
-                  sys.exit(f"Missing shipped native library: {core}")
-              aligned.append(core)
+              if os.environ["SHIPS_CORE"] == "true":
+                  if core not in names:
+                      sys.exit(f"Missing shipped native library: {core}")
+                  aligned.append(core)
               for entry in aligned:
                   data = apk.read(entry)
                   if data[:4] != b"\x7fELF" or data[5] != 1 or data[4] not in (1, 2):
@@ -315,7 +321,9 @@ jobs:
 
       - name: Build the Rust core (baken_core.dll, ffi-release)
         # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore).
+        # Skipped for a tag cut before the core shipped, as in the APK job.
         id: core
+        if: hashFiles('.github/actions/baken-core/action.yml') != ''
         uses: ./.github/actions/baken-core
 
       - name: Build Windows EXE + MSI installers
@@ -331,6 +339,7 @@ jobs:
         run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
 
       - name: Verify the Rust core is in the app image
+        if: steps.core.outcome == 'success'
         shell: pwsh
         run: |
           $dll = Get-ChildItem 'D:\l\compose\binaries\main\app\*\app\resources\baken_core.dll' -ErrorAction SilentlyContinue
@@ -422,8 +431,10 @@ jobs:
 
       - name: Build the Rust core (libbaken_core.so, ffi-release)
         # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore). Same rule
-        # as the Rive bridge above: no restored build state for a release artifact.
+        # as the Rive bridge above: no restored build state for a release artifact. Skipped for a tag
+        # cut before the core shipped, as in the APK job.
         id: core
+        if: hashFiles('.github/actions/baken-core/action.yml') != ''
         uses: ./.github/actions/baken-core
         with:
           cache: 'false'
