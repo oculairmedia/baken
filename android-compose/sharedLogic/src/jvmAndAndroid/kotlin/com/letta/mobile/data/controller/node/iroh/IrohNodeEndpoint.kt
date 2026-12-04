@@ -215,7 +215,7 @@ class IrohNodeEndpoint(
      * Hears each paired peer's connection end (the host's liveness signal for state keyed by a paired peer, such as the
      * active voice device). Told once per ended connection with the canonical endpoint id; must not block.
      */
-    fun addConnectionClosedListener(listener: ConnectionClosedListener) = connectionRegistry.addConnectionClosedListener(listener)
+    fun addConnectionClosedListener(listener: (endpointId: String) -> Unit) = connectionRegistry.addConnectionClosedListener(listener)
 
     /**
      * Writes [frame] to the stream channel of [endpointId]'s current connection; false when that peer has no live

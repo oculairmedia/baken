@@ -103,12 +103,6 @@ fun interface ViewerJoinedListener {
     suspend fun onViewerJoined(conversationId: String, viewer: ViewerHandle)
 }
 
-/** Hears that a paired peer's connection ended. */
-fun interface ConnectionClosedListener {
-    /** The current connection of [endpointId] ended. */
-    fun onConnectionClosed(endpointId: String)
-}
-
 /** Opaque ownership token for one canonical endpoint connection generation. */
 class ViewerRegistration internal constructor(
     internal val endpointId: String,
@@ -225,17 +219,17 @@ class ConnectionRegistry {
             removeSubscriptionsLocked(registration)
             true
         }
-        if (ended) closeListeners.forEach { runCatching { it.onConnectionClosed(registration.endpointId) } }
+        if (ended) closeListeners.forEach { runCatching { it(registration.endpointId) } }
     }
 
-    private val closeListeners = java.util.concurrent.CopyOnWriteArrayList<ConnectionClosedListener>()
+    private val closeListeners = java.util.concurrent.CopyOnWriteArrayList<(endpointId: String) -> Unit>()
 
     /**
      * Hear each connection's end: told once, with the canonical endpoint id, when the endpoint's CURRENT
      * connection generation is released (a superseded generation's release is silent). This is the host's
      * liveness signal for state keyed by a paired peer; it needs no heartbeat. Must not block.
      */
-    fun addConnectionClosedListener(listener: ConnectionClosedListener) {
+    fun addConnectionClosedListener(listener: (endpointId: String) -> Unit) {
         closeListeners += listener
     }
 
