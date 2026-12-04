@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.avatar.core.body.MascotEntrance
 import com.letta.mobile.avatar.core.body.MascotBodyTune
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotSeat
 import com.letta.mobile.ui.mascot.MascotStage
@@ -159,7 +160,7 @@ internal fun CompanionSeatOverlay(
     val transport = LocalMascotTransport.current
     val placement = remember(anchors, glide) { SeatPlacement(anchors, glide) }
     placement.animate = animate
-    placement.handOff = { from -> transport.handOff(agentId, from) }
+    placement.handOff = { from -> transport.handOff(AgentId(agentId), from) }
     // Where the seat answers nothing (over the Touch chat head) the character must not take what
     // lands on it: with no transport layer the seat draws the live mascot itself, and its
     // renderer's pointer filter, though it consumes nothing, is a hit that ends the page's hit test

@@ -320,12 +320,12 @@ class MascotTransport(
     }
 
     /**
-     * [agentId]'s seat has just moved to another place without changing stage (the chat's docked
+     * [agent]'s seat has just moved to another place without changing stage (the chat's docked
      * companion handed from the open panel's badge to the minimised dock, or back): the character
      * leaves [from] (window px) and arrives at the seat, with no travel between them.
      */
-    internal fun handOff(agentId: String, from: Rect) {
-        flights.values.filter { it.shownAgent == agentId }.forEach { it.handOffFrom(from) }
+    internal fun handOff(agent: AgentId, from: Rect) {
+        flights.values.filter { it.shownAgent == agent.value }.forEach { it.handOffFrom(from) }
     }
 
     /** Lets [agentId]'s mascot settle back to its rest seat. */
