@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.settle.UnsettledTurns
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.ModelCatalogNormalizer
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -277,7 +278,7 @@ class AppServerTurnEngine(
     )
 
     /** Keys released while their server turn may still run; see [unsettledRuntimeKeys]. */
-    private val unsettled = UnsettledTurns(connectionGenerationProvider)
+    private val unsettled = UnsettledTurns<TurnRuntimeKey>(connectionGenerationProvider)
 
     /** A lease released without a server terminal aborts its server turn. */
     private val orphanAborter = OrphanedTurnAborter(

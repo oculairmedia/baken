@@ -1,4 +1,5 @@
-package com.letta.mobile.data.runtime
+package com.letta.mobile.data.runtime.settle
+
 
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -14,22 +15,22 @@ import kotlinx.atomicfu.locks.synchronized
  *   (the server runs one turn per runtime at a time, so a later turn ending means this one did);
  * - its connection generation ends, since the server cancels an unobserved turn on WS close.
  */
-internal class UnsettledTurns(private val liveGeneration: () -> Long) {
+internal class UnsettledTurns<K : Any>(private val liveGeneration: () -> Long) {
     private val lock = SynchronizedObject()
-    private val generations = mutableMapOf<TurnRuntimeKey, Long>()
+    private val generations = mutableMapOf<K, Long>()
 
     /** [key]'s turn, last observed on connection [generation], may still run on the server. */
-    fun note(key: TurnRuntimeKey, generation: Long) = synchronized(lock) {
+    fun note(key: K, generation: Long) = synchronized(lock) {
         generations[key] = maxOf(generations[key] ?: generation, generation)
     }
 
     /** The server showed [key]'s turn is over. */
-    fun settle(key: TurnRuntimeKey) {
+    fun settle(key: K) {
         synchronized(lock) { generations.remove(key) }
     }
 
     /** The keys whose server turn may still run on the live connection. */
-    fun keys(): Set<TurnRuntimeKey> = synchronized(lock) {
+    fun keys(): Set<K> = synchronized(lock) {
         val live = liveGeneration()
         generations.entries.removeAll { it.value < live }
         generations.keys.toSet()

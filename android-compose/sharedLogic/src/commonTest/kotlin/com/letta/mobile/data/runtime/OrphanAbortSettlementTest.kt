@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.settle.UnsettledTurns
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import kotlin.test.Test
@@ -56,7 +57,7 @@ class OrphanAbortSettlementTest {
     @Test
     fun unsettledKeysLastUntilSettledOrTheirConnectionIsReplaced() {
         var generation = 1L
-        val unsettled = UnsettledTurns { generation }
+        val unsettled = UnsettledTurns<TurnRuntimeKey> { generation }
         val first = TurnRuntimeKey("agent-1", "conv-1")
         val second = TurnRuntimeKey("agent-1", "conv-2")
 
