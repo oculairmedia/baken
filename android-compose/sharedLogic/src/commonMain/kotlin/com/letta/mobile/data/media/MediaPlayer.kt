@@ -69,7 +69,7 @@ data class MediaPlaybackState(
 
 /**
  * The one playback port. Audio and video share it; every implementation ([EngineMediaPlayer] over
- * ComposeMediaPlayer, Java Sound for desktop audio) must pass the shared contract suite. It only plays: it does
+ * Nucleus media on every platform, [UnsupportedMediaPlayer]) must pass the shared contract suite. It only plays: it does
  * not choose which item plays (see [MediaPlaybackCoordinator]) and never logs its source.
  *
  * Contract:
