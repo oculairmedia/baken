@@ -1,15 +1,24 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.SpeechStopReason
-import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoiceConversationMode
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.engine.SpeechSegment
 import com.letta.mobile.data.voice.engine.SpeechSegmentId
+import com.letta.mobile.data.voice.loop.machine.LateState
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.LoopView
+import com.letta.mobile.data.voice.loop.machine.PendingReply
+import com.letta.mobile.data.voice.loop.machine.SpeechQueue
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
+import com.letta.mobile.data.voice.loop.machine.TurnState
 import com.letta.mobile.data.voice.tone.ToneCues
 
 /** This model with its view changed by [change]. */
