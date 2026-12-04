@@ -3,7 +3,6 @@ package com.letta.mobile.data.shell
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.letta.mobile.data.desktopshell.ConversationTabsReducer
 import com.letta.mobile.data.home.conversationRecency
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
@@ -186,23 +185,6 @@ class ShellWorkspaceNavigator(
         if (active && next.agentId != null) next.conversationId?.let(chat::selectConversation)
     }
 
-    /** Keep the preview until explicitly unpinned or closed. */
-    fun pinConversationTab(conversation: ConversationId) {
-        state.tabs = ConversationTabsReducer.pin(state.tabs, state.tabs.openConversationIds.indexOf(conversation.value))
-    }
-
-    /** Unpin the owner-selected tab to preview, or close an inactive pinned tab. */
-    fun unpinConversationTab(conversation: ConversationId) {
-        state.tabs = ConversationTabsReducer.unpin(
-            state.tabs, state.tabs.pinnedConversationIds.indexOf(conversation.value), conversation == state.selectedConversationId,
-        )
-    }
-
-    /** Reorder within the pinned group; a preview keeps its trailing position. */
-    fun reorderConversationTab(conversation: ConversationId, targetIndex: Int) {
-        state.tabs = ConversationTabsReducer.reorder(state.tabs, conversation.value, targetIndex)
-    }
-
     private fun homeConversation(agent: AgentId?): ConversationId? {
         val conversations = chat.conversations().filter {
             it.agent != null && it.lane.isHumanFallback
@@ -224,8 +206,9 @@ class ShellWorkspaceNavigator(
             chat.stageComposerText(text)
         }
     }
-
-    private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
-        (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
-            .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 }
+
+/** The newest home-lane conversation, or the newest of all when none is a home lane. */
+private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
+    (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
+        .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id

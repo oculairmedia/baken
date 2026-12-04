@@ -56149,11 +56149,8 @@ public final class com/letta/mobile/data/shell/ShellWorkspaceNavigator {
 	public final fun openAgent-qkT7gGE (Ljava/lang/String;)V
 	public final fun openConversation-LfPRSJk (Ljava/lang/String;)V
 	public final fun openNewChat-XmxTwY8 (Ljava/lang/String;)V
-	public final fun pinConversationTab-LfPRSJk (Ljava/lang/String;)V
-	public final fun reorderConversationTab-1iDlvEA (Ljava/lang/String;I)V
 	public final fun sendToSelectedConversation (Ljava/lang/String;)V
 	public final fun submitHomePrompt (Lcom/letta/mobile/data/shell/ShellHomePrompt;)V
-	public final fun unpinConversationTab-LfPRSJk (Ljava/lang/String;)V
 }
 
 public final class com/letta/mobile/data/shell/ShellWorkspaceState {
@@ -56223,6 +56220,12 @@ public final class com/letta/mobile/data/shell/ShellWorkspaceState {
 	public final fun snapshot ()Lcom/letta/mobile/data/shell/CurrentFocusSnapshot;
 	public final fun snapshotJson ()Ljava/lang/String;
 	public final fun snapshotOrPending ()Lcom/letta/mobile/data/shell/CurrentFocusSnapshot;
+}
+
+public final class com/letta/mobile/data/shell/ShellWorkspaceTabsKt {
+	public static final fun pinConversationTab-yAG5dVA (Lcom/letta/mobile/data/shell/ShellWorkspaceNavigator;Ljava/lang/String;)V
+	public static final fun reorderConversationTab-FIYGe90 (Lcom/letta/mobile/data/shell/ShellWorkspaceNavigator;Ljava/lang/String;I)V
+	public static final fun unpinConversationTab-yAG5dVA (Lcom/letta/mobile/data/shell/ShellWorkspaceNavigator;Ljava/lang/String;)V
 }
 
 public final class com/letta/mobile/data/shell/layout/ModuleSlot {

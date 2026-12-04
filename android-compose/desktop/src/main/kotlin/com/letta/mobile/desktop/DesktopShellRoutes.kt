@@ -3,13 +3,16 @@ package com.letta.mobile.desktop
 import androidx.compose.runtime.State
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.shell.FocusAvailability
 import com.letta.mobile.data.shell.ShellChatPort
 import com.letta.mobile.data.shell.ShellConversationRef
-import com.letta.mobile.data.shell.FocusAvailability
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellOverlays
 import com.letta.mobile.data.shell.ShellPageKind
 import com.letta.mobile.data.shell.ShellWorkspaceState
+import com.letta.mobile.data.shell.pinConversationTab
+import com.letta.mobile.data.shell.reorderConversationTab
+import com.letta.mobile.data.shell.unpinConversationTab
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.DesktopChatSurfaceState
 import com.letta.mobile.ui.components.tabs.LettaTabStripActions
