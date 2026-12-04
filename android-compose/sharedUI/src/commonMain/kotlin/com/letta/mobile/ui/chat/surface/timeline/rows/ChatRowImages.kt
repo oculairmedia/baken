@@ -2,13 +2,13 @@ package com.letta.mobile.ui.chat.surface.timeline.rows
 
 import com.letta.mobile.ui.theme.ChatRowInsetShape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +31,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.isSpecified
 import com.letta.mobile.data.media.UiMediaAttachment
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.rows_attached_image
@@ -42,6 +45,7 @@ import com.letta.mobile.sharedui.resources.rows_image_load_failed
 import com.letta.mobile.sharedui.resources.rows_image_too_large
 import com.letta.mobile.sharedui.resources.rows_image_unsupported
 import com.letta.mobile.sharedui.resources.rows_more_count
+import com.letta.mobile.ui.components.foundation.LettaImageCarousel
 import com.letta.mobile.ui.chat.surface.rememberDecodedImageResult
 import com.letta.mobile.ui.chat.surface.rememberDecodedImage
 import com.letta.mobile.ui.chat.surface.touchStyle
@@ -71,82 +75,66 @@ internal class ImageTap(
 }
 
 /**
- * Lifted from desktop's DesktopImageAttachmentsGrid, with Android's
- * tap-to-open-viewer (MessageAttachmentsGrid) routed through the page's single viewer.
+ * A message's images, however many: one image sits in a bounded box ([ChatSingleImage]); several
+ * share one swipeable carousel with every image reachable ([ChatImageCarousel]). Each opens the
+ * page's single viewer at its own index.
  */
 @Composable
-internal fun ChatImageAttachmentsGrid(
+internal fun ChatImageAttachments(
     tap: ImageTap,
     modifier: Modifier = Modifier,
 ) {
-    val images = tap.images
-    if (images.isEmpty()) return
-    // letta-mobile-bglj6.1.23: a phone draws an assistant's images as the legacy bubble did
-    // (MessageAttachmentsGrid, the same grid a prompt uses): 120dp cells, a 4dp gap.
-    if (touchStyle()) {
-        ChatPromptImageGrid(tap, modifier)
-        return
-    }
-    val cellHeight = if (images.size == 1) null else ChatRowDimens.imageGridHeight
-    val openLabel = stringResource(Res.string.rows_attached_image)
-    Row(
-        modifier = modifier.testTag(ChatRowTestTags.IMAGE_GRID),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-    ) {
-        images.take(ChatRowDimens.gridMaxImages).forEachIndexed { index, attachment ->
-            ChatAttachmentImage(
-                attachment = attachment,
-                cellHeight = cellHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .lettaClickable(
-                        role = Role.Image,
-                        onClickLabel = openLabel,
-                        target = lettaInlineTarget(attachmentShape()),
-                        onClick = { tap.open(index) },
-                    ),
-            )
-        }
+    when (tap.images.size) {
+        0 -> Unit
+        1 -> ChatSingleImage(tap, modifier)
+        else -> ChatImageCarousel(tap, modifier)
     }
 }
 
-/**
- * A prompt's images on a phone, as the legacy Android bubble drew them
- * (feature-chat MessageAttachmentsGrid): one image across the bubble's width, two side by side,
- * three or more three up, each opening the page's viewer.
- */
+/** One image, fitted whole inside [ChatRowDimens.imageSingleMaxHeight] (and a width cap on a pointer host). */
 @Composable
-internal fun ChatPromptImageGrid(
-    tap: ImageTap,
-    modifier: Modifier = Modifier,
-) {
-    val images = tap.images
-    if (images.isEmpty()) return
-    val single = images.size == 1
-    val openLabel = stringResource(Res.string.rows_attached_image)
-    Row(
-        modifier = modifier.testTag(ChatRowTestTags.IMAGE_GRID),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
-    ) {
-        images.take(ChatRowDimens.promptGridMaxImages).forEachIndexed { index, attachment ->
-            ChatAttachmentImage(
-                attachment = attachment,
-                cellHeight = if (single) null else ChatRowDimens.promptGridCellHeight,
-                modifier = Modifier
-                    .weight(1f)
-                    .lettaClickable(
-                        role = Role.Image,
-                        onClickLabel = openLabel,
-                        target = lettaInlineTarget(attachmentShape()),
-                        onClick = { tap.open(index) },
-                    ),
-            )
-        }
+private fun ChatSingleImage(tap: ImageTap, modifier: Modifier) {
+    Box(modifier = modifier.testTag(ChatRowTestTags.IMAGE_GRID)) {
+        ChatAttachmentImage(
+            attachment = tap.images.first(),
+            modifier = Modifier.imageTapTarget(tap, 0),
+        )
     }
 }
 
+/** Several images as one snapping strip of bounded cells: no image is dropped, a pointer gets arrows. */
+@Composable
+private fun ChatImageCarousel(tap: ImageTap, modifier: Modifier) {
+    LettaImageCarousel(
+        count = tap.images.size,
+        itemWidth = ChatRowDimens.carouselItemWidth,
+        itemHeight = ChatRowDimens.carouselItemHeight,
+        modifier = modifier.testTag(ChatRowTestTags.IMAGE_GRID),
+        showArrows = !touchStyle(),
+    ) { index ->
+        ChatAttachmentImage(
+            attachment = tap.images[index],
+            fixedCell = true,
+            modifier = Modifier.fillMaxSize().imageTapTarget(tap, index),
+        )
+    }
+}
+
+/** The image cell's tap: opens the viewer on [index], named for a screen reader and tagged for tests. */
+@Composable
+private fun Modifier.imageTapTarget(tap: ImageTap, index: Int): Modifier {
+    val openLabel = stringResource(Res.string.rows_attached_image)
+    return testTag(ChatRowTestTags.IMAGE_ITEM + index).lettaClickable(
+        role = Role.Image,
+        onClickLabel = openLabel,
+        target = lettaInlineTarget(attachmentShape()),
+        onClick = { tap.open(index) },
+    )
+}
+
 /**
- * Compact thumbnails for the pinned prompt card, where a full grid would blow the fold out.
+ * Compact thumbnails for the pinned prompt card, where a full carousel would blow the fold out. Images
+ * past [ChatRowDimens.stripMaxImages] are not hidden silently: a "+N" says how many more there are.
  */
 @Composable
 internal fun ChatImageThumbnailStrip(
@@ -164,7 +152,7 @@ internal fun ChatImageThumbnailStrip(
         images.take(ChatRowDimens.stripMaxImages).forEachIndexed { index, attachment ->
             ChatAttachmentImage(
                 attachment = attachment,
-                cellHeight = ChatRowDimens.thumbnailHeight,
+                fixedCell = true,
                 modifier = Modifier
                     .size(width = ChatRowDimens.thumbnailWidth, height = ChatRowDimens.thumbnailHeight)
                     .lettaClickable(
@@ -194,24 +182,22 @@ internal fun attachmentShape(): Shape = if (touchStyle()) ChatRowInsetShape else
 internal fun ChatAttachmentImage(
     attachment: UiMediaAttachment,
     modifier: Modifier = Modifier,
-    cellHeight: Dp? = null,
+    fixedCell: Boolean = false,
 ) {
     val decoded = rememberDecodedImageResult(attachment.base64)
     val bitmap = decoded?.getOrNull()
-    // Unknown aspect (loading, failure or stored pointer) keeps the old 220dp placeholder.
-    // Fixed cells are reserved for multiple images and the compact thumbnail strip.
+    // Unknown aspect (loading, failure or stored pointer) keeps the 220dp placeholder. A fixed cell
+    // (the carousel's, the thumbnail strip's) is sized by its caller, so it adds no size of its own.
+    val widthCap = if (touchStyle()) Dp.Unspecified else ChatRowDimens.imageSingleMaxWidth
     val size = when {
-        cellHeight != null -> Modifier.height(cellHeight)
-        bitmap == null -> Modifier.height(ChatRowDimens.imageSingleHeight)
-        else -> Modifier.attachmentAspectSize(bitmap)
+        fixedCell -> Modifier
+        bitmap == null -> Modifier.widthIn(max = widthCap).fillMaxWidth().height(ChatRowDimens.imageSingleHeight)
+        else -> Modifier.attachmentFitSize(bitmap, widthCap)
     }
-    // Touch: the legacy cell (Radius.sm, no border); the pointer host keeps its outlined card.
-    val touch = touchStyle()
     Surface(
         modifier = modifier.then(size),
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = attachmentShape(),
-        border = if (touch) null else BorderStroke(LettaDimens.Stroke.hairline, MaterialTheme.colorScheme.outlineVariant),
     ) {
         if (attachment.url != null) {
             ChatRemoteImage(attachment, Modifier.fillMaxSize())
@@ -245,17 +231,20 @@ internal fun ChatAttachmentImage(
     }
 }
 
-/** A single image owns its column width; only portrait images need a letterboxed height cap. */
-private fun Modifier.attachmentAspectSize(bitmap: ImageBitmap): Modifier = fillMaxWidth().layout { measurable, constraints ->
-    val naturalHeight = (constraints.maxWidth.toFloat() * bitmap.height / bitmap.width).roundToInt()
-    val cappedHeight = if (bitmap.height > bitmap.width) {
-        minOf(naturalHeight, ChatRowDimens.imageSingleMaxHeight.roundToPx())
-    } else {
-        naturalHeight
-    }
-    // A very wide image still keeps a visible, tappable strip (it fits whole, letterboxed).
-    val height = constraints.constrainHeight(maxOf(cappedHeight, LettaDimens.Control.minTouchTarget.roundToPx()))
-    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+/**
+ * A single image fits whole inside a box (the available width, capped at [widthCap] when specified, by
+ * [ChatRowDimens.imageSingleMaxHeight]) at its own aspect, landscape or portrait, and is never scaled
+ * past its pixel size. A very wide image still keeps a visible, tappable strip.
+ */
+private fun Modifier.attachmentFitSize(bitmap: ImageBitmap, widthCap: Dp): Modifier = layout { measurable, constraints ->
+    val boxWidth = if (widthCap.isSpecified) minOf(constraints.maxWidth, widthCap.roundToPx()) else constraints.maxWidth
+    val boxHeight = ChatRowDimens.imageSingleMaxHeight.roundToPx()
+    val scale = minOf(1f, boxWidth.toFloat() / bitmap.width, boxHeight.toFloat() / bitmap.height)
+    val width = constraints.constrainWidth((bitmap.width * scale).roundToInt().coerceAtLeast(1))
+    val height = constraints.constrainHeight(
+        maxOf((bitmap.height * scale).roundToInt(), LettaDimens.Control.minTouchTarget.roundToPx()),
+    )
+    val placeable = measurable.measure(Constraints.fixed(width, height))
     layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 

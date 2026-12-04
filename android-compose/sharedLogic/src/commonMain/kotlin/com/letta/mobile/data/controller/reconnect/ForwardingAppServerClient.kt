@@ -141,6 +141,8 @@ abstract class ForwardingAppServerClient : AppServerClient {
 
     override suspend fun monitorStop(command: AppServerCommand.MonitorStop) = target().monitorStop(command)
 
+    override suspend fun subagentStop(command: AppServerCommand.SubagentStop) = target().subagentStop(command)
+
     override suspend fun updateToolset(command: AppServerCommand.UpdateToolset) = target().updateToolset(command)
 
     override suspend fun getCwdMap(command: AppServerCommand.GetCwdMap) = target().getCwdMap(command)

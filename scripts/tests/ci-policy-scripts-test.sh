@@ -60,7 +60,7 @@ assert_not_contains "$formal_workflow" gradlew
 
 # Exercise the advisory wrapper's expected-failure allowlist independently.
 fixture="$TMP/formal-fixture"
-mkdir -p "$fixture/scripts/ci" "$fixture/tools/timeline-identity" "$fixture/tools/subagent-lifecycle"
+mkdir -p "$fixture/scripts/ci" "$fixture/tools/timeline-identity" "$fixture/tools/subagent-lifecycle"   "$fixture/tools/mascot-gaze"
 cp "$SOURCE_ROOT/scripts/ci/check-formal-models.sh" "$fixture/scripts/ci/"
 cat > "$fixture/tools/timeline-identity/check.sh" <<'SH'
 #!/usr/bin/env bash
@@ -79,6 +79,12 @@ cat > "$fixture/tools/subagent-lifecycle/check.sh" <<'SH'
 #!/usr/bin/env bash
 exit "${FORMAL_FAKE_SUBAGENT_STATUS:-0}"
 SH
+cat > "$fixture/tools/mascot-gaze/check.sh" <<'SH'
+#!/usr/bin/env bash
+mkdir -p "$OUT"
+echo 'No error has been found.' > "$OUT/gaze.log"
+exit "${FORMAL_FAKE_GAZE_STATUS:-0}"
+SH
 chmod +x "$fixture/tools/"*/check.sh
 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory"
 rc=0
@@ -87,6 +93,9 @@ assert_eq "$rc" 1
 rc=0
 FORMAL_FAKE_SUBAGENT_STATUS=2 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory-subagent" 2>&1 || rc=$?
 assert_eq "$rc" 2
+rc=0
+FORMAL_FAKE_GAZE_STATUS=3 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory-gaze" 2>&1 || rc=$?
+assert_eq "$rc" 3
 
 # AGP 9 may omit detekt's Android variant tasks. The aggregate must scan
 # every source set instead of reverting Android modules to the plugin defaults.

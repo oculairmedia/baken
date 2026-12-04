@@ -68,8 +68,8 @@ data class StoreFormatVersion(val major: Int, val minor: Int) {
  * The letta-code runtime patch set a node's App Server applied. Two nodes run the same runtime only
  * when they run the same letta-code version and the same patch set.
  *
- * @property source where the node learned the set: [SOURCE_BOOT_LINE], or [NodeInfoWire.UNKNOWN] when
- *   it has no source (its App Server is supervised elsewhere, or the boot line was not seen yet).
+ * @property source where the node learned the set: [SOURCE_BOOT_LINE] or [SOURCE_STATUS_FILE], or
+ *   [NodeInfoWire.UNKNOWN] when it has no source (no boot line seen yet and no status file to read).
  * @property applied patches the loader applied, when known.
  * @property skipped patches the loader skipped (an anchor that no longer matches), when known.
  * @property digest the sha256 (lowercase hex) of the sorted applied patch ids, the `lcp:` part of the
@@ -115,6 +115,9 @@ data class RuntimePatchSet(
     companion object {
         /** The source of a set parsed from the patch loader's boot line. */
         const val SOURCE_BOOT_LINE: String = "boot_line"
+
+        /** The source of a set read from the status file the patch loader writes. */
+        const val SOURCE_STATUS_FILE: String = "status_file"
 
         /** A node that cannot report its patch set. */
         val UNKNOWN: RuntimePatchSet = RuntimePatchSet()

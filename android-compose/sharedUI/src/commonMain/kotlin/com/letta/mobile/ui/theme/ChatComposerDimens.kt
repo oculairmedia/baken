@@ -18,8 +18,11 @@ object ChatComposerDimens {
     /** Below this width the control row keeps only its primary controls. */
     val controlsWrapBreakpoint: Dp = 540.dp
 
-    /** A staged image's thumbnail in the prompt card. */
-    val attachmentThumbnail: Dp = 64.dp
+    /** Width of a staged image's preview cell in the prompt card's carousel. */
+    val attachmentItemWidth: Dp = 160.dp
+
+    /** Height of a staged image's preview cell in the prompt card's carousel. */
+    val attachmentItemHeight: Dp = 96.dp
 
     /** How far above its chip a composer popover sits. */
     val popoverGap: Dp = 6.dp

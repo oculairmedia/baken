@@ -16,6 +16,7 @@ on:
       - 'android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/**'
       - 'android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/projection/**'
       - 'android-compose/core/android-data/src/main/java/com/letta/mobile/data/local/RoomTimelineBoundedStore.kt'
+      - 'android-compose/avatar/core/src/commonMain/kotlin/com/letta/mobile/avatar/core/gaze/GazeOwnership.kt'
 
 permissions:
   contents: read

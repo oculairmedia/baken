@@ -77,19 +77,15 @@ plugins {
     id("dev.nucleusframework")
     // The `brand` extension: product name and icon paths from branding/brand.properties.
     id("com.letta.mobile.brand")
+    id("com.letta.mobile.kotzilla")
 }
 
-// Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true).
-// The plugin's generated `io.kotzilla.generated.initKotzillaConfig()` is called from main() through
-// the shared startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively
-// and does nothing when the plugin was not applied. Not applied by default because its Compose
-// instrumentation is a compiler plugin that still registers the legacy ComponentRegistrar, which
-// Kotlin 2.4.21 removed (this build is on 2.5.0): with the plugin applied, the desktop compilation
-// fails while the compiler loads plugins (NoClassDefFoundError: ComponentRegistrar). Turn it back on
-// by default once Kotzilla ships a plugin that loads under the repo's Kotlin.
-if (providers.gradleProperty("kotzilla").orNull == "true") {
-    apply(plugin = "io.kotzilla.kotzilla-plugin")
-}
+// Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true), via
+// the com.letta.mobile.kotzilla convention plugin above (runtime SDK only, the compiler plugin does not
+// load on Kotlin 2.5; see build-logic/.../kotzilla/KotzillaPlugin.kt). The generated
+// `io.kotzilla.generated.initKotzillaConfig()` is called from main() through the shared
+// startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively and does
+// nothing when the plugin was not applied.
 
 composeCompiler {
     reportsDestination = layout.buildDirectory.dir("compose_compiler")
@@ -133,10 +129,15 @@ fun computeDesktopPackageVersion() = providers.provider {
         },
     )
 
-// Compile against the versions the app runs with. :drawbox (and Nucleus) bring Compose 1.11.1 and
-// Skia 0.150 onto the runtime classpath only, while this module's own Compose is 1.10, so it
-// compiled against Skia 0.144 and crashed at run time: Skia's Matrix33 became a value class in
-// 0.150, and RuntimeShaderBuilder.makeShader(Matrix33) no longer exists (letta-mobile-o40hp).
+// Jewel 0.43's IntelliJ icon libraries declare IntelliJ's own fork of kotlinx-coroutines
+// (org.jetbrains.intellij.deps.kotlinx), which carries the same kotlinx.coroutines classes as the
+// upstream release the app already uses. One package from two jars is a split package, so the fork
+// stays off the classpath.
+configurations.configureEach { exclude(group = "org.jetbrains.intellij.deps.kotlinx") }
+
+// Compile against the versions the app runs with: a library that brings a newer Compose or Skia
+// onto the runtime classpath only once compiled this module against an older Skia, and it crashed
+// at run time (Skia's Matrix33 became a value class).
 mapOf("compileClasspath" to "runtimeClasspath", "testCompileClasspath" to "testRuntimeClasspath").forEach { (compile, runtime) ->
     configurations.named(compile) { shouldResolveConsistentlyWith(configurations.getByName(runtime)) }
 }
@@ -1021,7 +1022,8 @@ tasks.configureEach {
  * (-PbakenCoreSlice=true, -Dbaken.coreSlice=true or BAKEN_CORE_SLICE=1; CoreSliceLauncher). Handed in
  * like the Rive bridge, -PbakenCoreLibrary=path or BAKEN_CORE_LIBRARY, or found in core/target/ffi-release.
  * Staged into the app resources, so `:desktop:run` and the installed app both find it through
- * compose.application.resources.dir. Without it nothing is staged and the app is unchanged.
+ * compose.application.resources.dir. `:desktop:run` and the tests work without it; packaging an
+ * installer refuses to (the check after this block) unless -PallowMissingBakenCore=true.
  */
 val bakenCoreFileName = if (isWindowsHost) "baken_core.dll" else "libbaken_core.so"
 val bakenCoreExplicit: String? = providers.gradleProperty("bakenCoreLibrary")
@@ -1066,6 +1068,16 @@ tasks.configureEach {
             "No $riveBridgeFileName staged: this installer would ship without the mascot renderer. " +
                 "Build it with avatar/renderer-rive/native/desktop/build-bridge.sh and pass " +
                 "-PriveBridge=<native library> (or LETTA_RIVE_BRIDGE)."
+        }
+    }
+    val stagedCore = stagedBakenCore
+    val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
+    doFirst {
+        if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst
+        check(stagedCore.get().asFile.isFile) {
+            "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
+                "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +
+                "(or BAKEN_CORE_LIBRARY), or -PallowMissingBakenCore=true for a local installer that does not need it."
         }
     }
 }

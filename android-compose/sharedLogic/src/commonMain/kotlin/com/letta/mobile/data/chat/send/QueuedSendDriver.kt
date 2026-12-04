@@ -5,7 +5,9 @@ import com.letta.mobile.util.Telemetry
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,8 +21,8 @@ internal interface QueuedSendTurns {
     /** The transport still owns a turn for [conversationId]. */
     fun hasActiveTurn(conversationId: QueueConversationId): Boolean
 
-    /** Asks the transport to abort [conversationId]'s turn; false when it had none to abort. */
-    fun abortTurn(conversationId: QueueConversationId): Boolean
+    /** Asks the transport to stop [conversationId]'s turn; null when it had none to stop. */
+    fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>?
 
     /** Dispatches [item] as a new turn (optimistic row included); false when not accepted. Locked. */
     suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean = false): Boolean
@@ -79,11 +81,14 @@ internal class QueuedSendDriver(
         if (!queue.hasItems(item.conversationId) && turns.dispatch(item, clearComposer = true)) null
         else enqueueLocked(item)
 
-    /** A synchronous user Stop; pause the queue only when the transport accepts the abort. */
-    fun stop(conversationId: QueueConversationId): Boolean {
-        val accepted = turns.abortTurn(conversationId)
-        if (accepted) onStopped(conversationId)
-        return accepted
+    /**
+     * A user Stop, dispatched synchronously: the queue pauses only when the transport had a turn to
+     * stop. The returned value completes with how that Stop ended; null when there was no turn.
+     */
+    fun stop(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? {
+        val outcome = turns.abortTurn(conversationId) ?: return null
+        onStopped(conversationId)
+        return outcome
     }
 
     /** Queues [item] (caller holds the turn lock); returns its 1-based position. */
@@ -186,7 +191,7 @@ internal class QueuedSendDriver(
     }
 
     private fun abortRunningTurn(conversationId: QueueConversationId): Boolean =
-        turns.hasActiveTurn(conversationId) && turns.abortTurn(conversationId)
+        turns.hasActiveTurn(conversationId) && turns.abortTurn(conversationId) != null
 
     /** Runs the head now, interrupting any pending backoff on a readiness signal. */
     private suspend fun drainLocked(conversationId: QueueConversationId) {

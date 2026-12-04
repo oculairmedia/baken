@@ -507,7 +507,7 @@ What a node tells a peer about itself and how a peer judges the answer: the `nod
 
 # Package com.letta.mobile.data.node.core
 
-The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The app does not compose this node yet; each platform switches to it separately. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
+The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The app does not compose this node yet; each platform switches to it separately. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
 
 # Package com.letta.mobile.data.pairing
 
@@ -614,6 +614,10 @@ Local App Server launch contracts and lease-based supervision. Platform launcher
 # Package com.letta.mobile.data.runtime.observer
 
 Passive turn identity tracking and bounded completion history. The internal `ObservedTurnTracker` preserves newer activity when duplicate terminals arrive; transport adapters supply observed identities and round-continuation evidence. This package must not publish frames, own engine turns or perform network operations.
+
+# Package com.letta.mobile.data.runtime.settle
+
+Tracking of turns whose lease ended without a confirmed server end. The internal `UnsettledTurns` keeps each key until a confirmed abort, a later server terminal on the same key, or the end of its connection generation shows the turn is over; it is generic over the key so it depends on nothing in `data.runtime`. It holds no transport and performs no network operations.
 
 # Package com.letta.mobile.data.runtime.supervisor
 

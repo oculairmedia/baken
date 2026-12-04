@@ -48,6 +48,7 @@ object AppServerProtocol {
         "remove_queue_item_response",
         "execute_command_response",
         "monitor_stop_response",
+        "subagent_stop_response",
         "update_toolset_response",
         "external_tool_call_request",
         "control_request",

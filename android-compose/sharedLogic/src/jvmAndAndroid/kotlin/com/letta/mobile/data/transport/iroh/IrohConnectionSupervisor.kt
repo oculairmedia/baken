@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
 import kotlin.random.Random
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 import kotlin.time.Duration.Companion.milliseconds
 data class IrohConnectConfig(
@@ -133,6 +135,8 @@ class IrohConnectionSupervisor(
     private val onStateChanged: (IrohConnectionState) -> Unit = {},
     /** How long [ready] waits by default; an on-device runtime's first start takes longer than a dial. */
     private val readyTimeout: kotlin.time.Duration = DEFAULT_READY_TIMEOUT,
+    /** Measures how long a session stayed up, to tell a lost session from one the host closed at once. */
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow<IrohConnectionState>(IrohConnectionState.Disconnected)
@@ -148,6 +152,14 @@ class IrohConnectionSupervisor(
     /** An auth failure or a terminal dial failure: no dial until the config changes or [disconnect]. */
     private var stopped = false
     private var failureCount = 0
+    /** When the current handle went Ready; null while no session is up. */
+    private var readyAt: TimeMark? = null
+    /**
+     * Sessions in a row that closed within [BackoffPolicy.stableSessionMs] of going Ready. A host that
+     * accepts the dial and then closes it (an auth rate limit, a crash loop) must see the redials slow
+     * down, not a fresh first attempt after every connect.
+     */
+    private var shortSessionStreak = 0
 
     suspend fun ready(timeout: kotlin.time.Duration = readyTimeout): IrohConnectionHandle {
         val timeoutMs = timeout.inWholeMilliseconds
@@ -178,6 +190,7 @@ class IrohConnectionSupervisor(
             val active = currentConfig ?: dialConfig
             if (desired != null && active != null && active != desired) {
                 stopped = false
+                resetSessionStreakLocked()
                 val existing = currentHandle
                 currentHandle = null
                 currentConfig = null
@@ -233,6 +246,7 @@ class IrohConnectionSupervisor(
             val existing = currentHandle
             currentHandle = null
             currentConfig = null
+            recordSessionEndLocked()
             cancelDialLocked(reason)
             transitionTo(IrohConnectionState.Degraded(reason), reason)
             scheduleRedialLocked(reason)
@@ -248,6 +262,7 @@ class IrohConnectionSupervisor(
     suspend fun disconnect(reason: String = "disconnect") {
         val handle = mutex.withLock {
             stopped = false
+            resetSessionStreakLocked()
             redialJob?.cancel()
             redialJob = null
             cancelDialLocked(reason)
@@ -264,6 +279,7 @@ class IrohConnectionSupervisor(
         val handle = mutex.withLock {
             closed = true
             stopped = false
+            resetSessionStreakLocked()
             redialJob?.cancel()
             redialJob = null
             cancelDialLocked(reason)
@@ -385,7 +401,10 @@ class IrohConnectionSupervisor(
             }
             currentHandle = handle
             currentConfig = config
+            // The dial succeeded, so dial failures start over; the session streak does not, since a
+            // session that the host closes right away is no better than a failed dial.
             failureCount = 0
+            readyAt = timeSource.markNow()
             clearInFlightDial()
             transitionTo(IrohConnectionState.Ready(handle), "ready")
             result.settleSuccess(handle)
@@ -432,10 +451,29 @@ class IrohConnectionSupervisor(
         transitionTo(next, if (error is IrohAuthFailure) "auth_failed" else "dial_failed_terminal")
     }
 
+    /** Runs under the mutex, when the current session ends: extend or clear the short-session streak. */
+    private fun recordSessionEndLocked() {
+        val lived = readyAt?.elapsedNow()
+        readyAt = null
+        shortSessionStreak = if (lived != null && lived.inWholeMilliseconds < backoffPolicy.stableSessionMs) {
+            shortSessionStreak + 1
+        } else {
+            0
+        }
+    }
+
+    private fun resetSessionStreakLocked() {
+        readyAt = null
+        shortSessionStreak = 0
+    }
+
     private fun scheduleRedialLocked(reason: String) {
         if (redialJob?.isActive == true || closed || stopped) return
-        val attempt = failureCount + 1
-        val delayMs = backoffPolicy.delayMs(attempt, randomJitterMs)
+        // The first session lost right after connect redials at the base delay like any loss (a turn in
+        // flight across the redial waits on it); only consecutive short sessions climb the backoff.
+        val escalation = (shortSessionStreak - 1).coerceAtLeast(0)
+        val attempt = failureCount + escalation + 1
+        val delayMs = backoffPolicy.delayMs(attempt, unstable = escalation > 0, jitter = randomJitterMs)
         redialJob = scope.launch {
             Telemetry.event(
                 "IrohSupervisor",
@@ -443,6 +481,7 @@ class IrohConnectionSupervisor(
                 "reason" attr reason,
                 "delayMs" attr delayMs.toString(),
                 "attempt" attr attempt.toString(),
+                "shortSessions" attr shortSessionStreak.toString(),
             )
             delay(delayMs.milliseconds)
             val config = configProvider() ?: return@launch
@@ -485,11 +524,15 @@ class IrohConnectionSupervisor(
         val initialMs: Long = 500L,
         val maxMs: Long = 8_000L,
         val jitterMs: Long = 250L,
+        /** A session that lasts at least this long counts as up; a shorter one extends the backoff. */
+        val stableSessionMs: Long = 10_000L,
+        /** The ceiling while sessions keep closing at once, above [maxMs] so a host's auth rate limit can clear. */
+        val unstableMaxMs: Long = 30_000L,
     ) {
-        fun delayMs(attempt: Int, jitter: (Long) -> Long): Long {
+        fun delayMs(attempt: Int, unstable: Boolean = false, jitter: (Long) -> Long): Long {
             val exponent = (attempt - 1).coerceAtLeast(0).coerceAtMost(30)
             val base = initialMs * (1L shl exponent)
-            return min(maxMs, base) + jitter(jitterMs)
+            return min(if (unstable) unstableMaxMs else maxMs, base) + jitter(jitterMs)
         }
     }
 }

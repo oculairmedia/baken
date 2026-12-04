@@ -62,10 +62,13 @@ internal fun GreetingMascot(agent: HomeAgentRef, scene: GreetingScene, size: Dp,
     val wake = remember { mutableIntStateOf(0) }
     if (identity != null) DriveLive(actor, identity, intent) { wake.intValue++ }
     val nudge by animateDpAsState(nudgeOf(intent, scene, actor.self), label = "greeting-nudge")
+    // The scene reads where the mascot stands, before its nudge: measured after the offset, a hop or
+    // a lean moved the very rect its side was read from, so a neighbour about half a tile away flipped
+    // between "beside" and "level" and the mascot swung back and forth on its own.
     Box(
         modifier
-            .offset(x = nudge)
             .onGloballyPositioned { scene.place(actor.self, it.boundsInWindow()) }
+            .offset(x = nudge)
             .testTag(HomeGreetingTags.mascot(AgentId(agent.id))),
     ) {
         CompositionLocalProvider(LocalMascotWake provides wake.intValue, LocalMascotHover provides actor.onHover) {

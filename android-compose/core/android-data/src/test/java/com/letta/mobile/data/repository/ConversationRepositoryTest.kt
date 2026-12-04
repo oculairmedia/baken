@@ -534,7 +534,7 @@ class ConversationRepositoryTest {
 
     @Test
     fun `cancelConversation over Iroh with no run on this connection says so`() = runTest {
-        val transport = FakeChannelTransport().apply { cancelResult = false }
+        val transport = FakeChannelTransport().apply { cancelResult = null }
         repository = irohRepository(transport)
 
         val error = runCatching { repository.cancelConversation("conv-1", "a1") }.exceptionOrNull()

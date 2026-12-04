@@ -2,8 +2,10 @@ package com.letta.mobile.data.chat.send
 
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.transport.WsChatBridge
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -43,7 +45,7 @@ internal class CoordinatorQueueTurns(
     override fun hasActiveTurn(conversationId: QueueConversationId): Boolean =
         bridge.hasActiveChatTurn(conversationId.value)
 
-    override fun abortTurn(conversationId: QueueConversationId): Boolean = bridge.cancel(conversationId.value)
+    override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? = bridge.cancel(conversationId.value)
 
     override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean = dispatchSend(item, clearComposer)
 

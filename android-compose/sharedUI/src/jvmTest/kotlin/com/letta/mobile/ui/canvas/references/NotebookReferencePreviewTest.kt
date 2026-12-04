@@ -84,6 +84,11 @@ class NotebookReferencePreviewTest {
             MaterialTheme { NotebookReferencePreview(session, { opened = it }, Modifier.size(width.value, 640.dp)) }
         }
         onNodeWithText("Referenced note").assertIsDisplayed()
+        // The Markdown body is parsed off the main thread and grows the panel when it lands, which
+        // moves the button below it: click only once that layout has settled.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("Shared Markdown preview", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         onAllNodes(hasSetTextAction()).assertCountEquals(0)
         onNodeWithTag("notebook-note-editor").assertDoesNotExist()
         onAllNodesWithText("Open document")[1].performClick()

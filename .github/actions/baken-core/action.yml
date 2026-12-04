@@ -1,0 +1,116 @@
+name: Build baken_core
+description: >-
+  Builds the Rust core's combined library (core-ffi, ffi-release profile) for one target: the runner's
+  own host (baken_core.dll on Windows, libbaken_core.so on Linux) or one Android ABI through cargo-ndk.
+  Every workflow that ships or measures the library builds it through this action, so the toolchain,
+  the cache keys and the build line live in one place.
+
+inputs:
+  abi:
+    description: An Android ABI (arm64-v8a, armeabi-v7a, x86, x86_64), or empty for the runner's host.
+    required: false
+    default: ''
+  out-dir:
+    description: >-
+      Where the library lands. Android: a cargo-ndk jniLibs tree (<out-dir>/<abi>/libbaken_core.so);
+      host: <out-dir>/<library file>. Defaults to a directory under RUNNER_TEMP.
+    required: false
+    default: ''
+  save-cache:
+    description: Whether this run may save the Rust cache (only trusted main pushes should).
+    required: false
+    default: 'false'
+  cache:
+    description: Whether to restore the Rust cache at all ('false' builds from source only).
+    required: false
+    default: 'true'
+
+outputs:
+  library:
+    description: The built library's path.
+    value: ${{ steps.build.outputs.library }}
+  jni-libs:
+    description: The cargo-ndk jniLibs tree (Android only), for -PbakenCoreJniLibs.
+    value: ${{ steps.build.outputs.jni-libs }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the Rust target
+      id: target
+      shell: bash
+      env:
+        ABI: ${{ inputs.abi }}
+      run: |
+        set -euo pipefail
+        case "$ABI" in
+          '') triple='' ;;
+          arm64-v8a) triple=aarch64-linux-android ;;
+          armeabi-v7a) triple=armv7-linux-androideabi ;;
+          x86) triple=i686-linux-android ;;
+          x86_64) triple=x86_64-linux-android ;;
+          *) echo "::error::Unknown Android ABI '$ABI'"; exit 1 ;;
+        esac
+        echo "triple=$triple" >> "$GITHUB_OUTPUT"
+        # The runner image is part of the key: build scripts compiled on a newer image's glibc do not run on
+        # an older one (ubuntu-22.04 desktop packaging against ubuntu-latest core CI).
+        echo "cache-key=ffi-${ABI:-host}-${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+
+    # Matches core/rust-toolchain.toml.
+    - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      with:
+        toolchain: 1.97.1
+        targets: ${{ steps.target.outputs.triple }}
+
+    # One key per target and runner image, not per job: core.yml's main runs save it and the APK and
+    # installer jobs on the same image restore the same entry. The env matches core.yml's, since rust-cache hashes CARGO_* into the key.
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      if: inputs.cache == 'true'
+      env:
+        CARGO_TERM_COLOR: always
+        CARGO_INCREMENTAL: '0'
+      with:
+        workspaces: core -> target
+        key: ${{ steps.target.outputs.cache-key }}
+        add-job-id-key: 'false'
+        save-if: ${{ inputs.save-cache == 'true' }}
+
+    - name: Install cargo-ndk
+      if: inputs.abi != ''
+      shell: bash
+      run: cargo install --locked cargo-ndk --version 4.1.2
+
+    - name: Build baken_core (ffi-release)
+      id: build
+      shell: bash
+      working-directory: core
+      env:
+        ABI: ${{ inputs.abi }}
+        OUT_DIR: ${{ inputs.out-dir }}
+        CARGO_TERM_COLOR: always
+        CARGO_INCREMENTAL: '0'
+      run: |
+        set -euo pipefail
+        out="${OUT_DIR:-$RUNNER_TEMP/baken-core}"
+        mkdir -p "$out"
+        if [ -n "$ABI" ]; then
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          # 16 KiB pages (Android 15+ devices, Play's requirement): align every LOAD segment explicitly
+          # rather than trust the NDK's default.
+          export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+          cargo ndk --platform 26 -t "$ABI" -o "$out" build --locked -p core-ffi --lib --profile ffi-release
+          library="$out/$ABI/libbaken_core.so"
+          echo "jni-libs=$out" >> "$GITHUB_OUTPUT"
+        else
+          cargo build --locked -p core-ffi --lib --profile ffi-release
+          case "$RUNNER_OS" in
+            Windows) name=baken_core.dll ;;
+            Linux) name=libbaken_core.so ;;
+            *) echo "::error::baken_core is not built for $RUNNER_OS"; exit 1 ;;
+          esac
+          cp -f "target/ffi-release/$name" "$out/$name"
+          library="$out/$name"
+        fi
+        test -s "$library" || { echo "::error::baken_core was not built at $library"; exit 1; }
+        echo "library=$library" >> "$GITHUB_OUTPUT"
+        echo "baken_core ${ABI:-$RUNNER_OS}: $(stat -c %s "$library" 2>/dev/null || wc -c < "$library") bytes at $library"

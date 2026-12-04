@@ -398,7 +398,6 @@
     "com.letta.mobile.data.transport.api -> com.letta.mobile.data.transport",
     "com.letta.mobile.data.transport.api -> com.letta.mobile.data.transport.appserver",
     "com.letta.mobile.data.transport.appserver -> com.letta.mobile.data.chat.send",
-    "com.letta.mobile.data.transport.appserver -> com.letta.mobile.data.controller",
     "com.letta.mobile.data.transport.appserver -> com.letta.mobile.data.model",
     "com.letta.mobile.data.transport.appserver -> com.letta.mobile.data.runtime",
     "com.letta.mobile.data.transport.appserver -> com.letta.mobile.data.timeline",

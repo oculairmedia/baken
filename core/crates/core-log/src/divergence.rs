@@ -137,4 +137,9 @@ pub struct Divergence {
     /// Every entry of the divergent tail, ordered by seq then hash. Kept for ever, never
     /// materialized.
     pub tail: Vec<EntryHash>,
+    /// The `divergence` entry on the canonical line that records this divergence (the newest one
+    /// when it was recorded more than once), or `None` when the line holds none. Derived from the
+    /// canonical line alone, so every replica holding the line's payloads reports the same entry,
+    /// whichever holder wrote it.
+    pub recorded_entry: Option<EntryHash>,
 }

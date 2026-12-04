@@ -77,7 +77,7 @@ class ChannelTurnEventTap(
         ): ChannelTurnEventTap {
             return ChannelTurnEventTap(logicalRun, abort = { agent, conversation, run ->
                 engine()?.let { current ->
-                    com.letta.mobile.data.transport.appserver.AppServerRunControls(current).stop(
+                    com.letta.mobile.data.controller.AppServerRunControls(current).stop(
                         agent, com.letta.mobile.data.model.ConversationId(conversation.value), run,
                     )
                 } ?: false

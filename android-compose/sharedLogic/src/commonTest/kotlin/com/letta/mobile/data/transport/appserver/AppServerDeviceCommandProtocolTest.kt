@@ -47,6 +47,37 @@ class AppServerDeviceCommandProtocolTest {
         assertTrue(frame.success)
     }
 
+    /**
+     * The exact `subagent_stop` wire shape the App Server validates: the PARENT runtime plus the
+     * subagent's own agent id, and a reply whose `success`/`stopped` pair distinguishes a refusal
+     * from nothing-left-to-stop.
+     */
+    @Test
+    fun decodesSubagentStopAndResponse() {
+        val cmd = AppServerCommand.SubagentStop(
+            requestId = "sub-1",
+            runtime = AppServerRuntimeScope("agent-parent", "conv-1"),
+            agentId = com.letta.mobile.data.model.AgentId("agent-child"),
+        )
+        val json = AppServerProtocol.encodeCommand(cmd)
+        assertTrue(json.contains("subagent_stop"))
+        assertTrue(json.contains("agent-child"))
+        assertTrue(json.contains("agent-parent"))
+
+        val received = AppServerProtocol.decodeFrame(
+            rawJson = """{"type":"subagent_stop_response","request_id":"sub-1",
+                "runtime":{"agent_id":"agent-parent","conversation_id":"conv-1"},
+                "agent_id":"agent-child","success":true,"stopped":false,"cleanup_confirmed":true}""",
+            channel = AppServerChannel.Control,
+        )
+        val frame = assertIs<AppServerInboundFrame.SubagentStopResponse>(received.frame)
+        assertEquals("sub-1", frame.requestId)
+        assertEquals(com.letta.mobile.data.model.AgentId("agent-child"), frame.agentId)
+        assertTrue(frame.success)
+        assertEquals(false, frame.stopped)
+        assertEquals(true, frame.cleanupConfirmed)
+    }
+
     @Test
     fun decodesUpdateToolsetAndResponse() {
         val cmd = AppServerCommand.UpdateToolset(

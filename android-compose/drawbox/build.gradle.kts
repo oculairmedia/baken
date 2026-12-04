@@ -29,11 +29,11 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                // Exactly what the published io.ak1:drawbox:2.1.0 declared, so swapping the binary for
-                // this source changes nothing in the resolved dependency graph.
-                implementation("org.jetbrains.compose.runtime:runtime:1.11.1")
-                implementation("org.jetbrains.compose.foundation:foundation:1.11.1")
-                implementation("org.jetbrains.compose.ui:ui:1.11.1")
+                // The Compose the rest of the repo builds against (upstream io.ak1:drawbox:2.1.0
+                // declared 1.11.1; the shared UI and the desktop shell are on 1.13).
+                implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+                implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+                implementation("org.jetbrains.compose.ui:ui:1.13.0")
                 implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0-rc01")
                 implementation(libs.kotlinx.serialization.json)
                 // DrawBoxController is a ViewModel; exposed so hosts resolve the hierarchy.

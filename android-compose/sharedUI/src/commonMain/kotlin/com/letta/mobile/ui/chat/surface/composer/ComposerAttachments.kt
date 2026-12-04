@@ -2,14 +2,11 @@ package com.letta.mobile.ui.chat.surface.composer
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +30,8 @@ import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.composer_close
 import com.letta.mobile.sharedui.resources.composer_preview_attachment
 import com.letta.mobile.sharedui.resources.composer_remove_attachment
+import com.letta.mobile.ui.components.foundation.LettaImageCarousel
+import com.letta.mobile.ui.chat.surface.touchStyle
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.chat.surface.rememberDecodedImage
 import com.letta.mobile.ui.theme.ChatComposerDimens
@@ -41,7 +40,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The images staged on the draft: thumbnails with a remove badge; tapping one previews it.
+ * The images staged on the draft: a swipeable carousel of bounded previews, each with a remove badge;
+ * every staged image is reachable, and tapping one previews it.
  * Lifted from Android's AttachmentStrip / AttachmentThumbnail / AttachmentPreviewDialog (the
  * desktop chip showed a glyph-sized image, which this replaces on both platforms).
  */
@@ -52,13 +52,16 @@ internal fun ComposerAttachmentStrip(
 ) {
     if (attachments.isEmpty()) return
     var preview by remember { mutableStateOf<MessageContentPart.Image?>(null) }
-    LazyRow(
+    LettaImageCarousel(
+        count = attachments.size,
+        itemWidth = ChatComposerDimens.attachmentItemWidth,
+        itemHeight = ChatComposerDimens.attachmentItemHeight,
         modifier = Modifier.fillMaxWidth().testTag(ComposerTestTags.ATTACHMENTS),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-    ) {
-        itemsIndexed(attachments, key = { index, image -> "$index-${image.base64.hashCode()}" }) { index, image ->
-            AttachmentThumbnail(image = image, onPreview = { preview = image }, onRemove = { onRemove(index) })
-        }
+        showArrows = !touchStyle(),
+        key = { index -> "$index-${attachments[index].base64.hashCode()}" },
+    ) { index ->
+        val image = attachments[index]
+        AttachmentThumbnail(image = image, onPreview = { preview = image }, onRemove = { onRemove(index) })
     }
     preview?.let { image -> AttachmentPreviewDialog(image = image, onDismiss = { preview = null }) }
 }
@@ -70,17 +73,18 @@ private fun AttachmentThumbnail(
     onRemove: () -> Unit,
 ) {
     val bitmap = rememberAttachmentBitmap(image.base64)
-    Box(modifier = Modifier.size(ChatComposerDimens.attachmentThumbnail)) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Surface(
             onClick = onPreview,
-            modifier = Modifier.size(ChatComposerDimens.attachmentThumbnail),
+            modifier = Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
-            AttachmentImage(bitmap = bitmap, contentScale = ContentScale.Crop)
+            AttachmentImage(bitmap = bitmap, contentScale = ContentScale.Fit)
         }
         Surface(
-            modifier = Modifier.size(LettaDimens.Control.iconButtonSm).align(Alignment.TopEnd).clip(CircleShape),
+            modifier = Modifier.align(Alignment.TopEnd).padding(LettaDimens.Space.xs)
+                .size(LettaDimens.Control.iconButtonSm).clip(CircleShape),
             color = MaterialTheme.colorScheme.errorContainer,
             shape = CircleShape,
         ) {

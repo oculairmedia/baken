@@ -7778,7 +7778,7 @@ abstract interface com.letta.mobile.data.transport.api/IChannelTransport { // co
         open fun <get-toolsetStates>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<com.letta.mobile.data.toolsets/ToolsetRuntime, com.letta.mobile.data.toolsets/ToolsetState>> // com.letta.mobile.data.transport.api/IChannelTransport.toolsetStates.<get-toolsetStates>|<get-toolsetStates>(){}[0]
 
     abstract fun bye(): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.bye|bye(){}[0]
-    abstract fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.cancel|cancel(kotlin.String){}[0]
+    abstract fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport.api/IChannelTransport.cancel|cancel(kotlin.String){}[0]
     abstract fun send(kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlinx.serialization.json/JsonArray? = ..., kotlin/Boolean = ...): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.send|send(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonArray?;kotlin.Boolean){}[0]
     abstract fun subscribe(kotlin/String, kotlin/Long = ...): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.subscribe|subscribe(kotlin.String;kotlin.Long){}[0]
     abstract suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/IChannelTransport.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
@@ -7879,6 +7879,7 @@ abstract interface com.letta.mobile.data.transport.appserver/AppServerClient { /
     open suspend fun setReflectionSettings(com.letta.mobile.data.transport.appserver/AppServerCommand.SetReflectionSettings): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SetReflectionSettingsResponse // com.letta.mobile.data.transport.appserver/AppServerClient.setReflectionSettings|setReflectionSettings(com.letta.mobile.data.transport.appserver.AppServerCommand.SetReflectionSettings){}[0]
     open suspend fun skillDisable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillDisable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillDisableResponse // com.letta.mobile.data.transport.appserver/AppServerClient.skillDisable|skillDisable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillDisable){}[0]
     open suspend fun skillEnable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillEnableResponse // com.letta.mobile.data.transport.appserver/AppServerClient.skillEnable|skillEnable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillEnable){}[0]
+    open suspend fun subagentStop(com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.transport.appserver/AppServerClient.subagentStop|subagentStop(com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop){}[0]
     open suspend fun updateModel(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateModel): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateModelResponse // com.letta.mobile.data.transport.appserver/AppServerClient.updateModel|updateModel(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateModel){}[0]
     open suspend fun updateToolset(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateToolset): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateToolsetResponse // com.letta.mobile.data.transport.appserver/AppServerClient.updateToolset|updateToolset(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateToolset){}[0]
     open suspend fun workspaceRequest(com.letta.mobile.data.transport.appserver/AppServerWorkspaceCommand): kotlin.collections/List<kotlinx.serialization.json/JsonObject> // com.letta.mobile.data.transport.appserver/AppServerClient.workspaceRequest|workspaceRequest(com.letta.mobile.data.transport.appserver.AppServerWorkspaceCommand){}[0]
@@ -19743,6 +19744,68 @@ sealed interface com.letta.mobile.data.tooloutput/ToolOutputBlock { // com.letta
     }
 }
 
+sealed interface com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome|null[0]
+    abstract val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.stopped|{}stopped[0]
+        abstract fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+    final class NotStopped : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+        final val error // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.error|{}error[0]
+            final fun <get-error>(): kotlin/String? // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.error.<get-error>|<get-error>(){}[0]
+        final val reason // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.reason.<get-reason>|<get-reason>(){}[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.copy|copy(kotlin.String;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.toString|toString(){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion|null[0]
+        final const val ABORT_FAILED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.ABORT_FAILED|{}ABORT_FAILED[0]
+            final fun <get-ABORT_FAILED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.ABORT_FAILED.<get-ABORT_FAILED>|<get-ABORT_FAILED>(){}[0]
+        final const val CLOSED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.CLOSED|{}CLOSED[0]
+            final fun <get-CLOSED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.CLOSED.<get-CLOSED>|<get-CLOSED>(){}[0]
+        final const val NOT_ABORTED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NOT_ABORTED|{}NOT_ABORTED[0]
+            final fun <get-NOT_ABORTED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NOT_ABORTED.<get-NOT_ABORTED>|<get-NOT_ABORTED>(){}[0]
+        final const val NO_ACTIVE_TURN // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_ACTIVE_TURN|{}NO_ACTIVE_TURN[0]
+            final fun <get-NO_ACTIVE_TURN>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_ACTIVE_TURN.<get-NO_ACTIVE_TURN>|<get-NO_ACTIVE_TURN>(){}[0]
+        final const val NO_RUN_ID // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_RUN_ID|{}NO_RUN_ID[0]
+            final fun <get-NO_RUN_ID>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_RUN_ID.<get-NO_RUN_ID>|<get-NO_RUN_ID>(){}[0]
+        final const val REFUSED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REFUSED|{}REFUSED[0]
+            final fun <get-REFUSED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REFUSED.<get-REFUSED>|<get-REFUSED>(){}[0]
+        final const val REPLACED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REPLACED|{}REPLACED[0]
+            final fun <get-REPLACED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REPLACED.<get-REPLACED>|<get-REPLACED>(){}[0]
+        final const val TURN_ENDED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.TURN_ENDED|{}TURN_ENDED[0]
+            final fun <get-TURN_ENDED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.TURN_ENDED.<get-TURN_ENDED>|<get-TURN_ENDED>(){}[0]
+        final const val UNANSWERED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.UNANSWERED|{}UNANSWERED[0]
+            final fun <get-UNANSWERED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.UNANSWERED.<get-UNANSWERED>|<get-UNANSWERED>(){}[0]
+    }
+
+    final object Stopped : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped|null[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.toString|toString(){}[0]
+    }
+
+    final object Withdrawn : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn|null[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.toString|toString(){}[0]
+    }
+}
+
 sealed interface com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision { // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision|null[0]
     final class Allow : com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision { // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision.Allow|null[0]
         constructor <init>(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ...) // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision.Allow.<init>|<init>(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?){}[0]
@@ -21356,6 +21419,38 @@ sealed interface com.letta.mobile.data.transport.appserver/AppServerCommand { //
 
         final object Companion { // com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable.Companion|null[0]
             final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable> // com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class SubagentStop : com.letta.mobile.data.transport.appserver/AppServerCommand { // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop|null[0]
+        constructor <init>(kotlin/String, com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.<init>|<init>(kotlin.String;com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.AgentId){}[0]
+
+        final val agentId // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.agentId|{}agentId[0]
+            final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.agentId.<get-agentId>|<get-agentId>(){}[0]
+        final val requestId // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.requestId|{}requestId[0]
+            final fun <get-requestId>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.requestId.<get-requestId>|<get-requestId>(){}[0]
+        final val runtime // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.runtime|{}runtime[0]
+            final fun <get-runtime>(): com.letta.mobile.data.transport.appserver/AppServerRuntimeScope // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.runtime.<get-runtime>|<get-runtime>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.transport.appserver/AppServerRuntimeScope // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.component2|component2(){}[0]
+        final fun component3(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., com.letta.mobile.data.transport.appserver/AppServerRuntimeScope = ..., com.letta.mobile.data.model/AgentId = ...): com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.copy|copy(kotlin.String;com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.AgentId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop> { // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer|null[0]
+            final val descriptor // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop) // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop){}[0]
+        }
+
+        final object Companion { // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop> // com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop.Companion.serializer|serializer(){}[0]
         }
     }
 
@@ -23839,6 +23934,52 @@ sealed interface com.letta.mobile.data.transport.appserver/AppServerInboundFrame
 
         final object Companion { // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.StreamDelta.Companion|null[0]
             final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.transport.appserver/AppServerInboundFrame.StreamDelta> // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.StreamDelta.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class SubagentStopResponse : com.letta.mobile.data.transport.appserver/AppServerInboundFrame { // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse|null[0]
+        constructor <init>(kotlin/String, com.letta.mobile.data.transport.appserver/AppServerRuntimeScope? = ..., com.letta.mobile.data.model/AgentId? = ..., kotlin/Boolean, kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean? = ...) // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.<init>|<init>(kotlin.String;com.letta.mobile.data.transport.appserver.AppServerRuntimeScope?;com.letta.mobile.data.model.AgentId?;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean?){}[0]
+
+        final val agentId // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.agentId|{}agentId[0]
+            final fun <get-agentId>(): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.agentId.<get-agentId>|<get-agentId>(){}[0]
+        final val cleanupConfirmed // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.cleanupConfirmed|{}cleanupConfirmed[0]
+            final fun <get-cleanupConfirmed>(): kotlin/Boolean? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.cleanupConfirmed.<get-cleanupConfirmed>|<get-cleanupConfirmed>(){}[0]
+        final val error // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.error|{}error[0]
+            final fun <get-error>(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.error.<get-error>|<get-error>(){}[0]
+        final val requestId // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.requestId|{}requestId[0]
+            final fun <get-requestId>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.requestId.<get-requestId>|<get-requestId>(){}[0]
+        final val runtime // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.runtime|{}runtime[0]
+            final fun <get-runtime>(): com.letta.mobile.data.transport.appserver/AppServerRuntimeScope? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.runtime.<get-runtime>|<get-runtime>(){}[0]
+        final val stopped // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.stopped.<get-stopped>|<get-stopped>(){}[0]
+        final val success // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.success|{}success[0]
+            final fun <get-success>(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.success.<get-success>|<get-success>(){}[0]
+        final val type // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.type|{}type[0]
+            final fun <get-type>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.type.<get-type>|<get-type>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.transport.appserver/AppServerRuntimeScope? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component2|component2(){}[0]
+        final fun component3(): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component3|component3(){}[0]
+        final fun component4(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component4|component4(){}[0]
+        final fun component5(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component5|component5(){}[0]
+        final fun component6(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component6|component6(){}[0]
+        final fun component7(): kotlin/Boolean? // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.component7|component7(){}[0]
+        final fun copy(kotlin/String = ..., com.letta.mobile.data.transport.appserver/AppServerRuntimeScope? = ..., com.letta.mobile.data.model/AgentId? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean? = ...): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.copy|copy(kotlin.String;com.letta.mobile.data.transport.appserver.AppServerRuntimeScope?;com.letta.mobile.data.model.AgentId?;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse> { // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer|null[0]
+            final val descriptor // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse) // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.transport.appserver.AppServerInboundFrame.SubagentStopResponse){}[0]
+        }
+
+        final object Companion { // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse> // com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse.Companion.serializer|serializer(){}[0]
         }
     }
 
@@ -28121,6 +28262,7 @@ abstract class com.letta.mobile.data.controller.reconnect/ForwardingAppServerCli
     open suspend fun setReflectionSettings(com.letta.mobile.data.transport.appserver/AppServerCommand.SetReflectionSettings): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SetReflectionSettingsResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.setReflectionSettings|setReflectionSettings(com.letta.mobile.data.transport.appserver.AppServerCommand.SetReflectionSettings){}[0]
     open suspend fun skillDisable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillDisable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillDisableResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.skillDisable|skillDisable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillDisable){}[0]
     open suspend fun skillEnable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillEnableResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.skillEnable|skillEnable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillEnable){}[0]
+    open suspend fun subagentStop(com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.subagentStop|subagentStop(com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop){}[0]
     open suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerCommand.Sync): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.sync|sync(com.letta.mobile.data.transport.appserver.AppServerCommand.Sync){}[0]
     open suspend fun updateModel(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateModel): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateModelResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.updateModel|updateModel(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateModel){}[0]
     open suspend fun updateToolset(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateToolset): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateToolsetResponse // com.letta.mobile.data.controller.reconnect/ForwardingAppServerClient.updateToolset|updateToolset(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateToolset){}[0]
@@ -28239,8 +28381,8 @@ final class <#A: kotlin/Any> com.letta.mobile.data.chat.runtime/ChatRunInterrupt
             final fun <get-CANCEL_TERMINAL_TIMEOUT_MS>(): kotlin/Long // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.CANCEL_TERMINAL_TIMEOUT_MS.<get-CANCEL_TERMINAL_TIMEOUT_MS>|<get-CANCEL_TERMINAL_TIMEOUT_MS>(){}[0]
         final const val REASON_CANNOT_ABORT // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_CANNOT_ABORT|{}REASON_CANNOT_ABORT[0]
             final fun <get-REASON_CANNOT_ABORT>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_CANNOT_ABORT.<get-REASON_CANNOT_ABORT>|<get-REASON_CANNOT_ABORT>(){}[0]
-        final const val REASON_NOT_DISPATCHED // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_DISPATCHED|{}REASON_NOT_DISPATCHED[0]
-            final fun <get-REASON_NOT_DISPATCHED>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_DISPATCHED.<get-REASON_NOT_DISPATCHED>|<get-REASON_NOT_DISPATCHED>(){}[0]
+        final const val REASON_NOT_CONFIRMED // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_CONFIRMED|{}REASON_NOT_CONFIRMED[0]
+            final fun <get-REASON_NOT_CONFIRMED>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_CONFIRMED.<get-REASON_NOT_CONFIRMED>|<get-REASON_NOT_CONFIRMED>(){}[0]
         final const val REASON_SECOND_PRESS // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_SECOND_PRESS|{}REASON_SECOND_PRESS[0]
             final fun <get-REASON_SECOND_PRESS>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_SECOND_PRESS.<get-REASON_SECOND_PRESS>|<get-REASON_SECOND_PRESS>(){}[0]
         final const val REASON_TERMINAL_TIMEOUT // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_TERMINAL_TIMEOUT|{}REASON_TERMINAL_TIMEOUT[0]
@@ -38728,7 +38870,7 @@ final class com.letta.mobile.data.chat.send/ChatSendCoordinator { // com.letta.m
     final val sendQueue // com.letta.mobile.data.chat.send/ChatSendCoordinator.sendQueue|{}sendQueue[0]
         final fun <get-sendQueue>(): com.letta.mobile.data.chat.send/ChatSendQueueControls // com.letta.mobile.data.chat.send/ChatSendCoordinator.sendQueue.<get-sendQueue>|<get-sendQueue>(){}[0]
 
-    final fun cancel(): kotlin/Boolean // com.letta.mobile.data.chat.send/ChatSendCoordinator.cancel|cancel(){}[0]
+    final fun cancel(): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.chat.send/ChatSendCoordinator.cancel|cancel(){}[0]
     final fun send(kotlin/String, kotlin.collections/List<com.letta.mobile.data.model/MessageContentPart.Image> = ...): kotlinx.coroutines/Job // com.letta.mobile.data.chat.send/ChatSendCoordinator.send|send(kotlin.String;kotlin.collections.List<com.letta.mobile.data.model.MessageContentPart.Image>){}[0]
     final suspend fun handleEvent(com.letta.mobile.data.transport/WsTimelineEvent) // com.letta.mobile.data.chat.send/ChatSendCoordinator.handleEvent|handleEvent(com.letta.mobile.data.transport.WsTimelineEvent){}[0]
 }
@@ -41732,8 +41874,43 @@ final class com.letta.mobile.data.controller.registry/RuntimeRegistryException :
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // com.letta.mobile.data.controller.registry/RuntimeRegistryException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
 }
 
+final class com.letta.mobile.data.controller/AppServerApprovalAnswer { // com.letta.mobile.data.controller/AppServerApprovalAnswer|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/String?) // com.letta.mobile.data.controller/AppServerApprovalAnswer.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
+
+    final val agentId // com.letta.mobile.data.controller/AppServerApprovalAnswer.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val approve // com.letta.mobile.data.controller/AppServerApprovalAnswer.approve|{}approve[0]
+        final fun <get-approve>(): kotlin/Boolean // com.letta.mobile.data.controller/AppServerApprovalAnswer.approve.<get-approve>|<get-approve>(){}[0]
+    final val conversationId // com.letta.mobile.data.controller/AppServerApprovalAnswer.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val reason // com.letta.mobile.data.controller/AppServerApprovalAnswer.reason|{}reason[0]
+        final fun <get-reason>(): kotlin/String? // com.letta.mobile.data.controller/AppServerApprovalAnswer.reason.<get-reason>|<get-reason>(){}[0]
+    final val requestId // com.letta.mobile.data.controller/AppServerApprovalAnswer.requestId|{}requestId[0]
+        final fun <get-requestId>(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.requestId.<get-requestId>|<get-requestId>(){}[0]
+    final val toolCallId // com.letta.mobile.data.controller/AppServerApprovalAnswer.toolCallId|{}toolCallId[0]
+        final fun <get-toolCallId>(): kotlin/String? // com.letta.mobile.data.controller/AppServerApprovalAnswer.toolCallId.<get-toolCallId>|<get-toolCallId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // com.letta.mobile.data.controller/AppServerApprovalAnswer.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // com.letta.mobile.data.controller/AppServerApprovalAnswer.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // com.letta.mobile.data.controller/AppServerApprovalAnswer.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String? = ...): com.letta.mobile.data.controller/AppServerApprovalAnswer // com.letta.mobile.data.controller/AppServerApprovalAnswer.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.controller/AppServerApprovalAnswer.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.controller/AppServerApprovalAnswer.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.controller/AppServerApprovalAnswer.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.controller/AppServerControllerException : kotlin/Exception { // com.letta.mobile.data.controller/AppServerControllerException|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // com.letta.mobile.data.controller/AppServerControllerException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final class com.letta.mobile.data.controller/AppServerRunControls { // com.letta.mobile.data.controller/AppServerRunControls|null[0]
+    constructor <init>(com.letta.mobile.data.runtime/AppServerTurnEngine, kotlin/String = ...) // com.letta.mobile.data.controller/AppServerRunControls.<init>|<init>(com.letta.mobile.data.runtime.AppServerTurnEngine;kotlin.String){}[0]
+
+    final suspend fun answer(com.letta.mobile.data.controller/AppServerApprovalAnswer) // com.letta.mobile.data.controller/AppServerRunControls.answer|answer(com.letta.mobile.data.controller.AppServerApprovalAnswer){}[0]
+    final suspend fun stop(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.runtime/RunId? = ...): kotlin/Boolean // com.letta.mobile.data.controller/AppServerRunControls.stop|stop(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.runtime.RunId?){}[0]
 }
 
 final class com.letta.mobile.data.controller/ApprovalRejectedException : kotlin/IllegalStateException { // com.letta.mobile.data.controller/ApprovalRejectedException|null[0]
@@ -55612,12 +55789,20 @@ final class com.letta.mobile.data.node.info/RuntimePatchSet { // com.letta.mobil
     final object Companion { // com.letta.mobile.data.node.info/RuntimePatchSet.Companion|null[0]
         final const val SOURCE_BOOT_LINE // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_BOOT_LINE|{}SOURCE_BOOT_LINE[0]
             final fun <get-SOURCE_BOOT_LINE>(): kotlin/String // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_BOOT_LINE.<get-SOURCE_BOOT_LINE>|<get-SOURCE_BOOT_LINE>(){}[0]
+        final const val SOURCE_STATUS_FILE // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_STATUS_FILE|{}SOURCE_STATUS_FILE[0]
+            final fun <get-SOURCE_STATUS_FILE>(): kotlin/String // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.SOURCE_STATUS_FILE.<get-SOURCE_STATUS_FILE>|<get-SOURCE_STATUS_FILE>(){}[0]
 
         final val UNKNOWN // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.UNKNOWN|{}UNKNOWN[0]
             final fun <get-UNKNOWN>(): com.letta.mobile.data.node.info/RuntimePatchSet // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.UNKNOWN.<get-UNKNOWN>|<get-UNKNOWN>(){}[0]
 
         final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.node.info/RuntimePatchSet> // com.letta.mobile.data.node.info/RuntimePatchSet.Companion.serializer|serializer(){}[0]
     }
+}
+
+final class com.letta.mobile.data.node.info/RuntimePatchStatusFileSource : com.letta.mobile.data.node.info/RuntimePatchSetSource { // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource|null[0]
+    constructor <init>(kotlin/Function0<kotlin/String?>) // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource.<init>|<init>(kotlin.Function0<kotlin.String?>){}[0]
+
+    final fun current(): com.letta.mobile.data.node.info/RuntimePatchSet // com.letta.mobile.data.node.info/RuntimePatchStatusFileSource.current|current(){}[0]
 }
 
 final class com.letta.mobile.data.node.info/StoreFormatVersion { // com.letta.mobile.data.node.info/StoreFormatVersion|null[0]
@@ -59551,7 +59736,7 @@ final class com.letta.mobile.data.repository.iroh/IrohAdminRpcAgentDirectory { /
 }
 
 final class com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway : com.letta.mobile.data.chat.branch/ConversationForkGateway, com.letta.mobile.data.chat.recompile/ConversationRecompileGateway, com.letta.mobile.data.chat.runtime/ApprovalQueueSource, com.letta.mobile.data.chat.runtime/ApprovalSubmittingGateway, com.letta.mobile.data.chat.runtime/ChatGateway, com.letta.mobile.data.chat.runtime/ChatGatewayExtras, com.letta.mobile.data.chat.runtime/ConnectionStatusGateway, com.letta.mobile.data.chat.runtime/ConversationSummaryGateway, com.letta.mobile.data.chat.runtime/PendingApprovalSource, com.letta.mobile.data.chat.runtime/PermissionModeGateway, com.letta.mobile.data.repository.modelcontrol/ConversationEffortGateway, kotlin/AutoCloseable { // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway|null[0]
-    constructor <init>(com.letta.mobile.data.transport.api/IChannelTransport, kotlin/String = ..., kotlin/Long = ..., com.letta.mobile.data.runtime/IrohApprovalControls? = ...) // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.<init>|<init>(com.letta.mobile.data.transport.api.IChannelTransport;kotlin.String;kotlin.Long;com.letta.mobile.data.runtime.IrohApprovalControls?){}[0]
+    constructor <init>(com.letta.mobile.data.transport.api/IChannelTransport, kotlin/String = ..., kotlin/Long = ..., com.letta.mobile.data.runtime/IrohApprovalControls? = ..., kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>? = ...) // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.<init>|<init>(com.letta.mobile.data.transport.api.IChannelTransport;kotlin.String;kotlin.Long;com.letta.mobile.data.runtime.IrohApprovalControls?;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
 
     final val connectionState // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.connectionState|{}connectionState[0]
         final fun <get-connectionState>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.connectionState.<get-connectionState>|<get-connectionState>(){}[0]
@@ -61194,6 +61379,7 @@ final class com.letta.mobile.data.runtime/AppServerTurnEngine : com.letta.mobile
     final fun markInboundControlAnswered(kotlin/String, kotlin/Long = ...) // com.letta.mobile.data.runtime/AppServerTurnEngine.markInboundControlAnswered|markInboundControlAnswered(kotlin.String;kotlin.Long){}[0]
     final fun observeQueueFrame(com.letta.mobile.data.transport.appserver/AppServerInboundFrame) // com.letta.mobile.data.runtime/AppServerTurnEngine.observeQueueFrame|observeQueueFrame(com.letta.mobile.data.transport.appserver.AppServerInboundFrame){}[0]
     final fun runTurn(com.letta.mobile.runtime/TurnCommand): kotlinx.coroutines.flow/Flow<com.letta.mobile.runtime/RuntimeEventDraft> // com.letta.mobile.data.runtime/AppServerTurnEngine.runTurn|runTurn(com.letta.mobile.runtime.TurnCommand){}[0]
+    final fun unsettledRuntimeKeys(): kotlin.collections/List<com.letta.mobile.data.runtime/TurnRuntimeKey> // com.letta.mobile.data.runtime/AppServerTurnEngine.unsettledRuntimeKeys|unsettledRuntimeKeys(){}[0]
     final fun userInputApprovalId(kotlin/String): kotlin/String? // com.letta.mobile.data.runtime/AppServerTurnEngine.userInputApprovalId|userInputApprovalId(kotlin.String){}[0]
     final suspend fun abort(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, kotlin/String?): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse // com.letta.mobile.data.runtime/AppServerTurnEngine.abort|abort(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;kotlin.String?){}[0]
     final suspend fun abort(kotlin/String, kotlin/String, kotlin/String?): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse // com.letta.mobile.data.runtime/AppServerTurnEngine.abort|abort(kotlin.String;kotlin.String;kotlin.String?){}[0]
@@ -66168,12 +66354,14 @@ final class com.letta.mobile.data.subagents/SubagentRosterItem { // com.letta.mo
 }
 
 final class com.letta.mobile.data.subagents/SubagentView { // com.letta.mobile.data.subagents/SubagentView|null[0]
-    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ...) // com.letta.mobile.data.subagents/SubagentView.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind){}[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId?, kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ..., com.letta.mobile.data.subagents/SubagentIdentity = ...) // com.letta.mobile.data.subagents/SubagentView.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId?;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind;com.letta.mobile.data.subagents.SubagentIdentity){}[0]
 
     final val agentId // com.letta.mobile.data.subagents/SubagentView.agentId|{}agentId[0]
         final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.subagents/SubagentView.agentId.<get-agentId>|<get-agentId>(){}[0]
     final val conversationId // com.letta.mobile.data.subagents/SubagentView.conversationId|{}conversationId[0]
-        final fun <get-conversationId>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.subagents/SubagentView.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+        final fun <get-conversationId>(): com.letta.mobile.data.model/ConversationId? // com.letta.mobile.data.subagents/SubagentView.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val identity // com.letta.mobile.data.subagents/SubagentView.identity|{}identity[0]
+        final fun <get-identity>(): com.letta.mobile.data.subagents/SubagentIdentity // com.letta.mobile.data.subagents/SubagentView.identity.<get-identity>|<get-identity>(){}[0]
     final val key // com.letta.mobile.data.subagents/SubagentView.key|{}key[0]
         final fun <get-key>(): com.letta.mobile.data.subagents/SubagentViewKey // com.letta.mobile.data.subagents/SubagentView.key.<get-key>|<get-key>(){}[0]
     final val kind // com.letta.mobile.data.subagents/SubagentView.kind|{}kind[0]
@@ -66184,10 +66372,11 @@ final class com.letta.mobile.data.subagents/SubagentView { // com.letta.mobile.d
         final fun <get-title>(): kotlin/String? // com.letta.mobile.data.subagents/SubagentView.title.<get-title>|<get-title>(){}[0]
 
     final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.subagents/SubagentView.component1|component1(){}[0]
-    final fun component2(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.subagents/SubagentView.component2|component2(){}[0]
+    final fun component2(): com.letta.mobile.data.model/ConversationId? // com.letta.mobile.data.subagents/SubagentView.component2|component2(){}[0]
     final fun component3(): kotlin/String? // com.letta.mobile.data.subagents/SubagentView.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.subagents/SubagentViewKind // com.letta.mobile.data.subagents/SubagentView.component4|component4(){}[0]
-    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId = ..., kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ...): com.letta.mobile.data.subagents/SubagentView // com.letta.mobile.data.subagents/SubagentView.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind){}[0]
+    final fun component5(): com.letta.mobile.data.subagents/SubagentIdentity // com.letta.mobile.data.subagents/SubagentView.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId? = ..., kotlin/String? = ..., com.letta.mobile.data.subagents/SubagentViewKind = ..., com.letta.mobile.data.subagents/SubagentIdentity = ...): com.letta.mobile.data.subagents/SubagentView // com.letta.mobile.data.subagents/SubagentView.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId?;kotlin.String?;com.letta.mobile.data.subagents.SubagentViewKind;com.letta.mobile.data.subagents.SubagentIdentity){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.subagents/SubagentView.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.subagents/SubagentView.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.subagents/SubagentView.toString|toString(){}[0]
@@ -70207,34 +70396,6 @@ final class com.letta.mobile.data.transport.api/ToolsetStatusStore { // com.lett
     final fun observe(com.letta.mobile.data.transport.appserver/AppServerReceivedFrame, kotlin/Long? = ...) // com.letta.mobile.data.transport.api/ToolsetStatusStore.observe|observe(com.letta.mobile.data.transport.appserver.AppServerReceivedFrame;kotlin.Long?){}[0]
 }
 
-final class com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer { // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/String?) // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
-
-    final val agentId // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.agentId|{}agentId[0]
-        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.agentId.<get-agentId>|<get-agentId>(){}[0]
-    final val approve // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.approve|{}approve[0]
-        final fun <get-approve>(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.approve.<get-approve>|<get-approve>(){}[0]
-    final val conversationId // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.conversationId|{}conversationId[0]
-        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
-    final val reason // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.reason|{}reason[0]
-        final fun <get-reason>(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.reason.<get-reason>|<get-reason>(){}[0]
-    final val requestId // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.requestId|{}requestId[0]
-        final fun <get-requestId>(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.requestId.<get-requestId>|<get-requestId>(){}[0]
-    final val toolCallId // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.toolCallId|{}toolCallId[0]
-        final fun <get-toolCallId>(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.toolCallId.<get-toolCallId>|<get-toolCallId>(){}[0]
-
-    final fun component1(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component1|component1(){}[0]
-    final fun component2(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component2|component2(){}[0]
-    final fun component3(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component3|component3(){}[0]
-    final fun component4(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component4|component4(){}[0]
-    final fun component5(): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component5|component5(){}[0]
-    final fun component6(): kotlin/String? // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.component6|component6(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String? = ...): com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.String?){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer.toString|toString(){}[0]
-}
-
 final class com.letta.mobile.data.transport.appserver/AppServerBackgroundProcess { // com.letta.mobile.data.transport.appserver/AppServerBackgroundProcess|null[0]
     constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Long? = ..., com.letta.mobile.data.transport.appserver/AppServerWorkflowProgress? = ...) // com.letta.mobile.data.transport.appserver/AppServerBackgroundProcess.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Long?;com.letta.mobile.data.transport.appserver.AppServerWorkflowProgress?){}[0]
 
@@ -71575,13 +71736,6 @@ final class com.letta.mobile.data.transport.appserver/AppServerRequestTimeoutExc
         final fun <get-timeoutMs>(): kotlin/Long // com.letta.mobile.data.transport.appserver/AppServerRequestTimeoutException.timeoutMs.<get-timeoutMs>|<get-timeoutMs>(){}[0]
 }
 
-final class com.letta.mobile.data.transport.appserver/AppServerRunControls { // com.letta.mobile.data.transport.appserver/AppServerRunControls|null[0]
-    constructor <init>(com.letta.mobile.data.runtime/AppServerTurnEngine, kotlin/String = ...) // com.letta.mobile.data.transport.appserver/AppServerRunControls.<init>|<init>(com.letta.mobile.data.runtime.AppServerTurnEngine;kotlin.String){}[0]
-
-    final suspend fun answer(com.letta.mobile.data.transport.appserver/AppServerApprovalAnswer) // com.letta.mobile.data.transport.appserver/AppServerRunControls.answer|answer(com.letta.mobile.data.transport.appserver.AppServerApprovalAnswer){}[0]
-    final suspend fun stop(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.runtime/RunId? = ...): kotlin/Boolean // com.letta.mobile.data.transport.appserver/AppServerRunControls.stop|stop(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.runtime.RunId?){}[0]
-}
-
 final class com.letta.mobile.data.transport.appserver/AppServerRuntimeScope { // com.letta.mobile.data.transport.appserver/AppServerRuntimeScope|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.transport.appserver/AppServerRuntimeScope.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
 
@@ -72048,6 +72202,7 @@ final class com.letta.mobile.data.transport.appserver/DefaultAppServerClient : c
     final suspend fun setReflectionSettings(com.letta.mobile.data.transport.appserver/AppServerCommand.SetReflectionSettings): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SetReflectionSettingsResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.setReflectionSettings|setReflectionSettings(com.letta.mobile.data.transport.appserver.AppServerCommand.SetReflectionSettings){}[0]
     final suspend fun skillDisable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillDisable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillDisableResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.skillDisable|skillDisable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillDisable){}[0]
     final suspend fun skillEnable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillEnableResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.skillEnable|skillEnable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillEnable){}[0]
+    final suspend fun subagentStop(com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.subagentStop|subagentStop(com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop){}[0]
     final suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerCommand.Sync): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.sync|sync(com.letta.mobile.data.transport.appserver.AppServerCommand.Sync){}[0]
     final suspend fun updateModel(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateModel): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateModelResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.updateModel|updateModel(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateModel){}[0]
     final suspend fun updateToolset(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateToolset): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateToolsetResponse // com.letta.mobile.data.transport.appserver/DefaultAppServerClient.updateToolset|updateToolset(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateToolset){}[0]
@@ -72120,6 +72275,7 @@ final class com.letta.mobile.data.transport.appserver/DualLaneAppServerClient : 
     final suspend fun setReflectionSettings(com.letta.mobile.data.transport.appserver/AppServerCommand.SetReflectionSettings): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SetReflectionSettingsResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.setReflectionSettings|setReflectionSettings(com.letta.mobile.data.transport.appserver.AppServerCommand.SetReflectionSettings){}[0]
     final suspend fun skillDisable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillDisable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillDisableResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.skillDisable|skillDisable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillDisable){}[0]
     final suspend fun skillEnable(com.letta.mobile.data.transport.appserver/AppServerCommand.SkillEnable): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SkillEnableResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.skillEnable|skillEnable(com.letta.mobile.data.transport.appserver.AppServerCommand.SkillEnable){}[0]
+    final suspend fun subagentStop(com.letta.mobile.data.transport.appserver/AppServerCommand.SubagentStop): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SubagentStopResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.subagentStop|subagentStop(com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop){}[0]
     final suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerCommand.Sync): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.sync|sync(com.letta.mobile.data.transport.appserver.AppServerCommand.Sync){}[0]
     final suspend fun updateModel(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateModel): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateModelResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.updateModel|updateModel(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateModel){}[0]
     final suspend fun updateToolset(com.letta.mobile.data.transport.appserver/AppServerCommand.UpdateToolset): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.UpdateToolsetResponse // com.letta.mobile.data.transport.appserver/DualLaneAppServerClient.updateToolset|updateToolset(com.letta.mobile.data.transport.appserver.AppServerCommand.UpdateToolset){}[0]
@@ -72256,7 +72412,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.transport/WsChatBridge.state.<get-state>|<get-state>(){}[0]
 
     final fun bye(): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.bye|bye(){}[0]
-    final fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.cancel|cancel(kotlin.String){}[0]
+    final fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport/WsChatBridge.cancel|cancel(kotlin.String){}[0]
     final fun hasActiveChatTurn(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.hasActiveChatTurn|hasActiveChatTurn(kotlin.String){}[0]
     final fun isConnected(): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.isConnected|isConnected(){}[0]
     final fun probeNow() // com.letta.mobile.data.transport/WsChatBridge.probeNow|probeNow(){}[0]
@@ -78998,7 +79154,7 @@ open class com.letta.mobile.data.transport.api/NoOpChannelTransport : com.letta.
         open fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.transport.api/NoOpChannelTransport.state.<get-state>|<get-state>(){}[0]
 
     open fun bye(): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.bye|bye(){}[0]
-    open fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.cancel|cancel(kotlin.String){}[0]
+    open fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport.api/NoOpChannelTransport.cancel|cancel(kotlin.String){}[0]
     open fun send(kotlin/String, kotlin/String, kotlin/String, kotlin/String?, kotlinx.serialization.json/JsonArray?, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.send|send(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonArray?;kotlin.Boolean){}[0]
     open fun subscribe(kotlin/String, kotlin/Long): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.subscribe|subscribe(kotlin.String;kotlin.Long){}[0]
     open suspend fun addCron(com.letta.mobile.data.transport.api/CronAddRequest, kotlin.time/Duration): com.letta.mobile.data.transport/ServerFrame.CronAddResponse // com.letta.mobile.data.transport.api/NoOpChannelTransport.addCron|addCron(com.letta.mobile.data.transport.api.CronAddRequest;kotlin.time.Duration){}[0]
@@ -84817,6 +84973,8 @@ final const val com.letta.mobile.data.timeline/PENDING_LOCAL_UNAVAILABLE // com.
     final fun <get-PENDING_LOCAL_UNAVAILABLE>(): kotlin/String // com.letta.mobile.data.timeline/PENDING_LOCAL_UNAVAILABLE.<get-PENDING_LOCAL_UNAVAILABLE>|<get-PENDING_LOCAL_UNAVAILABLE>(){}[0]
 final const val com.letta.mobile.data.timeline/TIMELINE_EVENT_CONTENT_TYPE // com.letta.mobile.data.timeline/TIMELINE_EVENT_CONTENT_TYPE|{}TIMELINE_EVENT_CONTENT_TYPE[0]
     final fun <get-TIMELINE_EVENT_CONTENT_TYPE>(): kotlin/String // com.letta.mobile.data.timeline/TIMELINE_EVENT_CONTENT_TYPE.<get-TIMELINE_EVENT_CONTENT_TYPE>|<get-TIMELINE_EVENT_CONTENT_TYPE>(){}[0]
+final const val com.letta.mobile.data.transport.appserver/AGENT_TASK_PROCESS_KIND // com.letta.mobile.data.transport.appserver/AGENT_TASK_PROCESS_KIND|{}AGENT_TASK_PROCESS_KIND[0]
+    final fun <get-AGENT_TASK_PROCESS_KIND>(): kotlin/String // com.letta.mobile.data.transport.appserver/AGENT_TASK_PROCESS_KIND.<get-AGENT_TASK_PROCESS_KIND>|<get-AGENT_TASK_PROCESS_KIND>(){}[0]
 final const val com.letta.mobile.data.transport.appserver/APP_SERVER_PROVIDER_TARGET_LOCAL // com.letta.mobile.data.transport.appserver/APP_SERVER_PROVIDER_TARGET_LOCAL|{}APP_SERVER_PROVIDER_TARGET_LOCAL[0]
     final fun <get-APP_SERVER_PROVIDER_TARGET_LOCAL>(): kotlin/String // com.letta.mobile.data.transport.appserver/APP_SERVER_PROVIDER_TARGET_LOCAL.<get-APP_SERVER_PROVIDER_TARGET_LOCAL>|<get-APP_SERVER_PROVIDER_TARGET_LOCAL>(){}[0]
 final const val com.letta.mobile.data.transport.appserver/APP_SERVER_READINESS_TIMEOUT_MS // com.letta.mobile.data.transport.appserver/APP_SERVER_READINESS_TIMEOUT_MS|{}APP_SERVER_READINESS_TIMEOUT_MS[0]
@@ -85055,6 +85213,7 @@ final fun (com.letta.mobile.data.plugin/PluginOrigin).com.letta.mobile.data.plug
 final fun (com.letta.mobile.data.presence/ActiveTurnState).com.letta.mobile.data.presence/identity(): com.letta.mobile.data.presence/ActiveTurnIdentity? // com.letta.mobile.data.presence/identity|identity@com.letta.mobile.data.presence.ActiveTurnState(){}[0]
 final fun (com.letta.mobile.data.repository.api/ISettingsRepository).com.letta.mobile.data.repository/activeBackendUsesChannel(): kotlin/Boolean // com.letta.mobile.data.repository/activeBackendUsesChannel|activeBackendUsesChannel@com.letta.mobile.data.repository.api.ISettingsRepository(){}[0]
 final fun (com.letta.mobile.data.repository.api/ISubagentRepository).com.letta.mobile.data.repository.api/dismissAction(com.letta.mobile.data.repository.api/SubagentParentScope?): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/SubagentEntry, kotlin/Result<kotlin/Unit>>? // com.letta.mobile.data.repository.api/dismissAction|dismissAction@com.letta.mobile.data.repository.api.ISubagentRepository(com.letta.mobile.data.repository.api.SubagentParentScope?){}[0]
+final fun (com.letta.mobile.data.repository.api/ISubagentRepository).com.letta.mobile.data.repository/agentOfTask(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.repository/agentOfTask|agentOfTask@com.letta.mobile.data.repository.api.ISubagentRepository(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId){}[0]
 final fun (com.letta.mobile.data.repository.modelcontrol/ConnectableProvider).com.letta.mobile.data.repository.modelcontrol/connectMethodOn(kotlin/Boolean): com.letta.mobile.data.repository.modelcontrol/ProviderConnectMethod // com.letta.mobile.data.repository.modelcontrol/connectMethodOn|connectMethodOn@com.letta.mobile.data.repository.modelcontrol.ConnectableProvider(kotlin.Boolean){}[0]
 final fun (com.letta.mobile.data.repository.modelcontrol/ConversationModelChoices).com.letta.mobile.data.context/windowTokensFor(kotlin/String?, com.letta.mobile.data.model/Agent?, kotlin.collections/List<com.letta.mobile.data.model/LlmModel>): kotlin/Int? // com.letta.mobile.data.context/windowTokensFor|windowTokensFor@com.letta.mobile.data.repository.modelcontrol.ConversationModelChoices(kotlin.String?;com.letta.mobile.data.model.Agent?;kotlin.collections.List<com.letta.mobile.data.model.LlmModel>){}[0]
 final fun (com.letta.mobile.data.runtime/AgentDefaultsRepository).com.letta.mobile.data.runtime/cwd(com.letta.mobile.data.model/AgentId): kotlin/String? // com.letta.mobile.data.runtime/cwd|cwd@com.letta.mobile.data.runtime.AgentDefaultsRepository(com.letta.mobile.data.model.AgentId){}[0]
@@ -85126,6 +85285,7 @@ final fun (kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextLink>)
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Agent>).com.letta.mobile.data.model/visibleInLists(): kotlin.collections/List<com.letta.mobile.data.model/Agent> // com.letta.mobile.data.model/visibleInLists|visibleInLists@kotlin.collections.List<com.letta.mobile.data.model.Agent>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/visibleConversationsInLists(): kotlin.collections/List<com.letta.mobile.data.model/Conversation> // com.letta.mobile.data.model/visibleConversationsInLists|visibleConversationsInLists@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/MessageContentPart>).com.letta.mobile.data.model/toJsonArray(): kotlinx.serialization.json/JsonArray // com.letta.mobile.data.model/toJsonArray|toJsonArray@kotlin.collections.List<com.letta.mobile.data.model.MessageContentPart>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/entryForExternalView(com.letta.mobile.data.subagents/SubagentView): com.letta.mobile.data.model/SubagentEntry? // com.letta.mobile.data.subagents/entryForExternalView|entryForExternalView@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(com.letta.mobile.data.subagents.SubagentView){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/subagentViewForDispatch(com.letta.mobile.data.subagents/SubagentDispatchTarget): com.letta.mobile.data.subagents/SubagentView? // com.letta.mobile.data.subagents/subagentViewForDispatch|subagentViewForDispatch@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(com.letta.mobile.data.subagents.SubagentDispatchTarget){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/visibleRunningCount(): kotlin/Int // com.letta.mobile.data.subagents/visibleRunningCount|visibleRunningCount@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>).com.letta.mobile.data.model/todoProgress(): com.letta.mobile.data.model/SubagentTodoProgressWire // com.letta.mobile.data.model/todoProgress|todoProgress@kotlin.collections.List<com.letta.mobile.data.model.SubagentTodo>(){}[0]
@@ -85326,6 +85486,7 @@ final fun com.letta.mobile.data.timeline/timelineInstantDurationMillis(kotlin.ti
 final fun com.letta.mobile.data.timeline/timelineLogger(kotlin/String): com.letta.mobile.data.timeline/TimelineLogger // com.letta.mobile.data.timeline/timelineLogger|timelineLogger(kotlin.String){}[0]
 final fun com.letta.mobile.data.timeline/timelineNow(): kotlin.time/Instant // com.letta.mobile.data.timeline/timelineNow|timelineNow(){}[0]
 final fun com.letta.mobile.data.timeline/turnFailureNoticeId(kotlin/String): kotlin/String // com.letta.mobile.data.timeline/turnFailureNoticeId|turnFailureNoticeId(kotlin.String){}[0]
+final fun com.letta.mobile.data.transport.appserver/agentTaskSubagentOrNull(kotlin.collections/Map<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.transport.appserver/AppServerReceivedFrame>, com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>?): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.transport.appserver/agentTaskSubagentOrNull|agentTaskSubagentOrNull(kotlin.collections.Map<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>;com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
 final fun com.letta.mobile.data.transport.appserver/appServerAdminRpcParams(kotlin/String, kotlin/String?): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.transport.appserver/appServerAdminRpcParams|appServerAdminRpcParams(kotlin.String;kotlin.String?){}[0]
 final fun com.letta.mobile.data.transport.appserver/isFinalWorkspaceFrame(kotlinx.serialization.json/JsonObject): kotlin/Boolean // com.letta.mobile.data.transport.appserver/isFinalWorkspaceFrame|isFinalWorkspaceFrame(kotlinx.serialization.json.JsonObject){}[0]
 final fun com.letta.mobile.data.voice.responder.chat/canonicalLiveRows(kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.timeline/CanonicalTimelinePresentation?>): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.model/UiMessage>> // com.letta.mobile.data.voice.responder.chat/canonicalLiveRows|canonicalLiveRows(kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.timeline.CanonicalTimelinePresentation?>){}[0]
@@ -85365,10 +85526,12 @@ final suspend fun (com.letta.mobile.data.timeline.snapshot/StoredTimelineEvent).
 final suspend fun (com.letta.mobile.data.timeline/TimelineEvent.Confirmed).com.letta.mobile.data.timeline.snapshot/toStoredTimelineEventWithImageBodies(com.letta.mobile.data.timeline.snapshot/TimelineImageBodyWriter): com.letta.mobile.data.timeline.snapshot/StoredTimelineEvent // com.letta.mobile.data.timeline.snapshot/toStoredTimelineEventWithImageBodies|toStoredTimelineEventWithImageBodies@com.letta.mobile.data.timeline.TimelineEvent.Confirmed(com.letta.mobile.data.timeline.snapshot.TimelineImageBodyWriter){}[0]
 final suspend fun (com.letta.mobile.data.timeline/TimelineTransport).com.letta.mobile.data.chat.branch/branchHistory(kotlin/String): com.letta.mobile.data.chat.branch/BranchHistory // com.letta.mobile.data.chat.branch/branchHistory|branchHistory@com.letta.mobile.data.timeline.TimelineTransport(kotlin.String){}[0]
 final suspend fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.transport.api/sendSubagentListFor(com.letta.mobile.data.repository.api/SubagentParentScope, kotlin/Boolean, kotlin/Long = ...): com.letta.mobile.data.transport/ServerFrame.SubagentListResponse // com.letta.mobile.data.transport.api/sendSubagentListFor|sendSubagentListFor@com.letta.mobile.data.transport.api.IChannelTransport(com.letta.mobile.data.repository.api.SubagentParentScope;kotlin.Boolean;kotlin.Long){}[0]
-final suspend fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.transport.api/stopBackgroundProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId) // com.letta.mobile.data.transport.api/stopBackgroundProcess|stopBackgroundProcess@com.letta.mobile.data.transport.api.IChannelTransport(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId){}[0]
+final suspend fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.transport.api/stopBackgroundProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>? = ...) // com.letta.mobile.data.transport.api/stopBackgroundProcess|stopBackgroundProcess@com.letta.mobile.data.transport.api.IChannelTransport(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
 final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.compaction/executeCommandAnswer(com.letta.mobile.data.transport.appserver/AppServerCommand.ExecuteCommand): com.letta.mobile.data.compaction/CommandAnswer // com.letta.mobile.data.compaction/executeCommandAnswer|executeCommandAnswer@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerCommand.ExecuteCommand){}[0]
 final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.controller.reconnect/reattachRuntimes(kotlin.collections/List<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope>, kotlin/Function1<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.transport.appserver/AppServerCommand.RuntimeStart>) // com.letta.mobile.data.controller.reconnect/reattachRuntimes|reattachRuntimes@com.letta.mobile.data.transport.appserver.AppServerClient(kotlin.collections.List<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope>;kotlin.Function1<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.transport.appserver.AppServerCommand.RuntimeStart>){}[0]
 final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.transport.appserver/stopBackgroundProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId) // com.letta.mobile.data.transport.appserver/stopBackgroundProcess|stopBackgroundProcess@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId){}[0]
+final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.transport.appserver/stopBackgroundProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, kotlin.collections/Map<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.transport.appserver/AppServerReceivedFrame>, kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>?) // com.letta.mobile.data.transport.appserver/stopBackgroundProcess|stopBackgroundProcess@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId;kotlin.collections.Map<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
+final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.transport.appserver/stopSubagentProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.transport.appserver/stopSubagentProcess|stopSubagentProcess@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.AgentId){}[0]
 final suspend fun (com.letta.mobile.data.voice.audio/AudioPlayer).com.letta.mobile.data.voice.audio.pcm/play(com.letta.mobile.data.voice.audio/AudioClip, kotlin/Function1<com.letta.mobile.data.voice/AudioLevel, kotlin/Unit>) // com.letta.mobile.data.voice.audio.pcm/play|play@com.letta.mobile.data.voice.audio.AudioPlayer(com.letta.mobile.data.voice.audio.AudioClip;kotlin.Function1<com.letta.mobile.data.voice.AudioLevel,kotlin.Unit>){}[0]
 final suspend fun <#A: kotlin/Any?> com.letta.mobile.data.repository/exhaustCursorPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/String?, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<#A> // com.letta.mobile.data.repository/exhaustCursorPages|exhaustCursorPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.String?,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> com.letta.mobile.data.repository/exhaustCursorPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/String?, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<#A, kotlin/Any>): kotlin.collections/List<#A> // com.letta.mobile.data.repository/exhaustCursorPages|exhaustCursorPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.String?,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.String>;kotlin.Function1<0:0,kotlin.Any>){0§<kotlin.Any?>}[0]
@@ -85390,7 +85553,7 @@ final suspend fun com.letta.mobile.data.transport.appserver/openAppServerWebSock
 final suspend fun com.letta.mobile.ui.chat.render/chatSearchRemoteHits(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>): kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage> // com.letta.mobile.ui.chat.render/chatSearchRemoteHits|chatSearchRemoteHits(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>){}[0]
 final suspend inline fun <#A: kotlin/Any?> com.letta.mobile.util/runCatchingCancellable(kotlin.coroutines/SuspendFunction0<#A>): kotlin/Result<#A> // com.letta.mobile.util/runCatchingCancellable|runCatchingCancellable(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 
-// Targets: [mingwX64.hostNative]
+// Targets: [linuxX64.hostNative]
 final class com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta : kotlinx.atomicfu.locks/SynchronizedObject { // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 

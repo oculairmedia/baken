@@ -801,7 +801,8 @@ class IrohAdminRpcChatGatewayTest {
             sends += SendCall(agentId, conversationId, text, otid)
             return sendAccepts
         }
-        override fun cancel(conversationId: String): Boolean = true
+        override fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? =
+            kotlinx.coroutines.CompletableDeferred(com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped)
         override fun bye(): Boolean = true
         override suspend fun disconnect() = Unit
         override fun subscribe(runId: String, cursor: Long): Boolean = false

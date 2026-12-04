@@ -5,10 +5,13 @@ import com.letta.mobile.data.model.AskUserQuestion
 import com.letta.mobile.data.model.BackendKind
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.repository.api.ISlashCommandRepository
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.feature.chat.state.ChatBannerController
 import com.letta.mobile.ui.chat.render.ChatUiState
 import com.letta.mobile.ui.chat.render.ConversationState
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -190,8 +193,9 @@ class AdminChatComposerCoordinatorTest {
     
     @Test
     fun `interruptRun cancels the turn through the channel route`() {
+        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.Stopped
         uiState.value = ChatUiState(isStreaming = true)
-        
+
         coordinator.interruptRun()
         testScope.runCurrent()
 
@@ -199,6 +203,6 @@ class AdminChatComposerCoordinatorTest {
         // cleared. The idle transition happens on the terminal frame instead.
         verify { chatBannerController.beginCancelling() }
         verify(exactly = 0) { chatBannerController.forceClearStreamingAfterInterrupt() }
-        verify { chatSendStrategySelector.cancel() }
+        coVerify { chatSendStrategySelector.cancel() }
     }
 }

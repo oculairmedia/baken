@@ -18,7 +18,6 @@ sharedLogic com.letta.mobile.data.context <-> com.letta.mobile.data.context.limi
 sharedLogic com.letta.mobile.data.controller <-> com.letta.mobile.data.controller.fanout
 sharedLogic com.letta.mobile.data.controller <-> com.letta.mobile.data.controller.registry
 sharedLogic com.letta.mobile.data.controller <-> com.letta.mobile.data.runtime
-sharedLogic com.letta.mobile.data.controller <-> com.letta.mobile.data.transport.appserver
 sharedLogic com.letta.mobile.data.controller.node.iroh <-> com.letta.mobile.data.transport.iroh
 sharedLogic com.letta.mobile.data.meridian <-> com.letta.mobile.data.meridian.endpoint
 sharedLogic com.letta.mobile.data.messaging <-> com.letta.mobile.data.model

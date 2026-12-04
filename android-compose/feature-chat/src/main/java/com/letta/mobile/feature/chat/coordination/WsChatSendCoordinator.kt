@@ -201,7 +201,8 @@ internal class WsChatSendCoordinator(
     /** Sends that publish their identity and the runs they start (voice mode follows its replies by them). */
     val identifiedSend: com.letta.mobile.data.chat.sentruns.IdentifiedChatSend get() = delegate.identifiedSend
 
-    fun cancel(): Boolean = delegate.cancel()
+    /** Stops the active turn; null when there is none. See [com.letta.mobile.data.chat.send.ChatSendCoordinator.cancel]. */
+    fun cancel(): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? = delegate.cancel()
 
     /** letta-mobile-1n5py: the send queue; the UI reads the visible one from [ChatUiState.sendQueue]. */
     val sendQueue: ChatSendQueueControls get() = delegate.sendQueue

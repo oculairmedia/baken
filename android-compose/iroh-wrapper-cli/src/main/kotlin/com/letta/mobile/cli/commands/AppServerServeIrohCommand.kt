@@ -43,6 +43,7 @@ import com.letta.mobile.data.node.NodeIdentityConfig
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.node.info.RuntimePatchBootLineObserver
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.runtime.host.ownedLocalAppServerHost
@@ -225,6 +226,13 @@ class AppServerServeIrohCommand : CliktCommand(
         "--app-server-pid-file",
         envvar = "LETTA_APP_SERVER_PID_FILE",
         help = "Trusted MainPID file for the external numeric-loopback App Server; unavailable or remote means unknown identity.",
+    )
+
+    private val runtimePatchStatusFile by option(
+        "--runtime-patch-status-file",
+        envvar = "LETTA_PATCH_STATUS_FILE",
+        help = "Boot summary file the external App Server's patch loader writes (its LETTA_PATCH_STATUS_FILE); " +
+            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. Ignored with --own-app-server.",
     )
 
     private val subagentRegistryFile by option(
@@ -582,8 +590,8 @@ class AppServerServeIrohCommand : CliktCommand(
      * The node ports on this OS's bindings: the external App Server's identity from its PID file and
      * the local `meridian/tools/1` endpoint over the registry the controller advertises, binding
      * callers to the shell calls seen on the App Server frames this host relays, and the runtime patch set
-     * an owned App Server's boot line reports (an external App Server's boot output is not visible here). An
-     * owned App Server leaves the identity unknown here.
+     * an owned App Server's boot line reports, or for an external App Server the status file its patch
+     * loader writes. An owned App Server leaves the identity unknown here.
      */
     private fun nodePorts() = hostNodePorts(
         bindings = hostBindings,
@@ -591,7 +599,7 @@ class AppServerServeIrohCommand : CliktCommand(
             serverUrl = appServerUrl.takeUnless { ownAppServer },
             pidFile = appServerPidFile?.let(java.nio.file.Path::of),
         ),
-        runtimePatches = runtimePatches.takeIf { ownAppServer } ?: RuntimePatchSetSource.Unknown,
+        runtimePatches = runtimePatchSource(ownAppServer, runtimePatches, runtimePatchStatusFile),
         // Built when the node starts the socket, not here: the registry must not be evaluated
         // before the canvas relay has supplied the host's canvas tools.
         toolsSocket = NodeToolsSocket { scope, client ->
@@ -1036,6 +1044,29 @@ internal fun effectiveA2aBackendDir(explicit: String?, ownAppServer: Boolean, ho
         ?: if (ownAppServer) java.io.File(requireNotNull(home?.takeIf { it.isNotBlank() }) {
             "user.home is required for the owned App Server default; set --local-backend-dir"
         }, ".letta/lc-local-backend") else null
+
+/**
+ * Where `node.info` reads the App Server's runtime patch set: an owned App Server's boot line through
+ * [bootLines], else the external App Server's patch loader status file at [statusFile], else nowhere.
+ */
+internal fun runtimePatchSource(
+    ownAppServer: Boolean,
+    bootLines: RuntimePatchSetSource,
+    statusFile: String?,
+): RuntimePatchSetSource = when {
+    ownAppServer -> bootLines
+    !statusFile.isNullOrBlank() -> java.nio.file.Path.of(statusFile).let { path ->
+        RuntimePatchStatusFileSource { readSmallFile(path) }
+    }
+    else -> RuntimePatchSetSource.Unknown
+}
+
+/** The status file holds one short line; anything larger is not the loader's file and is not read. */
+private const val RUNTIME_PATCH_STATUS_MAX_BYTES = 4096L
+
+private fun readSmallFile(path: java.nio.file.Path): String? =
+    path.takeIf { java.nio.file.Files.isRegularFile(it) && java.nio.file.Files.size(it) <= RUNTIME_PATCH_STATUS_MAX_BYTES }
+        ?.let { java.nio.file.Files.readString(it) }
 
 /**
  * Where the host reads each agent's `voice` memory block: the effective backend directory

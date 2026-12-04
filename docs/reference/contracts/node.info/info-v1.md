@@ -15,12 +15,14 @@
   - `capabilities` (string array): any of `ui`, `catalog`, `approve`, `execute`, `store`, `always-on`.
     Clients ignore names they do not know.
   - `models` (string array): the model handles `model.list` shows by default; empty without an App Server.
-  - `runtime_patches` (object): the letta-code runtime patch set. `source` is `boot_line` when the
-    node read the patch loader's `lcp-patches applied=N skipped=M` line from an App Server it
-    supervises, else `unknown`, in which case `applied`, `skipped` and `patch_ids_sha256` are null.
-    `patch_ids_sha256` is the lowercase hex sha256 of the sorted applied patch ids (the `lcp:` part of
-    the runtime parity string `letta-code@<letta_code_version>+lcp:<patch_ids_sha256>`), and is null
-    until a node can see the applied patch ids.
+  - `runtime_patches` (object): the letta-code runtime patch set, from the patch loader's boot summary
+    `lcp-patches applied=N skipped=M ids_sha256=<hex>`. `source` is `boot_line` when the node read
+    that line from an App Server it supervises, `status_file` when it read the copy the loader writes
+    to `LETTA_PATCH_STATUS_FILE` (an App Server in its own service unit), else `unknown`, in which
+    case `applied`, `skipped` and `patch_ids_sha256` are null. `patch_ids_sha256` is the lowercase hex
+    sha256 of the applied patch ids, sorted and joined with `\n` (the `lcp:` part of the runtime
+    parity string `letta-code@<letta_code_version>+lcp:<patch_ids_sha256>`); it is null when the
+    loader predates the digest.
 - Every free-text value is reduced to a version-like token; no secret, hostname or host path is returned.
 - Errors: none specific. A failing App Server makes its fields read `unknown` or empty, never a failure.
 - Old peers: a node without this method answers the router's unknown-method error, or `forbidden`

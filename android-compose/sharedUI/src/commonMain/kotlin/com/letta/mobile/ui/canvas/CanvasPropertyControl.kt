@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import com.letta.mobile.ui.components.foundation.LettaColorSwatch
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaIconButton
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.components.foundation.LettaSwatch
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.components.foundation.LettaSectionLabel
@@ -457,7 +457,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun LabelledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     SectionLabel(label)
-    Slider(
+    LettaSlider(
         value = value.coerceIn(range),
         onValueChange = onChange,
         valueRange = range,

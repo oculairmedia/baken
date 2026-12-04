@@ -40,8 +40,7 @@ class DesktopCoreSliceLauncherTest {
     }
 
     @Test
-    fun theDesktopBindsNoRuntimeAndItsOwnStore() {
-        assertTrue(DesktopCoreSliceLauncher.host() is NoRuntimeHost)
+    fun theDesktopKeepsTheSliceStoreApart() {
         assertTrue(DesktopCoreSliceLauncher.dataDir().path.endsWith("core-slice"))
     }
 

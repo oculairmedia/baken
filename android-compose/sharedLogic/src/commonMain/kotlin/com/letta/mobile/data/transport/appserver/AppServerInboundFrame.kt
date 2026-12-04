@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.model.AgentId
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -957,6 +958,26 @@ sealed interface AppServerInboundFrame {
     ) : AppServerInboundFrame {
         @Transient override val type: String = "monitor_stop_response"
         @Transient override val runtime: AppServerRuntimeScope? = null
+    }
+
+    /**
+     * The App Server's answer to `subagent_stop`. [success] is false when the parent runtime does
+     * not own [agentId] or the task could not be stopped; [stopped] is false with [success] true
+     * when nothing was left to stop (the task had already finished, or its external session was
+     * already gone).
+     */
+    @Serializable
+    @SerialName("subagent_stop_response")
+    data class SubagentStopResponse(
+        @SerialName("request_id") override val requestId: String,
+        override val runtime: AppServerRuntimeScope? = null,
+        @SerialName("agent_id") val agentId: AgentId? = null,
+        val success: Boolean,
+        val stopped: Boolean = false,
+        val error: String? = null,
+        @SerialName("cleanup_confirmed") val cleanupConfirmed: Boolean? = null,
+    ) : AppServerInboundFrame {
+        @Transient override val type: String = "subagent_stop_response"
     }
 
     @Serializable

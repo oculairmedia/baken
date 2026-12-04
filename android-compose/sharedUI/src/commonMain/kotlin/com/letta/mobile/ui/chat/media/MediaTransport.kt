@@ -3,7 +3,6 @@ package com.letta.mobile.ui.chat.media
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +27,7 @@ import com.letta.mobile.sharedui.resources.media_seek
 import com.letta.mobile.sharedui.resources.media_unmute
 import com.letta.mobile.ui.components.foundation.LettaButtonIcon
 import com.letta.mobile.ui.components.foundation.LettaIconButton
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.theme.tokens.LettaSpaceTokens
 import com.letta.mobile.ui.theme.tokens.LettaControlTokens
@@ -85,7 +85,7 @@ private fun MediaScrubber(playback: MediaItemPlayback, state: MediaPlaybackState
     val fraction = dragging ?: duration?.let { (state.positionMs.toFloat() / it).coerceIn(0f, 1f) } ?: 0f
     val label = stringResource(Res.string.media_seek)
     val position = stringResource(Res.string.media_position_of_total, formatMediaClock(state.positionMs), totalClock(duration))
-    Slider(
+    LettaSlider(
         value = fraction,
         onValueChange = { dragging = it },
         onValueChangeFinished = {

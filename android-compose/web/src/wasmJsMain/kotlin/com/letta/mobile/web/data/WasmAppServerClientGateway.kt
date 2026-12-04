@@ -16,6 +16,7 @@ import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.RecentModelsStore
 import com.letta.mobile.data.model.SettingsStoreRecentModels
 import com.letta.mobile.data.model.isIrohBackendUrl
+import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
@@ -29,9 +30,9 @@ import com.letta.mobile.data.session.graph.unservedBrowserSessionStatus
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.subagents.SubagentView
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
-import com.letta.mobile.data.transport.appserver.AppServerApprovalAnswer
+import com.letta.mobile.data.controller.AppServerApprovalAnswer
 import com.letta.mobile.data.transport.appserver.AppServerCommand
-import com.letta.mobile.data.transport.appserver.AppServerRunControls
+import com.letta.mobile.data.controller.AppServerRunControls
 import com.letta.mobile.data.transport.appserver.AppServerTimelineConnection
 import com.letta.mobile.data.transport.appserver.AppServerTimelineTransport
 import com.letta.mobile.runtime.BackendId
@@ -161,6 +162,7 @@ class WasmAppServerClientGateway(
                     SessionChatGateway(
                         admin, timelineTransport(session) { admin.getConversation(it).agentId },
                         graph.channelTransport, session.client,
+                        graph.subagentRepository::agentOfTask,
                     ),
                 )
             }
@@ -232,11 +234,11 @@ class WasmAppServerClientGateway(
     }
     /**
      * letta-mobile-zxk2n.8: where a subagent's conversation is read for the chat's dual view, over the
-     * live session's socket; null while no App Server is connected.
+     * live session's socket; null while no App Server is connected or the view has no conversation.
      */
     fun subagentTimeline(view: SubagentView): SubagentTimelineRoute? {
         val session = activeSession ?: return null
-        return SubagentTimelineRoute(timelineTransport(session) { view.agentId }, view.conversationId)
+        return view.conversationId?.let { SubagentTimelineRoute(timelineTransport(session) { view.agentId }, it) }
     }
 
     /** A conversation's timeline over [session]'s socket; [agentIdFor] names the agent a send goes to. */

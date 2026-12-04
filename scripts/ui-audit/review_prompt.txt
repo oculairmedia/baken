@@ -1,0 +1,68 @@
+# UI audit review: instructions for the reviewing agent
+
+You review one UI audit capture of the Letta app: `manifest.json` plus `png/` from the
+`ui-audit-capture-*` artifact of the **UI Audit** workflow. Every screen is one route, one state
+and one viewport (W360 phone, W700 and W760 either side of the tablet breakpoint, W1200 desktop).
+For each one the manifest lists the visible actions (label, role, bounds in dp) and visible text.
+
+Your output is a single JSON file that passes:
+
+```
+python scripts/ui-audit/validate_review.py --manifest <capture>/manifest.json <your-review>.json
+```
+
+Its shape is `scripts/ui-audit/review.schema.json`. The run fails on any skipped screen, unknown target,
+hedged "after", missing Mobbin reference or stale manifest digest. Get `manifestDigest` with
+`--digest`, and `manifestCommit` from the manifest's `commit`.
+
+## What to look for, on every screen at every viewport
+
+Open the PNG and read the screen's manifest record together.
+
+**Redundancy** (`kind: redundancy`, `change: remove | consolidate`):
+- the same action offered twice on one screen (two "new" buttons, an icon and a menu item for the same thing);
+- the same action or information across adjacent surfaces: rail and page header, panel and page, header and empty state;
+- repeated headers or labels: the page title restated by a section title, a breadcrumb restating the header;
+- two routes to one setting;
+- chrome that restates content, such as a header naming the agent the panel already names.
+
+**Organisation** (`kind: organisation`, `change: move | regroup | promote | demote | resize`):
+- functions grouped poorly, with related controls split across surfaces;
+- primary actions buried in overflow, or rarely used actions prominent;
+- placement that differs between viewports for no reason (an action top-right at W1200 but in a menu at W760);
+- wasted space at W1200, or crowding and truncation at W360 (check the action bounds for overlaps and widths under 48 dp).
+
+## The contract
+
+- **Every screen gets a verdict.** Use `redundancy: "found"` when at least one remove/consolidate
+  finding lists it. Otherwise use `redundancy: "none"` with a `justification` that quotes at least
+  two of that screen's action labels exactly and says why each one earns its place. "Nothing
+  redundant" with no reason is rejected.
+- **Every finding is concrete.** `targets` are exact labels or text from the manifest records of
+  every screen the finding lists, and every listed screen contains a target. `before` describes
+  the element, where it sits and at which viewport. `after` says what it becomes, specific enough
+  to build without asking. Hedging words (consider, maybe, could, improve, better, cleaner...)
+  fail the run.
+- **Every finding cites shipped UI.** Search Mobbin first (`search_screens`, `search_flows`) for
+  the pattern the `after` uses. Cite at least one screen URL (`https://mobbin.com/...`), the app,
+  and what it shows. The visual baseline is the FigCraft clone at `design/letta-app.figcraft`.
+- **One finding can span screens.** When the same duplicate shows at all four viewports, write
+  one finding that lists all four screens, not four copies.
+- **Use the design system.** Name the design tokens and shared Letta components the change uses in
+  `tokens`. Where a value is missing, name the new token to add. Never raw Material defaults or
+  magic numbers.
+- **Respect the motion rules** when a change moves things. Load-ins arrive quickly and cleanly
+  with no bounce, and exits use subtle illusions. The canvas-mode transition is the only springy
+  position move.
+- **Rank.** `topFindings` lists finding ids in PR order: the highest user impact for the least
+  change first, each one a coherent PR.
+
+## Steps
+
+1. `bash scripts/ui-audit/fetch_capture.sh <run-id | pr:NUMBER>` downloads and unpacks the capture into `scripts/ui-audit/.capture/`.
+2. Group the screens by route and read all four viewports of a route together, so cross-viewport
+   inconsistencies show.
+3. Run the Mobbin research for each pattern you plan to propose.
+4. Write `scripts/ui-audit/reviews/<yyyy-mm-dd>.json`, then run the validator until it prints `ok`.
+5. Record the plan in beads: one epic for the review, one child per top finding, with the before,
+   after and references in the design field.

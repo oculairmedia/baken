@@ -5,6 +5,9 @@
 dokka = "2.2.0"
 # Android SDK constants — consume via libs.versions.compileSdk/minSdk/targetSdk.
 compileSdk = "37"
+# AndroidX Compose 1.13 (which Compose Multiplatform 1.13 brings on Android) needs compileSdk 37.1;
+# every module compiles against that minor release (build-logic applies it). targetSdk is unchanged.
+compileSdkMinor = "1"
 targetSdk = "36"
 minSdk = "26"
 # AGP baseline-profile producer requires 28; keep this as the only minSdk exception.
@@ -87,9 +90,9 @@ jackson-yaml = "2.20.2"
 compose-runtime = "1.8.3"
 nucleus = "2.1.5"
 nucleus-native-tray = "2.1.6"
-jewel = "0.37.0-262.4852.51"
+jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
-colorpicker = "1.2.0"
+colorpicker = "1.3.0"
 texty = "1.0.0-alpha"
 calendar = "2.10.1"
 jcefmaven = "146.0.10"
@@ -97,17 +100,17 @@ rive = "11.12.0"
 jna = "5.17.0"
 skiko = "0.9.37.3"
 web-skiko = { strictly = "0.150.1" }
-kotzilla = "2.3.3"
+kotzilla = "3.0.1"
 # Gradle plugin versions that have no library sibling above.
 kover = "0.9.8"
 dependency-analysis = "3.5.1"
-compose-multiplatform = "1.10.0"
+compose-multiplatform = "1.13.0"
 compose-hot-reload = "1.2.0"
 paparazzi = "2.0.0-alpha05"
 sentry-gradle = "6.8.1"
 androidx-baselineprofile = "1.5.0-alpha06"
-compose-desktop-ui-test = "1.11.1"
-compose-desktop-material3 = "1.9.0"
+compose-desktop-ui-test = "1.13.0"
+compose-desktop-material3 = "1.13.0"
 compose-desktop-material-icons = "1.7.3"
 
 [libraries]
@@ -283,7 +286,7 @@ compose-desktop-material-icons = { module = "org.jetbrains.compose.material:mate
 skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }
 skiko-web = { module = "org.jetbrains.skiko:skiko", version.ref = "web-skiko" }
 kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
-colorpicker = { module = "codes.side:colorpicker", version.ref = "colorpicker" }
+colorpicker = { module = "com.github.skydoves:colorpicker-compose", version.ref = "colorpicker" }
 texty = { module = "com.arjunjadeja:texty", version.ref = "texty" }
 calendar-compose-multiplatform = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
 jcefmaven = { module = "me.friwi:jcefmaven", version.ref = "jcefmaven" }
@@ -307,8 +310,8 @@ hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependency-analysis" }
-# Keep the project plugin on 1.10.0 for the shared macOS x64 target, which Compose 1.11 no longer
-# publishes; see the root build script.
+# Compose Multiplatform: the Gradle plugin and every Compose library. sharedLogic alone keeps a 1.10.0
+# floor for its Intel-Mac hostNative target (runtime-macosx64 ends at 1.11.0-alpha01); see the root build script.
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "compose-hot-reload" }
 nucleus = { id = "dev.nucleusframework", version.ref = "nucleus" }

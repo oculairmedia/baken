@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import codes.side.colorpicker.state.ColoringMode
-import codes.side.colorpicker.conversion.toComposeColor
-import codes.side.colorpicker.ui.HslColorPicker
-import codes.side.colorpicker.model.HslColor
+import com.github.skydoves.colorpicker.compose.BrightnessSlider
+import com.github.skydoves.colorpicker.compose.ColorPickerController
+import com.github.skydoves.colorpicker.compose.HsvColorPicker
+import com.github.skydoves.colorpicker.compose.rememberColorPickerController
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -44,6 +46,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.letta.mobile.ui.components.foundation.LettaColorSwatch
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.components.foundation.LettaSwatch
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaComponentDimens
@@ -181,23 +184,15 @@ fun CanvasColorPicker(
                     allowNone = false,
                 ) { onPick(it, true) }
             }
-            // anyColorPicker's HSL picker, in place of three sliders of our own. It holds the
-            // colour in the space you are editing, so dragging hue no longer walks saturation and
-            // lightness a little on every round trip through RGB. Stateless overload: this screen
-            // already owns the colour, and two sources of truth for it would drift.
-            HslColorPicker(
-                color = HslColor(hue = hsl.h, saturation = hsl.s, lightness = hsl.l),
-                onColorChange = { picked ->
-                    // anyColorPicker edits hue, saturation and lightness; the alpha is ours to
-                    // carry, or a translucent colour comes back opaque from an unrelated edit.
-                    hsl = Hsl(picked.hue, picked.saturation, picked.lightness, hsl.alpha)
-                    val color = hsl.toColor()
-                    hexText = color.toHex()
-                    onPick(color, false)
-                },
-                coloringMode = ColoringMode.Contextual,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // Only the person's own drags on the wheel come back as picks; the alpha is ours to
+            // carry, or a translucent colour comes back opaque from an unrelated edit.
+            val wheel = rememberColorPickerController()
+            CanvasColorWheel(wheel, current) { picked ->
+                hsl = picked.toHsl().copy(alpha = hsl.alpha)
+                val color = hsl.toColor()
+                hexText = color.toHex()
+                onPick(color, false)
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
                 LettaColorSwatch(LettaSwatch(hsl.toColor(), size = LettaDimens.Control.iconButtonSm))
                 BasicTextField(
@@ -206,6 +201,7 @@ fun CanvasColorPicker(
                         hexText = typed
                         parseHexColor(typed.trim())?.let { color ->
                             hsl = color.toHsl()
+                            wheel.selectByColor(color.copy(alpha = 1f), fromUser = false)
                             onPick(color, false)
                         }
                     },
@@ -221,6 +217,26 @@ fun CanvasColorPicker(
             }
         }
     }
+}
+
+/**
+ * The colour wheel and brightness slider (skydoves' colorpicker-compose). It follows [current]
+ * (swatches, recents) and the hex field, which selects on [wheel] directly; [onUserPick] hears
+ * only the person's own drags, as an opaque colour.
+ */
+@Composable
+private fun CanvasColorWheel(wheel: ColorPickerController, current: Color, onUserPick: (Color) -> Unit) {
+    LaunchedEffect(wheel, current) { wheel.selectByColor(current.copy(alpha = 1f), fromUser = false) }
+    HsvColorPicker(
+        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        controller = wheel,
+        initialColor = current.copy(alpha = 1f),
+        onColorChanged = { envelope -> if (envelope.fromUser) onUserPick(envelope.color) },
+    )
+    BrightnessSlider(
+        modifier = Modifier.fillMaxWidth().height(LettaDimens.Control.iconButtonSm),
+        controller = wheel,
+    )
 }
 
 @Composable
@@ -248,7 +264,7 @@ private fun HslSlider(label: String, value: Float, range: ClosedFloatingPointRan
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(LettaDimens.Space.lg),
         )
-        Slider(
+        LettaSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
