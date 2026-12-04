@@ -122,7 +122,7 @@ value class VoiceCallId(
     override fun toString(): String = value
 }
 
-/** A wake model's stable identity in the catalog (`hey_alba`); saved assignments use it, never the label. */
+/** A wake model's stable identity in the catalog (`wake_a`); saved assignments use it, never the label. */
 @JvmInline
 @Serializable
 value class WakeModelId(
