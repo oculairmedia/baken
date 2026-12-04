@@ -5,6 +5,8 @@ import com.letta.mobile.data.voice.CapturedAudioHandle
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
+import com.letta.mobile.data.voice.WakePhrase
+import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -48,6 +50,40 @@ interface VoiceEar {
      * retry until its next capture starts. Returns false when the capture is no longer held.
      */
     fun retry(handle: CapturedAudioHandle): Boolean = false
+
+    /**
+     * Wake handoff: the microphone just moved from the wake-word listener to this ear, and [preRoll]
+     * is the audio the listener heard between the wake phrase and the ear opening, so the words
+     * said right after the phrase are not clipped. Called while the ear is closed, before its next
+     * [listen]; the ear puts the audio ahead of what its microphone delivers, for that listen only.
+     * Returns false when the ear cannot take audio (a recogniser that owns its own capture): those
+     * words are then lost to it, and nothing else changes.
+     */
+    fun seed(preRoll: EarSeed): Boolean = false
+
+    /**
+     * The loop decided to listen on for a bounded follow-up after the answer ([FollowUp.WINDOW]):
+     * the window is the ear's own, and ends with [VoiceEarEvent.FollowUpClosed] when nothing is said
+     * in it (an ear whose recogniser gives up on silence by itself closes it then). Returns false
+     * when the ear cannot bound a window; the loop then treats the window as closed at once. The
+     * loop has no timer for it.
+     */
+    fun openFollowUpWindow(): Boolean = false
+}
+
+/**
+ * Audio captured before an ear opened, to be heard first ([VoiceEar.seed]). Its [toString] reports
+ * the size only.
+ */
+class EarSeed(
+    /** The mono samples, oldest first; never log or keep them beyond the listen they seed. */
+    val samples: ShortArray,
+    /** Rate and channels of [samples]; an ear whose own format differs refuses the seed. */
+    val format: AudioFrameFormat,
+    /** The wake phrase that was heard, when the handoff came from one. */
+    val phrase: WakePhrase? = null,
+) {
+    override fun toString(): String = "EarSeed(samples=${samples.size}, format=$format)"
 }
 
 /** What an ear reports while it listens. */
@@ -97,6 +133,12 @@ sealed interface VoiceEarEvent {
         /** The turn, with whatever the ear decided about it. */
         val utterance: VoiceUtterance,
     ) : VoiceEarEvent
+
+    /**
+     * The bounded follow-up window ([VoiceEar.openFollowUpWindow]) closed with nothing said. Only
+     * reported for a window the loop opened.
+     */
+    data object FollowUpClosed : VoiceEarEvent
 
     /** The ear failed; [retry] names a retained capture that can be retried once. */
     data class Failed(
