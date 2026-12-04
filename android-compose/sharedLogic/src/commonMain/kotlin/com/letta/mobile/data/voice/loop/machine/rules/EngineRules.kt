@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.CallEscalation
@@ -10,6 +10,11 @@ import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.engine.VoiceMouthEvent
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.PendingReply
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
 
 /** What the ear reports. Its failures stop the loop: without the microphone there is nothing to go on with. */
 internal object EarRules {

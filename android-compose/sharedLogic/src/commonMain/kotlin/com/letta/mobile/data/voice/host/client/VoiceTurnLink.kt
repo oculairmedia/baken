@@ -1,6 +1,5 @@
 package com.letta.mobile.data.voice.host.client
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.EscalationReason
 import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoiceActionDecision
@@ -14,6 +13,16 @@ import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.tone.ToneCue
 import kotlinx.coroutines.flow.Flow
 import kotlin.jvm.JvmInline
+
+/**
+ * The host's id for the agent a voice conversation belongs to. The client carries it as given (from
+ * the open chat) and never interprets it.
+ */
+@JvmInline
+value class VoiceAgentId(
+    /** The id. */
+    val value: String,
+)
 
 /**
  * The id of the wake model that fired (a catalog entry's model id), sent so the host can resolve the
@@ -34,7 +43,7 @@ data class TriageRequest(
     /** What the person said, as the device recognised it. */
     val text: VoiceText,
     /** The agent the open conversation belongs to, when the client knows it; null lets the host choose. */
-    val agent: AgentId? = null,
+    val agent: VoiceAgentId? = null,
     /** The wake model that started this conversation, when it was started by a wake phrase. */
     val wake: WakeModelId? = null,
 )
@@ -149,7 +158,7 @@ data class HostSpeechRequest(
     /** The reply's tone cue; null for none. */
     val tone: ToneCue? = null,
     /** The speaking agent, when the client knows it. */
-    val agent: AgentId? = null,
+    val agent: VoiceAgentId? = null,
     /** The host turn this segment belongs to, when it belongs to one. */
     val turn: VoiceTurnId? = null,
     /** The speed asked for. */

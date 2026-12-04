@@ -1,9 +1,13 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopInput
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.Step
 
 /**
  * The voice loop as a pure function from (model, input) to (model, effects). The driver runs the

@@ -12,7 +12,7 @@ import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.activation.VoiceActivationSource
 import com.letta.mobile.data.voice.loop.machine.LoopInput
 import com.letta.mobile.data.voice.loop.machine.LoopModel
-import com.letta.mobile.data.voice.loop.machine.VoiceLoopMachine
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
