@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.probes
 
+import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.data.smoke.NativeProbeSet
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
@@ -49,7 +50,7 @@ internal object DesktopDialogProbes : NativeProbeSet {
         },
     )
 
-    private fun settings(kind: String) = FileKitDialogSettings(title = "Letta native probe: $kind")
+    private fun settings(kind: String) = FileKitDialogSettings(title = "${DisplayNames.PRODUCT} native probe: $kind")
 
     /** Runs [open] while closing the first common dialog this process shows; passes when it returns nothing. */
     private suspend fun <T> cancelled(open: suspend () -> T?): String = coroutineScope {

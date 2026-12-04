@@ -160,12 +160,11 @@ fun ChatSurface(
     val canvasActions = rememberChatCanvasActions(viewedPort.actions, stableOnIntent, shareFailed)
     val effectiveHost = rememberPageHost(stableHost, canvas != null, canvasActions, stableOnIntent)
     // One scroll position per conversation (and paged presentation), kept across mode changes.
-    val conversationId by remember(uiState) {
-        derivedStateOf { (uiState.value.conversationState as? ConversationState.Ready)?.conversationId }
-    }
+    val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
+    val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
     ReleaseImagesOnConversationChange(conversationId)
-    val listState = rememberProbedTimelineListState(conversationId, pagedTimeline)
+    val listState = rememberProbedTimelineListState(conversation, pagedTimeline)
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }

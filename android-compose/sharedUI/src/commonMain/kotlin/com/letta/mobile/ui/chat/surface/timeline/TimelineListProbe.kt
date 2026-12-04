@@ -7,6 +7,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
+import com.letta.mobile.ui.chat.render.ConversationState
 
 /**
  * Hands the chat timeline's scroll state to an unattended driver: the desktop perf harness scrolls
@@ -22,10 +23,11 @@ val LocalTimelineListProbe: ProvidableCompositionLocal<((LazyListState) -> Unit)
  */
 @Composable
 internal fun rememberProbedTimelineListState(
-    conversationId: String?,
+    conversation: ConversationState,
     pagedTimeline: CanonicalTimelinePresentation?,
 ): LazyListState {
-    val listState = remember(conversationId, pagedTimeline) { LazyListState() }
+    val conversationKey = (conversation as? ConversationState.Ready)?.conversationId
+    val listState = remember(conversationKey, pagedTimeline) { LazyListState() }
     TimelineListProbeEffect(listState)
     return listState
 }

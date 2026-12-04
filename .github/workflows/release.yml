@@ -566,6 +566,21 @@ jobs:
           merge-multiple: true
           path: release-assets/native
 
+      - name: Name the native Linux AppImage
+        # The native AppImage is the release build; it keeps the published name the JVM one used to have
+        # (ProductNameDisplayGuardTest), and the JVM fallback carries the -jvm suffix.
+        shell: bash
+        env:
+          ARTIFACT_TAG: ${{ needs.android-apk.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mapfile -d '' images < <(find release-assets/native -maxdepth 1 -name '*.AppImage' -print0)
+          test "${#images[@]}" -eq 1 || { echo "::error::expected one native AppImage, found ${#images[@]}"; exit 1; }
+          name="baken-${ARTIFACT_TAG}-linux-x64.AppImage"
+          if [ "${images[0]}" != "release-assets/native/$name" ]; then mv "${images[0]}" "release-assets/native/$name"; fi
+          rm -f release-assets/native/*.AppImage.sha256
+          (cd release-assets/native && sha256sum "$name" > "$name.sha256")
+
       - name: Download Linux desktop AppImage
         uses: actions/download-artifact@v4
         with:
