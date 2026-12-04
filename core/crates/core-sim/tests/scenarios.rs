@@ -860,6 +860,73 @@ fn s18_divergence_both_sides_write_catalog() {
 }
 
 #[test]
+fn s18_recorded_divergence_survives_failover() {
+    run(181, &desktops(3), 1, |sim| async move {
+        members(&sim, &[2, 3], &fast());
+        sim.create_agent(1, AGENT).expect("genesis");
+        sim.turn(1, AGENT, CONV, 2).expect("turn");
+        sim.advance(2_000).await;
+        sim.partition(&[&[1], &[2, 3]]);
+        sim.turn(1, AGENT, CONV, 2).expect("old side");
+        sim.advance(3 * MIN).await;
+        let holder = sim
+            .holders(AGENT)
+            .into_iter()
+            .find(|n| *n != 1)
+            .expect("a failover holder");
+        sim.turn(holder, AGENT, CONV, 2).expect("new side");
+        sim.heal();
+        sim.quiesce().await;
+        let analysis = sim.analysis(holder, AGENT);
+        assert_eq!(analysis.divergences.len(), 1);
+        let id = analysis.divergences[0].inputs.id();
+        let entry = analysis.divergences[0]
+            .recorded_entry
+            .expect("the holder recorded the divergence");
+        // Every replica reports the holder's recording entry, in its analysis and its record.
+        let check = |phase: &str| {
+            for node in 1..=3 {
+                let analysis = sim.analysis(node, AGENT);
+                let divergence = analysis
+                    .divergences
+                    .iter()
+                    .find(|d| d.inputs.id() == id)
+                    .expect("the divergence");
+                assert_eq!(
+                    divergence.recorded_entry,
+                    Some(entry),
+                    "{phase}: node {node}"
+                );
+                let record = sim
+                    .with_store(node, |s| s.read(|t| t.divergence(&id)).expect("read"))
+                    .expect("a divergence record");
+                assert_eq!(record.recorded_entry, Some(entry), "{phase}: node {node}");
+                let entries = divergence_payloads(&sim, node)
+                    .iter()
+                    .filter(|p| p.divergence_id == id)
+                    .count();
+                assert_eq!(entries, 1, "{phase}: node {node} recorded it once");
+            }
+        };
+        check("before failover");
+        // The recording holder fails; the next holder must not record the divergence again.
+        sim.crash(holder);
+        sim.advance(3 * MIN).await;
+        let next = sim
+            .holders(AGENT)
+            .into_iter()
+            .find(|n| *n != holder)
+            .expect("a second failover holder");
+        sim.turn(next, AGENT, CONV, 1)
+            .expect("turn by the next holder");
+        sim.restart(holder);
+        sim.quiesce().await;
+        assert_eq!(sim.holders(AGENT), vec![next]);
+        check("after failover");
+    });
+}
+
+#[test]
 fn the_same_seed_and_steps_give_the_same_run() {
     let digest = || {
         let out = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
