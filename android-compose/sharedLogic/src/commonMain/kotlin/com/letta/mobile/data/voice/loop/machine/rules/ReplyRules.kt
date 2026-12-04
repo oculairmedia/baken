@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.LateReplyPolicy
 import com.letta.mobile.data.voice.SpeechSkipReason
@@ -10,6 +10,12 @@ import com.letta.mobile.data.voice.VoicePort
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUserAction
 import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.PendingReply
+import com.letta.mobile.data.voice.loop.machine.ReplySignal
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
 
 /**
  * What answers report, routed by generation token: the head answer's text is spoken (or held
