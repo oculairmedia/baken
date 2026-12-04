@@ -176,6 +176,17 @@ class LocalVoiceEar(
 
     override fun retry(handle: CapturedAudioHandle): Boolean = memory.taken?.retry(handle) ?: false
 
+    /**
+     * The window is the recogniser's own patience: the first recognition that ends in silence once
+     * the window is open closes it ([VoiceEarEvent.FollowUpClosed]); speech heard first keeps it
+     * from closing. A fallback ear that took over answers for itself.
+     */
+    override fun openFollowUpWindow(): Boolean {
+        memory.taken?.let { return it.openFollowUpWindow() }
+        memory.window.value = true
+        return true
+    }
+
     /** Releases the fallback ear, if one took over, and refuses further local listens. */
     override fun close() {
         memory.closed = true
@@ -196,6 +207,9 @@ internal class LocalEarMemory {
     val outputStarts = MutableStateFlow(0L)
     val commits = Channel<Unit>(Channel.CONFLATED)
     val handover = MutableStateFlow<LocalHandoverReason?>(null)
+
+    /** A bounded follow-up window is open: the next silent recognition closes it. */
+    val window = MutableStateFlow(false)
 
     @Volatile
     var taken: VoiceEar? = null

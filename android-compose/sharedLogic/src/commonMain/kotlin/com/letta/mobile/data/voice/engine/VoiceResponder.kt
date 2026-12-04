@@ -55,6 +55,16 @@ sealed interface VoiceReplyEvent {
         val delta: VoiceText,
     ) : VoiceReplyEvent
 
+    /**
+     * One whole segment whose boundaries the answerer decided (a host that voices its own sentences):
+     * it is spoken as exactly one segment, never merged with the text around it or cut again, so a
+     * mouth playing the host's audio can match segment to audio one for one.
+     */
+    data class Segment(
+        /** The words of the segment. */
+        val text: VoiceText,
+    ) : VoiceReplyEvent
+
     /** The current part of the answer is complete; any partial sentence may be spoken now. */
     data object PartEnded : VoiceReplyEvent
 

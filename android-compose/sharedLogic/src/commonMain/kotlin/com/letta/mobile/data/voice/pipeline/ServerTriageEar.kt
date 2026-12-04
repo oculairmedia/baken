@@ -1,17 +1,15 @@
 package com.letta.mobile.data.voice.pipeline
 
 import com.letta.mobile.data.voice.CapturedAudioHandle
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoiceDecision
+import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
-import com.letta.mobile.data.voice.engine.EarSeed
 import com.letta.mobile.data.voice.engine.VoiceEar
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
-import com.letta.mobile.data.voice.host.HostVoiceException
-import com.letta.mobile.data.voice.host.client.HostTriageLink
-import com.letta.mobile.data.voice.host.client.TriageDecisions
-import com.letta.mobile.data.voice.host.client.TriageReply
-import com.letta.mobile.data.voice.host.client.TriageResult
-import kotlinx.coroutines.CancellationException
+import com.letta.mobile.data.voice.host.client.turn.TriageRoute
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -22,65 +20,94 @@ import kotlinx.coroutines.launch
 
 /**
  * The ear of the hands-free pipeline: it listens with [local] (the device's own recogniser, so it
- * emits exactly the events that ear does) and sends each finished turn's TEXT to the host for triage
- * ([HostTriageLink]); the host's typed answer becomes the turn's [VoiceUtterance]
- * (respond, answered by the ear with its immediate reply, act, escalate to a call, or an empty
- * utterance for a dismissed sound) and carries the host turn the responder then streams. Audio goes to
- * the host only when it asks ([TurnAudio]).
+ * emits exactly the events that ear does) and hands each finished turn's TEXT to the host, which
+ * triages it ([HostTurns.open]): the host's decision becomes the turn's [VoiceUtterance]. Audio goes to
+ * the host only where the context says it must ([TriageContext]); this ear never captures any.
  *
- * Triage runs beside listening, not in front of it: events keep flowing while a turn is triaged, and
- * triaged turns reach the loop in the order they ended. A triage that fails (the host is
- * unreachable, a refusal) does not end the ear or the loop: the turn goes on as a plain utterance, so
- * the responder, which triages by itself when the ear did not, reports the failure for that turn with
- * its retry. Offers made before the end of a turn ([VoiceEarEvent.TentativeEndOfTurn]) are not passed
- * on: the host triages once, at the end, so an early offer's answer could never be matched to it.
+ * - **answer / lookup** (the agent answers): a plain [VoiceDecision.Respond] carrying the host turn;
+ *   the responder streams the turn's reply, its acknowledgement first.
+ * - **quick action**: [VoiceDecision.Act] with the typed action; the host's confirmation streams
+ *   like a reply.
+ * - **escalate**: [VoiceDecision.EscalateToCall]; the host's acknowledgement is the immediate reply and
+ *   no responder runs. The loop hands the call out once it has been spoken.
+ * - **ignore**: an empty utterance, so the loop listens on and nothing is said.
+ * - A turn the host could not decide (unreachable, refused) goes on as a plain utterance with no host
+ *   turn: the responder then starts the turn itself, so a failure is reported once, for that turn,
+ *   with the loop's retry.
  *
- * Everything else ([commitTurn], [setOutputActive], [retry], [seed], [openFollowUpWindow]) is the
- * local ear's.
+ * Triage runs beside listening, not in front of it: events keep flowing while a turn waits on the
+ * host, and triaged turns reach the loop in the order they ended. Offers made before a turn's end
+ * ([VoiceEarEvent.TentativeEndOfTurn]) are not passed on: the host triages once, at the end. A
+ * follow-up window ([openFollowUpWindow]) is the local ear's own outcome; the first turn heard in it
+ * is marked as following the previous turn.
+ *
+ * Everything else ([commitTurn], [setOutputActive], [retry]) is the local ear's.
  */
 class ServerTriageEar(
     private val local: VoiceEar,
-    private val link: HostTriageLink,
-    private val context: TriageContext = TriageContext.Plain,
-    private val audio: TurnAudio = TurnAudio.None,
+    private val turns: HostTurns,
+    private val context: TriageContext = TriageContext.Primary,
+    private val ids: TurnIds = TurnIds.Random,
 ) : VoiceEar {
+    private val last = atomic<VoiceTurnRef?>(null)
+    private val windowOf = atomic<VoiceTurnRef?>(null)
+
     override fun listen(): Flow<VoiceEarEvent> = channelFlow {
         // overflow: one entry per finished turn, consumed as soon as its triage settles; it ends with the listen.
-        val turns = Channel<Deferred<VoiceEarEvent>>(Channel.UNLIMITED)
-        launch { for (turn in turns) send(turn.await()) }
+        val settled = Channel<Deferred<VoiceEarEvent>>(Channel.UNLIMITED)
+        launch { for (turn in settled) send(turn.await()) }
         try {
-            local.listen().collect { event -> route(event, turns) }
+            local.listen().collect { event -> route(event, settled) }
         } finally {
-            turns.close()
+            settled.close()
         }
     }
 
     /**
      * A turn's end is triaged beside listening and delivered in the order the turns ended; every
      * other event goes through at once (a barge-in is never held up by a turn waiting on the host).
-     * Offers before a turn's end are dropped: the host triages once, at the end.
      */
-    private suspend fun ProducerScope<VoiceEarEvent>.route(event: VoiceEarEvent, turns: Channel<Deferred<VoiceEarEvent>>) {
+    private suspend fun ProducerScope<VoiceEarEvent>.route(event: VoiceEarEvent, settled: Channel<Deferred<VoiceEarEvent>>) {
         when (event) {
-            is VoiceEarEvent.EndOfTurn -> turns.send(async { VoiceEarEvent.EndOfTurn(triaged(event.utterance)) })
+            is VoiceEarEvent.EndOfTurn -> settled.send(async { VoiceEarEvent.EndOfTurn(triaged(event.utterance)) })
             is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn -> Unit
             else -> send(event)
         }
     }
 
-    private suspend fun triaged(utterance: VoiceUtterance): VoiceUtterance {
-        if (utterance.isEmpty || utterance.decision != VoiceDecision.Respond) return utterance
-        val outcome = runCatching { decide(utterance) }
-        val error = outcome.exceptionOrNull()
-        if (error is CancellationException) throw error
-        if (error != null && error !is HostVoiceException) throw error
-        return outcome.getOrNull()?.let { TriageDecisions.utterance(utterance.text, it).copy(capture = utterance.capture) } ?: utterance
+    private suspend fun triaged(heard: VoiceUtterance): VoiceUtterance {
+        if (heard.isEmpty || heard.decision != VoiceDecision.Respond) return heard
+        val turn = ids.next()
+        val followUp = windowOf.getAndSet(null)
+        val decided = turns.open(context.forTurn(turn, heard.text, followUp, null))
+        last.value = turn
+        val utterance = utteranceOf(heard, decided)
+        if (utterance.turn == null) turns.forget(turn)
+        return utterance
     }
 
-    private suspend fun decide(utterance: VoiceUtterance): TriageResult = when (val reply = link.triage(context.forTurn(utterance.text))) {
-        is TriageReply.Triaged -> reply.result
-        is TriageReply.AudioRequested -> link.supplyAudio(reply.turn, audio.clipOf(utterance))
+    private fun utteranceOf(heard: VoiceUtterance, decided: TurnTriage): VoiceUtterance = when (decided) {
+        is TurnTriage.Failed -> if (decided.code == null) ignored(heard) else heard
+        is TurnTriage.Decided -> when (decided.route) {
+            TriageRoute.IGNORE -> ignored(heard).also { turns.forget(decided.turn) }
+            TriageRoute.ESCALATE -> VoiceUtterance(
+                text = heard.text,
+                immediateReply = decided.ack,
+                decision = VoiceDecision.EscalateToCall(decided.wantsSeedAudio),
+                capture = heard.capture,
+                turn = decided.turn,
+                followUp = FollowUp.END,
+            )
+            TriageRoute.QUICK_ACTION -> responded(heard, decided, decided.action?.let { VoiceDecision.Act(it) } ?: VoiceDecision.Respond)
+            TriageRoute.ANSWER, TriageRoute.LOOKUP -> responded(heard, decided, VoiceDecision.Respond)
+        }
     }
+
+    private fun responded(heard: VoiceUtterance, decided: TurnTriage.Decided, decision: VoiceDecision): VoiceUtterance =
+        VoiceUtterance(heard.text, decision = decision, capture = heard.capture, turn = decided.turn)
+
+    /** Nothing was meant for the agent: an empty turn, so the loop listens on. */
+    private fun ignored(heard: VoiceUtterance): VoiceUtterance = VoiceUtterance(VoiceText.Empty, capture = heard.capture)
 
     override fun commitTurn() = local.commitTurn()
 
@@ -88,7 +115,9 @@ class ServerTriageEar(
 
     override fun retry(handle: CapturedAudioHandle): Boolean = local.retry(handle)
 
-    override fun seed(preRoll: EarSeed): Boolean = local.seed(preRoll)
-
-    override fun openFollowUpWindow(): Boolean = local.openFollowUpWindow()
+    override fun openFollowUpWindow(): Boolean {
+        val opened = local.openFollowUpWindow()
+        if (opened) windowOf.value = last.value
+        return opened
+    }
 }

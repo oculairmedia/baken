@@ -152,6 +152,7 @@ private class ReplyForwarder(
     suspend fun forward(event: VoiceReplyEvent) {
         when (event) {
             is VoiceReplyEvent.Text -> text(event)
+            is VoiceReplyEvent.Segment -> whole(event)
             VoiceReplyEvent.PartEnded -> flush()
             VoiceReplyEvent.AwaitingLateReply -> flush(ReplySignal.Delegated).also { chunker.startNewPart() }
             is VoiceReplyEvent.EscalateToCall -> send(listOf(ReplySignal.Escalate(event.escalation)))
@@ -167,6 +168,19 @@ private class ReplyForwarder(
             send(listOf(ReplySignal.TextStarted))
         }
         send(spoken(tones.push(event.delta.value)))
+    }
+
+    /** A segment the answerer already cut: what the chunker holds goes out first, then it goes out as it is. */
+    private suspend fun whole(event: VoiceReplyEvent.Segment) {
+        if (event.text.isBlank) return
+        if (!started) {
+            started = true
+            send(listOf(ReplySignal.TextStarted))
+        }
+        send(segments(chunker.flush()))
+        shape.add(event.text.value.length, tone)
+        segmented = true
+        send(listOf(ReplySignal.Segment(event.text)))
     }
 
     /**
