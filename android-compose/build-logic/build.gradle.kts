@@ -42,6 +42,10 @@ gradlePlugin {
             id = "com.letta.mobile.brand"
             implementationClass = "com.letta.mobile.brand.BrandPlugin"
         }
+        create("kotzilla") {
+            id = "com.letta.mobile.kotzilla"
+            implementationClass = "com.letta.mobile.kotzilla.KotzillaPlugin"
+        }
         create("robolectricDeps") {
             id = "com.letta.mobile.robolectric-deps"
             implementationClass = "com.letta.mobile.robolectric.RobolectricDepsPlugin"
