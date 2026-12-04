@@ -224,6 +224,10 @@ interface AppServerClient {
     suspend fun monitorStop(command: AppServerCommand.MonitorStop): AppServerInboundFrame.MonitorStopResponse =
         throw UnsupportedOperationException("monitor_stop is not supported by this client")
 
+    /** Stops a dispatched subagent's background task; see [AppServerCommand.SubagentStop]. */
+    suspend fun subagentStop(command: AppServerCommand.SubagentStop): AppServerInboundFrame.SubagentStopResponse =
+        throw UnsupportedOperationException("subagent_stop is not supported by this client")
+
     suspend fun updateToolset(command: AppServerCommand.UpdateToolset): AppServerInboundFrame.UpdateToolsetResponse =
         throw UnsupportedOperationException("update_toolset is not supported by this client")
 
@@ -563,6 +567,9 @@ class DefaultAppServerClient(
 
     override suspend fun monitorStop(command: AppServerCommand.MonitorStop): AppServerInboundFrame.MonitorStopResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.MonitorStopResponse }) { transport.sendControl(command) }
+
+    override suspend fun subagentStop(command: AppServerCommand.SubagentStop): AppServerInboundFrame.SubagentStopResponse =
+        registry.request(command.requestId, { it as? AppServerInboundFrame.SubagentStopResponse }) { transport.sendControl(command) }
 
     override suspend fun updateToolset(command: AppServerCommand.UpdateToolset): AppServerInboundFrame.UpdateToolsetResponse =
         command.requestId?.let { id ->

@@ -16,6 +16,7 @@ import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.RecentModelsStore
 import com.letta.mobile.data.model.SettingsStoreRecentModels
 import com.letta.mobile.data.model.isIrohBackendUrl
+import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
@@ -29,9 +30,9 @@ import com.letta.mobile.data.session.graph.unservedBrowserSessionStatus
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.subagents.SubagentView
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
-import com.letta.mobile.data.transport.appserver.AppServerApprovalAnswer
+import com.letta.mobile.data.controller.AppServerApprovalAnswer
 import com.letta.mobile.data.transport.appserver.AppServerCommand
-import com.letta.mobile.data.transport.appserver.AppServerRunControls
+import com.letta.mobile.data.controller.AppServerRunControls
 import com.letta.mobile.data.transport.appserver.AppServerTimelineConnection
 import com.letta.mobile.data.transport.appserver.AppServerTimelineTransport
 import com.letta.mobile.runtime.BackendId
@@ -161,6 +162,7 @@ class WasmAppServerClientGateway(
                     SessionChatGateway(
                         admin, timelineTransport(session) { admin.getConversation(it).agentId },
                         graph.channelTransport, session.client,
+                        graph.subagentRepository::agentOfTask,
                     ),
                 )
             }

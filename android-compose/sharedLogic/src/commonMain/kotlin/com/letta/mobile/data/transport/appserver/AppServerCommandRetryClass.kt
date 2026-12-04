@@ -117,6 +117,7 @@ sealed interface AppServerCommandRetryClass {
             is AppServerCommand.CronResume -> AmbiguousMutation(dedupKey = null)
             is AppServerCommand.ExecuteCommand -> AmbiguousMutation(dedupKey = null)
             is AppServerCommand.MonitorStop -> AmbiguousMutation(dedupKey = null)
+            is AppServerCommand.SubagentStop -> AmbiguousMutation(dedupKey = null)
             is AppServerCommand.UpdateToolset -> AmbiguousMutation(dedupKey = null)
             // Memory-file write: content-addressed by path, but a blind re-send
             // could clobber a concurrent edit, so it stays an ambiguous mutation.

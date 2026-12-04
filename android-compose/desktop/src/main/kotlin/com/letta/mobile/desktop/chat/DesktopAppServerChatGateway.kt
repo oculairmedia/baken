@@ -43,6 +43,7 @@ import com.letta.mobile.data.runtime.PermissionModeRegistry
 import com.letta.mobile.data.runtime.pendingApprovalDetails
 import com.letta.mobile.data.runtime.TurnFailureNotice
 import com.letta.mobile.data.runtime.TurnFailureNotices
+import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.transport.appserver.stopBackgroundProcess
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -205,8 +206,16 @@ class DesktopAppServerChatGateway internal constructor(
     override var deviceStatuses: StateFlow<Map<AppServerRuntimeScope, AppServerReceivedFrame>> = MutableStateFlow(emptyMap())
         internal set
 
+    /**
+     * Names an agent-task row's dispatched child agent from the session's subagent registry, so its
+     * stop routes to the App Server's `subagent_stop`; bound with [deviceStatuses]. Left null,
+     * stopping an agent task reports a clear failure instead of pretending the monitor command did.
+     */
+    var agentTaskResolver: AgentTaskResolver? = null
+        internal set
+
     override val stopBackgroundProcess: suspend (AppServerRuntimeScope, String) -> Unit =
-        { runtime, id -> client.stopBackgroundProcess(runtime, ProcessId(id)) }
+        { runtime, id -> client.stopBackgroundProcess(runtime, ProcessId(id), deviceStatuses.value, agentTaskResolver) }
 
     private val modeChanges = EnginePermissionModes(turnEngine as? AppServerTurnEngine, permissionModes)
 

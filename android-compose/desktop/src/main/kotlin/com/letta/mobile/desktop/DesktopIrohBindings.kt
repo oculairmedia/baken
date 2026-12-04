@@ -20,9 +20,11 @@ import com.letta.mobile.desktop.runtime.DesktopLocalNodeRoute
 import com.letta.mobile.data.session.pins.pinSource
 import com.letta.mobile.data.repository.SubagentRepository
 import com.letta.mobile.data.repository.api.SubagentParentScope
+import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.repository.api.rosterForLists
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
+import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.session.ifSupported
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohConnectConfig
@@ -280,6 +282,11 @@ private fun buildDesktopChatController(
         runtime.dataBindings.sessionGraphProvider.current.ifSupported(SessionRoute.AGENTS) { agentRepository }
     }
     val archived = ArchivedConversations(bindings.secureSettingsStore)
+    // The session graph's registry names an agent-task row's child agent, so its stop routes to
+    // `subagent_stop` instead of the monitor route.
+    val agentTaskResolver: AgentTaskResolver = { scope, processId ->
+        runtime.dataBindings.sessionGraphProvider.current.subagentRepository.agentOfTask(scope, processId)
+    }
     return DesktopChatController(
         bootstrapState = runtime.bootstrapState,
         scope = runtime.chatScope,
@@ -294,6 +301,7 @@ private fun buildDesktopChatController(
                         registry = runtime.dataBindings.permissionModeSettings.modes,
                         outboxStore = com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore(bindings.secureSettingsStore),
                     ),
+                    agentTaskResolver = agentTaskResolver,
                 )
             }
                 ?: createDefaultDesktopChatGateway(
@@ -302,6 +310,7 @@ private fun buildDesktopChatController(
                         runtime.dataBindings.permissionModeSettings,
                         runtime.agentDefaults,
                         runtime.canvasSessions,
+                        agentTaskResolver,
                     ),
                 )
         },

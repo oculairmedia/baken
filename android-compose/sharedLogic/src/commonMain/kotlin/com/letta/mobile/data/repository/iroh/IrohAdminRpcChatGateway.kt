@@ -92,6 +92,12 @@ class IrohAdminRpcChatGateway(
     private val heartbeatIntervalMs: Long = STREAM_HEARTBEAT_INTERVAL_MS,
     /** The host's approval relay and the mode chip; null leaves both off. */
     private val approvalControls: com.letta.mobile.data.runtime.IrohApprovalControls? = null,
+    /**
+     * Resolves an agent-task row's dispatched child agent id from this client's subagent registry,
+     * so its stop routes to `subagent_stop`; null leaves agent tasks unresolvable, so stopping one
+     * reports a clear failure instead of pretending the monitor route stopped it.
+     */
+    private val agentTaskResolver: com.letta.mobile.data.transport.appserver.AgentTaskResolver? = null,
 ) : ChatGateway,
     ChatGatewayExtras,
     ConversationSummaryGateway,
@@ -191,7 +197,9 @@ class IrohAdminRpcChatGateway(
 
     override val stopBackgroundProcess:
         suspend (com.letta.mobile.data.transport.appserver.AppServerRuntimeScope, String) -> Unit =
-            { runtime, id -> transport.stopBackgroundProcess(runtime, ProcessId(id)) }
+            { runtime, id ->
+                transport.stopBackgroundProcess(runtime, ProcessId(id), agentTaskResolver)
+            }
 
     override val permissionModes: com.letta.mobile.data.runtime.PermissionModeRegistry?
         get() = approvalControls?.modes?.takeIf { it.supported }?.modes
