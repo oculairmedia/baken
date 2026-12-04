@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.session
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.duplex.DuplexAudioPort
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,12 @@ interface VoiceAudio {
      * listens through the speech server). Creating it opens nothing.
      */
     fun localRecognizer(): LocalSpeechRecognizer? = null
+
+    /**
+     * The Opus codec and speaker Alba duplex voice needs, or null where this platform or device
+     * cannot run it (voice mode then uses the cascade). Creating it opens nothing.
+     */
+    fun duplexAudio(): DuplexAudioPort? = null
 }
 
 /**

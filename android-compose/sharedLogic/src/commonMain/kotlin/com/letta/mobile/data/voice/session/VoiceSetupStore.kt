@@ -7,6 +7,9 @@ import com.letta.mobile.data.voice.SpeechVoiceName
 import com.letta.mobile.data.voice.VoiceEndpointSettings
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.consent.EndpointOrigin
+import com.letta.mobile.data.voice.duplex.DuplexEndpointUrl
+import com.letta.mobile.data.voice.duplex.DuplexSetup
+import com.letta.mobile.data.voice.duplex.VoiceEngineMode
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrant
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrants
 import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
@@ -84,6 +87,8 @@ data class VoiceSetup(
      * it listens through the host; null when it has not. Never exported, like the grants.
      */
     val hostAudioAck: EndpointOrigin? = null,
+    /** Which voice engine to use (the cascade unless the person opted into Alba duplex) and where Alba is. */
+    val duplex: DuplexSetup = DuplexSetup(),
 ) {
     /**
      * Whether the server ear transcribes the turn so far while the person speaks (live partial
@@ -253,6 +258,19 @@ class VoiceSetupStore(
         state.value = read()
     }
 
+    /** Stores which voice engine voice mode uses; takes effect from the next start. */
+    fun setEngineMode(mode: VoiceEngineMode) {
+        settings.putString(KEY_ENGINE_MODE, mode.name)
+        state.value = read()
+    }
+
+    /** Stores the Alba duplex server's address; blank returns to the default. Takes effect from the next start. */
+    fun setDuplexUrl(url: String) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) settings.remove(KEY_DUPLEX_URL) else settings.putString(KEY_DUPLEX_URL, trimmed)
+        state.value = read()
+    }
+
     /** Stores which ear voice mode listens with; takes effect from the next start. */
     fun setListening(listening: VoiceListening) {
         settings.putString(KEY_LISTENING, listening.name)
@@ -341,6 +359,10 @@ class VoiceSetupStore(
         tuning = readTuning(settings),
         deviceOnly = settings.getString(KEY_DEVICE_ONLY) == true.toString(),
         hostAudioAck = settings.getString(KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
+        duplex = DuplexSetup(
+            mode = VoiceEngineMode.entries.firstOrNull { it.name == settings.getString(KEY_ENGINE_MODE) } ?: VoiceEngineMode.CASCADE,
+            url = settings.getString(KEY_DUPLEX_URL)?.takeIf { it.isNotBlank() }?.let(::DuplexEndpointUrl) ?: DuplexEndpointUrl.DEFAULT,
+        ),
     )
 
     /** The stored keys. */
@@ -386,6 +408,12 @@ class VoiceSetupStore(
 
         /** The voice on this device's own server; absent uses the default. */
         const val KEY_VOICE: String = "voice.endpoint.voice"
+
+        /** Which voice engine voice mode uses ([VoiceEngineMode]); absent is the cascade. */
+        const val KEY_ENGINE_MODE: String = "voice.engine"
+
+        /** The Alba duplex server's address; absent is the default. */
+        const val KEY_DUPLEX_URL: String = "voice.duplex.url"
 
     }
 }

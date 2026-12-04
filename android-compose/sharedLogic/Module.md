@@ -851,6 +851,18 @@ Per-destination consent for remote speech endpoints: a grant names one exact ori
 
 An agent's voice core: one short description of how the agent sounds, kept in the agent's memory as its `voice` block and edited by the agent or the person through the agent editor's typed Voice description. The host reads it from that block when it speaks for the agent and sends it to the speech server as `voice_core`; it never comes from a reply or a client's request. Sanitised to one line of at most 200 characters; an agent without the block speaks in the configured named voice.
 
+# Package com.letta.mobile.data.voice.duplex
+
+Alba duplex voice, an opt-in alternative to the cascade: one full-duplex speech model over a single WebSocket. Shared here once for every platform: the playback ledger that acknowledges what the device actually played (its playback head, never bytes written) and honours the server's flushes, the bridge that answers the server's delegated questions through the conversation's own agent and never sends a late answer for a superseded turn or an ended call, the call prompt (persona, agent line and a conversation excerpt within the server's budget), and one call's lifecycle with its fallback to the cascade (busy, setup error, no handshake in 15 s, unreachable). Platforms supply only the Opus codec and the speaker through `DuplexAudioPort`; Android implements it from API 29, the desktop and the web report the mode unavailable.
+
+# Package com.letta.mobile.data.voice.duplex.engine
+
+Voice-mode wiring for Alba duplex: an engine factory that, when the person opted in, gives the session an ear that places the Alba call first and hands over to the cascade's own ear when the call cannot start or ends, so the cascade keeps working exactly as before.
+
+# Package com.letta.mobile.data.voice.duplex.wire
+
+The Alba duplex wire: the binary frame codec (first byte is the kind; unknown kinds are ignored), the JSON events (playback epoch, flush, helper progress, delegation), the client's acknowledgment and delegation-answer frames, Ogg page muxing and demuxing for Opus with CRC checks, and Opus packet durations from the TOC byte. Pure Kotlin.
+
 # Package com.letta.mobile.data.voice.endpoint
 
 An OpenAI-compatible speech client for `POST /v1/audio/transcriptions` (multipart) and `POST /v1/audio/speech` (JSON, streamed audio), built on a caller-supplied Ktor engine with no logging and a redacted bearer key. Failures carry fixed codes (unreachable, unauthorized, rejected, bad response, timed out); diagnostics carry operation, code and status only. The transcriber and the synthesising mouth check a destination grant for the exact endpoint and payload before every request and fail with permission required rather than falling back.

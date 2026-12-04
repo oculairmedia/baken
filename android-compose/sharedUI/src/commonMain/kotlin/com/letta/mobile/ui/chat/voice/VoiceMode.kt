@@ -11,6 +11,7 @@ import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.catalog.SpeechCatalog
+import com.letta.mobile.data.voice.duplex.DuplexStatus
 import com.letta.mobile.data.voice.endpoint.EndpointSpeechCatalog
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
@@ -23,6 +24,7 @@ import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
 import com.letta.mobile.data.voice.session.echoCancelled
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -38,6 +40,8 @@ class VoiceSetupAccess(
     val echoCancelled: Boolean = false,
     /** Whether, and how, this device recognises speech itself (the Listening setting says so). */
     val localListening: LocalSpeechAvailability = LocalSpeechAvailability.UNAVAILABLE,
+    /** Whether this device can run Alba duplex voice (the Voice engine setting says so). */
+    val duplexSupported: Boolean = false,
     /** The host's shared speech setup, reached over the host connection; null without one. */
     val shared: SharedVoiceSetup? = null,
     /** A draft's server's models and voices, asked directly with the key the draft would keep; null where not offered. */
@@ -74,11 +78,12 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val store = VoiceSetupStore(settings = settings, secrets = settings)
         val echoCancelled = audio?.echoCancelled == true
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
+        val duplex = audio?.duplexAudio() != null
         val shared = hostLink?.let(::SharedVoiceSetup)
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
+        VoiceSetupAccess(store, echoCancelled, local, duplex, shared, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
 
@@ -98,6 +103,8 @@ class VoiceModeHandle internal constructor(
     internal val partialTranscript: StateFlow<VoiceText?> = controller.partialTranscript,
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
+    /** The current session's Alba duplex call; null while the session does not use Alba. */
+    internal val duplex: StateFlow<DuplexStatus?> = MutableStateFlow(null),
 ) {
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 

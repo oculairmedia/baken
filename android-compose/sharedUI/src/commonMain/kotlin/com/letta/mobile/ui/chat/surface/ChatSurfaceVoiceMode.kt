@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toArgb
 import com.letta.mobile.data.media.MediaPlaybackCoordinator
+import com.letta.mobile.data.voice.duplex.KtorDuplexConnector
+import com.letta.mobile.data.voice.duplex.engine.DuplexVoiceEngineFactory
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.session.EndpointVoiceEngineFactory
 import com.letta.mobile.data.voice.session.VoiceChatSessions
@@ -37,14 +39,20 @@ import kotlinx.coroutines.launch
  * and stops when the page's owner stops (Android: the app goes to the background).
  */
 @Composable
-internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
+internal fun rememberVoiceMode(sessions: VoiceChatSessions?, agentName: () -> String? = { null }): VoiceModeHandle? {
     val setup = LocalVoiceSetup.current
     if (sessions == null || setup == null) return null
     val audio = rememberVoiceAudio() ?: return null
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
-        val engines = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine)
+        // Alba duplex is tried first when the person opted in; the cascade engines are always its fallback.
+        val engines = DuplexVoiceEngineFactory(
+            EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine),
+            audio,
+            KtorDuplexConnector(::newSpeechHttpEngine),
+            agentName,
+        )
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
         val controller = VoiceModeController(
             sessions,
@@ -55,7 +63,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
             telemetrySink = VoiceModeTelemetry,
             shared = setup.shared,
         )
-        VoiceModeHandle(controller)
+        VoiceModeHandle(controller, duplex = engines.status)
     }
     // The page's scope is still active here (it is forgotten after this effect); the teardown is
     // bounded by the loop's release budget and must outlive the page, so it is not its child.

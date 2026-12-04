@@ -1,0 +1,21 @@
+{
+  "contract": "alba-duplex",
+  "version": 1,
+  "serverToClient": [
+    {"name": "handshake", "kind": 0, "payload": ""},
+    {"name": "playback", "kind": 7, "json": {"type": "playback", "epoch": 7, "frame_s": 0.08}},
+    {"name": "flush", "kind": 7, "json": {"type": "flush", "epoch": 7, "turn": 3, "from": 1.2, "to": 2.5}},
+    {"name": "helper", "kind": 7, "json": {"type": "helper", "id": 3, "what": "played", "kind": "lookup", "turn": "what's on", "answer": ""}},
+    {"name": "delegate-lookup", "kind": 7, "json": {"type": "delegate", "id": "d1", "turn": 4, "kind": "lookup", "question": "what's happening in Toronto this weekend?"}},
+    {"name": "delegate-action", "kind": 7, "json": {"type": "delegate", "id": "d2", "turn": 5, "kind": "action", "question": "remind me at six"}},
+    {"name": "busy", "kind": 5, "payload": "busy"},
+    {"name": "setup-error", "kind": 5, "payload": "Cannot pin 640 frames into a 512-frame budget"},
+    {"name": "reserved-control", "kind": 3, "payload": ""},
+    {"name": "future-kind", "kind": 66, "payload": "ignored"}
+  ],
+  "clientToServer": [
+    {"name": "ack", "kind": 8, "json": {"epoch": 7, "pos": 12.48, "played": 12.4, "drops": [[10.0, 10.08]], "buf": 0.32}},
+    {"name": "delegate-answer", "kind": 9, "json": {"id": "d1", "turn": 4, "answer": "Two concerts and a food festival."}},
+    {"name": "delegate-error", "kind": 9, "json": {"id": "d2", "turn": 5, "error": "run_failed"}}
+  ]
+}

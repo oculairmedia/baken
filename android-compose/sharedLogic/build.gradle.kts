@@ -247,6 +247,7 @@ val contractTestFixtures = listOf(
     Triple("AgentListSlim", "agent.list/slim-list-v1.json", "com.letta.mobile.data.repository.iroh"),
     Triple("FeedDelta", "feed-delta/v1.json", "com.letta.mobile.data.feed.wire"),
     Triple("NodeCarrier", "node-carrier/v1.json", "com.letta.mobile.data.node.carrier"),
+    Triple("AlbaDuplex", "alba-duplex/v1.json", "com.letta.mobile.data.voice.duplex.wire"),
 )
 contractTestFixtures.forEach { (name, fixture, packageName) ->
     val generate = tasks.register("generate${name}TestData") {

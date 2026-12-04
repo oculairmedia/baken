@@ -142,7 +142,7 @@ fun ChatSurface(
     voiceSessions: VoiceChatSessions? = null,
 ) {
     val viewedPort = rememberLaneTranscriptPort(port, recents)
-    val voiceMode = rememberVoiceMode(voiceSessions)
+    val voiceMode = rememberVoiceMode(voiceSessions) { viewedPort.uiState.value.agentName }
     // Lifecycle-aware on Android: a backgrounded app stops collecting, so the owner's
     // WhileSubscribed flows (the composer projection) can stop with it.
     // Held as a State and read only where a value is used: the page itself never reads it, so a

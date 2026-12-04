@@ -17,6 +17,12 @@ object VoiceSettingsKeys {
     /** Interrupting replies by speaking: a toggle, or a note where the microphone cancels its own echo. */
     const val INTERRUPT: String = "voice-interrupt"
 
+    /** Which voice engine voice mode uses: Cascade or Alba duplex. */
+    const val ENGINE: String = "voice-engine"
+
+    /** The Alba duplex server's address. */
+    const val DUPLEX_URL: String = "voice-duplex-url"
+
     /** Which ear voice mode listens with: Automatic, this device only, or the speech server. */
     const val LISTENING: String = "voice-listening"
 

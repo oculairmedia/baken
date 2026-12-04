@@ -4,6 +4,7 @@ import android.content.Context
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.duplex.DuplexAudioPort
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.local.android.AndroidLocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.VoiceAudio
@@ -31,4 +32,7 @@ class AndroidVoiceAudio(context: Context) : VoiceAudio {
     override fun speaker(owner: CoroutineScope): AudioPlayer = audio.heldPlayer(owner)
 
     override fun localRecognizer(): LocalSpeechRecognizer = recognizer
+
+    /** MediaCodec Opus and a voice-communication `AudioTrack`, from Android 10 on ([AndroidDuplexAudio]). */
+    override fun duplexAudio(): DuplexAudioPort? = AndroidDuplexAudio.create()
 }

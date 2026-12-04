@@ -46,6 +46,16 @@
     <string name="voice_action_setup">Set up</string>
     <string name="voice_action_dismiss">Close voice mode</string>
     <string name="voice_action_notice_close">Close</string>
+    <!-- Alba duplex (experimental voice engine) status, shown above the prompt while voice mode runs. -->
+    <string name="voice_duplex_connecting">Connecting to Alba…</string>
+    <string name="voice_duplex_live">Alba is on the call. Talk any time.</string>
+    <string name="voice_duplex_checking">Alba is checking that…</string>
+    <string name="voice_duplex_spoken">Alba is telling you the answer.</string>
+    <string name="voice_duplex_played">Alba told you the answer.</string>
+    <string name="voice_duplex_refused">Alba couldn't confirm that.</string>
+    <string name="voice_duplex_busy">Alba is busy on another call, so voice mode uses the usual voice.</string>
+    <string name="voice_duplex_unavailable">Alba isn't available right now, so voice mode uses the usual voice.</string>
+    <string name="voice_duplex_ended">Alba ended the call; voice mode goes on with the usual voice.</string>
     <string name="voice_notice_handover">This device's speech recognition stopped working, so your speech server is listening now.</string>
 
     <!-- Failures, shared by the status strip and the Voice settings. -->
@@ -77,6 +87,15 @@
     <string name="voice_settings_interrupt">Interrupt by speaking (use headphones)</string>
     <string name="voice_settings_interrupt_help">Without headphones the microphone hears the replies, and they would interrupt themselves. While this is off, press the voice button to interrupt a reply.</string>
     <string name="voice_settings_interrupt_builtin">Speaking over a reply interrupts it: this device cancels its own echo.</string>
+    <string name="voice_settings_engine">Voice engine</string>
+    <string name="voice_settings_engine_cascade">Cascade</string>
+    <string name="voice_settings_engine_cascade_help">Your speech server transcribes, the agent replies, and the reply is read aloud.</string>
+    <string name="voice_settings_engine_duplex">Alba duplex (experimental)</string>
+    <string name="voice_settings_engine_duplex_help">Talk with Alba, a voice model that listens while it speaks. She asks this chat's agent for facts. Falls back to Cascade when she is busy or unreachable.</string>
+    <string name="voice_settings_engine_duplex_unsupported">Alba duplex needs Android 10 or later on this app; this device uses Cascade.</string>
+    <string name="voice_settings_duplex_url">Alba server</string>
+    <string name="voice_settings_duplex_url_help">A ws:// or wss:// address on your private network. Leave blank for the default.</string>
+    <string name="voice_settings_duplex_url_invalid">Use a ws:// or wss:// address.</string>
     <string name="voice_settings_listening">Listen with</string>
     <string name="voice_settings_listening_automatic">Automatic</string>
     <string name="voice_settings_listening_automatic_help">This device's speech recognition where it has one, showing your words as you speak; else the speech server. The speech server still speaks the replies.</string>

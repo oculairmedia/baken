@@ -58,4 +58,7 @@ object VoiceModeTags {
 
     /** The card's action after a failed utterance (Retry, Set up). */
     const val CARD_ACTION: String = "voice-card-action"
+
+    /** The Alba duplex session's status line. */
+    const val DUPLEX: String = "voice-duplex"
 }

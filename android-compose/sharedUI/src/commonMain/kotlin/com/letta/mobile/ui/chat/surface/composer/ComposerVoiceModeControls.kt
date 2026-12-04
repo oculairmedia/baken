@@ -43,6 +43,7 @@ import com.letta.mobile.ui.chat.voice.LocalVoiceMode
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
 import com.letta.mobile.ui.components.LettaInlineNotice
 import com.letta.mobile.ui.chat.voice.VoiceModeTags
+import com.letta.mobile.ui.chat.voice.duplexNoticeText
 import com.letta.mobile.ui.chat.voice.voiceErrorText
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.voice_action_dismiss
@@ -110,7 +111,26 @@ internal fun VoiceModeButton(handle: VoiceModeHandle, size: Dp, iconSize: Dp, mo
 internal fun ComposerVoiceSlot() {
     val handle = LocalVoiceMode.current ?: return
     val state by handle.state.collectAsState()
-    if (state.active) HandoverNotice(handle) else ComposerVoiceNotice()
+    if (state.active) {
+        DuplexNotice(handle)
+        HandoverNotice(handle)
+    } else {
+        ComposerVoiceNotice()
+    }
+}
+
+/** The Alba duplex session's one line (connecting, on the call, the lookup stage, or the fallback to the cascade). */
+@Composable
+private fun DuplexNotice(handle: VoiceModeHandle) {
+    val status by handle.duplex.collectAsState()
+    val text = duplexNoticeText(status) ?: return
+    LettaInlineNotice(
+        message = stringResource(text),
+        modifier = Modifier
+            .widthIn(max = ChatColumnMaxWidth)
+            .testTag(VoiceModeTags.DUPLEX)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /**
