@@ -168,6 +168,7 @@ private fun validateOrigin(origin: String): Url {
     val url = Url(origin)
     require(url.protocol == URLProtocol.HTTP || url.protocol == URLProtocol.HTTPS)
     require(url.host.isNotEmpty() && url.user == null && url.password == null)
-    require(url.encodedQuery.isEmpty() && url.encodedFragment.isEmpty() && url.encodedPath == "/")
+    require(url.encodedQuery.isEmpty() && url.encodedFragment.isEmpty())
+    require(url.encodedPath.isEmpty() || url.encodedPath == "/")
     return url
 }
