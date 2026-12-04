@@ -57,7 +57,7 @@ internal class PersonaPlexLiveSession(
     init {
         pump = scope.launch {
             try {
-                link.incoming.collect { frame -> if (!handle(frame)) return@collect }
+                link.incoming.collect { frame -> handle(frame) }
                 finish(null)
             } finally {
                 out.close()
@@ -79,32 +79,33 @@ internal class PersonaPlexLiveSession(
         }
     }
 
+    /** Queues [event] for the collector; after the call ended it is dropped. */
+    private fun emit(event: LiveVoiceEvent) {
+        out.trySend(event)
+    }
+
     override suspend fun close() {
         pump.cancel()
         link.close()
         out.close()
     }
 
-    /** Handles one server frame; false once the call is over. */
-    private suspend fun handle(frame: DuplexFrame): Boolean {
+    /** Handles one server frame. */
+    private suspend fun handle(frame: DuplexFrame) {
         when (frame) {
             DuplexFrame.Handshake -> {
                 state.ready = true
-                out.send(LiveVoiceEvent.Ready)
+                emit(LiveVoiceEvent.Ready)
             }
             is DuplexFrame.Audio -> {
                 state.noteOutputFrame()
-                out.send(LiveVoiceEvent.AudioDelta(state.item, frame.bytes))
+                emit(LiveVoiceEvent.AudioDelta(state.item, frame.bytes))
             }
-            is DuplexFrame.Text -> out.send(LiveVoiceEvent.TextDelta(state.item, frame.text))
-            DuplexFrame.Error -> {
-                finish(VoiceErrorCode.ENGINE_FAILED)
-                return false
-            }
+            is DuplexFrame.Text -> emit(LiveVoiceEvent.TextDelta(state.item, frame.text))
+            DuplexFrame.Error -> finish(VoiceErrorCode.ENGINE_FAILED)
             is DuplexFrame.Event -> event(frame.json)
             DuplexFrame.Ping, is DuplexFrame.Ack, DuplexFrame.Unknown -> Unit
         }
-        return true
     }
 
     private suspend fun event(json: JsonObject) {
@@ -117,7 +118,7 @@ internal class PersonaPlexLiveSession(
             FLUSH -> {
                 val from = json.number(FROM) ?: return
                 val to = json.number(TO) ?: return
-                if (to >= from) out.send(LiveVoiceEvent.Flush(LiveVoiceSampleRange(SamplePosition(seconds(from)), SamplePosition(seconds(to)))))
+                if (to >= from) emit(LiveVoiceEvent.Flush(LiveVoiceSampleRange(SamplePosition(seconds(from)), SamplePosition(seconds(to)))))
             }
             HELPER -> helper(json.string(WHAT))
         }
@@ -125,10 +126,10 @@ internal class PersonaPlexLiveSession(
 
     private suspend fun helper(what: String?) {
         when (what) {
-            PAUSED -> out.send(LiveVoiceEvent.SpeechStarted)
-            RESUMED -> out.send(LiveVoiceEvent.SpeechStopped)
+            PAUSED -> emit(LiveVoiceEvent.SpeechStarted)
+            RESUMED -> emit(LiveVoiceEvent.SpeechStopped)
             INTERRUPTED -> {
-                out.send(LiveVoiceEvent.SpeechStopped)
+                emit(LiveVoiceEvent.SpeechStopped)
                 done()
             }
             PLAYED, REFUSED, FAILED, DROPPED, CANCELLED -> done()
@@ -136,14 +137,14 @@ internal class PersonaPlexLiveSession(
     }
 
     private suspend fun done() {
-        out.send(LiveVoiceEvent.ResponseDone)
+        emit(LiveVoiceEvent.ResponseDone)
         state.nextItem()
     }
 
     private suspend fun finish(error: VoiceErrorCode?) {
         if (!state.finish()) return
-        error?.let { out.send(LiveVoiceEvent.Error(it)) }
-        out.send(LiveVoiceEvent.Ended)
+        error?.let { emit(LiveVoiceEvent.Error(it)) }
+        emit(LiveVoiceEvent.Ended)
         link.close()
         out.close()
     }

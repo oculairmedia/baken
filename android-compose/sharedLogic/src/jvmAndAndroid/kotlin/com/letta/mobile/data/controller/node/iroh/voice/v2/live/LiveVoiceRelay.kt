@@ -62,7 +62,10 @@ internal class LiveVoiceRelay(
         if (!current.compareAndSet(null, reserved)) throw VoiceV2Refusal(HostVoiceV2ErrorCode.BUSY)
         try {
             val link = connector.open(personas.personaFor(agent))
-            return reserved.start(PersonaPlexLiveSession(link, scope))
+            val session = reserved.start(PersonaPlexLiveSession(link, scope))
+            // Displaced while the model was being opened: the call ends before it begins.
+            if (!devices.isActive(peer, epoch)) reserved.endByHost()
+            return session
         } catch (failure: Throwable) {
             release(reserved)
             throw failure
@@ -82,7 +85,8 @@ internal class LiveVoiceRelay(
             return this
         }
 
-        override val events: Flow<LiveVoiceEvent> get() = inner.events.onCompletion { release(this) }
+        /** The slot is freed when the call itself ends, not when one collector stops listening. */
+        override val events: Flow<LiveVoiceEvent> get() = inner.events.onCompletion { cause -> if (cause == null) release(this) }
 
         override suspend fun send(command: LiveVoiceCommand) {
             if (!devices.isActive(peer, epoch)) throw VoiceV2Refusal(HostVoiceV2ErrorCode.STANDBY)
