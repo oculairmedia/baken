@@ -64,6 +64,10 @@ Internal document viewer surfaces, including the read-only text rendering used b
 
 Drawing handoff waits for the session's durable save result. Repeated identical storage failures retain the mounted draft; a successful retry can switch viewers while the historical storage diagnostic remains visible on the board.
 
+# Package com.letta.mobile.ui.perf
+
+Desktop performance harness for unattended native runs: frame-interval statistics, the first frame, memory and CPU per phase, written as a perf transcript that CI gates as a ratchet. JVM only; it measures the running app and never changes what it renders.
+
 # Package com.letta.mobile.ui.plugin
 
 `RuntimeObjectViewHost` binds an existing host-supplied object to a mount in `PluginRegistryState`, resolving trusted implementations from the existing `CanvasDocumentViewers` registry. It checks source/reference, owner availability/consent, object schema and view contract before rendering. Replacement, configuration change, unbind, disable, failure and unregister dispose the old composition and its effects. Content updates keep the binding. Renderers report recoverable failures through their supplied callback; exceptions from arbitrary trusted Compose code are not sandboxed. This is an in-process shared Android/Desktop/WASM hook, with rendered JVM acceptance; no new product route, remote loader, Penpot integration or capability grant is supplied.
