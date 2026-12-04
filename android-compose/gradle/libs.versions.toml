@@ -92,6 +92,7 @@ texty = "1.0.0-alpha"
 calendar = "2.10.1"
 rive = "11.12.0"
 jna = "5.17.0"
+asm = "9.11.1"
 skiko = "0.9.37.3"
 web-skiko = { strictly = "0.150.1" }
 kotzilla = "3.0.1"
@@ -297,6 +298,7 @@ texty = { module = "com.arjunjadeja:texty", version.ref = "texty" }
 calendar-compose-multiplatform = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
 rive-android = { module = "app.rive:rive-android", version.ref = "rive" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 kotzilla-sdk-compose-jvm = { module = "io.kotzilla:kotzilla-sdk-compose-jvm", version.ref = "kotzilla" }
 compose-desktop-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose-desktop-ui-test" }

@@ -18,6 +18,9 @@ plugins {
     id("org.jetbrains.kotlinx.kover")
     // The `brand` extension: the product name from branding/brand.properties.
     id("com.letta.mobile.brand")
+    // Consumer keep rules for the native bindings (Iroh, the Rust core, Automerge, JNA) from
+    // build-logic's NativeBindingSurface: native-bindings.pro.
+    id("com.letta.mobile.native-bindings")
     // Kotzilla plugin intentionally NOT applied here. The plugin generates
     // code into commonMain that pulls in JVM/Android-only SDK classes
     // (`io.kotzilla.sdk.*`), which breaks Kotlin/Native (hostNative) test

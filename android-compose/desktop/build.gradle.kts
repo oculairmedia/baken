@@ -70,6 +70,10 @@ plugins {
     // The `brand` extension: product name and icon paths from branding/brand.properties.
     id("com.letta.mobile.brand")
     id("com.letta.mobile.kotzilla")
+    // The native image's reachability metadata for the native bindings (JNA, UniFFI, Automerge JNI,
+    // DPAPI), generated from the runtime classpath by build-logic's NativeBindingSurface into the
+    // resources. The build fails when first-party code uses a JNA type no binding covers.
+    id("com.letta.mobile.native-bindings")
 }
 
 // Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true), via

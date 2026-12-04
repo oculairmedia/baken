@@ -175,60 +175,8 @@
 }
 
 # ---------------------------------------------------------------------------
-# JNA + Iroh UniFFI bindings — JNI resolves fields/methods BY NAME (letta-mobile-t7fkg).
-#
-# Same failure class as the NativeLettaCodeNodeBridge keeps above, and just as
-# fatal. JNA's native initIDs() looks up `com.sun.jna.Pointer.peer` by name over
-# JNI. R8 renames that field, the lookup fails, and class-init of the whole Iroh
-# binding dies:
-#
-#   UnsatisfiedLinkError: Can't obtain peer field ID for class com.sun.jna.Pointer
-#     at com.sun.jna.Native.initIDs()
-#     at computer.iroh.UniffiRustCallStatus.<init>()
-#
-# The failure is release/minified ONLY — debug builds are unaffected, which is
-# why this survived undetected until a signed release was actually run over Iroh
-# on a device (prod v0.16.0: "Iroh connection not ready after 30000ms").
-# The .so files (libiroh_ffi.so, libjnidispatch.so) are packaged fine; it is
-# purely the Java-side names being mangled. DO NOT REMOVE — removing these
-# silently kills the Iroh transport in every production build.
--dontwarn com.sun.jna.**
--dontwarn computer.iroh.**
-
-# JNA core: Pointer.peer and Structure fields are read directly by native code.
--keep class com.sun.jna.** { *; }
--keepclassmembers class com.sun.jna.** {
-    <fields>;
-    native <methods>;
-}
-# Any project/library Structure or Callback subclass has its fields mapped by
-# name into the native layout, so field order and names must both survive.
--keepclassmembers class * extends com.sun.jna.Structure {
-    <fields>;
-}
--keep class * implements com.sun.jna.Callback { *; }
-
-# UniFFI-generated Iroh binding: RustBuffer/RustCallStatus and friends are
-# JNA Structures whose fields native Rust writes into by name.
--keep class computer.iroh.** { *; }
--keepclassmembers class computer.iroh.** {
-    <fields>;
-    native <methods>;
-}
-
-# UniFFI-generated Rust core binding (libbaken_core.so): the same failure class as the
-# Iroh binding above. Its RustBuffer/RustCallStatus Structures are written by name from
-# native code and its Library interface methods are bound to native symbols by name, so
-# R8 renaming any of them breaks the core in minified release builds only.
--dontwarn com.letta.mobile.core.ffi.**
--keep class com.letta.mobile.core.ffi.** { *; }
--keepclassmembers class com.letta.mobile.core.ffi.** {
-    <fields>;
-    native <methods>;
-}
-
-# Automerge notebook JNI resolves repository pointers, result variants and
-# callbacks by their Java names. The Android native AAR supplies the .so files
-# but no consumer rules, so retain the Java bridge in minified builds as well.
-# Repo.load runs during application startup, including the benchmark APK.
--keep class org.automerge.** { *; }
+# Native bindings (JNA, the Iroh and Rust core UniFFI bindings, Automerge JNI) are kept by
+# :sharedLogic's consumer rules, sharedLogic/native-bindings.pro, generated from build-logic's
+# NativeBindingSurface: the one declaration that also drives the desktop native image's metadata.
+# Add a binding there, never here. Without those rules a release build loses the Iroh transport
+# (production v0.16.0: "Can't obtain peer field ID for class com.sun.jna.Pointer").
