@@ -5,6 +5,8 @@ import com.letta.mobile.data.model.process.ProcessId
 import com.letta.mobile.data.chat.approval.ApprovalOutboxCoordinator
 import com.letta.mobile.data.chat.approval.OutboxApproval
 import com.letta.mobile.data.chat.approval.OutboxSubmitResult
+import com.letta.mobile.data.repository.api.ISubagentRepository
+import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.runtime.ApprovalRelayClient
 import com.letta.mobile.data.runtime.PendingApprovalDetails
 import com.letta.mobile.data.runtime.PermissionModeRuntime
@@ -39,11 +41,13 @@ class ChatApprovalRelay @Inject constructor(
     private val transport: IChannelTransport,
     /** letta-mobile-bzvro.14: answers made while the link is down, replayed after the reconnect. */
     val outbox: ApprovalOutboxCoordinator,
+    /** Resolves an agent-task row's dispatched child agent, so its stop reaches `subagent_stop`. */
+    private val subagents: ISubagentRepository,
 ) {
     val deviceStatuses get() = transport.deviceStatuses
 
     suspend fun stopBackgroundProcess(runtime: AppServerRuntimeScope, processId: String) =
-        transport.stopBackgroundProcess(runtime, ProcessId(processId))
+        transport.stopBackgroundProcess(runtime, ProcessId(processId), subagents::agentOfTask)
 
     val pendingDetails: StateFlow<Map<String, PendingApprovalDetails>> get() = client.pending
 

@@ -92,6 +92,7 @@ class DualLaneAppServerClient(
     // unsupported, so the drawer's limit slider gave way to "can't change the context limit".
     override suspend fun executeCommand(command: AppServerCommand.ExecuteCommand) = runtime.executeCommand(command)
     override suspend fun monitorStop(command: AppServerCommand.MonitorStop) = runtime.monitorStop(command)
+    override suspend fun subagentStop(command: AppServerCommand.SubagentStop) = runtime.subagentStop(command)
     override suspend fun updateToolset(command: AppServerCommand.UpdateToolset) = runtime.updateToolset(command)
     override suspend fun getReflectionSettings(command: AppServerCommand.GetReflectionSettings) =
         admin.getReflectionSettings(command)

@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop.chat
 
 import com.letta.mobile.data.canvas.CanvasSessionRegistry
+import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
 import com.letta.mobile.data.runtime.PermissionModeSettings
 import com.letta.mobile.data.model.LettaConfig
@@ -87,11 +88,13 @@ internal object DesktopAppServerChatGateways {
         permissionModeSettings: PermissionModeSettings? = null,
         agentDefaults: AgentDefaultsRepository? = null,
         canvasSessions: CanvasSessionRegistry = CanvasSessionRegistry(),
+        agentTaskResolver: AgentTaskResolver? = null,
     ): DesktopAppServerChatGatewayFactory =
         DesktopAppServerChatGatewayBuilder(
             canvasSessions = canvasSessions,
             permissionModeSettings = permissionModeSettings,
             agentDefaults = agentDefaults,
+            agentTaskResolver = agentTaskResolver,
         )
 }
 
@@ -107,5 +110,6 @@ internal fun defaultDesktopAppServerGatewayFactory(
     permissionModeSettings: PermissionModeSettings? = null,
     agentDefaults: AgentDefaultsRepository? = null,
     canvasSessions: CanvasSessionRegistry = CanvasSessionRegistry(),
+    agentTaskResolver: AgentTaskResolver? = null,
 ): DesktopAppServerChatGatewayFactory =
-    DesktopAppServerChatGateways.defaultFactory(permissionModeSettings, agentDefaults, canvasSessions)
+    DesktopAppServerChatGateways.defaultFactory(permissionModeSettings, agentDefaults, canvasSessions, agentTaskResolver)

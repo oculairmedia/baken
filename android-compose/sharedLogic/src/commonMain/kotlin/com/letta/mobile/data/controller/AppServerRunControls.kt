@@ -1,14 +1,11 @@
-package com.letta.mobile.data.transport.appserver
+package com.letta.mobile.data.controller
 
-import com.letta.mobile.data.controller.AppServerApprovalDecisions
-import com.letta.mobile.data.controller.ApprovalRejectedException
-import com.letta.mobile.data.controller.ApprovalSubmission
-import com.letta.mobile.data.controller.ApprovalSubmitResult
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AskUserQuestion
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.runtime.ApprovalBinding
 import com.letta.mobile.data.runtime.AppServerTurnEngine
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 
 /** One approval answer for an App Server conversation. */
 data class AppServerApprovalAnswer(

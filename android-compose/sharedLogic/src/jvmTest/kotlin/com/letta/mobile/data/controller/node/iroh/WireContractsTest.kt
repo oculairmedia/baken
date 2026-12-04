@@ -78,7 +78,7 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
-                    "messages",
+                    "messages", "subagent_stop",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
                 require("controller_state" in host)
@@ -267,6 +267,24 @@ class WireContractsTest {
         )
     } as AppServerClient
 
+    private fun subagentStopNative(host: JsonObject): AppServerClient = Proxy.newProxyInstance(
+        AppServerClient::class.java.classLoader, arrayOf(AppServerClient::class.java),
+    ) { _, method, args ->
+        check(method.name == "subagentStop") { "Unexpected native call: ${method.name}" }
+        val command = args[0] as com.letta.mobile.data.transport.appserver.AppServerCommand.SubagentStop
+        assertTrue(command.requestId.isNotBlank())
+        assertEquals(com.letta.mobile.data.model.AgentId("agent-child-1"), command.agentId)
+        assertEquals(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope("agent-1", "conv-1"), command.runtime)
+        val answer = host.getValue("subagent_stop").jsonObject
+        com.letta.mobile.data.transport.appserver.AppServerInboundFrame.SubagentStopResponse(
+            requestId = command.requestId,
+            runtime = command.runtime,
+            agentId = command.agentId,
+            success = answer.getValue("success").jsonPrimitive.boolean,
+            stopped = answer["stopped"]?.jsonPrimitive?.boolean ?: false,
+        )
+    } as AppServerClient
+
     private fun toolsetNative(host: JsonObject): AppServerClient = Proxy.newProxyInstance(
         AppServerClient::class.java.classLoader, arrayOf(AppServerClient::class.java),
     ) { _, method, args ->
@@ -362,6 +380,7 @@ class WireContractsTest {
         host?.containsKey("agents") == true -> agentNative(host)
         host?.containsKey("messages") == true -> messagesNative(host)
         host?.containsKey("monitor_success") == true -> monitorNative(host)
+        host?.containsKey("subagent_stop") == true -> subagentStopNative(host)
         host?.containsKey("toolset_response") == true -> toolsetNative(host)
         host?.containsKey("cron_control") == true -> cronControlNative(host)
         host?.containsKey("execute_command_response") == true -> commandNative(host)

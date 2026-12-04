@@ -201,17 +201,32 @@ data class RedialWhileTurnActive(
 )
 
 /**
- * Stop one host-owned process. The next host snapshot, rather than this acknowledgement, removes its row.
- * A not-found reply means the requested process is already absent, so it completes like a stop.
+ * Stop one host-owned process, routed by its row's kind in the latest device-status snapshot.
+ * The next host snapshot, rather than this acknowledgement, removes its row.
+ *
+ * An [com.letta.mobile.data.transport.appserver.AGENT_TASK_PROCESS_KIND] row stops its dispatched
+ * subagent — the child agent [resolve] names from the caller's subagent registry — through the
+ * `subagent_agent_id` arm of the stop route, which the wrapper forwards as the App Server's
+ * `subagent_stop` command. A row that resolves to no agent fails clearly instead of being sent to
+ * the monitor arm, which the App Server could only answer "Monitor not found". Every other kind
+ * stops through the monitor arm, where a not-found reply means the process is already absent and
+ * completes the stop.
  */
 suspend fun IChannelTransport.stopBackgroundProcess(
     runtime: com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,
     processId: ProcessId,
+    resolve: com.letta.mobile.data.transport.appserver.AgentTaskResolver? = null,
 ) {
+    val subagent = com.letta.mobile.data.transport.appserver.agentTaskSubagentOrNull(
+        deviceStatuses.value, runtime, processId, resolve,
+    )
     val body = kotlinx.serialization.json.buildJsonObject {
         put("agent_id", kotlinx.serialization.json.JsonPrimitive(runtime.agentId))
         put("conversation_id", kotlinx.serialization.json.JsonPrimitive(runtime.conversationId))
         put("process_id", kotlinx.serialization.json.JsonPrimitive(processId.value))
+        if (subagent != null) {
+            put("subagent_agent_id", kotlinx.serialization.json.JsonPrimitive(subagent.value))
+        }
     }
     val response = adminRpc("monitor.stop", "", body.toString())
     check(response.success || isMonitorNotFound(response.error)) {

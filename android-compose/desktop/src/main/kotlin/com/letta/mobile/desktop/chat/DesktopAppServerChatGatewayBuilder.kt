@@ -22,6 +22,7 @@ import com.letta.mobile.data.runtime.permissionGovernedTurnStackSpec
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
 import com.letta.mobile.data.runtime.PermissionModeRegistry
 import com.letta.mobile.data.runtime.PermissionModeSettings
+import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.transport.appserver.AppServerReadinessExpectation
 import com.letta.mobile.data.transport.api.AppServerClientChannel
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -78,6 +79,8 @@ class DesktopAppServerChatGatewayBuilder(
     permissionModeSettings: PermissionModeSettings? = null,
     /** letta-mobile-k5nbq.9: per-agent default cwd carried on a new conversation's `runtime_start`. */
     private val agentDefaults: AgentDefaultsRepository? = null,
+    /** Resolves an agent-task row's child agent for its stop; see [DesktopAppServerChatGateway]. */
+    private val agentTaskResolver: AgentTaskResolver? = null,
     /**
      * letta-mobile-by4vm.56: where an iroh:// session's generations come from, given the address,
      * the access token and the session's client scope. Tests substitute generations that need no
@@ -221,7 +224,10 @@ class DesktopAppServerChatGatewayBuilder(
                     leases.forEach { it.close() }
                     clientScope.cancel()
                 },
-            ).apply { deviceStatuses = AppServerClientChannel(opened.client, clientScope).deviceStatuses }
+            ).apply {
+                deviceStatuses = AppServerClientChannel(opened.client, clientScope).deviceStatuses
+                agentTaskResolver = this@DesktopAppServerChatGatewayBuilder.agentTaskResolver
+            }
         } catch (error: Throwable) {
             router.detach()
             leases.forEach { it.close() }

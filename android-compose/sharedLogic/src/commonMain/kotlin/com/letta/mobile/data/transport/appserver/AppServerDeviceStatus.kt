@@ -1,7 +1,5 @@
 package com.letta.mobile.data.transport.appserver
 
-import com.letta.mobile.data.model.process.ProcessId
-
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -227,34 +225,6 @@ private fun JsonObject.firstArray(vararg keys: String): JsonArray? =
 
 private fun JsonObject.stringListOrEmpty(vararg keys: String): List<String> =
     firstArray(*keys)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull } ?: emptyList()
-
-/**
- * The host's reply to stopping a process id it does not own as a monitor: the process is already
- * absent. Agent tasks and bash rows answer it too, because the App Server exposes no command that
- * stops those by id.
- */
-internal const val MONITOR_NOT_FOUND_ERROR = "Monitor not found"
-
-/**
- * Whether a stop reply names the process as already absent, so the stop needs no further action:
- * only a host snapshot removes the row, and this reply must not surface as a failure.
- */
-internal fun isMonitorNotFound(error: String?): Boolean =
-    error?.contains(MONITOR_NOT_FOUND_ERROR, ignoreCase = true) == true
-
-/**
- * Native binding for the shared process shelf; only a host snapshot changes the visible rows.
- * A not-found reply means the requested process is already absent, so it completes like a stop.
- */
-@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-suspend fun AppServerClient.stopBackgroundProcess(runtime: AppServerRuntimeScope, processId: ProcessId) {
-    val response = monitorStop(AppServerCommand.MonitorStop(
-        requestId = kotlin.uuid.Uuid.random().toString(), processId = processId.value, runtime = runtime,
-    ))
-    check(response.success || isMonitorNotFound(response.error)) {
-        response.error ?: "Could not stop background process"
-    }
-}
 
 internal fun AppServerInboundFrame.deviceStatusPayload(): Pair<AppServerRuntimeScope, JsonObject>? = when (this) {
     is AppServerInboundFrame.UpdateDeviceStatus -> runtime to deviceStatus
