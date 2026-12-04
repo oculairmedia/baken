@@ -52,8 +52,7 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
                     entry.isFile && entry.name.endsWith(".jar") -> ZipFile(entry).use { zip ->
                         for (zipEntry in zip.entries()) {
                             val path = zipEntry.name
-                            if (zipEntry.isDirectory || !path.endsWith(".class") || path.startsWith("META-INF/")) continue
-                            if (path.endsWith("module-info.class")) continue
+                            if (zipEntry.isDirectory || !isScannedClassFile(path)) continue
                             val bytes = zip.getInputStream(zipEntry).use { it.readBytes() }
                             read(bytes, isFirstParty)?.let { found.putIfAbsent(it.name, it) }
                         }
@@ -108,6 +107,10 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
         }
 
         private const val CONSTANT_CLASS = 7
+
+        /** A class file of the jar's own, not a multi-release variant under META-INF or a module descriptor. */
+        private fun isScannedClassFile(path: String): Boolean =
+            path.endsWith(".class") && !path.startsWith("META-INF/") && !path.endsWith("module-info.class")
 
         private fun String.binaryName(): String = replace('/', '.')
     }

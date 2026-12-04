@@ -41,41 +41,41 @@ class NativeBindingCoverageTest {
         .distinct()
     private val index = ClassIndex.scan(classpath, surface::isFirstParty)
 
-    private fun ReachabilityMetadata.Result.entry(cls: Class<*>): Map<String, Any>? =
-        reflection.firstOrNull { it["type"] == cls.name }
+    private fun ReachabilityMetadata.Result.entry(cls: Class<*>): ReflectionEntry? =
+        reflection.firstOrNull { !it.proxy && it.type == cls.name }
 
     private fun ReachabilityMetadata.Result.hasProxy(cls: Class<*>): Boolean =
-        reflection.any { it["type"] == mapOf("proxy" to listOf(cls.name)) }
+        reflection.any { it.proxy && it.type == cls.name }
 
     @Test
     fun `a by-value Structure is registered by its type, whatever its name`() {
         val result = ReachabilityMetadata.compute(index, surface)
         for (cls in listOf(FakeRustBuffer::class.java, FakeRustBuffer.UniffiByValue::class.java)) {
             val entry = assertNotNull(result.entry(cls), "${cls.name} must be registered")
-            assertEquals(true, entry["allPublicFields"])
-            assertEquals(true, entry["allDeclaredConstructors"])
-            assertEquals(true, entry["jniAccessible"])
-            assertNull(entry["condition"], "a callback argument is never reached statically, so no typeReached condition")
+            assertTrue(entry.allPublicFields)
+            assertTrue(entry.allDeclaredConstructors)
+            assertTrue(entry.jniAccessible)
+            assertFalse("condition" in entry.toJson(), "a callback argument is never reached statically, so no typeReached condition")
         }
     }
 
     @Test
     fun `callbacks, libraries and directly mapped classes are registered`() {
         val result = ReachabilityMetadata.compute(index, surface)
-        assertEquals(true, result.entry(FakeFutureComplete::class.java)?.get("allPublicMethods"))
+        assertEquals(true, result.entry(FakeFutureComplete::class.java)?.allPublicMethods)
         assertTrue(result.hasProxy(FakeFutureComplete::class.java))
-        assertEquals(true, result.entry(FakeFutureCompleteImpl::class.java)?.get("jniAccessible"))
+        assertEquals(true, result.entry(FakeFutureCompleteImpl::class.java)?.jniAccessible)
         assertTrue(result.hasProxy(FakeLib::class.java))
-        assertEquals(true, result.entry(FakeDirectLib::class.java)?.get("allDeclaredMethods"))
+        assertEquals(true, result.entry(FakeDirectLib::class.java)?.allDeclaredMethods)
         assertNull(result.entry(FakeConverter::class.java), "ordinary binding code is left to static analysis")
     }
 
     @Test
     fun `every class of a JNI binding is registered whole`() {
         val entry = assertNotNull(ReachabilityMetadata.compute(index, surface).entry(FakeHubPointer::class.java))
-        assertEquals(true, entry["jniAccessible"])
-        assertEquals(true, entry["allDeclaredFields"])
-        assertEquals(true, entry["unsafeAllocated"])
+        assertTrue(entry.jniAccessible)
+        assertTrue(entry.allDeclaredFields)
+        assertTrue(entry.unsafeAllocated)
     }
 
     @Test
@@ -98,7 +98,7 @@ class NativeBindingCoverageTest {
     @Test
     fun `R8 keeps every class the native image registers for an Android binding`() {
         val result = ReachabilityMetadata.compute(index, surface)
-        val registered = result.reflection.mapNotNull { it["type"] as? String }
+        val registered = result.reflection.map { it.type }
         assertTrue(registered.isNotEmpty())
         for (name in registered) {
             assertTrue(R8KeepRules.keeps(name, index.jnaSupertypesOf(name, surface), surface), "R8 does not keep $name")
@@ -106,6 +106,15 @@ class NativeBindingCoverageTest {
         val rules = R8KeepRules.render(surface)
         assertTrue("-keep class $fixture.uniffi.** { *; }" in rules)
         assertTrue("-keep class $fixture.jni.** { *; }" in rules)
+    }
+
+    @Test
+    fun `entries serialize to the reachability-metadata format`() {
+        assertEquals(
+            "{ \"type\": \"a.B\$C\", \"jniAccessible\": true, \"allDeclaredMethods\": true }",
+            ReflectionEntry(type = "a.B\$C", jniAccessible = true, allDeclaredMethods = true).toJson(),
+        )
+        assertEquals("{ \"type\": { \"proxy\": [\"a.Lib\"] } }", ReflectionEntry(type = "a.Lib", proxy = true).toJson())
     }
 
     @Test
