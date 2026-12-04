@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.engine
 
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
@@ -62,6 +63,16 @@ sealed interface VoiceReplyEvent {
      * agent delegation). The loop may go back to listening.
      */
     data object AwaitingLateReply : VoiceReplyEvent
+
+    /**
+     * The answerer asks to move the conversation onto a call. The loop hands the request out
+     * ([com.letta.mobile.data.voice.loop.VoiceLoop.escalations]) once it has finished speaking; the
+     * answer itself ends with its own [Completed].
+     */
+    data class EscalateToCall(
+        /** What is being asked for. */
+        val escalation: CallEscalation,
+    ) : VoiceReplyEvent
 
     /** The answer is complete. */
     data object Completed : VoiceReplyEvent
