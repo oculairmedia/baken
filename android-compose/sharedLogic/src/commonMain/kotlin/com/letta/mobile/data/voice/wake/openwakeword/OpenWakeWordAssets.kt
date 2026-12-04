@@ -28,7 +28,8 @@ import okio.Path
 /**
  * Fetches the host catalog and downloads its pinned openWakeWord models only after [isEnabled].
  * Model pins are host-provided; use a trusted origin because a host controls both models and pins.
- * [directory] must be an app-private directory. The supplied filesystem must support atomic rename.
+ * [directory] must be an exclusive app-private directory; [remove] deletes it recursively.
+ * The supplied filesystem must support atomic rename.
  * Requests do not follow redirects; the caller owns the HTTP engine and must call [close].
  */
 class OpenWakeWordAssets(
@@ -47,7 +48,10 @@ class OpenWakeWordAssets(
     /** Most recently fetched and validated host catalog; null until explicitly refreshed. */
     val catalog: StateFlow<OpenWakeWordCatalog?> = mutableCatalog
 
-    /** Fetches the current catalog after opt-in; clears a stale catalog on any failure. */
+    /**
+     * Fetches the current catalog after opt-in; clears a stale catalog on any failure. A malformed
+     * catalog is reported as [WakeAssetFailure.DIGEST_MISMATCH] and is never made available.
+     */
     suspend fun refreshCatalog(): OpenWakeWordCatalogResult = mutex.withLock {
         mutableCatalog.value = null
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
