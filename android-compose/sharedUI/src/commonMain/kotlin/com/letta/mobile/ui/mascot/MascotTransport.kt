@@ -593,15 +593,13 @@ private class SeatDrag(val flight: MascotTransport.Flight, val feel: MascotDragF
  */
 private fun Modifier.seatInput(handlers: SeatHandlers, hover: MutableInteractionSource, drag: SeatDrag): Modifier {
     val hoverInput = if (handlers.editable) Modifier.hoverable(hover) else Modifier
-    val dragInput = if (handlers.draggable) {
-        // The open hand over a character that can be picked up, the closed hand while it is held.
-        val cursor = if (drag.feel.held) grabbingPointerIcon() else grabPointerIcon()
-        Modifier.pointerHoverIcon(cursor).seatDrag(handlers, drag)
-    } else {
-        Modifier
-    }
+    val dragInput = if (handlers.draggable) Modifier.seatDragCursor(drag.feel).seatDrag(handlers, drag) else Modifier
     return then(handlers.passThrough()).then(hoverInput).then(dragInput)
 }
+
+/** The open hand over a character that can be picked up, the closed hand while it is held. */
+private fun Modifier.seatDragCursor(feel: MascotDragFeel): Modifier =
+    pointerHoverIcon(if (feel.held) grabbingPointerIcon() else grabPointerIcon())
 
 /**
  * Drags the character for [handlers]. A gesture is taken (its slop consumed) only when the seat's

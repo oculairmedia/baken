@@ -15,6 +15,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shell.ShellChatPort
 import com.letta.mobile.data.shell.ShellConversationRef
+import com.letta.mobile.data.shell.SessionShellChatPort
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceNavigator
 import com.letta.mobile.data.shell.ShellWorkspaceState
@@ -79,17 +80,14 @@ class ShellMouseNavigationTest {
         release(button)
     }
 
-    private class RecordingChat(private val all: List<ShellConversationRef>) : ShellChatPort {
+    /** Lists [all] and records each selection; the verbs this test never uses do nothing (no owner). */
+    private class RecordingChat(private val all: List<ShellConversationRef>) : ShellChatPort by SessionShellChatPort() {
         val selected = mutableListOf<ConversationId>()
         override val selectedConversation: ConversationId? get() = selected.lastOrNull()
         override fun conversations(): List<ShellConversationRef> = all
         override fun selectConversation(conversation: ConversationId) {
             selected += conversation
         }
-        override fun createConversationForAgent(agent: AgentId, onCreated: (ConversationId) -> Unit) = Unit
-        override fun startNewChat(agent: AgentId?) = Unit
-        override fun send(conversation: ConversationId, text: String) = Unit
-        override fun stageComposerText(text: String) = Unit
     }
 
     private companion object {

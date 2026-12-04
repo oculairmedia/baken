@@ -92,16 +92,13 @@ class ShellNavigationHistoryTest {
         return Triple(state, chat, ShellWorkspaceNavigator(state, chat))
     }
 
-    private class RecordingChat(private val all: List<ShellConversationRef>) : ShellChatPort {
+    /** Lists [all] and records each selection; the verbs this test never uses do nothing (no owner). */
+    private class RecordingChat(private val all: List<ShellConversationRef>) : ShellChatPort by SessionShellChatPort() {
         val selected = mutableListOf<ConversationId>()
         override val selectedConversation: ConversationId? get() = selected.lastOrNull()
         override fun conversations(): List<ShellConversationRef> = all
         override fun selectConversation(conversation: ConversationId) {
             selected += conversation
         }
-        override fun createConversationForAgent(agent: AgentId, onCreated: (ConversationId) -> Unit) = Unit
-        override fun startNewChat(agent: AgentId?) = Unit
-        override fun send(conversation: ConversationId, text: String) = Unit
-        override fun stageComposerText(text: String) = Unit
     }
 }

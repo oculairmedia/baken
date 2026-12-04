@@ -567,20 +567,13 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private fun publishSelection(saved: CurrentFocusSnapshot, record: Boolean = true) {
         check(saved.copy(sourceKey = sourceKey ?: "unbound").valid())
         if (record) navigationHistory.leave(location(), ShellLocation(saved.focus, saved.editorRoute))
-        val sameAgent = saved.focus.agentId == currentFocus.agentId
-        val sameConversation = sameAgent && saved.focus.conversationId == currentFocus.conversationId &&
-            saved.focus.chatMode == currentFocus.chatMode
-        val selected = saved.focus.conversationId
-        val nextTabs = if (selected != null && ShellRoute.decode(saved.focus.pageRoute)?.isChatPage == true) {
-            ConversationTabsReducer.select(saved.tabs(), selected.value)
-        } else {
-            saved.tabs()
-        }
+        val next = saved.focus
         value = value.copy(
-            saved = saved.withTabs(nextTabs),
+            saved = saved.withTabs(saved.tabsShowingSelection()),
             revision = focusRevision + 1,
-            agentAvailability = if (sameAgent) agentAvailability else FocusAvailability.Unknown,
-            conversationAvailability = if (sameConversation) conversationAvailability else FocusAvailability.Unknown,
+            agentAvailability = if (next.sameAgentAs(currentFocus)) agentAvailability else FocusAvailability.Unknown,
+            conversationAvailability =
+                if (next.sameConversationAs(currentFocus)) conversationAvailability else FocusAvailability.Unknown,
             settled = null,
         )
     }
@@ -612,6 +605,20 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         )
         return true
     }
+}
+
+/** Whether this focus asks for the same agent as [current]. */
+private fun CurrentFocus.sameAgentAs(current: CurrentFocus): Boolean = agentId == current.agentId
+
+/** Whether this focus asks for the same conversation, in the same chat mode, as [current]. */
+private fun CurrentFocus.sameConversationAs(current: CurrentFocus): Boolean =
+    sameAgentAs(current) && conversationId == current.conversationId && chatMode == current.chatMode
+
+/** The tabs with the selected conversation shown in them, when the focus is a chat page on one. */
+private fun CurrentFocusSnapshot.tabsShowingSelection(): ConversationTabsState {
+    val selected = focus.conversationId ?: return tabs()
+    val onChatPage = ShellRoute.decode(focus.pageRoute)?.isChatPage == true
+    return if (onChatPage) ConversationTabsReducer.select(tabs(), selected.value) else tabs()
 }
 
 /** The overlay stack's flags: each is open or not. */
