@@ -14,8 +14,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * The one entry point a row draws its attachments through. Images go to [images] (the grid, prompt
- * grid or thumbnail strip, with the page's viewer over only the images); audio, video and other
+ * The one entry point a row draws its attachments through. Images go to [images] (one bounded image or a carousel, with the page's viewer over only the images); audio, video and other
  * files follow as media cards in the image cells' shape. A row with only images draws exactly
  * what [images] draws.
  */
@@ -24,7 +23,7 @@ internal fun ChatMediaAttachments(
     attachments: ImmutableList<UiMediaAttachment>,
     onImageTap: (images: List<UiMediaAttachment>, index: Int) -> Unit,
     modifier: Modifier = Modifier,
-    images: @Composable (tap: ImageTap, modifier: Modifier) -> Unit = { tap, cell -> ChatImageAttachmentsGrid(tap, cell) },
+    images: @Composable (tap: ImageTap, modifier: Modifier) -> Unit = { tap, cell -> ChatImageAttachments(tap, cell) },
 ) {
     if (attachments.isEmpty()) return
     val (pictures, media) = remember(attachments) {

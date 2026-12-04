@@ -2,7 +2,6 @@ package com.letta.mobile.ui.theme
 
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.ui.theme.tokens.LettaFeedbackMotion
-import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
 import androidx.compose.ui.unit.dp
 
 /**
@@ -25,11 +24,17 @@ object ChatRowDimens {
     /** Placeholder height until an attached image has a decoded aspect ratio. */
     val imageSingleHeight: Dp = 220.dp
 
-    /** Portrait attachments fit whole inside this cap; square and landscape images follow their width. */
-    val imageSingleMaxHeight: Dp = LettaSurfaceSizes.inlineMediaMaxHeight
+    /** A single attached image fits whole inside this height, landscape or portrait; it is never upscaled. */
+    val imageSingleMaxHeight: Dp = 280.dp
 
-    /** Each cell when several images share a row. */
-    val imageGridHeight: Dp = 128.dp
+    /** A single attached image's width cap on a pointer host; a phone keeps the bubble's width. */
+    val imageSingleMaxWidth: Dp = 360.dp
+
+    /** Width of each cell of a message's image carousel. */
+    val carouselItemWidth: Dp = 220.dp
+
+    /** Height of each cell of a message's image carousel. */
+    val carouselItemHeight: Dp = 160.dp
 
     /** Pinned prompt thumbnails: small enough that the sticky card never blows the fold. */
     val thumbnailWidth: Dp = 56.dp
@@ -44,13 +49,8 @@ object ChatRowDimens {
     /** Diff rows rendered before the block stops (the copy action still carries everything). */
     const val diffVisibleLines: Int = 200
 
-    /** Images shown in a grid / thumbnail strip before the rest collapse to a count. */
-    const val gridMaxImages: Int = 4
+    /** Images shown in the docked prompt's thumbnail strip before the rest collapse to a "+N" count. */
     const val stripMaxImages: Int = 6
-
-    /** A phone prompt's images: three up at most, each cell this tall. */
-    const val promptGridMaxImages: Int = 3
-    val promptGridCellHeight: Dp = 120.dp
 
     /** A docked (sticky) prompt's images shrink to thumbnails no taller than this. */
     val dockedPromptImageMaxHeight: Dp = 72.dp
