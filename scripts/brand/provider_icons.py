@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Regenerates the provider logos in sharedUI (com.letta.mobile.ui.providers.icons) from upstream SVGs.
+
+Usage: provider_icons.py LOBE_ICONS_DIR SIMPLE_ICONS_DIR OUT_DIR
+  LOBE_ICONS_DIR    the icons/ folder of the @lobehub/icons-static-svg npm package (1.107.0)
+  SIMPLE_ICONS_DIR  the icons/ folder of the simple-icons npm package (16.39.0)
+  OUT_DIR           sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/providers/icons
+
+Upstream path data packs arc flags without separators ("a1 1 0 01-1 1") and repeats commands
+implicitly. Compose's PathParser drops an implicitly repeated arc whose flags are packed, so the
+logo draws garbled. Every path is rewritten with one explicit command per segment and spaced
+arguments, which parses the same everywhere; ProviderIconGeometryTest guards it.
+"""
+import re,sys,os
+LOBE,SIMPLE,OUT=sys.argv[1:4]
+ARGS={'m':2,'l':2,'h':1,'v':1,'c':6,'s':4,'q':4,'t':2,'a':7,'z':0}
+NUM=re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?')
+def parse(d):
+    i=0;out=[];cmd=None
+    def ws():
+        nonlocal i
+        while i<len(d) and d[i] in ' ,\t\n': i+=1
+    while True:
+        ws()
+        if i>=len(d): break
+        if d[i].isalpha():
+            cmd=d[i];i+=1
+            if cmd in 'zZ': out.append((cmd,[]));continue
+        n=ARGS[cmd.lower()];args=[]
+        for k in range(n):
+            ws()
+            if cmd.lower()=='a' and k in (3,4):
+                args.append(float(d[i]));i+=1
+            else:
+                m=NUM.match(d,i);args.append(float(m.group()));i=m.end()
+        out.append((cmd,args))
+        if cmd=='m': cmd='l'
+        elif cmd=='M': cmd='L'
+    return out
+def fmt(v):
+    s=('%.4f'%v).rstrip('0').rstrip('.')
+    return '0' if s in ('-0','') else s
+def normalize(d):
+    return ''.join(c+' '.join(fmt(a) if not(c.lower()=='a' and k in (3,4)) else str(int(a)) for k,a in enumerate(args)) for c,args in parse(d))
+# kotlin val, display name, set, svg file
+ICONS=[
+ ('Anthropic','Anthropic','lobe','anthropic'),('Azure','Azure','lobe','azure'),('Baseten','Baseten','lobe','baseten'),
+ ('Bedrock','Amazon Bedrock','lobe','bedrock'),('Cerebras','Cerebras','lobe','cerebras'),('Cloudflare','Cloudflare','lobe','cloudflare'),
+ ('Cohere','Cohere','lobe','cohere'),('DeepSeek','DeepSeek','lobe','deepseek'),('Fireworks','Fireworks','lobe','fireworks'),
+ ('Gemini','Gemini','lobe','gemini'),('GitHubCopilot','GitHub Copilot','lobe','githubcopilot'),('Groq','Groq','lobe','groq'),
+ ('HuggingFace','Hugging Face','lobe','huggingface'),('Kimi','Kimi','lobe','kimi'),('LmStudio','LM Studio','lobe','lmstudio'),
+ ('MiniMax','MiniMax','lobe','minimax'),('Mistral','Mistral','lobe','mistral'),('Moonshot','Moonshot','lobe','moonshot'),
+ ('Nvidia','NVIDIA','lobe','nvidia'),('Ollama','Ollama','lobe','ollama'),('OpenAi','OpenAI','lobe','openai'),
+ ('OpenRouter','OpenRouter','lobe','openrouter'),('Perplexity','Perplexity','lobe','perplexity'),('Qwen','Qwen','lobe','qwen'),
+ ('SambaNova','SambaNova','lobe','sambanova'),('Together','Together AI','lobe','together'),('VertexAi','Vertex AI','lobe','vertexai'),
+ ('Xai','xAI','lobe','xai'),('Zai','Z.ai','lobe','zai'),
+ ('Ling','Ling','lobe','ling'),('OpenCode','OpenCode','lobe','opencode'),('TypeSafe','TypeSafe AI','lobe','typesafeai'),
+ ('Vercel','Vercel','simple','vercel'),('Xiaomi','Xiaomi','simple','xiaomi'),
+]
+SRC={'lobe':('lobe-icons 1.107.0 (MIT, https://github.com/lobehub/lobe-icons)','lobehub-icons-static-svg'),
+     'simple':('Simple Icons 16.39.0 (CC0-1.0, https://github.com/simple-icons/simple-icons)','simple-icons')}
+W=108
+def chunks(s):
+    return [s[i:i+W] for i in range(0,len(s),W)]
+report=[]
+for val,title,kind,svg in ICONS:
+    src=open(os.path.join(LOBE if kind=='lobe' else SIMPLE,svg+'.svg'),encoding='utf8').read()
+    vb=re.search(r'viewBox="([^"]+)"',src).group(1); assert vb=='0 0 24 24',(svg,vb)
+    rootrule=re.search(r'<svg[^>]*fill-rule="evenodd"',src) is not None
+    paths=[]
+    for m in re.finditer(r'<path([^>]*)>',src):
+        attrs=m.group(1)
+        d=re.search(r'\sd="([^"]+)"',attrs).group(1)
+        op=re.search(r'(?:fill-)?opacity="([^"]+)"',attrs)
+        rule=re.search(r'fill-rule="([^"]+)"',attrs)
+        even=(rule.group(1)=='evenodd') if rule else rootrule
+        paths.append((normalize(d),float(op.group(1)) if op else 1.0,even,len(parse(d))))
+    assert len({p[2] for p in paths})==1,svg
+    even=paths[0][2]
+    body=[]
+    for d,a,_,_ in paths:
+        lines=chunks(d)
+        s=' +\n'.join('            "%s"'%l for l in lines)
+        alpha='' if a==1.0 else '\n            alpha = %sf,'%(('%g'%a))
+        body.append('        BrandPath(\n%s,%s\n        ),'%(s,alpha))
+    fill='' if even else '\n    fillType = PathFillType.NonZero,'
+    imp='import androidx.compose.ui.graphics.PathFillType\n\n' if not even else ''
+    note=SRC[kind][0]
+    kt=f'''package com.letta.mobile.ui.providers.icons
+
+{imp}// From {note} icons/{svg}.svg.
+// Generated by scripts/brand/provider_icons.py, which writes one explicit command per segment.
+// The {title} logo is a trademark of its owner, used nominatively to identify the provider.
+internal val {val}Logo = BrandLogo(
+    name = "{title}",{fill}
+    paths = listOf(
+{chr(10).join(body)}
+    ),
+)
+'''
+    open(os.path.join(OUT,val+'Logo.kt'),'w',encoding='utf8',newline='\n').write(kt)
+    report.append(f'{val}\t{kind}\t{svg}\t{len(paths)}\t{"evenodd" if even else "nonzero"}')
+print('\n'.join(report))

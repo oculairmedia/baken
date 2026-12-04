@@ -34,7 +34,7 @@ object SettingsCopy {
         "Replies notify either way; mute agents in their settings",
     )
 
-    val PROVIDERS = SettingsLabel("providers-open", "Manage providers", "Accounts, API keys and the models offered")
+    val PROVIDERS = SettingsLabel("providers-open", "Manage providers", "Accounts, API keys, voice and the models offered")
 
     val CLEAR_TOKEN = SettingsLabel(BackendSettingsTags.CLEAR_TOKEN, "Remove access token", "Deletes the saved token from this device")
     val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY, "Reset device identity", "Paired hosts must pair this device again")

@@ -1,6 +1,8 @@
-Provider logos in sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/providers/icons/
+Most provider logos in sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/providers/icons/
 are ported (as Compose ImageVector path data) from the monochrome SVGs of lobe-icons,
-https://github.com/lobehub/lobe-icons (@lobehub/icons-static-svg 1.95.1).
+https://github.com/lobehub/lobe-icons (@lobehub/icons-static-svg 1.107.0), by
+scripts/brand/provider_icons.py. The Vercel and Xiaomi logos come from Simple Icons
+instead, see simple-icons-CC0.txt.
 
 The logos themselves are trademarks of their respective owners. They are used
 nominatively, only to identify the provider a connection or model belongs to; no
