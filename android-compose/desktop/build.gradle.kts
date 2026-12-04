@@ -44,8 +44,7 @@ val desktopNodeArchiveSha256 = if (isWindowsHost) {
 // AWT/InputMethod bridge Compose Multiplatform uses to surface the OS
 // touch-keyboard on text input â€” Temurin's InputMethod bridge resolves to a
 // no-op for non-Swing text components, so the keyboard never pops on touch
-// devices. The bundled JCEF runtime (Mermaid, tool cards) is fetched separately
-// via jcefmaven, so we use the vanilla `jbrsdk` (not `jbrsdk_jcef`).
+// devices. Nothing here embeds a browser through JBR, so we use the vanilla `jbrsdk` (not `jbrsdk_jcef`).
 // SHA-512 is published by JetBrains alongside the artifact.
 val jbrVersion = "25.0.4"
 val jbrBuild = "b508.27"
@@ -300,7 +299,6 @@ dependencies {
     implementation(libs.texty)
     implementation(libs.calendar.compose.multiplatform)
     implementation(libs.kotlinx.coroutines.swing)
-    implementation(libs.jcefmaven)
     implementation(libs.jna.platform)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)
@@ -324,11 +322,6 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // letta-mobile-s416w.14: the live JCEF plugin-view tests need a display and the JCEF native
-    // bundle, so they run only on request: -PrunJcefUiTest=true (or -DrunJcefUiTest=true).
-    providers.gradleProperty("runJcefUiTest").orElse(providers.systemProperty("runJcefUiTest")).orNull
-        ?.let { systemProperty("runJcefUiTest", it) }
-    providers.gradleProperty("jcefDir").orNull?.let { systemProperty("letta.pluginViews.jcefDir", it) }
     // The Rust core slice's native case runs only where core-ffi is built (ffi-release); elsewhere it skips.
     rootDir.resolve("../core/target/ffi-release")
         .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so").any { dir.resolve(it).isFile } }
@@ -557,7 +550,7 @@ nucleus.application {
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
 
     // Native Image is intentionally opt-in: the JVM distribution remains the
-    // compatibility build for JCEF and Iroh, while release engineers can run
+    // compatibility build for Iroh, while release engineers can run
     // `-PnucleusGraalvm=true` to benchmark the native launcher.
     graalvm {
         isEnabled = providers.gradleProperty("nucleusGraalvm").orNull.toBoolean()

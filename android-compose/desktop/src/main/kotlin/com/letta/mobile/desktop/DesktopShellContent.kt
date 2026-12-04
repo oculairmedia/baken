@@ -3,6 +3,7 @@ package com.letta.mobile.desktop
 import com.letta.mobile.data.repository.api.dismissAction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -23,10 +24,10 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.plugin.view.PluginViewsModel
 import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.desktop.phone.LocalDesktopPhone
-import com.letta.mobile.desktop.plugin.view.rememberJcefPluginViewHost
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.pluginview.ProvidePluginViews
+import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.chat.subagents.BackgroundTasksSidePane
 import com.letta.mobile.ui.chat.subagents.rosterOpener
 import com.letta.mobile.ui.host.OverlayWhile
@@ -53,8 +54,11 @@ import com.letta.mobile.ui.context.FocusedAgentContextCard
 
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
+    // The window's scope runs each live view's teardown, which outlives the board that removed it.
+    val scope = rememberCoroutineScope()
+    val host = remember(scope) { WebViewPluginViewHost(scope) }
     ProvidePluginToolPresenters(pluginViews) {
-        ProvidePluginViews(pluginViews, rememberJcefPluginViewHost(), canvasId = "", platform = ViewPlatform.DESKTOP, content = content)
+        ProvidePluginViews(pluginViews, host, canvasId = "", platform = ViewPlatform.DESKTOP, content = content)
     }
 }
 

@@ -198,17 +198,6 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPh
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneShortcuts.kt 99
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/phone/DesktopPhoneState.kt 174
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/DesktopPluginViews.kt 103
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/BrowserRuntime.kt 88
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefAppStarter.kt 70
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefChordForwarder.kt 72
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefLiveView.kt 115
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefPluginBrowser.kt 137
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefPostMessagePort.kt 63
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/JcefViewHandlers.kt 84
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/PluginPageResourceHandler.kt 68
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/PluginPageServer.kt 98
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/PluginPageShim.kt 16
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/plugin/view/PluginViewWork.kt 19
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/DesktopGitEnvironment.kt 196
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/DesktopLettaCodeRuntime.kt 203
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/runtime/DesktopListenerSpawnRegistry.kt 185
