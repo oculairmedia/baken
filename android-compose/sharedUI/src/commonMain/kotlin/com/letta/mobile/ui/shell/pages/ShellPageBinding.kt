@@ -94,8 +94,8 @@ fun rememberShellPageDeps(
 
 /**
  * [rememberShellPageDeps]'s pages, without the focus effects. [voice] is voice mode's setup, shared by
- * the chat and the Settings page (one store, so a save on either is seen by both); null where voice
- * mode is not offered.
+ * the chat, the Providers page and the Settings page (one store, so a save on any is seen by all);
+ * null where voice mode is not offered.
  */
 fun shellPageDeps(
     graph: SessionRepositoryGraph,
@@ -130,7 +130,13 @@ fun shellPageDeps(
         skills = skillsPage(controllers, host),
         settings = settings,
         agentEditor = shellAgentEditorBinding(graph, host),
-        providers = host.modelControl?.let { shellProvidersPage(it, graph.channelTransport) },
+        // The speech server is listed with the providers, so the Providers page reads the same voice setup.
+        providers = host.modelControl?.let { session ->
+            val page = shellProvidersPage(session, graph.channelTransport)
+            ShellPageContent<ShellDestination.Providers> { destination, modifier ->
+                ProvideVoiceSetup(voice) { page.Content(destination, modifier) }
+            }
+        },
         admin = shellAdminPages(graph, host),
         fallback = host.pages.fallback,
     )

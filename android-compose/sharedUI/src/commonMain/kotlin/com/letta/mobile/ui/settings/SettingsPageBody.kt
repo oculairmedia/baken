@@ -255,8 +255,8 @@ internal class StandardSectionInputs(
             }
             SettingsGroup.Chat -> {
                 services.chat?.let { ChatSettingsSection(it) }
-                // Voice mode's setup, where the platform offers it (not the web).
-                LocalVoiceSetup.current?.let { VoiceSettingsSection(it) }
+                // Voice mode's setup is listed with the providers; it shows here only where there is no Providers page.
+                if (services.onOpenProviders == null) LocalVoiceSetup.current?.let { VoiceSettingsSection(it) }
             }
             SettingsGroup.Notifications -> services.notifications?.let { NotificationSettingsSection(it) }
             SettingsGroup.Providers -> services.onOpenProviders?.let { open ->

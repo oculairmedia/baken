@@ -64,6 +64,8 @@ object ModelControlStrings {
     const val OTHER_PROVIDERS = "Other providers"
     const val NO_ACCOUNTS_LEFT = "Every subscription account the host knows is connected."
     const val NOTHING_CONNECTED = "Nothing is connected yet."
+    const val VOICE = "Voice"
+    const val VOICE_DESCRIPTION = "Speech server for listening and speaking in voice mode"
 
     const val METHOD_SIGN_IN = "Sign in with your account in the browser"
     const val METHOD_SIGN_IN_CONNECTED = "Subscription account"

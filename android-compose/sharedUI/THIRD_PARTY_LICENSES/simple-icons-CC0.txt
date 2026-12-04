@@ -1,0 +1,22 @@
+The Vercel and Xiaomi provider logos in
+sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/providers/icons/ are ported (as Compose
+ImageVector path data) from Simple Icons, https://github.com/simple-icons/simple-icons
+(simple-icons 16.39.0), by scripts/brand/provider_icons.py.
+
+The logos themselves are trademarks of their respective owners. They are used
+nominatively, only to identify the provider a connection or model belongs to; no
+endorsement by or affiliation with those owners is implied.
+
+-------------------------------------------------------------------------------
+
+Simple Icons is released under CC0 1.0 Universal (public domain dedication):
+
+The person who associated a work with this deed has dedicated the work to the
+public domain by waiving all of his or her rights to the work worldwide under
+copyright law, including all related and neighboring rights, to the extent
+allowed by law.
+
+You can copy, modify, distribute and perform the work, even for commercial
+purposes, all without asking permission.
+
+Full legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode

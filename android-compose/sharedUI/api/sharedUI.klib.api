@@ -588,14 +588,17 @@ final enum class com.letta.mobile.ui.providers.icons/ProviderBrand : kotlin/Enum
     enum entry NVIDIA // com.letta.mobile.ui.providers.icons/ProviderBrand.NVIDIA|null[0]
     enum entry OLLAMA // com.letta.mobile.ui.providers.icons/ProviderBrand.OLLAMA|null[0]
     enum entry OPENAI // com.letta.mobile.ui.providers.icons/ProviderBrand.OPENAI|null[0]
+    enum entry OPENCODE // com.letta.mobile.ui.providers.icons/ProviderBrand.OPENCODE|null[0]
     enum entry OPENROUTER // com.letta.mobile.ui.providers.icons/ProviderBrand.OPENROUTER|null[0]
     enum entry PERPLEXITY // com.letta.mobile.ui.providers.icons/ProviderBrand.PERPLEXITY|null[0]
     enum entry QWEN // com.letta.mobile.ui.providers.icons/ProviderBrand.QWEN|null[0]
     enum entry SAMBANOVA // com.letta.mobile.ui.providers.icons/ProviderBrand.SAMBANOVA|null[0]
     enum entry TOGETHER // com.letta.mobile.ui.providers.icons/ProviderBrand.TOGETHER|null[0]
+    enum entry TYPESAFE // com.letta.mobile.ui.providers.icons/ProviderBrand.TYPESAFE|null[0]
     enum entry VERCEL // com.letta.mobile.ui.providers.icons/ProviderBrand.VERCEL|null[0]
     enum entry VERTEX // com.letta.mobile.ui.providers.icons/ProviderBrand.VERTEX|null[0]
     enum entry XAI // com.letta.mobile.ui.providers.icons/ProviderBrand.XAI|null[0]
+    enum entry XIAOMI // com.letta.mobile.ui.providers.icons/ProviderBrand.XIAOMI|null[0]
     enum entry ZAI // com.letta.mobile.ui.providers.icons/ProviderBrand.ZAI|null[0]
 
     final val entries // com.letta.mobile.ui.providers.icons/ProviderBrand.entries|#static{}entries[0]
@@ -5559,10 +5562,12 @@ final class com.letta.mobile.ui.plugin/RuntimeObjectView { // com.letta.mobile.u
 }
 
 final class com.letta.mobile.ui.providers.icons/ProviderIdentity { // com.letta.mobile.ui.providers.icons/ProviderIdentity|null[0]
-    constructor <init>(kotlin/String, kotlin/String = ..., kotlin.collections/List<kotlin/String?> = ...) // com.letta.mobile.ui.providers.icons/ProviderIdentity.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String?>){}[0]
+    constructor <init>(kotlin/String, kotlin/String = ..., kotlin.collections/List<kotlin/String?> = ..., androidx.compose.ui.graphics.vector/ImageVector? = ...) // com.letta.mobile.ui.providers.icons/ProviderIdentity.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String?>;androidx.compose.ui.graphics.vector.ImageVector?){}[0]
 
     final val aliases // com.letta.mobile.ui.providers.icons/ProviderIdentity.aliases|{}aliases[0]
         final fun <get-aliases>(): kotlin.collections/List<kotlin/String?> // com.letta.mobile.ui.providers.icons/ProviderIdentity.aliases.<get-aliases>|<get-aliases>(){}[0]
+    final val glyph // com.letta.mobile.ui.providers.icons/ProviderIdentity.glyph|{}glyph[0]
+        final fun <get-glyph>(): androidx.compose.ui.graphics.vector/ImageVector? // com.letta.mobile.ui.providers.icons/ProviderIdentity.glyph.<get-glyph>|<get-glyph>(){}[0]
     final val id // com.letta.mobile.ui.providers.icons/ProviderIdentity.id|{}id[0]
         final fun <get-id>(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIdentity.id.<get-id>|<get-id>(){}[0]
     final val label // com.letta.mobile.ui.providers.icons/ProviderIdentity.label|{}label[0]
@@ -5571,7 +5576,8 @@ final class com.letta.mobile.ui.providers.icons/ProviderIdentity { // com.letta.
     final fun component1(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIdentity.component1|component1(){}[0]
     final fun component2(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIdentity.component2|component2(){}[0]
     final fun component3(): kotlin.collections/List<kotlin/String?> // com.letta.mobile.ui.providers.icons/ProviderIdentity.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String?> = ...): com.letta.mobile.ui.providers.icons/ProviderIdentity // com.letta.mobile.ui.providers.icons/ProviderIdentity.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String?>){}[0]
+    final fun component4(): androidx.compose.ui.graphics.vector/ImageVector? // com.letta.mobile.ui.providers.icons/ProviderIdentity.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String?> = ..., androidx.compose.ui.graphics.vector/ImageVector? = ...): com.letta.mobile.ui.providers.icons/ProviderIdentity // com.letta.mobile.ui.providers.icons/ProviderIdentity.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String?>;androidx.compose.ui.graphics.vector.ImageVector?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.providers.icons/ProviderIdentity.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.providers.icons/ProviderIdentity.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIdentity.toString|toString(){}[0]
@@ -10779,6 +10785,10 @@ final object com.letta.mobile.ui.modelcontrol/ModelControlStrings { // com.letta
         final fun <get-SIGN_IN_WAITING>(): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.SIGN_IN_WAITING.<get-SIGN_IN_WAITING>|<get-SIGN_IN_WAITING>(){}[0]
     final const val THINKING // com.letta.mobile.ui.modelcontrol/ModelControlStrings.THINKING|{}THINKING[0]
         final fun <get-THINKING>(): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.THINKING.<get-THINKING>|<get-THINKING>(){}[0]
+    final const val VOICE // com.letta.mobile.ui.modelcontrol/ModelControlStrings.VOICE|{}VOICE[0]
+        final fun <get-VOICE>(): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.VOICE.<get-VOICE>|<get-VOICE>(){}[0]
+    final const val VOICE_DESCRIPTION // com.letta.mobile.ui.modelcontrol/ModelControlStrings.VOICE_DESCRIPTION|{}VOICE_DESCRIPTION[0]
+        final fun <get-VOICE_DESCRIPTION>(): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.VOICE_DESCRIPTION.<get-VOICE_DESCRIPTION>|<get-VOICE_DESCRIPTION>(){}[0]
 
     final fun connectTitle(kotlin/String): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.connectTitle|connectTitle(kotlin.String){}[0]
     final fun effortOptionsOf(kotlin/String): kotlin/String // com.letta.mobile.ui.modelcontrol/ModelControlStrings.effortOptionsOf|effortOptionsOf(kotlin.String){}[0]
@@ -11258,6 +11268,8 @@ final object com.letta.mobile.ui.pairing/PairingTags { // com.letta.mobile.ui.pa
 }
 
 final object com.letta.mobile.ui.providers.icons/ProviderIconTags { // com.letta.mobile.ui.providers.icons/ProviderIconTags|null[0]
+    final const val GLYPH_PREFIX // com.letta.mobile.ui.providers.icons/ProviderIconTags.GLYPH_PREFIX|{}GLYPH_PREFIX[0]
+        final fun <get-GLYPH_PREFIX>(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIconTags.GLYPH_PREFIX.<get-GLYPH_PREFIX>|<get-GLYPH_PREFIX>(){}[0]
     final const val INITIAL_PREFIX // com.letta.mobile.ui.providers.icons/ProviderIconTags.INITIAL_PREFIX|{}INITIAL_PREFIX[0]
         final fun <get-INITIAL_PREFIX>(): kotlin/String // com.letta.mobile.ui.providers.icons/ProviderIconTags.INITIAL_PREFIX.<get-INITIAL_PREFIX>|<get-INITIAL_PREFIX>(){}[0]
     final const val LOGO_PREFIX // com.letta.mobile.ui.providers.icons/ProviderIconTags.LOGO_PREFIX|{}LOGO_PREFIX[0]

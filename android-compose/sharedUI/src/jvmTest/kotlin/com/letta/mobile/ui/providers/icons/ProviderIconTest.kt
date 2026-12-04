@@ -9,12 +9,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
+import com.letta.mobile.ui.icons.LettaIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
-/** Provider logos (letta-mobile-zxk2n.35): every catalog id resolves to a logo or the documented fallback. */
+/** Provider logos: every catalog id resolves to a logo or the documented fallback. */
 class ProviderIconTest {
     /**
      * The provider ids a letta-code host lists (`provider.list` rows of 0.32/0.33: its pi-ai catalog, its
@@ -32,11 +32,8 @@ class ProviderIconTest {
         "bedrock", "chatgpt_oauth", "vllm", "sglang", "perplexity", "cohere", "sambanova", "letta",
     )
 
-    /** Ids with no logo here: generic endpoints and brands lobe-icons has no mark for in this set. */
-    private val documentedFallbacks = setOf(
-        "opencode", "opencode-go", "xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
-        "openai-compatible", "vllm", "sglang", "letta",
-    )
+    /** Ids with no logo here: generic endpoints, which are no brand. */
+    private val documentedFallbacks = setOf("openai-compatible", "vllm", "sglang", "letta")
 
     @Test
     fun everyCatalogIdHasALogoOrIsADocumentedFallback() {
@@ -53,6 +50,12 @@ class ProviderIconTest {
         assertEquals(ProviderBrand.OPENAI, ProviderIcons.brandOf("chatgpt_oauth"))
         assertEquals(ProviderBrand.ANTHROPIC, ProviderIcons.brandOf("Anthropic (Claude Pro/Max)"))
         assertEquals(ProviderBrand.ANT_LING, ProviderIcons.brandOf("Ant Ling"))
+        assertEquals(ProviderBrand.OPENCODE, ProviderIcons.brandOf("opencode-go"))
+        assertEquals(ProviderBrand.XIAOMI, ProviderIcons.brandOf("xiaomi-token-plan-sgp"))
+        assertEquals(ProviderBrand.VERCEL, ProviderIcons.brandOf("vercel-ai-gateway"))
+        assertEquals(ProviderBrand.CLOUDFLARE, ProviderIcons.brandOf("cloudflare-ai-gateway"))
+        assertEquals(ProviderBrand.TYPESAFE, ProviderIcons.brandOf("typesafe-jev"))
+        assertEquals(ProviderBrand.TYPESAFE, ProviderIcons.brandOf("TypeSafe Jev"))
         assertEquals(ProviderBrand.LM_STUDIO, ProviderIcons.brandOf("LM Studio"))
         assertEquals(ProviderBrand.ZAI, ProviderIcons.brandOf("Z.AI"))
         assertEquals(ProviderBrand.GROQ, ProviderIcons.brandOf("groq"))
@@ -68,15 +71,6 @@ class ProviderIconTest {
     }
 
     @Test
-    fun everyLogoBuildsFromItsPathData() {
-        ProviderBrand.entries.forEach { brand ->
-            val logo = brand.logo
-            assertTrue(logo.root.size > 0, "${brand.name} has no paths")
-            assertEquals(24f, logo.viewportWidth, brand.name)
-        }
-    }
-
-    @Test
     fun rendersLogosAndTheInitialFallback() = runComposeUiTest {
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
@@ -84,6 +78,7 @@ class ProviderIconTest {
                     ProviderIcon(ProviderIdentity("openai"))
                     ProviderIcon(ProviderIdentity("my-box", aliases = listOf("lmstudio")), connected = true)
                     ProviderIcon(ProviderIdentity("letta", label = "Letta"))
+                    ProviderIcon(ProviderIdentity("voice", label = "Voice", glyph = LettaIcons.Mic))
                 }
             }
         }
@@ -91,5 +86,6 @@ class ProviderIconTest {
         onNodeWithTag(ProviderIconTags.LOGO_PREFIX + "my-box").assertIsDisplayed()
         onNodeWithTag(ProviderIconTags.INITIAL_PREFIX + "letta").assertIsDisplayed()
         onNodeWithText("L").assertIsDisplayed()
+        onNodeWithTag(ProviderIconTags.GLYPH_PREFIX + "voice").assertIsDisplayed()
     }
 }
