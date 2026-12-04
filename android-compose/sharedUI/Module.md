@@ -64,6 +64,10 @@ Internal document viewer surfaces, including the read-only text rendering used b
 
 Drawing handoff waits for the session's durable save result. Repeated identical storage failures retain the mounted draft; a successful retry can switch viewers while the historical storage diagnostic remains visible on the board.
 
+# Package com.letta.mobile.ui.clipboard
+
+JVM clipboard reads for image and file paste. Transfer data comes from the AWT system clipboard while AWT is headful and from the window's Compose clipboard where AWT runs headless (the Linux native image under Tao); what a paste does with the content stays with the composer.
+
 # Package com.letta.mobile.ui.perf
 
 Desktop performance harness for unattended native runs: frame-interval statistics, the first frame, memory and CPU per phase, written as a perf transcript that CI gates as a ratchet. JVM only; it measures the running app and never changes what it renders.
