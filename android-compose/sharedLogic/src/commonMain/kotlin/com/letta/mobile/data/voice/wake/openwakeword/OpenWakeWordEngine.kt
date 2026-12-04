@@ -43,7 +43,10 @@ object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
         throw UnsupportedOperationException("openWakeWord unavailable")
 }
 
-/** Fixed-model wake engine; instantiate a new engine when the selected model changes. */
+/**
+ * Fixed-model wake engine; instantiate a new engine when the selected model changes. Once warmed
+ * up, each frame produces a raw score; the listener alone applies sensitivity and cooldown gates.
+ */
 class OpenWakeWordEngine(
     private val model: OpenWakeWordPhrase,
     private val inferenceFactory: OpenWakeWordInferenceFactory,
