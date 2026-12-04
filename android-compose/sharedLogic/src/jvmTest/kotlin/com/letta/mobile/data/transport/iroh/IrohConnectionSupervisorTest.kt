@@ -403,6 +403,60 @@ class IrohConnectionSupervisorTest {
     }
 
     @Test
+    fun unstableBackoffRisesPastTheStableCeiling() {
+        val policy = IrohConnectionSupervisor.BackoffPolicy(initialMs = 500, maxMs = 8_000, jitterMs = 0, unstableMaxMs = 30_000)
+        val delays = (5..8).map { attempt -> policy.delayMs(attempt, unstable = true) { 0 } }
+        assertEquals(listOf(8_000L, 16_000L, 30_000L, 30_000L), delays)
+    }
+
+    /**
+     * The host accepts the dial and closes the session at once (an auth rate limit). The first loss
+     * redials at the base delay; after that each redial waits longer than the last instead of starting
+     * again at the first attempt after every connect.
+     */
+    @Test
+    fun sessionsClosedRightAfterConnectBackOff() = runTest {
+        val dialTimes = mutableListOf<Long>()
+        val supervisor = supervisor(config = { configA }) {
+            dialTimes += testScheduler.currentTime
+            fakeHandle(it, "dial-${dialTimes.size}")
+        }
+
+        supervisor.ready()
+        repeat(7) {
+            supervisor.onConnectionLost("auth_rate_limited")
+            advanceUntilIdle()
+            assertIs<IrohConnectionState.Ready>(supervisor.state.value)
+        }
+
+        val gaps = dialTimes.zipWithNext { earlier, later -> later - earlier }
+        assertEquals(listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L), gaps)
+        supervisor.close("test_done")
+    }
+
+    @Test
+    fun aSessionThatStayedUpResetsTheBackoff() = runTest {
+        val dialTimes = mutableListOf<Long>()
+        val supervisor = supervisor(config = { configA }) {
+            dialTimes += testScheduler.currentTime
+            fakeHandle(it, "dial-${dialTimes.size}")
+        }
+
+        supervisor.ready()
+        repeat(3) {
+            supervisor.onConnectionLost("closed")
+            advanceUntilIdle()
+        }
+        advanceTimeBy(10_000)
+        supervisor.onConnectionLost("idle_timeout")
+        advanceUntilIdle()
+
+        val gaps = dialTimes.zipWithNext { earlier, later -> later - earlier }
+        assertEquals(listOf(500L, 1_000L, 2_000L, 10_500L), gaps)
+        supervisor.close("test_done")
+    }
+
+    @Test
     fun configChangeClosesOldHandleAndRedials() = runTest {
         var config = configA
         val closed = mutableListOf<String>()
@@ -433,6 +487,7 @@ class IrohConnectionSupervisorTest {
         dialer = dialer,
         backoffPolicy = IrohConnectionSupervisor.BackoffPolicy(initialMs = 500, maxMs = 8_000, jitterMs = 0),
         randomJitterMs = { 0 },
+        timeSource = testScheduler.timeSource,
     )
 
     private fun fakeHandle(

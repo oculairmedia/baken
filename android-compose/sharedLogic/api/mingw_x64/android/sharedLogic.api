@@ -74666,8 +74666,8 @@ public final class com/letta/mobile/data/transport/iroh/IrohConnectionState$Read
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohConnectionSupervisor {
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JLkotlin/time/TimeSource;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;JLkotlin/time/TimeSource;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun close$default (Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun disconnect (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -74684,18 +74684,23 @@ public final class com/letta/mobile/data/transport/iroh/IrohConnectionSupervisor
 
 public final class com/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy {
 	public fun <init> ()V
-	public fun <init> (JJJ)V
-	public synthetic fun <init> (JJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (JJJJJ)V
+	public synthetic fun <init> (JJJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()J
 	public final fun component3 ()J
-	public final fun copy (JJJ)Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;JJJILjava/lang/Object;)Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;
-	public final fun delayMs (ILkotlin/jvm/functions/Function1;)J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun copy (JJJJJ)Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;JJJJJILjava/lang/Object;)Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;
+	public final fun delayMs (IZLkotlin/jvm/functions/Function1;)J
+	public static synthetic fun delayMs$default (Lcom/letta/mobile/data/transport/iroh/IrohConnectionSupervisor$BackoffPolicy;IZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)J
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getInitialMs ()J
 	public final fun getJitterMs ()J
 	public final fun getMaxMs ()J
+	public final fun getStableSessionMs ()J
+	public final fun getUnstableMaxMs ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
