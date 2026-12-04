@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.letta.mobile.data.settings.SettingsOption
 import com.letta.mobile.data.settings.SettingsRow
-import com.letta.mobile.data.voice.VoiceRoutingSettings
+import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.voice_routing_primary

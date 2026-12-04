@@ -1,6 +1,7 @@
-package com.letta.mobile.data.voice
+package com.letta.mobile.data.voice.routing
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.voice.WakeSensitivity
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.jvm.JvmInline
 
