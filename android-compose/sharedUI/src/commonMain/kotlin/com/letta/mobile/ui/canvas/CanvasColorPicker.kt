@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.github.skydoves.colorpicker.compose.BrightnessSlider
@@ -47,6 +46,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.letta.mobile.ui.components.foundation.LettaColorSwatch
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.components.foundation.LettaSwatch
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaComponentDimens
@@ -264,7 +264,7 @@ private fun HslSlider(label: String, value: Float, range: ClosedFloatingPointRan
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(LettaDimens.Space.lg),
         )
-        Slider(
+        LettaSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,

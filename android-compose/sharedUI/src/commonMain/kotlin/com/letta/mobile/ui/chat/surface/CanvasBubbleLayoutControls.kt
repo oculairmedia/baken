@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +83,7 @@ import com.letta.mobile.sharedui.resources.chat_surface_bubble_layout_width
 import com.letta.mobile.ui.canvas.LocalWheelZoomRegions
 import com.letta.mobile.ui.chat.surface.composer.MinimisedBarLayout
 import com.letta.mobile.ui.components.ResizeDirection
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.components.resizePointerIcon
 import com.letta.mobile.ui.theme.BUBBLE_LAYOUT_REVEAL_LINGER_MS
 import com.letta.mobile.ui.theme.BubbleLayoutControlSize
@@ -464,7 +464,7 @@ private fun LayoutSlider(row: SliderRow, onChange: (Float) -> Unit) {
             Text(row.label, style = MaterialTheme.typography.labelMedium)
             Text(row.valueText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(
+        LettaSlider(
             value = row.value,
             onValueChange = onChange,
             valueRange = row.range,

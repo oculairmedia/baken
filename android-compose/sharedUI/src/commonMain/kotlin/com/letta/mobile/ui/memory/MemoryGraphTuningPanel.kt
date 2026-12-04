@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +24,7 @@ import com.letta.mobile.data.memory.MemoryGraphEdgeKind
 import com.letta.mobile.data.memory.MemoryGraphNodeKind
 import com.letta.mobile.data.memory.graph.MemoryGraphTuning
 import com.letta.mobile.ui.components.foundation.LettaSectionLabel
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlin.math.roundToInt
 
@@ -69,7 +69,7 @@ private fun KnobRow(knob: MemoryGraphKnob, tuning: MemoryGraphTuning, onChange: 
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         Text(knob.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(KNOB_LABEL_WEIGHT))
-        Slider(
+        LettaSlider(
             value = value.coerceIn(knob.range),
             onValueChange = { onChange(knob.write(tuning, it)) },
             valueRange = knob.range,

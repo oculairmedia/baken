@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import com.letta.mobile.data.a2ui.A2uiBindingResolver
 import com.letta.mobile.data.a2ui.A2uiComponent
 import com.letta.mobile.data.a2ui.A2uiSurfaceState
 import com.letta.mobile.data.timeline.timelineLogger
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.icons.lettaIconByName
 import com.letta.mobile.ui.components.foundation.LettaSpinner
 import com.letta.mobile.ui.components.foundation.LettaIcon
@@ -961,7 +961,7 @@ internal fun A2uiMedia(
                 ) {
                     Text(if (playing) "Pause" else "Play")
                 }
-                Slider(
+                LettaSlider(
                     value = if (playing) 0.12f else 0f,
                     onValueChange = {},
                     enabled = false,
