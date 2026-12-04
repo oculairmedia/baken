@@ -831,6 +831,10 @@ Shared vocabulary of the hands-free voice loop: spoken text that never prints it
 
 What starts or ends a voice turn: push-to-talk, tap, hotkey and wake word as activation events, and a pure key classifier for Auto, Hold and Toggle modes. The wake word enters through an activation source wrapping the wake-word listener; an unavailable listener degrades to a notice while push-to-talk keeps working.
 
+# Package com.letta.mobile.data.voice.alba.codec
+
+Streaming Ogg/Opus codec interfaces and Ogg page framing for Alba voice audio. Android supplies a MediaCodec implementation; unsupported platforms can report that the codec is unavailable.
+
 # Package com.letta.mobile.data.voice.audio
 
 Small platform ports for capturing and playing audio, including fixed-size PCM frame sources with sample positions for wake-word engines, used by engines that handle raw audio themselves, with audio containers whose descriptions report sizes only. Platforms implement [AudioCapture](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-capture/index.html) and [AudioPlayer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-player/index.html); cancelling either must return only after the device is released.
@@ -946,6 +950,10 @@ The wake-word stack. Engines implement [WakeWordEngine](https://oculairmedia.git
 # Package com.letta.mobile.data.voice.wake.assets
 
 Provisioning of wake-word engine model files, separate from the engines: assets are never bundled, are downloaded only after the person enables the wake word, are whitelisted, verified against a pinned size and SHA-256 and renamed into place atomically, and reach engines only as verified handles.
+
+# Package com.letta.mobile.data.voice.wake.openwakeword
+
+The fixed-phrase openWakeWord model catalog and shared audio inference pipeline. Android runs the models through ONNX Runtime, with model bytes supplied through verified wake asset handles.
 
 # Package com.letta.mobile.data.workspace
 
