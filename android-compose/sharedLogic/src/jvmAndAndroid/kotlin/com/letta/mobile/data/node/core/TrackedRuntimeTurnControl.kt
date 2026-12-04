@@ -14,7 +14,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - [quiesce] returns at once when the agent has no turn in flight, and otherwise looks again every
  *   [pollInterval] until none is left or [quiesce]'s timeout passes. It polls because the turn
  *   engine keeps its leases in a plain map with no change stream; a read is one synchronized map
- *   copy, so a short interval costs nothing.
+ *   copy, so a short interval costs nothing. A turn whose lease was released without a server
+ *   terminal or a confirmed abort still counts as in flight (see [EngineTurnLedger]), so a failed
+ *   or timed-out orphan abort keeps the agent busy rather than reporting it idle.
  * - [abortTurn] asks the App Server to abort each of the agent's in-flight turns and fails (an
  *   [IllegalStateException], which the host reports to the core) when any abort is not confirmed.
  * - [checkpoint] does nothing: the App Server protocol has no checkpoint or flush command, and

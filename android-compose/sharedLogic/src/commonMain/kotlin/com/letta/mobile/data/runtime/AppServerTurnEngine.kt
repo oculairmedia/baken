@@ -276,6 +276,9 @@ class AppServerTurnEngine(
         },
     )
 
+    /** Keys released while their server turn may still run; see [unsettledRuntimeKeys]. */
+    private val unsettled = UnsettledTurns(connectionGenerationProvider)
+
     /** A lease released without a server terminal aborts its server turn. */
     private val orphanAborter = OrphanedTurnAborter(
         abort = { agentId, conversationId, runId -> abort(agentId, conversationId, runId) },
@@ -560,6 +563,14 @@ class AppServerTurnEngine(
     fun busyRuntimeKeys(): List<TurnRuntimeKey> = leases.busySlots().map { it.key }
 
     /**
+     * Runtime keys with no lease whose server turn may still be running: the lease was released
+     * without a server terminal and without a confirmed abort. A key leaves this list once a
+     * keyed abort on it is confirmed, a later turn on it reaches a server terminal, or the
+     * connection it ran on is replaced.
+     */
+    fun unsettledRuntimeKeys(): List<TurnRuntimeKey> = unsettled.keys().toList()
+
+    /**
      * SENSING: two or more leases are active at once.
      * Impossible before this bead (one global slot) and the whole point of it —
      * so the concurrency must be observable, with the exact key set, rather than
@@ -619,6 +630,11 @@ class AppServerTurnEngine(
             ),
         )
         queueHygiene.onAbortResponse(runtime, response)
+        // A run-id-less abort ends whatever is active; a named run that was aborted was the active
+        // one. Either way no earlier turn on the runtime is still running.
+        if (response.success && (runId == null || response.aborted)) {
+            unsettled.settle(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
+        }
         // A turn parked on an approval can no longer be answered once the abort is confirmed: its
         // gates (which also hold off the idle watchdog) must not outlive it.
         if (response.success && response.aborted) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
@@ -779,7 +795,7 @@ class AppServerTurnEngine(
                 generationSuperseded = held.isBehind(connectionGenerationProvider()),
                 abortAlreadyRequested = slot.boundaryGate.isAbortRequested(),
             )
-            orphanAborter.abortIfOrphaned(facts)
+            if (!orphanAborter.abortIfOrphaned(facts)) unsettled.note(slot.key, held.connectionGeneration)
             queuedInputRemoval.removeIfQueued(facts, slot.runtimeScopeOrDefault(), run.lease.queuedInput.clientMessageId)
         }
         // Token-validated release: a successor lease is never cleared by
@@ -1784,6 +1800,7 @@ class AppServerTurnEngine(
     /** The settle window closed on a completed turn: its run is settled. */
     private fun noteCompletedSettle(frameSeq: Long?, lease: LeaseRef) {
         lease.slot.boundaryGate.noteSettled(lease.current?.runId)
+        unsettled.settle(lease.slot.key)
         noteOwnerTerminal(
             OwnerTerminalNote(
                 RuntimeRunStatus.Completed,
@@ -1803,6 +1820,7 @@ class AppServerTurnEngine(
     ) {
         lease.slot.boundaryGate.noteSettledTerminal(draft, lease.current?.runId)
         val lifecycle = draft.payload as? RuntimeEventPayload.RunLifecycleChanged ?: return
+        unsettled.settle(lease.slot.key)
         noteOwnerTerminal(
             OwnerTerminalNote(
                 lifecycle.status,

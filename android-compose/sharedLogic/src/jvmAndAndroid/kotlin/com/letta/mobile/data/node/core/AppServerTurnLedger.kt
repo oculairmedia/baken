@@ -4,6 +4,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The App Server turns a node can see in flight, and how to stop one. The App Server runs at most
@@ -19,17 +20,24 @@ interface AppServerTurnLedger {
 
 /**
  * [AppServerTurnLedger] over one [AppServerTurnEngine]: a turn is in flight while the engine holds
- * its lease (from preparing through retiring), and an abort is the engine's keyed `abort_message`.
+ * its lease (from preparing through retiring), and after the lease is released for as long as the
+ * server turn may still run (no server terminal and no confirmed abort; see
+ * [AppServerTurnEngine.unsettledRuntimeKeys]). An abort is the engine's keyed `abort_message`.
  */
 class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppServerTurnLedger {
     override fun inFlight(agent: AgentId): Set<ConversationId> =
-        engine.busyRuntimeKeys()
+        (engine.busyRuntimeKeys() + engine.unsettledRuntimeKeys())
             .filter { it.agentId == agent.value }
             .mapTo(mutableSetOf()) { ConversationId(it.conversationId) }
 
+    /**
+     * Confirmed when the server aborted the active run, or answered that none was active and no
+     * lease of this node holds the conversation any more.
+     */
     override suspend fun abort(agent: AgentId, conversation: ConversationId): Boolean {
         val response = engine.abort(agent.value, conversation.value, runId = null)
-        return response.success && response.aborted
+        if (!response.success) return false
+        return response.aborted || conversation !in inFlight(agent)
     }
 }
 
@@ -52,12 +60,31 @@ class TurnLedgerRegistry : AppServerTurnLedger {
     override fun inFlight(agent: AgentId): Set<ConversationId> =
         ledgers.flatMapTo(mutableSetOf()) { it.inFlight(agent) }
 
-    /** Aborts the turn through every ledger that has it in flight; true when any of them confirmed. */
+    /**
+     * Aborts the turn through every ledger that has it in flight; true when any of them confirmed.
+     * A ledger that throws counts as unconfirmed and does not stop the others, so when every
+     * ledger fails this returns false rather than rethrowing. Cancellation still propagates.
+     */
     override suspend fun abort(agent: AgentId, conversation: ConversationId): Boolean {
         var confirmed = false
         for (ledger in ledgers) {
-            if (conversation in ledger.inFlight(agent) && ledger.abort(agent, conversation)) confirmed = true
+            if (conversation in ledger.inFlight(agent) && abortConfirmed(ledger, agent, conversation)) {
+                confirmed = true
+            }
         }
         return confirmed
+    }
+
+    private suspend fun abortConfirmed(
+        ledger: AppServerTurnLedger,
+        agent: AgentId,
+        conversation: ConversationId,
+    ): Boolean = try {
+        ledger.abort(agent, conversation)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        // One failing ledger must not keep the others from aborting; it counts as unconfirmed.
+        false
     }
 }

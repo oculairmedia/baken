@@ -69,10 +69,18 @@ internal class OrphanedTurnAborter(
     private val noteSettled: (TurnRuntimeKey, String?) -> Unit,
     private val timeoutMs: Long = ORPHAN_ABORT_TIMEOUT_MS,
 ) {
-    fun shouldAbort(facts: LeaseReleaseFacts): Boolean {
+    fun shouldAbort(facts: LeaseReleaseFacts): Boolean =
+        mayOutliveRelease(facts) && !facts.abortAlreadyRequested && namesOwnRun(facts)
+
+    /**
+     * True when the lease's server turn may keep running after release unless an abort of it is
+     * confirmed: the lease ended without a server terminal, on the live connection, with a run of
+     * its own (a [TurnLeasePhase.Queued] lease has none), and not because the turn is over,
+     * unreachable or owned elsewhere.
+     */
+    fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean {
         if (facts.releaseReason !in ABORTING_REASONS) return false
-        if (facts.generationSuperseded || facts.abortAlreadyRequested) return false
-        if (!namesOwnRun(facts)) return false
+        if (facts.generationSuperseded || facts.phase == TurnLeasePhase.Queued) return false
         if (facts.lastTerminal != null && facts.lastTerminalSource !in LOCAL_TERMINAL_SOURCES) return false
         return facts.releaseCause?.isTurnReleaseWithoutAbort() != true
     }
@@ -90,16 +98,25 @@ internal class OrphanedTurnAborter(
         return facts.runId != null || facts.releaseReason !in NEEDS_OWN_RUN_REASONS
     }
 
-    /** Sends the abort when [shouldAbort]; never throws, bounded by [timeoutMs]. */
+    /**
+     * Sends the abort when [shouldAbort]; never throws, bounded by [timeoutMs].
+     *
+     * Returns false when the server turn may still be running after release: it
+     * [mayOutliveRelease] and no abort of it was confirmed (not sent, refused, timed out or
+     * failed). A successful response confirms it either way: `aborted=false` means the server had
+     * no such run active.
+     */
     @Suppress("CancellationMustPropagate") // NonCancellable release cleanup: nothing may escape or the lease leaks.
-    suspend fun abortIfOrphaned(facts: LeaseReleaseFacts) {
-        if (!shouldAbort(facts)) return
+    suspend fun abortIfOrphaned(facts: LeaseReleaseFacts): Boolean {
+        if (!shouldAbort(facts)) return !mayOutliveRelease(facts)
         // A late terminal for the aborted run must not end the next turn on this key.
         noteSettled(facts.key, facts.runId)
+        var confirmed = false
         val outcome = try {
             withTimeoutOrNull(timeoutMs.milliseconds) {
                 abort(facts.key.agentId, facts.key.conversationId, facts.runId)
             }?.let { response ->
+                confirmed = response.success
                 if (response.success) "aborted=${response.aborted}" else "error=${response.error.orEmpty()}"
             } ?: "timeout"
         } catch (error: Throwable) {
@@ -116,6 +133,7 @@ internal class OrphanedTurnAborter(
             "outcome" attr outcome,
             level = if (outcome.startsWith("aborted=")) Telemetry.Level.INFO else Telemetry.Level.WARN,
         )
+        return confirmed
     }
 
     companion object {

@@ -50429,6 +50429,7 @@ public final class com/letta/mobile/data/runtime/AppServerTurnEngine : com/letta
 	public final fun setWorkingDirectory (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submitApprovalResponse (Lcom/letta/mobile/data/controller/ApprovalSubmission;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun submitApprovalResponse$default (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;Lcom/letta/mobile/data/controller/ApprovalSubmission;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun unsettledRuntimeKeys ()Ljava/util/List;
 	public final fun userInputApprovalId (Ljava/lang/String;)Ljava/lang/String;
 }
 
