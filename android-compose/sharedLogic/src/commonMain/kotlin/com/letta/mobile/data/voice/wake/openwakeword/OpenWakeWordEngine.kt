@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.wake.openwakeword
 
+import com.letta.mobile.data.voice.VoiceWakeWordSettings
 import com.letta.mobile.data.voice.WakeLanguage
 import com.letta.mobile.data.voice.WakePhrase
 import com.letta.mobile.data.voice.WakeWordEngineId
@@ -68,8 +69,12 @@ class OpenWakeWordEngine(
 
     /** Limits shared with callers that arm phrases. */
     companion object {
-        /** The most phrases armed at once; later ones are rejected with [PhraseRejection.TOO_MANY]. */
-        const val MAX_PHRASES: Int = 8
+        /**
+         * The most phrases armed at once; later ones are rejected with [PhraseRejection.TOO_MANY]. The same
+         * bound as the person's settings ([VoiceWakeWordSettings.MAX_PHRASES]), so what they can configure the
+         * engine can arm.
+         */
+        const val MAX_PHRASES: Int = VoiceWakeWordSettings.MAX_PHRASES
     }
 
     override val descriptor: WakeWordEngineDescriptor = WakeWordEngineDescriptor(
