@@ -186,6 +186,7 @@ kotlin {
                 // Iroh AAR: brings the JVM iroh classes transitively + the
                 // Android-only IrohAndroid class (JNI entry point).
                 implementation(libs.iroh.android)
+                implementation(libs.onnxruntime.android)
                 // The Java automerge artifact has no Android .so files; its matching
                 // native libraries ship separately in the upstream Android AAR.
                 implementation("org.automerge:androidnative:0.0.9")
