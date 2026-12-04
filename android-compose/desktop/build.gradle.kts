@@ -187,6 +187,44 @@ sourceSets.main {
 tasks.named("processResources") {
     dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
 }
+// The native image's metadata for the native bindings' whole shape: every JNA Structure, Callback and
+// Library type of the UniFFI bindings (Iroh, the Rust core) and every class of Automerge's JNI surface,
+// constructors, fields and methods. The agent only records the members a traced run touched, and some
+// paths only run live (an Iroh path event needs a connection; a notebook is created for a new
+// conversation), so these are generated from the runtime classpath instead; new UniFFI types are
+// covered without a re-trace. scripts/desktop/NativeBindingMetadata.java does the scan.
+val nativeBindingMetadataDir = layout.buildDirectory.dir("generated/graalvm-bindings")
+val generateNativeBindingMetadata = tasks.register<Exec>("generateNativeBindingMetadata") {
+    val classpath = configurations.named("runtimeClasspath")
+    val generator = rootDir.resolve("../scripts/desktop/NativeBindingMetadata.java")
+    val output = nativeBindingMetadataDir.map { it.file("reachability-metadata.json") }
+    inputs.file(generator)
+    inputs.files(classpath)
+    outputs.file(output)
+    executable = File(System.getProperty("java.home"), "bin/java").absolutePath
+    // The classpath outgrows Windows' command line: the launcher reads it from an @argfile.
+    val argFile = layout.buildDirectory.file("tmp/generateNativeBindingMetadata/args.txt")
+    args("@${argFile.get().asFile.absolutePath}")
+    doFirst {
+        val lines = listOf(generator.absolutePath, output.get().asFile.absolutePath) + classpath.get().files.map { it.absolutePath }
+        argFile.get().asFile.apply { parentFile.mkdirs() }
+            .writeText(lines.joinToString("\n") { "\"" + it.replace("\\", "\\\\") + "\"" })
+    }
+}
+
+// The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
+tasks.configureEach {
+    if (name == "generateGraalvmProjectResourceMetadata") {
+        dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
+    }
+    // The compile task passes the committed metadata directory to native-image without declaring
+    // it, so an edited reachability-metadata.json would otherwise leave the image up to date.
+    if (name == "nativeImageCompile") {
+        inputs.dir(layout.projectDirectory.dir("src/main/graalvm"))
+        dependsOn(generateNativeBindingMetadata)
+        inputs.dir(nativeBindingMetadataDir)
+    }
+}
 
 // Keep the Java API and every non-Linux native member from the pinned upstream
 // JAR. Linux alone rebuilds its hotkey JNI with the source-reviewed handler fix.
@@ -257,6 +295,8 @@ dependencies {
     implementation(libs.nucleus.application)
     implementation(libs.nucleus.updater.runtime)
     implementation(libs.nucleus.aot.runtime)
+    // GraalVmInitializer, which main() runs first in a native image.
+    implementation(libs.nucleus.graalvm.runtime)
     implementation(libs.nucleus.native.http)
     implementation(libs.nucleus.native.ssl)
     implementation(libs.nucleus.notification.common)
@@ -549,13 +589,38 @@ nucleus.application {
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
 
-    // Native Image is intentionally opt-in: the JVM distribution remains the
-    // compatibility build for Iroh, while release engineers can run
-    // `-PnucleusGraalvm=true` to benchmark the native launcher.
+    // The GraalVM native image is built beside the JVM distribution (desktop-graalvm.yml), from one
+    // source tree. Plugin live views run on Nucleus' WebView in both runtimes. In a native image the
+    // heap-pressure thresholds are skipped (installDesktopMemoryPressure). The committed metadata
+    // under src/main/graalvm covers what static analysis cannot see (JNA, JNI, reflection); refresh
+    // it with `:desktop:runWithNativeAgent` and walk the app. Do not prune it with cleanupGraalvmMetadata:
+    // that drops JNI access automerge's native side needs (its loader then dies). The native tasks exist only with
+    // -PnucleusGraalvm=true, so JVM packaging and tests never configure the GraalVM toolchain.
     graalvm {
         isEnabled = providers.gradleProperty("nucleusGraalvm").orNull.toBoolean()
         imageName = "letta-desktop"
         javaLanguageVersion = 25
+        // JNA resolves the platform's default code page by name (Cp1252 on Windows) when it loads.
+        allCharsets = true
+        // The heap cap baked into the image: a quarter of RAM, like the JVM build's compact heap.
+        maxHeapSizePercent = 25
+        // The executable's main thread runs the whole Tao event loop and composition, which nest far
+        // deeper than the 1 MB a Windows linker reserves by default; Linux takes ulimit's 8 MB.
+        if (isWindowsHost) buildArgs.add("-H:NativeLinkerOption=/STACK:16777216")
+        nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
+        // The native bindings' full shape, generated from the classpath (generateNativeBindingMetadata).
+        buildArgs.add("-H:ConfigurationFileDirectories=${nativeBindingMetadataDir.get().asFile.absolutePath}")
+    }
+
+    // Nucleus' JVM startup pack: compact heap (-Xms32m, MaxRAMPercentage=25), one flattened jar,
+    // GC while idle (minimized or unfocused), and capped glibc malloc arenas on Linux. Two knobs
+    // stay off: serialGc, because Skiko's periodic System.gc() would become a stop-the-world full
+    // collection (see ExplicitGCInvokesConcurrent above), and lastJdk, which the explicit JBR
+    // javaHome already disables (the JBR carries the touch IME bridge).
+    nucleusOptimization = true
+    nucleusOptimization {
+        serialGc = false
+        lastJdk = false
     }
 
     nativeDistributions {

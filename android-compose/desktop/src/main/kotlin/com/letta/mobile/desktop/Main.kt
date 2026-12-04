@@ -52,6 +52,11 @@ internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.P
 private val AOT_TRAINING_SETTLE = 15.seconds
 
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
+    // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
+    if (dev.nucleusframework.core.runtime.ExecutableRuntime.isGraalVmNativeImage) {
+        keepWindowsAwtHeadful()
+        dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
+    }
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
@@ -278,6 +283,19 @@ private const val NANOS_PER_MILLI = 1_000_000L
 internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
     throwable is IllegalArgumentException &&
         throwable.message?.contains(DISPOSED_SCENE_OWNER, ignoreCase = true) == true
+
+/**
+ * Nucleus' GraalVmInitializer makes AWT headless whenever the native-image builder ran headless,
+ * which it always does, so every native image would start headless. Text fields copy and paste
+ * through the AWT system clipboard (Compose's desktop Clipboard), which a headless toolkit refuses
+ * with a HeadlessException that Compose swallows: paste did nothing. On Windows a native image asks
+ * for the real toolkit first (no AWT window opens; the clipboard, Robot and image ingress need it),
+ * and the initializer only sets the property when it is absent. Linux text fields use Nucleus' own
+ * clipboard instead.
+ */
+private fun keepWindowsAwtHeadful() {
+    if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
+}
 
 /** What Compose throws when it measures a scene layer whose root node has gone. */
 private const val DISPOSED_SCENE_OWNER = "RootNodeOwner is already disposed"

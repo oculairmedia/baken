@@ -1,0 +1,142 @@
+name: Desktop Native Image
+
+# Builds the :desktop client as a GraalVM native image (Nucleus `graalvm { }`) on Windows and Linux
+# and checks that the binary starts and keeps its main window up. The JVM distribution in
+# desktop.yml stays the shipping build; this is the native preview beside it, so it is not a
+# required check. Like desktop.yml it runs on main pushes that touch the desktop and on demand
+# (workflow_dispatch) for any branch: a native-image build takes 10-20 minutes per OS.
+# GraalVM itself is provisioned by the Nucleus Gradle plugin and cached below.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-graalvm.yml"
+      - "android-compose/desktop/**"
+      - "android-compose/sharedUI/**"
+      - "android-compose/sharedLogic/**"
+      - "android-compose/plugin-view/**"
+      - "android-compose/avatar/**"
+      - "android-compose/gradle/**"
+      - "android-compose/settings.gradle.kts"
+      - "android-compose/build.gradle.kts"
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-graalvm-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
+
+jobs:
+  native-image:
+    name: Native image - ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, os: windows-latest }
+          - { name: Linux x64, os: ubuntu-22.04 }
+    defaults:
+      run:
+        working-directory: android-compose
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Same daemon/build JDK pair as desktop.yml: gradle-daemon-jvm.properties wants 21.
+      - name: Setup Java 21 (Gradle daemon JVM)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Java 26
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 26
+
+      - name: Expose JDK 21 to Gradle's daemon-JVM resolver
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Cache the GraalVM toolchain the Nucleus plugin downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/nucleus/graalvm
+          key: ${{ runner.os }}-nucleus-graalvm-${{ hashFiles('android-compose/gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-nucleus-graalvm-
+
+      # native-image compiles its C helpers with cl.exe and needs the full MSVC environment
+      # (INCLUDE/LIB), not just the compiler on PATH.
+      - name: Set up the MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install native-image and X11 smoke dependencies
+        if: runner.os == 'Linux'
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc g++ zlib1g-dev patchelf xvfb xauth dbus-x11 \
+            libx11-dev libxext-dev libxi-dev libxrender-dev libxtst-dev libfreetype6-dev libfontconfig1-dev libasound2-dev \
+            libgl1 libegl1 libgtk-3-0
+
+      # The Rive mascot bridge is built outside Gradle (desktop.yml); without it the native app draws
+      # the gradient orbs, which is fine for a startup check.
+      - name: Build the native image
+        run: ./gradlew --no-configuration-cache :desktop:packageGraalvmNative -PnucleusGraalvm=true -PallowMissingRiveBridge=true
+
+      - name: Smoke the native binary (starts and keeps its window)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem desktop/build/compose/binaries/main/graalvm-app -Recurse -Filter 'letta-desktop.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'letta-desktop.exe not found' }
+          $p = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 45
+          $p.Refresh()
+          if ($p.HasExited) { throw "native binary exited with $($p.ExitCode)" }
+          if ($p.MainWindowHandle -eq 0) { Stop-Process -Id $p.Id -Force; throw 'native binary has no main window' }
+          Write-Host "Running, window '$($p.MainWindowTitle)', working set $([math]::Round($p.WorkingSet64 / 1MB)) MB"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Smoke the native binary (starts and keeps its window)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          bin=$(find desktop/build/compose/binaries/main/graalvm-app -type f -name letta-desktop | head -n 1)
+          test -x "$bin"
+          set +e
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- timeout 45 "$bin" > "$RUNNER_TEMP/native-smoke.log" 2>&1
+          status=$?
+          set -e
+          tail -n 50 "$RUNNER_TEMP/native-smoke.log"
+          # 124: still running when the timeout ended it, which is the pass.
+          test "$status" -eq 124
+
+      - name: Upload the native app
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: letta-desktop-native-${{ runner.os }}-${{ github.run_number }}
+          path: android-compose/desktop/build/compose/binaries/main/graalvm-app/
+          if-no-files-found: error
+          retention-days: 7
