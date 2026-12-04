@@ -138,45 +138,57 @@ private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
             for (i in offset until offset + PACKET_SAMPLES) input.putShort(pcm[i])
             codec.queueInputBuffer(index, 0, PACKET_SAMPLES * 2, timestamp, 0)
             timestamp += 20_000
-            val info = MediaCodec.BufferInfo()
-            while (true) {
-                val outputIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-                if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+            result += drainPackets()
+        }
+        return result
+    }
+
+    private fun drainPackets(): ByteArray {
+        var result = ByteArray(0)
+        val info = MediaCodec.BufferInfo()
+        var done = false
+        while (!done) {
+            val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+            when {
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val header = codec.outputFormat.getByteBuffer("csd-0")
-                    if (!headersWritten && header != null) {
-                        val data = ByteArray(header.remaining())
-                        header.get(data)
-                        if (data.startsWithAscii("OpusHead")) {
-                            headersWritten = true
-                            result += ogg.page(data, 0)
-                            result += ogg.page(opusTags(), 0)
-                        }
-                    }
-                    continue
-                }
-                if (outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
-                if (outputIndex < 0) break
-                if (info.size > 0) {
-                    val data = ByteArray(info.size)
-                    val output = checkNotNull(codec.getOutputBuffer(outputIndex))
-                    output.position(info.offset)
-                    output.get(data)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
-                        if (!headersWritten && data.startsWithAscii("OpusHead")) {
-                            headersWritten = true
-                            result += ogg.page(data, 0)
-                            result += ogg.page(opusTags(), 0)
-                        }
-                    } else {
-                        check(headersWritten) { "Opus encoder did not provide its identification header" }
-                        granule += 960
-                        result += ogg.page(data, granule)
+                    if (header != null) {
+                        val bytes = ByteArray(header.remaining())
+                        header.get(bytes)
+                        result += writeHeaders(bytes)
                     }
                 }
-                codec.releaseOutputBuffer(outputIndex, false)
+                index == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
+                index < 0 -> done = true
+                else -> result += readPacket(index, info)
             }
         }
         return result
+    }
+
+    private fun readPacket(index: Int, info: MediaCodec.BufferInfo): ByteArray {
+        var result = ByteArray(0)
+        if (info.size > 0) {
+            val data = ByteArray(info.size)
+            val output = checkNotNull(codec.getOutputBuffer(index))
+            output.position(info.offset)
+            output.get(data)
+            result = if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                writeHeaders(data)
+            } else {
+                check(headersWritten) { "Opus encoder did not provide its identification header" }
+                granule += 960
+                ogg.page(data, granule)
+            }
+        }
+        codec.releaseOutputBuffer(index, false)
+        return result
+    }
+
+    private fun writeHeaders(data: ByteArray): ByteArray {
+        if (headersWritten || !data.startsWithAscii("OpusHead")) return ByteArray(0)
+        headersWritten = true
+        return ogg.page(data, 0) + ogg.page(opusTags(), 0)
     }
 
     override fun close() {

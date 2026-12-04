@@ -66,7 +66,8 @@ class OpenWakeWordAssetsTest {
             val model = OpenWakeWordCatalog.default.asset
             assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_ENABLED), assets.ensure(listOf(model)))
             enabled = true
-            assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_WHITELISTED), assets.ensure(listOf(model.copy(id = WakeAssetId("../escape")))))
+            val escaped = model.copy(id = WakeAssetId("../escape"))
+            assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_WHITELISTED), assets.ensure(listOf(escaped)))
             assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_WHITELISTED), assets.ensure(listOf(model.copy(byteSize = 1))))
             assets.close()
         }
