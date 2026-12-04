@@ -4,6 +4,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -22,21 +23,8 @@ internal fun registerMonitorStop(router: AdminRpcRouter, nativeClient: AppServer
         val processId = params.requireParam(AdminParamKey("process_id"))
         if (!context.canAccessConversation(conversationId)) adminError("authz.denied: conversation is out of scope")
         val client = nativeClient ?: adminError("capability_unavailable: monitor operations require the native App Server client")
-        val subagentAgentId = param(params, AdminParamKey("subagent_agent_id"))
-        if (subagentAgentId != null) {
-            if (subagentAgentId.isBlank()) adminError("subagent_agent_id required")
-            val response = client.subagentStop(
-                AppServerCommand.SubagentStop(
-                    requestId = NativeAdmin.requestId(),
-                    runtime = AppServerRuntimeScope(agentId, conversationId),
-                    agentId = AgentId(subagentAgentId),
-                ),
-            )
-            if (!response.success) adminError(response.error ?: "subagent_stop failed")
-            return@registerScoped buildJsonObject {
-                put("accepted", true)
-                put("stopped", response.stopped)
-            }
+        param(params, AdminParamKey("subagent_agent_id"))?.let {
+            return@registerScoped stopSubagent(client, AppServerRuntimeScope(agentId, conversationId), it)
         }
         val response = client.monitorStop(
             AppServerCommand.MonitorStop(
@@ -47,5 +35,18 @@ internal fun registerMonitorStop(router: AdminRpcRouter, nativeClient: AppServer
         )
         if (!response.success) adminError(response.error ?: "monitor_stop failed")
         buildJsonObject { put("accepted", true) }
+    }
+}
+
+/** The `subagent_agent_id` arm: forward `subagent_stop` for the parent [runtime] and the named child agent. */
+private suspend fun stopSubagent(client: AppServerClient, runtime: AppServerRuntimeScope, subagentAgentId: String): JsonObject {
+    if (subagentAgentId.isBlank()) adminError("subagent_agent_id required")
+    val response = client.subagentStop(
+        AppServerCommand.SubagentStop(requestId = NativeAdmin.requestId(), runtime = runtime, agentId = AgentId(subagentAgentId)),
+    )
+    if (!response.success) adminError(response.error ?: "subagent_stop failed")
+    return buildJsonObject {
+        put("accepted", true)
+        put("stopped", response.stopped)
     }
 }
