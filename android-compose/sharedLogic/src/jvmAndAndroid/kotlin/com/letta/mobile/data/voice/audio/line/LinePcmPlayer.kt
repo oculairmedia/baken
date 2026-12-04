@@ -100,6 +100,7 @@ internal class LinePcmPlayer(
                     val played = line.playedFrames().coerceIn(lastPlayed, submitted)
                     lastPlayed = played
                     onPlayed?.invoke(PlaybackProgress(submitted, played))
+                    Unit
                 }
                 val watchdog = launch { watchWrites(line, progress, options, report) }
                 var ended = false
