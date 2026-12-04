@@ -49,6 +49,8 @@ class OpenWakeWordAssetsTest {
             assertContentEquals(bytes, ready.assets.handle(model.asset.id)!!.bytes())
             assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(model.asset)))
             assertEquals(1, requests)
+            assertIs<OpenWakeWordCatalogResult.Ready>(assets.refreshCatalog())
+            assertIs<WakeWordAssetState.Missing>(assets.state.value)
             assertFalse(Files.exists(directory.resolve("model.onnx.tmp")))
             assets.remove()
             assertFalse(Files.exists(directory.resolve("model.onnx")))
