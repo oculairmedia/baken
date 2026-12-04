@@ -1,19 +1,43 @@
 package com.letta.mobile.data.voice.pipeline
 
 import com.letta.mobile.data.voice.VoiceText
-import com.letta.mobile.data.voice.host.client.TriageRequest
+import com.letta.mobile.data.voice.VoiceTurnRef
+import com.letta.mobile.data.voice.audio.AudioClip
+import com.letta.mobile.data.voice.host.client.turn.HostTurnRequest
+import com.letta.mobile.data.voice.host.client.turn.HostTurnTarget
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+/** Mints a turn's id: the idempotency key the host keeps the turn under. */
+fun interface TurnIds {
+    /** A fresh id. */
+    fun next(): VoiceTurnRef
+
+    /** Shared sources. */
+    companion object {
+        /** `voice-<uuid>`, as the contract names them. */
+        @OptIn(ExperimentalUuidApi::class)
+        val Random: TurnIds = TurnIds { VoiceTurnRef("voice-${Uuid.random()}") }
+    }
+}
 
 /**
- * What a triage request carries beyond the words: the agent of the open conversation and the wake
- * model that started the session. Read when a turn ends, so it follows the page.
+ * What a host turn carries beyond the words, read when a turn ends so it follows the page: who the
+ * turn is for (the wake phrase that started the conversation, the chat in focus, or the primary
+ * agent), and the turn it follows inside a bounded follow-up window.
  */
 fun interface TriageContext {
-    /** The request for a turn that said [text]. */
-    fun forTurn(text: VoiceText): TriageRequest
+    /** The request for turn [turn] that said [text]; [followUpOf] is the turn it follows inside a window, [audio] the clip the host asked for. */
+    fun forTurn(turn: VoiceTurnRef, text: VoiceText, followUpOf: VoiceTurnRef?, audio: AudioClip?): HostTurnRequest
 
     /** Shared contexts. */
     companion object {
-        /** Words only: the host chooses the conversation. */
-        val Plain: TriageContext = TriageContext { TriageRequest(it) }
+        /** Words only, for the primary agent. */
+        val Primary: TriageContext = of { HostTurnTarget.Primary }
+
+        /** A context whose target is [target], read per turn. */
+        fun of(target: () -> HostTurnTarget): TriageContext = TriageContext { turn, text, followUpOf, audio ->
+            HostTurnRequest(turn, text, target(), followUpOf, audio)
+        }
     }
 }

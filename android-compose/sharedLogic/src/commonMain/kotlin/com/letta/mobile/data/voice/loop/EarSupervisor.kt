@@ -46,11 +46,11 @@ internal class EarSupervisor(private val wiring: LoopWiring) {
         else -> null
     }
 
-    /** An ear that cannot bound a follow-up listen closes the window at once, as its own outcome. */
+    /** An ear that cannot bound a follow-up listen leaves the decision to the loop's conversation mode. */
     private fun window(): LoopInput? {
         var accepted = false
         val fault = wiring.call(VoicePort.EAR) { accepted = wiring.engines.ear.openFollowUpWindow() }
-        return fault ?: if (accepted) null else LoopInput.FromEar(VoiceEarEvent.FollowUpClosed, generation)
+        return fault ?: if (accepted) null else LoopInput.WindowUnbounded
     }
 
     private fun retry(effect: LoopEffect.RetryCapture): LoopInput? {

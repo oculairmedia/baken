@@ -100,7 +100,7 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
         timer?.cancel()
         timer = null
         timerTurn = null
-        return listOfNotNull(mouth.release(), replies.cancelAll(), ear.close()).also { handoff.reclaim() }
+        return listOfNotNull(mouth.release(), replies.cancelAll(), ear.close())
     }
 
     private fun LoopEffect.startsOutput(): Boolean = this is LoopEffect.Speak || this is LoopEffect.FlushMouth

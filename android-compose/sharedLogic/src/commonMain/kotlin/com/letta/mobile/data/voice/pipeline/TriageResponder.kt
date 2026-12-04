@@ -1,123 +1,140 @@
 package com.letta.mobile.data.voice.pipeline
 
 import com.letta.mobile.data.voice.CallEscalation
+import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoicePort
-import com.letta.mobile.data.voice.VoiceTurnId
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
 import com.letta.mobile.data.voice.engine.VoiceReply
 import com.letta.mobile.data.voice.engine.VoiceReplyEvent
 import com.letta.mobile.data.voice.engine.VoiceResponder
-import com.letta.mobile.data.voice.host.HostVoiceException
-import com.letta.mobile.data.voice.host.client.HostReplyEvent
-import com.letta.mobile.data.voice.host.client.TriageDecisions
-import com.letta.mobile.data.voice.host.client.TriageReply
-import com.letta.mobile.data.voice.host.client.TriageResult
-import com.letta.mobile.data.voice.host.client.VoiceTurnLink
-import kotlinx.coroutines.CancellationException
+import com.letta.mobile.data.voice.host.client.turn.TriageRoute
+import com.letta.mobile.data.voice.host.client.turn.TurnEnd
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 
 /**
- * The responder of the hands-free pipeline: it maps the host's typed triage result to the loop's
- * decisions and streams the reply.
+ * The responder of the hands-free pipeline: it maps the host's typed triage to the loop's reply and
+ * streams it.
  *
- * - An utterance the ear already triaged ([VoiceUtterance.turn] set) carries its decision: Respond
- *   and Act stream the host turn's reply ([VoiceTurnLink.reply]); the ear's immediate reply (the
- *   host's acknowledgement) was already spoken by the loop, so the stream is only what follows. An
- *   answered-by-the-ear or escalating utterance never reaches a responder (the loop does not call it
- *   for those).
- * - An utterance with no host turn (the ear had none, or its triage failed) is triaged here, with the
- *   same link, so the person never loses a turn to an ear that could not reach the host; a failure
- *   here is the turn's failure, reported with its code, and the loop offers the retry.
+ * - An utterance the ear already triaged ([VoiceUtterance.turn] set; the loop calls a responder only
+ *   for [VoiceDecision.Respond] and [VoiceDecision.Act]) follows that host turn: every sentence the
+ *   host says, whole ([VoiceReplyEvent.Segment], so the mouth finds the audio the host sent for it),
+ *   then its end. A quick action's confirmation is such a sentence.
+ * - An utterance with no host turn (the ear's triage failed, or the ear is not this pipeline's) is
+ *   triaged here, with the same [turns], so the person never loses a turn to an ear that could not
+ *   reach the host: a failure here is the turn's failure with its code, and the loop offers the retry.
+ *   The turn's other decisions are applied: an ignored turn ends with nothing said, an escalation says
+ *   its acknowledgement and asks for the call ([VoiceReplyEvent.EscalateToCall]).
  *
- * The reply is the host's stream: text, parts, a late reply, a request to escalate to a call, and its
- * end or failure (a host failure carries its [com.letta.mobile.data.voice.host.HostVoiceErrorCode]'s
- * voice code). Cancelling asks the host to stop the turn and reports how it ended.
+ * A turn the host ended as escalated asks for the call too, whichever ear decided it. Cancelling stops
+ * the host turn and reports how it ended; a turn that already ended reports it as finished.
  *
  * [respond] is called from one coroutine at a time (the loop's).
  */
 class TriageResponder(
-    private val link: VoiceTurnLink,
-    private val context: TriageContext = TriageContext.Plain,
+    private val turns: HostTurns,
+    private val context: TriageContext = TriageContext.Primary,
+    private val ids: TurnIds = TurnIds.Random,
 ) : VoiceResponder {
-    override fun respond(utterance: VoiceUtterance): VoiceReply = HostTurnReply(link, context, utterance)
+    override fun respond(utterance: VoiceUtterance): VoiceReply = HostTurnReply(turns, context, ids, utterance)
 }
 
-/** One reply: triage when it is still to be done, then the host turn's stream. */
+/** One reply: the triage when it is still to be done, then the host turn's sentences. */
 private class HostTurnReply(
-    private val link: VoiceTurnLink,
+    private val turns: HostTurns,
     private val context: TriageContext,
+    private val ids: TurnIds,
     private val utterance: VoiceUtterance,
 ) : VoiceReply {
-    /** The host turn, once it is known; null before triage answered. */
-    private val turn = MutableStateFlow<VoiceTurnId?>(utterance.turn)
+    /** The host turn, once it is known; null before the host answered. */
+    private val turn = MutableStateFlow<VoiceTurnRef?>(utterance.turn)
     private val finished = MutableStateFlow(false)
 
     override val events: Flow<VoiceReplyEvent> = flow {
         try {
-            val outcome = runCatching { run() }
-            val error = outcome.exceptionOrNull()
-            if (error is CancellationException) throw error
-            if (error != null) emit(VoiceReplyEvent.Failed(failureOf(error)))
+            val known = utterance.turn ?: triage()?.also { turn.value = it }
+            if (known != null) follow(known)
         } finally {
             finished.value = true
         }
     }
 
-    private suspend fun FlowCollector<VoiceReplyEvent>.run() {
-        val known = utterance.turn
-        if (known != null) return stream(known)
-        val result = triage()
-        turn.value = result.turn
-        TriageDecisions.opening(result).forEach { emit(it) }
-        if (TriageDecisions.streams(result)) stream(result.turn)
-    }
-
-    private suspend fun triage(): TriageResult {
-        val request = context.forTurn(utterance.text)
-        return when (val reply = link.triage(request)) {
-            is TriageReply.Triaged -> reply.result
-            // Audio was never kept for this utterance: the host decides from the words alone.
-            is TriageReply.AudioRequested -> link.supplyAudio(reply.turn, null)
+    /** Triages by itself; null when the turn ended there (already reported). */
+    private suspend fun FlowCollector<VoiceReplyEvent>.triage(): VoiceTurnRef? {
+        val id = ids.next()
+        return when (val decided = turns.open(context.forTurn(id, utterance.text, null, null))) {
+            is TurnTriage.Failed -> {
+                // No host turn ever existed for it (or it ended undecided): the failure is this reply's.
+                turns.forget(id)
+                emit(decided.code?.let { VoiceReplyEvent.Failed(VoiceError(it, VoicePort.RESPONDER)) } ?: VoiceReplyEvent.Completed)
+                null
+            }
+            is TurnTriage.Decided -> decide(decided)
         }
     }
 
-    private suspend fun FlowCollector<VoiceReplyEvent>.stream(host: VoiceTurnId) {
+    private suspend fun FlowCollector<VoiceReplyEvent>.decide(decided: TurnTriage.Decided): VoiceTurnRef? {
+        when (decided.route) {
+            TriageRoute.IGNORE -> return finishQuietly(decided.turn)
+            TriageRoute.ESCALATE -> {
+                decided.ack?.let { emit(VoiceReplyEvent.Segment(it)) }
+                emit(VoiceReplyEvent.EscalateToCall(CallEscalation(decided.turn, decided.wantsSeedAudio)))
+                emit(VoiceReplyEvent.Completed)
+                return null
+            }
+            else -> return decided.turn
+        }
+    }
+
+    private suspend fun FlowCollector<VoiceReplyEvent>.finishQuietly(host: VoiceTurnRef): VoiceTurnRef? {
+        turns.forget(host)
+        emit(VoiceReplyEvent.Completed)
+        return null
+    }
+
+    private suspend fun FlowCollector<VoiceReplyEvent>.follow(host: VoiceTurnRef) {
+        val sentences = turns.sentences(host) ?: return emit(failed(VoiceErrorCode.NOT_DELIVERED))
         var ended = false
-        link.reply(host).collect { event ->
+        sentences.collect { item ->
             if (ended) return@collect
-            ended = event is HostReplyEvent.Completed || event is HostReplyEvent.Failed
-            emit(replyEventOf(event))
+            when (item) {
+                is TurnText.Sentence -> emit(VoiceReplyEvent.Segment(item.text))
+                is TurnText.End -> {
+                    ended = true
+                    emit(endOf(item, host))
+                }
+            }
         }
-        // A stream that ends without its own end is a complete reply: the host had nothing more to say.
         if (!ended) emit(VoiceReplyEvent.Completed)
     }
 
-    private fun replyEventOf(event: HostReplyEvent): VoiceReplyEvent = when (event) {
-        is HostReplyEvent.Text -> VoiceReplyEvent.Text(event.delta)
-        HostReplyEvent.PartEnded -> VoiceReplyEvent.PartEnded
-        HostReplyEvent.AwaitingLateReply -> VoiceReplyEvent.AwaitingLateReply
-        is HostReplyEvent.Escalate -> VoiceReplyEvent.EscalateToCall(CallEscalation(event.reason, turn.value))
-        HostReplyEvent.Completed -> VoiceReplyEvent.Completed
-        is HostReplyEvent.Failed -> VoiceReplyEvent.Failed(VoiceError(event.code.voiceCode, VoicePort.RESPONDER))
+    /** How the host turn's end is told to the loop: a failure, a request for a call, or a plain end. */
+    private suspend fun FlowCollector<VoiceReplyEvent>.endOf(end: TurnText.End, host: VoiceTurnRef): VoiceReplyEvent {
+        val failure = end.failure
+        return when {
+            failure == VoiceErrorCode.CANCELLED -> VoiceReplyEvent.Failed(VoiceError(failure, VoicePort.RESPONDER))
+            failure != null -> failed(failure)
+            end.end == TurnEnd.ESCALATED -> {
+                emit(VoiceReplyEvent.EscalateToCall(CallEscalation(host)))
+                VoiceReplyEvent.Completed
+            }
+            // The agent did not answer in time: its late answer is a journal row, never spoken.
+            end.end == TurnEnd.AGENT_UNAVAILABLE -> failed(VoiceErrorCode.TIMED_OUT)
+            else -> VoiceReplyEvent.Completed
+        }
     }
 
-    private fun failureOf(error: Throwable): VoiceError {
-        val code = (error as? HostVoiceException)?.code?.voiceCode ?: VoiceErrorCode.ENGINE_FAILED
-        return VoiceError(code, VoicePort.RESPONDER)
-    }
+    private fun failed(code: VoiceErrorCode): VoiceReplyEvent = VoiceReplyEvent.Failed(VoiceError(code, VoicePort.RESPONDER))
 
     override suspend fun cancel(): VoiceCancelOutcome {
         val host = turn.value ?: return VoiceCancelOutcome.ALREADY_FINISHED
         if (finished.value) return VoiceCancelOutcome.ALREADY_FINISHED
-        val outcome = runCatching { link.cancel(host) }
-        val error = outcome.exceptionOrNull()
-        if (error is CancellationException) throw error
-        return outcome.getOrDefault(VoiceCancelOutcome.UNRESPONSIVE)
+        return turns.cancel(host)
     }
 }
