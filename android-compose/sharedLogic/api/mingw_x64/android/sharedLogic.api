@@ -79675,7 +79675,7 @@ public abstract interface class com/letta/mobile/data/voice/wake/assets/WakeWord
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/AndroidOpenWakeWordInferenceFactory : com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/wake/openwakeword/AndroidOpenWakeWordInferenceFactory;
-	public fun open ([B[B[B)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
+	public fun open ([B[BLjava/util/List;)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
 }
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordAssets : com/letta/mobile/data/voice/wake/assets/WakeWordAssets {
@@ -79742,20 +79742,25 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordCat
 }
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordEngine : com/letta/mobile/data/voice/wake/WakeWordEngine {
-	public fun <init> (Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory;)V
+	public static final field Companion Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordEngine$Companion;
+	public static final field MAX_PHRASES I
+	public fun <init> (Ljava/util/List;Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory;)V
 	public fun getDescriptor ()Lcom/letta/mobile/data/voice/wake/WakeWordEngineDescriptor;
 	public fun open (Lcom/letta/mobile/data/voice/wake/assets/ReadyWakeWordAssets;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordEngine$Companion {
 }
 
 public abstract interface class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference {
 	public abstract fun close ()V
 	public abstract fun embedding ([F)[F
 	public abstract fun mel ([F)[F
-	public abstract fun score ([F)F
+	public abstract fun score (I[F)F
 }
 
 public abstract interface class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory {
-	public abstract fun open ([B[B[B)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
+	public abstract fun open ([B[BLjava/util/List;)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
 }
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase {
@@ -79809,7 +79814,7 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordSha
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/UnavailableOpenWakeWordInferenceFactory : com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/wake/openwakeword/UnavailableOpenWakeWordInferenceFactory;
-	public fun open ([B[B[B)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
+	public fun open ([B[BLjava/util/List;)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInference;
 }
 
 public final class com/letta/mobile/data/workspace/AppServerWorkspaceFileSource : com/letta/mobile/data/workspace/WorkspaceFileSource {

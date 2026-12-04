@@ -5618,7 +5618,7 @@ abstract fun interface com.letta.mobile.data.voice.vad/SpeechDetectorFactory { /
 }
 
 abstract fun interface com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory|null[0]
-    abstract fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+    abstract fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin.collections/List<kotlin/ByteArray>): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.collections.List<kotlin.ByteArray>){}[0]
 }
 
 abstract fun interface com.letta.mobile.data.voice.wake/WakeHitConfirmer { // com.letta.mobile.data.voice.wake/WakeHitConfirmer|null[0]
@@ -8121,7 +8121,7 @@ abstract interface com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInf
     abstract fun close() // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.close|close(){}[0]
     abstract fun embedding(kotlin/FloatArray): kotlin/FloatArray // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.embedding|embedding(kotlin.FloatArray){}[0]
     abstract fun mel(kotlin/FloatArray): kotlin/FloatArray // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.mel|mel(kotlin.FloatArray){}[0]
-    abstract fun score(kotlin/FloatArray): kotlin/Float // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.score|score(kotlin.FloatArray){}[0]
+    abstract fun score(kotlin/Int, kotlin/FloatArray): kotlin/Float // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.score|score(kotlin.Int;kotlin.FloatArray){}[0]
 }
 
 abstract interface com.letta.mobile.data.voice.wake/CalibratingWakeWordSession : com.letta.mobile.data.voice.wake/WakeWordSession { // com.letta.mobile.data.voice.wake/CalibratingWakeWordSession|null[0]
@@ -74545,12 +74545,17 @@ final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog { 
 }
 
 final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine : com.letta.mobile.data.voice.wake/WakeWordEngine { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine|null[0]
-    constructor <init>(com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase, com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.<init>|<init>(com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordPhrase;com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordInferenceFactory){}[0]
+    constructor <init>(kotlin.collections/List<com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase>, com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.<init>|<init>(kotlin.collections.List<com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordPhrase>;com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordInferenceFactory){}[0]
 
     final val descriptor // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.descriptor|{}descriptor[0]
         final fun <get-descriptor>(): com.letta.mobile.data.voice.wake/WakeWordEngineDescriptor // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
 
     final suspend fun open(com.letta.mobile.data.voice.wake.assets/ReadyWakeWordAssets): com.letta.mobile.data.voice.wake/WakeWordSessionResult // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.open|open(com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.Companion|null[0]
+        final const val MAX_PHRASES // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.Companion.MAX_PHRASES|{}MAX_PHRASES[0]
+            final fun <get-MAX_PHRASES>(): kotlin/Int // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.Companion.MAX_PHRASES.<get-MAX_PHRASES>|<get-MAX_PHRASES>(){}[0]
+    }
 }
 
 final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase|null[0]
@@ -84429,7 +84434,7 @@ final object com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordSharedMod
 }
 
 final object com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory : com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory { // com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory|null[0]
-    final fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin.collections/List<kotlin/ByteArray>): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.collections.List<kotlin.ByteArray>){}[0]
 }
 
 final object com.letta.mobile.data.workspace.directory/DirectoryBrowseErrors { // com.letta.mobile.data.workspace.directory/DirectoryBrowseErrors|null[0]
