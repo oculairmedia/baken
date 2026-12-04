@@ -1,9 +1,9 @@
 package com.letta.mobile.data.voice.contract
 
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.voice.VoiceRoutingSettings
-import com.letta.mobile.data.voice.VoiceRoutingState
-import com.letta.mobile.data.voice.WakeModelId
+import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
+import com.letta.mobile.data.voice.routing.VoiceRoutingState
+import com.letta.mobile.data.voice.routing.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
