@@ -126,11 +126,6 @@ private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
         check(!closed)
         require(pcm.size == BLOCK_SAMPLES) { "Expected 80 ms of 24 kHz PCM" }
         var result = ByteArray(0)
-        if (!headersWritten) {
-            headersWritten = true
-            result += ogg.page(opusHeader(rate), 0)
-            result += ogg.page(opusTags(), 0)
-        }
         for (offset in pcm.indices step PACKET_SAMPLES) {
             val index = codec.dequeueInputBuffer(TIMEOUT_US)
             check(index >= 0) { "Opus encoder input timed out" }
@@ -144,13 +139,22 @@ private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
                 val outputIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)
                 if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
                 if (outputIndex < 0) break
-                if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                if (info.size > 0) {
                     val data = ByteArray(info.size)
                     val output = checkNotNull(codec.getOutputBuffer(outputIndex))
                     output.position(info.offset)
                     output.get(data)
-                    granule += 960
-                    result += ogg.page(data, granule)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                        if (!headersWritten && data.startsWithAscii("OpusHead")) {
+                            headersWritten = true
+                            result += ogg.page(data, 0)
+                            result += ogg.page(opusTags(), 0)
+                        }
+                    } else {
+                        check(headersWritten) { "Opus encoder did not provide its identification header" }
+                        granule += 960
+                        result += ogg.page(data, granule)
+                    }
                 }
                 codec.releaseOutputBuffer(outputIndex, false)
             }
@@ -169,16 +173,6 @@ private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
 
 private fun ByteArray.startsWithAscii(prefix: String): Boolean =
     size >= prefix.length && prefix.indices.all { this[it] == prefix[it].code.toByte() }
-
-private fun opusHeader(rate: Int): ByteArray = ByteBuffer.allocate(19).order(ByteOrder.LITTLE_ENDIAN).apply {
-    put("OpusHead".toByteArray(Charsets.US_ASCII))
-    put(1)
-    put(1)
-    putShort(0)
-    putInt(rate)
-    putShort(0)
-    put(0)
-}.array()
 
 private fun opusTags(): ByteArray = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).apply {
     put("OpusTags".toByteArray(Charsets.US_ASCII))
