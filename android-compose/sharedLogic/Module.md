@@ -885,7 +885,7 @@ The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-ow
 
 # Package com.letta.mobile.data.voice.host.v2.base
 
-Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN,  counts audio positions in whole samples, never float seconds, and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
+Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
 
 # Package com.letta.mobile.data.voice.host.v2.turn
 
