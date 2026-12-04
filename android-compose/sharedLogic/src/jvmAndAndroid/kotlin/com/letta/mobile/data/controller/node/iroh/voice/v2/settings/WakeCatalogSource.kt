@@ -1,4 +1,4 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
 
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Wire

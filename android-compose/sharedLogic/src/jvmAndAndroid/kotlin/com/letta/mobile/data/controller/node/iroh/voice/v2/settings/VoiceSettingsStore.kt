@@ -1,6 +1,8 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
 
 import com.letta.mobile.data.controller.node.iroh.AtomicJsonFile
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voiceV2Invalid
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voiceV2Refuse
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.HostVoiceSettings
