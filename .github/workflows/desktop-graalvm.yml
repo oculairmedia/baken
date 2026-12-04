@@ -93,7 +93,7 @@ jobs:
           echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a  # v4.4.3
         with:
           cache-read-only: true
 
@@ -109,7 +109,7 @@ jobs:
       # (INCLUDE/LIB), not just the compiler on PATH.
       - name: Set up the MSVC developer environment
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
         with:
           arch: x64
 
@@ -166,9 +166,18 @@ jobs:
           path: android-compose/desktop/src/main/graalvm/reachability-metadata.json
           if-no-files-found: error
 
+      # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
+      # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
+      # Restore-only (default save-cache: false): desktop.yml's linux-desktop job owns the
+      # ubuntu-22.04 cache entry and saves it from main pushes; dispatch builds never save.
+      - name: Build the Rust core (host library, ffi-release)
+        id: core
+        uses: ./.github/actions/baken-core
+
       # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
       - name: Build the native installers
         env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
           NATIVE_ARGS: ${{ inputs.native_args }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
@@ -228,7 +237,7 @@ jobs:
       # is walked, and the process's working set and private bytes; perf/check_desktop_native_perf.py
       # gates them against perf/desktop-native-baselines.json as a ratchet.
       - name: Install the perf harness's Python dependency
-        run: python -m pip install --disable-pip-version-check psutil==7.0.0
+        run: python -m pip install --disable-pip-version-check "--only-binary=:all:" psutil==7.0.0
 
       - name: Measure the native binary (frames, first frame, memory)
         if: runner.os == 'Windows'

@@ -154,11 +154,20 @@ def extract_jar_natives(jar, native_dir):
     return extracted
 
 
-def inspect_hotkey(jars, extracted, native_dir):
+def inspect_hotkey(jars, extracted, native_dir, loose=()):
+    pins = json.loads((HOTKEY_SOURCE / 'pins.json').read_text())
     hotkeys = [p for p in extracted if p.name == 'libnucleus_global_hotkey.so']
-    require(len(hotkeys) == 1, 'Expected one patched Linux hotkey JNI')
-    hotkey_jar = next(jar for jar in jars if hotkeys[0].is_relative_to(Path(native_dir) / jar.name))
-    metadata = hotkey_builder.verify_jar(hotkey_jar, json.loads((HOTKEY_SOURCE / 'pins.json').read_text()))
+    unpacked = [p for p in loose if p.name == 'libnucleus_global_hotkey.so']
+    require(len(hotkeys) + len(unpacked) == 1, 'Expected one patched Linux hotkey JNI')
+    if hotkeys:
+        hotkey_jar = next(jar for jar in jars if hotkeys[0].is_relative_to(Path(native_dir) / jar.name))
+        metadata = hotkey_builder.verify_jar(hotkey_jar, pins)
+    else:
+        # Nucleus 3 merges the runtime JARs and unpacks their natives beside them: the provenance stays in
+        # exactly one JAR and the shipped library must match it byte for byte.
+        carriers = [jar for jar in jars if hotkey_builder.PROVENANCE in zipfile.ZipFile(jar).namelist()]
+        require(len(carriers) == 1, 'Expected one JAR carrying the hotkey provenance')
+        metadata = hotkey_builder.verify_jar(carriers[0], pins, native=unpacked[0].read_bytes())
     print('Verified packaged hotkey source/patch/native:', json.dumps(metadata, sort_keys=True))
 
 
@@ -171,6 +180,7 @@ def inspect(root, native_dir, forbidden=()):
     jvm, launcher = inspect_jvm(root, cfg)
     inspect_appimage_libraries(root)
     natives = inspect_loose_natives(root)
+    loose = list(natives)
     jars = list(root.rglob('*.jar'))
     require(jars, 'Desktop runtime JARs missing')
     required = {'libautomerge_jni.so', 'libiroh_ffi.so', 'libletta_mermaid_renderer.so',
@@ -179,13 +189,13 @@ def inspect(root, native_dir, forbidden=()):
     natives.extend(extracted)
     present = {p.name for p in natives}
     require(required <= present, f'Missing Linux JNI payload: {sorted(required - present)}')
-    inspect_hotkey(jars, extracted, native_dir)
+    inspect_hotkey(jars, extracted, native_dir, loose)
     bridges = list(root.rglob('resources/librive_desktop_bridge.so'))
     require(len(bridges) == 1, 'Expected one packaged Linux Rive GPU bridge in resources')
     require(not list(root.rglob('rive_desktop_bridge.dll')), 'Windows Rive bridge reached Linux image')
     return dict(rive=str(bridges[0]), root=str(root), node=str(node), js=str(js), jvm=str(jvm), launcher=str(launcher), cfg=str(cfg),
                 jars=[str(p) for p in jars], natives=[str(p) for p in natives],
-                jni=[str(p) for p in extracted if p.name in required], manifest=manifest)
+                jni=[str(p) for p in natives if p.name in required], manifest=manifest)
 
 
 def inspect_dynamic_library(path, library_env):
