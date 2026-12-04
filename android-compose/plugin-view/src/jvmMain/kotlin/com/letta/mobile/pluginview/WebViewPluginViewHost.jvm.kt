@@ -80,7 +80,9 @@ class WebViewPluginViewHost(private val scope: CoroutineScope) : PluginViewHost 
             return PageLoad.Failed("the page could not be read: ${error.message ?: error::class.simpleName}")
         }
         val nonce = PluginFrameDocument.newNonce()
-        return PageLoad.Ready(PluginFrameDocument.compose(bytes.decodeToString(), nonce) { page, channel -> PluginPageDocument.compose(page, session.spec, channel) })
+        return PageLoad.Ready(PluginFrameDocument.compose(bytes.decodeToString(), nonce) { page, channel ->
+            PluginPageDocument.compose(page, session.spec, channel)
+        })
     }
 
     private sealed interface PageLoad {

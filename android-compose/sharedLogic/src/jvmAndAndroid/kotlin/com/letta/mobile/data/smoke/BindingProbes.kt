@@ -1,5 +1,6 @@
 package com.letta.mobile.data.smoke
 
+import com.letta.mobile.data.model.DisplayNames
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,11 @@ object BindingProbes : NativeProbeSet {
         val directory = Files.createTempDirectory("letta-automerge-probe")
         try {
             val created = openStore(directory).use { notebooks ->
-                val board = CanvasDocument(id = CanvasId("probe-${UUID.randomUUID()}"), conversationId = "probe", title = "letta native probe")
+                val board = CanvasDocument(
+                    id = CanvasId("probe-${UUID.randomUUID()}"),
+                    conversationId = "probe",
+                    title = "${DisplayNames.PRODUCT} native probe",
+                )
                 NotebookCanvasDocumentStore(notebooks).createForConversationIfAbsent(board)
             }
             val reloaded = openStore(directory).use { notebooks -> NotebookCanvasDocumentStore(notebooks).get(created.id) }

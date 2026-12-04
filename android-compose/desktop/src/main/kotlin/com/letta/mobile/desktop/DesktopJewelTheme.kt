@@ -63,7 +63,10 @@ internal object DesktopSecondaryWindows : SecondaryWindowHost {
     @Composable
     override fun Window(spec: SecondaryWindowSpec, onCloseRequest: () -> Unit, content: @Composable (dragArea: Modifier) -> Unit) {
         val state = rememberWindowState(width = spec.size.width, height = spec.size.height)
-        NucleusWindow(onCloseRequest = onCloseRequest, state = state, title = spec.title, undecorated = spec.popOut, resizable = !spec.popOut) {
+        NucleusWindow(
+            onCloseRequest = onCloseRequest, state = state, title = spec.title,
+            undecorated = spec.popOut, resizable = !spec.popOut,
+        ) {
             content(if (spec.popOut) Modifier.windowDragArea() else Modifier)
         }
     }

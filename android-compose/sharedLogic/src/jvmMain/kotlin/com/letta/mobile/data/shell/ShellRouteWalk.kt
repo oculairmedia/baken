@@ -28,7 +28,8 @@ object ShellRouteWalk {
             ShellPageKind.Schedules -> listOf(ShellDestination.Schedules())
             ShellPageKind.Channels -> listOf(ShellDestination.Channels)
             ShellPageKind.Skills -> ShellSkillsSection.entries.map { ShellDestination.Skills(section = it) }
-            ShellPageKind.Settings -> listOf(ShellDestination.Settings()) + ShellSettingsSection.entries.map { ShellDestination.Settings(it) }
+            ShellPageKind.Settings -> listOf(ShellDestination.Settings()) +
+                ShellSettingsSection.entries.map { ShellDestination.Settings(it) }
             ShellPageKind.AgentEditor -> listOf(ShellDestination.AgentEditor())
             ShellPageKind.Providers -> listOf(ShellDestination.Providers)
             ShellPageKind.Overview -> listOf(ShellDestination.Overview)

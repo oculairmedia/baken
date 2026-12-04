@@ -157,7 +157,9 @@ internal fun DesktopConversationMarks.rowActions(): ShellConversationMarkActions
     if (!enabled) null else ShellConversationMarkActions(onSettle = ::setSettled, onSetMarker = ::setMarker, markerChoices = markerChoices)
 
 /** What the Chat options dialog changes on the desktop. */
-private fun desktopChatOptionsActions(controller: DesktopChatController, scope: CoroutineScope, setFontScale: (Float) -> Unit): ShellChatOptionsActions {
+private fun desktopChatOptionsActions(
+    controller: DesktopChatController, scope: CoroutineScope, setFontScale: (Float) -> Unit,
+): ShellChatOptionsActions {
     val marks = controller.conversationMarks
     return ShellChatOptionsActions(
         onDisplayChange = marks::setDisplayOptions,
