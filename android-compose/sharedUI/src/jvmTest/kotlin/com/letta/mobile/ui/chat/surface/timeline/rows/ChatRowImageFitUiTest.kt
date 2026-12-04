@@ -76,10 +76,10 @@ class ChatRowImageFitUiTest {
     fun desktopTallImageFitsWholeInsideTheCap() = checkTall(desktop)
 
     @Test
-    fun phoneGridFitsWholeImagesInUniformCells() = checkGrid(phone)
+    fun phoneCarouselFitsWholeImagesInUniformCells() = checkGrid(phone)
 
     @Test
-    fun desktopGridFitsWholeImagesInUniformCells() = checkGrid(desktop)
+    fun desktopCarouselFitsWholeImagesInUniformCells() = checkGrid(desktop)
 
     @Test
     fun aVeryWideImageKeepsAVisibleTappableStrip() {
@@ -134,12 +134,11 @@ class ChatRowImageFitUiTest {
                 val tappedIndex = show(environment, kind, listOf(square))
                 awaitImages(1)
                 val bounds = imageBounds()
-                val column = onNodeWithTag(ChatRowTestTags.IMAGE_GRID, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-                assertNear(column.width, bounds.width, "$kind uses its available column")
                 assertNear(bounds.width, bounds.height, "$kind square aspect")
-                if (kind == RowKind.Message) {
-                    assertNear(with(density) { environment.width.dp.toPx() }, bounds.width, "row width")
-                }
+                // A 1024 px source is larger than the box, so it fits to the box's height cap.
+                val cap = with(density) { SINGLE_MAX_DP.dp.toPx() }
+                assertTrue(bounds.height <= cap + 1f, "$kind square stays inside the cap: ${bounds.height} > $cap")
+                if (kind == RowKind.Message) assertNear(cap, bounds.height, "$kind fills the cap")
                 assertPaintedAspect(0, 1f)
                 onNode(
                     hasClickAction() and hasAnyAncestor(hasTestTag(ChatRowTestTags.IMAGE_GRID)), useUnmergedTree = true,
@@ -157,12 +156,9 @@ class ChatRowImageFitUiTest {
                 show(environment, kind, listOf(tall))
                 awaitImages(1)
                 val bounds = imageBounds()
-                val column = onNodeWithTag(ChatRowTestTags.IMAGE_GRID, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-                assertNear(column.width, bounds.width, "$kind uses its available column")
-                assertNear(with(density) { PORTRAIT_CAP_DP.dp.toPx() }, bounds.height, "$kind portrait cap")
-                val painted = assertPaintedAspect(0, 0.5f)
-                assertNear(bounds.height * PAINTED_FRACTION, painted.height, "$kind keeps the full source height")
-                assertTrue(painted.width < bounds.width, "$kind has surface-colour letterboxing")
+                assertNear(with(density) { SINGLE_MAX_DP.dp.toPx() }, bounds.height, "$kind portrait cap")
+                assertNear(bounds.height / 2, bounds.width, "$kind keeps the 1:2 aspect")
+                assertPaintedAspect(0, 0.5f)
             }
         }
     }
@@ -173,29 +169,16 @@ class ChatRowImageFitUiTest {
                 val tappedIndex = show(environment, kind, listOf(square, tall))
                 awaitImages(2)
                 val images = onAllNodesWithContentDescription(IMAGE_DESCRIPTION, useUnmergedTree = true).fetchSemanticsNodes()
-                if (kind == RowKind.Prompt && environment.host == LettaHost.Pointer) {
-                    images.forEach {
-                        assertNear(with(density) { ChatRowDimens.thumbnailHeight.toPx() }, it.boundsInRoot.height, "strip height")
-                        assertNear(with(density) { ChatRowDimens.thumbnailWidth.toPx() }, it.boundsInRoot.width, "strip width")
-                    }
-                    assertPaintedAspect(0, 1f)
-                    assertPaintedAspect(1, 0.5f)
-                    assertImageTaps(tappedIndex, kind)
-                    return@runDesktopComposeUiTest
-                }
-                val column = onNodeWithTag(ChatRowTestTags.IMAGE_GRID, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-                val height = if (environment.host == LettaHost.Touch) {
-                    ChatRowDimens.promptGridCellHeight
-                } else {
-                    ChatRowDimens.imageGridHeight
-                }
-                val gap = if (environment.host == LettaHost.Touch) LettaDimens.Space.xs else LettaDimens.Space.sm
+                // Every cell of the carousel has the one fixed size, whatever the image's own aspect (a cell
+                // the viewport clips is narrower, never wider).
                 images.forEach {
-                    assertNear(with(density) { height.toPx() }, it.boundsInRoot.height, "$kind uniform height")
-                    assertNear((column.width - with(density) { gap.toPx() }) / 2, it.boundsInRoot.width, "$kind uniform width")
+                    assertNear(with(density) { CAROUSEL_ITEM_HEIGHT_DP.dp.toPx() }, it.boundsInRoot.height, "$kind uniform height")
+                    assertTrue(it.boundsInRoot.width <= with(density) { CAROUSEL_ITEM_WIDTH_DP.dp.toPx() } + 1f, "$kind cell width")
                 }
+                assertNear(with(density) { CAROUSEL_ITEM_WIDTH_DP.dp.toPx() }, images.first().boundsInRoot.width, "$kind first cell width")
                 assertPaintedAspect(0, 1f)
-                assertPaintedAspect(1, 0.5f)
+                // A cell the narrow phone viewport clips is only partly on screen: its pixels are checked once whole.
+                if (images[1].boundsInRoot.width >= with(density) { CAROUSEL_ITEM_WIDTH_DP.dp.toPx() } - 1f) assertPaintedAspect(1, 0.5f)
                 assertImageTaps(tappedIndex, kind)
             }
         }
@@ -205,9 +188,10 @@ class ChatRowImageFitUiTest {
         for (environment in listOf(phone, desktop)) {
             runDesktopComposeUiTest(width = 1100, height = 1600) {
                 show(environment, RowKind.Message, listOf(attachment))
-                val grid = onNodeWithTag(ChatRowTestTags.IMAGE_GRID, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val grid = onNodeWithTag(ChatRowTestTags.IMAGE_ITEM + 0, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 assertNear(with(density) { ChatRowDimens.imageSingleHeight.toPx() }, grid.height, "placeholder height")
-                assertNear(with(density) { environment.width.dp.toPx() }, grid.width, "placeholder width")
+                val widthCap = if (environment.host == LettaHost.Touch) environment.width else SINGLE_MAX_WIDTH_DP
+                assertNear(with(density) { widthCap.dp.toPx() }, grid.width, "placeholder width")
                 if (attachment.storedByteSize != null) onNodeWithText("Image not loaded").assertExists()
             }
         }
@@ -350,7 +334,10 @@ class ChatRowImageFitUiTest {
         const val IMAGE_DESCRIPTION = "Attached image"
         const val RUN_ID = "large-image-run"
         // Independent acceptance value: reverting the production cap must not change the oracle.
-        const val PORTRAIT_CAP_DP = 400
+        const val SINGLE_MAX_DP = 280
+        const val SINGLE_MAX_WIDTH_DP = 360
+        const val CAROUSEL_ITEM_WIDTH_DP = 220
+        const val CAROUSEL_ITEM_HEIGHT_DP = 160
         const val SOURCE_WIDTH = 1024
         const val MARKER_INSET = 128
         const val PAINTED_FRACTION = 0.75f

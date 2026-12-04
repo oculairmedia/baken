@@ -194,6 +194,9 @@ internal object ChatRowTestTags {
     const val APPROVAL_PLAN = "chat-approval-plan"
     const val IMAGE_GRID = "chat-image-grid"
     const val IMAGE_VIEWER = "chat-image-viewer"
+
+    /** One image cell of a message's images; the cell's index follows the prefix. */
+    const val IMAGE_ITEM = "chat-image-item-"
     const val CLOCK = "chat-row-clock"
     const val SPEAKER_HEADER = "chat-row-speaker-header"
 }

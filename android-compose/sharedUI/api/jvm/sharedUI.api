@@ -12484,7 +12484,8 @@ public final class com/letta/mobile/ui/theme/ChatComposerDimens {
 	public static final field INSTANCE Lcom/letta/mobile/ui/theme/ChatComposerDimens;
 	public static final field hintAlpha F
 	public static final field previewScrimAlpha F
-	public final fun getAttachmentThumbnail-D9Ej5fM ()F
+	public final fun getAttachmentItemHeight-D9Ej5fM ()F
+	public final fun getAttachmentItemWidth-D9Ej5fM ()F
 	public final fun getContextPopoverWidth-D9Ej5fM ()F
 	public final fun getContextShareColumn-D9Ej5fM ()F
 	public final fun getControlsWrapBreakpoint-D9Ej5fM ()F
@@ -12614,18 +12615,17 @@ public final class com/letta/mobile/ui/theme/ChatRowDimens {
 	public static final field INSTANCE Lcom/letta/mobile/ui/theme/ChatRowDimens;
 	public static final field copiedFeedbackMillis J
 	public static final field diffVisibleLines I
-	public static final field gridMaxImages I
 	public static final field promptCollapsedMaxLines I
-	public static final field promptGridMaxImages I
 	public static final field stripMaxImages I
 	public static final field toolOutputVisibleLines I
 	public final fun getA2uiMaxHeight-D9Ej5fM ()F
+	public final fun getCarouselItemHeight-D9Ej5fM ()F
+	public final fun getCarouselItemWidth-D9Ej5fM ()F
 	public final fun getDockedPromptImageMaxHeight-D9Ej5fM ()F
-	public final fun getImageGridHeight-D9Ej5fM ()F
 	public final fun getImageSingleHeight-D9Ej5fM ()F
 	public final fun getImageSingleMaxHeight-D9Ej5fM ()F
+	public final fun getImageSingleMaxWidth-D9Ej5fM ()F
 	public final fun getPromptExpandedMaxHeight-D9Ej5fM ()F
-	public final fun getPromptGridCellHeight-D9Ej5fM ()F
 	public final fun getThumbnailHeight-D9Ej5fM ()F
 	public final fun getThumbnailWidth-D9Ej5fM ()F
 	public final fun getToolGroupMaxHeight-D9Ej5fM ()F
