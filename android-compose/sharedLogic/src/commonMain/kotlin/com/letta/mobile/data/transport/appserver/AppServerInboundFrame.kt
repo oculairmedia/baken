@@ -969,14 +969,22 @@ sealed interface AppServerInboundFrame {
     @Serializable
     @SerialName("subagent_stop_response")
     data class SubagentStopResponse(
+        /** The `subagent_stop` request this answers. */
         @SerialName("request_id") override val requestId: String,
+        /** The parent runtime the stop was sent for. */
         override val runtime: AppServerRuntimeScope? = null,
+        /** The child agent the stop targeted. */
         @SerialName("agent_id") val agentId: AgentId? = null,
+        /** Whether the App Server accepted and handled the stop. */
         val success: Boolean,
+        /** Whether a still-running task was actually stopped. */
         val stopped: Boolean = false,
+        /** Why the stop was refused or failed, when [success] is false. */
         val error: String? = null,
+        /** Whether the child's external session cleanup was confirmed; null when not reported. */
         @SerialName("cleanup_confirmed") val cleanupConfirmed: Boolean? = null,
     ) : AppServerInboundFrame {
+        /** The frame's wire type, always `subagent_stop_response`. */
         @Transient override val type: String = "subagent_stop_response"
     }
 

@@ -70,6 +70,22 @@ fun SubagentDualViewHolder.openExternalDispatch(
 }
 
 /**
+ * A tapped dispatch on a page whose own route is [otherwise] (Android's todo sheet): an external
+ * coding agent's run opens its status view in this dual view ([openExternalDispatch]); a Letta run,
+ * a run [entries] have not resolved, or a page without a dual view keeps [otherwise].
+ */
+fun SubagentDualViewBinding?.openDispatchOr(
+    entries: List<SubagentEntry>,
+    call: String,
+    childAgent: String?,
+    description: String,
+    otherwise: () -> Unit,
+) {
+    val agent = childAgent?.takeIf { it.isNotBlank() }?.let(::AgentId)
+    if (this?.holder?.openExternalDispatch(entries, ToolCallId(call), agent, description) != true) otherwise()
+}
+
+/**
  * The newest Letta run described as [description], for a caller that knows the run only by its
  * words. An external coding agent's run (no conversation) is never matched here: it is found by its
  * tool call or task id alone ([subagentViewForDispatch], as [openExternalDispatch] does), so a fresh

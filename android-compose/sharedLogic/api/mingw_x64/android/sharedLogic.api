@@ -17404,6 +17404,7 @@ public final class com/letta/mobile/data/chat/send/ChatSendCoordinator {
 	public final fun handleEvent (Lcom/letta/mobile/data/transport/WsTimelineEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send (Ljava/lang/String;Ljava/util/List;)Lkotlinx/coroutines/Job;
 	public static synthetic fun send$default (Lcom/letta/mobile/data/chat/send/ChatSendCoordinator;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun stopActiveTurn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/chat/send/ChatSendEventSubscription {
@@ -17570,6 +17571,10 @@ public final class com/letta/mobile/data/chat/send/ServerQueueBlocker : java/lan
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/send/ServerQueueBlocker;
 	public static fun values ()[Lcom/letta/mobile/data/chat/send/ServerQueueBlocker;
+}
+
+public final class com/letta/mobile/data/chat/send/TurnStopReportingKt {
+	public static final fun stoppedOrReport (Lcom/letta/mobile/data/transport/api/TurnStopOutcome;Ljava/lang/String;Ljava/util/List;)Z
 }
 
 public abstract interface class com/letta/mobile/data/chat/sentruns/IdentifiedChatSend {
@@ -46789,6 +46794,7 @@ public final class com/letta/mobile/data/repository/AgentChangeObservationKt {
 
 public final class com/letta/mobile/data/repository/AgentTaskResolutionKt {
 	public static final fun agentOfTask-t-Mz6bE (Lcom/letta/mobile/data/repository/api/ISubagentRepository;Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun agentTaskResolverOver (Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function2;
 }
 
 public class com/letta/mobile/data/repository/CachedAgentRepository : com/letta/mobile/data/repository/api/IAgentRepository, com/letta/mobile/data/session/BackendScopedCache {
@@ -51052,6 +51058,10 @@ public final class com/letta/mobile/data/runtime/PermissionModeState {
 	public final fun getUnconfirmed ()Lcom/letta/mobile/data/transport/appserver/AppServerPermissionMode;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/runtime/RelayedApprovalControlsKt {
+	public static final fun persistentIrohApprovalControls (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/transport/api/IChannelTransport;Lcom/letta/mobile/data/runtime/PermissionModeSettings;Lcom/letta/mobile/data/storage/SecureSettingsStore;)Lcom/letta/mobile/data/runtime/IrohApprovalControls;
 }
 
 public final class com/letta/mobile/data/runtime/RelayedPendingApprovalStore {
@@ -74568,6 +74578,10 @@ public final class com/letta/mobile/data/transport/iroh/IrohAuthFailure : java/l
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
+public final class com/letta/mobile/data/transport/iroh/IrohAuthHandshakeKt {
+	public static final fun irohAuth (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/transport/iroh/IrohCanvasPresenceTransport : com/letta/mobile/data/canvas/CanvasPresenceTransport {
 	public static final field Companion Lcom/letta/mobile/data/transport/iroh/IrohCanvasPresenceTransport$Companion;
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcomputer/iroh/Endpoint;JLkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;)V
@@ -81966,6 +81980,10 @@ public final class com/letta/mobile/ui/chat/session/ReadOnlySubagentSessionPort 
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public final class com/letta/mobile/ui/chat/session/RelayedPermissionModeChipKt {
+	public static final fun chip (Lcom/letta/mobile/data/runtime/RelayedPermissionModes;Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function0;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/ui/chat/session/RequiredCatalogModel {

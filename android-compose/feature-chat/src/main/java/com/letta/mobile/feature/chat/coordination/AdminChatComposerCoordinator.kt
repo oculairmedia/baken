@@ -11,7 +11,7 @@ import com.letta.mobile.data.model.GoalStatus
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.repository.api.ISlashCommandRepository
-import com.letta.mobile.data.transport.api.TurnStopOutcome
+import com.letta.mobile.data.chat.send.stoppedOrReport
 import com.letta.mobile.feature.chat.send.ChatSendContext
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.feature.chat.state.ChatBannerController
@@ -273,21 +273,10 @@ internal class AdminChatComposerCoordinator(
      * Anything else (no turn, refused, nothing to abort, no answer in time) is false, so the shared
      * interrupter clears the run locally instead of trusting a Stop that may not have happened.
      */
-    private suspend fun dispatchCancel(context: ChatSendContext): Boolean {
-        val outcome = chatSendStrategySelector.cancel()
-        if (outcome is TurnStopOutcome.NotStopped) {
-            Telemetry.event(
-                TELEMETRY_TAG, "interrupt.abortNotConfirmed",
-                "agentId" attr agentId.value,
-                "conversationId" attr explicitConversationId,
-                "transport" attr cancelTransportLabel(context),
-                "reason" attr outcome.reason,
-                "error" attr outcome.error,
-                level = Telemetry.Level.WARN,
-            )
-        }
-        return outcome.stopped
-    }
+    private suspend fun dispatchCancel(context: ChatSendContext): Boolean = chatSendStrategySelector.cancel().stoppedOrReport(
+        TELEMETRY_TAG,
+        listOf("agentId" to agentId.value, "conversationId" to explicitConversationId, "transport" to cancelTransportLabel(context)),
+    )
 
     /**
      * Ghost-resume guard: for a short window after a CANCELLED turn's terminal,
