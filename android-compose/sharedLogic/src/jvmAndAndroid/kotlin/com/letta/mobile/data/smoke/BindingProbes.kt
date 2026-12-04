@@ -1,4 +1,4 @@
-package com.letta.mobile.desktop.probes
+package com.letta.mobile.data.smoke
 
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -8,7 +8,6 @@ import com.letta.mobile.data.canvas.CanvasDocument
 import com.letta.mobile.data.canvas.NotebookCanvasDocumentStore
 import com.letta.mobile.data.canvas.NotebookLocalStore
 import com.letta.mobile.data.model.CanvasId
-import com.letta.mobile.data.smoke.NativeProbeSet
 import java.util.UUID
 import java.util.concurrent.FutureTask
 
@@ -17,8 +16,12 @@ import java.util.concurrent.FutureTask
  * UniFFI callback structs a foreign future returns through (built when an Iroh path event fires on a
  * real connection), and an Automerge document created on an IO worker (what opening a conversation
  * that needs a new notebook does). Both run where the app runs them, off the UI thread.
+ *
+ * Shared by every client: the desktop native smoke runs them in the GraalVM image, and the Android
+ * release probe runs them in the R8-minified benchmark build, where a missing keep rule breaks the
+ * same paths.
  */
-internal object DesktopBindingProbes : NativeProbeSet {
+object BindingProbes : NativeProbeSet {
     /** One callback result struct per UniFFI binding; each nests the binding's RustCallStatus by value. */
     private val CALLBACK_STRUCTS = listOf(
         "computer.iroh.UniffiForeignFutureResultVoid\$UniffiByValue",
@@ -40,8 +43,8 @@ internal object DesktopBindingProbes : NativeProbeSet {
     }
 
     /**
-     * A throwaway notebook store on a temp directory, opened on a large-stack thread as the app opens
-     * its own (DesktopNotebookCanvasStore), then a notebook created on an IO worker, where opening a
+     * A throwaway notebook store on a temp directory, opened on a large-stack thread as the desktop
+     * opens its own (DesktopNotebookCanvasStore), then a notebook created on an IO worker, where opening a
      * conversation that needs a new notebook creates it (NotebookCanvasDocumentStore runs it there).
      */
     private suspend fun automergeCreate(): String {

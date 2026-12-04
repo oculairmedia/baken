@@ -57255,6 +57255,41 @@ public final class com/letta/mobile/data/skills/SkillsPageFilter {
 	public static synthetic fun skills$default (Lcom/letta/mobile/data/skills/SkillsPageFilter;Ljava/util/List;Ljava/util/Set;Ljava/lang/String;ZILjava/lang/Object;)Ljava/util/List;
 }
 
+public final class com/letta/mobile/data/smoke/BindingProbes : com/letta/mobile/data/smoke/NativeProbeSet {
+	public static final field INSTANCE Lcom/letta/mobile/data/smoke/BindingProbes;
+	public fun probes ()Ljava/util/Map;
+}
+
+public final class com/letta/mobile/data/smoke/NativeProbeResult {
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;)Lcom/letta/mobile/data/smoke/NativeProbeResult;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/smoke/NativeProbeResult;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/smoke/NativeProbeResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPassed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/smoke/NativeProbeRun {
+	public static final field INSTANCE Lcom/letta/mobile/data/smoke/NativeProbeRun;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun digest (Ljava/lang/String;)Ljava/lang/String;
+	public final fun probe (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun report (Ljava/io/File;Ljava/util/List;)V
+	public final fun reportLines (Ljava/util/List;)Ljava/util/List;
+	public final fun requestedReport ()Ljava/io/File;
+	public final fun runAll (Ljava/util/List;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/letta/mobile/data/smoke/NativeProbeSet {
+	public abstract fun probes ()Ljava/util/Map;
+}
+
 public final class com/letta/mobile/data/storage/AssetRef {
 	public static final field Companion Lcom/letta/mobile/data/storage/AssetRef$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;J)V
@@ -75126,6 +75161,14 @@ public final class com/letta/mobile/data/transport/iroh/RuntimeEventServerFrameM
 	public final fun getTurnId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun report-8Mi8wO0 (Ljava/io/File;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requestedMarker (Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun requestedMarker$default (Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/transport/teardown/TransportTeardown : java/lang/AutoCloseable {
