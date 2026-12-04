@@ -56034,6 +56034,32 @@ public final class com/letta/mobile/data/shell/ShellLink$Pair : com/letta/mobile
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/shell/ShellLocation {
+	public fun <init> (Lcom/letta/mobile/data/shell/CurrentFocus;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/shell/CurrentFocus;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/shell/CurrentFocus;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lcom/letta/mobile/data/shell/CurrentFocus;Ljava/lang/String;)Lcom/letta/mobile/data/shell/ShellLocation;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/shell/ShellLocation;Lcom/letta/mobile/data/shell/CurrentFocus;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/shell/ShellLocation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEditorRoute ()Ljava/lang/String;
+	public final fun getFocus ()Lcom/letta/mobile/data/shell/CurrentFocus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/shell/ShellNavigationHistory {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun back (Lcom/letta/mobile/data/shell/ShellLocation;)Lcom/letta/mobile/data/shell/ShellLocation;
+	public final fun clear ()V
+	public final fun forward (Lcom/letta/mobile/data/shell/ShellLocation;)Lcom/letta/mobile/data/shell/ShellLocation;
+	public final fun getCanGoBack ()Z
+	public final fun getCanGoForward ()Z
+	public final fun leave (Lcom/letta/mobile/data/shell/ShellLocation;Lcom/letta/mobile/data/shell/ShellLocation;)V
+}
+
 public final class com/letta/mobile/data/shell/ShellOverlays {
 	public fun <init> ()V
 	public final fun getCommandPalette ()Z
@@ -56115,7 +56141,9 @@ public final class com/letta/mobile/data/shell/ShellSkillsSection : java/lang/En
 
 public final class com/letta/mobile/data/shell/ShellWorkspaceNavigator {
 	public fun <init> (Lcom/letta/mobile/data/shell/ShellWorkspaceState;Lcom/letta/mobile/data/shell/ShellChatPort;)V
+	public final fun back ()Z
 	public final fun closeConversationTab-LfPRSJk (Ljava/lang/String;)V
+	public final fun forward ()Z
 	public final fun getState ()Lcom/letta/mobile/data/shell/ShellWorkspaceState;
 	public final fun navigate (Lcom/letta/mobile/data/shell/ShellDestination;)V
 	public final fun openAgent-qkT7gGE (Ljava/lang/String;)V
@@ -56151,6 +56179,7 @@ public final class com/letta/mobile/data/shell/ShellWorkspaceState {
 	public final fun getEditAgentId-hzr7vF4 ()Ljava/lang/String;
 	public final fun getFocusRevision ()J
 	public final fun getFocusedAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getNavigationHistory ()Lcom/letta/mobile/data/shell/ShellNavigationHistory;
 	public final fun getOverlays ()Lcom/letta/mobile/data/shell/ShellOverlays;
 	public final fun getPage ()Lcom/letta/mobile/data/shell/ShellDestination;
 	public final fun getPendingPairLink ()Ljava/lang/String;
@@ -56163,6 +56192,8 @@ public final class com/letta/mobile/data/shell/ShellWorkspaceState {
 	public final fun getSourceKey ()Ljava/lang/String;
 	public final fun getTabs ()Lcom/letta/mobile/data/desktopshell/ConversationTabsState;
 	public final fun getWorkPlayMode ()Lcom/letta/mobile/data/lens/WorkPlayMode;
+	public final fun goBack ()Lcom/letta/mobile/data/shell/ShellLocation;
+	public final fun goForward ()Lcom/letta/mobile/data/shell/ShellLocation;
 	public final fun holdPending (Lcom/letta/mobile/data/shell/CurrentFocusSnapshot;)Z
 	public final fun initialize (Lcom/letta/mobile/data/shell/CurrentFocusInputs;)Z
 	public final fun navigate (Lcom/letta/mobile/data/shell/ShellDestination;)V

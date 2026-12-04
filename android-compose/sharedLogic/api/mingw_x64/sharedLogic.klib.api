@@ -65286,6 +65286,36 @@ final class com.letta.mobile.data.shell/ShellHomePrompt { // com.letta.mobile.da
     final fun toString(): kotlin/String // com.letta.mobile.data.shell/ShellHomePrompt.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.shell/ShellLocation { // com.letta.mobile.data.shell/ShellLocation|null[0]
+    constructor <init>(com.letta.mobile.data.shell/CurrentFocus, kotlin/String? = ...) // com.letta.mobile.data.shell/ShellLocation.<init>|<init>(com.letta.mobile.data.shell.CurrentFocus;kotlin.String?){}[0]
+
+    final val editorRoute // com.letta.mobile.data.shell/ShellLocation.editorRoute|{}editorRoute[0]
+        final fun <get-editorRoute>(): kotlin/String? // com.letta.mobile.data.shell/ShellLocation.editorRoute.<get-editorRoute>|<get-editorRoute>(){}[0]
+    final val focus // com.letta.mobile.data.shell/ShellLocation.focus|{}focus[0]
+        final fun <get-focus>(): com.letta.mobile.data.shell/CurrentFocus // com.letta.mobile.data.shell/ShellLocation.focus.<get-focus>|<get-focus>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.shell/CurrentFocus // com.letta.mobile.data.shell/ShellLocation.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.data.shell/ShellLocation.component2|component2(){}[0]
+    final fun copy(com.letta.mobile.data.shell/CurrentFocus = ..., kotlin/String? = ...): com.letta.mobile.data.shell/ShellLocation // com.letta.mobile.data.shell/ShellLocation.copy|copy(com.letta.mobile.data.shell.CurrentFocus;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.shell/ShellLocation.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.shell/ShellLocation.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.shell/ShellLocation.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.shell/ShellNavigationHistory { // com.letta.mobile.data.shell/ShellNavigationHistory|null[0]
+    constructor <init>(kotlin/Int = ...) // com.letta.mobile.data.shell/ShellNavigationHistory.<init>|<init>(kotlin.Int){}[0]
+
+    final val canGoBack // com.letta.mobile.data.shell/ShellNavigationHistory.canGoBack|{}canGoBack[0]
+        final fun <get-canGoBack>(): kotlin/Boolean // com.letta.mobile.data.shell/ShellNavigationHistory.canGoBack.<get-canGoBack>|<get-canGoBack>(){}[0]
+    final val canGoForward // com.letta.mobile.data.shell/ShellNavigationHistory.canGoForward|{}canGoForward[0]
+        final fun <get-canGoForward>(): kotlin/Boolean // com.letta.mobile.data.shell/ShellNavigationHistory.canGoForward.<get-canGoForward>|<get-canGoForward>(){}[0]
+
+    final fun back(com.letta.mobile.data.shell/ShellLocation): com.letta.mobile.data.shell/ShellLocation? // com.letta.mobile.data.shell/ShellNavigationHistory.back|back(com.letta.mobile.data.shell.ShellLocation){}[0]
+    final fun clear() // com.letta.mobile.data.shell/ShellNavigationHistory.clear|clear(){}[0]
+    final fun forward(com.letta.mobile.data.shell/ShellLocation): com.letta.mobile.data.shell/ShellLocation? // com.letta.mobile.data.shell/ShellNavigationHistory.forward|forward(com.letta.mobile.data.shell.ShellLocation){}[0]
+    final fun leave(com.letta.mobile.data.shell/ShellLocation, com.letta.mobile.data.shell/ShellLocation) // com.letta.mobile.data.shell/ShellNavigationHistory.leave|leave(com.letta.mobile.data.shell.ShellLocation;com.letta.mobile.data.shell.ShellLocation){}[0]
+}
+
 final class com.letta.mobile.data.shell/ShellOverlays { // com.letta.mobile.data.shell/ShellOverlays|null[0]
     constructor <init>() // com.letta.mobile.data.shell/ShellOverlays.<init>|<init>(){}[0]
 
@@ -65318,7 +65348,9 @@ final class com.letta.mobile.data.shell/ShellWorkspaceNavigator { // com.letta.m
     final val state // com.letta.mobile.data.shell/ShellWorkspaceNavigator.state|{}state[0]
         final fun <get-state>(): com.letta.mobile.data.shell/ShellWorkspaceState // com.letta.mobile.data.shell/ShellWorkspaceNavigator.state.<get-state>|<get-state>(){}[0]
 
+    final fun back(): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceNavigator.back|back(){}[0]
     final fun closeConversationTab(com.letta.mobile.data.model/ConversationId) // com.letta.mobile.data.shell/ShellWorkspaceNavigator.closeConversationTab|closeConversationTab(com.letta.mobile.data.model.ConversationId){}[0]
+    final fun forward(): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceNavigator.forward|forward(){}[0]
     final fun navigate(com.letta.mobile.data.shell/ShellDestination) // com.letta.mobile.data.shell/ShellWorkspaceNavigator.navigate|navigate(com.letta.mobile.data.shell.ShellDestination){}[0]
     final fun openAgent(com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.shell/ShellWorkspaceNavigator.openAgent|openAgent(com.letta.mobile.data.model.AgentId){}[0]
     final fun openConversation(com.letta.mobile.data.model/ConversationId) // com.letta.mobile.data.shell/ShellWorkspaceNavigator.openConversation|openConversation(com.letta.mobile.data.model.ConversationId){}[0]
@@ -65343,6 +65375,8 @@ final class com.letta.mobile.data.shell/ShellWorkspaceState { // com.letta.mobil
         final fun <get-destination>(): com.letta.mobile.data.shell/ShellDestination // com.letta.mobile.data.shell/ShellWorkspaceState.destination.<get-destination>|<get-destination>(){}[0]
     final val focusRevision // com.letta.mobile.data.shell/ShellWorkspaceState.focusRevision|{}focusRevision[0]
         final fun <get-focusRevision>(): kotlin/Long // com.letta.mobile.data.shell/ShellWorkspaceState.focusRevision.<get-focusRevision>|<get-focusRevision>(){}[0]
+    final val navigationHistory // com.letta.mobile.data.shell/ShellWorkspaceState.navigationHistory|{}navigationHistory[0]
+        final fun <get-navigationHistory>(): com.letta.mobile.data.shell/ShellNavigationHistory // com.letta.mobile.data.shell/ShellWorkspaceState.navigationHistory.<get-navigationHistory>|<get-navigationHistory>(){}[0]
     final val overlays // com.letta.mobile.data.shell/ShellWorkspaceState.overlays|{}overlays[0]
         final fun <get-overlays>(): com.letta.mobile.data.shell/ShellOverlays // com.letta.mobile.data.shell/ShellWorkspaceState.overlays.<get-overlays>|<get-overlays>(){}[0]
     final val page // com.letta.mobile.data.shell/ShellWorkspaceState.page|{}page[0]
@@ -65393,6 +65427,8 @@ final class com.letta.mobile.data.shell/ShellWorkspaceState { // com.letta.mobil
     final fun conversationsReported(kotlin.collections/Map<com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId>, kotlin.collections/Set<com.letta.mobile.data.model/AgentId>) // com.letta.mobile.data.shell/ShellWorkspaceState.conversationsReported|conversationsReported(kotlin.collections.Map<com.letta.mobile.data.model.ConversationId,com.letta.mobile.data.model.AgentId>;kotlin.collections.Set<com.letta.mobile.data.model.AgentId>){}[0]
     final fun conversationsReported(kotlin.collections/Set<com.letta.mobile.data.model/ConversationId>) // com.letta.mobile.data.shell/ShellWorkspaceState.conversationsReported|conversationsReported(kotlin.collections.Set<com.letta.mobile.data.model.ConversationId>){}[0]
     final fun focusFor(com.letta.mobile.data.model/AgentId?, kotlin.collections/List<com.letta.mobile.data.model/AgentId>): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.shell/ShellWorkspaceState.focusFor|focusFor(com.letta.mobile.data.model.AgentId?;kotlin.collections.List<com.letta.mobile.data.model.AgentId>){}[0]
+    final fun goBack(): com.letta.mobile.data.shell/ShellLocation? // com.letta.mobile.data.shell/ShellWorkspaceState.goBack|goBack(){}[0]
+    final fun goForward(): com.letta.mobile.data.shell/ShellLocation? // com.letta.mobile.data.shell/ShellWorkspaceState.goForward|goForward(){}[0]
     final fun holdPending(com.letta.mobile.data.shell/CurrentFocusSnapshot): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceState.holdPending|holdPending(com.letta.mobile.data.shell.CurrentFocusSnapshot){}[0]
     final fun initialize(com.letta.mobile.data.shell/CurrentFocusInputs): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceState.initialize|initialize(com.letta.mobile.data.shell.CurrentFocusInputs){}[0]
     final fun navigate(com.letta.mobile.data.shell/ShellDestination) // com.letta.mobile.data.shell/ShellWorkspaceState.navigate|navigate(com.letta.mobile.data.shell.ShellDestination){}[0]
