@@ -2,14 +2,13 @@ package com.letta.mobile.desktop.chat
 
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.transport.appserver.applyAppServerDefaults
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import dev.nucleusframework.nativessl.NativeTrustManager
 
 typealias DesktopChatGateway = ChatGateway
 
@@ -87,16 +86,12 @@ data class DesktopApprovalSubmission(
 )
 
 /**
- * The desktop's Ktor client for reaching an App Server: the WebSocket transport
- * ([DesktopAppServerChatGatewayBuilder]) and the `/app-server-info` probe. It never
- * talks to a Letta REST server (letta-mobile-ckmub.4 removed that backend).
+ * The desktop's Ktor client for reaching the App Server at [serverUrl]: the WebSocket transport
+ * ([DesktopAppServerChatGatewayBuilder]) and the `/app-server-info` probe, on [JvmHttpClients]
+ * (the operating system's trust store and its proxy for that server). It never talks to a Letta
+ * REST server.
  */
-fun createDesktopAppServerHttpClient(): HttpClient = HttpClient(CIO) {
-    engine {
-        https {
-            trustManager = NativeTrustManager.trustManager
-        }
-    }
+fun createDesktopAppServerHttpClient(serverUrl: String? = null): HttpClient = JvmHttpClients.create(serverUrl) {
     install(ContentNegotiation) {
         json(desktopChatJson)
     }

@@ -2,23 +2,21 @@ package com.letta.mobile.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.ui.shell.header.UnifiedSearchSources
 import com.letta.mobile.ui.shell.palette.QuickQueryActions
 import com.letta.mobile.ui.shell.palette.QuickQueryPanel
 import dev.nucleusframework.core.runtime.Platform
-import java.awt.event.WindowEvent
-import java.awt.event.WindowFocusListener
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
@@ -63,15 +61,16 @@ internal class DesktopQuickQueryCoordinator {
  * invokes the quick-query hotkey — never monitored continuously. Windows-only
  * for now (JNA user32); other platforms return null.
  */
-internal fun captureForegroundWindowTitle(): String? {
+internal fun captureForegroundWindowTitle(): String? = runCatching { foregroundWindowTitleOrThrow() }.getOrNull()
+
+/** [captureForegroundWindowTitle] without the guard, so a native probe sees a broken binding fail. */
+internal fun foregroundWindowTitleOrThrow(): String? {
     if (Platform.Current != Platform.Windows) return null
-    return runCatching {
-        val user32 = com.sun.jna.platform.win32.User32.INSTANCE
-        val hwnd = user32.GetForegroundWindow() ?: return null
-        val buffer = CharArray(FOREGROUND_TITLE_MAX_CHARS)
-        val length = user32.GetWindowText(hwnd, buffer, buffer.size)
-        if (length <= 0) null else String(buffer, 0, length).trim().takeIf { it.isNotEmpty() }
-    }.getOrNull()
+    val user32 = com.sun.jna.platform.win32.User32.INSTANCE
+    val hwnd = user32.GetForegroundWindow() ?: return null
+    val buffer = CharArray(FOREGROUND_TITLE_MAX_CHARS)
+    val length = user32.GetWindowText(hwnd, buffer, buffer.size)
+    return if (length <= 0) null else String(buffer, 0, length).trim().takeIf { it.isNotEmpty() }
 }
 
 private const val FOREGROUND_TITLE_MAX_CHARS = 1024
@@ -148,27 +147,18 @@ internal fun DesktopQuickQueryWindow(coordinator: DesktopQuickQueryCoordinator) 
         title = "${com.letta.mobile.data.model.DisplayNames.PRODUCT} Quick Query",
         icon = remember { com.letta.mobile.ui.icons.BakenAppIcon.painter() },
     ) {
-        DisposableEffect(window) {
-            // Close on click-away — but only once the window has actually held
-            // focus. Windows' foreground-lock can deny focus to a window opened
-            // from a background process; a naive lost-focus close then fires
-            // before the bar even paints and it appears to never open.
+        LaunchedEffect(nucleusWindow) {
+            // Best-effort focus grab; if the OS denies it the bar stays visible (always-on-top)
+            // awaiting a click.
+            nucleusWindow.toFront()
+            nucleusWindow.requestFocus()
+            // Close on click-away, but only once the window has actually held focus. Windows'
+            // foreground lock can deny focus to a window opened from a background process; a naive
+            // lost-focus close then fires before the bar even paints and it appears to never open.
             var hadFocus = false
-            val listener = object : WindowFocusListener {
-                override fun windowGainedFocus(event: WindowEvent?) {
-                    hadFocus = true
-                }
-
-                override fun windowLostFocus(event: WindowEvent?) {
-                    if (hadFocus) coordinator.close()
-                }
+            nucleusWindow.focusFlow.collect { focused ->
+                if (focused) hadFocus = true else if (hadFocus) coordinator.close()
             }
-            window.addWindowFocusListener(listener)
-            // Best-effort focus grab; if the OS denies it the bar stays
-            // visible (always-on-top) awaiting a click.
-            window.toFront()
-            window.requestFocus()
-            onDispose { window.removeWindowFocusListener(listener) }
         }
         // Each Compose window is its own composition root: NO composition
         // locals from the main window propagate here. That means the theme

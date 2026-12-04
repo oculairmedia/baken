@@ -261,10 +261,9 @@ assert_contains "$shared_ui_job" "if: steps.jvm_ui_scope.outputs.tasks != ''"
 assert_contains "$shared_ui_job" 'changed-gradle-modules.sh --all --group jvm-ui'
 assert_contains "$shared_ui_job" 'changed-gradle-modules.sh --group jvm-ui "$base"'
 assert_contains "$shared_ui_job" 'Shared UI + desktop JVM tests: skipped on this PR.'
-# The desktop suite pulls the Rust pen bridge (native/tablet_input) and the
-# Mermaid renderer through processResources; their cargo state is cached.
-assert_contains "$shared_ui_job" 'android-compose/native/tablet_input/target'
-assert_contains "$shared_ui_job" "hashFiles('android-compose/native/tablet_input/Cargo.lock'"
+# The desktop suite pulls the Rust Mermaid renderer through processResources; its cargo state is cached.
+assert_contains "$shared_ui_job" 'android-compose/native/mermaid_renderer/target'
+assert_contains "$shared_ui_job" "hashFiles('android-compose/native/mermaid_renderer/Cargo.lock'"
 # The reports moved with the suites: the sharedUI upload must not be in test-workload.
 assert_contains "$shared_ui_job" 'Upload sharedUI JVM test reports'
 assert_contains "$shared_ui_job" 'sharedui-jvmtest-reports-${{ github.run_id }}'

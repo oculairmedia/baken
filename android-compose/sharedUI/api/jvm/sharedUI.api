@@ -2067,6 +2067,10 @@ public final class com/letta/mobile/ui/chat/surface/timeline/TimelineDeferredBod
 	public static final field ROOT Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/chat/surface/timeline/TimelineListProbeKt {
+	public static final fun getLocalTimelineListProbe ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowCompactionKt {
 	public static final fun CompactionDividerRow (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
@@ -2179,6 +2183,31 @@ public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public final fun getMigration ()Lcom/letta/mobile/data/voice/session/migration/VoiceSetupMigration;
 	public final fun getShared ()Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;
 	public final fun getStore ()Lcom/letta/mobile/data/voice/session/VoiceSetupStore;
+}
+
+public final class com/letta/mobile/ui/clipboard/AwtClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/clipboard/AwtClipboardTransfers;
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readNow ()Ljava/awt/datatransfer/Transferable;
+}
+
+public abstract interface class com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field Companion Lcom/letta/mobile/ui/clipboard/ClipboardTransfers$Companion;
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readNow ()Ljava/awt/datatransfer/Transferable;
+}
+
+public final class com/letta/mobile/ui/clipboard/ClipboardTransfers$Companion {
+	public final fun forWindow (Landroidx/compose/ui/platform/Clipboard;Z)Lcom/letta/mobile/ui/clipboard/ClipboardTransfers;
+	public static synthetic fun forWindow$default (Lcom/letta/mobile/ui/clipboard/ClipboardTransfers$Companion;Landroidx/compose/ui/platform/Clipboard;ZILjava/lang/Object;)Lcom/letta/mobile/ui/clipboard/ClipboardTransfers;
+}
+
+public final class com/letta/mobile/ui/clipboard/ComposeClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
+	public static final field $stable I
+	public fun <init> (Landroidx/compose/ui/platform/Clipboard;)V
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readNow ()Ljava/awt/datatransfer/Transferable;
 }
 
 public final class com/letta/mobile/ui/components/ConversationLaneBindingKt {
@@ -6331,6 +6360,27 @@ public final class com/letta/mobile/ui/pairing/composition/PairingShellPortsKt {
 	public static final fun installAndPairBindings (Lcom/letta/mobile/data/pairing/composition/PairingPorts;Lcom/letta/mobile/ui/pairing/composition/PairingShellPorts;)Lcom/letta/mobile/ui/pairing/InstallAndPairBindings;
 }
 
+public final class com/letta/mobile/ui/perf/PerfTargets {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public final fun getExit ()Lkotlin/jvm/functions/Function0;
+	public final fun getNavigate ()Lkotlin/jvm/functions/Function1;
+	public final fun getPresentTranscript ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/letta/mobile/ui/perf/UnattendedPerfRun {
+	public static final field $stable I
+	public static final field Companion Lcom/letta/mobile/ui/perf/UnattendedPerfRun$Companion;
+	public static final field PROPERTY Ljava/lang/String;
+	public fun <init> (Ljava/nio/file/Path;)V
+	public final fun getTimelineProbe ()Lkotlin/jvm/functions/Function1;
+	public final fun runIfRequested (Lcom/letta/mobile/ui/perf/PerfTargets;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/perf/UnattendedPerfRun$Companion {
+	public final fun fromSystemProperty ()Lcom/letta/mobile/ui/perf/UnattendedPerfRun;
+}
+
 public final class com/letta/mobile/ui/plugin/RuntimeObjectView {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/data/plugin/runtimeview/RuntimeViewDescriptor;Lkotlin/jvm/functions/Function6;)V
@@ -7681,6 +7731,74 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsKeys {
 public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
 	public static final fun VoiceSettingsSection (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun VoiceSetupPane (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/letta/mobile/ui/share/LinkShareLauncher {
+	public static final field $stable I
+	public fun <init> (Lcom/letta/mobile/ui/share/OutgoingShareSheet;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun share (Ljava/lang/String;)V
+}
+
+public final class com/letta/mobile/ui/share/NucleusShareSheet : com/letta/mobile/ui/share/OutgoingShareSheet {
+	public static final field $stable I
+	public fun isSupported ()Z
+	public fun share (Lcom/letta/mobile/ui/share/OutgoingShare;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShare {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;)Lcom/letta/mobile/ui/share/OutgoingShare;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/share/OutgoingShare;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;ILjava/lang/Object;)Lcom/letta/mobile/ui/share/OutgoingShare;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFile ()Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public final fun getSubject ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShareFile {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/share/OutgoingShareFile;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLocation ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShareResult : java/lang/Enum {
+	public static final field Failed Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Invalid Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field NoHandler Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Shown Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Unsupported Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static fun values ()[Lcom/letta/mobile/ui/share/OutgoingShareResult;
+}
+
+public abstract interface class com/letta/mobile/ui/share/OutgoingShareSheet {
+	public abstract fun isSupported ()Z
+	public abstract fun share (Lcom/letta/mobile/ui/share/OutgoingShare;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingSharesKt {
+	public static final fun transcriptShare (Lcom/letta/mobile/data/chat/display/TranscriptInput;Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShare;
 }
 
 public final class com/letta/mobile/ui/shell/AgentEditorBinding {
@@ -12476,5 +12594,30 @@ public final class com/letta/mobile/ui/theme/tokens/desktop/ShaderLookdevTokens 
 	public final fun getStage-0d7_KjU ()J
 	public final fun getTealRunning-0d7_KjU ()J
 	public final fun getTintPresets ()Ljava/util/List;
+}
+
+public abstract interface class com/letta/mobile/ui/window/SecondaryWindowHost {
+	public abstract fun Window (Lcom/letta/mobile/ui/window/SecondaryWindowSpec;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/letta/mobile/ui/window/SecondaryWindowHostKt {
+	public static final fun getLocalSecondaryWindowHost ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class com/letta/mobile/ui/window/SecondaryWindowSpec {
+	public static final field $stable I
+	public synthetic fun <init> (Ljava/lang/String;JZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;JZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2-MYxV2XQ ()J
+	public final fun component3 ()Z
+	public final fun copy-hQcJfNw (Ljava/lang/String;JZ)Lcom/letta/mobile/ui/window/SecondaryWindowSpec;
+	public static synthetic fun copy-hQcJfNw$default (Lcom/letta/mobile/ui/window/SecondaryWindowSpec;Ljava/lang/String;JZILjava/lang/Object;)Lcom/letta/mobile/ui/window/SecondaryWindowSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPopOut ()Z
+	public final fun getSize-MYxV2XQ ()J
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

@@ -14,25 +14,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowExceptionHandler
-import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
-import dev.nucleusframework.application.NucleusBackend
+import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
+import dev.nucleusframework.application.aotTraining
 import dev.nucleusframework.application.nucleusApplication
 import com.letta.mobile.desktop.hidpi.LinuxAwtScale
 import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.launcher.windows.WindowsJumpListManager
-import java.awt.Dimension
-import javax.swing.JOptionPane
+import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
+import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
 /**
@@ -47,12 +46,26 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
+private const val LINUX_APP_ID = "ca.oculair.meridian.desktop"
 internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.PRODUCT
+
+/** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
+private val AOT_TRAINING_SETTLE = 15.seconds
+
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
+    // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
+    if (dev.nucleusframework.core.runtime.ExecutableRuntime.isGraalVmNativeImage) {
+        keepWindowsAwtHeadful()
+        dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
+    }
+    // No launcher passes a native image jvmArgs: Linux gets the app id they carry (MPRIS registration) here.
+    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null) System.setProperty("nucleus.app.id", LINUX_APP_ID)
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
         DesktopCrashReporter.installGlobalHandler()
+        // JDK connections (the updater, HttpURLConnection) follow the operating system's proxy, PAC included.
+        com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
         com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
@@ -60,8 +73,6 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
             { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
             { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
         ).start()
-        com.letta.mobile.desktop.startup.DesktopAotTrainingExit().install() // packaging's AOT training run exits itself
-        initializeDesktopLifecycleMainThread()
         // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it
         // via ContentProvider; Desktop (and any future WasmJS) call this wrapper. See KotzillaKmpMonitoring.kt.
         com.letta.mobile.data.observability.startKotzillaMonitoring()
@@ -80,26 +91,6 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
     }
 }
 
-/**
- * Compose 1.11 can create its first architecture owner before Lifecycle has a
- * usable Swing Main dispatcher. Lifecycle's discovery then uses
- * runBlocking(Dispatchers.Main.immediate), which waits forever because no AWT
- * event queue can service it yet. Use Lifecycle's own "dispatcher unavailable"
- * fallback during bootstrap; Compose continues to own UI confinement on AWT.
- *
- * MainDispatcherChecker is internal Kotlin API, so reflection keeps this
- * narrowly scoped and lets a future Lifecycle upgrade remove the workaround
- * without exposing that implementation detail to the rest of the app.
- */
-internal fun initializeDesktopLifecycleMainThread() {
-    runCatching {
-        val checkerClass = Class.forName("androidx.lifecycle.MainDispatcherChecker")
-        checkerClass.getDeclaredField("isMainDispatcherAvailable").apply {
-            isAccessible = true
-            setBoolean(null, false)
-        }
-    }
-}
 @OptIn(ExperimentalComposeUiApi::class)
 private fun runDesktopApplication(
     args: Array<String>,
@@ -108,12 +99,12 @@ private fun runDesktopApplication(
     val deepLinkSequence = AtomicLong()
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
     val quickQuery = DesktopQuickQueryCoordinator()
-    nucleusApplication(
-        args = args,
-        backend = NucleusBackend.Awt,
-        enableSingleInstance = true,
-    ) {
+    // Single instance in packaged builds (Nucleus's default); a `:desktop:run` starts beside an
+    // installed copy instead of forwarding to it and exiting.
+    nucleusApplication(args = args) {
             val nucleusScope = this
+            // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
+            aotTraining(AOT_TRAINING_SETTLE)
             onDeepLink { uri ->
                 deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
                 activationHandler.showUserThatAppIsRunning()
@@ -147,27 +138,34 @@ private fun runDesktopApplication(
                 com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,
                 com.letta.mobile.ui.mascot.LocalMascotRegistry provides mascots,
                 com.letta.mobile.ui.mascot.LocalMascotTransport provides mascotTransport,
+                // Pop-out alerts and the dev windows open as Nucleus windows.
+                LocalSecondaryWindowHost provides DesktopSecondaryWindows,
             ) {
                 // Windows touchscreens: every text field that starts an input
                 // session while the last pointer input came from a finger gets
                 // the OS touch keyboard raised (and dismissed with the session).
                 DesktopTouchKeyboardHost {
                     DesktopJewelWindow(
-                        // Keep background agents and schedules alive; Quit remains
-                        // available from the Nucleus native tray menu.
-                        onCloseRequest = { activationHandler.hideWindow() },
+                        // Keep background agents and schedules alive; Quit remains available from the
+                        // native tray menu. A system quit (macOS Cmd+Q, logout) closes every window,
+                        // so this one lets it through instead of hiding.
+                        onCloseRequest = {
+                            if (nucleusScope.isQuitting) nucleusScope.exitApplication() else activationHandler.hideWindow()
+                        },
                         title = windowTitle,
                         state = rememberWindowState(width = DesktopWindowTokens.mainWidth, height = DesktopWindowTokens.mainHeight),
                         header = headerChrome,
                     ) {
-                        LaunchedEffect(Unit) {
-                            activationHandler.attach(window)
-                            // Phone-narrow: below LettaDimens.Pane.wideBreakpoint the shell folds into
-                            // its compact layout (drawer, minimal header), as on a phone.
-                            window.minimumSize = Dimension(360, 560)
+                        LaunchedEffect(nucleusWindow) {
+                            activationHandler.attach(nucleusWindow)
                             // Windows 11 standard rounded corners + outline on the
                             // undecorated frame.
-                            DesktopWindowsChrome.applyStandardChrome(window)
+                            DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
+                            activationHandler.completeHides(nucleusWindow)
+                        }
+                        // Unattended launches only (CI smoke, native metadata tracing).
+                        DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
+                            deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
                         }
                         // Ctrl+scroll scales app type, persisted across
                         // launches. Wraps the shell only, so the custom title
@@ -180,8 +178,8 @@ private fun runDesktopApplication(
                             // The minimised chat's mascot size, bar width and reply hold (letta-mobile-zxk2n.29).
                             CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
                             LettaDesktopApp(
-                                shell = remember(nucleusScope, window, deepLinks, quickQuery) {
-                                    DesktopAppShellBindings(nucleusScope, window, deepLinks, quickQuery)
+                                shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
+                                    DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
                                 },
                                 onActiveTitleChange = { windowTitle = it },
                                 onHeaderChromeChange = { headerChrome.value = it },
@@ -234,23 +232,19 @@ private fun DebugWindows(graphTunings: com.letta.mobile.data.memory.graph.Memory
 }
 
 /**
- * Replaces Compose Desktop's default window exception handler (which surfaces
- * only the throwable's message — a raw internal class name for code-loading
- * errors) with one that writes the full stack trace to the crash log and shows
- * a readable, actionable dialog before exiting.
+ * Replaces the default window exception handler with one that writes the full stack trace to the
+ * crash log and survives the render races Compose can recover from. Anything else is rethrown with
+ * a readable message and the crash log's path, and Nucleus's fatal path shows it in a native error
+ * dialog before the app exits.
  */
 @OptIn(ExperimentalComposeUiApi::class)
-internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFactory { window ->
+internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFactory { _ ->
     WindowExceptionHandler { throwable ->
         if (isRecoverableRenderError(throwable)) {
             // Not fatal, and not ours to die over: the frame was drawn against a scene layer - a
             // menu, a tooltip, a dialog - that was disposed between the frame being scheduled and
             // being drawn. Compose draws the next frame against a live scene.
             //
-            // This handler used to exit for ANY throwable, which is what actually closed the app
-            // when a new canvas was opened: the race below is Compose's, but killing the process
-            // over it was ours. Logged once so the underlying race stays visible without filling
-            // the log a frame at a time.
             // Counted, not just noticed. Logging once per session answers "did it happen" and
             // nothing else - not how often, not whether a flash is one dropped frame or twenty in
             // a row. The count and the gap since the previous drop are what say how bad it is.
@@ -270,18 +264,10 @@ internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFacto
             append("\n\nA crash log was written to:\n")
             append(DesktopCrashReporter.crashLogPath())
         }
-        crashShutdown.request {
-            runCatching {
-                JOptionPane.showMessageDialog(window, message, DESKTOP_APP_NAME, JOptionPane.ERROR_MESSAGE)
-            }
-        }
+        // Nucleus's fatal-error dialog shows this message.
+        throw IllegalStateException(message, throwable)
     }
 }
-
-private val crashShutdown = DesktopCrashShutdown(
-    dispatch = { action -> java.awt.EventQueue.invokeLater { action() } },
-    terminate = { exitProcess(1) },
-)
 
 /** How many frames this session has lost to the disposed-layer race. */
 private val recoverableRenderFrames = java.util.concurrent.atomic.AtomicLong(0)
@@ -306,6 +292,19 @@ private const val NANOS_PER_MILLI = 1_000_000L
 internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
     throwable is IllegalArgumentException &&
         throwable.message?.contains(DISPOSED_SCENE_OWNER, ignoreCase = true) == true
+
+/**
+ * Nucleus' GraalVmInitializer makes AWT headless whenever the native-image builder ran headless,
+ * which it always does, so every native image would start headless. Text fields copy and paste
+ * through the AWT system clipboard (Compose's desktop Clipboard), which a headless toolkit refuses
+ * with a HeadlessException that Compose swallows: paste did nothing. On Windows a native image asks
+ * for the real toolkit first (no AWT window opens; the clipboard, Robot and image ingress need it),
+ * and the initializer only sets the property when it is absent. Linux text fields use Nucleus' own
+ * clipboard instead.
+ */
+private fun keepWindowsAwtHeadful() {
+    if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
+}
 
 /** What Compose throws when it measures a scene layer whose root node has gone. */
 private const val DISPOSED_SCENE_OWNER = "RootNodeOwner is already disposed"

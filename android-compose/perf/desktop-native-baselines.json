@@ -1,0 +1,138 @@
+{
+  "comment": [
+    "Desktop native perf ratchet: scripts/desktop/native-perf.py measures, check_desktop_native_perf.py gates.",
+    "Each metric fails above max(baseline * (1 + tolerance_pct/100), baseline + tolerance_abs) and asks for a lower",
+    "baseline when it lands as far below. A null baseline is reported, not gated, until a CI run seeds it with",
+    "--rebaseline. Values are best-of-2 runs on GitHub-hosted windows-latest and ubuntu-22.04 (xvfb, software GL)."
+  ],
+  "platforms": {
+    "windows": {
+      "metrics": {
+        "frames.canvas-open.p95_ms": {
+          "baseline": 15.93,
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
+        },
+        "frames.chat-scroll.cpu_ms": {
+          "baseline": 34859.4,
+          "tolerance_pct": 25,
+          "tolerance_abs": 300
+        },
+        "frames.chat-scroll.jank": {
+          "baseline": 0.0,
+          "tolerance_pct": 50,
+          "tolerance_abs": 5
+        },
+        "frames.chat-scroll.p95_ms": {
+          "baseline": 25.04,
+          "tolerance_pct": 25,
+          "tolerance_abs": 3
+        },
+        "frames.route-walk.cpu_ms": {
+          "baseline": 9125.0,
+          "tolerance_pct": 25,
+          "tolerance_abs": 500
+        },
+        "frames.route-walk.jank": {
+          "baseline": 6.0,
+          "tolerance_pct": 50,
+          "tolerance_abs": 8
+        },
+        "frames.route-walk.p95_ms": {
+          "baseline": 14.73,
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
+        },
+        "memory.session.private_mb": {
+          "baseline": 552.6,
+          "tolerance_pct": 10,
+          "tolerance_abs": 40
+        },
+        "memory.session.ws_mb": {
+          "baseline": 355.1,
+          "tolerance_pct": 10,
+          "tolerance_abs": 40
+        },
+        "memory.start.private_mb": {
+          "baseline": 411.2,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "memory.start.ws_mb": {
+          "baseline": 192.3,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "ttff_ms": {
+          "baseline": 379.6,
+          "tolerance_pct": 30,
+          "tolerance_abs": 400
+        }
+      }
+    },
+    "linux": {
+      "metrics": {
+        "frames.canvas-open.p95_ms": {
+          "baseline": null,
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
+        },
+        "frames.chat-scroll.cpu_ms": {
+          "baseline": null,
+          "tolerance_pct": 25,
+          "tolerance_abs": 300
+        },
+        "frames.chat-scroll.jank": {
+          "baseline": null,
+          "tolerance_pct": 50,
+          "tolerance_abs": 5
+        },
+        "frames.chat-scroll.p95_ms": {
+          "baseline": null,
+          "tolerance_pct": 25,
+          "tolerance_abs": 3
+        },
+        "frames.route-walk.cpu_ms": {
+          "baseline": null,
+          "tolerance_pct": 25,
+          "tolerance_abs": 500
+        },
+        "frames.route-walk.jank": {
+          "baseline": null,
+          "tolerance_pct": 50,
+          "tolerance_abs": 8
+        },
+        "frames.route-walk.p95_ms": {
+          "baseline": null,
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
+        },
+        "memory.session.private_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 40
+        },
+        "memory.session.ws_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 40
+        },
+        "memory.start.private_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "memory.start.ws_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "ttff_ms": {
+          "baseline": null,
+          "tolerance_pct": 30,
+          "tolerance_abs": 400
+        }
+      }
+    }
+  }
+}

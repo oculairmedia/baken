@@ -57,7 +57,7 @@ Shared image-ingress policy and attachment budgets. Platform decoders supply ima
 
 # Package com.letta.mobile.data.media
 
-Media kinds, playback limits and the one playback port shared by every platform. `MediaKind.of` classifies a parsed attachment (image, audio, video, file) from its MIME type and file extension; `MediaPlayer` is the playback port audio and video share, with a contract test suite every implementation must pass; `EngineMediaPlayer` implements it once over the narrower `MediaEngine` SPI, so a third-party engine (ComposeMediaPlayer on Android and the web, bound in `sharedUI`) only translates commands and readings, and `JavaSoundMediaPlayer` plays desktop audio; `MediaPlaybackCoordinator` keeps one item playing at a time. Keep rendering in `sharedUI` and never log a source: URLs may carry tokens.
+Media kinds, playback limits and the one playback port shared by every platform. `MediaKind.of` classifies a parsed attachment (image, audio, video, file) from its MIME type and file extension; `MediaPlayer` is the playback port audio and video share, with a contract test suite every implementation must pass; `EngineMediaPlayer` implements it once over the narrower `MediaEngine` SPI, so a third-party engine (Nucleus media on Android, desktop and the web, bound in `sharedUI`) only translates commands and readings; `MediaPlaybackCoordinator` keeps one item playing at a time. Keep rendering in `sharedUI` and never log a source: URLs may carry tokens.
 
 # Package com.letta.mobile.data.beads
 
@@ -721,6 +721,10 @@ The side menu's parts as view ids: the agent rail's (Home, the agents, New) and 
 
 Skill catalog API, categorization and controller state. Available/installed entries and controllability come from active backend contracts, including explicit read-only/unavailable outcomes. Keep direct filesystem deletion outside catalog actions; provide supported backend operations through [SkillsApi](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-api/index.html) to [SkillsCatalogController](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-catalog-controller/index.html).
 
+# Package com.letta.mobile.data.smoke
+
+Unattended launches of a packaged build (CI smoke runs, GraalVM native-image metadata tracing). UnattendedLaunch runs, once the main window is up, the native probes, the Iroh readiness proof and the page walk the launch asks for, then quits. NativeProbeRun runs each platform's NativeProbeSet (native paths a user action reaches but no screen does) and writes the pass/fail report the smoke reads. Nothing here runs unless the launch names a report, marker or walk; the probes themselves stay in the platform modules.
+
 # Package com.letta.mobile.data.storage
 
 Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-secure-settings-store/index.html) for each host.
@@ -803,9 +807,17 @@ Channel/control interfaces consumed by session, chat and repository code. Explic
 
 App Server commands/frames, correlated requests, WebSocket transport and client adapters. Generations/retry classes constrain replay; workspace/provider operations share client boundaries with chat. Keep blind retries of non-idempotent operations outside client dispatch; supply a connection through [AppServerTransport](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-transport/index.html) and adapt it with [AppServerTransportAdapter](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-transport-adapter/index.html).
 
+# Package com.letta.mobile.data.transport.http
+
+The JVM's Ktor client factory, JvmHttpClients: the CIO engine trusting the operating system's certificate store and, for a client bound to one server, the proxy the operating system names for it. It imports nothing of the app's, so the node, the runtime host, the CLIs and the desktop all build their clients on it without an import cycle. Android builds its clients on OkHttp and does not use it.
+
 # Package com.letta.mobile.data.transport.iroh
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
+
+# Package com.letta.mobile.data.transport.iroh.readiness
+
+IrohReadinessProbe: proof that the Iroh stack is up in a packaged build's smoke launch (the GraalVM native image above all). It binds a relay-free endpoint, waits for the native address callback and writes `ready <endpoint id>` or `failed <reason>` to the marker file the launch names. It runs only when that marker is requested and holds no state.
 
 # Package com.letta.mobile.data.transport.teardown
 
@@ -875,9 +887,9 @@ The client of the voice-endpoint v1 contract over the host connection. `IrohHost
 
 Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one [LocalVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-voice-ear/index.html) over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
 
-# Package com.letta.mobile.data.voice.local.android
+# Package com.letta.mobile.data.voice.local.nucleus
 
-Android's binding of the local recognition port: [AndroidLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.android/-android-local-speech-recognizer/index.html) drives `SpeechRecognizer` (on-device where the device has it, else the platform service preferring offline, partial results on) from the main thread and maps its callbacks and error codes onto the port. Voice mode and dictation both listen through it.
+The local recognition port over Nucleus speech recognition: [NucleusLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.nucleus/-nucleus-local-speech-recognizer/index.html) drives the platform's own recogniser (Android's `SpeechRecognizer`, Windows SAPI dictation, macOS `SFSpeechRecognizer`) and recognises one utterance per recognition, mapping Nucleus' transcripts, levels and error kinds onto the port. Linux has no recogniser and reports it unavailable; the platform runs one session at a time, and on Android a session ends when its activity pauses. Voice mode and dictation both listen through it; the speech server stays the fallback and the Server setting's ear.
 
 # Package com.letta.mobile.data.voice.loop
 

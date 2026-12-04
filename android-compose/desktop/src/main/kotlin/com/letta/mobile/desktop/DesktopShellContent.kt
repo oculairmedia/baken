@@ -3,8 +3,8 @@ package com.letta.mobile.desktop
 import com.letta.mobile.data.repository.api.dismissAction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,7 +13,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.letta.mobile.data.chat.runtime.ConversationListGroups
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.ui.shell.shortcuts.ShortcutActions
-import com.letta.mobile.ui.shell.shortcuts.LocalShortcutHub
 import com.letta.mobile.ui.shell.shortcuts.ShellShortcutBinding
 import com.letta.mobile.ui.shell.shortcuts.ShortcutPlatform
 import com.letta.mobile.ui.shell.shortcuts.ShortcutLists
@@ -25,10 +24,10 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.plugin.view.PluginViewsModel
 import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.desktop.phone.LocalDesktopPhone
-import com.letta.mobile.desktop.plugin.view.rememberJcefPluginViewHost
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.pluginview.ProvidePluginViews
+import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.chat.subagents.BackgroundTasksSidePane
 import com.letta.mobile.ui.chat.subagents.rosterOpener
 import com.letta.mobile.ui.host.OverlayWhile
@@ -55,8 +54,11 @@ import com.letta.mobile.ui.context.FocusedAgentContextCard
 
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
+    // The window's scope runs each live view's teardown, which outlives the board that removed it.
+    val scope = rememberCoroutineScope()
+    val host = remember(scope) { WebViewPluginViewHost(scope) }
     ProvidePluginToolPresenters(pluginViews) {
-        ProvidePluginViews(pluginViews, rememberJcefPluginViewHost(), canvasId = "", platform = ViewPlatform.DESKTOP, content = content)
+        ProvidePluginViews(pluginViews, host, canvasId = "", platform = ViewPlatform.DESKTOP, content = content)
     }
 }
 
@@ -144,16 +146,6 @@ private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: Deskto
     return remember { ShellShortcutBinding(ShortcutPlatform.Desktop, WorkspaceShortcuts) { id -> handleShortcut(id, latest.value) } }
 }
 
-/** Chords typed inside embedded Swing views reach the workspace's hub too (letta-mobile-k5nbq.11). */
-@Composable
-private fun DesktopSwingShortcuts() {
-    val hub = LocalShortcutHub.current
-    DisposableEffect(hub) {
-        val uninstall = installSwingShortcuts(hub)
-        onDispose { uninstall() }
-    }
-}
-
 private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<DesktopShellFrame>) = LettaShellWorkspaceSlots(
     main = { modifier -> Row(modifier) { DesktopShellMainPane(context, frame.value) } },
     // letta-mobile-3io8k: model, context meter and Compact under the agent's name.
@@ -167,7 +159,6 @@ private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<Des
     overlays = {
         com.letta.mobile.ui.canvas.library.CanvasLibraryNotice(context.core.canvasShell.library)
         DesktopShellOverlays(context, frame.value)
-        DesktopSwingShortcuts()
     },
 )
 

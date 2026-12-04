@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""
+Desktop native perf harness: launches the desktop executable with -Dletta.desktop.perfReport and
+measures the scripted session its UnattendedPerfRun drives (sharedUI, com.letta.mobile.ui.perf):
+
+  * time to first frame, from the process's creation to the shell's first drawn frame;
+  * frame gaps p50/p95/p99/max, jank (> 33.4 ms) and freezes (> 100 ms) over the idle Home page,
+    a long chat transcript scrolled up and back, opening the canvas, and a walk over every page;
+  * the app's CPU time over each phase (frames.<phase>.cpu_ms): on a vsync-locked display a lighter
+    frame shows up as less CPU rather than a shorter gap;
+  * working set and private bytes after startup settles, after the session, and after a GC.
+
+Each run starts from an empty profile. With --runs N the best value of each metric across runs is
+kept (runner noise only ever makes a run slower or bigger). Writes <evidence>/perf.json, which
+android-compose/perf/check_desktop_native_perf.py gates against the committed baselines, and a
+table to $GITHUB_STEP_SUMMARY when set.
+
+Needs psutil. On Linux run it inside an X session (xvfb-run ... dbus-run-session -- python3 ...).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+import psutil
+
+MB = 1024 * 1024
+APP_ID = "ca.oculair.meridian.native-perf"
+# Memory samples taken when the report reaches each milestone.
+SAMPLES = {"settled": "start", "session-done": "session", "gc-done": "after_gc"}
+
+
+def memory_mb(proc: psutil.Process) -> dict[str, float]:
+    """Working set (resident) and private bytes of the app, plus what its child processes hold."""
+    if sys.platform == "win32":
+        info = proc.memory_info()
+        private = info.private
+    else:
+        info = proc.memory_full_info()
+        private = info.uss
+    children = 0
+    for child in proc.children(recursive=True):
+        try:
+            children += child.memory_info().rss
+        except psutil.Error:
+            pass
+    return {"ws_mb": round(info.rss / MB, 1), "private_mb": round(private / MB, 1), "children_ws_mb": round(children / MB, 1)}
+
+
+def cpu_ms(proc: psutil.Process) -> float:
+    """CPU time the app has used so far (user + kernel), in milliseconds."""
+    times = proc.cpu_times()
+    return (times.user + times.system) * 1000.0
+
+
+def parse_frames(line: str) -> tuple[str, dict[str, float]]:
+    """`frames <phase> count=… p50=… p95=… p99=… max=… jank=… freeze=…` -> (phase, metrics)."""
+    _, phase, *pairs = line.split()
+    names = {"count": "count", "p50": "p50_ms", "p95": "p95_ms", "p99": "p99_ms", "max": "max_ms", "jank": "jank", "freeze": "freeze"}
+    values = {}
+    for pair in pairs:
+        key, _, value = pair.partition("=")
+        if key in names:
+            values[names[key]] = float(value)
+    return phase, values
+
+
+def run_once(exe: pathlib.Path, evidence: pathlib.Path, timeout_s: float, extra: list[str]) -> dict:
+    evidence.mkdir(parents=True, exist_ok=True)
+    home = evidence / "home"
+    home.mkdir(exist_ok=True)
+    report = evidence / "perf-report.txt"
+    report.unlink(missing_ok=True)
+    args = [str(exe), f"-Duser.home={home}", f"-Dletta.desktop.perfReport={report}", f"-Dnucleus.app.id={APP_ID}", *extra]
+    with open(evidence / "stdout.log", "wb") as log:
+        popen = subprocess.Popen(args, cwd=exe.parent, stdout=log, stderr=subprocess.STDOUT)
+    proc = psutil.Process(popen.pid)
+    created_ms = proc.create_time() * 1000.0
+    result: dict = {"frames": {}, "memory": {}, "heap": {}}
+    seen = 0
+    phase_cpu: dict[str, float] = {}
+    deadline = time.monotonic() + timeout_s
+    try:
+        while True:
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"no 'done' in the perf report after {timeout_s:.0f} s")
+            lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
+            for line in lines[seen:]:
+                word = line.split(" ", 1)[0]
+                if word == "first-frame":
+                    result["ttff_ms"] = round(float(line.split()[1]) - created_ms, 1)
+                elif word == "begin":
+                    phase_cpu[line.split()[1]] = cpu_ms(proc)
+                elif word == "frames":
+                    phase, values = parse_frames(line)
+                    if phase in phase_cpu:
+                        values["cpu_ms"] = round(cpu_ms(proc) - phase_cpu[phase], 1)
+                    result["frames"][phase] = values
+                elif word == "heap":
+                    _, label, *pairs = line.split()
+                    result["heap"][label] = {k: float(v) for k, _, v in (p.partition("=") for p in pairs)}
+                elif word == "fail":
+                    raise RuntimeError(f"the perf session failed: {line[5:]}")
+                if line in SAMPLES:
+                    result["memory"][SAMPLES[line]] = memory_mb(proc)
+                if line == "done":
+                    popen.wait(timeout=20)
+                    return result
+            seen = len(lines)
+            if popen.poll() is not None:
+                raise RuntimeError(f"the app exited with code {popen.returncode} before the session finished")
+            time.sleep(0.2)
+    finally:
+        if popen.poll() is None:
+            popen.kill()
+            popen.wait()
+
+
+def flatten(result: dict) -> dict[str, float]:
+    """perf.json's metric names: ttff_ms, frames.<phase>.<stat>, memory.<sample>.<kind>."""
+    flat = {}
+    if "ttff_ms" in result:
+        flat["ttff_ms"] = result["ttff_ms"]
+    for phase, values in result["frames"].items():
+        for key, value in values.items():
+            flat[f"frames.{phase}.{key}"] = value
+    for sample, values in result["memory"].items():
+        for key, value in values.items():
+            flat[f"memory.{sample}.{key}"] = value
+    return flat
+
+
+def best_of(runs: list[dict[str, float]]) -> dict[str, float]:
+    """The best (lowest) value of each metric across runs."""
+    keys = sorted({key for run in runs for key in run})
+    return {key: min(run[key] for run in runs if key in run) for key in keys}
+
+
+def summary_table(metrics: dict[str, float], runs: int, platform: str) -> str:
+    rows = [f"### Desktop native perf ({platform}, best of {runs})", "", "| metric | value |", "|---|---|"]
+    rows += [f"| `{key}` | {value:g} |" for key, value in metrics.items() if not key.endswith(".count")]
+    return "\n".join(rows) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("exe", type=pathlib.Path)
+    parser.add_argument("evidence", type=pathlib.Path)
+    parser.add_argument("--runs", type=int, default=2)
+    parser.add_argument("--timeout", type=float, default=300.0)
+    parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
+    parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
+    options = parser.parse_args(argv)
+
+    exe = options.exe.resolve()
+    runs = []
+    for index in range(options.runs):
+        result = run_once(exe, options.evidence / f"run-{index + 1}", options.timeout, options.extra)
+        flat = flatten(result)
+        runs.append(flat)
+        print(f"run {index + 1}: " + ", ".join(f"{k}={v:g}" for k, v in flat.items() if not k.endswith(".count")))
+    metrics = best_of(runs)
+    out = {"platform": options.platform, "runs": runs, "metrics": metrics}
+    (options.evidence / "perf.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    table = summary_table(metrics, len(runs), options.platform)
+    print(table)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(table)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,105 @@
+name: Android Release Probes
+
+# The native probes inside the minified benchmark APK on an emulator: sharedLogic's BindingProbes
+# (UniFFI callback structs, an Automerge notebook), Iroh readiness, and Android's clipboard and
+# secret store. The benchmark build type is release with a debug signature, shrunk by the same R8 rules, so a native
+# binding whose keep rule went missing fails here instead of in a production release (v0.16.0 lost
+# the Iroh transport that way). The desktop native smoke runs the same probes in the GraalVM image.
+#
+# An R8 build plus an emulator is ~30 min, so pull requests run it only when they touch what decides
+# the shrunk binding: the native-binding surface and its generated rules, the probes, the app's
+# rules and build file, the version catalog, or this workflow. Main pushes and the nightly schedule
+# run it always.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-release-probes.yml"
+      - "android-compose/**"
+      - "scripts/android/release-probes.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/android-release-probes.yml"
+      - "scripts/android/release-probes.sh"
+      - "android-compose/build-logic/src/main/kotlin/com/letta/mobile/nativebinding/**"
+      - "android-compose/sharedLogic/native-bindings.pro"
+      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/smoke/**"
+      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/readiness/**"
+      - "android-compose/sharedLogic/src/jvmAndAndroid/generated/**"
+      - "android-compose/sharedLogic/build.gradle.kts"
+      - "android-compose/app/proguard-rules.pro"
+      - "android-compose/app/build.gradle.kts"
+      - "android-compose/app/src/benchmark/**"
+      - "android-compose/gradle/libs.versions.toml"
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: android-release-probes-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
+
+jobs:
+  release-probes:
+    name: release-probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android-compose
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # git describe --tags for the version name
+          persist-credentials: false
+
+      - name: Setup Java 26
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 26
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      # Minified with the release rules, signed with the debug key: no secrets needed.
+      - name: Build the minified benchmark APK
+        run: ./gradlew :app:assemblePlayBenchmark --build-cache
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the native probes on an API 33 emulator
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          working-directory: .
+          script: bash scripts/android/release-probes.sh android-compose/app/build/outputs/apk/play/benchmark/app-play-benchmark.apk 300
+
+      - name: Upload the benchmark APK's R8 mapping
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-probes-mapping-${{ github.run_number }}
+          path: android-compose/app/build/outputs/mapping/playBenchmark/
+          if-no-files-found: ignore

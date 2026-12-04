@@ -1,10 +1,12 @@
 package com.letta.mobile.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.letta.mobile.data.chat.runtime.displayTitle
 import com.letta.mobile.data.desktopshell.ConversationTabsState
 import com.letta.mobile.data.desktopshell.ShellLayoutEvent
@@ -29,15 +31,18 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.desktop.chat.DesktopConversationSummary
 import com.letta.mobile.desktop.chat.DesktopChatSurfaceState
 import com.letta.mobile.desktop.runtime.installDesktopMemoryPressure
+import com.letta.mobile.ui.perf.UnattendedPerfRun
+import com.letta.mobile.ui.perf.PerfTargets
+import com.letta.mobile.ui.chat.surface.timeline.LocalTimelineListProbe
 import com.letta.mobile.desktop.workspace.DesktopWorkspaceFileViewerHost
 import dev.nucleusframework.application.NucleusApplicationScope
-import java.awt.Window
+import dev.nucleusframework.application.NucleusWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Application-scoped inputs the desktop shell composes over. */
 internal data class DesktopAppShellBindings(
     val nucleusApplicationScope: NucleusApplicationScope,
-    val window: Window,
+    val window: NucleusWindow,
     val deepLinks: MutableStateFlow<DesktopDeepLinkRequest?>,
     val quickQuery: DesktopQuickQueryCoordinator,
 )
@@ -63,6 +68,12 @@ internal fun LettaDesktopApp(
     val frame = rememberDesktopShellFrame(context, chatState)
     DesktopShellEffects(context, frame)
     DesktopShellRoutingEffects(context, frame, onActiveTitleChange)
+    val current = rememberUpdatedState(context) // the shell replaces its services while the session runs
+    val perfRun = remember { UnattendedPerfRun.fromSystemProperty() }
+    LaunchedEffect(perfRun) {
+        perfRun.runIfRequested(PerfTargets({ c, m -> current.value.core.chatController.presentLocalTranscript(c, m) },
+            { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() }))
+    }
     val workingDirectory = context.core.chatController.workingDirectory.current.collectAsState().value?.path
     DesktopMaterialTheme {
         val canvasShell = context.core.canvasShell
@@ -70,7 +81,9 @@ internal fun LettaDesktopApp(
             DesktopWorkspaceFileViewerHost(context.core.chatScope, workingDirectory) {
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
-                DesktopShellWindowContent(context, frame, header)
+                CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe) {
+                    DesktopShellWindowContent(context, frame, header)
+                }
             }
         }
     }

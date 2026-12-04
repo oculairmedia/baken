@@ -88,6 +88,7 @@ import com.letta.mobile.ui.chat.surface.timeline.A2uiSurfaceStack
 import com.letta.mobile.ui.host.OverlaySnackbarSlot
 import com.letta.mobile.ui.host.ProvideOverlayHost
 import com.letta.mobile.ui.chat.surface.timeline.ChatTimeline
+import com.letta.mobile.ui.chat.surface.timeline.rememberProbedTimelineListState
 import com.letta.mobile.ui.chat.surface.timeline.rows.ApprovalRequestCard
 import com.letta.mobile.ui.chat.surface.timeline.rows.ApprovalOwner
 import com.letta.mobile.ui.chat.surface.timeline.rows.rememberApprovalDecider
@@ -159,12 +160,11 @@ fun ChatSurface(
     val canvasActions = rememberChatCanvasActions(viewedPort.actions, stableOnIntent, shareFailed)
     val effectiveHost = rememberPageHost(stableHost, canvas != null, canvasActions, stableOnIntent)
     // One scroll position per conversation (and paged presentation), kept across mode changes.
-    val conversationId by remember(uiState) {
-        derivedStateOf { (uiState.value.conversationState as? ConversationState.Ready)?.conversationId }
-    }
+    val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
+    val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
     ReleaseImagesOnConversationChange(conversationId)
-    val listState = remember(conversationId, pagedTimeline) { LazyListState() }
+    val listState = rememberProbedTimelineListState(conversation, pagedTimeline)
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }

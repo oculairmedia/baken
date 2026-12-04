@@ -3,7 +3,6 @@ package com.letta.mobile.desktop.phone
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.desktop.CrashReportingExceptionHandlerFactory
 import com.letta.mobile.desktop.DESKTOP_APP_NAME
@@ -23,9 +22,9 @@ import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
-import dev.nucleusframework.application.NucleusBackend
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
+import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -40,7 +39,7 @@ internal fun runDesktopPhoneApplication(args: Array<String>) {
     println("PHONE: launching $DESKTOP_APP_NAME as a phone ($PHONE_ENV_VARIABLE). Press F1 in the window for the shortcuts.")
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
     val quickQuery = DesktopQuickQueryCoordinator()
-    nucleusApplication(args = args, backend = NucleusBackend.Awt, enableSingleInstance = false) {
+    nucleusApplication(args = args, enableSingleInstance = false) {
         val nucleusScope = this
         val systemDark = isSystemInDarkMode()
         val state = remember { DesktopPhoneState(initialDark = systemDark, initialZoom = phoneZoomFor(PhoneDevice.Pixel9Pro)) }

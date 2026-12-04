@@ -57,8 +57,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.application
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.application.nucleusApplication
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.avatar.core.gaze.GazeDirector
 import com.letta.mobile.avatar.core.gaze.GazeDriveMode
@@ -97,7 +97,7 @@ private val SELF_TEST = System.getProperty("rive.spike.selfTest").toBoolean()
  *
  * Args: `<file.riv> [stateMachine] [trigger,trigger,...] [mascot.riv]`.
  */
-fun main(args: Array<String>) = application {
+fun main(args: Array<String>) = nucleusApplication(enableSingleInstance = false) {
     // Gradle passes every arg, blank when the property is unset; a blank path is "not given".
     val file = args.getOrNull(0)?.takeIf { it.isNotBlank() }?.let(::File)
     val stateMachine = args.getOrNull(1)?.takeIf { it.isNotBlank() }

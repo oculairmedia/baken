@@ -187,21 +187,11 @@ internal class PluginWebView(
         private const val STATUS_FORBIDDEN = 403
         private const val STATUS_UNAVAILABLE = 503
         private const val NONCE_BYTES = 16
-        private const val HANDSHAKE = "lcp-view/1:"
 
-        fun handshake(nonce: String): String = HANDSHAKE + nonce
+        fun handshake(nonce: String): String = PluginPageHandshake.handshake(nonce)
 
-        /**
-         * The page's end of the channel: `window.__lettaViewPost` queues until the host's handshake
-         * (carrying [nonce]) arrives with the port, then posts on it; what the host sends goes to
-         * `window.__lettaViewReceive`. The handshake event stops here, so the page never sees it.
-         */
-        fun channelScript(nonce: String): String =
-            "(function(w){var p=null,q=[],k=\"" + handshake(nonce) + "\";" +
-                "w.__lettaViewPost=function(t){p?p.postMessage(t):q.push(t)};" +
-                "w.addEventListener(\"message\",function(e){if(p||e.data!==k||!e.ports||!e.ports.length)return;" +
-                "e.stopImmediatePropagation();p=e.ports[0];p.onmessage=function(m){w.__lettaViewReceive(m.data)};" +
-                "q.splice(0).forEach(function(t){p.postMessage(t)})},true)})(window);"
+        /** The page's end of the channel ([PluginPageHandshake.channelScript]) for [nonce]. */
+        fun channelScript(nonce: String): String = PluginPageHandshake.channelScript(nonce)
 
         private fun newNonce(): String {
             val bytes = ByteArray(NONCE_BYTES).also(SecureRandom()::nextBytes)

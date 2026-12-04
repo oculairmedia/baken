@@ -3,6 +3,7 @@ package com.letta.mobile.desktop.runtime
 import com.letta.mobile.data.platform.HeapPressure
 import com.letta.mobile.data.platform.HeapPressureGate
 import com.letta.mobile.data.platform.MemoryPressureLevel
+import com.letta.mobile.data.platform.isTenuredHeap
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryUsage
 import kotlin.test.Test

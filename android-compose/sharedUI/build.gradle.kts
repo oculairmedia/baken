@@ -108,6 +108,16 @@ kotlin {
                 // letta-mobile-c3np7.3.11: the shared Home page's drag-to-reorder pinned grid - the
                 // library both hosts already use for it. KMP: android, jvm and wasm.
                 implementation(libs.reorderable)
+                // Inline chat audio and video on every target behind the sharedLogic MediaEngine SPI
+                // (NucleusMediaEngine): Media3 on Android, Media Foundation, AVFoundation or system
+                // GStreamer 1.20+ on desktop (the video surface needs the Nucleus window runtime), an
+                // HTML media element on the web.
+                implementation(libs.nucleus.media.engine)
+                implementation(libs.nucleus.media.player)
+
+                // The OS share sheet behind OutgoingShareSheet (NucleusShareSheet): Android's chooser,
+                // Windows' Share UI, macOS' picker, the Linux portal, the Web Share API.
+                implementation(libs.nucleus.share)
                 // DrawBoxController inherits from androidx.lifecycle.ViewModel; exposed as api so consumers resolve ViewModel hierarchy.
                 api(libs.androidx.lifecycle.viewmodel)
             }
@@ -131,15 +141,10 @@ kotlin {
             }
         }
 
-        // Inline audio and video on Android and the web: ComposeMediaPlayer behind the sharedLogic
-        // MediaPlayer port (ComposeMediaEngine). Not on desktop, which keeps Java Sound for audio and the
-        // open-elsewhere card for video until the library's Windows and macOS engines are fixed
-        // (a crash on release, and no audio-only sources), so no native library ships with it.
-        val composeMediaMain by creating {
+        // Android and the web hand inline media bytes to their engines as `data:` URIs; desktop
+        // engines read files instead (jvmMain stages them).
+        val mediaDataUriMain by creating {
             dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.composemediaplayer)
-            }
         }
 
         jvmMain {
@@ -151,11 +156,11 @@ kotlin {
 
         wasmJsMain {
             dependsOn(skikoMain)
-            dependsOn(composeMediaMain)
+            dependsOn(mediaDataUriMain)
         }
 
         androidMain {
-            dependsOn(composeMediaMain)
+            dependsOn(mediaDataUriMain)
             dependencies {
                 // Turning picked photos upright before they go on a canvas.
                 implementation(libs.androidx.exifinterface)

@@ -64,6 +64,14 @@ Internal document viewer surfaces, including the read-only text rendering used b
 
 Drawing handoff waits for the session's durable save result. Repeated identical storage failures retain the mounted draft; a successful retry can switch viewers while the historical storage diagnostic remains visible on the board.
 
+# Package com.letta.mobile.ui.clipboard
+
+JVM clipboard reads for image and file paste. Transfer data comes from the AWT system clipboard while AWT is headful and from the window's Compose clipboard where AWT runs headless (the Linux native image under Tao); what a paste does with the content stays with the composer.
+
+# Package com.letta.mobile.ui.perf
+
+Desktop performance harness for unattended native runs: frame-interval statistics, the first frame, memory and CPU per phase, written as a perf transcript that CI gates as a ratchet. JVM only; it measures the running app and never changes what it renders.
+
 # Package com.letta.mobile.ui.plugin
 
 `RuntimeObjectViewHost` binds an existing host-supplied object to a mount in `PluginRegistryState`, resolving trusted implementations from the existing `CanvasDocumentViewers` registry. It checks source/reference, owner availability/consent, object schema and view contract before rendering. Replacement, configuration change, unbind, disable, failure and unregister dispose the old composition and its effects. Content updates keep the binding. Renderers report recoverable failures through their supplied callback; exceptions from arbitrary trusted Compose code are not sandboxed. This is an in-process shared Android/Desktop/WASM hook, with rendered JVM acceptance; no new product route, remote loader, Penpot integration or capability grant is supplied.
@@ -78,7 +86,7 @@ Branch/name dialogs and message menus. MessageMenuActions and dialog callbacks a
 
 # Package com.letta.mobile.ui.chat.media
 
-Inline audio, video and file cards for attachments the agent shares, built from shared pieces: one frame, one transport row (play/pause, scrubber, elapsed and total time, mute), one status line and one open-elsewhere action, over the sharedLogic `MediaPlayer` port. The timeline rows reach it through their single attachment entry point, which keeps images on the existing grid and viewer. Android and the web play through ComposeMediaPlayer (`ComposeMediaEngine`, in the `composeMediaMain` source set they share) behind the port, and the video card draws its surface; desktop keeps Java Sound for audio and the open-elsewhere card for video. The player factory and the video surface are expect/actual; the page provides the coordinator that keeps one item playing and yields to voice mode.
+Inline audio, video and file cards for attachments the agent shares, built from shared pieces: one frame, one transport row (play/pause, scrubber, elapsed and total time, mute), one status line and one open-elsewhere action, over the sharedLogic `MediaPlayer` port. The timeline rows reach it through their single attachment entry point, which keeps images on the existing grid and viewer. Every platform plays through Nucleus media (`NucleusMediaEngine` over `nucleus.media-engine` and `nucleus.media-player`) behind the port, and the video card draws the Nucleus surface: Media3 on Android, Media Foundation, AVFoundation or the system's GStreamer 1.20+ on desktop, an HTML media element on the web. Only inline staging is per platform (`data:` URIs on Android and the web, a temporary file on desktop) and, on desktop Linux without a usable GStreamer, the cards say what to install instead of offering controls. The page provides the coordinator that keeps one item playing and yields to voice mode.
 
 # Package com.letta.mobile.ui.chat.provenance
 
@@ -289,6 +297,10 @@ Reusable search scaffold, models and anchored/inline wrappers. Supply search mod
 
 Settings sections, search, rows and backend-connection presentation. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
 
+# Package com.letta.mobile.ui.share
+
+Outgoing shares for every client behind one port, `OutgoingShareSheet`: the transcript, an attachment and a pairing invite go through the OS share sheet (`NucleusShareSheet`, over `nucleus.share`: Android's chooser, Windows' Share UI, macOS' picker, the Linux portal, the Web Share API), with a shared contract suite. `LinkShareLauncher` shares links from non-suspending callers and falls back to the clipboard where no sheet can take them. Send only: receiving `ACTION_SEND` stays with the Android host.
+
 # Package com.letta.mobile.ui.shell
 
 Navigation drawer, page selection and contextual row/undo controls. ObjectVerbMenus renders core.pin descriptors for rows, the rail, Home and projects; workspace hosts supply one PinBinding and never supply pin policy. [ShellPageDeps](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.shell/-shell-page-deps/index.html), workspace/navigation bindings and drawer actions connect destinations; repository implementations and native shell effects stay outside shared drawer composition.
@@ -425,6 +437,10 @@ Desktop-only (JVM) design values for what the desktop host draws itself rather t
 # Package com.letta.mobile.ui.theme.graph
 
 Tokens for node-link graph views drawn on a Canvas (the memory graph): edge strokes, node rings, label chips, fit padding and the focus/dim emphasis alphas. Read them through GraphDimens from draw passes; colours stay in MaterialTheme and the graph's palette.
+
+# Package com.letta.mobile.ui.window
+
+Secondary desktop windows (pop-out alerts, developer tools) for shared UI that cannot name the host's window toolkit. A caller describes the window with SecondaryWindowSpec and opens it through LocalSecondaryWindowHost, which the desktop provides; where no host is provided (tests, previews) the local is null and callers draw inside the current window instead.
 
 # Package com.letta.mobile.ui.document.workspace
 

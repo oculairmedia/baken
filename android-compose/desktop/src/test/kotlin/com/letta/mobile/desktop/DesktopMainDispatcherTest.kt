@@ -2,48 +2,46 @@ package com.letta.mobile.desktop
 
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /**
- * Desktop must resolve `Dispatchers.Main` to the AWT event queue Compose renders on.
+ * Desktop must resolve `Dispatchers.Main` to Nucleus's Tao main dispatcher, and that dispatcher
+ * must actually run work.
  *
- * This is not a style preference. Whichever `MainDispatcherFactory` is on the classpath with the
- * highest load priority owns `Dispatchers.Main` for the whole process, and a backend we do not run
- * installs a dispatcher that only queues — tasks sent to it are never executed and never fail.
- * paging-compose hardcodes `Dispatchers.Main` as its presenter dispatcher on desktop, so a dead
- * Main dispatcher renders every paged list as a permanent spinner with the rows already loaded and
- * no error anywhere (letta-mobile-x13xi).
+ * Whichever `MainDispatcherFactory` is on the classpath with the highest load priority owns
+ * `Dispatchers.Main` for the whole process. The windows are Tao windows, so Compose renders on the
+ * Tao main thread and Main has to be Tao's dispatcher. A Main dispatcher that only queues would
+ * never execute its tasks and never fail: paging-compose hardcodes `Dispatchers.Main` as its
+ * presenter dispatcher on desktop, so every paged list would sit on a permanent spinner with its
+ * rows already loaded and no error anywhere. Outside the native event loop (as in this test) the
+ * Tao dispatcher drains on its fallback thread, so the block must still run.
  */
 class DesktopMainDispatcherTest {
     @Test
-    fun mainDispatcherActuallyRunsWorkOnTheAwtEventQueue() = runBlocking {
-        val thread = withTimeout(SECONDS_10) {
-            withContext(Dispatchers.Main) { Thread.currentThread().name }
-        }
-
-        assertTrue(
-            thread.startsWith("AWT-EventQueue"),
-            "Dispatchers.Main ran on $thread; desktop Compose renders on the AWT event queue",
-        )
+    fun mainDispatcherIsTaoAndActuallyRunsWork() = runBlocking {
+        assertRunsOnTao(Dispatchers.Main)
     }
 
     @Test
-    fun immediateMainDispatcherRunsOnTheAwtEventQueueToo() = runBlocking {
-        val thread = withTimeout(SECONDS_10) {
-            withContext(Dispatchers.Main.immediate) { Thread.currentThread().name }
-        }
+    fun immediateMainDispatcherIsTaoAndActuallyRunsWork() = runBlocking {
+        assertRunsOnTao(Dispatchers.Main.immediate)
+    }
 
-        assertTrue(
-            thread.startsWith("AWT-EventQueue"),
-            "Dispatchers.Main.immediate ran on $thread; desktop Compose renders on the AWT event queue",
-        )
+    private suspend fun assertRunsOnTao(dispatcher: CoroutineDispatcher) {
+        // kotlinx-coroutines-test may wrap Main, so check where the work ran, not the class.
+        val thread = withTimeout(SECONDS_10) { withContext(dispatcher) { Thread.currentThread().name } }
+        assertTrue(thread.startsWith(TAO_FALLBACK_THREAD), "$dispatcher ran on $thread, not Nucleus's Tao fallback")
     }
 
     private companion object {
         // Generous on purpose: a wrong dispatcher does not run late, it never runs at all.
         const val SECONDS_10 = 10_000L
+
+        // No native Tao loop runs in a unit test, so Tao's dispatcher drains on this thread.
+        const val TAO_FALLBACK_THREAD = "Nucleus-Tao-Main-Fallback"
     }
 }

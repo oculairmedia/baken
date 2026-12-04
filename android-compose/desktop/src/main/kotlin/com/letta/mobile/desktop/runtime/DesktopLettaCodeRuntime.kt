@@ -4,8 +4,7 @@ import com.letta.mobile.data.runtime.host.JvmLocalAppServerLauncher
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,14 +44,14 @@ internal object DesktopLettaCodeRuntimeLocator {
 
     internal fun locate(inputs: DesktopRuntimeLocationInputs): DesktopLettaCodeInstallation? {
         explicitInstallation(inputs)?.let { return it.validatedOrNull() }
-        if (!inputs.isWindows) return null
         val resourcesRoot = inputs.resourcesRoot ?: return null
+        val (platformDir, node) = if (inputs.isWindows) "windows" to "node.exe" else "linux" to "node"
         return sequenceOf(
             File(resourcesRoot, "letta-code-runtime"),
-            File(resourcesRoot, "windows/letta-code-runtime"),
+            File(resourcesRoot, "$platformDir/letta-code-runtime"),
         ).map { runtimeRoot ->
             DesktopLettaCodeInstallation(
-                nodeExecutable = File(runtimeRoot, "node.exe"),
+                nodeExecutable = File(runtimeRoot, node),
                 lettaEntryPoint = File(runtimeRoot, "node_modules/@letta-ai/letta-code/letta.js"),
             )
         }.mapNotNull { it.validatedOrNull() }.firstOrNull()
@@ -112,7 +111,7 @@ internal object DesktopLocalRuntimeHost {
     val appServer = LocalAppServerHost(
         launcher = JvmLocalAppServerLauncher(onSpawned = ::recordSpawn),
         launch = ::nextLaunch,
-        readyz = AppServerDiscovery(HttpClient(CIO))::readyz,
+        readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = supervisorScope,
         logLine = { line -> appendLog(localRuntimeLogFile(), line) },
     )

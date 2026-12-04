@@ -210,11 +210,10 @@ class AppServerProductionEngineConnectTest {
 
     /**
      * SOURCE: `desktop/src/main/kotlin/com/letta/mobile/desktop/chat/
-     * DesktopChatGateway.kt` — `createDesktopAppServerHttpClient`. The desktop
-     * `engine { https { trustManager = NativeTrustManager.trustManager } }`
-     * block is deliberately omitted: it is desktop-only wiring that affects TLS
-     * trust, not the WebSocket handshake this test guards. Everything that
-     * touches engine/plugin compatibility is mirrored.
+     * DesktopChatGateway.kt` — `createDesktopAppServerHttpClient`. Its
+     * `JvmHttpClients` trust store and proxy are deliberately omitted: they
+     * affect TLS trust and routing, not the WebSocket handshake this test
+     * guards. Everything that touches engine/plugin compatibility is mirrored.
      */
     private fun desktopAppServerHttpClient(): HttpClient = HttpClient(ClientCIO) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }

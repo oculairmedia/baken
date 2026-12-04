@@ -4,8 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStores
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicy
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicyConfig
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -66,7 +65,7 @@ fun ownedLocalAppServerHost(
 ): LocalAppServerHost = LocalAppServerHost(
     launcher = JvmLocalAppServerLauncher(),
     launch = { LocalAppServerLaunch(command = lettaCommand, backendDir = File(backendDir).absolutePath) },
-    readyz = AppServerDiscovery(HttpClient(CIO))::readyz,
+    readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
     scope = scope,
     logLine = logLine,
     policy = RuntimeCrashPolicy(RuntimeCrashPolicyConfig(maxCrashesInWindow = 1)),
@@ -80,10 +79,26 @@ private class JvmLocalAppServerProcess(
     override val stderr: Flow<String> = process.errorStream.lines()
     override val isAlive: Boolean get() = process.isAlive
 
+    /**
+     * Ends the child when this process exits without stopping it first. Nothing else does: the app
+     * quits without closing its runtime host, and a child left running keeps its port and memory
+     * until the next launch reaps it (or forever, for a profile that is never launched again).
+     */
+    private val exitHook = Thread(::killTree, "local-app-server-exit").also(Runtime.getRuntime()::addShutdownHook)
+
     override suspend fun awaitExit(): Int? = process.onExit().await().exitValue()
 
     /** Ends the descendants with the root so no node child keeps the port. */
     override fun kill() {
+        // Already shutting down: the hook is running (or about to) and removing it is refused.
+        try {
+            Runtime.getRuntime().removeShutdownHook(exitHook)
+        } catch (_: IllegalStateException) {
+        }
+        killTree()
+    }
+
+    private fun killTree() {
         val descendants = process.descendants().toList()
         descendants.filter { it.isAlive }.forEach { it.destroy() }
         if (process.isAlive) process.destroy()

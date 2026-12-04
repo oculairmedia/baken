@@ -20,7 +20,7 @@ internal suspend fun probeDesktopAppServer(serverUrl: String, accessToken: Strin
         null
     } else {
         withContext(Dispatchers.IO) {
-            createDesktopAppServerHttpClient().use { http -> AppServerProbe(http).probe(serverUrl, accessToken) }
+            createDesktopAppServerHttpClient(serverUrl).use { http -> AppServerProbe(http).probe(serverUrl, accessToken) }
         }
     }
 

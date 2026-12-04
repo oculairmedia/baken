@@ -67,8 +67,8 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val graph by app.gateway.sessionGraphProvider.currentGraph.collectAsState()
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
     val onRosterChanged: () -> Unit = { scope.launch { backend.reloadRoster(graph, workspace) } }
-    val pairing = remember(backend, workspace) {
-        WebPairingPorts(backend, workspace, WebPairedHostStore(backend.config, app.settingsStore), app.gateway.adminRpc)
+    val pairing = remember(backend, workspace, scope) {
+        WebPairingPorts(backend, workspace, WebPairedHostStore(backend.config, app.settingsStore), app.gateway.adminRpc, scope)
     }
     val settings = webSettingsServices(backend.config, app.settingsStore, app.gateway, pairing)
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))

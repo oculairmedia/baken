@@ -157,6 +157,9 @@ kotlin {
                 implementation(libs.ktor.client.cio)
                 // Peer-owned notebook documents persist locally on both JVM and Android.
                 implementation(libs.automerge)
+                // The platform's own speech recogniser (Android, Windows, macOS) behind the
+                // LocalSpeechRecognizer port; Linux has none and reports it unavailable.
+                implementation(libs.nucleus.speech.recognition)
             }
         }
 
@@ -191,6 +194,11 @@ kotlin {
                 // PNG rendering (QrRenderer.kt) needs ZXing javase — jvmMain only.
                 implementation(libs.zxing.javase)
                 api(libs.ktor.websockets)
+                // JvmHttpClients: the operating system's trust store and proxy for every JVM Ktor
+                // client. The adapter is built against a newer Ktor; ours stays the one in use.
+                implementation(libs.nucleus.native.http.ktor.get().let { "${it.module}:${it.version}" }) { exclude(group = "io.ktor") }
+                implementation(libs.nucleus.native.ssl)
+                implementation(libs.nucleus.native.proxy)
             }
         }
 

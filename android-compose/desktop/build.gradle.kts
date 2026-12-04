@@ -4,6 +4,8 @@ import dev.nucleusframework.desktop.application.dsl.ReleaseType
 import dev.nucleusframework.desktop.application.dsl.SigningAlgorithm
 import org.gradle.jvm.toolchain.JavaInstallationMetadata
 import org.gradle.jvm.toolchain.JavaLanguageVersion
+import dev.nucleusframework.desktop.application.dsl.GraalvmDistribution
+import dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
@@ -15,19 +17,10 @@ providers.environmentVariable("LETTA_DESKTOP_BUILD_DIR").orNull
     ?.takeIf(String::isNotBlank)
     ?.let { layout.buildDirectory.set(file(it)) }
 
-// WARNING â€” the Compose versions in libs.versions.toml are FLOORS, not the versions that ship.
-// The runtime classpath resolves the whole `org.jetbrains.compose` atomic group
-// to 1.11.1 by conflict resolution across eight requested versions (1.11.1,
-// 1.10.3, 1.10.0, 1.9.3, 1.9.1, 1.9.0, 1.7.0, 1.7.0-beta01). The 1.11.1 comes
-// transitively from `dev.nucleusframework:composenativetray-jvm`, so a Nucleus
-// bump silently moves the entire Compose runtime under us â€” that is exactly how
-// Jewel's LocalTextContextMenu ABI broke (see the bridge in DesktopJewelTheme).
-// Verify with:
+// Compose on the desktop is 1.13, the version Nucleus 3 is built against (its runtime fails the build
+// when org.jetbrains.compose.ui:ui-desktop resolves lower). Verify with:
 //   ./gradlew :desktop:dependencyInsight --configuration runtimeClasspath \
-//     --dependency org.jetbrains.compose.runtime:runtime
-// Pinning the group deliberately is worth doing, but it must be validated
-// against Jewel AND Nucleus together (both are compiled against different
-// Compose baselines) â€” do it as its own change, not as a drive-by bump.
+//     --dependency org.jetbrains.compose.ui:ui-desktop
 val desktopNodeVersion = "24.13.1"
 // THE letta-code pin (letta-mobile-by4vm.110 D1), shared with the embedded runtime and the wire
 // contract. desktop/runtime/{package.json,package-lock.json,runtime-manifest.json} mirror it
@@ -53,8 +46,7 @@ val desktopNodeArchiveSha256 = if (isWindowsHost) {
 // AWT/InputMethod bridge Compose Multiplatform uses to surface the OS
 // touch-keyboard on text input â€” Temurin's InputMethod bridge resolves to a
 // no-op for non-Swing text components, so the keyboard never pops on touch
-// devices. The bundled JCEF runtime (Mermaid, tool cards) is fetched separately
-// via jcefmaven, so we use the vanilla `jbrsdk` (not `jbrsdk_jcef`).
+// devices. Nothing here embeds a browser through JBR, so we use the vanilla `jbrsdk` (not `jbrsdk_jcef`).
 // SHA-512 is published by JetBrains alongside the artifact.
 val jbrVersion = "25.0.4"
 val jbrBuild = "b508.27"
@@ -180,43 +172,6 @@ val buildDesktopMermaidNative = tasks.register<Exec>("buildDesktopMermaidNative"
         manifest.asFile.absolutePath,
     )
 }
-// The pen bridge (native/tablet_input): Windows Ink read directly, because AWT never reports a
-// stylus and Compose Desktop has no stylus path at all. Built and staged exactly like the Mermaid
-// renderer above.
-val tabletNativeLibraryName = when {
-    System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "letta_tablet_input.dll"
-    System.getProperty("os.name").startsWith("Mac", ignoreCase = true) -> "libletta_tablet_input.dylib"
-    else -> "libletta_tablet_input.so"
-}
-val tabletInputDir = rootProject.layout.projectDirectory.dir("native/tablet_input")
-// Its own staging directory: Sync clears whatever it does not own, so two of them pointed at one
-// directory would take turns deleting each other's library.
-val tabletNativeDir = layout.buildDirectory.dir("generated/tablet-native")
-val buildDesktopTabletNative = tasks.register<Exec>("buildDesktopTabletNative") {
-    val manifest = tabletInputDir.file("Cargo.toml")
-    inputs.files(
-        manifest,
-        tabletInputDir.file("Cargo.lock"),
-        fileTree(tabletInputDir.dir("src")),
-        tabletInputDir.file("build.rs"),
-        fileTree(rootProject.layout.projectDirectory.dir("native/octotablet")),
-    )
-    outputs.file(tabletInputDir.file("target/release/$tabletNativeLibraryName"))
-    commandLine(
-        providers.environmentVariable("CARGO").orElse("cargo").get(),
-        "build",
-        "--release",
-        "--locked",
-        "--manifest-path",
-        manifest.asFile.absolutePath,
-    )
-}
-val stageDesktopTabletNative = tasks.register<Sync>("stageDesktopTabletNative") {
-    dependsOn(buildDesktopTabletNative)
-    from(tabletInputDir.file("target/release/$tabletNativeLibraryName"))
-    into(tabletNativeDir)
-}
-
 val stageDesktopMermaidNative = tasks.register<Sync>("stageDesktopMermaidNative") {
     dependsOn(buildDesktopMermaidNative)
     from(mermaidRendererDir.file("target/release/$mermaidNativeLibraryName"))
@@ -232,12 +187,22 @@ val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
 
 sourceSets.main {
     resources.srcDir(mermaidNativeDir)
-    resources.srcDir(tabletNativeDir)
     resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
 tasks.named("processResources") {
-    dependsOn(stageDesktopMermaidNative, stageDesktopTabletNative, stageDesktopBrandIcon)
+    dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
+}
+// The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
+tasks.configureEach {
+    if (name == "generateGraalvmProjectResourceMetadata") {
+        dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
+    }
+    // The compile task passes the committed metadata directory to native-image without declaring
+    // it, so an edited reachability-metadata.json would otherwise leave the image up to date.
+    if (name == "nativeImageCompile") {
+        inputs.dir(layout.projectDirectory.dir("src/main/graalvm"))
+    }
 }
 
 // Keep the Java API and every non-Linux native member from the pinned upstream
@@ -309,6 +274,8 @@ dependencies {
     implementation(libs.nucleus.application)
     implementation(libs.nucleus.updater.runtime)
     implementation(libs.nucleus.aot.runtime)
+    // GraalVmInitializer, which main() runs first in a native image.
+    implementation(libs.nucleus.graalvm.runtime)
     implementation(libs.nucleus.native.http)
     implementation(libs.nucleus.native.ssl)
     implementation(libs.nucleus.notification.common)
@@ -333,38 +300,13 @@ dependencies {
     implementation(libs.nucleus.energy.manager)
     implementation(libs.nucleus.media.control)
     implementation(libs.nucleus.linux.hidpi)
-    // The tray drags in Nucleus's Tao window backend, which registers a
-    // MainDispatcherFactory at load priority 100 and so wins Dispatchers.Main
-    // over kotlinx-coroutines-swing for the WHOLE process. Its dispatcher only
-    // queues: it drains when the native Tao event loop pumps, and this app runs
-    // NucleusBackend.Awt, so that loop never exists and every task dispatched to
-    // Dispatchers.Main is lost forever. paging-compose hardcodes Dispatchers.Main
-    // as its presenter dispatcher on desktop, which is why the canonical
-    // transcript sat on a spinner with rows already loaded (letta-mobile-x13xi).
-    // We never call Tao â€” the backend below is AWT + JNI â€” so keep it off the
-    // classpath entirely rather than leaving a dead Main dispatcher installed.
-    implementation(libs.nucleus.composenativetray.jvm) {
-        exclude(group = "dev.nucleusframework", module = "nucleus.decorated-window-tao")
-    }
-    // Letta Desktop embeds JCEF and uses Swing/AWT integration, so Nucleus must
-    // use its portable JNI-backed AWT window backend rather than Tao.
-    //
-    // letta-mobile-scedm: `DecoratedWindow`/`TitleBar` (core+awt, compile-time
-    // API) plus the JNI native backend (runtime-only â€” installs a real Win32
-    // WndProc subclass on Windows) replace the hand-rolled
-    // `undecorated = true` Window + DwmSetWindowAttribute-only chrome. That
-    // combination lost Aero Snap, Snap Layouts, DWM min/max/restore
-    // animations, and the standard drop shadow because the OS never saw a
-    // real WS_CAPTION/WS_THICKFRAME frame. Nucleus's JNI backend keeps a real
-    // native frame under custom-drawn chrome instead â€” the maintained
-    // alternative to subclassing GWLP_WNDPROC ourselves via JNA.
-    implementation(libs.nucleus.decorated.window.core)
-    implementation(libs.nucleus.decorated.window.awt)
-    // `DecoratedWindow`/`TitleBar` themselves (the public entry points we call
-    // from DesktopJewelWindow.kt) are published from this module, not -core â€”
-    // it must be a compile-time dependency, not runtimeOnly.
-    implementation(libs.nucleus.decorated.window.jni)
-    implementation(libs.jewel.decorated.window)
+    // The native tray icon and its menu (Nucleus's own, no AWT SystemTray).
+    implementation(libs.nucleus.tray)
+    // Taskbar progress and attention on a Nucleus window (the AWT overloads in taskbar-progress need a
+    // java.awt.Window, which a Tao window is not).
+    implementation(libs.nucleus.taskbar.progress.tao)
+    // Jewel's Int UI theme and controls for the desktop panes; the window itself is Nucleus's.
+    implementation(libs.jewel.int.ui.standalone)
     implementation(libs.compose.desktop.material3)
     implementation(libs.compose.desktop.material.icons)
     implementation(libs.skiko.awt)
@@ -376,7 +318,6 @@ dependencies {
     implementation(libs.texty)
     implementation(libs.calendar.compose.multiplatform)
     implementation(libs.kotlinx.coroutines.swing)
-    implementation(libs.jcefmaven)
     implementation(libs.jna.platform)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)
@@ -400,11 +341,6 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // letta-mobile-s416w.14: the live JCEF plugin-view tests need a display and the JCEF native
-    // bundle, so they run only on request: -PrunJcefUiTest=true (or -DrunJcefUiTest=true).
-    providers.gradleProperty("runJcefUiTest").orElse(providers.systemProperty("runJcefUiTest")).orNull
-        ?.let { systemProperty("runJcefUiTest", it) }
-    providers.gradleProperty("jcefDir").orNull?.let { systemProperty("letta.pluginViews.jcefDir", it) }
     // The Rust core slice's native case runs only where core-ffi is built (ffi-release); elsewhere it skips.
     rootDir.resolve("../core/target/ffi-release")
         .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so").any { dir.resolve(it).isFile } }
@@ -458,19 +394,6 @@ tasks.register<JavaExec>("runShaderLookdev") {
     classpath = sourceSets.main.get().runtimeClasspath
     // Variant carousel folder: *.sksl files here are polled live by the window.
     systemProperty("lookdev.shaderDir", layout.projectDirectory.dir("lookdev-shaders").asFile.absolutePath)
-}
-
-/**
- * Drives the "open a new canvas" crash on its own, in a loop, so it can be bisected without a
- * person clicking. Exits 1 on REPRO-FAILED, 0 on REPRO-CLEAN. Takes the same -PcomposeLayers
- * override as the app.
- */
-tasks.register<JavaExec>("runCanvasCrashRepro") {
-    group = "verification"
-    description = "Reproduces the RootNodeOwner-disposed crash when a new canvas is opened."
-    mainClass.set("com.letta.mobile.desktop.canvas.CanvasOpenCrashReproKt")
-    classpath = sourceSets.main.get().runtimeClasspath
-    providers.gradleProperty("composeLayers").orNull?.let { systemProperty("compose.layers.type", it) }
 }
 
 // Dedicated runner for the Canvas Workspace debug window (P0 interactive review).
@@ -601,31 +524,22 @@ nucleus.application {
     // text components, so the touch keyboard never pops).
     javaHome = packagingJavaHome
 
-    // Windows touch: AWT still turns each finger into touch-caused mouse events,
-    // and the only flag that says so sits behind sun.awt.AWTAccessor.
-    // DesktopTouchEchoFilter reads it to drop that copy, since fingers reach
-    // Compose as real touch (ComposeTouchInjector).
-    //
-    // The Windows touch keyboard: DesktopWindowsTouchKeyboard reflects onto
-    // WToolkit.showTouchKeyboard/hideTouchKeyboard to raise the touch
-    // keyboard, since the COM ITipInvocation route is dead on Windows 11
-    // (see that file's KDoc for the measured facts). Without this open,
-    // DesktopJdkTouchKeyboardAccessor.bindOrNull() returns null and the
-    // keyboard falls back to the legacy COM/TabTip path, which does not work
-    // on Windows 11 either.
+    // The Windows touch keyboard: DesktopWindowsTouchKeyboard raises it through the WinRT
+    // InputPane of our window, in both runtimes. When the pane does not answer, the JVM build falls
+    // back to reflecting onto WToolkit.showTouchKeyboard/hideTouchKeyboard, which needs this open;
+    // without it DesktopJdkTouchKeyboardAccessor.bindOrNull() returns null and only the pane is tried.
     //
     // Nucleus feeds `jvmArgs` to BOTH the `run` task and jpackage's
     // --java-options, so dev runs and installed builds stay in sync; verify a
     // packaged build with:
     //   findstr add-opens "<install dir>\app\Meridian Desktop.cfg"
-    jvmArgs(
-        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
-        "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
-    )
+    jvmArgs("--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED")
 
     if (isLinuxHost) {
         // jpackage expands $APPDIR to lib/app at launch, including after AppImage relocation.
-        // Bind the existing explicit-runtime contract; never capture a build-machine path.
+        // Bind the existing explicit-runtime contract; never capture a build-machine path. The native
+        // image has no launcher to expand it: DesktopLettaCodeRuntimeLocator finds the runtime in the
+        // resources directory beside the executable, and main() sets the app id.
         jvmArgs(
             // Nucleus uses this ID for MPRIS: a display name with spaces leaves its
             // native D-Bus registration waiting on the AWT event thread at startup.
@@ -653,13 +567,62 @@ nucleus.application {
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
 
-    // Native Image is intentionally opt-in: the JVM distribution remains the
-    // compatibility build for JCEF and Iroh, while release engineers can run
-    // `-PnucleusGraalvm=true` to benchmark the native launcher.
+    // Unattended runs. -ProuteWalk=<ms per page> walks every shell page and quits (ShellRouteWalk);
+    // -PreadyFile=<path> writes "ready <endpoint id>" once an Iroh endpoint is up (IrohReadinessProbe);
+    // -PprobeFile=<path> writes one pass/fail line per native path user actions reach (DesktopNativeProbes,
+    // which the route walk also runs); -PdesktopUserHome=<dir> runs against another profile. The native
+    // image takes the same four as -D arguments on its command line.
+    providers.gradleProperty("routeWalk").orNull?.let { jvmArgs("-Dletta.desktop.routeWalk=$it") }
+    providers.gradleProperty("readyFile").orNull?.let { jvmArgs("-Dletta.desktop.readyFile=$it") }
+    providers.gradleProperty("probeFile").orNull?.let { jvmArgs("-Dletta.desktop.probeFile=$it") }
+    providers.gradleProperty("desktopUserHome").orNull?.let { jvmArgs("-Duser.home=$it") }
+    // -PperfReport=<path> runs the perf harness's scripted session and quits (UnattendedPerfRun, scripts/desktop/native-perf.py).
+    providers.gradleProperty("perfReport").orNull?.let { jvmArgs("-Dletta.desktop.perfReport=$it") }
+
+    // The GraalVM native image is the release build (release.yml, desktop.yml); the JVM distribution
+    // is the fallback artifact, from the same source tree. The committed metadata under src/main/graalvm
+    // covers what static analysis cannot see (JNA, JNI, reflection, proxies). Refresh it by walking the
+    // app under the agent and committing the merged result:
+    //   :desktop:runWithNativeAgent -PnucleusGraalvm=true -ProuteWalk=2500 -PdesktopUserHome=<profile>
+    // (the retrace job in desktop-graalvm.yml runs exactly that). Do not prune it with
+    // cleanupGraalvmMetadata: that drops JNI access automerge's native side needs (its loader then
+    // dies). The native tasks exist only with -PnucleusGraalvm=true, so JVM packaging and tests never
+    // configure the GraalVM toolchain.
     graalvm {
         isEnabled = providers.gradleProperty("nucleusGraalvm").orNull.toBoolean()
         imageName = "letta-desktop"
         javaLanguageVersion = 25
+        // JNA resolves the platform's default code page by name (Cp1252 on Windows) when it loads.
+        allCharsets = true
+        // The heap cap baked into the image: a quarter of RAM, like the JVM build's compact heap.
+        maxHeapSizePercent = 25
+        // The executable's main thread runs the whole Tao event loop and composition, which nest far
+        // deeper than the 1 MB a Windows linker reserves by default; Linux takes ulimit's 8 MB.
+        if (isWindowsHost) buildArgs.add("-H:NativeLinkerOption=/STACK:16777216")
+        // Serial GC sizes the young generation at 10% of the max heap: 1.6 GB on a 64 GB machine, so UI
+        // allocation churn fills a huge eden before the first young collection and the pages stay
+        // resident. A 32 MB young generation (as -Xmn32m) keeps the session's working set ~8% lower.
+        buildArgs.add("-R:MaxNewSize=33554432")
+        // After a collection Serial GC keeps free heap chunks committed for reuse (54 MB of them with
+        // 6 MB live, before the young cap). Keeping at most 8 MB free hands the rest back to the OS.
+        buildArgs.add("-R:MaxHeapFree=8388608")
+        nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
+        // A/B knobs for the perf harness (desktop-graalvm.yml's native_args input), off by default:
+        // -PnativeImageArgs="<extra native-image args>", -PnativeGc=SERIAL|G1|EPSILON, -PnativeDistribution=COMMUNITY|ORACLE.
+        providers.gradleProperty("nativeImageArgs").orNull?.split(' ')?.filter(String::isNotBlank)?.let(buildArgs::addAll)
+        providers.gradleProperty("nativeGc").orNull?.let { garbageCollector = NativeImageGarbageCollector.valueOf(it) }
+        providers.gradleProperty("nativeDistribution").orNull?.let { toolchain { distribution = GraalvmDistribution.valueOf(it) } }
+    }
+
+    // Nucleus' JVM startup pack: compact heap (-Xms32m, MaxRAMPercentage=25), one flattened jar,
+    // GC while idle (minimized or unfocused), and capped glibc malloc arenas on Linux. Two knobs
+    // stay off: serialGc, because Skiko's periodic System.gc() would become a stop-the-world full
+    // collection (see ExplicitGCInvokesConcurrent above), and lastJdk, which the explicit JBR
+    // javaHome already disables (the JBR carries the touch IME bridge).
+    nucleusOptimization = true
+    nucleusOptimization {
+        serialGc = false
+        lastJdk = false
     }
 
     nativeDistributions {
@@ -753,6 +716,16 @@ nucleus.application {
             appCategory = "public.app-category.productivity"
             dockName = brand.name
             iconFile.set(rootProject.file(brand.iconIcns))
+            // Voice mode records through Java Sound and dictates through Nucleus speech recognition
+            // (SFSpeechRecognizer), which refuses to ask without both usage descriptions.
+            infoPlist {
+                extraKeysRawXml = """
+                    <key>NSMicrophoneUsageDescription</key>
+                    <string>Voice mode and dictation use the microphone.</string>
+                    <key>NSSpeechRecognitionUsageDescription</key>
+                    <string>Dictation transcribes your speech on this Mac.</string>
+                """.trimIndent()
+            }
             providers.environmentVariable("APPLE_SIGNING_IDENTITY").orNull?.let { signingIdentity ->
                 signing {
                     sign.set(true)
@@ -777,6 +750,10 @@ nucleus.application {
             appCategory = "Utility"
             // Identity: ties running windows to the installed launcher entry.
             startupWMClass = "Meridian Desktop"
+            // Inline chat audio and video play through the system's GStreamer (1.20+ with playbin3 and
+            // the base, good, bad and libav plugins); Nucleus media does not bundle it and the AppImage
+            // cannot declare it. Without it the cards say what to install instead of offering controls.
+            // A deb, rpm or Flatpak build must depend on those packages.
         }
     }
 }
@@ -1063,6 +1040,9 @@ tasks.configureEach {
 tasks.configureEach {
     if (!(name.startsWith("createDistributable") ||
             name.startsWith("createReleaseDistributable") ||
+            // The native image ships the same app resources beside its executable (copyGraalvmAppResources).
+            name.startsWith("createGraalvmNativeDistributable") ||
+            name.startsWith("packageGraalvm") ||
             name.startsWith("packageDistributionForCurrentOS") ||
             name.startsWith("packageReleaseDistributionForCurrentOS"))) return@configureEach
     val staged = stagedRiveBridge
@@ -1319,7 +1299,6 @@ fun JavaExec.configurePhoneLaunch() {
     group = "application"
     workingDir = projectDir
     jvmArgs(
-        "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
         "--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED",
         "-XX:+ExplicitGCInvokesConcurrent",
     )

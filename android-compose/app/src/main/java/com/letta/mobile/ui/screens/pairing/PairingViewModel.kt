@@ -45,7 +45,7 @@ class PairingViewModel @Inject constructor(
 
     /** The Settings install-and-pair card; [onOpenChat] after a successful pairing. */
     fun installAndPair(context: Context, agents: List<AgentChoice>, onOpenChat: () -> Unit): InstallAndPairBindings =
-        installAndPairBindings(ports, AndroidPairingShell(context, agents, onOpenChat))
+        installAndPairBindings(ports, AndroidPairingShell(agents, onOpenChat, AndroidPairingShell.linkSharer(context, viewModelScope)))
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

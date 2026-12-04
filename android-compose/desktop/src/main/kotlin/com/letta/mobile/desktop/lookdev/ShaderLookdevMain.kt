@@ -43,10 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
-import androidx.compose.ui.window.singleWindowApplication
-import com.letta.mobile.desktop.initializeDesktopLifecycleMainThread
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.application.nucleusApplication
 import com.letta.mobile.ui.ambient.AMBIENT_GLOW_MAIN_PREMULTIPLIED
 import com.letta.mobile.ui.ambient.AMBIENT_GLOW_SHADER_SOURCE
 import com.letta.mobile.ui.ambient.AmbientMotion
@@ -78,13 +77,8 @@ import com.letta.mobile.ui.theme.tokens.desktop.ShaderLookdevTokens
  * (LETTA_SHADER_LOOKDEV=1 with :desktop:run) for tuning against the real
  * theme.
  */
-fun main() {
-    // Without this, Compose 1.11 + lifecycle deadlocks the EDT in
-    // MainDispatcherChecker (runBlocking onto Dispatchers.Main from the main
-    // thread) before the window ever shows — the app's Main.kt documents the
-    // same workaround.
-    initializeDesktopLifecycleMainThread()
-    singleWindowApplication(title = "Ambient Shader Lookdev") {
+fun main() = nucleusApplication(enableSingleInstance = false) {
+    Window(onCloseRequest = ::exitApplication, title = "Ambient Shader Lookdev") {
         MaterialTheme(colorScheme = darkColorScheme()) {
             Surface(modifier = Modifier.fillMaxSize()) { LookdevRoot() }
         }

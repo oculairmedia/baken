@@ -1,5 +1,7 @@
 package com.letta.mobile.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
@@ -12,12 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
-import com.letta.mobile.ui.canvas.LocalCanvasPenTarget
+import com.letta.mobile.desktop.touch.recordTouchOrigin
 import com.letta.mobile.ui.components.foundation.LocalMenuActionScope
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.icons.BakenAppIcon
@@ -28,10 +33,10 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.shell.workspace.barHeight
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.rememberHostDark
+import dev.nucleusframework.application.DecoratedWindow
+import dev.nucleusframework.application.NucleusDecoratedWindowScope
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
-import dev.nucleusframework.window.AwtDecoratedWindowScope
 import dev.nucleusframework.window.BasicTitleBar
-import dev.nucleusframework.window.DecoratedWindow
 import dev.nucleusframework.window.NucleusDecoratedWindowTheme
 import dev.nucleusframework.window.TitleBarLayoutPolicy
 import dev.nucleusframework.window.styling.DecoratedWindowColors
@@ -48,53 +53,45 @@ private val TitleBarHeight = com.letta.mobile.ui.theme.tokens.desktop.DesktopWin
 /** Text-selection handles at twice the mouse-sized default, so a fingertip can take hold of them. */
 private const val TOUCH_HANDLE_SCALE = 2f
 
+/** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
+private val MinimumWindowSize = DpSize(360.dp, 560.dp)
+
 /**
  * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
  * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
- * [header] stays a state holder here so a title-only update cannot restart window content.
+ * [header] stays a state holder here so a title-only update cannot restart window content. Files dropped on the window and pasted images go to the chat that
+ * registered for them ([DesktopImageIngressRouter]).
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DesktopJewelWindow(
     title: String,
     state: WindowState,
     onCloseRequest: () -> Unit,
     header: State<ShellWorkspaceHeaderState?>,
-    content: @Composable AwtDecoratedWindowScope.() -> Unit,
+    content: @Composable NucleusDecoratedWindowScope.() -> Unit,
 ) {
     DesktopJewelTheme {
         val dark = rememberHostDark(LocalDesktopHostAppearance.current, isSystemInDarkMode())
         val windowIcon = remember { BakenAppIcon.painter() }
-        DecoratedWindow(
-            onCloseRequest = onCloseRequest,
-            state = state,
-            title = title,
-            icon = windowIcon,
-        ) {
-            // The pen, read from Windows Ink and posted as ordinary mouse input, so it can draw
-            // AND press things. AWT reports no stylus of its own — measured, see
-            // letta-mobile-4i2z9.5 — so without this the tablet does nothing at all.
-            //
-            // The registry is this window's: the pen delivers into it and the canvas composed
-            // below registers with it, so the table of live consumers dies with the window that
-            // owns it rather than outliving every window in the process.
-            val penRegistry = remember(window) { com.letta.mobile.ui.canvas.CanvasPenRegistry() }
-            com.letta.mobile.desktop.input.InstallTabletPen(window, penRegistry)
-            DesktopMaterialTheme {
-                val colorScheme = MaterialTheme.colorScheme
-                val titleBarStyle = rememberDesktopTitleBarStyle(header)
-                val windowStyle = remember(colorScheme) { decoratedWindowStyle(colorScheme) }
-                NucleusDecoratedWindowTheme(
-                    isDark = dark,
-                    windowStyle = windowStyle,
-                    titleBarStyle = titleBarStyle,
+        val ingress = remember { DesktopImageIngressRouter() }
+        DesktopMaterialTheme {
+            val colorScheme = MaterialTheme.colorScheme
+            val titleBarStyle = rememberDesktopTitleBarStyle(header)
+            val windowStyle = remember(colorScheme) { decoratedWindowStyle(colorScheme) }
+            NucleusDecoratedWindowTheme(isDark = dark, windowStyle = windowStyle, titleBarStyle = titleBarStyle) {
+                DecoratedWindow(
+                    onCloseRequest = onCloseRequest,
+                    state = state,
+                    title = title,
+                    icon = windowIcon,
+                    minimumSize = MinimumWindowSize,
+                    onPreviewKeyEvent = ingress::onPreviewKeyEvent,
                 ) {
                     // letta-mobile-ckmub.3.1: panes, tooltips and row menus as a pointer window draws them.
                     // The title bar gets the host too, so the header search's pane opens as a pointer popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
-                    BasicTitleBar(
-                        style = titleBarStyle,
-                        layoutPolicy = TitleBarLayoutPolicy.FillCenter,
-                    ) {
+                    BasicTitleBar(style = titleBarStyle, layoutPolicy = TitleBarLayoutPolicy.FillCenter) {
                         CompositionLocalProvider(LocalLettaHost provides lettaHost) {
                             DesktopTitleBarHeader(
                                 title = title,
@@ -103,7 +100,6 @@ internal fun DesktopJewelWindow(
                             )
                         }
                     }
-                    // The pen belongs to this window (two windows cannot take each other's strokes).
                     // The window's own scope runs what a menu item chose: a popup is dismissed by
                     // being removed, so the action cannot belong to the popup.
                     val windowScope = rememberCoroutineScope()
@@ -115,16 +111,19 @@ internal fun DesktopJewelWindow(
                         }
                     }
                     val quoteSink = remember { com.letta.mobile.ui.text.QuoteSink() }
+                    // Image paste reads this window's clipboard: on the Linux native image only Tao's (GTK) answers.
+                    val windowClipboard = androidx.compose.ui.platform.LocalClipboard.current
+                    androidx.compose.runtime.SideEffect { ingress.clipboard = com.letta.mobile.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard) }
                     CompositionLocalProvider(
                         com.letta.mobile.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         com.letta.mobile.ui.text.LocalQuoteSink provides quoteSink,
-                        LocalCanvasPenTarget provides com.letta.mobile.desktop.input.WindowPenTarget(window),
-                        com.letta.mobile.ui.canvas.LocalCanvasPenRegistry provides penRegistry,
                         LocalMenuActionScope provides windowScope,
                         LocalLettaHost provides lettaHost,
+                        LocalDesktopImageIngress provides ingress,
                     ) {
-                        content()
+                        val dropZone = Modifier.dragAndDropTarget(shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget)
+                        Box(Modifier.fillMaxSize().recordTouchOrigin().then(dropZone)) { content() }
                         com.letta.mobile.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }

@@ -70,6 +70,13 @@ class DesktopLettaCodeRuntimeLocatorTest {
     }
 
     @Test
+    fun `packaged Linux runtime is found without launcher arguments`() = withRuntimeTree { root ->
+        val packaged = runtimeInstallation(File(root, "linux/letta-code-runtime"), nodeName = "node")
+
+        assertEquals(packaged, DesktopLettaCodeRuntimeLocator.locate(inputs(resourcesRoot = root, isWindows = false)))
+    }
+
+    @Test
     fun `explicit runtime remains available on other hosts`() = withRuntimeTree { root ->
         val explicit = runtimeInstallation(File(root, "explicit"))
 
@@ -98,8 +105,8 @@ class DesktopLettaCodeRuntimeLocatorTest {
         isWindows = isWindows,
     )
 
-    private fun runtimeInstallation(root: File): DesktopLettaCodeInstallation {
-        val node = File(root, "node.exe").apply {
+    private fun runtimeInstallation(root: File, nodeName: String = "node.exe"): DesktopLettaCodeInstallation {
+        val node = File(root, nodeName).apply {
             parentFile.mkdirs()
             createNewFile()
         }

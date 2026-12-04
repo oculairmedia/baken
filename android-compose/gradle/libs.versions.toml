@@ -62,10 +62,6 @@ compose-bom = "2026.03.01"
 compose-material3 = "1.5.0-alpha25"
 camerax = "1.4.2"
 exifinterface = "1.4.2"
-# Inline audio/video playback in the chat on Android and the web, behind the MediaPlayer SPI (sharedUI
-# composeMediaMain ComposeMediaEngine). MIT. Android drives Media3 ExoPlayer (Apache-2.0, transitive); the
-# web uses an HTML video element. Not on desktop: upstream #249 (crash on release) and #267 (audio-only).
-composemediaplayer = "0.11.4"
 work = "2.11.2"
 sentry = "8.42.0"
 startup = "1.2.0"
@@ -88,14 +84,12 @@ zxing-javase = "3.5.3"
 automerge = "0.0.9-letta1"
 jackson-yaml = "2.20.2"
 compose-runtime = "1.8.3"
-nucleus = "2.1.5"
-nucleus-native-tray = "2.1.6"
+nucleus = "3.0.1"
 jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
 colorpicker = "1.3.0"
 texty = "1.0.0-alpha"
 calendar = "2.10.1"
-jcefmaven = "146.0.10"
 rive = "11.12.0"
 jna = "5.17.0"
 asm = "9.11.1"
@@ -223,7 +217,6 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
-composemediaplayer = { module = "io.github.kdroidfilter:composemediaplayer", version.ref = "composemediaplayer" }
 androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "metrics" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
@@ -259,8 +252,11 @@ filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref =
 nucleus-application = { module = "dev.nucleusframework:nucleus.nucleus-application", version.ref = "nucleus" }
 nucleus-updater-runtime = { module = "dev.nucleusframework:nucleus.updater-runtime", version.ref = "nucleus" }
 nucleus-aot-runtime = { module = "dev.nucleusframework:nucleus.aot-runtime", version.ref = "nucleus" }
+nucleus-graalvm-runtime = { module = "dev.nucleusframework:nucleus.graalvm-runtime", version.ref = "nucleus" }
 nucleus-native-http = { module = "dev.nucleusframework:nucleus.native-http", version.ref = "nucleus" }
 nucleus-native-ssl = { module = "dev.nucleusframework:nucleus.native-ssl", version.ref = "nucleus" }
+nucleus-native-http-ktor = { module = "dev.nucleusframework:nucleus.native-http-ktor", version.ref = "nucleus" }
+nucleus-native-proxy = { module = "dev.nucleusframework:nucleus.native-proxy", version.ref = "nucleus" }
 nucleus-notification-common = { module = "dev.nucleusframework:nucleus.notification-common", version.ref = "nucleus" }
 nucleus-notification-windows = { module = "dev.nucleusframework:nucleus.notification-windows", version.ref = "nucleus" }
 nucleus-notification-macos = { module = "dev.nucleusframework:nucleus.notification-macos", version.ref = "nucleus" }
@@ -269,6 +265,7 @@ nucleus-system-info = { module = "dev.nucleusframework:nucleus.system-info", ver
 nucleus-darkmode-detector = { module = "dev.nucleusframework:nucleus.darkmode-detector", version.ref = "nucleus" }
 nucleus-system-color = { module = "dev.nucleusframework:nucleus.system-color", version.ref = "nucleus" }
 nucleus-taskbar-progress = { module = "dev.nucleusframework:nucleus.taskbar-progress", version.ref = "nucleus" }
+nucleus-taskbar-progress-tao = { module = "dev.nucleusframework:nucleus.taskbar-progress-tao", version.ref = "nucleus" }
 nucleus-autolaunch = { module = "dev.nucleusframework:nucleus.autolaunch", version.ref = "nucleus" }
 nucleus-launcher-windows = { module = "dev.nucleusframework:nucleus.launcher-windows", version.ref = "nucleus" }
 nucleus-launcher-linux = { module = "dev.nucleusframework:nucleus.launcher-linux", version.ref = "nucleus" }
@@ -277,11 +274,20 @@ nucleus-global-hotkey = { module = "dev.nucleusframework:nucleus.global-hotkey",
 nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager", version.ref = "nucleus" }
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
-nucleus-composenativetray-jvm = { module = "dev.nucleusframework:composenativetray-jvm", version.ref = "nucleus-native-tray" }
-nucleus-decorated-window-core = { module = "dev.nucleusframework:nucleus.decorated-window-core", version.ref = "nucleus" }
-nucleus-decorated-window-awt = { module = "dev.nucleusframework:nucleus.decorated-window-awt", version.ref = "nucleus" }
-nucleus-decorated-window-jni = { module = "dev.nucleusframework:nucleus.decorated-window-jni", version.ref = "nucleus" }
-jewel-decorated-window = { module = "org.jetbrains.jewel:jewel-decorated-window", version.ref = "jewel" }
+nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+nucleus-webview = { module = "dev.nucleusframework:nucleus.webview", version.ref = "nucleus" }
+
+# Inline chat audio and video on every platform, behind the MediaEngine SPI (sharedUI NucleusMediaEngine):
+# Media3 on Android, Media Foundation / AVFoundation / GStreamer 1.20+ (a system package) on desktop, an
+# HTML media element on the web.
+nucleus-media-engine = { module = "dev.nucleusframework:nucleus.media-engine", version.ref = "nucleus" }
+nucleus-media-player = { module = "dev.nucleusframework:nucleus.media-player", version.ref = "nucleus" }
+
+nucleus-speech-recognition = { module = "dev.nucleusframework:nucleus.speech-recognition", version.ref = "nucleus" }
+
+# The OS share sheet on every client, behind sharedUI's OutgoingShareSheet port (send only).
+nucleus-share = { module = "dev.nucleusframework:nucleus.share", version.ref = "nucleus" }
+jewel-int-ui-standalone = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }
 compose-desktop-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-desktop-material3" }
 compose-desktop-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-desktop-material-icons" }
 skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }
@@ -290,7 +296,6 @@ kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
 colorpicker = { module = "com.github.skydoves:colorpicker-compose", version.ref = "colorpicker" }
 texty = { module = "com.arjunjadeja:texty", version.ref = "texty" }
 calendar-compose-multiplatform = { module = "com.kizitonwose.calendar:compose-multiplatform", version.ref = "calendar" }
-jcefmaven = { module = "me.friwi:jcefmaven", version.ref = "jcefmaven" }
 rive-android = { module = "app.rive:rive-android", version.ref = "rive" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }

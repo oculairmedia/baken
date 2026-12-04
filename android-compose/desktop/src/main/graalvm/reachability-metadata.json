@@ -1,0 +1,2616 @@
+{
+    "reflection": [
+        {
+            "type": "androidx.compose.ui.awt.ComposeWindow",
+            "fields": [
+                {
+                    "name": "composePanel"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.awt.ComposeWindowPanel",
+            "fields": [
+                {
+                    "name": "_composeContainer"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.platform.GlobalSnapshotManager$Registration"
+        },
+        {
+            "type": "androidx.compose.ui.scene.ComposeContainer",
+            "fields": [
+                {
+                    "name": "mediator"
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.scene.ComposeSceneMediator",
+            "methods": [
+                {
+                    "name": "access$getContainer$p",
+                    "parameterTypes": [
+                        "androidx.compose.ui.scene.ComposeSceneMediator"
+                    ]
+                },
+                {
+                    "name": "access$getScene",
+                    "parameterTypes": [
+                        "androidx.compose.ui.scene.ComposeSceneMediator"
+                    ]
+                },
+                {
+                    "name": "getContentComponent",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "androidx.compose.ui.scene.skia.SurfaceSkiaLayerComponent$hierarchyRoot$1"
+        },
+        {
+            "type": "java.lang.CharSequence",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "charAt",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                },
+                {
+                    "name": "length",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "subSequence",
+                    "parameterTypes": [
+                        "int",
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Class",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "forName",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "forName",
+                    "parameterTypes": [
+                        "java.lang.String",
+                        "boolean",
+                        "java.lang.ClassLoader"
+                    ]
+                },
+                {
+                    "name": "getClassLoader",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getComponentType",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getName",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.String",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]"
+                    ]
+                },
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]",
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "getBytes",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getBytes",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "intern",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "toCharArray",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Thread",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "currentThread",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getContextClassLoader",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getId",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getName",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "setContextClassLoader",
+                    "parameterTypes": [
+                        "java.lang.ClassLoader"
+                    ]
+                },
+                {
+                    "name": "setName",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Collection",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "add",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "clear",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "contains",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "isEmpty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "iterator",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "size",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "toArray",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.HashMap",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "put",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.List",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "add",
+                    "parameterTypes": [
+                        "int",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Enum",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "ordinal",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Map$Entry",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getKey",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getValue",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Map",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "clear",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "containsKey",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "containsValue",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "entrySet",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "getOrDefault",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "isEmpty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "keySet",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "put",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "putAll",
+                    "parameterTypes": [
+                        "java.util.Map"
+                    ]
+                },
+                {
+                    "name": "putIfAbsent",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "remove",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "replace",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "replace",
+                    "parameterTypes": [
+                        "java.lang.Object",
+                        "java.lang.Object",
+                        "java.lang.Object"
+                    ]
+                },
+                {
+                    "name": "size",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "values",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Optional",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "empty",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "get",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isPresent",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "of",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "kotlinx.atomicfu.AtomicBoolean"
+        },
+        {
+            "type": "kotlinx.coroutines.ThreadState"
+        },
+        {
+            "type": "org.automerge.repo.HubResults",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.util.List",
+                        "java.util.Map",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "java.util.List",
+                        "boolean"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoResult",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "payload"
+                },
+                {
+                    "name": "taskId"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.IoTaskId",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoTask",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "action"
+                },
+                {
+                    "name": "taskId"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.IoTaskId",
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.IoTaskId",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult"
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult$Loaded",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.RepoSys$HubPointer"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.LoaderStepResult$NeedIo",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.util.List"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.Repo",
+            "fields": [
+                {
+                    "name": "runtime"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoRuntime",
+            "fields": [
+                {
+                    "name": "documentExecutor"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoSys$HubPointer",
+            "unsafeAllocated": true,
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "pointer"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.RepoSys$SamodLoaderPointer",
+            "unsafeAllocated": true,
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "pointer"
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageKey",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "parts"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "java.lang.String[]"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageResult"
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$Load",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte[]"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.automerge.repo.StorageTask"
+        },
+        {
+            "type": "org.automerge.repo.StorageTask$Load",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "key"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.StorageKey"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.FontMetrics",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "float",
+                        "java.lang.Float",
+                        "java.lang.Float",
+                        "java.lang.Float",
+                        "java.lang.Float"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.skottie.LogLevel",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "ERROR"
+                },
+                {
+                    "name": "WARNING"
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skia.skottie.Logger",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "log",
+                    "parameterTypes": [
+                        "org.jetbrains.skia.skottie.LogLevel",
+                        "java.lang.String",
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.jetbrains.skiko.redrawer.Direct3DRedrawer",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "isAdapterSupported",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.slf4j.Logger",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "debug",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "error",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "info",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "isDebugEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isErrorEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isInfoEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isTraceEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "isWarnEnabled",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "trace",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                },
+                {
+                    "name": "warn",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "org.slf4j.LoggerFactory",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getLogger",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.awt.AWTAccessor",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getComponentAccessor",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getMouseEventAccessor",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.awt.AWTAccessor$MouseEventAccessor"
+        },
+        {
+            "type": "sun.net.www.protocol.http.Handler",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "sun.text.resources.cldr.FormatData_en"
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.DesktopWindowsChrome$DwmApi"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.avatar.rive.RiveBridgeNative"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.letta.mobile.desktop.touch.Combase"
+                ]
+            }
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$LoadRange"
+        },
+        {
+            "type": "org.automerge.repo.StorageResult$Put"
+        },
+        {
+            "type": "org.automerge.repo.StorageTask$Put",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "key"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "org.automerge.repo.StorageKey",
+                        "byte[]"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "com.sun.jna.platform.win32.WinCrypt$DATA_BLOB",
+            "fields": [
+                {
+                    "name": "cbData"
+                },
+                {
+                    "name": "pbData"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.ForeignBytes",
+            "fields": [
+                {
+                    "name": "data"
+                },
+                {
+                    "name": "len"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.ForeignBytes$ByValue",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.RustBuffer",
+            "fields": [
+                {
+                    "name": "capacity"
+                },
+                {
+                    "name": "data"
+                },
+                {
+                    "name": "len"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.RustBuffer$ByValue",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceAddrChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceHomeRelayCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceNetworkChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePathChangeCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePathEventCallbackMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfacePresetMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolCreatorMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod0",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod1",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallbackStruct",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiLib"
+        },
+        {
+            "type": "computer.iroh.UniffiRustCallStatus",
+            "fields": [
+                {
+                    "name": "code"
+                },
+                {
+                    "name": "error_buf"
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceAddrChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceAddrChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceHomeRelayCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceHomeRelayCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceNetworkChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceNetworkChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathChangeCallback",
+            "fields": [
+                {
+                    "name": "onChange"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathChangeCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathEventCallback",
+            "fields": [
+                {
+                    "name": "onEvent"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePathEventCallback$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePreset",
+            "fields": [
+                {
+                    "name": "apply"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfacePreset$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolCreator",
+            "fields": [
+                {
+                    "name": "create"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolCreator$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolHandler",
+            "fields": [
+                {
+                    "name": "accept"
+                },
+                {
+                    "name": "shutdown"
+                },
+                {
+                    "name": "uniffiClone"
+                },
+                {
+                    "name": "uniffiFree"
+                }
+            ],
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiVTableCallbackInterfaceProtocolHandler$UniffiByValue",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$apply",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$create",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$uniffiClone",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$uniffiFree",
+            "allPublicMethods": true,
+            "allDeclaredMethods": true,
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "io.ktor.websocket.DefaultWebSocketSessionImpl"
+        },
+        {
+            "type": "sun.security.provider.SecureRandom",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteF32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteF64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteI8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteRustBuffer",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteU8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureCompleteVoid",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureDroppedCallbackStruct$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultF64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI16$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultI8$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultRustBuffer",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultRustBuffer$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU16",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU16$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU32",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU32$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU64",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU64$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU8",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultU8$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultVoid",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiForeignFutureResultVoid$UniffiByValue",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.UniffiRustFutureContinuationCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceAddrChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceHomeRelayCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceNetworkChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathChangeCallback$onChange$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePathEventCallback$onEvent$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfacePreset",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolCreator",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept$callback$$inlined$uniffiTraitInterfaceCallAsyncWithError$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$accept$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown$callback$$inlined$uniffiTraitInterfaceCallAsync$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiCallbackInterfaceProtocolHandler$shutdown$callback$makeCall$1",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiForeignFutureDroppedCallbackImpl",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": "computer.iroh.uniffiRustFutureContinuationCallbackImpl",
+            "allDeclaredFields": true,
+            "allPublicFields": true,
+            "allDeclaredMethods": true,
+            "allPublicMethods": true,
+            "allDeclaredConstructors": true,
+            "allPublicConstructors": true
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceAddrChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceClone"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceFree"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceHomeRelayCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceNetworkChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePathChangeCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePathEventCallbackMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfacePresetMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolCreatorMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod0"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiCallbackInterfaceProtocolHandlerMethod1"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteF32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteF64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI16"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteI8"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteRustBuffer"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU16"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU64"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteU8"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureCompleteVoid"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiForeignFutureDroppedCallback"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "computer.iroh.UniffiRustFutureContinuationCallback"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.sun.jna.platform.win32.Crypt32"
+                ]
+            }
+        },
+        {
+            "type": {
+                "proxy": [
+                    "com.sun.jna.platform.win32.Kernel32"
+                ]
+            }
+        },
+        {
+            "type": "java.lang.Boolean",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "boolean"
+                    ]
+                },
+                {
+                    "name": "getBoolean",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Byte",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "byte"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Character",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "char"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.ClassLoader",
+            "fields": [
+                {
+                    "name": "classLoaderValueMap"
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Double",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "double"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Float",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "float"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Integer",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "int"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Long",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "long"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Object",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "toString",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Short",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                },
+                {
+                    "name": "value"
+                }
+            ],
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        "short"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.String[]"
+        },
+        {
+            "type": "java.lang.System",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getProperty",
+                    "parameterTypes": [
+                        "java.lang.String"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.lang.Void",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "TYPE"
+                }
+            ]
+        },
+        {
+            "type": "java.lang.reflect.Method",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getParameterTypes",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getReturnType",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.ArrayList",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "add",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Iterator",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "hasNext",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "next",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Set",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "iterator",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.function.Function",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "apply",
+                    "parameterTypes": [
+                        "java.lang.Object"
+                    ]
+                }
+            ]
+        }
+    ],
+    "resources": [
+        {
+            "glob": "composetray/native/win32-x64/WinTray.dll"
+        },
+        {
+            "glob": "letta_tablet_input.dll"
+        },
+        {
+            "glob": "icudtl.dat"
+        }
+    ]
+}
