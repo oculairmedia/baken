@@ -8,109 +8,129 @@
   "platforms": {
     "windows": {
       "metrics": {
-        "ttff_ms": {
+        "frames.canvas-open.p95_ms": {
           "baseline": null,
           "tolerance_pct": 30,
-          "tolerance_abs": 400
+          "tolerance_abs": 5
         },
-        "frames.chat-scroll.p95_ms": {
+        "frames.chat-scroll.cpu_ms": {
           "baseline": null,
           "tolerance_pct": 25,
-          "tolerance_abs": 3
+          "tolerance_abs": 300
         },
         "frames.chat-scroll.jank": {
           "baseline": null,
           "tolerance_pct": 50,
           "tolerance_abs": 5
         },
-        "frames.canvas-open.p95_ms": {
+        "frames.chat-scroll.p95_ms": {
           "baseline": null,
-          "tolerance_pct": 30,
-          "tolerance_abs": 5
+          "tolerance_pct": 25,
+          "tolerance_abs": 3
         },
-        "frames.route-walk.p95_ms": {
+        "frames.route-walk.cpu_ms": {
           "baseline": null,
-          "tolerance_pct": 30,
-          "tolerance_abs": 5
+          "tolerance_pct": 25,
+          "tolerance_abs": 500
         },
         "frames.route-walk.jank": {
           "baseline": null,
           "tolerance_pct": 50,
           "tolerance_abs": 8
         },
-        "memory.start.ws_mb": {
+        "frames.route-walk.p95_ms": {
           "baseline": null,
-          "tolerance_pct": 10,
-          "tolerance_abs": 25
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
         },
-        "memory.start.private_mb": {
+        "memory.session.private_mb": {
           "baseline": null,
           "tolerance_pct": 10,
-          "tolerance_abs": 25
+          "tolerance_abs": 40
         },
         "memory.session.ws_mb": {
           "baseline": null,
           "tolerance_pct": 10,
           "tolerance_abs": 40
         },
-        "memory.session.private_mb": {
+        "memory.start.private_mb": {
           "baseline": null,
           "tolerance_pct": 10,
-          "tolerance_abs": 40
+          "tolerance_abs": 25
+        },
+        "memory.start.ws_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "ttff_ms": {
+          "baseline": null,
+          "tolerance_pct": 30,
+          "tolerance_abs": 400
         }
       }
     },
     "linux": {
       "metrics": {
-        "ttff_ms": {
+        "frames.canvas-open.p95_ms": {
           "baseline": null,
           "tolerance_pct": 30,
-          "tolerance_abs": 400
+          "tolerance_abs": 5
         },
-        "frames.chat-scroll.p95_ms": {
+        "frames.chat-scroll.cpu_ms": {
           "baseline": null,
           "tolerance_pct": 25,
-          "tolerance_abs": 3
+          "tolerance_abs": 300
         },
         "frames.chat-scroll.jank": {
           "baseline": null,
           "tolerance_pct": 50,
           "tolerance_abs": 5
         },
-        "frames.canvas-open.p95_ms": {
+        "frames.chat-scroll.p95_ms": {
           "baseline": null,
-          "tolerance_pct": 30,
-          "tolerance_abs": 5
+          "tolerance_pct": 25,
+          "tolerance_abs": 3
         },
-        "frames.route-walk.p95_ms": {
+        "frames.route-walk.cpu_ms": {
           "baseline": null,
-          "tolerance_pct": 30,
-          "tolerance_abs": 5
+          "tolerance_pct": 25,
+          "tolerance_abs": 500
         },
         "frames.route-walk.jank": {
           "baseline": null,
           "tolerance_pct": 50,
           "tolerance_abs": 8
         },
-        "memory.start.ws_mb": {
+        "frames.route-walk.p95_ms": {
           "baseline": null,
-          "tolerance_pct": 10,
-          "tolerance_abs": 25
+          "tolerance_pct": 30,
+          "tolerance_abs": 5
         },
-        "memory.start.private_mb": {
+        "memory.session.private_mb": {
           "baseline": null,
           "tolerance_pct": 10,
-          "tolerance_abs": 25
+          "tolerance_abs": 40
         },
         "memory.session.ws_mb": {
           "baseline": null,
           "tolerance_pct": 10,
           "tolerance_abs": 40
         },
-        "memory.session.private_mb": {
+        "memory.start.private_mb": {
           "baseline": null,
           "tolerance_pct": 10,
-          "tolerance_abs": 40
+          "tolerance_abs": 25
+        },
+        "memory.start.ws_mb": {
+          "baseline": null,
+          "tolerance_pct": 10,
+          "tolerance_abs": 25
+        },
+        "ttff_ms": {
+          "baseline": null,
+          "tolerance_pct": 30,
+          "tolerance_abs": 400
         }
       }
     }

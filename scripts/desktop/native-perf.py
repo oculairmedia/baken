@@ -6,6 +6,8 @@ measures the scripted session its UnattendedPerfRun drives (sharedUI, com.letta.
   * time to first frame, from the process's creation to the shell's first drawn frame;
   * frame gaps p50/p95/p99/max, jank (> 33.4 ms) and freezes (> 100 ms) over the idle Home page,
     a long chat transcript scrolled up and back, opening the canvas, and a walk over every page;
+  * the app's CPU time over each phase (frames.<phase>.cpu_ms): on a vsync-locked display a lighter
+    frame shows up as less CPU rather than a shorter gap;
   * working set and private bytes after startup settles, after the session, and after a GC.
 
 Each run starts from an empty profile. With --runs N the best value of each metric across runs is
@@ -50,6 +52,12 @@ def memory_mb(proc: psutil.Process) -> dict[str, float]:
     return {"ws_mb": round(info.rss / MB, 1), "private_mb": round(private / MB, 1), "children_ws_mb": round(children / MB, 1)}
 
 
+def cpu_ms(proc: psutil.Process) -> float:
+    """CPU time the app has used so far (user + kernel), in milliseconds."""
+    times = proc.cpu_times()
+    return (times.user + times.system) * 1000.0
+
+
 def parse_frames(line: str) -> tuple[str, dict[str, float]]:
     """`frames <phase> count=… p50=… p95=… p99=… max=… jank=… freeze=…` -> (phase, metrics)."""
     _, phase, *pairs = line.split()
@@ -75,6 +83,7 @@ def run_once(exe: pathlib.Path, evidence: pathlib.Path, timeout_s: float, extra:
     created_ms = proc.create_time() * 1000.0
     result: dict = {"frames": {}, "memory": {}, "heap": {}}
     seen = 0
+    phase_cpu: dict[str, float] = {}
     deadline = time.monotonic() + timeout_s
     try:
         while True:
@@ -85,8 +94,12 @@ def run_once(exe: pathlib.Path, evidence: pathlib.Path, timeout_s: float, extra:
                 word = line.split(" ", 1)[0]
                 if word == "first-frame":
                     result["ttff_ms"] = round(float(line.split()[1]) - created_ms, 1)
+                elif word == "begin":
+                    phase_cpu[line.split()[1]] = cpu_ms(proc)
                 elif word == "frames":
                     phase, values = parse_frames(line)
+                    if phase in phase_cpu:
+                        values["cpu_ms"] = round(cpu_ms(proc) - phase_cpu[phase], 1)
                     result["frames"][phase] = values
                 elif word == "heap":
                     _, label, *pairs = line.split()
