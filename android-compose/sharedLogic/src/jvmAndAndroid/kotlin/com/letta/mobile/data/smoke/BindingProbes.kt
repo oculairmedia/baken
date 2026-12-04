@@ -15,7 +15,8 @@ import java.util.concurrent.FutureTask
  * Probes of the native bindings on the paths a live session takes but a page walk does not: the
  * UniFFI callback structs a foreign future returns through (built when an Iroh path event fires on a
  * real connection), and an Automerge document created on an IO worker (what opening a conversation
- * that needs a new notebook does). Both run where the app runs them, off the UI thread.
+ * that needs a new notebook does) and loaded back from disk (what every later launch does). Both run
+ * where the app runs them, off the UI thread.
  *
  * Shared by every client: the desktop native smoke runs them in the GraalVM image, and the Android
  * release probe runs them in the R8-minified benchmark build, where a missing keep rule breaks the
@@ -46,21 +47,28 @@ object BindingProbes : NativeProbeSet {
      * A throwaway notebook store on a temp directory, opened on a large-stack thread as the desktop
      * opens its own (DesktopNotebookCanvasStore), then a notebook created on an IO worker, where opening a
      * conversation that needs a new notebook creates it (NotebookCanvasDocumentStore runs it there).
+     * A second store on the same directory then reads it back: loading a stored document hands the
+     * native side a map of chunks to walk (Map.Entry over JNI), which creating one never does.
      */
     private suspend fun automergeCreate(): String {
         val directory = Files.createTempDirectory("letta-automerge-probe")
         try {
-            val open = FutureTask { NotebookLocalStore(directory, UUID.randomUUID().toString()) }
-            Thread(null, open, "automerge-probe-open", LOAD_STACK_BYTES).apply { isDaemon = true }.start()
-            val store = open.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            val created = store.use { notebooks ->
+            val created = openStore(directory).use { notebooks ->
                 val board = CanvasDocument(id = CanvasId("probe-${UUID.randomUUID()}"), conversationId = "probe", title = "letta native probe")
                 NotebookCanvasDocumentStore(notebooks).createForConversationIfAbsent(board)
             }
-            return "created ${created.id}"
+            val reloaded = openStore(directory).use { notebooks -> NotebookCanvasDocumentStore(notebooks).get(created.id) }
+            check(reloaded?.title == created.title) { "${created.id} did not load back from disk" }
+            return "created and reloaded ${created.id}"
         } finally {
             directory.toFile().deleteRecursively()
         }
+    }
+
+    private fun openStore(directory: java.nio.file.Path): NotebookLocalStore {
+        val open = FutureTask { NotebookLocalStore(directory, UUID.randomUUID().toString()) }
+        Thread(null, open, "automerge-probe-open", LOAD_STACK_BYTES).apply { isDaemon = true }.start()
+        return open.get(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
     private const val LOAD_STACK_BYTES = 32L shl 20

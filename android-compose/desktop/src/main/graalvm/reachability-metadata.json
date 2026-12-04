@@ -300,6 +300,36 @@
             ]
         },
         {
+            "type": "java.lang.Enum",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "ordinal",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "java.util.Map$Entry",
+            "jniAccessible": true,
+            "methods": [
+                {
+                    "name": "getKey",
+                    "parameterTypes": [
+                        
+                    ]
+                },
+                {
+                    "name": "getValue",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
             "type": "java.util.Map",
             "jniAccessible": true,
             "methods": [

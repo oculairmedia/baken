@@ -599,12 +599,6 @@ nucleus.application {
         // The executable's main thread runs the whole Tao event loop and composition, which nest far
         // deeper than the 1 MB a Windows linker reserves by default; Linux takes ulimit's 8 MB.
         if (isWindowsHost) buildArgs.add("-H:NativeLinkerOption=/STACK:16777216")
-        // Threads the app does not size itself (ForkJoin pools, executors) get the image's default stack.
-        // Automerge's document workers (a work-stealing pool) overflowed it inside their JNI call
-        // (RepoSys.documentActorHandleIoComplete): a fatal StackOverflowError in 2 of 29 local Windows
-        // launches. 8 MB matches the Linux pthread default; it is reserved, not committed.
-        buildArgs.add("-R:StackSize=8388608")
-
         // Serial GC sizes the young generation at 10% of the max heap: 1.6 GB on a 64 GB machine, so UI
         // allocation churn fills a huge eden before the first young collection and the pages stay
         // resident. A 32 MB young generation (as -Xmn32m) keeps the session's working set ~8% lower.
