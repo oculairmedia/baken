@@ -76146,6 +76146,13 @@ public final class com/letta/mobile/data/transport/appserver/WorkspaceRelayMetho
 	public final fun getMethods ()Ljava/util/Set;
 }
 
+public final class com/letta/mobile/data/transport/http/JvmHttpClients {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/http/JvmHttpClients;
+	public final fun create (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/ktor/client/HttpClient;
+	public static synthetic fun create$default (Lcom/letta/mobile/data/transport/http/JvmHttpClients;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/ktor/client/HttpClient;
+	public final fun installOsProxy ()Z
+}
+
 public abstract interface class com/letta/mobile/data/transport/iroh/AddressResolution {
 }
 
