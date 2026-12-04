@@ -1049,6 +1049,10 @@ Streamed admin_rpc: a method registered with `AdminRpcRouter.registerStreamed` w
 
 The host's v2 voice refusal: `VoiceV2Refusal` carries exactly one code of the closed `HostVoiceV2ErrorCode` set and no text, so a route can answer its wire string and nothing an upstream said, an address or a key can reach a caller or a log.
 
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
+
+The pluggable decision model behind the voice host. `VoiceDecisionModel` answers typed yes/no questions about an utterance (`DecisionQuestion`) with `Probability` values, and `VoiceTriager` turns them into a route: ignore what was not addressed, escalate what needs dialogue to a live call, answer a lookup or an agent question directly, and treat the rest as small talk; it also decides whether a live call's newest line ends it. `JevVoiceDecisionModel` is the default, TypeSafe Jev called with the key the host already stores for the `typesafe-jev` service, so the key never leaves the host. A failure is one closed v2 code; the person's words are never logged or kept.
+
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
 
 The host's one active voice device, keyed by the paired peer. `ActiveVoiceDevices` selects a peer (an explicit takeover that displaces any other and bumps a fencing epoch), releases it, and answers whether a peer is active at exactly an epoch, which is the fence a call, turn or stream checks before acting. Liveness comes from the connection: the endpoint tells the registry when a peer's connection ends, so there is no lease, heartbeat or timer for a client to keep. `PushedDeviceEvents` tells the displaced and the selected device with a `voice_device_event` frame that carries the kind and epoch only.
