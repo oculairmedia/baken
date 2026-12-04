@@ -187,7 +187,9 @@ class LiveVoiceDriver(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: UnsupportedOperationException) {
-            return LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE).also { publish(LiveVoicePhase.ENDED) }
+            withContext(NonCancellable) { withTimeoutOrNull(config.closeTimeout) { session.close() } }
+            publish(LiveVoicePhase.ENDED)
+            return LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE)
         }
         try {
             val outcome = coroutineScope { call.react(this) }
@@ -220,6 +222,7 @@ class LiveVoiceDriver(
         private var thinking = false
         private var responseActive = false
         private var transportDown = false
+        private var cancelledResponse = false
         private var currentItem: LiveVoiceItemId? = null
         private var silenced: Set<LiveVoiceItemId> = emptySet()
         private var discardUntil = 0L
@@ -261,7 +264,8 @@ class LiveVoiceDriver(
 
         /** A normal or failed end tells the host and lets the commands already queued reach it first. */
         private suspend fun wrapUp(result: LiveVoiceOutcome) {
-            settle(send = false)
+            // A host that ended the call, or a link that is gone, has no use for the books.
+            if (hostEnded || transportDown) output?.stop() else settle(send = false)
             if (!hostEnded && !transportDown) commands.trySend(LiveVoiceCommand.End)
             hostEnded = true
             commands.close()
@@ -318,11 +322,13 @@ class LiveVoiceDriver(
                 }
                 LiveVoiceEvent.SpeechStopped -> {
                     userSpeaking = false
+                    cancelledResponse = false
                     thinking = true
                 }
                 is LiveVoiceEvent.AudioDelta -> onAudio(event)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 LiveVoiceEvent.ResponseDone -> {
+                    cancelledResponse = false
                     responseActive = false
                     thinking = false
                     if (ledger.unrendered == 0L) currentItem = null
@@ -375,15 +381,16 @@ class LiveVoiceDriver(
                 return
             }
             if (pcm.isEmpty()) return
-            if (event.itemId in silenced || ledger.streamEnd < discardUntil) {
-                commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(pcm.size))))
-                return
-            }
+            // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
+            val refused = if (cancelledResponse || event.itemId in silenced) pcm.size else minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
+            if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(refused))))
+            if (refused == pcm.size) return
             thinking = false
             responseActive = true
             currentItem = event.itemId
-            ledger.accept(event.itemId, pcm.size)
-            output?.write(pcm)
+            val kept = if (refused == 0) pcm else pcm.copyOfRange(refused, pcm.size)
+            ledger.accept(event.itemId, kept.size)
+            output?.write(kept)
         }
 
         /** Each item is its own Ogg/Opus stream, so a new item gets a new decoder. */
@@ -395,7 +402,7 @@ class LiveVoiceDriver(
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
-            if (event.itemId in silenced) return
+            if (cancelledResponse || event.itemId in silenced) return
             thinking = false
             responseActive = true
             if (currentItem != event.itemId) {
@@ -430,7 +437,10 @@ class LiveVoiceDriver(
                 resolved.cuts.forEach { commands.trySend(LiveVoiceCommand.Truncate(it.item, it.position)) }
                 silenced = silenced + resolved.cuts.map { it.item }
             }
-            if (cancelling) responseActive = false
+            if (cancelling) {
+                responseActive = false
+                cancelledResponse = true
+            }
             mutableState.update { it.copy(outputLevel = 0f) }
         }
 
