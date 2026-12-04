@@ -1,0 +1,448 @@
+package com.letta.mobile.data.voice.live
+
+import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.audio.AudioCapture
+import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.audio.PcmFormat
+import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.audio.opus.OpusDecoder
+import com.letta.mobile.data.voice.audio.opus.OpusEncoder
+import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** What a live call is doing, for the voice band and the chat bar. */
+enum class LiveVoicePhase {
+    /** The session is opening; no audio flows yet. */
+    CONNECTING,
+
+    /** The microphone is open and nobody is speaking. */
+    LISTENING,
+
+    /** The host hears the person speaking. */
+    HEARING,
+
+    /** The person stopped; the host is preparing its answer. */
+    THINKING,
+
+    /** Answer audio is being played. */
+    SPEAKING,
+
+    /** The call is over. */
+    ENDED,
+}
+
+/** How a call ended; the driver returns it from [LiveVoiceDriver.run]. */
+sealed interface LiveVoiceOutcome {
+    /** The call ended normally: the person ended it, or the host did ([byHost]). */
+    data class Ended(
+        /** Whether the host ended it (including an accepted auto-end proposal). */
+        val byHost: Boolean,
+    ) : LiveVoiceOutcome
+
+    /** The host is busy; this session is terminal and nothing was heard or played. */
+    data object Busy : LiveVoiceOutcome
+
+    /** The call failed with a code from the closed [VoiceErrorCode] set. */
+    data class Failed(
+        /** Why. */
+        val code: VoiceErrorCode,
+    ) : LiveVoiceOutcome
+}
+
+/** What a [LiveVoiceDriver] publishes. Its [toString] carries no text or audio. */
+data class LiveVoiceState(
+    /** What the call is doing. */
+    val phase: LiveVoicePhase = LiveVoicePhase.CONNECTING,
+    /** Whether the host proposed ending the call and the proposal was not cancelled. */
+    val autoEndProposed: Boolean = false,
+    /** Microphone loudness, 0..1. */
+    val inputLevel: Float = 0f,
+    /** Loudness of the audio being played, 0..1. */
+    val outputLevel: Float = 0f,
+    /** The words of the answer in progress, for display only; never log them. */
+    val caption: VoiceText? = null,
+) {
+    override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
+}
+
+/** Audio and timing choices of a call. */
+data class LiveVoiceConfig(
+    /** Sample rate both directions are exchanged at; the Opus seam defaults to 24 kHz mono. */
+    val sampleRateHz: Int = 24_000,
+    /** Length of each encoded input block. */
+    val frameMs: Int = 80,
+    /** Played samples accumulate to this many before they are reported, so acks are not per device tick. */
+    val reportEverySamples: Int = 2_400,
+    /** Longest wait for the host to take the final commands and for the transport to close. */
+    val closeTimeout: Duration = 3.seconds,
+) {
+    init {
+        require(sampleRateHz > 0 && frameMs > 0 && reportEverySamples > 0)
+    }
+
+    /** Samples in one encoded input block. */
+    val blockSamples: Int get() = sampleRateHz * frameMs / MS_PER_SECOND
+
+    private companion object {
+        const val MS_PER_SECOND = 1000
+    }
+}
+
+/**
+ * Runs one host-relayed full-duplex call: the microphone is captured, Opus-encoded and appended to
+ * [session]; the host's audio deltas are Opus-decoded and played through [player] with the device's
+ * rendered-sample progress, which is the only source of "played".
+ *
+ * One call per driver: [run] returns when the call ends. Everything runs in the one coroutine scope
+ * [run] opens, so cancelling [run] (or the call ending) leaves no worker behind, and no timer or
+ * polling loop exists: every step is driven by a host event, a capture block or a player callback.
+ *
+ * Accounting (see [PlaybackLedger]): "played" is what the device rendered, never above what was
+ * submitted and never decreasing. A barge-in (the host's speech-started event, or [interrupt])
+ * stops the player at once, then tells the host, in order: `response.cancel` if the response is
+ * still being produced, the played and dropped ranges, and a truncate of each affected item at its
+ * last rendered sample (item-relative integer samples). A host flush drops the queued remainder and
+ * reports it. Audio that arrives for a truncated item, or inside a flushed range, is decoded only to
+ * count it, reported dropped, and not played.
+ *
+ * The microphone follows [microphoneMuted]: muted, silence is sent so the host's clock keeps running.
+ */
+class LiveVoiceDriver(
+    private val session: LiveVoiceSession,
+    private val capture: AudioCapture,
+    private val player: AudioPlayer,
+    private val codec: OpusCodec,
+    private val config: LiveVoiceConfig = LiveVoiceConfig(),
+    private val microphoneMuted: StateFlow<Boolean> = MutableStateFlow(false),
+    private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private sealed interface Input {
+        class Host(val event: LiveVoiceEvent) : Input
+
+        class Rendered(val epoch: Int) : Input
+
+        class PlayerFailed(val epoch: Int) : Input
+
+        class Failed(val code: VoiceErrorCode, val transportDown: Boolean = false) : Input
+
+        data object Interrupt : Input
+
+        data object CancelAutoEnd : Input
+
+        data object End : Input
+    }
+
+    // overflow: events, device ticks and presses are tiny and must never block their producer; the
+    // reactor drains it in order, and dropping an end or an interrupt would be a bug.
+    private val inbox = Channel<Input>(Channel.UNLIMITED)
+    private val mutableState = MutableStateFlow(LiveVoiceState())
+    private var started = false
+
+    /** What the call is doing now. */
+    val state: StateFlow<LiveVoiceState> = mutableState.asStateFlow()
+
+    /** Barge-in by the person (the voice button): stops playback now and cancels the response in progress. Safe from any thread. */
+    fun interrupt() {
+        inbox.trySend(Input.Interrupt)
+    }
+
+    /** Cancels the host's automatic end proposal. Safe from any thread; does nothing when none is pending. */
+    fun cancelAutoEnd() {
+        inbox.trySend(Input.CancelAutoEnd)
+    }
+
+    /** Ends the call; [run] returns [LiveVoiceOutcome.Ended]. Safe from any thread. */
+    fun end() {
+        inbox.trySend(Input.End)
+    }
+
+    /**
+     * Runs the call until it ends and releases the session, microphone, speaker and codecs, also when
+     * the caller is cancelled. May be called once.
+     */
+    suspend fun run(): LiveVoiceOutcome {
+        check(!started) { "A LiveVoiceDriver runs one call" }
+        started = true
+        val call = try {
+            Call()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expectedFailure: UnsupportedOperationException) {
+            return LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE).also { publish(LiveVoicePhase.ENDED) }
+        }
+        try {
+            val outcome = coroutineScope { call.react(this) }
+            publish(LiveVoicePhase.ENDED)
+            return outcome
+        } finally {
+            withContext(NonCancellable) { call.release() }
+        }
+    }
+
+    private fun publish(phase: LiveVoicePhase) = mutableState.update { it.copy(phase = phase) }
+
+    private fun codeOf(failure: Exception): VoiceErrorCode = (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.ENGINE_FAILED
+
+    /** A session failure keeps a typed voice code when it carries one; anything else means the link is gone. */
+    private fun transportCode(failure: Exception): VoiceErrorCode =
+        (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.UNREACHABLE
+
+    /** All of one call's mutable state, touched only by the reactor except where noted. */
+    private inner class Call {
+        private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
+        private val ledger = PlaybackLedger()
+        private val format = PcmFormat(config.sampleRateHz, 1)
+        private val encoder: OpusEncoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
+        private var decoder: OpusDecoder? = null
+        private var decoderItem: LiveVoiceItemId? = null
+        private var output: LiveOutput? = null
+        private var ready = false
+        private var userSpeaking = false
+        private var thinking = false
+        private var responseActive = false
+        private var transportDown = false
+        private var currentItem: LiveVoiceItemId? = null
+        private var silenced: Set<LiveVoiceItemId> = emptySet()
+        private var discardUntil = 0L
+        private var hostEnded = false
+        private var outcome: LiveVoiceOutcome? = null
+        private var microphone: Job? = null
+        private var sender: Job? = null
+
+        suspend fun react(scope: CoroutineScope): LiveVoiceOutcome {
+            output = LiveOutput(
+                scope, player, format,
+                onLevel = { level: AudioLevel -> mutableState.update { it.copy(outputLevel = level.value) } },
+                onRendered = { epoch -> inbox.trySend(Input.Rendered(epoch)) },
+                onFailed = { epoch -> inbox.trySend(Input.PlayerFailed(epoch)) },
+            )
+            sender = scope.launch { send() }
+            scope.launch { receive() }
+            commands.trySend(LiveVoiceCommand.SessionUpdate)
+            for (input in inbox) {
+                handle(input, scope)
+                if (outcome != null) break
+            }
+            val result = checkNotNull(outcome)
+            wrapUp(result)
+            scope.coroutineContext[Job]?.cancelChildren()
+            return result
+        }
+
+        /** Stops what is still running and frees the codecs and the session; runs after every call, even a cancelled one. */
+        suspend fun release() {
+            output?.stop()
+            decoder?.close()
+            encoder.close()
+            if (!hostEnded && !transportDown) {
+                withTimeoutOrNull(config.closeTimeout) { runCatching { session.send(LiveVoiceCommand.End) } }
+            }
+            withTimeoutOrNull(config.closeTimeout) { session.close() }
+        }
+
+        /** A normal or failed end tells the host and lets the commands already queued reach it first. */
+        private suspend fun wrapUp(result: LiveVoiceOutcome) {
+            settle(send = false)
+            if (!hostEnded && !transportDown) commands.trySend(LiveVoiceCommand.End)
+            hostEnded = true
+            commands.close()
+            if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
+        }
+
+        private suspend fun send() {
+            try {
+                for (command in commands) session.send(command)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expectedFailure: Exception) {
+                inbox.trySend(Input.Failed(transportCode(expectedFailure), transportDown = true))
+            }
+        }
+
+        private suspend fun receive() {
+            try {
+                session.events.collect { inbox.trySend(Input.Host(it)) }
+                inbox.trySend(Input.Failed(VoiceErrorCode.UNREACHABLE, transportDown = true))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expectedFailure: Exception) {
+                inbox.trySend(Input.Failed(transportCode(expectedFailure), transportDown = true))
+            }
+        }
+
+        private suspend fun handle(input: Input, scope: CoroutineScope) {
+            when (input) {
+                is Input.Host -> onHost(input.event, scope)
+                is Input.Rendered -> if (input.epoch == output?.current?.epoch) onRendered()
+                is Input.PlayerFailed -> if (input.epoch == output?.current?.epoch) outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
+                is Input.Failed -> {
+                    transportDown = input.transportDown
+                    outcome = LiveVoiceOutcome.Failed(input.code)
+                }
+                Input.Interrupt -> settle(send = true)
+                Input.CancelAutoEnd -> if (mutableState.value.autoEndProposed) {
+                    commands.trySend(LiveVoiceCommand.CancelAutoEnd)
+                    mutableState.update { it.copy(autoEndProposed = false) }
+                }
+                Input.End -> outcome = LiveVoiceOutcome.Ended(byHost = false)
+            }
+            if (outcome == null) publishPhase()
+        }
+
+        private suspend fun onHost(event: LiveVoiceEvent, scope: CoroutineScope) {
+            when (event) {
+                LiveVoiceEvent.Ready -> if (!ready) startMicrophone(scope)
+                LiveVoiceEvent.SpeechStarted -> {
+                    userSpeaking = true
+                    thinking = false
+                    settle(send = true)
+                }
+                LiveVoiceEvent.SpeechStopped -> {
+                    userSpeaking = false
+                    thinking = true
+                }
+                is LiveVoiceEvent.AudioDelta -> onAudio(event)
+                is LiveVoiceEvent.TextDelta -> onText(event)
+                LiveVoiceEvent.ResponseDone -> {
+                    responseActive = false
+                    thinking = false
+                    if (ledger.unrendered == 0L) currentItem = null
+                }
+                is LiveVoiceEvent.Flush -> {
+                    discardUntil = maxOf(discardUntil, event.range.end.value)
+                    settle(send = false)
+                }
+                LiveVoiceEvent.AutoEndProposed -> mutableState.update { it.copy(autoEndProposed = true) }
+                LiveVoiceEvent.Busy -> hostFinished(LiveVoiceOutcome.Busy)
+                is LiveVoiceEvent.Error -> hostFinished(LiveVoiceOutcome.Failed(event.code))
+                LiveVoiceEvent.Ended -> hostFinished(LiveVoiceOutcome.Ended(byHost = true))
+            }
+        }
+
+        private fun hostFinished(result: LiveVoiceOutcome) {
+            hostEnded = true
+            outcome = result
+        }
+
+        private fun startMicrophone(scope: CoroutineScope) {
+            ready = true
+            microphone = scope.launch {
+                try {
+                    streamMicrophone(
+                        capture, encoder, format, config.blockSamples, codecDispatcher, { microphoneMuted.value },
+                        onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
+                        send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
+                    )
+                    inbox.trySend(Input.Failed(VoiceErrorCode.ENGINE_FAILED))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (expectedFailure: Exception) {
+                    inbox.trySend(Input.Failed(codeOf(expectedFailure)))
+                }
+            }
+        }
+
+        private suspend fun onAudio(event: LiveVoiceEvent.AudioDelta) {
+            if (!ready) {
+                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                return
+            }
+            val pcm = try {
+                withContext(codecDispatcher) { decoderFor(event.itemId).decode(event.audio) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expectedFailure: Exception) {
+                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                return
+            }
+            if (pcm.isEmpty()) return
+            if (event.itemId in silenced || ledger.streamEnd < discardUntil) {
+                commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(pcm.size))))
+                return
+            }
+            thinking = false
+            responseActive = true
+            currentItem = event.itemId
+            ledger.accept(event.itemId, pcm.size)
+            output?.write(pcm)
+        }
+
+        /** Each item is its own Ogg/Opus stream, so a new item gets a new decoder. */
+        private fun decoderFor(item: LiveVoiceItemId): OpusDecoder {
+            decoder?.takeIf { decoderItem == item }?.let { return it }
+            decoder?.close()
+            decoderItem = item
+            return codec.newDecoder(config.sampleRateHz).also { decoder = it }
+        }
+
+        private fun onText(event: LiveVoiceEvent.TextDelta) {
+            if (event.itemId in silenced) return
+            thinking = false
+            responseActive = true
+            if (currentItem != event.itemId) {
+                currentItem = event.itemId
+                mutableState.update { it.copy(caption = null) }
+            }
+            mutableState.update { it.copy(caption = VoiceText((it.caption?.value ?: "") + event.text)) }
+        }
+
+        private suspend fun onRendered() {
+            output?.current?.let { ledger.render(it.rendered) }
+            if (ledger.unreported >= config.reportEverySamples || (ledger.unrendered == 0L && ledger.unreported > 0)) {
+                commands.trySend(LiveVoiceCommand.Playback(ledger.takePlayed(), emptyList()))
+            }
+        }
+
+        /**
+         * Stops playback and settles the books: every accepted sample is reported played or dropped.
+         * With [send] (a barge-in) the response in progress is cancelled and each item cut short is
+         * truncated at its last rendered sample; without it (a host flush, the end of the call) only
+         * the ranges are reported.
+         */
+        private suspend fun settle(send: Boolean) {
+            output?.stop()?.let { ledger.render(it) }
+            val cancelling = send && responseActive
+            val resolved = ledger.interrupt(currentItem.takeIf { cancelling })
+            if (cancelling) commands.trySend(LiveVoiceCommand.CancelResponse)
+            if (resolved.played.isNotEmpty() || resolved.dropped.isNotEmpty()) {
+                commands.trySend(LiveVoiceCommand.Playback(resolved.played, resolved.dropped))
+            }
+            if (send) {
+                resolved.cuts.forEach { commands.trySend(LiveVoiceCommand.Truncate(it.item, it.position)) }
+                silenced = silenced + resolved.cuts.map { it.item }
+            }
+            if (cancelling) responseActive = false
+            mutableState.update { it.copy(outputLevel = 0f) }
+        }
+
+        private fun publishPhase() {
+            val phase = when {
+                !ready -> LiveVoicePhase.CONNECTING
+                userSpeaking -> LiveVoicePhase.HEARING
+                ledger.unrendered > 0 -> LiveVoicePhase.SPEAKING
+                thinking || responseActive -> LiveVoicePhase.THINKING
+                else -> LiveVoicePhase.LISTENING
+            }
+            publish(phase)
+        }
+    }
+}
