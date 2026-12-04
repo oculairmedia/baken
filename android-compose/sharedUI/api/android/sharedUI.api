@@ -1577,20 +1577,21 @@ public final class com/letta/mobile/ui/chat/subagents/RingState : java/lang/Enum
 }
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentConversationPaneKt {
-	public static final fun SubagentConversationPane (Lcom/letta/mobile/data/subagents/SubagentView;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewOptions;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun SubagentConversationPane (Lcom/letta/mobile/data/subagents/SubagentView;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewOptions;Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/chat/subagents/SubagentViewStatuses;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewBinding {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/chat/subagents/SubagentViewStatuses;)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/chat/subagents/SubagentViewStatuses;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getHolder ()Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;
 	public final fun getOnOpenFullView ()Lkotlin/jvm/functions/Function1;
 	public final fun getSessions ()Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;
+	public final fun getStatuses ()Lcom/letta/mobile/ui/chat/subagents/SubagentViewStatuses;
 }
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewBindingsKt {
-	public static final fun rememberSubagentDualView-SeTumJU (Ljava/lang/String;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewBinding;
+	public static final fun rememberSubagentDualView-8Io6kxg (Ljava/lang/String;Lcom/letta/mobile/ui/chat/session/SubagentViewSessions;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/chat/subagents/SubagentViewStatuses;Landroidx/compose/runtime/Composer;II)Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewBinding;
 	public static final fun rememberSubagentDualViewHost (Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewBinding;Ljava/util/List;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
 }
 
@@ -1614,6 +1615,7 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewKt {
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewOpenersKt {
 	public static final fun conversationOpener (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function2;
+	public static final fun openExternalDispatch-0FYv5cI (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public static final fun rosterOpener (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function1;
 	public static synthetic fun rosterOpener$default (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 	public static final fun withSubagentDualView (Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
@@ -1641,6 +1643,7 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewTags {
 	public static final field $stable I
 	public static final field BACK_TO_PARENT Ljava/lang/String;
 	public static final field CLOSE_ALL Ljava/lang/String;
+	public static final field EXTERNAL_STATUS Ljava/lang/String;
 	public static final field FRAME Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewTags;
 	public static final field OPEN_FULL Ljava/lang/String;
@@ -1814,6 +1817,10 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentTodoStatus : java/
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/chat/subagents/SubagentTodoStatus;
 	public static fun values ()[Lcom/letta/mobile/ui/chat/subagents/SubagentTodoStatus;
+}
+
+public abstract interface class com/letta/mobile/ui/chat/subagents/SubagentViewStatuses {
+	public abstract fun entries ()Ljava/util/List;
 }
 
 public final class com/letta/mobile/ui/chat/surface/CanvasBubbleLayoutControlsKt {

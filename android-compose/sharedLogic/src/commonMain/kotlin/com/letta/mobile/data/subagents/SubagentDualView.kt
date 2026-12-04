@@ -18,12 +18,19 @@ import kotlin.jvm.JvmInline
  */
 data class SubagentView(
     val agentId: AgentId,
-    val conversationId: ConversationId,
+    /**
+     * The child's conversation; null for an external coding agent (Claude Code, Codex), whose
+     * transcript lives in its harness, not in Letta. Such a view opens the status the host reports
+     * for its [agentId] (the harness-prefixed native session id) instead of a conversation.
+     */
+    val conversationId: ConversationId?,
     /** The dispatch's description when known; the tab falls back to the kind and a short agent id. */
     val title: String? = null,
     val kind: SubagentViewKind = SubagentViewKind.SUBAGENT,
+    /** Who does this view's work: a Letta subagent, or an external coding agent ([conversationId] is null). */
+    val identity: SubagentIdentity = SubagentIdentity.LETTA,
 ) {
-    val key: SubagentViewKey get() = SubagentViewKey("${agentId.value}/${conversationId.value}")
+    val key: SubagentViewKey get() = SubagentViewKey("${agentId.value}/${conversationId?.value.orEmpty()}")
 
     /** The agent id's first characters, for a tab without a title. */
     val shortAgentId: String
@@ -86,6 +93,9 @@ private const val SHORT_AGENT_ID_LENGTH = 8
  * an external coding agent (not a Letta agent), or a conversation not known yet (letta-code names
  * it when the child resolves; navigation never guesses). The registry's bare `default` is mapped to
  * the addressable `conv-default-<agentId>` form every transport routes.
+ *
+ * An external coding agent has no conversation at all, so this never opens one; its view comes from
+ * [subagentViewForDispatch], which opens the harness session's status instead.
  */
 fun subagentViewOf(agentId: AgentId?, conversationId: ConversationId?, label: SubagentViewLabel): SubagentView? {
     val agent = agentId?.takeIf { it.value.isNotBlank() } ?: return null
@@ -110,8 +120,11 @@ data class SubagentDispatchTarget(
  * The view a timeline dispatch (or its report) opens. The registry is the authority where this
  * client has one: the dispatch's entry names the child's agent and conversation, and while it
  * names no conversation (running; letta-code names it when the child resolves) there is nothing to
- * open. A client without a registry entry for the dispatch (the web has no registry) opens the
- * child agent the row knows in its default conversation, where letta-code runs a subagent.
+ * open. A dispatch whose entry is an external coding agent opens that harness session's status
+ * instead — a view with no conversation, keyed by the `claude_`/`codex_` native session id the
+ * registry reported; no Letta conversation is invented for it. A client without a registry entry
+ * for the dispatch (the web has no registry) opens the child agent the row knows in its default
+ * conversation, where letta-code runs a subagent.
  */
 fun List<SubagentEntry>.subagentViewForDispatch(target: SubagentDispatchTarget): SubagentView? {
     val entry = firstOrNull { it.toolCallId == target.dispatch.value || it.taskId == target.dispatch.value }
@@ -119,14 +132,20 @@ fun List<SubagentEntry>.subagentViewForDispatch(target: SubagentDispatchTarget):
         val label = SubagentViewLabel(title = target.description)
         return subagentViewOf(target.childAgent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), label)
     }
+    val label = SubagentViewLabel.of(
+        title = target.description ?: entry.description,
+        subagentType = entry.subagentType,
+        ids = listOf(entry.subagentAgentId, entry.toolCallId),
+    )
+    if (label.identity.isExternal) {
+        // No Letta conversation exists to open; the pane shows the host's status for the session.
+        val session = entry.subagentAgentId?.takeIf { it.isNotBlank() } ?: return null
+        return SubagentView(AgentId(session), conversationId = null, title = label.title, identity = label.identity)
+    }
     return subagentViewOf(
         agentId = entry.subagentAgentId?.let(::AgentId) ?: target.childAgent,
         conversationId = entry.subagentConversationId?.let(::ConversationId),
-        label = SubagentViewLabel.of(
-            title = target.description ?: entry.description,
-            subagentType = entry.subagentType,
-            ids = listOf(entry.subagentAgentId, entry.toolCallId),
-        ),
+        label = label,
     )
 }
 
@@ -145,6 +164,13 @@ data class SubagentViewLabel(
             if (SubagentKind.fromWire(subagentType).isDream) SubagentViewKind.DREAM else SubagentViewKind.SUBAGENT
     }
 }
+
+/**
+ * The registry entry whose external harness session is [view]'s agent — the entry an external view's
+ * status pane reads — or null when the registry holds none for it.
+ */
+fun List<SubagentEntry>.entryForExternalView(view: SubagentView): SubagentEntry? =
+    firstOrNull { it.subagentAgentId == view.agentId.value }
 
 /** This roster row's conversation as a view, once its child agent and conversation are known. */
 fun SubagentRosterItem.toSubagentView(): SubagentView? = subagentViewOf(

@@ -232,11 +232,11 @@ class WasmAppServerClientGateway(
     }
     /**
      * letta-mobile-zxk2n.8: where a subagent's conversation is read for the chat's dual view, over the
-     * live session's socket; null while no App Server is connected.
+     * live session's socket; null while no App Server is connected or the view has no conversation.
      */
     fun subagentTimeline(view: SubagentView): SubagentTimelineRoute? {
         val session = activeSession ?: return null
-        return SubagentTimelineRoute(timelineTransport(session) { view.agentId }, view.conversationId)
+        return view.conversationId?.let { SubagentTimelineRoute(timelineTransport(session) { view.agentId }, it) }
     }
 
     /** A conversation's timeline over [session]'s socket; [agentIdFor] names the agent a send goes to. */

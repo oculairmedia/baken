@@ -179,7 +179,11 @@ internal class AdminChatViewModel @Inject constructor(
             // letta-mobile-zxk2n.8: the dual view reads a child's conversation over the same canonical transport.
             viewSessions = timelineTransport?.let { transport ->
                 com.letta.mobile.ui.chat.session.TimelineSubagentViewSessions { view ->
-                    com.letta.mobile.ui.chat.session.SubagentTimelineRoute(transport, view.conversationId)
+                    // An external coding agent's view has no conversation to read, so no route: its
+                    // pane shows the host's status for its harness session instead.
+                    view.conversationId?.let { conversation ->
+                        com.letta.mobile.ui.chat.session.SubagentTimelineRoute(transport, conversation)
+                    }
                 }
             },
         )

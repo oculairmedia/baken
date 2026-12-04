@@ -38,8 +38,8 @@ fun SubagentDualViewHolder.conversationOpener(entries: () -> List<SubagentEntry>
 /**
  * The page's [ChatSurfaceHost.openSubagent] with a dual view: a tapped dispatch (or its report, or
  * an agent task's chip above the composer) opens its subagent beside the parent once [entries] name
- * the child's conversation ([subagentViewForDispatch]), found by its tool call or task id, else by
- * the newest run with the same description. A subagent whose conversation is not known yet opens nothing.
+ * the child's conversation ([subagentViewForDispatch]), found by its tool call or task id, else (a Letta
+ * run only, never an external one) by the newest run with the same description. A subagent whose conversation is not known yet opens nothing.
  */
 fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
     copy(
@@ -52,9 +52,34 @@ fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries
         },
     )
 
-/** The newest run described as [description], for a caller that knows the run only by its words. */
+/**
+ * Opens an external coding agent's status view (Claude Code, Codex: no Letta conversation) for the
+ * dispatch [call], found in [entries] by its tool call or task id; true when it opened one. A Letta
+ * run, or a run [entries] have not resolved, opens nothing here, so a caller keeps its own route for it.
+ */
+fun SubagentDualViewHolder.openExternalDispatch(
+    entries: List<SubagentEntry>,
+    call: ToolCallId,
+    childAgent: AgentId?,
+    description: String,
+): Boolean {
+    val view = entries.subagentViewForDispatch(SubagentDispatchTarget(call, childAgent, description))
+    if (view == null || view.conversationId != null) return false
+    open(view)
+    return true
+}
+
+/**
+ * The newest Letta run described as [description], for a caller that knows the run only by its
+ * words. An external coding agent's run (no conversation) is never matched here: it is found by its
+ * tool call or task id alone ([subagentViewForDispatch], as [openExternalDispatch] does), so a fresh
+ * chip whose id is not registered yet cannot open an older finished run that shares its description.
+ */
 private fun List<SubagentEntry>.viewByDescription(description: String): SubagentView? {
     if (description.isBlank()) return null
-    val entry = lastOrNull { it.description == description } ?: return null
-    return subagentViewForDispatch(SubagentDispatchTarget(ToolCallId(entry.toolCallId), null, description))
+    return asReversed().firstNotNullOfOrNull { entry ->
+        if (entry.description != description) return@firstNotNullOfOrNull null
+        subagentViewForDispatch(SubagentDispatchTarget(ToolCallId(entry.toolCallId), null, description))
+            ?.takeIf { it.conversationId != null }
+    }
 }

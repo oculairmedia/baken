@@ -120,7 +120,7 @@ internal fun EndedRow(
 
 /** A check or an error mark once ended; a background run still going keeps its orb. */
 @Composable
-private fun RosterStatusGlyph(status: SubagentRosterStatus) {
+internal fun RosterStatusGlyph(status: SubagentRosterStatus) {
     if (!status.isTerminal) {
         AgentActivityOrb(size = LettaDimens.Control.icon, activity = AgentActivity.Working)
         return
@@ -163,7 +163,7 @@ private fun TitleBlock(item: SubagentRosterItem) {
 }
 
 @Composable
-private fun ActivityLine(text: String) {
+internal fun ActivityLine(text: String) {
     Text(
         text = "› $text",
         style = LettaTextStyles.mono,

@@ -33,7 +33,8 @@ import com.letta.mobile.ui.icons.LettaIcons
  * Shelf above the composer listing active background processes
  * reported by the App Server's `device_status.background_processes`. A chip's close button stops
  * its process (after a confirm); tapping an agent task's chip opens that subagent through [onOpen]
- * (the page's subagent view) where the host has one, and otherwise asks to stop it too.
+ * (the page's subagent view). A chip body never stops its process — stopping is the close
+ * button's one job — so a chip with nothing to open carries no click action at all.
  */
 @Composable
 fun BackgroundProcessShelf(
@@ -58,11 +59,10 @@ fun BackgroundProcessShelf(
             .testTag("background_process_shelf"),
     ) {
         items(processes, key = { it.id }) { process ->
-            val open = onOpen?.takeIf { process.type == AGENT_TASK }
             BackgroundProcessItem(
                 process = process,
                 onRequestStop = { confirmingProcessId = process.id },
-                onClick = open?.let { { it(process) } },
+                onClick = onOpen?.takeIf { process.type == AGENT_TASK }?.let { open -> { open(process) } },
             )
         }
     }
@@ -95,7 +95,7 @@ private fun BackgroundProcessItem(
     }
     LettaChip(
         text = process.description ?: process.id,
-        onClick = onClick ?: onRequestStop,
+        onClick = onClick,
         modifier = modifier.testTag("process_item_${process.id}"),
         // A strip in the composer's stack: the chips take their drawn height, so the stack's one gap
         // is all that stands between them and the queued row or the prompt bar below.

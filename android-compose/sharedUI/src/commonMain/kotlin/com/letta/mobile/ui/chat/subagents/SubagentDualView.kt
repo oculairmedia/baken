@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.subagents.SubagentDualViewState
 import com.letta.mobile.data.subagents.SubagentView
 import com.letta.mobile.data.subagents.SubagentViewKey
@@ -45,6 +46,7 @@ import com.letta.mobile.sharedui.resources.subagent_view_open_full
 import com.letta.mobile.sharedui.resources.subagent_view_parent_tab
 import com.letta.mobile.sharedui.resources.subagent_view_strip
 import com.letta.mobile.sharedui.resources.subagent_view_tab_dream
+import com.letta.mobile.sharedui.resources.subagent_view_tab_external
 import com.letta.mobile.sharedui.resources.subagent_view_tab_subagent
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.session.SubagentViewSessions
@@ -105,8 +107,9 @@ class SubagentDualViewHolder(initial: SubagentDualViewState = SubagentDualViewSt
 fun rememberSubagentDualViewHolder(parent: ConversationId?): SubagentDualViewHolder = remember(parent) { SubagentDualViewHolder() }
 
 /**
- * What a chat page binds the dual view with: its [holder], where a child conversation's session
- * comes from ([sessions]), and [onOpenFullView], the jump to the child's own full chat (null hides
+ * How a chat page binds the dual view with: its [holder], where a child conversation's session
+ * comes from ([sessions]), [statuses] — the registry entries an external coding agent's pane reads
+ * its host status from — and [onOpenFullView], the jump to the child's own full chat (null hides
  * it: a host that cannot open a hidden subagent agent's conversation as a page of its own).
  */
 @Immutable
@@ -114,7 +117,17 @@ class SubagentDualViewBinding(
     val holder: SubagentDualViewHolder,
     val sessions: SubagentViewSessions,
     val onOpenFullView: ((SubagentView) -> Unit)? = null,
+    val statuses: SubagentViewStatuses = SubagentViewStatuses { emptyList() },
 )
+
+/**
+ * Where an external coding agent's pane reads the status the host reports for it: the subagent
+ * registry's entries (history included, so a finished run keeps its status). A host with no
+ * registry (the web) keeps the default and the pane says it has no status to show.
+ */
+fun interface SubagentViewStatuses {
+    fun entries(): List<SubagentEntry>
+}
 
 /**
  * How the subagent's pane is drawn: the parent page's [appearance] and [host] (names, agent links),
@@ -138,6 +151,9 @@ object SubagentDualViewTags {
     const val OPEN_FULL = "subagent-dual-view-open-full"
     const val CLOSE_ALL = "subagent-dual-view-close-all"
     const val UNAVAILABLE = "subagent-dual-view-unavailable"
+
+    /** An external coding agent's pane: the status the host reports for its harness session. */
+    const val EXTERNAL_STATUS = "subagent-dual-view-external"
 }
 
 /**
@@ -203,6 +219,7 @@ private fun RowScope.SubagentSide(binding: SubagentDualViewBinding, layout: Dual
         SubagentConversationPane(
             view = active,
             sessions = binding.sessions,
+            statuses = binding.statuses,
             options = options,
             modifier = Modifier.fillMaxSize().testTag(SubagentDualViewTags.PANE),
         )
@@ -262,7 +279,8 @@ private fun SubagentViewStrip(binding: SubagentDualViewBinding, layout: DualView
 @Composable
 private fun StripTrailingActions(binding: SubagentDualViewBinding) {
     val active = binding.holder.state.active
-    val openFull = binding.onOpenFullView
+    // An external coding agent has no conversation of its own to open as a full page.
+    val openFull = binding.onOpenFullView?.takeIf { active?.conversationId != null }
     if (openFull != null && active != null) {
         StripAction(LettaIcons.ExternalLink, stringResource(Res.string.subagent_view_open_full), SubagentDualViewTags.OPEN_FULL) {
             binding.holder.closeAll()
@@ -286,7 +304,9 @@ private fun StripAction(icon: ImageVector, label: String, tag: String, onClick: 
 private fun SubagentView.toTab(): LettaTab = LettaTab(key = key.value, title = title ?: fallbackTitle())
 
 @Composable
-private fun SubagentView.fallbackTitle(): String = when (kind) {
-    SubagentViewKind.SUBAGENT -> stringResource(Res.string.subagent_view_tab_subagent, shortAgentId)
-    SubagentViewKind.DREAM -> stringResource(Res.string.subagent_view_tab_dream, shortAgentId)
+private fun SubagentView.fallbackTitle(): String = when {
+    // An external view's tab names its harness: "Claude Code · <session>", never a bare session id.
+    identity.isExternal -> stringResource(Res.string.subagent_view_tab_external, identity.label.orEmpty(), shortAgentId)
+    kind == SubagentViewKind.DREAM -> stringResource(Res.string.subagent_view_tab_dream, shortAgentId)
+    else -> stringResource(Res.string.subagent_view_tab_subagent, shortAgentId)
 }
