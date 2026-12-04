@@ -965,6 +965,15 @@ sealed interface AppServerInboundFrame {
      * not own [agentId] or the task could not be stopped; [stopped] is false with [success] true
      * when nothing was left to stop (the task had already finished, or its external session was
      * already gone).
+     *
+     * @property requestId the `subagent_stop` request this answers.
+     * @property runtime the parent runtime the stop was sent for.
+     * @property agentId the child agent the stop targeted.
+     * @property success whether the App Server accepted and handled the stop.
+     * @property stopped whether a still-running task was actually stopped.
+     * @property error why the stop was refused or failed, when [success] is false.
+     * @property cleanupConfirmed whether the child's external session cleanup was confirmed; null when not reported.
+     * @property type the frame's wire type, always `subagent_stop_response`.
      */
     @Serializable
     @SerialName("subagent_stop_response")

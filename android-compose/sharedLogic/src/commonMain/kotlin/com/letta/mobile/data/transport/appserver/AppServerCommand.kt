@@ -559,6 +559,10 @@ sealed interface AppServerCommand {
      * Stops a dispatched subagent's background task (`subagent_stop`): the child the parent
      * [runtime] owns that runs as [agentId]. The App Server answers `subagent_stop_response`,
      * refusing (`success: false`) an agent id this parent does not own.
+     *
+     * @property requestId correlates the `subagent_stop_response`.
+     * @property runtime the parent runtime that dispatched the child.
+     * @property agentId the child agent whose background task to stop.
      */
     @Serializable
     @SerialName("subagent_stop")
