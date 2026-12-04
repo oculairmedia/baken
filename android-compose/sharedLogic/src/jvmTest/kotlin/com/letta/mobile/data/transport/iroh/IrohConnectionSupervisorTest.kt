@@ -410,8 +410,9 @@ class IrohConnectionSupervisorTest {
     }
 
     /**
-     * The host accepts the dial and closes the session at once (an auth rate limit). Each redial must
-     * wait longer than the last instead of starting again at the first attempt after every connect.
+     * The host accepts the dial and closes the session at once (an auth rate limit). The first loss
+     * redials at the base delay; after that each redial waits longer than the last instead of starting
+     * again at the first attempt after every connect.
      */
     @Test
     fun sessionsClosedRightAfterConnectBackOff() = runTest {
@@ -422,14 +423,14 @@ class IrohConnectionSupervisorTest {
         }
 
         supervisor.ready()
-        repeat(6) {
+        repeat(7) {
             supervisor.onConnectionLost("auth_rate_limited")
             advanceUntilIdle()
             assertIs<IrohConnectionState.Ready>(supervisor.state.value)
         }
 
         val gaps = dialTimes.zipWithNext { earlier, later -> later - earlier }
-        assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L), gaps)
+        assertEquals(listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L), gaps)
         supervisor.close("test_done")
     }
 
@@ -451,7 +452,7 @@ class IrohConnectionSupervisorTest {
         advanceUntilIdle()
 
         val gaps = dialTimes.zipWithNext { earlier, later -> later - earlier }
-        assertEquals(listOf(1_000L, 2_000L, 4_000L, 10_500L), gaps)
+        assertEquals(listOf(500L, 1_000L, 2_000L, 10_500L), gaps)
         supervisor.close("test_done")
     }
 

@@ -469,8 +469,11 @@ class IrohConnectionSupervisor(
 
     private fun scheduleRedialLocked(reason: String) {
         if (redialJob?.isActive == true || closed || stopped) return
-        val attempt = failureCount + shortSessionStreak + 1
-        val delayMs = backoffPolicy.delayMs(attempt, unstable = shortSessionStreak > 0, jitter = randomJitterMs)
+        // The first session lost right after connect redials at the base delay like any loss (a turn in
+        // flight across the redial waits on it); only consecutive short sessions climb the backoff.
+        val escalation = (shortSessionStreak - 1).coerceAtLeast(0)
+        val attempt = failureCount + escalation + 1
+        val delayMs = backoffPolicy.delayMs(attempt, unstable = escalation > 0, jitter = randomJitterMs)
         redialJob = scope.launch {
             Telemetry.event(
                 "IrohSupervisor",
