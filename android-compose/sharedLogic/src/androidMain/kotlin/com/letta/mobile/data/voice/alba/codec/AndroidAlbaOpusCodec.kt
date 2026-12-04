@@ -137,7 +137,20 @@ private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
             val info = MediaCodec.BufferInfo()
             while (true) {
                 val outputIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-                if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
+                if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val header = codec.outputFormat.getByteBuffer("csd-0")
+                    if (!headersWritten && header != null) {
+                        val data = ByteArray(header.remaining())
+                        header.get(data)
+                        if (data.startsWithAscii("OpusHead")) {
+                            headersWritten = true
+                            result += ogg.page(data, 0)
+                            result += ogg.page(opusTags(), 0)
+                        }
+                    }
+                    continue
+                }
+                if (outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
                 if (outputIndex < 0) break
                 if (info.size > 0) {
                     val data = ByteArray(info.size)
