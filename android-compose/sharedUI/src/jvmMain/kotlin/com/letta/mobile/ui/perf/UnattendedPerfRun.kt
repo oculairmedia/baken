@@ -33,7 +33,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * memory at the right moments from outside:
  *
  * - `first-frame <epoch ms>` once the shell draws;
- * - `settled` after startup's loads, then `frames home …` over the idle Home page;
+ * - `settled` after startup's loads, then `frames home …` over the idle Home page (each measured
+ *   phase opens with `begin <phase>`, so the driver can time the process's CPU over it);
  * - `frames chat-scroll …` while a long synthetic transcript scrolls up and back down;
  * - `frames canvas-open …` from opening the canvas page until it settles;
  * - `frames route-walk …` over every shell page in turn;
@@ -75,16 +76,12 @@ private class PerfSession(
         delay(SETTLE)
         report.heap("start")
         report.line("settled")
-        report.line(recordFrames { delay(IDLE) }.reportLine("home"))
+        phase("home") { delay(IDLE) }
 
         val list = openTranscript() ?: return finish("fail the chat timeline never showed the perf transcript")
-        report.line(recordFrames { scrollThrough(list) }.reportLine("chat-scroll"))
-        report.line(recordFrames { targets.navigate(ShellDestination.Canvas()); delay(CANVAS) }.reportLine("canvas-open"))
-        report.line(
-            recordFrames {
-                ShellRouteWalk.destinations().forEach { targets.navigate(it); delay(WALK_DWELL) }
-            }.reportLine("route-walk"),
-        )
+        phase("chat-scroll") { scrollThrough(list) }
+        phase("canvas-open") { targets.navigate(ShellDestination.Canvas()); delay(CANVAS) }
+        phase("route-walk") { ShellRouteWalk.destinations().forEach { targets.navigate(it); delay(WALK_DWELL) } }
         report.heap("session")
         report.line("session-done")
         delay(SAMPLE_HOLD)
@@ -94,6 +91,12 @@ private class PerfSession(
         report.line("gc-done")
         delay(SAMPLE_HOLD)
         finish("done")
+    }
+
+    /** `begin <name>`, then [block] under the frame recorder, then its `frames <name> …` line. */
+    private suspend fun phase(name: String, block: suspend () -> Unit) {
+        report.line("begin $name")
+        report.line(recordFrames(block).reportLine(name))
     }
 
     private fun finish(last: String) {
