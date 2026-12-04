@@ -11,7 +11,7 @@ minSdk = "26"
 minSdkBaselineProfile = "28"
 
 agp = "9.3.1"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 ksp = "2.3.11"
 coroutines = "1.11.0"
 ktor = "3.5.0"
@@ -153,7 +153,6 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit-jupiter" }
 
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
-kotlin-abi-tools = { module = "org.jetbrains.kotlin:abi-tools-embeddable", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

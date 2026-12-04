@@ -24,6 +24,9 @@ interface TurnJournal {
      * was fully delivered, or was already replayed. The caller confirms a successful write with [InitiatorReplay.delivered].
      */
     fun replayForInitiator(agent: AgentId, conversation: ConversationId, turn: String): InitiatorReplay?
+
+    /** The agent the journal recorded as owning [conversation], or null when it holds nothing for it (or keeps nothing). */
+    fun ownerOf(conversation: ConversationId): AgentId? = null
 }
 
 /** The journal's view of one turn. */
