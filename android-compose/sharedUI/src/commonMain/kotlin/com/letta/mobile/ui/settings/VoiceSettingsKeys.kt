@@ -20,6 +20,12 @@ object VoiceSettingsKeys {
     /** Which ear voice mode listens with: Automatic, this device only, or the speech server. */
     const val LISTENING: String = "voice-listening"
 
+    /** Which pipeline voice mode runs on: the speech cascade, or the host's triage. Shown where a host serves it. */
+    const val PIPELINE: String = "voice-pipeline"
+
+    /** Whether the wake phrase starts voice mode (opt-in). Shown where a wake engine runs. */
+    const val WAKE_WORD: String = "voice-wake-word"
+
     /** The Save button. */
     const val SAVE: String = "voice-save"
 

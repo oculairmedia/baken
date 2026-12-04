@@ -70,27 +70,15 @@ data class VoiceActionDecision(
 }
 
 /**
- * The host's number for one voice turn: the turn it created in the conversation's journal when it
- * triaged an utterance. The client only carries it back (to stream the answer, to cancel it); it
- * never mints one.
+ * The number of one voice turn, as the pipeline's ear and responder share it: the client mints it
+ * when a turn ends and the host keeps the turn in the conversation's journal under it. The loop only
+ * carries it from the ear to the responder.
  */
 @JvmInline
-value class VoiceTurnId(
-    /** The host's id for the turn. */
+value class VoiceTurnRef(
+    /** The id. */
     val value: String,
 )
-
-/** Why the host asked to move a conversation onto a call. */
-enum class EscalationReason {
-    /** The request is long or open-ended; talking it through on a call serves the person better. */
-    NEEDS_CONVERSATION,
-
-    /** The person asked for a call. */
-    REQUESTED,
-
-    /** The host's own judgement: the exchange outgrew hands-free turns. */
-    HOST_DECISION,
-}
 
 /**
  * The host asked the controller to move this conversation onto a call. A call itself is not the
@@ -98,10 +86,10 @@ enum class EscalationReason {
  * and the controller acts on it. Carries no words.
  */
 data class CallEscalation(
-    /** Why. */
-    val reason: EscalationReason,
-    /** The host turn the request belongs to, when it opened one. */
-    val turn: VoiceTurnId? = null,
+    /** The turn that led to the call; its transcript is already in the conversation. */
+    val turn: VoiceTurnRef? = null,
+    /** The host wants this turn's audio to seed the call. */
+    val wantsSeedAudio: Boolean = false,
 )
 
 /**
@@ -143,8 +131,8 @@ sealed interface VoiceDecision {
      * [CallEscalation].
      */
     data class EscalateToCall(
-        /** Why the host asked. */
-        val reason: EscalationReason,
+        /** The host wants the utterance's audio to seed the call. */
+        val wantsSeedAudio: Boolean = false,
     ) : VoiceDecision
 }
 
@@ -174,7 +162,7 @@ data class VoiceUtterance(
     /** The capture this utterance came from, retained by the ear until its next capture starts. */
     val capture: CapturedAudioHandle? = null,
     /** The host turn the ear's triage opened for this utterance; null when no triage happened (the responder triages then). */
-    val turn: VoiceTurnId? = null,
+    val turn: VoiceTurnRef? = null,
     /** What the ear decided about listening after the answer. */
     val followUp: FollowUp = FollowUp.LOOP_MODE,
 ) {

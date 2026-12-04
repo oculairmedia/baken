@@ -10,6 +10,7 @@ import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceLoopConfig
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.engine.SpeechSegment
@@ -94,6 +95,8 @@ internal data class SpeechQueue(
     val nextId: Long = 1,
     /** The answer whose segments are outstanding; null for standalone speech (late or held text). */
     val owner: TurnKey? = null,
+    /** The host turn of [owner]'s utterance, carried to the mouth with each segment. */
+    val ownerTurn: VoiceTurnRef? = null,
 )
 
 /** Delegated answers that may still arrive, and late text held until the person is quiet. */
@@ -185,6 +188,9 @@ internal sealed interface LoopInput {
     /** A requested interrupt of [turn] settled with [outcome]. */
     data class InterruptSettled(val turn: TurnKey, val outcome: VoiceCancelOutcome) : LoopInput
 
+    /** The ear cannot bound a follow-up window: the loop's own conversation mode decides whether to listen on. */
+    data object WindowUnbounded : LoopInput
+
     /** An engine failed outside its own event stream (it ended, or would not let go). */
     data class Fault(val error: VoiceError) : LoopInput
 }
@@ -248,7 +254,8 @@ internal sealed interface LoopEffect {
     /**
      * The loop leaves rest (idle or failed) for a session: whoever else holds the microphone (the
      * wake-word listener) lets go before the ear opens, and hands the ear the audio it heard after
-     * its phrase ([com.letta.mobile.data.voice.engine.VoiceEar.seed]).
+     * its phrase, so the words said right after it are heard
+     * ([com.letta.mobile.data.voice.loop.MicrophoneHandoff]).
      */
     data object ClaimMicrophone : LoopEffect
 
