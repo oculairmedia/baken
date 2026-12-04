@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "com.letta.mobile.baselineprofile"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }
+    }
 
     defaultConfig {
         // AGP baseline-profile producer requires API 28. Do not use minSdk.

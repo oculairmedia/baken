@@ -251,7 +251,9 @@ android {
     // Play identity freeze (letta-mobile-h0b1h.1): store package is Meridian.
     // Kotlin source packages remain com.letta.mobile; R/BuildConfig follow this namespace.
     namespace = "ca.oculair.meridian"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }
+    }
 
     defaultConfig {
         applicationId = "ca.oculair.meridian"
