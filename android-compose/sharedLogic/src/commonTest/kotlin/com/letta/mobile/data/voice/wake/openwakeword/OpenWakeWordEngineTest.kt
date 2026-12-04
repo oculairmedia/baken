@@ -18,7 +18,11 @@ import kotlin.test.assertTrue
 class OpenWakeWordEngineTest {
     @Test
     fun catalogMatchesPrototype() {
-        assertEquals(listOf("hey_jarvis_v0.1", "hey_mycroft_v0.1", "alexa_v0.1", "hey_alba", "computer_v2", "hey_chatterbox", "mirror_mirror", "r2d2", "alexa_v1"), OpenWakeWordCatalog.phrases.map { it.id })
+        val expected = listOf(
+            "hey_jarvis_v0.1", "hey_mycroft_v0.1", "alexa_v0.1", "hey_alba", "computer_v2",
+            "hey_chatterbox", "mirror_mirror", "r2d2", "alexa_v1",
+        )
+        assertEquals(expected, OpenWakeWordCatalog.phrases.map { it.id })
         assertEquals(0.8f, OpenWakeWordCatalog.default.defaultThreshold)
         assertEquals("Hey Alba", OpenWakeWordCatalog.default.spokenLabel)
     }
