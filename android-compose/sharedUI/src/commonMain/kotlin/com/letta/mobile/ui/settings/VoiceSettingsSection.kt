@@ -163,6 +163,7 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
                 VoiceConsentRow(form)
             }
         }
+        access.routing?.let { VoiceRoutingRows(it) }
         VoiceListeningRow(access, stored.listening)
         VoiceInterruptRow(access, stored.interruptBySpeaking)
         if (mode == VoiceSettingsMode.LOCAL) {
