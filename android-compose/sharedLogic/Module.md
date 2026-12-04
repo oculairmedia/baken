@@ -917,6 +917,10 @@ The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-ow
 
 Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
 
+# Package com.letta.mobile.data.voice.host.client.turn
+
+The hands-free pipeline's narrow view of the host: [HostTurnLink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.client.turn/-host-turn-link/index.html), one streamed turn and its cancellation, and the items the host sends back (accepted, transcript, decision, quick action, reply text, speech). `V2HostTurnLink` binds it to `voice.v2.turn.*` over the host connection; any other transport can stand behind it.
+
 # Package com.letta.mobile.data.voice.host.v2.turn
 
 One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the [VoiceDecisionModel](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.turn/-voice-decision-model/index.html) seam (typed questions in, probabilities out) the host implements, by default with TypeSafe Jev.
@@ -944,6 +948,10 @@ The voice loop driver: idle, listening, thinking, speaking and failed, continuou
 # Package com.letta.mobile.data.voice.loop.machine
 
 The voice loop's internal transition table: a pure function from model and input to model and effects, split into control, ear, reply and mouth rules. It reads no clock, suspends nowhere and touches no engine, so every row is tested directly.
+
+# Package com.letta.mobile.data.voice.loop.machine.rules
+
+The transition rules of the voice loop's machine, by what they react to: the person's controls, the ear, the reply, the mouth, tentative turns and the follow-ups that decide whether to listen on or hand out a call. Pure, like the model they act on.
 
 # Package com.letta.mobile.data.voice.output
 
@@ -1255,3 +1263,19 @@ The binding of the feed client to a session's channel transport: `channelFeedLin
 # Package com.letta.mobile.data.voice.routing
 
 Host-owned wake routing and catalog contracts with device-local sensitivity overrides. Hosts provide persistence and confirmed state.
+
+# Package com.letta.mobile.data.voice.pipeline
+
+The engines of the hands-free pipeline on the voice loop's existing seams: a server-triage ear that listens with the device's own recogniser and sends each turn's text to the host, a triage-aware responder that follows the host's turn, and a mouth that plays the speech the host streamed with it. [HostTurns](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.pipeline/-host-turns/index.html) ties the three to one stream per turn.
+
+# Package com.letta.mobile.data.voice.pipeline.factory
+
+Picks the pipeline behind the one voice loop from the person's settings: the cascade by default, the host's triage when chosen and the host, the recogniser and the connection are there.
+
+# Package com.letta.mobile.data.voice.pipeline.wake
+
+Listening for the wake phrase while voice mode is idle and handing the microphone to a session: one shared capture for the wake listener and the session's ear, with the audio from the wake hit's position on so the words right after the phrase are not clipped.
+
+# Package com.letta.mobile.data.voice.session.choice
+
+The person's choices that select engines for a session (which pipeline, whether the wake phrase starts voice mode) and the small ports the controller and the engine factories share for the wake phrase and its microphone.
