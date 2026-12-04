@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import com.letta.mobile.avatar.core.model.MascotShape
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaSwatch
 import com.letta.mobile.ui.components.foundation.LettaColorSwatch
@@ -97,7 +97,7 @@ private fun MascotRotationChoice(rotationDegrees: Int, onDrag: (Int) -> Unit, on
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val positions = MascotIdentity.FULL_TURN / MASCOT_ROTATION_STEP
-    Slider(
+    LettaSlider(
         value = snapRotation(rotationDegrees).toFloat(),
         onValueChange = { degrees -> onDrag(snapRotation(degrees.toInt())) },
         onValueChangeFinished = onRelease,

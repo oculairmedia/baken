@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -21,7 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import com.letta.mobile.ui.components.foundation.lettaSliderColors
+import com.letta.mobile.ui.components.foundation.LettaSlider
 import com.letta.mobile.ui.haptics.LettaHapticCue
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.theme.LettaDimens
@@ -77,14 +76,13 @@ fun StepSlider(spec: StepSliderSpec, callbacks: StepSliderCallbacks, modifier: M
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         Text(text = spec.name, style = MaterialTheme.typography.labelMedium)
-        Slider(
+        LettaSlider(
             value = position,
             onValueChange = { moveTo(it.roundToInt()) },
             onValueChangeFinished = ::apply,
             enabled = enabled,
             valueRange = 0f..lastIndex.toFloat(),
             steps = (spec.count - 2).coerceAtLeast(0),
-            colors = lettaSliderColors(),
             modifier = Modifier
                 .weight(1f)
                 .testTag(spec.sliderTag)

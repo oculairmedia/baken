@@ -21,6 +21,12 @@ object LettaComponentDimens {
     /** The glyph above an empty state's words (LettaEmptyState). */
     val emptyStateIcon: Dp = 40.dp
 
+    /** A slider's track thickness (LettaSlider): a slim line, not Material's thick expressive bar. */
+    val sliderTrackHeight: Dp = 4.dp
+
+    /** A slider's round thumb diameter (LettaSlider). */
+    val sliderThumb: Dp = 16.dp
+
     /** The working status glyph's ring and spinner stroke (StatusGlyph). */
     val statusGlyphStroke: Dp = 1.5.dp
 
