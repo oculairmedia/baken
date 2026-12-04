@@ -24,35 +24,38 @@ class OggOpusReader {
             require(input[4] == 0.toByte()) { "Unsupported Ogg version" }
             val segments = input[26].toInt() and 255
             val size = pageSize(segments) ?: break
-            val page = input.copyOfRange(0, size)
-            val checksum = readInt(page, 22)
-            repeat(4) { page[22 + it] = 0 }
-            require(oggCrc(page) == checksum) { "Invalid Ogg CRC" }
-            val pageSerial = readInt(page, 14)
-            val pageSequence = readInt(page, 18)
-            if (serial == null) {
-                require(page[5].toInt() and 2 != 0 && pageSequence == 0) { "Missing Ogg beginning of stream" }
-                serial = pageSerial
-            } else {
-                require(serial == pageSerial && pageSequence == sequence!! + 1) { "Discontinuous Ogg stream" }
-            }
-            sequence = pageSequence
-            require((page[5].toInt() and 1 != 0) == continued) { "Invalid Ogg continuation" }
-            val granule = readLong(page, 6)
-            var offset = HEADER_SIZE + segments
-            repeat(segments) { index ->
-                val length = page[HEADER_SIZE + index].toInt() and 255
-                partial += page.copyOfRange(offset, offset + length)
-                offset += length
-                continued = length == 255
-                if (length < 255) {
-                    packets.add(OggPacket(partial, granule))
-                    partial = ByteArray(0)
-                }
-            }
+            readPage(input.copyOfRange(0, size), segments, packets)
             input = input.copyOfRange(size, input.size)
         }
         return packets
+    }
+
+    private fun readPage(page: ByteArray, segments: Int, packets: MutableList<OggPacket>) {
+        val checksum = readInt(page, 22)
+        repeat(4) { page[22 + it] = 0 }
+        require(oggCrc(page) == checksum) { "Invalid Ogg CRC" }
+        val pageSerial = readInt(page, 14)
+        val pageSequence = readInt(page, 18)
+        if (serial == null) {
+            require(page[5].toInt() and 2 != 0 && pageSequence == 0) { "Missing Ogg beginning of stream" }
+            serial = pageSerial
+        } else {
+            require(serial == pageSerial && pageSequence == sequence!! + 1) { "Discontinuous Ogg stream" }
+        }
+        sequence = pageSequence
+        require((page[5].toInt() and 1 != 0) == continued) { "Invalid Ogg continuation" }
+        val granule = readLong(page, 6)
+        var offset = HEADER_SIZE + segments
+        repeat(segments) { index ->
+            val length = page[HEADER_SIZE + index].toInt() and 255
+            partial += page.copyOfRange(offset, offset + length)
+            offset += length
+            continued = length == 255
+            if (length < 255) {
+                packets.add(OggPacket(partial, granule))
+                partial = ByteArray(0)
+            }
+        }
     }
 
     private fun pageSize(segments: Int): Int? {
