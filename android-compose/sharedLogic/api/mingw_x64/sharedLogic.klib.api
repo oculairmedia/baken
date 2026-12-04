@@ -5617,6 +5617,10 @@ abstract fun interface com.letta.mobile.data.voice.vad/SpeechDetectorFactory { /
     abstract fun create(com.letta.mobile.data.voice.audio/AudioFrameFormat): com.letta.mobile.data.voice.vad/SpeechDetector // com.letta.mobile.data.voice.vad/SpeechDetectorFactory.create|create(com.letta.mobile.data.voice.audio.AudioFrameFormat){}[0]
 }
 
+abstract fun interface com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory|null[0]
+    abstract fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.voice.wake/WakeHitConfirmer { // com.letta.mobile.data.voice.wake/WakeHitConfirmer|null[0]
     abstract suspend fun confirm(com.letta.mobile.data.voice.wake/WakeWordHit): kotlin/Boolean // com.letta.mobile.data.voice.wake/WakeHitConfirmer.confirm|confirm(com.letta.mobile.data.voice.wake.WakeWordHit){}[0]
 
@@ -7913,6 +7917,21 @@ abstract interface com.letta.mobile.data.voice.activation/VoiceActivationSource 
         abstract fun <get-events>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.voice.activation/VoiceActivationEvent> // com.letta.mobile.data.voice.activation/VoiceActivationSource.events.<get-events>|<get-events>(){}[0]
 }
 
+abstract interface com.letta.mobile.data.voice.alba.codec/AlbaOpusCodec { // com.letta.mobile.data.voice.alba.codec/AlbaOpusCodec|null[0]
+    abstract fun newDecoder(kotlin/Int = ...): com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder // com.letta.mobile.data.voice.alba.codec/AlbaOpusCodec.newDecoder|newDecoder(kotlin.Int){}[0]
+    abstract fun newEncoder(kotlin/Int = ..., kotlin/Int = ...): com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder // com.letta.mobile.data.voice.alba.codec/AlbaOpusCodec.newEncoder|newEncoder(kotlin.Int;kotlin.Int){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder { // com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder|null[0]
+    abstract fun close() // com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder.close|close(){}[0]
+    abstract fun decode(kotlin/ByteArray): kotlin/ShortArray // com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder.decode|decode(kotlin.ByteArray){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder { // com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder|null[0]
+    abstract fun close() // com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder.close|close(){}[0]
+    abstract fun encode(kotlin/ShortArray): kotlin/ByteArray // com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder.encode|encode(kotlin.ShortArray){}[0]
+}
+
 abstract interface com.letta.mobile.data.voice.audio.device/MeteredFrameSource : com.letta.mobile.data.voice.audio/AudioFrameSource { // com.letta.mobile.data.voice.audio.device/MeteredFrameSource|null[0]
     abstract val droppedFrames // com.letta.mobile.data.voice.audio.device/MeteredFrameSource.droppedFrames|{}droppedFrames[0]
         abstract fun <get-droppedFrames>(): kotlin/Long // com.letta.mobile.data.voice.audio.device/MeteredFrameSource.droppedFrames.<get-droppedFrames>|<get-droppedFrames>(){}[0]
@@ -8096,6 +8115,13 @@ abstract interface com.letta.mobile.data.voice.wake.assets/WakeWordAssets { // c
 
     abstract suspend fun ensure(kotlin.collections/List<com.letta.mobile.data.voice.wake.assets/WakeWordAsset>): com.letta.mobile.data.voice.wake.assets/WakeWordAssetState // com.letta.mobile.data.voice.wake.assets/WakeWordAssets.ensure|ensure(kotlin.collections.List<com.letta.mobile.data.voice.wake.assets.WakeWordAsset>){}[0]
     abstract suspend fun remove() // com.letta.mobile.data.voice.wake.assets/WakeWordAssets.remove|remove(){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference|null[0]
+    abstract fun close() // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.close|close(){}[0]
+    abstract fun embedding(kotlin/FloatArray): kotlin/FloatArray // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.embedding|embedding(kotlin.FloatArray){}[0]
+    abstract fun mel(kotlin/FloatArray): kotlin/FloatArray // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.mel|mel(kotlin.FloatArray){}[0]
+    abstract fun score(kotlin/FloatArray): kotlin/Float // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference.score|score(kotlin.FloatArray){}[0]
 }
 
 abstract interface com.letta.mobile.data.voice.wake/CalibratingWakeWordSession : com.letta.mobile.data.voice.wake/WakeWordSession { // com.letta.mobile.data.voice.wake/CalibratingWakeWordSession|null[0]
@@ -72476,6 +72502,34 @@ final class com.letta.mobile.data.voice.activation/WakeWordActivationSource : co
         final fun <get-events>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.voice.activation/VoiceActivationEvent> // com.letta.mobile.data.voice.activation/WakeWordActivationSource.events.<get-events>|<get-events>(){}[0]
 }
 
+final class com.letta.mobile.data.voice.alba.codec/OggOpusReader { // com.letta.mobile.data.voice.alba.codec/OggOpusReader|null[0]
+    constructor <init>() // com.letta.mobile.data.voice.alba.codec/OggOpusReader.<init>|<init>(){}[0]
+
+    final fun append(kotlin/ByteArray): kotlin.collections/List<com.letta.mobile.data.voice.alba.codec/OggPacket> // com.letta.mobile.data.voice.alba.codec/OggOpusReader.append|append(kotlin.ByteArray){}[0]
+}
+
+final class com.letta.mobile.data.voice.alba.codec/OggOpusWriter { // com.letta.mobile.data.voice.alba.codec/OggOpusWriter|null[0]
+    constructor <init>(kotlin/Int = ...) // com.letta.mobile.data.voice.alba.codec/OggOpusWriter.<init>|<init>(kotlin.Int){}[0]
+
+    final fun page(kotlin/ByteArray, kotlin/Long, kotlin/Boolean = ...): kotlin/ByteArray // com.letta.mobile.data.voice.alba.codec/OggOpusWriter.page|page(kotlin.ByteArray;kotlin.Long;kotlin.Boolean){}[0]
+}
+
+final class com.letta.mobile.data.voice.alba.codec/OggPacket { // com.letta.mobile.data.voice.alba.codec/OggPacket|null[0]
+    constructor <init>(kotlin/ByteArray, kotlin/Long) // com.letta.mobile.data.voice.alba.codec/OggPacket.<init>|<init>(kotlin.ByteArray;kotlin.Long){}[0]
+
+    final val bytes // com.letta.mobile.data.voice.alba.codec/OggPacket.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/ByteArray // com.letta.mobile.data.voice.alba.codec/OggPacket.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val granulePosition // com.letta.mobile.data.voice.alba.codec/OggPacket.granulePosition|{}granulePosition[0]
+        final fun <get-granulePosition>(): kotlin/Long // com.letta.mobile.data.voice.alba.codec/OggPacket.granulePosition.<get-granulePosition>|<get-granulePosition>(){}[0]
+
+    final fun component1(): kotlin/ByteArray // com.letta.mobile.data.voice.alba.codec/OggPacket.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // com.letta.mobile.data.voice.alba.codec/OggPacket.component2|component2(){}[0]
+    final fun copy(kotlin/ByteArray = ..., kotlin/Long = ...): com.letta.mobile.data.voice.alba.codec/OggPacket // com.letta.mobile.data.voice.alba.codec/OggPacket.copy|copy(kotlin.ByteArray;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.alba.codec/OggPacket.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.alba.codec/OggPacket.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.alba.codec/OggPacket.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.voice.audio.device/AudioDeviceOption { // com.letta.mobile.data.voice.audio.device/AudioDeviceOption|null[0]
     constructor <init>(com.letta.mobile.data.voice.audio.device/AudioDeviceId, kotlin/String) // com.letta.mobile.data.voice.audio.device/AudioDeviceOption.<init>|<init>(com.letta.mobile.data.voice.audio.device.AudioDeviceId;kotlin.String){}[0]
 
@@ -74417,6 +74471,54 @@ final class com.letta.mobile.data.voice.wake.assets/WakeWordAsset { // com.letta
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.wake.assets/WakeWordAsset.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.wake.assets/WakeWordAsset.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.wake.assets/WakeWordAsset.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets : com.letta.mobile.data.voice.wake.assets/WakeWordAssets { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets|null[0]
+    constructor <init>(kotlin/String, io.ktor.client.engine/HttpClientEngine, okio/FileSystem, okio/Path, kotlin/Function0<kotlin/Boolean>) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.<init>|<init>(kotlin.String;io.ktor.client.engine.HttpClientEngine;okio.FileSystem;okio.Path;kotlin.Function0<kotlin.Boolean>){}[0]
+
+    final val state // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.wake.assets/WakeWordAssetState> // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.state.<get-state>|<get-state>(){}[0]
+
+    final fun close() // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.close|close(){}[0]
+    final suspend fun ensure(kotlin.collections/List<com.letta.mobile.data.voice.wake.assets/WakeWordAsset>): com.letta.mobile.data.voice.wake.assets/WakeWordAssetState // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.ensure|ensure(kotlin.collections.List<com.letta.mobile.data.voice.wake.assets.WakeWordAsset>){}[0]
+    final suspend fun remove() // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.remove|remove(){}[0]
+}
+
+final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine : com.letta.mobile.data.voice.wake/WakeWordEngine { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine|null[0]
+    constructor <init>(com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase = ..., com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory, kotlin/Int = ...) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.<init>|<init>(com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordPhrase;com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordInferenceFactory;kotlin.Int){}[0]
+
+    final val descriptor // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.descriptor|{}descriptor[0]
+        final fun <get-descriptor>(): com.letta.mobile.data.voice.wake/WakeWordEngineDescriptor // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+    final suspend fun open(com.letta.mobile.data.voice.wake.assets/ReadyWakeWordAssets): com.letta.mobile.data.voice.wake/WakeWordSessionResult // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordEngine.open|open(com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets){}[0]
+}
+
+final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/Float, kotlin/String, com.letta.mobile.data.voice.wake.assets/WakeWordAsset) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.Float;kotlin.String;com.letta.mobile.data.voice.wake.assets.WakeWordAsset){}[0]
+
+    final val asset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.asset|{}asset[0]
+        final fun <get-asset>(): com.letta.mobile.data.voice.wake.assets/WakeWordAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.asset.<get-asset>|<get-asset>(){}[0]
+    final val defaultThreshold // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.defaultThreshold|{}defaultThreshold[0]
+        final fun <get-defaultThreshold>(): kotlin/Float // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.defaultThreshold.<get-defaultThreshold>|<get-defaultThreshold>(){}[0]
+    final val id // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.id.<get-id>|<get-id>(){}[0]
+    final val licenceNote // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.licenceNote|{}licenceNote[0]
+        final fun <get-licenceNote>(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.licenceNote.<get-licenceNote>|<get-licenceNote>(){}[0]
+    final val modelFile // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.modelFile|{}modelFile[0]
+        final fun <get-modelFile>(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.modelFile.<get-modelFile>|<get-modelFile>(){}[0]
+    final val spokenLabel // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.spokenLabel|{}spokenLabel[0]
+        final fun <get-spokenLabel>(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.spokenLabel.<get-spokenLabel>|<get-spokenLabel>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component3|component3(){}[0]
+    final fun component4(): kotlin/Float // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component5|component5(){}[0]
+    final fun component6(): com.letta.mobile.data.voice.wake.assets/WakeWordAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Float = ..., kotlin/String = ..., com.letta.mobile.data.voice.wake.assets/WakeWordAsset = ...): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.Float;kotlin.String;com.letta.mobile.data.voice.wake.assets.WakeWordAsset){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.voice.wake/CalibrationRecording { // com.letta.mobile.data.voice.wake/CalibrationRecording|null[0]
@@ -84134,6 +84236,11 @@ final object com.letta.mobile.data.transport/WsFrameMapper { // com.letta.mobile
     final fun toLettaMessage(com.letta.mobile.data.transport/ServerFrame): com.letta.mobile.data.model/LettaMessage? // com.letta.mobile.data.transport/WsFrameMapper.toLettaMessage|toLettaMessage(com.letta.mobile.data.transport.ServerFrame){}[0]
 }
 
+final object com.letta.mobile.data.voice.alba.codec/UnavailableAlbaOpusCodec : com.letta.mobile.data.voice.alba.codec/AlbaOpusCodec { // com.letta.mobile.data.voice.alba.codec/UnavailableAlbaOpusCodec|null[0]
+    final fun newDecoder(kotlin/Int): com.letta.mobile.data.voice.alba.codec/AlbaOpusDecoder // com.letta.mobile.data.voice.alba.codec/UnavailableAlbaOpusCodec.newDecoder|newDecoder(kotlin.Int){}[0]
+    final fun newEncoder(kotlin/Int, kotlin/Int): com.letta.mobile.data.voice.alba.codec/AlbaOpusEncoder // com.letta.mobile.data.voice.alba.codec/UnavailableAlbaOpusCodec.newEncoder|newEncoder(kotlin.Int;kotlin.Int){}[0]
+}
+
 final object com.letta.mobile.data.voice.audio.pcm/ClipDecoder { // com.letta.mobile.data.voice.audio.pcm/ClipDecoder|null[0]
     final fun decode(com.letta.mobile.data.voice.audio/AudioClip): com.letta.mobile.data.voice.audio.pcm/PcmAudio // com.letta.mobile.data.voice.audio.pcm/ClipDecoder.decode|decode(com.letta.mobile.data.voice.audio.AudioClip){}[0]
 }
@@ -84227,6 +84334,23 @@ final object com.letta.mobile.data.voice.tone/ToneCues { // com.letta.mobile.dat
     final fun strip(kotlin/String, kotlin/Boolean): kotlin/String // com.letta.mobile.data.voice.tone/ToneCues.strip|strip(kotlin.String;kotlin.Boolean){}[0]
     final fun tag(com.letta.mobile.data.voice.tone/ToneCue?, kotlin/String): kotlin/String // com.letta.mobile.data.voice.tone/ToneCues.tag|tag(com.letta.mobile.data.voice.tone.ToneCue?;kotlin.String){}[0]
     final fun untag(kotlin/String): kotlin/Pair<com.letta.mobile.data.voice.tone/ToneCue?, kotlin/String> // com.letta.mobile.data.voice.tone/ToneCues.untag|untag(kotlin.String){}[0]
+}
+
+final object com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog|null[0]
+    final val default // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.default|{}default[0]
+        final fun <get-default>(): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.default.<get-default>|<get-default>(){}[0]
+    final val embeddingAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.embeddingAsset|{}embeddingAsset[0]
+        final fun <get-embeddingAsset>(): com.letta.mobile.data.voice.wake.assets/WakeWordAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.embeddingAsset.<get-embeddingAsset>|<get-embeddingAsset>(){}[0]
+    final val melAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.melAsset|{}melAsset[0]
+        final fun <get-melAsset>(): com.letta.mobile.data.voice.wake.assets/WakeWordAsset // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.melAsset.<get-melAsset>|<get-melAsset>(){}[0]
+    final val phrases // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.phrases|{}phrases[0]
+        final fun <get-phrases>(): kotlin.collections/List<com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase> // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.phrases.<get-phrases>|<get-phrases>(){}[0]
+
+    final fun wakePhrase(com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase): com.letta.mobile.data.voice/WakePhrase // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.wakePhrase|wakePhrase(com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordPhrase){}[0]
+}
+
+final object com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory : com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInferenceFactory { // com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory|null[0]
+    final fun open(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordInference // com.letta.mobile.data.voice.wake.openwakeword/UnavailableOpenWakeWordInferenceFactory.open|open(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
 }
 
 final object com.letta.mobile.data.workspace.directory/DirectoryBrowseErrors { // com.letta.mobile.data.workspace.directory/DirectoryBrowseErrors|null[0]
