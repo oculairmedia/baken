@@ -93,6 +93,28 @@ class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
             self.inspect()
 
 
+    def unpack_hotkey(self, native):
+        """Rewrites the fixture the way Nucleus 3 ships it: the library unpacked beside the merged jar."""
+        with zipfile.ZipFile(self.jar) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()
+                       if name != inspector.hotkey_builder.MEMBER}
+        with zipfile.ZipFile(self.jar, 'w') as archive:
+            for name, data in entries.items():
+                archive.writestr(name, data)
+        write(self.jar.parent / 'libnucleus_global_hotkey.so', native)
+
+
+    def test_hotkey_unpacked_beside_the_merged_jar_is_verified(self):
+        self.unpack_hotkey(elf())
+        self.inspect()
+
+
+    def test_unpacked_hotkey_that_differs_from_its_provenance_is_rejected(self):
+        self.unpack_hotkey(elf() + b'tampered')
+        with self.assertRaisesRegex(ValueError, 'Hotkey native checksum mismatch'):
+            self.inspect()
+
+
     def test_second_hotkey_jar_is_rejected(self):
         with zipfile.ZipFile(self.jar.with_name('duplicate.jar'), 'w') as archive:
             archive.writestr(inspector.hotkey_builder.MEMBER, elf())
