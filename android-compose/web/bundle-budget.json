@@ -13,8 +13,9 @@
     },
     "app-js": {
       "include": ["letta-web.js"],
-      "ceiling_gzip_bytes": 132000,
-      "measured_gzip_bytes": 127963
+      "ceiling_gzip_bytes": 152500,
+      "measured_gzip_bytes": 148022,
+      "notes": "Raised from 132,000 for Compose Multiplatform 1.13 (PR #2773), which serves the browser Skiko 0.156.1 in place of 0.150.1. Its skiko.mjs loader grew from 503,913 to 652,933 raw bytes (60,874 to 82,021 gzip unminified) and gained Emscripten dynamic-linking support with two direct eval() calls; a direct eval stops Terser minifying the scopes around it, which took letta-web.js from 128,628 to 174,652 gzip bytes. web/webpack.config.d/skiko-indirect-eval.js rewrites those two calls (unreachable here: skiko.wasm has no EM_ASM/EM_JS and no side modules load) and restores minification, giving 148,022 gzip bytes (local webpack, same toolchain as CI, which measured 174,656 before the fix). Of the remaining +19.4 KB over main: the Skiko 0.156.1 loader +17.2 KB (43.6 to 60.8 KB gzip in the bundle), the Kotlin 2.4.21 import object +2.2 KB, @js-joda/core +0.3 KB. The same Skiko update shrank skiko.wasm by 1.2 MB raw, so the kotlin-app-and-skiko-wasm group fell about 463 KiB gzip (8,254.2 to 7,791.1 KiB in CI) and the page download is smaller overall. Ceiling is the measured size plus 3%."
     },
     "iroh-transport": {
       "include": ["iroh/*.wasm", "iroh/*.js"],

@@ -12,9 +12,8 @@ plugins {
     alias(libs.plugins.android.kmp.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
-    // Keep the project plugin on 1.10.0 for the shared macOS x64 target, which
-    // Compose 1.11 no longer publishes. Nucleus upgrades only the desktop
-    // runtime to 1.11.1; DesktopJewelTheme bridges Jewel's older text-menu ABI.
+    // Compose Multiplatform 1.13 everywhere except sharedLogic's runtime floor, which stays on
+    // 1.10.0 for the Intel-Mac hostNative target (Compose stopped publishing macOS x64 after 1.11).
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.nucleus) apply false
     // Compose Hot Reload for the desktop phone preview (docs/development/phone-preview.md). Applied to

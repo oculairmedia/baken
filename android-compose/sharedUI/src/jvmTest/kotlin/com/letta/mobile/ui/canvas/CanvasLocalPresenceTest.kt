@@ -72,21 +72,21 @@ class CanvasLocalPresenceTest {
         waitUntil(timeoutMillis = 5_000) { transport.updates.size > afterMove }
         onNodeWithTag("board").performMouseInput { exit() }
         mainClock.advanceTimeBy(150)
-        runOnIdle { assertFalse(transport.updates.last().second.isActive) }
+        // The publisher may still be in its throttle after the heartbeat, on the effect's own clock.
+        waitUntil(timeoutMillis = 5_000) { !transport.updates.last().second.isActive }
         // Off the board there is no heartbeat.
         val afterExit = transport.updates.size
         mainClock.advanceTimeBy(3_000)
         runOnIdle { assertEquals(afterExit, transport.updates.size) }
         onNodeWithTag("board").performMouseInput { moveTo(Offset(50f, 80f)) }
         mainClock.advanceTimeBy(150)
-        runOnIdle { assertTrue(transport.updates.last().second.isActive) }
+        waitUntil(timeoutMillis = 5_000) { transport.updates.last().second.isActive }
         onNodeWithTag("board").performClick()
         runOnIdle {
             assertEquals(1, clicks)
             mounted = false
         }
-        waitForIdle()
-        runOnIdle { assertFalse(transport.updates.last().second.isActive) }
+        waitUntil(timeoutMillis = 5_000) { !transport.updates.last().second.isActive }
     }
 
     @Test
