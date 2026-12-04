@@ -23,11 +23,6 @@ fun MascotIdentitySync(
 ) {
     val roster by agents.collectAsStateWithLifecycle()
     LaunchedEffect(roster) {
-        registry.update(
-            roster.associate { agent ->
-                val id = agent.id.value
-                id to resolveMascotIdentity(id, agent, settings.getString(mascotIdentitySettingsKey(id)))
-            },
-        )
+        registry.update(resolveMascotIdentities(emptyList(), roster, settings))
     }
 }

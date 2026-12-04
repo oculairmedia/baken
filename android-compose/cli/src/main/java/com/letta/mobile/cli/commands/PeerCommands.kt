@@ -12,7 +12,7 @@ import com.letta.mobile.data.transport.appserver.AppServerEndpoint
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
-import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.transport.iroh.irohAuth
 import computer.iroh.Endpoint
 import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
@@ -123,13 +123,7 @@ internal class IrohAdminDialer(
             ) as IrohAppServerTransport
             transport.awaitConnectionReady()
             val client = DefaultAppServerClient(transport, requestTimeoutMs = timeoutMs)
-            val auth = client.auth(
-                AppServerCommand.Auth(
-                    requestId = "peer-auth-${UUID.randomUUID()}",
-                    token = token ?: "",
-                    capabilities = listOf(IrohFrameCodec.FRAME_PART_CAPABILITY),
-                ),
-            )
+            val auth = client.irohAuth(token) { "peer-auth-${UUID.randomUUID()}" }
             if (!auth.success) error("Iroh auth failed: ${auth.error ?: "denied"}")
             block(client)
         } finally {

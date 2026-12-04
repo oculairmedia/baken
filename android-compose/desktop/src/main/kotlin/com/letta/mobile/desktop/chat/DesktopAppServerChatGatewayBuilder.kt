@@ -36,7 +36,7 @@ import com.letta.mobile.desktop.runtime.DesktopRuntimeLaunchPreference
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.runtime.DesktopLocalAppServerClientRegistry
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
-import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.transport.iroh.irohAuth
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -357,14 +357,7 @@ internal suspend fun authenticateDesktopIrohAppServer(
     accessToken: String?,
     requestIdFactory: () -> String = { "desktop-auth-${UUID.randomUUID()}" },
 ) {
-    val token = accessToken?.trim().orEmpty()
-    val auth = client.auth(
-        AppServerCommand.Auth(
-            requestId = requestIdFactory(),
-            token = token,
-            capabilities = listOf(IrohFrameCodec.FRAME_PART_CAPABILITY),
-        ),
-    )
+    val auth = client.irohAuth(accessToken, requestIdFactory)
     if (!auth.success) {
         throw DesktopIrohAuthRefusedException("Desktop iroh App Server auth failed: ${auth.error ?: "unknown error"}")
     }

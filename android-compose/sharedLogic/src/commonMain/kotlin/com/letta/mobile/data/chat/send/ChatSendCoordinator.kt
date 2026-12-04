@@ -395,6 +395,13 @@ class ChatSendCoordinator(
         return queueDriver.stop(QueueConversationId(conversationId))
     }
 
+    /**
+     * [cancel], awaited: the server's answer for the active turn, or [TurnStopOutcome.NO_ACTIVE_TURN]
+     * when there is none.
+     */
+    suspend fun stopActiveTurn(): TurnStopOutcome =
+        cancel()?.await() ?: TurnStopOutcome.NotStopped(TurnStopOutcome.NO_ACTIVE_TURN)
+
     private suspend fun dispatchPendingSend(
         pending: QueuedChatSend,
         clearComposer: Boolean,

@@ -320,12 +320,12 @@ class MascotTransport(
     }
 
     /**
-     * [agentId]'s seat has just moved to another place without changing stage (the chat's docked
+     * [agent]'s seat has just moved to another place without changing stage (the chat's docked
      * companion handed from the open panel's badge to the minimised dock, or back): the character
      * leaves [from] (window px) and arrives at the seat, with no travel between them.
      */
-    internal fun handOff(agentId: String, from: Rect) {
-        flights.values.filter { it.shownAgent == agentId }.forEach { it.handOffFrom(from) }
+    internal fun handOff(agent: String, from: Rect) {
+        flights.values.filter { it.shownAgent == agent }.forEach { it.handOffFrom(from) }
     }
 
     /** Lets [agentId]'s mascot settle back to its rest seat. */
@@ -500,7 +500,11 @@ private fun SeatedCharacter(seated: SeatedMascot, boxSize: Dp, sceneKey: String,
  * from canvas mode carries the character with it. Returns the hop when one started (the caller
  * wakes it at once, [takeOff]); null otherwise. Under reduced motion every change snaps.
  */
-private fun MascotTransport.beginStageChange(flight: MascotTransport.Flight, next: MascotTransport.SeatKey, motion: HopMotion): HopTakeOff? {
+private fun MascotTransport.beginStageChange(
+    flight: MascotTransport.Flight,
+    next: MascotTransport.SeatKey,
+    motion: HopMotion,
+): HopTakeOff? {
     if (next.stage == flight.shownStage) return null
     val ends = hopEnds(flight, next)
     val travels = travelsWithSurface(flight, next)

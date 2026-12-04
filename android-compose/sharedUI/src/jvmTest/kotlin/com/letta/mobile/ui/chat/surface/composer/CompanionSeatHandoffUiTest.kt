@@ -60,7 +60,11 @@ class CompanionSeatHandoffUiTest {
                                     if (rig.badge) {
                                         // The open panel's badge, top centre.
                                         val left = widthDp / 2f - ChatMascotDimens.dockBadgeSeat.value / 2f
-                                        CompanionSeatAnchor(anchors, Modifier.offset(left.dp, BADGE_TOP_DP.dp), ChatMascotDimens.dockBadgeSeat)
+                                        CompanionSeatAnchor(
+                                            anchors,
+                                            Modifier.offset(left.dp, BADGE_TOP_DP.dp),
+                                            ChatMascotDimens.dockBadgeSeat,
+                                        )
                                     } else {
                                         // The minimised dock's spot, above the bar at the start.
                                         CompanionSeatAnchor(anchors, Modifier.offset(DOCK_LEFT_DP.dp, DOCK_TOP_DP.dp))
@@ -144,7 +148,8 @@ class CompanionSeatHandoffUiTest {
                 assertNull(rig.flight().leaving, "[$width dp] no exit under reduced motion")
                 assertEquals(1f, rig.flight().handoff.value, "[$width dp] no fade under reduced motion")
             }
-            assertNear(dpCenter(DOCK_LEFT_DP, DOCK_TOP_DP, ChatMascotDimens.composerCompanion.value), rig.seat().center, "[$width dp] on the dock")
+            val dock = dpCenter(DOCK_LEFT_DP, DOCK_TOP_DP, ChatMascotDimens.composerCompanion.value)
+            assertNear(dock, rig.seat().center, "[$width dp] on the dock")
         }
     }
 

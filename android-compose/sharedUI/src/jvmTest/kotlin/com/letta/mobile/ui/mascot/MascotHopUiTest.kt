@@ -107,16 +107,19 @@ class MascotHopUiTest {
                 assertEquals(from.center.x, character().center.x, 1f, "no travel during the exit")
             }
         }
-        assertTrue(exitAlphas.size * FRAME_MILLIS <= LettaHandoffMotion.EXIT_MILLIS + 2 * FRAME_MILLIS, "the exit is brief: ${exitAlphas.size} frames")
+        val exitBudget = LettaHandoffMotion.EXIT_MILLIS + 2 * FRAME_MILLIS
+        assertTrue(exitAlphas.size * FRAME_MILLIS <= exitBudget, "the exit is brief: ${exitAlphas.size} frames")
         assertTrue(exitAlphas.size >= 2, "the exit is animated, not a hard cut: $exitAlphas")
         exitAlphas.zipWithNext().forEach { (a, b) -> assertTrue(b <= a + 1e-4f, "the exit only fades out: $exitAlphas") }
-        exitWidths.forEach { assertTrue(it >= from.width * LettaHandoffMotion.EXIT_SCALE - 1f, "only a slight shrink: $it of ${from.width}") }
+        val minExitWidth = from.width * LettaHandoffMotion.EXIT_SCALE - 1f
+        exitWidths.forEach { assertTrue(it >= minExitWidth, "only a slight shrink: $it of ${from.width}") }
         // The entrance: at the new seat from its first frame, fading in from a tiny scale-down.
         val to = stage.shell.transport.seat(MascotTransport.SeatKey(AGENT, MascotStage.AGENT_PANE_HERO))!!.bounds
         val entering = character()
         assertNull(stage.flight().leaving)
         assertEquals(to.center.x, entering.center.x, 1f, "the entrance is at the new seat")
-        assertTrue(entering.width >= to.width * LettaHandoffMotion.ENTER_SCALE - 1f, "a tiny scale-up at most: ${entering.width} of ${to.width}")
+        val minEnterWidth = to.width * LettaHandoffMotion.ENTER_SCALE - 1f
+        assertTrue(entering.width >= minEnterWidth, "a tiny scale-up at most: ${entering.width} of ${to.width}")
         assertTrue(entering.width <= to.width + 1f, "no overshoot: ${entering.width} of ${to.width}")
         val enterAlphas = mutableListOf(stage.flight().handoffAlpha())
         repeat((LettaHandoffMotion.ENTER_MILLIS / FRAME_MILLIS).toInt() + 2) {

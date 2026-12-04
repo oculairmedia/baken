@@ -563,8 +563,11 @@ sealed interface AppServerCommand {
     @Serializable
     @SerialName("subagent_stop")
     data class SubagentStop(
+        /** Correlates the `subagent_stop_response`. */
         @SerialName("request_id") val requestId: String,
+        /** The parent runtime that dispatched the child. */
         val runtime: AppServerRuntimeScope,
+        /** The child agent whose background task to stop. */
         @SerialName("agent_id") val agentId: AgentId,
     ) : AppServerCommand
 

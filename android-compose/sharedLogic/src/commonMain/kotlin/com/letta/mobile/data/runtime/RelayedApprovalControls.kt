@@ -151,3 +151,15 @@ class IrohApprovalControls(
         modeJob.cancel()
     }
 }
+
+/**
+ * The [IrohApprovalControls] a client's Iroh chat gateway uses: the app's one permission-mode
+ * registry from [settings], and its offline answers kept durably in [store].
+ */
+fun persistentIrohApprovalControls(
+    scope: CoroutineScope,
+    transport: IChannelTransport,
+    settings: PermissionModeSettings,
+    store: com.letta.mobile.data.storage.SecureSettingsStore,
+): IrohApprovalControls =
+    IrohApprovalControls(scope, transport, settings.modes, com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore(store))

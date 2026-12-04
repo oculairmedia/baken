@@ -18,3 +18,10 @@ fun ISubagentRepository.agentOfTask(runtime: AppServerRuntimeScope, processId: P
         ?.subagentAgentId
         ?.takeIf { it.isNotBlank() }
         ?.let(::AgentId)
+
+/**
+ * An [com.letta.mobile.data.transport.appserver.AgentTaskResolver] over whichever session graph
+ * [registry] returns at stop time, so a graph rebuilt after a reconnect is the one consulted.
+ */
+fun agentTaskResolverOver(registry: () -> ISubagentRepository): com.letta.mobile.data.transport.appserver.AgentTaskResolver =
+    { runtime, processId -> registry().agentOfTask(runtime, processId) }

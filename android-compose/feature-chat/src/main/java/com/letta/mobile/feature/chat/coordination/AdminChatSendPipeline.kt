@@ -7,7 +7,6 @@ import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.session.SessionManager
 import com.letta.mobile.data.transport.WsChatBridge
-import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.feature.chat.send.ChatSendStrategy
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.runtime.RuntimeEventOutbox
@@ -123,10 +122,7 @@ internal class AdminChatSendPipeline(
      */
     val chatSendStrategySelector: ChatSendStrategySelector by lazy {
         ChatSendStrategySelector(
-            ChatSendStrategy("channel", wsChatSendCoordinator::send) {
-                wsChatSendCoordinator.cancel()?.await()
-                    ?: TurnStopOutcome.NotStopped(TurnStopOutcome.NO_ACTIVE_TURN)
-            },
+            ChatSendStrategy("channel", wsChatSendCoordinator::send) { wsChatSendCoordinator.stopActiveTurn() },
         )
     }
 

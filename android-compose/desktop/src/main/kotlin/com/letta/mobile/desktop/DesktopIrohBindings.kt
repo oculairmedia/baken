@@ -20,11 +20,10 @@ import com.letta.mobile.desktop.runtime.DesktopLocalNodeRoute
 import com.letta.mobile.data.session.pins.pinSource
 import com.letta.mobile.data.repository.SubagentRepository
 import com.letta.mobile.data.repository.api.SubagentParentScope
-import com.letta.mobile.data.repository.agentOfTask
+import com.letta.mobile.data.repository.agentTaskResolverOver
 import com.letta.mobile.data.repository.api.rosterForLists
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
-import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.session.ifSupported
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohConnectConfig
@@ -32,7 +31,7 @@ import com.letta.mobile.data.transport.iroh.NotebookPeerProvisioning
 import com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.createDefaultDesktopChatGateway
-import com.letta.mobile.desktop.chat.defaultDesktopAppServerGatewayFactory
+import com.letta.mobile.desktop.chat.DesktopAppServerChatGateways
 import com.letta.mobile.desktop.data.DesktopCanonicalSendInstall
 import com.letta.mobile.desktop.data.DesktopCanonicalTimelineHost
 import com.letta.mobile.desktop.data.DesktopDataBindings
@@ -284,9 +283,7 @@ private fun buildDesktopChatController(
     val archived = ArchivedConversations(bindings.secureSettingsStore)
     // The session graph's registry names an agent-task row's child agent, so its stop routes to
     // `subagent_stop` instead of the monitor route.
-    val agentTaskResolver: AgentTaskResolver = { scope, processId ->
-        runtime.dataBindings.sessionGraphProvider.current.subagentRepository.agentOfTask(scope, processId)
-    }
+    val agentTaskResolver = agentTaskResolverOver { runtime.dataBindings.sessionGraphProvider.current.subagentRepository }
     return DesktopChatController(
         bootstrapState = runtime.bootstrapState,
         scope = runtime.chatScope,
@@ -295,18 +292,15 @@ private fun buildDesktopChatController(
                 IrohAdminRpcChatGateway(
                     transport,
                     deviceLabel = DESKTOP_DEVICE_ID,
-                    approvalControls = com.letta.mobile.data.runtime.IrohApprovalControls(
-                        scope = runtime.chatScope,
-                        transport = transport,
-                        registry = runtime.dataBindings.permissionModeSettings.modes,
-                        outboxStore = com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore(bindings.secureSettingsStore),
+                    approvalControls = com.letta.mobile.data.runtime.persistentIrohApprovalControls(
+                        runtime.chatScope, transport, runtime.dataBindings.permissionModeSettings, bindings.secureSettingsStore,
                     ),
                     agentTaskResolver = agentTaskResolver,
                 )
             }
                 ?: createDefaultDesktopChatGateway(
                     runtime.bootstrapState.config,
-                    appServerGatewayFactory = defaultDesktopAppServerGatewayFactory(
+                    appServerGatewayFactory = DesktopAppServerChatGateways.defaultFactory(
                         runtime.dataBindings.permissionModeSettings,
                         runtime.agentDefaults,
                         runtime.canvasSessions,
