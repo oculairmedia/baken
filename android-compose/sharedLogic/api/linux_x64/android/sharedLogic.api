@@ -57768,6 +57768,7 @@ public final class com/letta/mobile/data/subagents/SubagentDispatchTarget {
 
 public final class com/letta/mobile/data/subagents/SubagentDualViewKt {
 	public static final field MAX_OPEN_SUBAGENT_VIEWS I
+	public static final fun entryForExternalView (Ljava/util/List;Lcom/letta/mobile/data/subagents/SubagentView;)Lcom/letta/mobile/data/model/SubagentEntry;
 	public static final fun subagentViewForDispatch (Ljava/util/List;Lcom/letta/mobile/data/subagents/SubagentDispatchTarget;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public static final fun subagentViewOf-wCNAoIs (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewLabel;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public static final fun toSubagentView (Lcom/letta/mobile/data/subagents/SubagentRosterItem;)Lcom/letta/mobile/data/subagents/SubagentView;
@@ -58001,17 +58002,19 @@ public final class com/letta/mobile/data/subagents/SubagentTodosKt {
 }
 
 public final class com/letta/mobile/data/subagents/SubagentView {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-zqmzO_A ()Ljava/lang/String;
-	public final fun component2-nFOXY6g ()Ljava/lang/String;
+	public final fun component2-hsG4S5c ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lcom/letta/mobile/data/subagents/SubagentViewKind;
-	public final fun copy-Bhp5Npc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;)Lcom/letta/mobile/data/subagents/SubagentView;
-	public static synthetic fun copy-Bhp5Npc$default (Lcom/letta/mobile/data/subagents/SubagentView;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;ILjava/lang/Object;)Lcom/letta/mobile/data/subagents/SubagentView;
+	public final fun component5 ()Lcom/letta/mobile/data/subagents/SubagentIdentity;
+	public final fun copy-reH6ORk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;)Lcom/letta/mobile/data/subagents/SubagentView;
+	public static synthetic fun copy-reH6ORk$default (Lcom/letta/mobile/data/subagents/SubagentView;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;ILjava/lang/Object;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
-	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public final fun getConversationId-hsG4S5c ()Ljava/lang/String;
+	public final fun getIdentity ()Lcom/letta/mobile/data/subagents/SubagentIdentity;
 	public final fun getKey-oeoyB4s ()Ljava/lang/String;
 	public final fun getKind ()Lcom/letta/mobile/data/subagents/SubagentViewKind;
 	public final fun getShortAgentId ()Ljava/lang/String;
