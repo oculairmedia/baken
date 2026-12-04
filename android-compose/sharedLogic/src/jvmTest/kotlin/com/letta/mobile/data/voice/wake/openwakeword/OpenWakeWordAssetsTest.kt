@@ -119,7 +119,8 @@ class OpenWakeWordAssetsTest {
     fun invalidUtf8CatalogFailsWithoutThrowing() = runBlocking {
         withDirectory { directory ->
             val document = catalog("model".encodeToByteArray()).encodeToByteArray() + byteArrayOf(0xC0.toByte(), 0xAF.toByte())
-            val assets = OpenWakeWordAssets("https://voice.example", MockEngine { respond(document) }, FileSystem.SYSTEM, directory.toOkioPath()) { true }
+            val engine = MockEngine { respond(document) }
+            val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
             assertEquals(OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH), assets.refreshCatalog())
             assertNull(assets.catalog.value)
             assets.close()
@@ -180,7 +181,8 @@ class OpenWakeWordAssetsTest {
     fun corruptPersistedCatalogIsIgnored() = runBlocking {
         withDirectory { directory ->
             Files.writeString(directory.resolve("catalog.json"), "{not json")
-            val assets = OpenWakeWordAssets("https://voice.example", MockEngine { error("offline") }, FileSystem.SYSTEM, directory.toOkioPath()) { true }
+            val engine = MockEngine { error("offline") }
+            val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
             assertNull(assets.catalog.value)
             assets.close()
         }
@@ -227,7 +229,8 @@ class OpenWakeWordAssetsTest {
             val padding = " ".repeat(256 * 1024 - catalog("m".encodeToByteArray()).length + 1)
             val oversized = (catalog("m".encodeToByteArray()) + padding).encodeToByteArray()
             assertEquals(256 * 1024 + 1, oversized.size)
-            val assets = OpenWakeWordAssets("https://voice.example", MockEngine { respond(oversized) }, FileSystem.SYSTEM, directory.toOkioPath()) { true }
+            val engine = MockEngine { respond(oversized) }
+            val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
             assertEquals(OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH), assets.refreshCatalog())
             assertNull(assets.catalog.value)
             assets.close()
