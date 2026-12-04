@@ -121,7 +121,8 @@ data class LiveVoiceConfig(
  * stops the player at once, then tells the host, in order: `response.cancel` if the response is
  * still being produced, the played and dropped ranges, and a truncate of each affected item at its
  * last rendered sample (item-relative integer samples). A host flush drops the queued remainder and
- * reports it. Audio that arrives for a truncated item, or inside a flushed range, is decoded only to
+ * reports it; the flush stops the output and drops everything not yet rendered (a superset of the
+ * flushed range), and reports exactly that. Audio that arrives for a truncated item, or inside a flushed range, is decoded only to
  * count it, reported dropped, and not played.
  *
  * The microphone follows [microphoneMuted]: muted, silence is sent so the host's clock keeps running.
@@ -383,7 +384,7 @@ class LiveVoiceDriver(
             if (pcm.isEmpty()) return
             // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
             val refused = if (cancelledResponse || event.itemId in silenced) pcm.size else minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
-            if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(refused))))
+            if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(event.itemId, refused))))
             if (refused == pcm.size) return
             thinking = false
             responseActive = true

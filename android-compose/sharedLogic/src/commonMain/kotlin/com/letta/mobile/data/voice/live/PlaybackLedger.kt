@@ -97,10 +97,14 @@ internal class PlaybackLedger {
         return range(start, start + count)
     }
 
-    /** Refuses [count] decoded samples on arrival; returns the stream range that is therefore dropped. */
-    fun skip(count: Int): LiveVoiceSampleRange {
+    /**
+     * Refuses [count] decoded samples of [item] on arrival; returns the stream range that is therefore
+     * dropped. They still occupy the item's own timeline, so a later cut of it stays in the host's terms.
+     */
+    fun skip(item: LiveVoiceItemId, count: Int): LiveVoiceSampleRange {
         require(count > 0) { "An empty delta has no range" }
         val start = streamEnd
+        itemTotals[item] = (itemTotals[item] ?: 0L) + count
         streamEnd += count
         return range(start, start + count)
     }
