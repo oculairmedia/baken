@@ -57,6 +57,10 @@ val bakenCoreLibraryDir: File? = (providers.gradleProperty("bakenCoreLibraryDir"
 // The loopback suites bind with relays disabled and run by default; a suite that must reach
 // the internet is skipped (via JUnit Assume) unless this is "true".
 tasks.withType<Test>().configureEach {
+    // Kotest (jvm + android host tests) runs on the JUnit Platform. The kotlin.test tests run on
+    // the Jupiter engine (kotlin-test-junit5 is inferred) and the few JUnit 4 tests on the Vintage
+    // engine, side by side with the Kotest specs. See testing/contract/ContractSpec.kt.
+    useJUnitPlatform()
     System.getProperty("runIrohLiveE2E")?.let { systemProperty("runIrohLiveE2E", it) }
     bakenCoreLibraryDir?.let { dir ->
         systemProperty("bakenCore.libraryDir", dir.absolutePath)
@@ -165,6 +169,15 @@ kotlin {
 
         val jvmAndAndroidTest by creating {
             dependsOn(commonTest.get())
+            dependencies {
+                // The JUnit Platform engines for the jvm and android host test tasks: Kotest
+                // (the contract specs), Jupiter (kotlin.test) and Vintage (the JUnit 4 tests).
+                implementation(libs.kotest.runner.junit5)
+                implementation(libs.junit4)
+                runtimeOnly(libs.junit.jupiter.engine)
+                runtimeOnly(libs.junit.vintage.engine)
+                runtimeOnly(libs.junit.platform.launcher)
+            }
         }
 
         getByName("androidMain") {
@@ -218,6 +231,14 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
+                // Kotest for reusable contract specs (testing/contract/). The engine, assertions and
+                // property testing are multiplatform, so specs compile for every target; they RUN on
+                // jvm and android host tests only (the JUnit Platform runner above). wasmJs and
+                // native would need the io.kotest Gradle plugin + KSP, which replaces the kotlin.test
+                // entry point those targets use for the existing tests.
+                implementation(libs.kotest.framework.engine)
+                implementation(libs.kotest.assertions.core)
+                implementation(libs.kotest.property)
                 implementation(libs.turbine)
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)
