@@ -61,7 +61,10 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         self.assertIn("'desktop.png'", script)
         self.assertIn('Get-EligibleFrame $App.Id $ImagePath $LauncherPath', script)
         self.assertIn('Confirm-StableFrame $frame', script)
-        self.assertIn("$Window.Class -ne 'SunAwtFrame'", script)
+        # Nucleus 3's tao runtime owns the app frame; AWT frames are gone.
+        self.assertIn("$AppFrameClass = 'Window Class'", script)
+        self.assertIn('$Window.Class -ne $AppFrameClass', script)
+        self.assertNotIn("'SunAwtFrame'", script)
         self.assertIn('Test-PackagedChild $process $imagePrefix', script)
         self.assertIn('Stopwatch]::StartNew()', script)
         self.assertNotIn('if ($app.MainWindowHandle -ne 0)', script)
