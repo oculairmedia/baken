@@ -5,7 +5,7 @@ import java.io.File
 /**
  * Validates a candidate value for the desktop "local backend data directory"
  * setting — where the BUNDLED local letta-code runtime stores its agents,
- * conversations, and provider credentials (see `LocalRuntimeProviderAuthFile.kt`
+ * conversations, and provider credentials (see `provider/LocalRuntimeProviderAuthFile.kt`
  * and `DesktopLettaCodeRuntime.kt`'s `LETTA_LOCAL_BACKEND_DIR`).
  *
  * File IO (checking existence/writability, creating the directory) is

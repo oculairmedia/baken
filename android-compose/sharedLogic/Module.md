@@ -615,6 +615,10 @@ Local App Server launch contracts and lease-based supervision. Platform launcher
 
 Passive turn identity tracking and bounded completion history. The internal `ObservedTurnTracker` preserves newer activity when duplicate terminals arrive; transport adapters supply observed identities and round-continuation evidence. This package must not publish frames, own engine turns or perform network operations.
 
+# Package com.letta.mobile.data.runtime.provider
+
+Model-provider configuration for the bundled local runtime: the user's OpenAI-compatible endpoint and the runtime's own `providers/auth.json` credential file. Merges keep the other providers in the file, and unparseable contents raise instead of being overwritten. File reads and writes belong to the platform store; validate with [LocalRuntimeProviderConfig](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.provider/-local-runtime-provider-config/index.html) and merge through [LocalRuntimeProviderAuth](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.provider/-local-runtime-provider-auth/index.html).
+
 # Package com.letta.mobile.data.runtime.supervisor
 
 Pure crash/backoff policy and runtime health models. Exit decisions describe ignore/retry/intervention outcomes; process creation and termination remain host effects. Keep process creation and host UI outside crash decisions; feed [RuntimeExit](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-exit/index.html) and [RuntimeHealth](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-health/index.html) into [RuntimeCrashPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy/index.html) under [RuntimeCrashPolicyConfig](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy-config/index.html).

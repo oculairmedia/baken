@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeProviderStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

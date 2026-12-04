@@ -1,6 +1,6 @@
 package com.letta.mobile.desktop.runtime
 
-import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test

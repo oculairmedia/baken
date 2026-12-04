@@ -1,4 +1,4 @@
-package com.letta.mobile.data.runtime
+package com.letta.mobile.data.runtime.provider
 
 /**
  * User-supplied configuration for an OpenAI-compatible endpoint (vLLM,

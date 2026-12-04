@@ -52560,59 +52560,6 @@ public final class com/letta/mobile/data/runtime/LocalBackendDirectoryValidation
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderAuth {
-	public static final field INSTANCE Lcom/letta/mobile/data/runtime/LocalRuntimeProviderAuth;
-	public final fun merge (Ljava/lang/String;Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun merge$default (Lcom/letta/mobile/data/runtime/LocalRuntimeProviderAuth;Ljava/lang/String;Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
-	public final fun readStatus (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-	public static synthetic fun readStatus$default (Lcom/letta/mobile/data/runtime/LocalRuntimeProviderAuth;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-}
-
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderAuthFileCorruptException : java/lang/IllegalStateException {
-	public fun <init> (Ljava/lang/String;)V
-}
-
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderAuthFileKt {
-	public static final field LOCAL_RUNTIME_PROVIDER_NAME Ljava/lang/String;
-	public static final fun mergeLocalRuntimeProviderAuth (Ljava/lang/String;Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun mergeLocalRuntimeProviderAuth$default (Ljava/lang/String;Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun readLocalRuntimeProviderStatus (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-	public static synthetic fun readLocalRuntimeProviderStatus$default (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-}
-
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderConfig {
-	public static final field Companion Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderConfig;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getApiKey ()Ljava/lang/String;
-	public final fun getBaseUrl ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderConfig$Companion {
-	public final fun isValidBaseUrl (Ljava/lang/String;)Z
-}
-
-public final class com/letta/mobile/data/runtime/LocalRuntimeProviderStatus {
-	public fun <init> (Ljava/lang/String;Z)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun copy (Ljava/lang/String;Z)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/runtime/LocalRuntimeProviderStatus;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBaseUrl ()Ljava/lang/String;
-	public final fun getHasApiKey ()Z
-	public fun hashCode ()I
-	public final fun isConfigured ()Z
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/letta/mobile/data/runtime/LoopPhase : java/lang/Enum {
 	public static final field Companion Lcom/letta/mobile/data/runtime/LoopPhase$Companion;
 	public static final field ExecutingClientTool Lcom/letta/mobile/data/runtime/LoopPhase;
@@ -53344,6 +53291,59 @@ public final class com/letta/mobile/data/runtime/host/LocalAppServerTerminatedEx
 public final class com/letta/mobile/data/runtime/host/RuntimeRestartResponder {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
 	public final fun onRuntimeRestarted (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuth {
+	public static final field INSTANCE Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuth;
+	public final fun merge (Ljava/lang/String;Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun merge$default (Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuth;Ljava/lang/String;Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public final fun readStatus (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+	public static synthetic fun readStatus$default (Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuth;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuthFileCorruptException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuthFileKt {
+	public static final field LOCAL_RUNTIME_PROVIDER_NAME Ljava/lang/String;
+	public static final fun mergeLocalRuntimeProviderAuth (Ljava/lang/String;Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun mergeLocalRuntimeProviderAuth$default (Ljava/lang/String;Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun readLocalRuntimeProviderStatus (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+	public static synthetic fun readLocalRuntimeProviderStatus$default (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig {
+	public static final field Companion Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApiKey ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderConfig$Companion {
+	public final fun isValidBaseUrl (Ljava/lang/String;)Z
+}
+
+public final class com/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/runtime/provider/LocalRuntimeProviderStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getHasApiKey ()Z
+	public fun hashCode ()I
+	public final fun isConfigured ()Z
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/runtime/supervisor/RuntimeCrashDecision {
@@ -84923,4 +84923,3 @@ public final class com/letta/mobile/util/time/TimeLabels {
 	public final fun duration (JZ)Ljava/lang/String;
 	public static synthetic fun duration$default (Lcom/letta/mobile/util/time/TimeLabels;JZILjava/lang/Object;)Ljava/lang/String;
 }
-

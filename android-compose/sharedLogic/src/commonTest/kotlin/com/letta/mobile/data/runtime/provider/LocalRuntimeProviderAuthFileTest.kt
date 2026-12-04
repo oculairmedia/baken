@@ -1,4 +1,4 @@
-package com.letta.mobile.data.runtime
+package com.letta.mobile.data.runtime.provider
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,8 +1,8 @@
 package com.letta.mobile.desktop
 
 import com.letta.mobile.data.model.DisplayNames
-import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
-import com.letta.mobile.data.runtime.LocalRuntimeProviderStatus
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderStatus
 import com.letta.mobile.data.runtime.supervisor.RuntimeHealth
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsConfirm

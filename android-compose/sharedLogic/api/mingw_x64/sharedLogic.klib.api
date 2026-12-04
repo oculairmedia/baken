@@ -61012,6 +61012,48 @@ final class com.letta.mobile.data.runtime.host/RuntimeRestartResponder { // com.
     final suspend fun onRuntimeRestarted() // com.letta.mobile.data.runtime.host/RuntimeRestartResponder.onRuntimeRestarted|onRuntimeRestarted(){}[0]
 }
 
+final class com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuthFileCorruptException : kotlin/IllegalStateException { // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuthFileCorruptException|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuthFileCorruptException.<init>|<init>(kotlin.String){}[0]
+}
+
+final class com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig { // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig|null[0]
+    constructor <init>(kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+    final val apiKey // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.apiKey|{}apiKey[0]
+        final fun <get-apiKey>(): kotlin/String? // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.apiKey.<get-apiKey>|<get-apiKey>(){}[0]
+    final val baseUrl // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.baseUrl|{}baseUrl[0]
+        final fun <get-baseUrl>(): kotlin/String // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.copy|copy(kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.Companion|null[0]
+        final fun isValidBaseUrl(kotlin/String): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig.Companion.isValidBaseUrl|isValidBaseUrl(kotlin.String){}[0]
+    }
+}
+
+final class com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus { // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus|null[0]
+    constructor <init>(kotlin/String?, kotlin/Boolean) // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.<init>|<init>(kotlin.String?;kotlin.Boolean){}[0]
+
+    final val baseUrl // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.baseUrl|{}baseUrl[0]
+        final fun <get-baseUrl>(): kotlin/String? // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
+    final val hasApiKey // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.hasApiKey|{}hasApiKey[0]
+        final fun <get-hasApiKey>(): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.hasApiKey.<get-hasApiKey>|<get-hasApiKey>(){}[0]
+    final val isConfigured // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.isConfigured|{}isConfigured[0]
+        final fun <get-isConfigured>(): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.isConfigured.<get-isConfigured>|<get-isConfigured>(){}[0]
+
+    final fun component1(): kotlin/String? // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.component2|component2(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/Boolean = ...): com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.copy|copy(kotlin.String?;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.runtime.supervisor/RuntimeCrashPolicy { // com.letta.mobile.data.runtime.supervisor/RuntimeCrashPolicy|null[0]
     constructor <init>(com.letta.mobile.data.runtime.supervisor/RuntimeCrashPolicyConfig = ...) // com.letta.mobile.data.runtime.supervisor/RuntimeCrashPolicy.<init>|<init>(com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicyConfig){}[0]
 
@@ -61517,48 +61559,6 @@ final class com.letta.mobile.data.runtime/LiveRetry { // com.letta.mobile.data.r
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.runtime/LiveRetry.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.runtime/LiveRetry.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.runtime/LiveRetry.toString|toString(){}[0]
-}
-
-final class com.letta.mobile.data.runtime/LocalRuntimeProviderAuthFileCorruptException : kotlin/IllegalStateException { // com.letta.mobile.data.runtime/LocalRuntimeProviderAuthFileCorruptException|null[0]
-    constructor <init>(kotlin/String) // com.letta.mobile.data.runtime/LocalRuntimeProviderAuthFileCorruptException.<init>|<init>(kotlin.String){}[0]
-}
-
-final class com.letta.mobile.data.runtime/LocalRuntimeProviderConfig { // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig|null[0]
-    constructor <init>(kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.<init>|<init>(kotlin.String;kotlin.String?){}[0]
-
-    final val apiKey // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.apiKey|{}apiKey[0]
-        final fun <get-apiKey>(): kotlin/String? // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.apiKey.<get-apiKey>|<get-apiKey>(){}[0]
-    final val baseUrl // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.baseUrl|{}baseUrl[0]
-        final fun <get-baseUrl>(): kotlin/String // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
-
-    final fun component1(): kotlin/String // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.component1|component1(){}[0]
-    final fun component2(): kotlin/String? // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.runtime/LocalRuntimeProviderConfig // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.copy|copy(kotlin.String;kotlin.String?){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.toString|toString(){}[0]
-
-    final object Companion { // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.Companion|null[0]
-        final fun isValidBaseUrl(kotlin/String): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderConfig.Companion.isValidBaseUrl|isValidBaseUrl(kotlin.String){}[0]
-    }
-}
-
-final class com.letta.mobile.data.runtime/LocalRuntimeProviderStatus { // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus|null[0]
-    constructor <init>(kotlin/String?, kotlin/Boolean) // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.<init>|<init>(kotlin.String?;kotlin.Boolean){}[0]
-
-    final val baseUrl // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.baseUrl|{}baseUrl[0]
-        final fun <get-baseUrl>(): kotlin/String? // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
-    final val hasApiKey // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.hasApiKey|{}hasApiKey[0]
-        final fun <get-hasApiKey>(): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.hasApiKey.<get-hasApiKey>|<get-hasApiKey>(){}[0]
-    final val isConfigured // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.isConfigured|{}isConfigured[0]
-        final fun <get-isConfigured>(): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.isConfigured.<get-isConfigured>|<get-isConfigured>(){}[0]
-
-    final fun component1(): kotlin/String? // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.component1|component1(){}[0]
-    final fun component2(): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.component2|component2(){}[0]
-    final fun copy(kotlin/String? = ..., kotlin/Boolean = ...): com.letta.mobile.data.runtime/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.copy|copy(kotlin.String?;kotlin.Boolean){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.letta.mobile.data.runtime/LocalRuntimeProviderStatus.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.runtime/OnDeviceModelFollowPlan { // com.letta.mobile.data.runtime/OnDeviceModelFollowPlan|null[0]
@@ -83084,6 +83084,11 @@ final object com.letta.mobile.data.runs/RunFormat { // com.letta.mobile.data.run
     final fun summaryLine(com.letta.mobile.data.model/Run): kotlin/String // com.letta.mobile.data.runs/RunFormat.summaryLine|summaryLine(com.letta.mobile.data.model.Run){}[0]
 }
 
+final object com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuth { // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuth|null[0]
+    final fun merge(kotlin/String?, com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig, kotlin/String, kotlin/String = ...): kotlin/String // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuth.merge|merge(kotlin.String?;com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig;kotlin.String;kotlin.String){}[0]
+    final fun readStatus(kotlin/String?, kotlin/String = ...): com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime.provider/LocalRuntimeProviderAuth.readStatus|readStatus(kotlin.String?;kotlin.String){}[0]
+}
+
 final object com.letta.mobile.data.runtime/ApprovalRelay { // com.letta.mobile.data.runtime/ApprovalRelay|null[0]
     final const val AGENT_ID // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID|{}AGENT_ID[0]
         final fun <get-AGENT_ID>(): kotlin/String // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID.<get-AGENT_ID>|<get-AGENT_ID>(){}[0]
@@ -83102,11 +83107,6 @@ final object com.letta.mobile.data.runtime/ApprovalRelay { // com.letta.mobile.d
     final fun decodeApprovals(kotlinx.serialization.json/JsonElement?): kotlin.collections/List<com.letta.mobile.data.runtime/PendingApprovalDetails> // com.letta.mobile.data.runtime/ApprovalRelay.decodeApprovals|decodeApprovals(kotlinx.serialization.json.JsonElement?){}[0]
     final fun encodeApprovals(kotlin.collections/List<com.letta.mobile.data.runtime/PendingApprovalDetails>): kotlinx.serialization.json/JsonArray // com.letta.mobile.data.runtime/ApprovalRelay.encodeApprovals|encodeApprovals(kotlin.collections.List<com.letta.mobile.data.runtime.PendingApprovalDetails>){}[0]
     final fun encodeFrame(com.letta.mobile.data.runtime/RelayedPendingApprovals, kotlin/String): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.runtime/ApprovalRelay.encodeFrame|encodeFrame(com.letta.mobile.data.runtime.RelayedPendingApprovals;kotlin.String){}[0]
-}
-
-final object com.letta.mobile.data.runtime/LocalRuntimeProviderAuth { // com.letta.mobile.data.runtime/LocalRuntimeProviderAuth|null[0]
-    final fun merge(kotlin/String?, com.letta.mobile.data.runtime/LocalRuntimeProviderConfig, kotlin/String, kotlin/String = ...): kotlin/String // com.letta.mobile.data.runtime/LocalRuntimeProviderAuth.merge|merge(kotlin.String?;com.letta.mobile.data.runtime.LocalRuntimeProviderConfig;kotlin.String;kotlin.String){}[0]
-    final fun readStatus(kotlin/String?, kotlin/String = ...): com.letta.mobile.data.runtime/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime/LocalRuntimeProviderAuth.readStatus|readStatus(kotlin.String?;kotlin.String){}[0]
 }
 
 final object com.letta.mobile.data.runtime/OnDeviceModelFollowPolicy { // com.letta.mobile.data.runtime/OnDeviceModelFollowPolicy|null[0]
@@ -84786,8 +84786,8 @@ final const val com.letta.mobile.data.repository.api/LIST_ROSTER_MAX_AGE_MS // c
     final fun <get-LIST_ROSTER_MAX_AGE_MS>(): kotlin/Long // com.letta.mobile.data.repository.api/LIST_ROSTER_MAX_AGE_MS.<get-LIST_ROSTER_MAX_AGE_MS>|<get-LIST_ROSTER_MAX_AGE_MS>(){}[0]
 final const val com.letta.mobile.data.repository.modelcontrol/PROVIDER_FIELD_BASE_URL // com.letta.mobile.data.repository.modelcontrol/PROVIDER_FIELD_BASE_URL|{}PROVIDER_FIELD_BASE_URL[0]
     final fun <get-PROVIDER_FIELD_BASE_URL>(): kotlin/String // com.letta.mobile.data.repository.modelcontrol/PROVIDER_FIELD_BASE_URL.<get-PROVIDER_FIELD_BASE_URL>|<get-PROVIDER_FIELD_BASE_URL>(){}[0]
-final const val com.letta.mobile.data.runtime/LOCAL_RUNTIME_PROVIDER_NAME // com.letta.mobile.data.runtime/LOCAL_RUNTIME_PROVIDER_NAME|{}LOCAL_RUNTIME_PROVIDER_NAME[0]
-    final fun <get-LOCAL_RUNTIME_PROVIDER_NAME>(): kotlin/String // com.letta.mobile.data.runtime/LOCAL_RUNTIME_PROVIDER_NAME.<get-LOCAL_RUNTIME_PROVIDER_NAME>|<get-LOCAL_RUNTIME_PROVIDER_NAME>(){}[0]
+final const val com.letta.mobile.data.runtime.provider/LOCAL_RUNTIME_PROVIDER_NAME // com.letta.mobile.data.runtime.provider/LOCAL_RUNTIME_PROVIDER_NAME|{}LOCAL_RUNTIME_PROVIDER_NAME[0]
+    final fun <get-LOCAL_RUNTIME_PROVIDER_NAME>(): kotlin/String // com.letta.mobile.data.runtime.provider/LOCAL_RUNTIME_PROVIDER_NAME.<get-LOCAL_RUNTIME_PROVIDER_NAME>|<get-LOCAL_RUNTIME_PROVIDER_NAME>(){}[0]
 final const val com.letta.mobile.data.runtime/SESSION_RECONNECT_GRACE_MS // com.letta.mobile.data.runtime/SESSION_RECONNECT_GRACE_MS|{}SESSION_RECONNECT_GRACE_MS[0]
     final fun <get-SESSION_RECONNECT_GRACE_MS>(): kotlin/Long // com.letta.mobile.data.runtime/SESSION_RECONNECT_GRACE_MS.<get-SESSION_RECONNECT_GRACE_MS>|<get-SESSION_RECONNECT_GRACE_MS>(){}[0]
 final const val com.letta.mobile.data.schedules/SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE // com.letta.mobile.data.schedules/SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE|{}SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE[0]
@@ -85274,11 +85274,11 @@ final fun com.letta.mobile.data.repository/defaultCronScope(): kotlinx.coroutine
 final fun com.letta.mobile.data.repository/mergeLastChatSelection(com.letta.mobile.data.repository/LastChatSelection?, kotlin/String, kotlin/String?, kotlin/String?): com.letta.mobile.data.repository/LastChatSelection? // com.letta.mobile.data.repository/mergeLastChatSelection|mergeLastChatSelection(com.letta.mobile.data.repository.LastChatSelection?;kotlin.String;kotlin.String?;kotlin.String?){}[0]
 final fun com.letta.mobile.data.repository/shouldUseIrohTransport(kotlin/String?): kotlin/Boolean // com.letta.mobile.data.repository/shouldUseIrohTransport|shouldUseIrohTransport(kotlin.String?){}[0]
 final fun com.letta.mobile.data.runtime.host/parseLocalAppServerListenUrl(kotlin/String): kotlin/String? // com.letta.mobile.data.runtime.host/parseLocalAppServerListenUrl|parseLocalAppServerListenUrl(kotlin.String){}[0]
+final fun com.letta.mobile.data.runtime.provider/mergeLocalRuntimeProviderAuth(kotlin/String?, com.letta.mobile.data.runtime.provider/LocalRuntimeProviderConfig, kotlin/String, kotlin/String = ...): kotlin/String // com.letta.mobile.data.runtime.provider/mergeLocalRuntimeProviderAuth|mergeLocalRuntimeProviderAuth(kotlin.String?;com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig;kotlin.String;kotlin.String){}[0]
+final fun com.letta.mobile.data.runtime.provider/readLocalRuntimeProviderStatus(kotlin/String?, kotlin/String = ...): com.letta.mobile.data.runtime.provider/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime.provider/readLocalRuntimeProviderStatus|readLocalRuntimeProviderStatus(kotlin.String?;kotlin.String){}[0]
 final fun com.letta.mobile.data.runtime/frameMessageType(kotlin/String): kotlin/String? // com.letta.mobile.data.runtime/frameMessageType|frameMessageType(kotlin.String){}[0]
 final fun com.letta.mobile.data.runtime/isTurnAlreadyActiveMessage(kotlin/String?): kotlin/Boolean // com.letta.mobile.data.runtime/isTurnAlreadyActiveMessage|isTurnAlreadyActiveMessage(kotlin.String?){}[0]
-final fun com.letta.mobile.data.runtime/mergeLocalRuntimeProviderAuth(kotlin/String?, com.letta.mobile.data.runtime/LocalRuntimeProviderConfig, kotlin/String, kotlin/String = ...): kotlin/String // com.letta.mobile.data.runtime/mergeLocalRuntimeProviderAuth|mergeLocalRuntimeProviderAuth(kotlin.String?;com.letta.mobile.data.runtime.LocalRuntimeProviderConfig;kotlin.String;kotlin.String){}[0]
 final fun com.letta.mobile.data.runtime/permissionGovernedTurnStackSpec(com.letta.mobile.data.runtime/PermissionModeRegistry?, com.letta.mobile.data.transport.appserver/AppServerRuntimeStartClientInfo = ..., com.letta.mobile.data.transport.appserver/AppServerPermissionMode = ..., kotlin/Function0<kotlin/String> = ..., com.letta.mobile.data.controller.extras/ExternalToolRegistry? = ..., com.letta.mobile.data.runtime/DurableTurnDelivery = ...): com.letta.mobile.data.runtime/AppServerTurnStackSpec // com.letta.mobile.data.runtime/permissionGovernedTurnStackSpec|permissionGovernedTurnStackSpec(com.letta.mobile.data.runtime.PermissionModeRegistry?;com.letta.mobile.data.transport.appserver.AppServerRuntimeStartClientInfo;com.letta.mobile.data.transport.appserver.AppServerPermissionMode;kotlin.Function0<kotlin.String>;com.letta.mobile.data.controller.extras.ExternalToolRegistry?;com.letta.mobile.data.runtime.DurableTurnDelivery){}[0]
-final fun com.letta.mobile.data.runtime/readLocalRuntimeProviderStatus(kotlin/String?, kotlin/String = ...): com.letta.mobile.data.runtime/LocalRuntimeProviderStatus // com.letta.mobile.data.runtime/readLocalRuntimeProviderStatus|readLocalRuntimeProviderStatus(kotlin.String?;kotlin.String){}[0]
 final fun com.letta.mobile.data.schedules.leases/leaseSpan(com.letta.mobile.data.schedules.leases/Lease, kotlinx.datetime/LocalDate, kotlinx.datetime/TimeZone): com.letta.mobile.data.schedules.leases/LeaseSpan? // com.letta.mobile.data.schedules.leases/leaseSpan|leaseSpan(com.letta.mobile.data.schedules.leases.Lease;kotlinx.datetime.LocalDate;kotlinx.datetime.TimeZone){}[0]
 final fun com.letta.mobile.data.schedules.runs/cronRunRecords(com.letta.mobile.data.transport.appserver/AppServerInboundFrame.CronRunsResponse): kotlin.collections/List<com.letta.mobile.data.schedules/RunRecord> // com.letta.mobile.data.schedules.runs/cronRunRecords|cronRunRecords(com.letta.mobile.data.transport.appserver.AppServerInboundFrame.CronRunsResponse){}[0]
 final fun com.letta.mobile.data.schedules.runs/cronRunRecords(kotlinx.serialization.json/JsonObject?): kotlin.collections/List<com.letta.mobile.data.schedules/RunRecord> // com.letta.mobile.data.schedules.runs/cronRunRecords|cronRunRecords(kotlinx.serialization.json.JsonObject?){}[0]

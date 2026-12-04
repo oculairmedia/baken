@@ -105,8 +105,8 @@ android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/reposito
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/SelfTodoRepository.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/modelcontrol/OAuthWire.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/subagent/SubagentCorrelator.kt
-android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/LocalRuntimeProviderAuthFile.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/TurnFailureNotice.kt
+android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/provider/LocalRuntimeProviderAuthFile.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/stream/SseParser.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/system1/System1Client.kt
 android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelineRemotePage.kt

@@ -1,9 +1,9 @@
 package com.letta.mobile.desktop.runtime
 
-import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
-import com.letta.mobile.data.runtime.LocalRuntimeProviderStatus
-import com.letta.mobile.data.runtime.mergeLocalRuntimeProviderAuth
-import com.letta.mobile.data.runtime.readLocalRuntimeProviderStatus
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderConfig
+import com.letta.mobile.data.runtime.provider.LocalRuntimeProviderStatus
+import com.letta.mobile.data.runtime.provider.mergeLocalRuntimeProviderAuth
+import com.letta.mobile.data.runtime.provider.readLocalRuntimeProviderStatus
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -11,7 +11,7 @@ import java.time.Instant
 
 /**
  * Desktop-side binding for the shared local-runtime provider config
- * (`com.letta.mobile.data.runtime.LocalRuntimeProviderAuthFile`). This is
+ * (`com.letta.mobile.data.runtime.provider.LocalRuntimeProviderAuthFile`). This is
  * intentionally just IO: parsing/merge policy lives in `sharedLogic` per
  * the module's cardinal rule.
  *

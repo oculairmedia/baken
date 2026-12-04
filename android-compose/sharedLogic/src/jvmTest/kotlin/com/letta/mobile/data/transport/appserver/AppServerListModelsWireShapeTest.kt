@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * Captured by spawning `node letta.js server --backend local --listen
  * ws://127.0.0.1:0` against a scratch `LETTA_LOCAL_BACKEND_DIR` with a
  * configured `lc-openai-compatible` provider (the exact provider name/type
- * [com.letta.mobile.data.runtime.LOCAL_RUNTIME_PROVIDER_NAME] writes),
+ * [com.letta.mobile.data.runtime.provider.LOCAL_RUNTIME_PROVIDER_NAME] writes),
  * sending a raw `{"type":"list_models","request_id":"..."}` command over a
  * plain WebSocket, and recording the response verbatim. This is what
  * grounds the claim that the runtime genuinely answers `list_models` (unlike
