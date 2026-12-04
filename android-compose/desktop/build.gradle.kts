@@ -4,6 +4,8 @@ import dev.nucleusframework.desktop.application.dsl.ReleaseType
 import dev.nucleusframework.desktop.application.dsl.SigningAlgorithm
 import org.gradle.jvm.toolchain.JavaInstallationMetadata
 import org.gradle.jvm.toolchain.JavaLanguageVersion
+import dev.nucleusframework.desktop.application.dsl.GraalvmDistribution
+import dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
@@ -601,6 +603,8 @@ nucleus.application {
     providers.gradleProperty("readyFile").orNull?.let { jvmArgs("-Dletta.desktop.readyFile=$it") }
     providers.gradleProperty("probeFile").orNull?.let { jvmArgs("-Dletta.desktop.probeFile=$it") }
     providers.gradleProperty("desktopUserHome").orNull?.let { jvmArgs("-Duser.home=$it") }
+    // -PperfReport=<path> runs the perf harness's scripted session and quits (UnattendedPerfRun, scripts/desktop/native-perf.py).
+    providers.gradleProperty("perfReport").orNull?.let { jvmArgs("-Dletta.desktop.perfReport=$it") }
 
     // The GraalVM native image is the release build (release.yml, desktop.yml); the JVM distribution
     // is the fallback artifact, from the same source tree. The committed metadata under src/main/graalvm
@@ -625,6 +629,11 @@ nucleus.application {
         nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
         // The native bindings' full shape, generated from the classpath (generateNativeBindingMetadata).
         buildArgs.add("-H:ConfigurationFileDirectories=${nativeBindingMetadataDir.get().asFile.absolutePath}")
+        // A/B knobs for the perf harness (desktop-graalvm.yml's native_args input), off by default:
+        // -PnativeImageArgs="<extra native-image args>", -PnativeGc=SERIAL|G1|EPSILON, -PnativeDistribution=COMMUNITY|ORACLE.
+        providers.gradleProperty("nativeImageArgs").orNull?.split(' ')?.filter(String::isNotBlank)?.let(buildArgs::addAll)
+        providers.gradleProperty("nativeGc").orNull?.let { garbageCollector = NativeImageGarbageCollector.valueOf(it) }
+        providers.gradleProperty("nativeDistribution").orNull?.let { toolchain { distribution = GraalvmDistribution.valueOf(it) } }
     }
 
     // Nucleus' JVM startup pack: compact heap (-Xms32m, MaxRAMPercentage=25), one flattened jar,

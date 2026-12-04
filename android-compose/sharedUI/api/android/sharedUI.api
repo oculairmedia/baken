@@ -2055,6 +2055,10 @@ public final class com/letta/mobile/ui/chat/surface/timeline/TimelineDeferredBod
 	public static final field ROOT Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/chat/surface/timeline/TimelineListProbeKt {
+	public static final fun getLocalTimelineListProbe ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowCompactionKt {
 	public static final fun CompactionDividerRow (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }

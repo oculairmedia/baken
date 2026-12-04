@@ -163,7 +163,7 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopCha
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatDefaultShimTransport.kt 73
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatGateway.kt 122
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatHostTargets.kt 33
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatModels.kt 373
+android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatModels.kt 226
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatRemoteSender.kt 56
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatRunPhases.kt 105
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatSendUiSink.kt 126
