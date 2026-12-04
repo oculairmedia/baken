@@ -66,6 +66,12 @@ module_name_repetitions = "allow"
 # Protocol prose names wire terms (NodeId, frame_part) constantly; backticking every one hurts reading.
 doc_markdown = "allow"
 
+# Tests run optimized: the core-sim scenarios step thousands of entries through virtual time, and
+# in an unoptimized build three of them took over 15 CPU-minutes each (21/21 pass in ~20 s at -O2).
+# Debug assertions and overflow checks stay on.
+[profile.test]
+opt-level = 2
+
 # The shipped combined library (core-ffi): smallest code, one codegen unit, full LTO, symbols
 # stripped. Panics unwind so UniFFI turns one into an error instead of aborting the host app.
 [profile.ffi-release]
