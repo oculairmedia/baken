@@ -28,7 +28,7 @@ class DesktopNativeProbesTest {
 
         val detail = DesktopNativeProbes(clipboard).clipboardRoundTrip()
 
-        val match = Regex("^read (\S*) wrote (\S+)$").matchEntire(detail)
+        val match = Regex("""^read (\S*) wrote (\S+)$""").matchEntire(detail)
         assertEquals(NativeProbeRun.digest("from-the-os"), match?.groupValues?.get(1))
         assertFalse(detail.contains("from-the-os"), "clipboard text must never reach the report")
         assertEquals((clipboard.entry?.nativeClipEntry as StringSelection).getTransferData(DataFlavor.stringFlavor), match?.groupValues?.get(2))
