@@ -45,11 +45,9 @@ object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
 
 /** Fixed-model wake engine; instantiate a new engine when the selected model changes. */
 class OpenWakeWordEngine(
-    private val model: OpenWakeWordPhrase = OpenWakeWordCatalog.default,
+    private val model: OpenWakeWordPhrase,
     private val inferenceFactory: OpenWakeWordInferenceFactory,
-    private val framesAbove: Int = 1,
 ) : WakeWordEngine {
-    init { require(framesAbove > 0) }
 
     override val descriptor: WakeWordEngineDescriptor = WakeWordEngineDescriptor(
         id = WakeWordEngineId("openwakeword"),
@@ -57,16 +55,16 @@ class OpenWakeWordEngine(
         languages = setOf(WakeLanguage.English),
         maxPhrases = 1,
         format = AudioFrameFormat(sampleRateHz = SAMPLE_RATE, frameSamples = FRAME),
-        requiredAssets = listOf(OpenWakeWordCatalog.melAsset, OpenWakeWordCatalog.embeddingAsset, model.asset),
+        requiredAssets = listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding, model.asset),
     )
 
     override suspend fun open(assets: ReadyWakeWordAssets): WakeWordSessionResult {
         if (!assets.covers(descriptor.requiredAssets)) return WakeWordSessionResult.Failed(WakeWordOpenFailure.ASSET_MISSING)
         return try {
-            val mel = assets.handle(OpenWakeWordCatalog.melAsset.id)!!.bytes()
-            val embedding = assets.handle(OpenWakeWordCatalog.embeddingAsset.id)!!.bytes()
+            val mel = assets.handle(OpenWakeWordSharedModels.mel.id)!!.bytes()
+            val embedding = assets.handle(OpenWakeWordSharedModels.embedding.id)!!.bytes()
             val wake = assets.handle(model.asset.id)!!.bytes()
-            WakeWordSessionResult.Opened(Session(model, inferenceFactory.open(mel, embedding, wake), framesAbove))
+            WakeWordSessionResult.Opened(Session(model, inferenceFactory.open(mel, embedding, wake)))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: UnsupportedOperationException) {
@@ -84,20 +82,16 @@ private const val MEL_ROWS = 76
 private const val MEL_BINS = 32
 private const val EMB_ROWS = 16
 private const val EMB_SIZE = 96
-private const val COOLDOWN_SAMPLES = SAMPLE_RATE * 2L
 
 private class Session(
     private val model: OpenWakeWordPhrase,
     private val inference: OpenWakeWordInference,
-    private val framesAbove: Int,
 ) : WakeWordSession {
     private var phrase: WakePhrase? = null
     private var closed = false
     private var pending = ShortArray(0)
     private val mel = ArrayDeque<FloatArray>()
     private val embeddings = ArrayDeque<FloatArray>()
-    private var above = 0
-    private var lastFire: Long? = null
     private var nextStart: Long? = null
 
     init { reset() }
@@ -107,7 +101,7 @@ private class Session(
         val outcomes = phrases.map { candidate ->
             val rejection = when {
                 candidate.language != WakeLanguage.English -> PhraseRejection.UNSUPPORTED_LANGUAGE
-                !candidate.text.equals(model.spokenLabel, ignoreCase = true) -> PhraseRejection.UNPRONOUNCEABLE
+                candidate.modelId != model.modelId -> PhraseRejection.UNPRONOUNCEABLE
                 phrase != null -> PhraseRejection.TOO_MANY
                 else -> null
             }
@@ -158,13 +152,7 @@ private class Session(
         val flatEmbeddings = FloatArray(EMB_ROWS * EMB_SIZE)
         embeddings.forEachIndexed { i, row -> row.copyInto(flatEmbeddings, i * EMB_SIZE) }
         val score = inference.score(flatEmbeddings)
-        above = if (score >= selected.sensitivity.threshold) above + 1 else 0
         val end = frame.start.value + MEL_PAD
-        val last = lastFire
-        val coolingDown = last != null && end - last < COOLDOWN_SAMPLES
-        if (above < framesAbove || coolingDown) return null
-        lastFire = end
-        above = 0
         return WakeWordHit(selected, DetectionConfidence(score), SamplePosition(end))
     }
 
@@ -173,7 +161,6 @@ private class Session(
         mel.clear()
         repeat(MEL_ROWS) { mel.addLast(FloatArray(MEL_BINS) { 1f }) }
         embeddings.clear()
-        above = 0
         nextStart = null
     }
 

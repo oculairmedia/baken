@@ -1,0 +1,94 @@
+{
+  "entries": [
+    {
+      "modelId": "hey_jarvis_v0.1",
+      "label": "Hey Jarvis",
+      "file": "hey_jarvis_v0.1.onnx",
+      "sha256": "94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb",
+      "sizeBytes": 1271370,
+      "defaultSensitivity": 0.5,
+      "licence": "openWakeWord stock (CC BY-NC-SA)",
+      "devOnly": true
+    },
+    {
+      "modelId": "hey_mycroft_v0.1",
+      "label": "Hey Mycroft",
+      "file": "hey_mycroft_v0.1.onnx",
+      "sha256": "c2a311e8fa1338de89c31b3b46dc4dffd4af2f9a8d6ddead48893c2d301b1f18",
+      "sizeBytes": 857691,
+      "defaultSensitivity": 0.5,
+      "licence": "openWakeWord stock (CC BY-NC-SA)",
+      "devOnly": true
+    },
+    {
+      "modelId": "alexa_v0.1",
+      "label": "Alexa",
+      "file": "alexa_v0.1.onnx",
+      "sha256": "6ff566a01d12670e8d9e3c59da32651db1575d17272a601b7f8a39283dfbae3e",
+      "sizeBytes": 854246,
+      "defaultSensitivity": 0.5,
+      "licence": "openWakeWord stock (CC BY-NC-SA)",
+      "devOnly": true
+    },
+    {
+      "modelId": "hey_alba",
+      "label": "Hey Alba",
+      "file": "hey_alba.onnx",
+      "sha256": "c7a319fccf5f826f2939e99d45865714933b447325aaa4bda76f9799ea1a3a9c",
+      "sizeBytes": 206975,
+      "defaultSensitivity": 0.2,
+      "licence": "Community model (personal use; training data not cleared for commercial use)",
+      "devOnly": true
+    },
+    {
+      "modelId": "computer_v2",
+      "label": "Computer / Hey Computer",
+      "file": "computer_v2.onnx",
+      "sha256": "5e8157e8a0b2bbf4708452ccf8d0dc3397b6e81fba4dad097a8ba9192894ab3a",
+      "sizeBytes": 208138,
+      "defaultSensitivity": 0.5,
+      "licence": "Community model (personal use; training data not cleared for commercial use)",
+      "devOnly": true
+    },
+    {
+      "modelId": "hey_chatterbox",
+      "label": "Hey Chatterbox",
+      "file": "hey_chatterbox.onnx",
+      "sha256": "d9d8a6a2092d09e518a71293fff8dcc24417b0ff4d55177ad56abf0c1a6d0c00",
+      "sizeBytes": 206987,
+      "defaultSensitivity": 0.5,
+      "licence": "Community model (personal use; training data not cleared for commercial use)",
+      "devOnly": true
+    },
+    {
+      "modelId": "mirror_mirror",
+      "label": "Mirror Mirror",
+      "file": "mirror_mirror.onnx",
+      "sha256": "c45a7a43fd988ff902c3d6586e24d1093574f2da95abf6719429841da5308267",
+      "sizeBytes": 208157,
+      "defaultSensitivity": 0.5,
+      "licence": "Community model (personal use; training data not cleared for commercial use)",
+      "devOnly": true
+    },
+    {
+      "modelId": "r2d2",
+      "label": "R2-D2",
+      "file": "r2d2.onnx",
+      "sha256": "d6caf6986429ea4de627e046f5f0f55c07c5288331797a18d73920a9838ab37c",
+      "sizeBytes": 208127,
+      "defaultSensitivity": 0.5,
+      "licence": "Community model (personal use; training data not cleared for commercial use)",
+      "devOnly": true
+    },
+    {
+      "modelId": "alexa_v1",
+      "label": "Alexa (Apache 2.0 model)",
+      "file": "alexa_v1.onnx",
+      "sha256": "f8a87c0038ad0fc66c9ad544d214ae706daf45cba38ee5503d63f263a61fe41d",
+      "sizeBytes": 215505,
+      "defaultSensitivity": 0.5,
+      "licence": "Community model, Apache 2.0 (commercial use allowed; Alexa is an Amazon trademark)",
+      "devOnly": false
+    }
+  ]
+}

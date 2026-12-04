@@ -61,8 +61,9 @@ enum class WakePhraseProblem {
 }
 
 /**
- * A wake phrase the person typed: its text, language and sensitivity. Construction validates the
- * text ([problemWith] must be null); trimmed text is stored.
+ * A wake phrase's display text, language and sensitivity. Typed phrases leave [modelId] null;
+ * fixed-set engines identify a model by [modelId], independently of its display text. Construction
+ * validates the text ([problemWith] must be null); trimmed text is stored.
  */
 data class WakePhrase(
     /** The phrase, trimmed. */
@@ -71,6 +72,8 @@ data class WakePhrase(
     val language: WakeLanguage = WakeLanguage.English,
     /** How readily it triggers. */
     val sensitivity: WakeSensitivity = WakeSensitivity.Default,
+    /** Stable fixed-set model id, or null for typed or enrolled phrases. */
+    val modelId: String? = null,
 ) {
     init {
         require(problemWith(text) == null) { "Invalid wake phrase" }

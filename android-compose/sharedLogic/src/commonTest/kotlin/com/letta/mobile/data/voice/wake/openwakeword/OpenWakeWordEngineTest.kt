@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.audio.AudioFrame
 import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.wake.WakeWordSessionResult
+import com.letta.mobile.data.voice.wake.PhraseOutcome
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
 import com.letta.mobile.data.voice.wake.assets.WakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.WakeWordAsset
@@ -12,25 +13,18 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OpenWakeWordEngineTest {
     @Test
-    fun catalogMatchesPrototype() {
-        val expected = listOf(
-            "hey_jarvis_v0.1", "hey_mycroft_v0.1", "alexa_v0.1", "hey_alba", "computer_v2",
-            "hey_chatterbox", "mirror_mirror", "r2d2", "alexa_v1",
+    fun scoresAreRawAndIdentitySurvivesLabelChange() = runTest {
+        val model = OpenWakeWordPhrase(
+            "model_a", "Renamed label", "model_a.onnx", "a".repeat(64), 1, 0.2f, "test", false,
         )
-        assertEquals(expected, OpenWakeWordCatalog.phrases.map { it.id })
-        assertEquals(0.8f, OpenWakeWordCatalog.default.defaultThreshold)
-        assertEquals("Hey Alba", OpenWakeWordCatalog.default.spokenLabel)
-    }
-
-    @Test
-    fun windowsThresholdAndCooldown() = runTest {
         val fake = FakeInference()
-        val engine = OpenWakeWordEngine(inferenceFactory = OpenWakeWordInferenceFactory { _, _, _ -> fake }, framesAbove = 2)
+        val engine = OpenWakeWordEngine(model, OpenWakeWordInferenceFactory { _, _, _ -> fake })
         val assets = ReadyWakeWordAssets(engine.descriptor.requiredAssets.associate { asset ->
             asset.id to object : WakeAssetHandle {
                 override val asset: WakeWordAsset = asset
@@ -38,18 +32,17 @@ class OpenWakeWordEngineTest {
             }
         })
         val session = (engine.open(assets) as WakeWordSessionResult.Opened).session
-        session.setPhrases(listOf(WakePhrase("Hey Alba", sensitivity = WakeSensitivity(0.2f))))
+        val saved = WakePhrase("Old label", sensitivity = WakeSensitivity(0.01f), modelId = "model_a")
+        assertIs<PhraseOutcome.Accepted>(session.setPhrases(listOf(saved)).single())
         fun frame(i: Int) = AudioFrame(ShortArray(1280) { i.toShort() }, SamplePosition(i * 1280L))
-        for (i in 0 until 17) assertNull(session.process(frame(i)))
-        assertEquals(16, fake.melCalls)
-        assertEquals(1, fake.scoreCalls)
-        val hit = assertNotNull(session.process(frame(17)))
-        assertEquals(17 * 1280L + 480, hit.position.value)
+        for (i in 0 until 16) assertNull(session.process(frame(i)))
+        val first = assertNotNull(session.process(frame(16)))
+        assertEquals(16 * 1280L + 480, first.position.value)
+        assertEquals(0.1f, first.confidence.value)
+        assertNotNull(session.process(frame(17)))
         assertEquals(1f, fake.firstMelContextValue)
-        for (i in 18 until 42) assertNull(session.process(frame(i)))
-        assertNotNull(session.process(frame(42)))
-        session.reset()
-        assertNull(session.process(frame(43)))
+        assertEquals(2, fake.scoreCalls)
+        assertIs<PhraseOutcome.Rejected>(session.setPhrases(listOf(saved.copy(modelId = "other"))).single())
         session.close()
         assertTrue(fake.closed)
     }
@@ -72,7 +65,7 @@ class OpenWakeWordEngineTest {
         override fun score(embeddings: FloatArray): Float {
             assertEquals(16 * 96, embeddings.size)
             scoreCalls++
-            return 0.9f
+            return 0.1f
         }
         override fun close() { closed = true }
     }
