@@ -11,6 +11,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.AudioCapture
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.audio.PlaybackProgress
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.device.AudioDeviceId
 import com.letta.mobile.data.voice.audio.device.AudioDeviceOption
@@ -142,8 +143,14 @@ private fun echoCancellerAvailable(): Boolean = runCatching { AcousticEchoCancel
 
 /** Holds transient, duck-allowing audio focus around each segment's stream; a focus loss stops it. */
 internal class FocusedPlayer(private val delegate: AudioPlayer, private val manager: AudioManager) : AudioPlayer {
-    override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = coroutineScope {
-        val playing = launch(start = CoroutineStart.LAZY) { delegate.play(chunks, onLevel) }
+    override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) =
+        withFocus { delegate.play(chunks, onLevel) }
+
+    override suspend fun playTracked(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: (PlaybackProgress) -> Unit) =
+        withFocus { delegate.playTracked(chunks, onLevel, onPlayed) }
+
+    private suspend fun withFocus(block: suspend () -> Unit) = coroutineScope {
+        val playing = launch(start = CoroutineStart.LAZY) { block() }
         val lost = AtomicBoolean(false)
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(assistantAttributes)

@@ -213,11 +213,24 @@ class ConnectionRegistry {
      * disconnect cannot evict a newer claim for the same endpoint.
      */
     suspend fun release(registration: ViewerRegistration) {
-        mutex.withLock {
-            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock
+        val ended = mutex.withLock {
+            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock false
             activeByEndpoint.remove(registration.endpointId)
             removeSubscriptionsLocked(registration)
+            true
         }
+        if (ended) closeListeners.forEach { runCatching { it(registration.endpointId) } }
+    }
+
+    private val closeListeners = java.util.concurrent.CopyOnWriteArrayList<(endpointId: String) -> Unit>()
+
+    /**
+     * Hear each connection's end: told once, with the canonical endpoint id, when the endpoint's CURRENT
+     * connection generation is released (a superseded generation's release is silent). This is the host's
+     * liveness signal for state keyed by a paired peer; it needs no heartbeat. Must not block.
+     */
+    fun addConnectionClosedListener(listener: (endpointId: String) -> Unit) {
+        closeListeners += listener
     }
 
     /** Snapshot of viewers for a conversation (defensive copy — safe to iterate + write outside the lock). */

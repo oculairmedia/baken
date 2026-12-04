@@ -81,6 +81,14 @@ class PcmChunk(
     override fun toString(): String = "PcmChunk(samples=${samples.size}, format=$format)"
 }
 
+/** Playback boundaries in sample frames of the input stream, with an exclusive end. */
+data class PlaybackProgress(
+    /** Frames submitted to the output device. */
+    val submitted: Long,
+    /** Frames actually rendered, never greater than [submitted]. */
+    val played: Long,
+)
+
 /** The platform's speaker, used by mouths that synthesise their own audio. */
 interface AudioPlayer {
     /**
@@ -91,6 +99,14 @@ interface AudioPlayer {
      * returns only after the output is released.
      */
     suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit)
+
+    /**
+     * Plays with device-rendered progress. Cancelling flushes the output and reports a final
+     * boundary before returning. Implementations without accounting reject this operation.
+     */
+    suspend fun playTracked(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: (PlaybackProgress) -> Unit) {
+        throw UnsupportedOperationException("Playback accounting unavailable")
+    }
 
     /**
      * Silences (or restores) the sound from the next write on without changing its timing: muted
