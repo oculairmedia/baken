@@ -624,6 +624,33 @@ fn crash_of_the_source_after_the_seal_keeps_it_fenced_and_resending() {
 }
 
 #[test]
+fn a_source_resumed_after_the_seal_resends_commit_until_the_target_opens() {
+    let view = members().view();
+    let (source, last) = source_with_history(&view);
+    let seal = seal_to_n2(&source, &view, last);
+    let record = source.record(&view);
+    let (mut machine, actions) =
+        MoveSource::resume_committed(&record, epoch(2, 2), seal, 1, "parity".into(), 1_000);
+    assert_eq!(actions, vec![SourceAction::SendCommit { seal }]);
+    assert!(machine.committed());
+    assert_eq!(machine.prepare().from, record.epoch);
+    assert_eq!(machine.prepare().proposed, epoch(2, 2));
+    // Nothing aborts after the seal; commit is resent on its schedule.
+    assert!(
+        machine
+            .handle(&SourceEvent::PeerAborted("x".into()), 2_000)
+            .is_empty()
+    );
+    assert!(machine.handle(&SourceEvent::Tick, 2_000).is_empty());
+    assert_eq!(
+        machine.handle(&SourceEvent::Tick, 6_000),
+        vec![SourceAction::SendCommit { seal }]
+    );
+    assert!(machine.handle(&SourceEvent::TargetOpened, 7_000).is_empty());
+    assert_eq!(machine.phase(), &SourcePhase::Done);
+}
+
+#[test]
 fn crash_of_the_target_after_the_seal_opens_on_restart_idempotently() {
     let view = members().view();
     let (source, last) = source_with_history(&view);
