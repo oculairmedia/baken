@@ -54,6 +54,7 @@ class OpenWakeWordAssets(
      */
     suspend fun refreshCatalog(): OpenWakeWordCatalogResult = mutex.withLock {
         mutableCatalog.value = null
+        mutableState.value = WakeWordAssetState.Missing
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
         val document = try {
             download("catalog.json", MAX_CATALOG_BYTES)
