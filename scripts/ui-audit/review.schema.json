@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/oculairmedia/baken/ui-audit/review.schema.json",
+  "title": "UI audit review",
+  "description": "One review of a UI audit capture (manifest.json + PNGs). Every captured screen gets a verdict; every finding carries a concrete before/after and a shipped reference from Mobbin. validate_review.py checks this schema plus the cross-checks against the manifest that a schema cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "manifestCommit", "manifestDigest", "reviewer", "screens", "findings", "topFindings"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "manifestCommit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "manifestDigest": {
+      "description": "sha256 of the manifest's screen ids, sorted and joined by newlines (validate_review.py --digest prints it).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "reviewer": { "type": "string", "minLength": 3 },
+    "baseline": { "type": "string" },
+    "screens": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/screenVerdict" }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "topFindings": {
+      "description": "Finding ids in the order they should become pull requests.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "screenId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/[a-z0-9-]+@W[0-9]+$"
+    },
+    "screenVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screen", "redundancy"],
+      "properties": {
+        "screen": { "$ref": "#/$defs/screenId" },
+        "redundancy": {
+          "description": "found: at least one remove/consolidate finding lists this screen. none: justification says why nothing on it is redundant.",
+          "enum": ["found", "none"]
+        },
+        "justification": {
+          "description": "Required when redundancy is none. Must quote at least two of the screen's action labels (or every one when it has fewer) and say why each earns its place.",
+          "type": "string",
+          "minLength": 120
+        },
+        "notes": { "type": "string" }
+      },
+      "if": { "properties": { "redundancy": { "const": "none" } } },
+      "then": { "required": ["justification"] }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "change", "severity", "screens", "targets", "problem", "before", "after", "references"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^F-[a-z0-9-]+$" },
+        "kind": { "enum": ["redundancy", "organisation"] },
+        "change": {
+          "description": "remove and consolidate count as redundancy cuts; the rest reorganise.",
+          "enum": ["remove", "consolidate", "move", "regroup", "promote", "demote", "resize"]
+        },
+        "severity": { "enum": ["high", "medium", "low"] },
+        "screens": {
+          "description": "Every screen (route/state@viewport) the finding applies to. Each must contain at least one target.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/screenId" },
+          "uniqueItems": true
+        },
+        "targets": {
+          "description": "Exact action labels or visible text from the manifest records of the listed screens.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "problem": { "type": "string", "minLength": 40 },
+        "before": {
+          "description": "What the screen does today, concretely: which element, where, at which viewport.",
+          "type": "string",
+          "minLength": 30
+        },
+        "after": {
+          "description": "What it does after the change, concretely enough to implement without asking.",
+          "type": "string",
+          "minLength": 30
+        },
+        "references": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "app", "pattern"],
+            "properties": {
+              "url": { "type": "string", "pattern": "^https://mobbin\\.com/" },
+              "app": { "type": "string", "minLength": 2 },
+              "pattern": { "description": "What the reference shows that supports the after state.", "type": "string", "minLength": 15 }
+            }
+          }
+        },
+        "tokens": {
+          "description": "Design tokens or shared Letta components the change uses or adds.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
