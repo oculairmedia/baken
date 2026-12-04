@@ -618,6 +618,11 @@ nucleus.application {
         // The executable's main thread runs the whole Tao event loop and composition, which nest far
         // deeper than the 1 MB a Windows linker reserves by default; Linux takes ulimit's 8 MB.
         if (isWindowsHost) buildArgs.add("-H:NativeLinkerOption=/STACK:16777216")
+        // Threads the app does not size itself (ForkJoin pools, executors) get the image's default stack.
+        // Automerge's document workers (a work-stealing pool) overflowed it inside their JNI call
+        // (RepoSys.documentActorHandleIoComplete): a fatal StackOverflowError in 2 of 29 local Windows
+        // launches. 8 MB matches the Linux pthread default; it is reserved, not committed.
+        buildArgs.add("-R:StackSize=8388608")
         nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
         // The native bindings' full shape, generated from the classpath (generateNativeBindingMetadata).
         buildArgs.add("-H:ConfigurationFileDirectories=${nativeBindingMetadataDir.get().asFile.absolutePath}")
