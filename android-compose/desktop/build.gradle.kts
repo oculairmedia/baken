@@ -632,6 +632,9 @@ nucleus.application {
         // allocation churn fills a huge eden before the first young collection and the pages stay
         // resident. A 32 MB young generation (as -Xmn32m) keeps the session's working set ~8% lower.
         buildArgs.add("-R:MaxNewSize=33554432")
+        // After a collection Serial GC keeps free heap chunks committed for reuse (54 MB of them with
+        // 6 MB live, before the young cap). Keeping at most 8 MB free hands the rest back to the OS.
+        buildArgs.add("-R:MaxHeapFree=8388608")
         nativeImageConfigBaseDir.set(layout.projectDirectory.dir("src/main/graalvm"))
         // The native bindings' full shape, generated from the classpath (generateNativeBindingMetadata).
         buildArgs.add("-H:ConfigurationFileDirectories=${nativeBindingMetadataDir.get().asFile.absolutePath}")
