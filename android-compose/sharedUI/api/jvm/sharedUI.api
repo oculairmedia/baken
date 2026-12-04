@@ -2066,6 +2066,10 @@ public final class com/letta/mobile/ui/chat/surface/timeline/TimelineDeferredBod
 	public static final field ROOT Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/chat/surface/timeline/TimelineListProbeKt {
+	public static final fun getLocalTimelineListProbe ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowCompactionKt {
 	public static final fun CompactionDividerRow (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
@@ -6327,6 +6331,22 @@ public abstract interface class com/letta/mobile/ui/pairing/composition/PairingS
 
 public final class com/letta/mobile/ui/pairing/composition/PairingShellPortsKt {
 	public static final fun installAndPairBindings (Lcom/letta/mobile/data/pairing/composition/PairingPorts;Lcom/letta/mobile/ui/pairing/composition/PairingShellPorts;)Lcom/letta/mobile/ui/pairing/InstallAndPairBindings;
+}
+
+public final class com/letta/mobile/ui/perf/PerfTargets {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public final fun getExit ()Lkotlin/jvm/functions/Function0;
+	public final fun getNavigate ()Lkotlin/jvm/functions/Function1;
+	public final fun getPresentTranscript ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/letta/mobile/ui/perf/UnattendedPerfRun {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/perf/UnattendedPerfRun;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun getTimelineProbe ()Lkotlin/jvm/functions/Function1;
+	public final fun runIfRequested (Lcom/letta/mobile/ui/perf/PerfTargets;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/ui/plugin/RuntimeObjectView {

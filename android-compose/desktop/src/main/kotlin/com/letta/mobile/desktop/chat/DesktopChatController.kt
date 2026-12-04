@@ -551,6 +551,11 @@ class DesktopChatController(
     }
 
     internal fun clearSelection(stillCurrent: () -> Boolean) = resetSelectionSurface(null, stillCurrent)
+    /** Perf runs only (the shared perf session): [conversation] alone and selected, its [messages] drawn from memory. */
+    internal fun presentLocalTranscript(conversation: DesktopConversationSummary, messages: List<com.letta.mobile.data.model.UiMessage>) {
+        selectJob?.cancel()
+        _state.update { it.withLocalTranscript(conversation, messages) }
+    }
 
     private fun resetSelectionSurface(target: ConversationId?, stillCurrent: () -> Boolean) {
         if (closed || !stillCurrent()) return
@@ -1364,12 +1369,8 @@ private const val NOTIFICATION_REPLY_SETTLE_TIMEOUT_MS = 5_000L
 private const val TELEMETRY_TAG = "DesktopChat"
 
 /** Connection states in which the session is settled enough to merge a re-read roster into. */
-private val ROSTER_REFRESHABLE_STATES = setOf(
-    ChatConnectionState.Live,
-    ChatConnectionState.NoConversations,
-    ChatConnectionState.Sending,
-    ChatConnectionState.SendFailed,
-)
+private val ROSTER_REFRESHABLE_STATES =
+    setOf(ChatConnectionState.Live, ChatConnectionState.NoConversations, ChatConnectionState.Sending, ChatConnectionState.SendFailed)
 
 /** Shown when a send finds no live connection to send on (outside the demo backend). */
 internal const val SEND_NOT_CONNECTED_MESSAGE = "Not connected: the message was not sent."
@@ -1382,8 +1383,4 @@ internal const val STOPPING_SEND_BLOCKED_MESSAGE =
     "Stopping the current run — wait for it to finish before sending another message."
 
 /** Conversation-list scope filter: which listed rows show (the list reads every row and filters itself). */
-enum class ConversationArchiveFilter(val label: String) {
-    Active("Active"),
-    Archived("Archived"),
-    All("All"),
-}
+enum class ConversationArchiveFilter(val label: String) { Active("Active"), Archived("Archived"), All("All") }

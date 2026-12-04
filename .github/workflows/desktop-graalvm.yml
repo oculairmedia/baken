@@ -4,7 +4,8 @@ name: Desktop Native Image
 # packaged into the Windows EXE/MSI installers and the Linux AppImage. desktop.yml (main pushes) and
 # release.yml (tags) call this workflow; it also runs on demand for any branch. Each OS job builds
 # the native distribution with the Rive mascot renderer, then launches the native binary and fails
-# unless its main window opens and an Iroh endpoint comes up (scripts/desktop/native-smoke.*).
+# unless its main window opens and an Iroh endpoint comes up (scripts/desktop/native-smoke.*), then
+# measures it with the perf harness and gates frames, first frame and memory against their ratchet.
 #
 # retrace: true first re-runs the reachability-metadata trace: it walks every shell page under the
 # GraalVM agent (-ProuteWalk, ShellRouteWalk) and uploads the merged reachability-metadata.json to
@@ -23,6 +24,14 @@ on:
         description: Re-trace reachability metadata with the route walk and upload it.
         type: boolean
         default: false
+      native_args:
+        description: Extra Gradle properties for the native build, for perf A/B runs (e.g. -PnativeImageArgs=-march=x86-64-v3).
+        type: string
+        default: ""
+      perf_args:
+        description: Extra launch arguments for the perf harness's runs, for A/B (e.g. -Dnucleus.tao.partialRedraw=true).
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -151,13 +160,16 @@ jobs:
 
       # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
       - name: Build the native installers
+        env:
+          NATIVE_ARGS: ${{ inputs.native_args }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
             tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
           else
             tasks=(:desktop:packageGraalvmAppImage)
           fi
-          ./gradlew --no-configuration-cache "${tasks[@]}" -PnucleusGraalvm=true
+          read -r -a ab <<< "${NATIVE_ARGS:-}"
+          ./gradlew --no-configuration-cache "${tasks[@]}" -PnucleusGraalvm=true "${ab[@]}"
 
       - name: Locate the native build
         id: native
@@ -197,6 +209,43 @@ jobs:
         with:
           name: desktop-native-smoke-${{ matrix.key }}-${{ github.run_number }}
           path: ${{ runner.temp }}/native-smoke/
+          if-no-files-found: warn
+
+      # The perf harness (scripts/desktop/native-perf.py): the app's scripted session (UnattendedPerfRun)
+      # times the first frame, frame gaps while a long transcript scrolls, the canvas opens and every page
+      # is walked, and the process's working set and private bytes; perf/check_desktop_native_perf.py
+      # gates them against perf/desktop-native-baselines.json as a ratchet.
+      - name: Install the perf harness's Python dependency
+        run: python -m pip install --disable-pip-version-check psutil==7.0.0
+
+      - name: Measure the native binary (frames, first frame, memory)
+        if: runner.os == 'Windows'
+        env:
+          PERF_ARGS: ${{ inputs.perf_args }}
+        run: |
+          extra=(); for a in ${PERF_ARGS:-}; do extra+=("--extra=$a"); done
+          python "$GITHUB_WORKSPACE/scripts/desktop/native-perf.py" '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
+
+      - name: Measure the native binary (frames, first frame, memory)
+        if: runner.os == 'Linux'
+        env:
+          PERF_ARGS: ${{ inputs.perf_args }}
+        run: |
+          extra=(); for a in ${PERF_ARGS:-}; do extra+=("--extra=$a"); done
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session --             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
+
+      - name: Gate the measurements against the perf ratchet
+        run: python perf/check_desktop_native_perf.py "$RUNNER_TEMP/native-perf/perf.json"
+
+      - name: Upload the native perf evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-native-perf-${{ matrix.key }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/native-perf/perf.json
+            ${{ runner.temp }}/native-perf/run-*/perf-report.txt
+            ${{ runner.temp }}/native-perf/run-*/stdout.log
           if-no-files-found: warn
 
       # The installers keep electron-builder's names (baken-<version>-<os>-<arch>.<ext>): the updater
