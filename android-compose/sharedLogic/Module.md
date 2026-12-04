@@ -1053,6 +1053,14 @@ The host's v2 voice refusal: `VoiceV2Refusal` carries exactly one code of the cl
 
 The pluggable decision model behind the voice host. `VoiceDecisionModel` answers typed yes/no questions about an utterance (`DecisionQuestion`) with `Probability` values, and `VoiceTriager` turns them into a route: ignore what was not addressed, escalate what needs dialogue to a live call, answer a lookup or an agent question directly, and treat the rest as small talk; it also decides whether a live call's newest line ends it. `JevVoiceDecisionModel` is the default, TypeSafe Jev called with the key the host already stores for the `typesafe-jev` service, so the key never leaves the host. A failure is one closed v2 code; the person's words are never logged or kept.
 
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.sidecar
+
+The voice host's stateless engines behind one interface. `VoiceSidecar` triages one WAVE clip (the words heard and a route), answers a grounded lookup or refuses to, and speaks text as PCM chunks while it is generated; it keeps no per-device state, because the host, not the sidecar, decides which device is active. `KtorVoiceSidecar` is the adapter over the sidecar's HTTP API on an isolated Ktor client, and `SidecarWire` is the one place its raw wire strings are mapped to closed types, with an unknown route a bad response. Audio and words are never logged or kept, and every failure is a closed v2 code.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
+
+Turn creation for a voice utterance, through the App Server like any client's input, so the turn is the conversation's own. `VoiceConversations` chooses where it goes: the conversation the person already has with that agent when the client names it as focused and it is that agent's, otherwise one dedicated voice conversation per agent (found by its tag, created once). `VoiceTurns` sends the text as the next user message and streams the agent's reply back as it arrives, so it can be spoken; the conversation, its journal and its viewers are the existing ones.
+
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
 
 The host's one active voice device, keyed by the paired peer. `ActiveVoiceDevices` selects a peer (an explicit takeover that displaces any other and bumps a fencing epoch), releases it, and answers whether a peer is active at exactly an epoch, which is the fence a call, turn or stream checks before acting. Liveness comes from the connection: the endpoint tells the registry when a peer's connection ends, so there is no lease, heartbeat or timer for a client to keep. `PushedDeviceEvents` tells the displaced and the selected device with a `voice_device_event` frame that carries the kind and epoch only.
