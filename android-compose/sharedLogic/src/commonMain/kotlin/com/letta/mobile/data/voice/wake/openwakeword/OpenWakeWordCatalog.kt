@@ -32,10 +32,11 @@ data class OpenWakeWordPhrase(
 data class OpenWakeWordCatalog(
     /** Available model entries. */ val entries: List<OpenWakeWordPhrase>,
 ) {
-    /** Parses and validates a bounded host catalog document, or returns null. */
+    /** Parsing and validation. */
     companion object {
         /** Parses JSON and rejects duplicate or unsafe model entries. */
         fun parse(document: String): OpenWakeWordCatalog? = runCatching {
+            require(document.length <= MAX_CATALOG_CHARS)
             Json.decodeFromString<OpenWakeWordCatalog>(document).also { it.validate() }
         }.getOrNull()
     }
@@ -48,6 +49,7 @@ data class OpenWakeWordCatalog(
     }
 }
 
+private const val MAX_CATALOG_CHARS = 256 * 1024
 private const val MAX_ENTRIES = 128
 private const val MAX_MODEL_BYTES = 64L * 1024 * 1024
 private val SAFE_MODEL_ID = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
