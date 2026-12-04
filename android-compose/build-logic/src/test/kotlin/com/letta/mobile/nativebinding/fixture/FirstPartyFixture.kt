@@ -18,3 +18,8 @@ class UsesStray {
 class UsesBinding {
     fun make(): Any = FakeRustBuffer()
 }
+
+/** A Library whose method takes an undeclared Structure: the type appears only in the descriptor. */
+interface OwnDllTakingStray : Library {
+    fun consume(value: com.letta.mobile.nativebinding.fixture.stray.DescriptorOnlyStruct)
+}

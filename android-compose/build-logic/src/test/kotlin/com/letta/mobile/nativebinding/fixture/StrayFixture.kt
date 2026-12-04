@@ -10,3 +10,10 @@ open class StrayStruct : Structure() {
 
     override fun getFieldOrder(): List<String> = listOf("value")
 }
+
+/** Undeclared too, and named by first-party code only in a method signature, never by a class constant. */
+open class DescriptorOnlyStruct : Structure() {
+    @JvmField var value: Int = 0
+
+    override fun getFieldOrder(): List<String> = listOf("value")
+}

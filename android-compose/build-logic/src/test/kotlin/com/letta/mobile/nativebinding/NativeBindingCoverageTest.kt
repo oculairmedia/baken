@@ -1,13 +1,16 @@
 package com.letta.mobile.nativebinding
 
 import com.letta.mobile.nativebinding.fixture.firstparty.OwnDllApi
+import com.letta.mobile.nativebinding.fixture.firstparty.OwnDllTakingStray
 import com.letta.mobile.nativebinding.fixture.firstparty.UsesStray
 import com.letta.mobile.nativebinding.fixture.jni.FakeHubPointer
+import com.letta.mobile.nativebinding.fixture.stray.DescriptorOnlyStruct
 import com.letta.mobile.nativebinding.fixture.stray.StrayStruct
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeConverter
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeDirectLib
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeFutureComplete
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeFutureCompleteImpl
+import com.letta.mobile.nativebinding.fixture.uniffi.FakeHandle
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeLib
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeRustBuffer
 import com.sun.jna.Structure
@@ -71,6 +74,15 @@ class NativeBindingCoverageTest {
     }
 
     @Test
+    fun `a NativeMapped handle is registered with its no-argument constructor`() {
+        val entry = assertNotNull(ReachabilityMetadata.compute(index, surface).entry(FakeHandle::class.java))
+        assertTrue(entry.allPublicConstructors)
+        assertTrue(entry.allDeclaredConstructors)
+        assertTrue(R8KeepRules.keeps(FakeHandle::class.java.name, index.jnaSupertypesOf(FakeHandle::class.java.name, surface), surface))
+        assertTrue("-keepclassmembers class * implements com.sun.jna.NativeMapped {" in R8KeepRules.render(surface))
+    }
+
+    @Test
     fun `every class of a JNI binding is registered whole`() {
         val entry = assertNotNull(ReachabilityMetadata.compute(index, surface).entry(FakeHubPointer::class.java))
         assertTrue(entry.jniAccessible)
@@ -86,11 +98,18 @@ class NativeBindingCoverageTest {
     @Test
     fun `first-party use of an undeclared JNA type is reported`() {
         val uncovered = ReachabilityMetadata.compute(index, surface).uncovered
-        assertEquals(listOf(ReachabilityMetadata.Uncovered(UsesStray::class.java.name, StrayStruct::class.java.name)), uncovered)
+        assertEquals(
+            listOf(
+                ReachabilityMetadata.Uncovered(OwnDllTakingStray::class.java.name, DescriptorOnlyStruct::class.java.name),
+                ReachabilityMetadata.Uncovered(UsesStray::class.java.name, StrayStruct::class.java.name),
+            ),
+            uncovered,
+            "a type named only in a method descriptor counts as used",
+        )
 
         val declared = BindingSurface(
             firstPartyPackages = surface.firstPartyPackages,
-            bindings = surface.bindings + NativeBinding(name = "stray", why = "test", kind = BindingKind.JNA, classes = listOf(StrayStruct::class.java.name)),
+            bindings = surface.bindings + NativeBinding(name = "stray", why = "test", kind = BindingKind.JNA, packages = listOf("$fixture.stray")),
         )
         assertEquals(emptyList(), ReachabilityMetadata.compute(index, declared).uncovered)
     }

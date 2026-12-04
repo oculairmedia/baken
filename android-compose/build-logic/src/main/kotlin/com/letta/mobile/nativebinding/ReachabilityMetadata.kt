@@ -74,27 +74,34 @@ object ReachabilityMetadata {
         private val structure = NativeBindingSurface.JNA_STRUCTURE in supertypes
         private val callback = NativeBindingSurface.JNA_CALLBACK in supertypes
         private val library = NativeBindingSurface.JNA_LIBRARY in supertypes
+        private val nativeMapped = NativeBindingSurface.JNA_NATIVE_MAPPED in supertypes
 
         /** A Library or Callback interface: JNA implements it with a dynamic proxy. */
         val proxied: Boolean get() = library || callback
 
+        private val filledOrCalledBack: Boolean get() = structure || callback
+
         /** JNA's native dispatch calls back into Structures, Callbacks and native methods over JNI. */
-        private val calledOverJni: Boolean get() = structure || callback || nativeMethods
+        private val calledOverJni: Boolean get() = filledOrCalledBack || nativeMethods
+
+        /** A Library is implemented by a proxy and a NativeMapped value is created by reflection. */
+        private val reflected: Boolean get() = library || nativeMapped
 
         /** The registration for the class, or null when native code never reaches it. */
         fun entry(name: String): ReflectionEntry? {
-            if (!calledOverJni && !library) return null
+            if (!calledOverJni && !reflected) return null
             // Structure field order and values are read through Class.getFields(); instances come from
             // the no-argument constructor, for by-value and by-reference forms alike. A Callback's
             // method is found by reflection, a Library's methods map to native symbols, and a directly
-            // mapped class registers its native methods by name.
+            // mapped class registers its native methods by name. NativeMapped values (an HWND a
+            // User32 call returns) are created through their no-argument constructor.
             return ReflectionEntry(
                 type = name,
                 jniAccessible = calledOverJni,
                 allDeclaredFields = structure,
                 allPublicFields = structure,
-                allDeclaredConstructors = structure,
-                allPublicConstructors = structure,
+                allDeclaredConstructors = structure || nativeMapped,
+                allPublicConstructors = structure || nativeMapped,
                 allDeclaredMethods = true,
                 allPublicMethods = true,
             )

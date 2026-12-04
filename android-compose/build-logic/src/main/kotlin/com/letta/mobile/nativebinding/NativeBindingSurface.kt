@@ -76,12 +76,19 @@ object NativeBindingSurface : BindingSurface(
         NativeBinding(
             name = "windows-shell",
             why = "The Windows touch keyboard creates its COM object through Ole32 with Guid " +
-                "Structures, and the touch keyboard and the quick query read windows through User32.",
+                "Structures, and the touch keyboard, the quick query and the window chrome call " +
+                "User32 and dwmapi with window handles. JNA creates the handle, message parameter, " +
+                "HRESULT and COM pointer values it returns through their no-argument constructors.",
             kind = BindingKind.JNA,
             classes = listOf(
                 "com.sun.jna.platform.win32.Guid",
                 "com.sun.jna.platform.win32.Ole32",
                 "com.sun.jna.platform.win32.User32",
+                "com.sun.jna.platform.win32.WinDef\$HWND",
+                "com.sun.jna.platform.win32.WinDef\$LPARAM",
+                "com.sun.jna.platform.win32.WinDef\$WPARAM",
+                "com.sun.jna.platform.win32.WinNT\$HRESULT",
+                "com.sun.jna.platform.win32.COM.Unknown",
             ),
             targets = setOf(NativeTarget.DESKTOP),
         ),
@@ -90,6 +97,9 @@ object NativeBindingSurface : BindingSurface(
     const val JNA_STRUCTURE = "com.sun.jna.Structure"
     const val JNA_CALLBACK = "com.sun.jna.Callback"
     const val JNA_LIBRARY = "com.sun.jna.Library"
+
+    /** JNA converts these (HWND, DWORD, ...) by creating them through their no-argument constructor. */
+    const val JNA_NATIVE_MAPPED = "com.sun.jna.NativeMapped"
 }
 
 /** A native-binding surface; [NativeBindingSurface] is the app's, tests declare their own. */
@@ -102,6 +112,7 @@ open class BindingSurface(
         NativeBindingSurface.JNA_STRUCTURE,
         NativeBindingSurface.JNA_CALLBACK,
         NativeBindingSurface.JNA_LIBRARY,
+        NativeBindingSurface.JNA_NATIVE_MAPPED,
     )
 
     fun bindingsFor(target: NativeTarget): List<NativeBinding> = bindings.filter { target in it.targets }

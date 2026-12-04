@@ -2,8 +2,10 @@ package com.letta.mobile.nativebinding
 
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.FieldVisitor
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.Type
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -44,54 +46,44 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
         /** Scans [entries]; first-party classes (per [isFirstParty]) also record their references. */
         fun scan(entries: Iterable<File>, isFirstParty: (String) -> Boolean): ClassIndex {
             val found = LinkedHashMap<String, ScannedClass>()
+            val keep: (ByteArray) -> Unit = { bytes -> read(bytes, isFirstParty)?.let { found.putIfAbsent(it.name, it) } }
             for (entry in entries) {
                 when {
-                    entry.isDirectory -> entry.walkTopDown()
-                        .filter { it.isFile && it.name.endsWith(".class") }
-                        .forEach { file -> read(file.readBytes(), isFirstParty)?.let { found.putIfAbsent(it.name, it) } }
-                    entry.isFile && entry.name.endsWith(".jar") -> ZipFile(entry).use { zip ->
-                        for (zipEntry in zip.entries()) {
-                            val path = zipEntry.name
-                            if (zipEntry.isDirectory || !isScannedClassFile(path)) continue
-                            val bytes = zip.getInputStream(zipEntry).use { it.readBytes() }
-                            read(bytes, isFirstParty)?.let { found.putIfAbsent(it.name, it) }
-                        }
-                    }
+                    entry.isDirectory -> scanDirectory(entry, keep)
+                    entry.isFile && entry.name.endsWith(".jar") -> scanJar(entry, keep)
                 }
             }
             return ClassIndex(found.values)
+        }
+
+        private fun scanDirectory(directory: File, keep: (ByteArray) -> Unit) {
+            directory.walkTopDown().filter { it.isFile && it.name.endsWith(".class") }.forEach { keep(it.readBytes()) }
+        }
+
+        private fun scanJar(jar: File, keep: (ByteArray) -> Unit) = ZipFile(jar).use { zip ->
+            zip.entries().asSequence()
+                .filter { !it.isDirectory && isScannedClassFile(it.name) }
+                .forEach { zipEntry -> keep(zip.getInputStream(zipEntry).use { it.readBytes() }) }
         }
 
         internal fun read(bytes: ByteArray, isFirstParty: (String) -> Boolean): ScannedClass? {
             val reader = ClassReader(bytes)
             val name = reader.className.binaryName()
             if (name == "module-info" || name.endsWith("package-info")) return null
-            var native = false
-            reader.accept(
-                object : ClassVisitor(Opcodes.ASM9) {
-                    override fun visitMethod(
-                        access: Int,
-                        name: String?,
-                        descriptor: String?,
-                        signature: String?,
-                        exceptions: Array<out String>?,
-                    ): MethodVisitor? {
-                        if (access and Opcodes.ACC_NATIVE != 0) native = true
-                        return null
-                    }
-                },
-                ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES,
-            )
+            val firstParty = isFirstParty(name)
+            val header = HeaderVisitor(collectDescriptorTypes = firstParty)
+            reader.accept(header, ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES)
             return ScannedClass(
                 name = name,
                 superName = reader.superName?.binaryName(),
                 interfaces = reader.interfaces.map { it.binaryName() },
                 isInterface = reader.access and Opcodes.ACC_INTERFACE != 0,
-                hasNativeMethods = native,
-                references = if (isFirstParty(name)) classReferences(reader) else emptySet(),
+                hasNativeMethods = header.native,
+                references = if (firstParty) classReferences(reader) + header.descriptorTypes else emptySet(),
             )
         }
 
+        /** Classes named by CONSTANT_Class entries, arrays reduced to their element class. */
         private fun classReferences(reader: ClassReader): Set<String> {
             val buffer = CharArray(reader.maxStringLength)
             val references = HashSet<String>()
@@ -99,8 +91,7 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
                 val offset = reader.getItem(index)
                 // A CONSTANT_Class entry (tag 7) holds the index of its name.
                 if (offset > 0 && reader.readByte(offset - 1) == CONSTANT_CLASS) {
-                    val internalName = reader.readUTF8(offset, buffer) ?: continue
-                    if (!internalName.startsWith("[")) references += internalName.binaryName()
+                    reader.readUTF8(offset, buffer)?.let { objectClassName(Type.getObjectType(it)) }?.let(references::add)
                 }
             }
             return references
@@ -113,5 +104,49 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
             path.endsWith(".class") && !path.startsWith("META-INF/") && !path.endsWith("module-info.class")
 
         private fun String.binaryName(): String = replace('/', '.')
+
+        /** The class a type names, an array's element class included; null for primitives. */
+        internal fun objectClassName(type: Type): String? {
+            val element = if (type.sort == Type.ARRAY) type.elementType else type
+            return element.className.takeIf { element.sort == Type.OBJECT }
+        }
+    }
+}
+
+/**
+ * Reads what the index needs from a class header: whether it declares native methods and, for
+ * first-party classes, the classes its field and method signatures name. A type that appears only in
+ * a descriptor (a Library method's Structure parameter) has no CONSTANT_Class entry of its own.
+ */
+private class HeaderVisitor(private val collectDescriptorTypes: Boolean) : ClassVisitor(Opcodes.ASM9) {
+    var native = false
+        private set
+    val descriptorTypes = HashSet<String>()
+
+    // The value parameter is ASM's own signature.
+    @Suppress("NoAnyType")
+    override fun visitField(access: Int, name: String?, descriptor: String, signature: String?, value: Any?): FieldVisitor? {
+        if (collectDescriptorTypes) add(Type.getType(descriptor))
+        return null
+    }
+
+    override fun visitMethod(
+        access: Int,
+        name: String?,
+        descriptor: String,
+        signature: String?,
+        exceptions: Array<out String>?,
+    ): MethodVisitor? {
+        if (access and Opcodes.ACC_NATIVE != 0) native = true
+        if (collectDescriptorTypes) {
+            val method = Type.getMethodType(descriptor)
+            method.argumentTypes.forEach(::add)
+            add(method.returnType)
+        }
+        return null
+    }
+
+    private fun add(type: Type) {
+        ClassIndex.objectClassName(type)?.let(descriptorTypes::add)
     }
 }

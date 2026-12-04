@@ -24,6 +24,10 @@ object R8KeepRules {
         appendLine("}")
         appendLine("-keep class * implements ${NativeBindingSurface.JNA_CALLBACK} { *; }")
         appendLine("-keep interface * extends ${NativeBindingSurface.JNA_LIBRARY} { *; }")
+        appendLine("# JNA creates NativeMapped values (handles, Win32 integer types) through their no-argument constructor.")
+        appendLine("-keepclassmembers class * implements ${NativeBindingSurface.JNA_NATIVE_MAPPED} {")
+        appendLine("    <init>();")
+        appendLine("}")
         for (binding in surface.bindingsFor(NativeTarget.ANDROID)) {
             appendLine()
             appendLine("# ${binding.name}: ${binding.why}")

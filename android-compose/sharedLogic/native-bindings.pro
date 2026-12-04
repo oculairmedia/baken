@@ -14,6 +14,10 @@
 }
 -keep class * implements com.sun.jna.Callback { *; }
 -keep interface * extends com.sun.jna.Library { *; }
+# JNA creates NativeMapped values (handles, Win32 integer types) through their no-argument constructor.
+-keepclassmembers class * implements com.sun.jna.NativeMapped {
+    <init>();
+}
 
 # jna: JNA's native initIDs() looks up Pointer.peer and Structure fields by name. Renamed by R8, class-init of every JNA binding fails (production v0.16.0, Iroh).
 -dontwarn com.sun.jna.**

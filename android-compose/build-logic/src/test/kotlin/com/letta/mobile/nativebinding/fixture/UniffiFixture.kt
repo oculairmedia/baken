@@ -38,3 +38,6 @@ object FakeDirectLib {
 class FakeConverter {
     fun lift(value: Long): Long = value
 }
+
+/** A handle type: JNA creates it through its no-argument constructor when a call returns one. */
+class FakeHandle : com.sun.jna.PointerType()
