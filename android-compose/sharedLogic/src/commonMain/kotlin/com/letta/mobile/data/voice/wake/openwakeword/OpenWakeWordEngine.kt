@@ -121,8 +121,8 @@ private class Session(
     }
 
     override fun process(frame: AudioFrame): WakeWordHit? {
-        val selected = phrase
-        if (selected == null || closed || frame.samples.size != FRAME) return null
+        val selected = phrase ?: return null
+        if (!accepts(frame)) return null
         if (nextStart != null && frame.start.value != nextStart) reset()
         nextStart = frame.start.value + FRAME
         val merged = pending + frame.samples
@@ -132,6 +132,13 @@ private class Session(
         }
         val input = FloatArray(MEL_PAD + FRAME) { merged[it].toFloat() }
         pending = merged.copyOfRange(FRAME, merged.size)
+        updateEmbedding(input)
+        return score(frame, selected)
+    }
+
+    private fun accepts(frame: AudioFrame): Boolean = !closed && frame.samples.size == FRAME
+
+    private fun updateEmbedding(input: FloatArray) {
         val rows = inference.mel(input)
         require(rows.size % MEL_BINS == 0 && rows.isNotEmpty())
         for (offset in rows.indices step MEL_BINS) {
@@ -144,7 +151,6 @@ private class Session(
         require(embedding.size == EMB_SIZE)
         embeddings.addLast(embedding.copyOf())
         if (embeddings.size > EMB_ROWS) embeddings.removeFirst()
-        return score(frame, selected)
     }
 
     private fun score(frame: AudioFrame, selected: WakePhrase): WakeWordHit? {
@@ -155,7 +161,8 @@ private class Session(
         above = if (score >= selected.sensitivity.threshold) above + 1 else 0
         val end = frame.start.value + MEL_PAD
         val last = lastFire
-        if (above < framesAbove || (last != null && end - last < COOLDOWN_SAMPLES)) return null
+        val coolingDown = last != null && end - last < COOLDOWN_SAMPLES
+        if (above < framesAbove || coolingDown) return null
         lastFire = end
         above = 0
         return WakeWordHit(selected, DetectionConfidence(score), SamplePosition(end))
