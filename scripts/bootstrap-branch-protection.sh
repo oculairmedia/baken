@@ -41,6 +41,7 @@ set -euo pipefail
 REPO="${REPO:-oculairmedia/baken}"
 BRANCH="${BRANCH:-main}"
 CHECKS=(test build-apk-pass shared-multiplatform detekt)
+# Next required context: rust-core-pass (.github/workflows/core.yml Rust core aggregator) — add it here once seen green on main.
 
 contexts=$(printf '"%s",' "${CHECKS[@]}")
 contexts="[${contexts%,}]"

@@ -71,6 +71,16 @@ tokens while a local subagent ran (external coding-agent workers already report 
 `lcp-live-tokens` adds one to the boot count. The tests, including a 1,000-lifecycle
 retention check, are in `test/patch-loader-live-tokens.test.ts`.
 
+The other half of `lcp-subagent-no-tools`'s criterion — a parent's explicit named `tools:` list is
+an exact allowlist over the child's FINAL composed registry, MCP/mod/harness tools included — needed
+no patch on 0.34.70: the parent keeps non-bundled names (the settings `clientToolset.include` path
+rejects them with `Unknown bundled client tool`, which is why the frontmatter list is the only way
+to name an MCP or mod tool), and the child's execution snapshot (`capturePreparedToolExecutionContext`)
+filters its built-in registry, external tools and mod tools by the `--tools` allowlist (the same
+filter the per-input `client_tool_allowlist` reaches). `test/patch-loader-subagent-tool-allowlist.test.ts`
+pins that behaviour against the deployed bundle, so a letta-code upgrade that unwires any of the
+three filters, or makes the parent reject a non-bundled name, goes red there first.
+
 ## Host-neutral agent store
 
 Agent state replicates between nodes in both directions, so these patches make the local store
