@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceRoutingSettings
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.catalog.SpeechCatalog
 import com.letta.mobile.data.voice.endpoint.EndpointSpeechCatalog
@@ -42,6 +43,8 @@ class VoiceSetupAccess(
     val shared: SharedVoiceSetup? = null,
     /** A draft's server's models and voices, asked directly with the key the draft would keep; null where not offered. */
     val catalog: (suspend (VoiceSetupDraft) -> SpeechCatalog)? = null,
+    /** Optional host routing and device sensitivity settings. */
+    val routing: VoiceRoutingSettings? = null,
     /** Whether a draft's server answers: null when it does, else why not. */
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
