@@ -75845,6 +75845,36 @@ public final class com/letta/mobile/data/voice/WakeLanguage$Companion {
 	public final fun getEnglish-y4rKF58 ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/WakeModelId {
+	public static final field Companion Lcom/letta/mobile/data/voice/WakeModelId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/WakeModelId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/WakeModelId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/WakeModelId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-ciT2elU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-whWN-xE (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/WakeModelId$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class com/letta/mobile/data/voice/WakePhrase {
 	public static final field Companion Lcom/letta/mobile/data/voice/WakePhrase$Companion;
 	public static final field MAX_LENGTH I
@@ -75854,12 +75884,12 @@ public final class com/letta/mobile/data/voice/WakePhrase {
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2-y4rKF58 ()Ljava/lang/String;
 	public final fun component3-XANKw1Q ()F
-	public final fun component4 ()Ljava/lang/String;
-	public final fun copy-FfusOQg (Ljava/lang/String;Ljava/lang/String;FLjava/lang/String;)Lcom/letta/mobile/data/voice/WakePhrase;
-	public static synthetic fun copy-FfusOQg$default (Lcom/letta/mobile/data/voice/WakePhrase;Ljava/lang/String;Ljava/lang/String;FLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/WakePhrase;
+	public final fun component4-Raw0zlg ()Ljava/lang/String;
+	public final fun copy-VQh2myQ (Ljava/lang/String;Ljava/lang/String;FLjava/lang/String;)Lcom/letta/mobile/data/voice/WakePhrase;
+	public static synthetic fun copy-VQh2myQ$default (Lcom/letta/mobile/data/voice/WakePhrase;Ljava/lang/String;Ljava/lang/String;FLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/WakePhrase;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getLanguage-y4rKF58 ()Ljava/lang/String;
-	public final fun getModelId ()Ljava/lang/String;
+	public final fun getModelId-Raw0zlg ()Ljava/lang/String;
 	public final fun getSensitivity-XANKw1Q ()F
 	public final fun getText ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -76416,6 +76446,7 @@ public abstract interface class com/letta/mobile/data/voice/audio/opus/OpusDecod
 public abstract interface class com/letta/mobile/data/voice/audio/opus/OpusEncoder {
 	public abstract fun close ()V
 	public abstract fun encode ([S)[B
+	public abstract fun finish ()[B
 }
 
 public final class com/letta/mobile/data/voice/audio/opus/UnavailableOpusCodec : com/letta/mobile/data/voice/audio/opus/OpusCodec {
@@ -79679,7 +79710,8 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/AndroidOpenWake
 }
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordAssets : com/letta/mobile/data/voice/wake/assets/WakeWordAssets {
-	public fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close ()V
 	public fun ensure (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getCatalog ()Lkotlinx/coroutines/flow/StateFlow;
@@ -79765,8 +79797,8 @@ public abstract interface class com/letta/mobile/data/voice/wake/openwakeword/Op
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase {
 	public static final field Companion Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;Z)V
-	public final fun component1 ()Ljava/lang/String;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-kVcavko ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -79774,8 +79806,8 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhr
 	public final fun component6 ()F
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;Z)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;
+	public final fun copy-zPuOfhY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;Z)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;
+	public static synthetic fun copy-zPuOfhY$default (Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhrase;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAsset ()Lcom/letta/mobile/data/voice/wake/assets/WakeWordAsset;
 	public final fun getDefaultSensitivity ()F
@@ -79783,7 +79815,7 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordPhr
 	public final fun getFile ()Ljava/lang/String;
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getLicence ()Ljava/lang/String;
-	public final fun getModelId ()Ljava/lang/String;
+	public final fun getModelId-kVcavko ()Ljava/lang/String;
 	public final fun getSha256 ()Ljava/lang/String;
 	public final fun getSizeBytes ()J
 	public fun hashCode ()I
