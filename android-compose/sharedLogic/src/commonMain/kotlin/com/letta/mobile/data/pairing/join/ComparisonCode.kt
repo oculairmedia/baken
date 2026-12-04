@@ -1,6 +1,6 @@
 package com.letta.mobile.data.pairing.join
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import kotlin.jvm.JvmInline
 
 /**
@@ -22,7 +22,7 @@ import kotlin.jvm.JvmInline
  * lifetime and revocation help there.
  */
 @JvmInline
-internal value class ComparisonCode private constructor(val digits: String) {
+value class ComparisonCode private constructor(val digits: String) {
     override fun toString(): String = digits
 
     companion object {

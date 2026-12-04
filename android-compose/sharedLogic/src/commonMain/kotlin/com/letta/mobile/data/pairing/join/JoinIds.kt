@@ -4,14 +4,9 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.jvm.JvmInline
 
-/*
- * letta-mobile-wisqe browser QR login, DESIGN PROTOTYPE: nothing outside this package and its tests
- * refers to these types, and no route, screen or binding reaches them.
- */
-
 /** An Iroh NodeId (Ed25519 public key) as 64 lowercase hex characters. */
 @JvmInline
-internal value class JoinNodeId private constructor(val hex: String) {
+value class JoinNodeId private constructor(val hex: String) {
     /** The 32 raw key bytes, the form the comparison code hashes. */
     fun bytes(): ByteArray = ByteArray(BYTES) { index -> hex.substring(index * 2, index * 2 + 2).toInt(HEX_RADIX).toByte() }
 
@@ -33,7 +28,7 @@ internal value class JoinNodeId private constructor(val hex: String) {
  * a cryptographic source, so this type only wraps bytes it is given.
  */
 @OptIn(ExperimentalEncodingApi::class)
-internal object JoinRandom {
+object JoinRandom {
     const val BYTES = 16
     private val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
@@ -49,7 +44,7 @@ internal object JoinRandom {
 
 /** The browser's one-time value shown in its QR; a phone must echo it, and it never repeats. */
 @JvmInline
-internal value class JoinNonce private constructor(val text: String) {
+value class JoinNonce private constructor(val text: String) {
     fun bytes(): ByteArray = checkNotNull(JoinRandom.decode(text))
 
     /** Never printed in full: it is the secret half of a pending join. */
@@ -68,7 +63,7 @@ internal value class JoinNonce private constructor(val text: String) {
  * exist when the QR is drawn, nobody can pick a QR whose comparison code collides with another one.
  */
 @JvmInline
-internal value class HostNonce private constructor(val text: String) {
+value class HostNonce private constructor(val text: String) {
     fun bytes(): ByteArray = checkNotNull(JoinRandom.decode(text))
 
     override fun toString(): String = "HostNonce(<redacted>)"

@@ -1,13 +1,12 @@
-//! letta-mobile-wisqe S0 spike (NOT wired into the page): a browser that has never seen a host
-//! learns it by being dialled. While the page shows its join QR it keeps one endpoint bound with
-//! its persistent identity, accepting only [JOIN_ALPN]. The host (after an approving phone called
-//! `pair.peer.admit`) dials the browser's NodeId through the relay and writes small framed
-//! messages on one bidirectional stream: a welcome, then "admitted". The dialler's NodeId is
-//! QUIC-proven, so the browser learns the host's address from the handshake, not from the
-//! message body.
+//! Browser QR sign-in: a browser that has never seen a host learns it by being dialled. While the
+//! page shows its sign-in QR it keeps one endpoint bound with its persistent identity, accepting
+//! only [JOIN_ALPN]. The host (after an approving device called `pair.join.admit`) dials the
+//! browser's NodeId through the relay and writes small framed messages on one bidirectional
+//! stream: a welcome, then "admitted" or "refused". The dialler's NodeId is QUIC-proven, so the
+//! browser learns the host's address from the handshake, not from a message body.
 //!
-//! Spike scope: compiles for wasm32 and is unit tested natively; it has not been run in a real
-//! browser against an iroh-ffi 1.1.0 host (bead S0 evidence still owed).
+//! Proven against an iroh-ffi 1.1.0 host in a real browser over the public relay (S0, recorded
+//! on the bead); the Kotlin side is `IrohJoinTransport.kt` with the same ALPN and frame cap.
 
 use iroh::{
     Endpoint,

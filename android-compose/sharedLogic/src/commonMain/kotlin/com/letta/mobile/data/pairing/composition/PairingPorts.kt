@@ -3,6 +3,7 @@ package com.letta.mobile.data.pairing.composition
 import com.letta.mobile.data.pairing.PairInviteSession
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.PairingAdminRepository
+import com.letta.mobile.data.pairing.join.machine.JoinApproval
 import com.letta.mobile.data.pairing.PairingFlow
 import com.letta.mobile.data.pairing.PairingRedeemer
 import com.letta.mobile.data.pairing.QrEncoder
@@ -54,6 +55,8 @@ interface PairingPorts {
     fun nowMs(): Long
 }
 
+private const val MS_PER_SEC = 1_000L
+
 /** The pairing composition every client shares: one place builds it from [ports]. */
 class PairingComposition(private val ports: PairingPorts) {
     /** The port's admin_rpc; null hides inviting. */
@@ -72,6 +75,9 @@ class PairingComposition(private val ports: PairingPorts) {
         deviceName = ports.deviceName,
         nowMs = ports::nowMs,
     )
+
+    /** Signing a browser in from this device over [rpc]: the browser's QR is read here and approved on its host. */
+    fun joinApproval(rpc: AdminRpcInvoker): JoinApproval = JoinApproval(rpc::invoke) { ports.nowMs() / MS_PER_SEC }
 
     /** "Pair a device": the host mints, lists and revokes invites over [rpc]. */
     fun inviteSession(rpc: AdminRpcInvoker, scope: CoroutineScope): PairInviteSession =

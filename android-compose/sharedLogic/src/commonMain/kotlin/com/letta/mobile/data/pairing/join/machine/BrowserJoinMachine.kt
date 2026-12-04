@@ -1,7 +1,14 @@
-package com.letta.mobile.data.pairing.join
+package com.letta.mobile.data.pairing.join.machine
+
+import com.letta.mobile.data.pairing.join.ComparisonCode
+import com.letta.mobile.data.pairing.join.HostNonce
+import com.letta.mobile.data.pairing.join.JoinNodeId
+import com.letta.mobile.data.pairing.join.JoinNonce
+import com.letta.mobile.data.pairing.join.JoinPolicy
+import com.letta.mobile.data.pairing.join.JoinRequest
 
 /** Why a browser's join ended without signing in. */
-internal enum class JoinRefusal {
+enum class JoinRefusal {
     /** The host said no (the phone cancelled, or the approval was refused). */
     HOST_REFUSED,
 
@@ -13,7 +20,7 @@ internal enum class JoinRefusal {
  * The joining browser's screen. [ShowingCode] is the QR; [Waiting] shows the comparison code once a
  * host has dialled in with a welcome; [Admitted], [Expired] and [Refused] are final.
  */
-internal sealed interface BrowserJoinState {
+sealed interface BrowserJoinState {
     val request: JoinRequest
 
     data class ShowingCode(override val request: JoinRequest) : BrowserJoinState
@@ -30,7 +37,7 @@ internal sealed interface BrowserJoinState {
 }
 
 /** What can happen to a joining browser. Host events carry the handshake-proven sender. */
-internal sealed interface BrowserJoinEvent {
+sealed interface BrowserJoinEvent {
     /** A host dialled in on the join protocol and echoed this QR's nonce. */
     data class Welcome(val host: JoinNodeId, val echoedNonce: JoinNonce, val hostNonce: HostNonce) : BrowserJoinEvent
 
@@ -50,7 +57,7 @@ internal sealed interface BrowserJoinEvent {
  * can admit or refuse; past [JoinPolicy.browserDeadlineSec] a non-final join expires; final states never
  * change.
  */
-internal object BrowserJoinMachine {
+object BrowserJoinMachine {
     fun next(state: BrowserJoinState, event: BrowserJoinEvent): BrowserJoinState = when (state) {
         is BrowserJoinState.ShowingCode -> showing(state, event)
         is BrowserJoinState.Waiting -> waiting(state, event)

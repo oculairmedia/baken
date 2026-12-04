@@ -49,8 +49,10 @@ class IrohAdminOwnershipMatrixTest {
         val pinsMethods = com.letta.mobile.data.pins.wire.AgentPinsWire.METHODS
         val shellStateMethods = com.letta.mobile.data.shellstate.wire.ShellStateWire.METHODS
         val feedMethods = com.letta.mobile.data.feed.wire.ConversationFeedWire.METHODS
+        // Browser sign-in routes are registered by the node composition beside the pairing service.
+        val joinMethods = com.letta.mobile.data.pairing.join.JoinAdminWire.METHODS
         val conditional = CanvasMountWire.METHODS + secretMethods + voiceMethods + pinsMethods + shellStateMethods +
-            serviceMethods + feedMethods
+            serviceMethods + feedMethods + joinMethods
         val declared = allDeclared.filterNot { it.startsWith("beads.") || it in conditional }.toSet()
 
         assertEquals(operations.size, allDeclared.size, "Duplicate method rows in the ownership matrix")
@@ -70,7 +72,7 @@ class IrohAdminOwnershipMatrixTest {
             allDeclared.filter { it.startsWith("secret.request") }.toSet(),
             "Conditional secret request routes must all have ownership decisions",
         )
-        mapOf("voice." to voiceMethods, "pins." to pinsMethods, "shell.state." to shellStateMethods).forEach { (prefix, methods) ->
+        mapOf("voice." to voiceMethods, "pins." to pinsMethods, "shell.state." to shellStateMethods, "pair.join." to joinMethods).forEach { (prefix, methods) ->
             val rows = allDeclared.filter { it.startsWith(prefix) }.toSet()
             assertEquals(methods, rows, "Conditional $prefix routes need ownership decisions")
         }

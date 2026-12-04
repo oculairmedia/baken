@@ -1,0 +1,103 @@
+package com.letta.mobile.data.controller.node.iroh.join
+
+import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.pairing.join.JOIN_ALPN
+import com.letta.mobile.data.pairing.join.JOIN_MAX_FRAME_BYTES
+import com.letta.mobile.data.pairing.join.JoinChannel
+import com.letta.mobile.data.pairing.join.JoinDialer
+import com.letta.mobile.data.pairing.join.JoinNodeId
+import com.letta.mobile.data.transport.iroh.IrohDiagnostics
+import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import computer.iroh.BiStream
+import computer.iroh.Connection
+import computer.iroh.EndpointAddr
+import computer.iroh.EndpointId
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * A [JoinChannel] over one Iroh connection on [JOIN_ALPN] and its one bidirectional stream, framed by
+ * [IrohFrameCodec] with the join protocol's small frame cap.
+ */
+class IrohJoinChannel(
+    private val connection: Connection,
+    private val stream: BiStream,
+    override val remote: JoinNodeId,
+) : JoinChannel {
+    private val sending = Mutex()
+    private val receiving = Mutex()
+
+    override suspend fun send(frame: String) = sending.withLock {
+        IrohFrameCodec.write(stream.send(), frame, JOIN_MAX_FRAME_BYTES)
+    }
+
+    override suspend fun receive(): String? = receiving.withLock {
+        runCatching { IrohFrameCodec.readOne(stream.recv(), JOIN_MAX_FRAME_BYTES) }.getOrNull()
+    }
+
+    override suspend fun close() {
+        runCatching { stream.send().finish() }
+        runCatching { connection.close(0, CLOSE_REASON) }
+    }
+
+    companion object {
+        private val CLOSE_REASON = "join closed".encodeToByteArray()
+
+        /** The channel for an accepted [connection]: waits for the dialler's stream, takes its proven id. */
+        suspend fun accepted(connection: Connection): IrohJoinChannel {
+            val remote = provenId(connection)
+            return IrohJoinChannel(connection, connection.acceptBi(), remote)
+        }
+
+        /** The channel for a dialled [connection]: opens the stream; the first [send] makes it visible to the peer. */
+        suspend fun dialled(connection: Connection): IrohJoinChannel {
+            val remote = provenId(connection)
+            return IrohJoinChannel(connection, connection.openBi(), remote)
+        }
+
+        private fun provenId(connection: Connection): JoinNodeId =
+            checkNotNull(JoinNodeId.parse(IrohDiagnostics.endpointIdHex(connection.remoteId()))) { "join peer has no node id" }
+    }
+}
+
+/**
+ * The host dials a browser by its NodeId alone (the relay finds it; no relay URL is needed in the QR).
+ * [connect] is the host endpoint's own dial, so the browser sees the host's stable identity. [addressOf]
+ * turns the NodeId into the address dialled; only a test with relays off gives it direct addresses.
+ */
+class IrohJoinDialer(
+    private val connect: suspend (EndpointAddr, ByteArray) -> Connection,
+    private val timeout: Duration = DIAL_TIMEOUT,
+    private val addressOf: (JoinNodeId) -> EndpointAddr = { byNodeIdAlone(it) },
+) : JoinDialer {
+    override suspend fun dial(browser: JoinNodeId): JoinChannel {
+        val connection = withTimeout(timeout) { connect(addressOf(browser), JOIN_ALPN) }
+        return IrohJoinChannel.dialled(connection)
+    }
+
+    companion object {
+        val DIAL_TIMEOUT: Duration = 20.seconds
+
+        /** The browser's NodeId with no relay or direct address: the relay resolves it. */
+        fun byNodeIdAlone(browser: JoinNodeId): EndpointAddr = EndpointAddr(EndpointId.fromBytes(browser.bytes()), null, emptyList())
+    }
+}
+
+/**
+ * Registers [JOIN_ALPN] on the host endpoint so the host may dial browsers on it. The host never accepts a
+ * join: browsers are dialled, they do not dial in, so every inbound join connection is refused.
+ */
+object HostJoinProtocol : IrohNodeProtocolHandler {
+    override val alpn: ByteArray = JOIN_ALPN
+
+    override fun authorize(remoteEndpointId: String): Boolean = false
+
+    override suspend fun accept(connection: Connection, remoteEndpointId: String) {
+        runCatching { connection.close(REFUSED_CODE, "join is host-initiated".encodeToByteArray()) }
+    }
+
+    private const val REFUSED_CODE = 4403L
+}

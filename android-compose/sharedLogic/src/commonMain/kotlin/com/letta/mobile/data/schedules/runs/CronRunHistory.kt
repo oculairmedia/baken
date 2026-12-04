@@ -1,6 +1,6 @@
 package com.letta.mobile.data.schedules.runs
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.schedules.RunRecord
 import com.letta.mobile.data.transport.api.IChannelTransport

@@ -119,6 +119,8 @@
                 <data android:scheme="meridian" />
                 <data android:scheme="letta" />
                 <data android:host="pair" />
+                <!-- A browser's sign-in QR scanned with the camera app: approved from the scan screen. -->
+                <data android:host="join" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

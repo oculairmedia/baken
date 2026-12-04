@@ -12,7 +12,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * browser's private key) and admits nobody (that needs an approving phone). [nonce] is still redacted
  * from [toString] because it ties a pending approval to this QR.
  */
-internal data class JoinRequest(
+data class JoinRequest(
     val browser: JoinNodeId,
     val displayName: String,
     val nonce: JoinNonce,
@@ -22,10 +22,10 @@ internal data class JoinRequest(
 }
 
 /** Why a scanned value is not a usable join request. */
-internal enum class JoinFormatError { NOT_A_JOIN_CODE, MALFORMED }
+enum class JoinFormatError { NOT_A_JOIN_CODE, MALFORMED }
 
 /** Outcome of [JoinRequestCodec.parse]. */
-internal sealed interface ParsedJoin {
+sealed interface ParsedJoin {
     /** A well-formed request; whether it is still fresh is [JoinPolicy.check]'s question. */
     data class Valid(val request: JoinRequest) : ParsedJoin
 
@@ -40,7 +40,7 @@ internal sealed interface ParsedJoin {
  * Dot-separated fields instead of JSON keep the QR small and the parser free of a JSON instance.
  */
 @OptIn(ExperimentalEncodingApi::class)
-internal object JoinRequestCodec {
+object JoinRequestCodec {
     const val PAYLOAD_PREFIX = "letta-join-v1."
     const val LINK_PREFIX = "meridian://join?t="
 
@@ -61,6 +61,14 @@ internal object JoinRequestCodec {
         append(request.nonce.text).append('.')
         append(request.createdAtSec).append('.')
         append(name64.encode(JoinDisplayName.clean(request.displayName).encodeToByteArray()))
+    }
+
+    /**
+     * True when [raw] is a browser's sign-in code (the link or the bare payload) rather than a pairing invite,
+     * so a scanner or deep link can send it to the approve flow. Whether it is well formed is [parse]'s question.
+     */
+    fun isJoinCode(raw: String): Boolean = raw.trim().let {
+        it.startsWith(LINK_PREFIX, ignoreCase = true) || it.startsWith(PAYLOAD_PREFIX)
     }
 
     /** Reads a scanned or opened value: the link, or the bare `letta-join-v1.` payload. */
@@ -101,7 +109,7 @@ internal object JoinRequestCodec {
  * (which include the bidirectional overrides and zero-width characters a spoofed name would use) are
  * dropped, whitespace runs collapse, and the result is cut to [JoinRequestCodec.MAX_NAME_BYTES].
  */
-internal object JoinDisplayName {
+object JoinDisplayName {
     const val FALLBACK = "Browser"
 
     fun clean(raw: String): String {
@@ -122,7 +130,7 @@ internal object JoinDisplayName {
 }
 
 /** Whether a request may still be approved, as judged by the device reading it. */
-internal enum class JoinFreshness { FRESH, EXPIRED, FROM_THE_FUTURE }
+enum class JoinFreshness { FRESH, EXPIRED, FROM_THE_FUTURE }
 
 /**
  * Lifetimes. The QR is redrawn with a new nonce every [QR_TTL_SEC]; a phone refuses a request older
@@ -130,7 +138,7 @@ internal enum class JoinFreshness { FRESH, EXPIRED, FROM_THE_FUTURE }
  * [PENDING_TTL_SEC] after the phone asked, whatever the QR says, so a wrong browser clock cannot
  * stretch a join.
  */
-internal object JoinPolicy {
+object JoinPolicy {
     const val QR_TTL_SEC = 180L
     const val CLOCK_SKEW_SEC = 120L
     const val PENDING_TTL_SEC = 120L

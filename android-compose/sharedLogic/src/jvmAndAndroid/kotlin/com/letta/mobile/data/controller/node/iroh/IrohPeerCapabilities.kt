@@ -84,12 +84,18 @@ object IrohPeerCapabilities {
     /** Admits `secret.request` and `secret.request.status` at the gate; their handler refuses every connection. */
     const val SECRET_REQUEST_AGENT = SecretRequestRouteWire.AGENT_CAPABILITY
 
+    /** Signs another device in by approving it from this one (a browser's join QR); never more than this device holds. */
+    const val DEVICES_APPROVE = "devices.approve"
+
+    /** The browser sign-in routes (`pair.join.admit`, `.confirm`, `.cancel`), all gated on [DEVICES_APPROVE]. */
+    const val JOIN_METHOD_PREFIX = "pair.join."
+
     val ALL: Set<String> = setOf(
         CHAT_READ, CHAT_SEND, CONVERSATION_MANAGE, MEMORY_READ, MEMORY_WRITE,
         SCHEDULE_MANAGE, SKILLS_MANAGE, TOOLS_MANAGE, PROJECTS_MANAGE, ADMIN_FULL,
         SUBAGENT_SPAWN, WORKACTIVITY_REPORT, BEADS_READ, BEADS_WRITE,
         CANVAS_MOUNT_READ, CANVAS_MOUNT_WRITE,
-        SECRET_REQUEST_ANSWER, SECRET_REQUEST_AGENT,
+        SECRET_REQUEST_ANSWER, SECRET_REQUEST_AGENT, DEVICES_APPROVE,
     )
 
     /**
@@ -221,6 +227,9 @@ object IrohPeerCapabilities {
         // privileged: only an admin.full peer may enroll, re-scope, or revoke
         // devices (d6e8g.7). Explicit so it never silently downgrades if a
         // future prefix rule is added above.
+        // Browser sign-in: a device holding devices.approve may start, confirm and cancel its own sign-ins; the
+        // handler caps the grant at the approver's own. Above the pair.* rule so it is not admin.full.
+        method.startsWith(JOIN_METHOD_PREFIX) -> DEVICES_APPROVE
         method.startsWith("pair.") -> ADMIN_FULL
         // letta-mobile-qjncd: Vibesync consumer may spawn subagents (via the
         // canonical agent.create + conversation.create verbs) and report on the

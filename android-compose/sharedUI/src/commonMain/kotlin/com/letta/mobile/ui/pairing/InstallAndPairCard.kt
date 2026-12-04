@@ -21,7 +21,10 @@ import com.letta.mobile.data.pairing.PairingAdminRepository
 import com.letta.mobile.data.pairing.PairingFlow
 import com.letta.mobile.data.pairing.PairingState
 import com.letta.mobile.data.pairing.QrEncoder
+import com.letta.mobile.data.pairing.join.machine.JoinApproval
+import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import kotlinx.coroutines.launch
@@ -81,23 +84,50 @@ private fun JoinHostSection(bindings: InstallAndPairBindings, onPasteBlocked: ()
     val flow = remember { bindings.joinFlow() }
     val state by flow.state.collectAsState()
     // A meridian://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
+    // A browser's sign-in code pasted or opened here is approved through this device's host, when one is connected.
+    val approval = remember(bindings.rpc) { bindings.rpc?.let { JoinApproval(it::invoke) { bindings.nowMs() / MS_PER_SEC } } }
+    val approving by (approval?.state ?: NO_APPROVAL).collectAsState()
+    val actions = pairingScanActions(flow, scope, approval, bindings.onOpenChat)
     LaunchedEffect(bindings.pendingLink) {
         val link = bindings.pendingLink ?: return@LaunchedEffect
         bindings.onPendingLinkConsumed()
-        flow.submit(link)
+        actions.onSubmit(link)
     }
-    val actions = pairingScanActions(flow, scope, bindings.onOpenChat)
-    PairLinkField(enabled = state.acceptsInput(), onSubmit = actions.onSubmit, onPasteBlocked = onPasteBlocked)
-    PairingStatusCard(
-        state = state,
-        actions = actions,
-        nowMs = rememberTickingNow(bindings.nowMs, active = state is PairingState.ConfirmHost),
-    )
+    PairLinkField(enabled = state.acceptsInput() && approving == null, onSubmit = actions.onSubmit, onPasteBlocked = onPasteBlocked)
+    val current = approving
+    if (approval != null && current != null) {
+        ApproveJoinCard(current, approveJoinActions(approval, scope))
+    } else {
+        PairingStatusCard(
+            state = state,
+            actions = actions,
+            nowMs = rememberTickingNow(bindings.nowMs, active = state is PairingState.ConfirmHost),
+        )
+    }
 }
 
+/** The approve card's actions over [approval]. */
+fun approveJoinActions(approval: JoinApproval, scope: kotlinx.coroutines.CoroutineScope) = ApproveJoinActions(
+    onApprove = { access -> scope.launch { approval.approve(access) } },
+    onCancel = { scope.launch { approval.cancel() } },
+    onDismiss = approval::reset,
+)
+
+private val NO_APPROVAL = MutableStateFlow<PhoneApproveState?>(null)
+private const val MS_PER_SEC = 1_000L
+
 /** The scanner's actions over a [PairingFlow]; [onOpenChat] after a successful pairing. */
-fun pairingScanActions(flow: PairingFlow, scope: kotlinx.coroutines.CoroutineScope, onOpenChat: () -> Unit) = PairingScanActions(
-    onSubmit = { raw -> flow.submit(raw) },
+fun pairingScanActions(flow: PairingFlow, scope: kotlinx.coroutines.CoroutineScope, onOpenChat: () -> Unit) =
+    pairingScanActions(flow, scope, approval = null, onOpenChat = onOpenChat)
+
+/** As above; with an [approval], a browser's sign-in code goes to it instead of the pairing flow. */
+fun pairingScanActions(
+    flow: PairingFlow,
+    scope: kotlinx.coroutines.CoroutineScope,
+    approval: JoinApproval?,
+    onOpenChat: () -> Unit,
+) = PairingScanActions(
+    onSubmit = { raw -> if (approval != null && JoinApproval.isJoinCode(raw)) scope.launch { approval.submit(raw) } else flow.submit(raw) },
     onConfirm = { scope.launch { flow.confirm() } },
     onCancel = flow::cancel,
     onRetry = { scope.launch { flow.retry() } },

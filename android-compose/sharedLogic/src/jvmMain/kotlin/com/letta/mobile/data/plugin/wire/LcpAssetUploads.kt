@@ -1,6 +1,6 @@
 package com.letta.mobile.data.plugin.wire
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.io.encoding.Base64

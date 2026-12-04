@@ -1,6 +1,6 @@
 package com.letta.mobile.data.plugin.wire
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.plugin.api.ElementQuery
 import com.letta.mobile.plugin.api.EmitReceipt
 import com.letta.mobile.plugin.api.PluginElementView

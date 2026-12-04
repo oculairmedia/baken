@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.pairing.PairingState
+import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.header.HeaderControls
 import com.letta.mobile.ui.shell.header.HeaderNav
@@ -107,7 +108,16 @@ fun PairingScanScreen(
 }
 
 /** One scanner render: where the flow stands, the platform camera, and what the user can do. */
-class PairingScan(val state: PairingState, val camera: ScanCamera, val actions: PairingScanActions)
+class PairingScan(
+    val state: PairingState,
+    val camera: ScanCamera,
+    val actions: PairingScanActions,
+    /** A browser sign-in this device is approving, shown in place of the pairing status; null when none. */
+    val approval: ApprovingScan? = null,
+)
+
+/** A browser sign-in read by the scanner: where it stands and what the approver can do. */
+class ApprovingScan(val state: PhoneApproveState, val actions: ApproveJoinActions)
 
 /**
  * The scanner body, shared by every platform: viewfinder (corner brackets,
@@ -132,13 +142,24 @@ fun PairingScanContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
     ) {
+        val approval = scan.approval
+        val idle = state is PairingState.Idle && approval == null
         if (!pasteOnly && !pasting) {
-            CameraSection(camera, onDecoded = { raw -> if (state is PairingState.Idle) actions.onSubmit(raw) }, onPaste = { pasting = true })
+            CameraSection(camera, onDecoded = { raw -> if (idle) actions.onSubmit(raw) }, onPaste = { pasting = true })
         }
         if (pasteOnly || pasting) {
-            PasteSection(pasteOnly = pasteOnly, enabled = state.acceptsInput(), onSubmit = actions.onSubmit, onUseCamera = { pasting = false })
+            PasteSection(
+                pasteOnly = pasteOnly,
+                enabled = state.acceptsInput() && approval == null,
+                onSubmit = actions.onSubmit,
+                onUseCamera = { pasting = false },
+            )
         }
-        PairingStatusCard(state = state, actions = actions, nowMs = nowMs)
+        if (approval != null) {
+            ApproveJoinCard(approval.state, approval.actions)
+        } else {
+            PairingStatusCard(state = state, actions = actions, nowMs = nowMs)
+        }
     }
 }
 
