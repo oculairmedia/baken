@@ -10,6 +10,7 @@ data class OggPacket(
 class OggOpusReader {
     private var input = ByteArray(0)
     private var partial = ByteArray(0)
+    private var continued = false
     private var serial: Int? = null
     private var sequence: Int? = null
 
@@ -39,13 +40,14 @@ class OggOpusReader {
                 require(serial == pageSerial && pageSequence == sequence!! + 1) { "Discontinuous Ogg stream" }
             }
             sequence = pageSequence
-            require((page[5].toInt() and 1 != 0) == partial.isNotEmpty()) { "Invalid Ogg continuation" }
+            require((page[5].toInt() and 1 != 0) == continued) { "Invalid Ogg continuation" }
             val granule = readLong(page, 6)
             var offset = HEADER_SIZE + segments
             repeat(segments) { index ->
                 val length = page[HEADER_SIZE + index].toInt() and 255
                 partial += page.copyOfRange(offset, offset + length)
                 offset += length
+                continued = length == 255
                 if (length < 255) {
                     packets.add(OggPacket(partial, granule))
                     partial = ByteArray(0)
