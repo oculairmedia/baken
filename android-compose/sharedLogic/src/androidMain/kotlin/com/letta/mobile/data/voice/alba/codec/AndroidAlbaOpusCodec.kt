@@ -7,7 +7,11 @@ import android.os.Build
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Android MediaCodec-backed mono Opus codec, available on API 29 and later. */
+/**
+ * Android MediaCodec-backed mono Opus codec, available on API 29 and later.
+ * Provisional: encoder headers and timing, decoder buffering and end-of-stream behavior have not
+ * been verified against the Alba server on a device.
+ */
 object AndroidAlbaOpusCodec : AlbaOpusCodec {
     override fun newDecoder(sampleRateHz: Int): AlbaOpusDecoder {
         requireSupported(sampleRateHz)
