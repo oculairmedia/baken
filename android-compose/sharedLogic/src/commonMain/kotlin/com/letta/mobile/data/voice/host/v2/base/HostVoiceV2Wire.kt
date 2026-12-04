@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.host.v2
+package com.letta.mobile.data.voice.host.v2.base
 
 import com.letta.mobile.data.voice.VoiceErrorCode
 import kotlin.jvm.JvmInline

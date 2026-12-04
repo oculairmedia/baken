@@ -2,11 +2,11 @@ package com.letta.mobile.data.voice.host.v2.turn
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
-import com.letta.mobile.data.voice.host.v2.CallSample
-import com.letta.mobile.data.voice.host.v2.HostVoiceV2Wire
-import com.letta.mobile.data.voice.host.v2.VoiceTurnId
-import com.letta.mobile.data.voice.host.v2.WakeModelId
-import com.letta.mobile.data.voice.host.v2.WireEnumSerializer
+import com.letta.mobile.data.voice.host.v2.base.CallSample
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
+import com.letta.mobile.data.voice.host.v2.base.WakeModelId
+import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
