@@ -57,14 +57,15 @@ class OpenWakeWordAssets(
         mutableState.value = WakeWordAssetState.Missing
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
         val document = try {
-            download("catalog.json", MAX_CATALOG_BYTES)
+            download("catalog.json", MAX_CATALOG_BYTES + 1)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DOWNLOAD_FAILED)
         }
         val parsed = try {
-            OpenWakeWordCatalog.parse(document.decodeToString(throwOnInvalidSequence = true))
+            if (document.size > MAX_CATALOG_BYTES) null
+            else OpenWakeWordCatalog.parse(document.decodeToString(throwOnInvalidSequence = true))
         } catch (_: IllegalArgumentException) {
             null
         } ?: return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH)
