@@ -34,6 +34,7 @@ class OggOpusTest {
         val head = byteArrayOf(79, 112, 117, 115, 72, 101, 97, 100, 1, 1, 56, 1, 0x80.toByte(), 0xbb.toByte(), 0, 0, 0, 0, 0)
         val page = OggOpusWriter().page(head, 0)
         assertEquals(47, page.size)
+        assertContentEquals(byteArrayOf(0x1c.toByte(), 0x9f.toByte(), 0xf5.toByte(), 0xd9.toByte()), page.copyOfRange(22, 26))
         assertContentEquals(head, OggOpusReader().append(page).single().bytes)
     }
 }
