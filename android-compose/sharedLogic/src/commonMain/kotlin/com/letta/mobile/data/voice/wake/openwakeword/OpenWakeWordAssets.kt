@@ -26,7 +26,8 @@ import okio.FileSystem
 import okio.Path
 
 /**
- * Downloads only pinned openWakeWord models from [origin] after [isEnabled] permits it.
+ * Fetches the host catalog and downloads its pinned openWakeWord models only after [isEnabled].
+ * Model pins are host-provided; use a trusted origin because a host controls both models and pins.
  * [directory] must be an app-private directory. The supplied filesystem must support atomic rename.
  * Requests do not follow redirects; the caller owns the HTTP engine and must call [close].
  */
@@ -41,14 +42,42 @@ class OpenWakeWordAssets(
     private val client = HttpClient(engine) { expectSuccess = false; followRedirects = false }
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<WakeWordAssetState>(WakeWordAssetState.Missing)
-    private val whitelist = (OpenWakeWordCatalog.phrases.map { it.asset } +
-        listOf(OpenWakeWordCatalog.melAsset, OpenWakeWordCatalog.embeddingAsset)).associateBy { it.id }
+    private val mutableCatalog = MutableStateFlow<OpenWakeWordCatalog?>(null)
+
+    /** Most recently fetched and validated host catalog; null until explicitly refreshed. */
+    val catalog: StateFlow<OpenWakeWordCatalog?> = mutableCatalog
+
+    /** Fetches the current catalog after opt-in; clears a stale catalog on any failure. */
+    suspend fun refreshCatalog(): OpenWakeWordCatalogResult = mutex.withLock {
+        mutableCatalog.value = null
+        if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
+        val document = try {
+            download("catalog.json", MAX_CATALOG_BYTES)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DOWNLOAD_FAILED)
+        }
+        val parsed = try {
+            OpenWakeWordCatalog.parse(document.decodeToString(throwOnInvalidSequence = true))
+        } catch (_: IllegalArgumentException) {
+            null
+        } ?: return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH)
+        if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
+        mutableCatalog.value = parsed
+        OpenWakeWordCatalogResult.Ready(parsed)
+    }
+
+    private fun whitelist(): Map<WakeAssetId, WakeWordAsset> =
+        (mutableCatalog.value?.entries.orEmpty().map { it.asset } +
+            listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding)).associateBy { it.id }
 
     override val state: StateFlow<WakeWordAssetState> = mutableState
 
     override suspend fun ensure(required: List<WakeWordAsset>): WakeWordAssetState = mutex.withLock {
         if (!isEnabled()) return@withLock fail(WakeAssetFailure.NOT_ENABLED)
-        if (required.any { whitelist[it.id] != it }) return@withLock fail(WakeAssetFailure.NOT_WHITELISTED)
+        val allowed = whitelist()
+        if (required.any { allowed[it.id] != it }) return@withLock fail(WakeAssetFailure.NOT_WHITELISTED)
         val handles = mutableMapOf<WakeAssetId, WakeAssetHandle>()
         for ((index, asset) in required.distinctBy { it.id }.withIndex()) {
             if (!isEnabled()) return@withLock fail(WakeAssetFailure.NOT_ENABLED)
@@ -65,7 +94,7 @@ class OpenWakeWordAssets(
         val cached = checkedCache(asset, destination)
         if (cached != CacheResult.MISSING) return if (cached == CacheResult.VALID) null else WakeAssetFailure.STORAGE_FAILED
         val bytes = try {
-            download(asset)
+            download(asset.id.value, asset.byteSize.toInt() + 1)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -110,12 +139,12 @@ class OpenWakeWordAssets(
         }
     }
 
-    private suspend fun download(asset: WakeWordAsset): ByteArray {
-        val url = URLBuilder(base).apply { pathSegments = listOf("wakeword", asset.id.value) }.build()
+    private suspend fun download(filename: String, limit: Int): ByteArray {
+        val url = URLBuilder(base).apply { pathSegments = listOf("wakeword", filename) }.build()
         return client.prepareGet(url).execute { response ->
             check(response.status.value == 200)
             val channel = response.bodyAsChannel()
-            val bytes = ByteArray(asset.byteSize.toInt() + 1)
+            val bytes = ByteArray(limit)
             var length = 0
             try {
                 while (length < bytes.size) {
@@ -131,10 +160,8 @@ class OpenWakeWordAssets(
     }
 
     override suspend fun remove() = mutex.withLock {
-        for (asset in whitelist.values) {
-            fileSystem.delete(directory / asset.id.value)
-            fileSystem.delete(directory / (asset.id.value + ".tmp"))
-        }
+        if (fileSystem.exists(directory)) fileSystem.deleteRecursively(directory)
+        mutableCatalog.value = null
         mutableState.value = WakeWordAssetState.Missing
     }
 
@@ -143,6 +170,17 @@ class OpenWakeWordAssets(
 
     private fun fail(reason: WakeAssetFailure): WakeWordAssetState =
         WakeWordAssetState.Failed(reason).also { mutableState.value = it }
+}
+
+private const val MAX_CATALOG_BYTES = 256 * 1024
+
+/** Result of fetching and validating a host model catalog. */
+sealed interface OpenWakeWordCatalogResult {
+    /** The catalog available for selection. */
+    data class Ready(/** Validated entries. */ val catalog: OpenWakeWordCatalog) : OpenWakeWordCatalogResult
+
+    /** The catalog was not made available. */
+    data class Failed(/** Why it could not be fetched or validated. */ val failure: WakeAssetFailure) : OpenWakeWordCatalogResult
 }
 
 private enum class CacheResult { VALID, MISSING, FAILED }
