@@ -15,9 +15,13 @@ dependencies {
     implementation(libs.android.gradle.plugin)
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.dokka.gradle.plugin)
+    // Reads class headers for the native-binding surface (com.letta.mobile.nativebinding).
+    implementation(libs.asm)
 
     testImplementation(gradleTestKit())
     testImplementation(kotlin("test"))
+    // Real JNA supertypes for the native-binding coverage tests.
+    testImplementation(libs.jna)
 }
 
 gradlePlugin {
@@ -49,6 +53,10 @@ gradlePlugin {
         create("robolectricDeps") {
             id = "com.letta.mobile.robolectric-deps"
             implementationClass = "com.letta.mobile.robolectric.RobolectricDepsPlugin"
+        }
+        create("nativeBindings") {
+            id = "com.letta.mobile.native-bindings"
+            implementationClass = "com.letta.mobile.nativebinding.NativeBindingsPlugin"
         }
         create("jni16Kb") {
             id = "com.letta.mobile.jni-16kb"
