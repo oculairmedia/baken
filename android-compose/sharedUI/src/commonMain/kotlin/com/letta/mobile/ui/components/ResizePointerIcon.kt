@@ -16,3 +16,12 @@ expect fun resizePointerIcon(direction: ResizeDirection): PointerIcon
 
 /** The cursor over a drag-to-move handle; platforms without one return the default. */
 expect fun movePointerIcon(): PointerIcon
+
+/** The cursor over something that can be picked up and dragged; platforms without one return the default. */
+expect fun grabPointerIcon(): PointerIcon
+
+/** The cursor while something is being dragged; platforms without one return the default. */
+expect fun grabbingPointerIcon(): PointerIcon
+
+/** The cursor over a place that refuses the current drag; platforms without one return the default. */
+expect fun notAllowedPointerIcon(): PointerIcon

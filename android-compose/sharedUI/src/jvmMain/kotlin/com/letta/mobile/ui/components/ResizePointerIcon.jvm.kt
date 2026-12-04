@@ -1,19 +1,24 @@
 package com.letta.mobile.ui.components
 
 import androidx.compose.ui.input.pointer.PointerIcon
-import java.awt.Cursor
+import dev.nucleusframework.window.tao.TaoPointerIcons
 
-actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))
+// The desktop runs in Nucleus Tao windows, which map only a few AWT cursors and show the arrow for
+// the rest, so every cursor here is one of Tao's native icons. Tao has no diagonal resize cursor:
+// a corner handle resizes both ways at once, so it shows the four-way move cursor.
 
-actual fun resizePointerIcon(direction: ResizeDirection): PointerIcon = PointerIcon(
-    Cursor(
-        when (direction) {
-            ResizeDirection.Horizontal -> Cursor.E_RESIZE_CURSOR
-            ResizeDirection.Vertical -> Cursor.N_RESIZE_CURSOR
-            ResizeDirection.DiagonalDown -> Cursor.SE_RESIZE_CURSOR
-            ResizeDirection.DiagonalUp -> Cursor.NE_RESIZE_CURSOR
-        },
-    ),
-)
+actual fun horizontalResizePointerIcon(): PointerIcon = TaoPointerIcons.ResizeEastWest
 
-actual fun movePointerIcon(): PointerIcon = PointerIcon(Cursor(Cursor.MOVE_CURSOR))
+actual fun resizePointerIcon(direction: ResizeDirection): PointerIcon = when (direction) {
+    ResizeDirection.Horizontal -> TaoPointerIcons.ResizeEastWest
+    ResizeDirection.Vertical -> TaoPointerIcons.ResizeNorthSouth
+    ResizeDirection.DiagonalDown, ResizeDirection.DiagonalUp -> TaoPointerIcons.Move
+}
+
+actual fun movePointerIcon(): PointerIcon = TaoPointerIcons.Move
+
+actual fun grabPointerIcon(): PointerIcon = TaoPointerIcons.Grab
+
+actual fun grabbingPointerIcon(): PointerIcon = TaoPointerIcons.Grabbing
+
+actual fun notAllowedPointerIcon(): PointerIcon = TaoPointerIcons.NotAllowed

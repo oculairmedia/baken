@@ -94,15 +94,43 @@ class ShellWorkspaceNavigator(
         val owners = references.mapNotNull { it.agent }.distinct()
         val agent = owners.singleOrNull()
         if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
-        if (agent != null) {
-            state.completeFocus(state.requestToken(), conversation, agent, references.singleOrNull())
-            chat.selectConversation(conversation)
-        }
+        if (agent != null) loadConversation(conversation, agent, references)
     }
 
     /** Resume this agent only. No eligible conversation means unresolved/empty, never implicit creation. */
     fun openAgent(agent: AgentId) {
         if (!state.selectFocus(CurrentFocus("chat", agent))) return
+        resumeAgent(agent)
+    }
+
+    /** Steps back to where the workspace was before (a mouse's back button); false with nothing behind. */
+    fun back(): Boolean = state.goBack()?.also(::loadChatOf) != null
+
+    /** Retraces a [back] (a mouse's forward button); false with nothing ahead. */
+    fun forward(): Boolean = state.goForward()?.also(::loadChatOf) != null
+
+    /**
+     * Has the chat port show the conversation a history step landed on, as opening it would: an
+     * exact conversation is loaded, an agent's resumed chat resolved. Other pages need nothing loaded.
+     */
+    private fun loadChatOf(location: ShellLocation) {
+        val focus = location.focus
+        if (ShellRoute.decode(focus.pageRoute)?.isChatPage != true) return
+        val agent = focus.agentId ?: return
+        val conversation = focus.conversationId
+        when {
+            conversation != null -> loadConversation(conversation, agent, chat.conversations().filter { it.id == conversation })
+            focus.chatMode == CurrentFocusChatMode.Resume -> resumeAgent(agent)
+            else -> Unit
+        }
+    }
+
+    private fun loadConversation(conversation: ConversationId, agent: AgentId, references: List<ShellConversationRef>) {
+        state.completeFocus(state.requestToken(), conversation, agent, references.singleOrNull())
+        chat.selectConversation(conversation)
+    }
+
+    private fun resumeAgent(agent: AgentId) {
         val token = state.requestToken()
         val conversations = chat.conversations()
         val existing = state.resolveAgentChat(agent, conversations) ?: return

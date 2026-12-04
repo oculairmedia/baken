@@ -56,6 +56,8 @@ import com.letta.mobile.data.model.AgentId
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import com.letta.mobile.ui.components.grabPointerIcon
+import com.letta.mobile.ui.components.grabbingPointerIcon
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.input.pointerInputPassThrough
 import com.letta.mobile.ui.theme.LettaDimens
@@ -591,7 +593,13 @@ private class SeatDrag(val flight: MascotTransport.Flight, val feel: MascotDragF
  */
 private fun Modifier.seatInput(handlers: SeatHandlers, hover: MutableInteractionSource, drag: SeatDrag): Modifier {
     val hoverInput = if (handlers.editable) Modifier.hoverable(hover) else Modifier
-    val dragInput = if (handlers.draggable) Modifier.seatDrag(handlers, drag) else Modifier
+    val dragInput = if (handlers.draggable) {
+        // The open hand over a character that can be picked up, the closed hand while it is held.
+        val cursor = if (drag.feel.held) grabbingPointerIcon() else grabPointerIcon()
+        Modifier.pointerHoverIcon(cursor).seatDrag(handlers, drag)
+    } else {
+        Modifier
+    }
     return then(handlers.passThrough()).then(hoverInput).then(dragInput)
 }
 

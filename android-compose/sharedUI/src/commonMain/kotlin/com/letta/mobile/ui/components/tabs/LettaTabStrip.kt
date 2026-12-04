@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.ui.components.foundation.LettaButtonIcon
+import com.letta.mobile.ui.components.grabbingPointerIcon
 import com.letta.mobile.ui.components.foundation.LettaIconButton
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.icons.LettaIcons
@@ -183,6 +185,8 @@ private fun LettaTabItem(
             .widthIn(min = TabMinWidth, max = TabMaxWidth)
             .padding(top = LettaDimens.Space.xs)
             .then(if (state.dragging) Modifier.shadow(LettaDimens.Space.xs, tabShape) else Modifier)
+            // The closed hand while the tab is carried, over its close and pin glyphs too.
+            .then(if (state.dragging) Modifier.pointerHoverIcon(grabbingPointerIcon(), overrideDescendants = true) else Modifier)
             .semantics { selected = state.active }
             .testTag(LettaTabStripTags.tab(tab.key)),
         shape = tabShape,
