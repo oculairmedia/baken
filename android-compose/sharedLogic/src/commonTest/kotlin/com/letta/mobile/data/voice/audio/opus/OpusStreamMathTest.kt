@@ -68,16 +68,25 @@ class OpusStreamMathTest {
         assertFailsWith<IllegalStateException> { OggOpusPager(OggOpusWriter(), 24000).packet(byteArrayOf(1)) }
     }
 
+    private class ScriptedOutput(
+        private val poll: (Long) -> Int,
+        private val endsStream: Boolean = false,
+    ) : CodecOutput {
+        val consumed = mutableListOf<Int>()
+        var formats = 0
+        override fun poll(timeoutUs: Long): Int = poll.invoke(timeoutUs)
+        override fun onFormatChanged() { formats++ }
+        override fun onBuffer(index: Int): Boolean { consumed += index; return endsStream }
+    }
+
     @Test
     fun drainPollsWithoutBlockingUntilNothingIsReady() {
         val script = ArrayDeque(listOf(CodecSignal.FORMAT_CHANGED, 4, CodecSignal.BUFFERS_CHANGED, 5, CodecSignal.TRY_AGAIN_LATER, 6))
         val timeouts = mutableListOf<Long>()
-        val consumed = mutableListOf<Int>()
-        var formats = 0
-        val ended = drainCodecOutput(false, 3, 100_000, { timeouts += it; script.removeFirst() }, { formats++ }, { consumed += it; false })
-        assertFalse(ended)
-        assertEquals(listOf(4, 5), consumed)
-        assertEquals(1, formats)
+        val output = ScriptedOutput({ timeouts += it; script.removeFirst() })
+        assertFalse(drainCodecOutput(output, waitForEnd = false))
+        assertEquals(listOf(4, 5), output.consumed)
+        assertEquals(1, output.formats)
         assertTrue(timeouts.all { it == 0L })
         assertEquals(1, script.size)
     }
@@ -86,12 +95,16 @@ class OpusStreamMathTest {
     fun drainWaitsOnlyBoundedlyForTheEndOfStream() {
         val script = ArrayDeque(listOf(CodecSignal.TRY_AGAIN_LATER, CodecSignal.TRY_AGAIN_LATER, 9))
         val timeouts = mutableListOf<Long>()
-        val ended = drainCodecOutput(true, 3, 100_000, { timeouts += it; script.removeFirst() }, {}, { true })
-        assertTrue(ended)
-        assertEquals(listOf(0L, 100_000L, 100_000L), timeouts)
+        assertTrue(drainCodecOutput(ScriptedOutput({ timeouts += it; script.removeFirst() }, endsStream = true), true))
+        assertEquals(listOf(0L, WAIT_US, WAIT_US), timeouts)
         val never = mutableListOf<Long>()
-        assertFalse(drainCodecOutput(true, 2, 100_000, { never += it; CodecSignal.TRY_AGAIN_LATER }, {}, { true }))
-        assertEquals(listOf(0L, 100_000L, 100_000L), never)
+        assertFalse(drainCodecOutput(ScriptedOutput({ never += it; CodecSignal.TRY_AGAIN_LATER }), true))
+        assertEquals(listOf(0L) + List(END_IDLE_POLLS) { WAIT_US }, never)
+    }
+
+    @Test
+    fun drainStopsOnAnUnknownNegativeStatus() {
+        assertFalse(drainCodecOutput(ScriptedOutput({ -99 }), waitForEnd = true))
     }
 
     @Test
