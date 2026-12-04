@@ -77,19 +77,15 @@ plugins {
     id("dev.nucleusframework")
     // The `brand` extension: product name and icon paths from branding/brand.properties.
     id("com.letta.mobile.brand")
+    id("com.letta.mobile.kotzilla")
 }
 
-// Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true).
-// The plugin's generated `io.kotzilla.generated.initKotzillaConfig()` is called from main() through
-// the shared startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively
-// and does nothing when the plugin was not applied. Not applied by default because its Compose
-// instrumentation is a compiler plugin that still registers the legacy ComponentRegistrar, which
-// Kotlin 2.4.21 removed (this build is on 2.5.0): with the plugin applied, the desktop compilation
-// fails while the compiler loads plugins (NoClassDefFoundError: ComponentRegistrar). Turn it back on
-// by default once Kotzilla ships a plugin that loads under the repo's Kotlin.
-if (providers.gradleProperty("kotzilla").orNull == "true") {
-    apply(plugin = "io.kotzilla.kotzilla-plugin")
-}
+// Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true), via
+// the com.letta.mobile.kotzilla convention plugin above (runtime SDK only, the compiler plugin does not
+// load on Kotlin 2.5; see build-logic/.../kotzilla/KotzillaPlugin.kt). The generated
+// `io.kotzilla.generated.initKotzillaConfig()` is called from main() through the shared
+// startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively and does
+// nothing when the plugin was not applied.
 
 composeCompiler {
     reportsDestination = layout.buildDirectory.dir("compose_compiler")
