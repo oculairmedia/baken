@@ -19,14 +19,11 @@ class OggOpusReader {
         input += bytes
         val packets = mutableListOf<OggPacket>()
         while (input.size >= HEADER_SIZE) {
-            require(input[0] == 79.toByte() && input[1] == 103.toByte() && input[2] == 103.toByte() && input[3] == 83.toByte()) { "Invalid Ogg capture pattern" }
+            require(input[0] == 79.toByte() && input[1] == 103.toByte() &&
+                input[2] == 103.toByte() && input[3] == 83.toByte()) { "Invalid Ogg capture pattern" }
             require(input[4] == 0.toByte()) { "Unsupported Ogg version" }
             val segments = input[26].toInt() and 255
-            if (input.size < HEADER_SIZE + segments) break
-            var payloadSize = 0
-            repeat(segments) { payloadSize += input[HEADER_SIZE + it].toInt() and 255 }
-            val size = HEADER_SIZE + segments + payloadSize
-            if (input.size < size) break
+            val size = pageSize(segments) ?: break
             val page = input.copyOfRange(0, size)
             val checksum = readInt(page, 22)
             repeat(4) { page[22 + it] = 0 }
@@ -56,6 +53,14 @@ class OggOpusReader {
             input = input.copyOfRange(size, input.size)
         }
         return packets
+    }
+
+    private fun pageSize(segments: Int): Int? {
+        if (input.size < HEADER_SIZE + segments) return null
+        var payloadSize = 0
+        repeat(segments) { payloadSize += input[HEADER_SIZE + it].toInt() and 255 }
+        val size = HEADER_SIZE + segments + payloadSize
+        return size.takeIf { input.size >= it }
     }
 }
 

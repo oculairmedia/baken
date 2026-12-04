@@ -62,20 +62,8 @@ class OpenWakeWordAssets(
 
     private suspend fun ensureOne(asset: WakeWordAsset): WakeAssetFailure? {
         val destination = directory / asset.id.value
-        try {
-            fileSystem.createDirectories(directory)
-            if (fileSystem.exists(destination)) {
-                if (fileSystem.metadata(destination).size == asset.byteSize) {
-                    val bytes = fileSystem.read(destination) { readByteArray() }
-                    if (matches(asset, bytes)) return null
-                }
-                fileSystem.delete(destination)
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return WakeAssetFailure.STORAGE_FAILED
-        }
+        val cached = checkedCache(asset, destination)
+        if (cached != CacheResult.MISSING) return if (cached == CacheResult.VALID) null else WakeAssetFailure.STORAGE_FAILED
         val bytes = try {
             download(asset)
         } catch (cancelled: CancellationException) {
@@ -84,15 +72,33 @@ class OpenWakeWordAssets(
             return WakeAssetFailure.DOWNLOAD_FAILED
         }
         if (!matches(asset, bytes)) return WakeAssetFailure.DIGEST_MISMATCH
+        return store(asset, destination, bytes)
+    }
+
+    private fun checkedCache(asset: WakeWordAsset, destination: Path): CacheResult = try {
+        fileSystem.createDirectories(directory)
+        val correctSize = fileSystem.exists(destination) && fileSystem.metadata(destination).size == asset.byteSize
+        if (correctSize && matches(asset, fileSystem.read(destination) { readByteArray() })) {
+            CacheResult.VALID
+        } else {
+            fileSystem.delete(destination)
+            CacheResult.MISSING
+        }
+    } catch (_: Exception) {
+        CacheResult.FAILED
+    }
+
+    private fun store(asset: WakeWordAsset, destination: Path, bytes: ByteArray): WakeAssetFailure? {
         if (!isEnabled()) return WakeAssetFailure.NOT_ENABLED
         val temporary = directory / (asset.id.value + ".tmp")
         return try {
             fileSystem.write(temporary) { write(bytes) }
-            if (!isEnabled()) return WakeAssetFailure.NOT_ENABLED
-            fileSystem.atomicMove(temporary, destination)
-            null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
+            if (!isEnabled()) {
+                WakeAssetFailure.NOT_ENABLED
+            } else {
+                fileSystem.atomicMove(temporary, destination)
+                null
+            }
         } catch (_: Exception) {
             WakeAssetFailure.STORAGE_FAILED
         } finally {
@@ -138,6 +144,8 @@ class OpenWakeWordAssets(
     private fun fail(reason: WakeAssetFailure): WakeWordAssetState =
         WakeWordAssetState.Failed(reason).also { mutableState.value = it }
 }
+
+private enum class CacheResult { VALID, MISSING, FAILED }
 
 private class FileWakeAssetHandle(
     override val asset: WakeWordAsset,

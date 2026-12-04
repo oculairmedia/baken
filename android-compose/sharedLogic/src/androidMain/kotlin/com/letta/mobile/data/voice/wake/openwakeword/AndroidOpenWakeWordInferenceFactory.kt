@@ -12,16 +12,19 @@ object AndroidOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
         val options = OrtSession.SessionOptions()
         var melSession: OrtSession? = null
         var embeddingSession: OrtSession? = null
+        var succeeded = false
         try {
             melSession = environment.createSession(mel, options)
             embeddingSession = environment.createSession(embedding, options)
             val wakeSession = environment.createSession(wake, options)
-            return AndroidInference(environment, melSession, embeddingSession, wakeSession)
-        } catch (failure: Exception) {
-            melSession?.close()
-            embeddingSession?.close()
-            throw failure
+            val inference = AndroidInference(environment, melSession, embeddingSession, wakeSession)
+            succeeded = true
+            return inference
         } finally {
+            if (!succeeded) {
+                melSession?.close()
+                embeddingSession?.close()
+            }
             options.close()
         }
     }

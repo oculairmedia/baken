@@ -121,8 +121,8 @@ private class Session(
     }
 
     override fun process(frame: AudioFrame): WakeWordHit? {
-        val selected = phrase ?: return null
-        if (closed || frame.samples.size != FRAME) return null
+        val selected = phrase
+        if (selected == null || closed || frame.samples.size != FRAME) return null
         if (nextStart != null && frame.start.value != nextStart) reset()
         nextStart = frame.start.value + FRAME
         val merged = pending + frame.samples
@@ -144,6 +144,10 @@ private class Session(
         require(embedding.size == EMB_SIZE)
         embeddings.addLast(embedding.copyOf())
         if (embeddings.size > EMB_ROWS) embeddings.removeFirst()
+        return score(frame, selected)
+    }
+
+    private fun score(frame: AudioFrame, selected: WakePhrase): WakeWordHit? {
         if (embeddings.size < EMB_ROWS) return null
         val flatEmbeddings = FloatArray(EMB_ROWS * EMB_SIZE)
         embeddings.forEachIndexed { i, row -> row.copyInto(flatEmbeddings, i * EMB_SIZE) }
