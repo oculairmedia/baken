@@ -152,7 +152,8 @@ class TimelineOneFingerScrollPropertyTest {
         val restingWidth = bounds.width
         val startScroll = scrollPosition()
         val echo = gesture.echo
-        fun echoOf(finger: Offset) = Offset(
+        /** Where the echo lands for [finger], or null when this gesture has no echo. */
+        fun echoOf(finger: Offset): Offset? = if (!echo.present) null else Offset(
             (finger.x * echo.scale + echo.inset.x).coerceIn(bounds.left + 1f, bounds.right - 1f),
             (finger.y * echo.scale + echo.inset.y).coerceIn(bounds.top + 1f, bounds.bottom - 1f),
         )
@@ -169,16 +170,11 @@ class TimelineOneFingerScrollPropertyTest {
         var zoomFrame: String? = null
         fun check(label: String) {
             waitForIdle()
-            if (zoomFrame != null) return
-            val pinching = onAllNodesWithTag(ChatTimelineTags.FONT_SCALE).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-            val width = list.fetchSemanticsNode().boundsInRoot.width
-            if (pinching || abs(width - restingWidth) > 0.5f) {
-                zoomFrame = "$label: list width $width of $restingWidth, read-out shown=$pinching"
-            }
+            if (zoomFrame == null) zoomFrame = zoomSeen(label, restingWidth)
         }
 
         var finger = Offset(bounds.left + bounds.width * 0.4f, bounds.top + bounds.height * 0.2f)
-        send(PointerEventType.Press, finger, down = true, mouse = if (echo.present) echoOf(finger) else null)
+        send(PointerEventType.Press, finger, down = true, mouse = echoOf(finger))
         check("down")
         gesture.steps.forEachIndexed { index, step ->
             val from = finger
@@ -189,16 +185,23 @@ class TimelineOneFingerScrollPropertyTest {
             var previous = from
             for (part in 1..MOVES_PER_STEP) {
                 val target = from + (to - from) * (part / MOVES_PER_STEP.toFloat())
-                val mouse = if (echo.present) echoOf(if (echo.lags) previous else target) else null
-                send(PointerEventType.Move, target, down = true, mouse = mouse)
+                send(PointerEventType.Move, target, down = true, mouse = echoOf(if (echo.lags) previous else target))
                 check("step $index move $part")
                 previous = target
             }
             finger = to
         }
-        send(PointerEventType.Release, finger, down = false, mouse = if (echo.present) echoOf(finger) else null)
+        send(PointerEventType.Release, finger, down = false, mouse = echoOf(finger))
         check("up")
         return Outcome(zoomFrame, commits.toList(), scrollPosition() - startScroll)
+    }
+
+    /** What [label]'s frame shows of a zoom: the list off its [restingWidth] or the pinch read-out, else null. */
+    private fun ComposeUiTest.zoomSeen(label: String, restingWidth: Float): String? {
+        val pinching = onAllNodesWithTag(ChatTimelineTags.FONT_SCALE).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        val width = onNodeWithTag(ChatTimelineTags.LIST).fetchSemanticsNode().boundsInRoot.width
+        val zoomed = pinching || abs(width - restingWidth) > 0.5f
+        return if (zoomed) "$label: list width $width of $restingWidth, read-out shown=$pinching" else null
     }
 
     private fun ComposeUiTest.scrollPosition(): Float =
