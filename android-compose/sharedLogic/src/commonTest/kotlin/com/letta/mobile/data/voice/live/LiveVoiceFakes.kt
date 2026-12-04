@@ -139,7 +139,11 @@ internal class FakeTrackingPlayer : AudioPlayer {
  * - `response.cancel` discards the deltas not yet emitted and ends the response.
  * - Busy and ended are terminal: the event stream completes after them.
  */
-internal class FakeLiveVoiceSession(private val busy: Boolean = false) : LiveVoiceSession {
+internal class FakeLiveVoiceSession(
+    private val busy: Boolean = false,
+    /** When true a cancel is acknowledged only by [finishResponse], so deltas can still be in flight. */
+    private val deferCancelAck: Boolean = false,
+) : LiveVoiceSession {
     private val wire = Channel<LiveVoiceEvent>(Channel.UNLIMITED)
     private val queued = ArrayDeque<LiveVoiceEvent.AudioDelta>()
     private val streamRanges = mutableMapOf<LiveVoiceItemId, MutableList<LongRange>>()
@@ -166,8 +170,16 @@ internal class FakeLiveVoiceSession(private val busy: Boolean = false) : LiveVoi
     var autoEndPending = false
         private set
 
-    /** Samples of [item] the client reported played. */
-    fun playedOf(item: LiveVoiceItemId): Long = streamRanges[item].orEmpty().sumOf { r -> r.count { it in playedStreamSamples }.toLong() }
+    /** How far into [item]'s own audio the client reported playing: the end of its last played sample. */
+    fun playedOf(item: LiveVoiceItemId): Long {
+        var offset = 0L
+        var end = 0L
+        for (range in streamRanges[item].orEmpty()) {
+            for (sample in range) if (sample in playedStreamSamples) end = offset + (sample - range.first) + 1
+            offset += range.count()
+        }
+        return end
+    }
 
     override val events: Flow<LiveVoiceEvent> = flow { for (event in wire) emit(event) }
 
@@ -246,7 +258,7 @@ internal class FakeLiveVoiceSession(private val busy: Boolean = false) : LiveVoi
             is LiveVoiceCommand.Truncate -> truncate(command)
             LiveVoiceCommand.CancelResponse -> {
                 queued.clear()
-                emit(LiveVoiceEvent.ResponseDone)
+                if (!deferCancelAck) emit(LiveVoiceEvent.ResponseDone)
             }
             LiveVoiceCommand.CancelAutoEnd -> autoEndPending = false
             LiveVoiceCommand.End -> emit(LiveVoiceEvent.Ended)
