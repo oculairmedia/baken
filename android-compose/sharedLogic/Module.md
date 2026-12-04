@@ -831,10 +831,6 @@ Shared vocabulary of the hands-free voice loop: spoken text that never prints it
 
 What starts or ends a voice turn: push-to-talk, tap, hotkey and wake word as activation events, and a pure key classifier for Auto, Hold and Toggle modes. The wake word enters through an activation source wrapping the wake-word listener; an unavailable listener degrades to a notice while push-to-talk keeps working.
 
-# Package com.letta.mobile.data.voice.alba.codec
-
-Streaming Ogg/Opus codec interfaces and Ogg page framing for Alba voice audio. Android supplies a MediaCodec implementation; unsupported platforms can report that the codec is unavailable.
-
 # Package com.letta.mobile.data.voice.audio
 
 Small platform ports for capturing and playing audio, including fixed-size PCM frame sources with sample positions for wake-word engines, used by engines that handle raw audio themselves, with audio containers whose descriptions report sizes only. Platforms implement [AudioCapture](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-capture/index.html) and [AudioPlayer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-player/index.html); cancelling either must return only after the device is released.
@@ -854,6 +850,10 @@ Device selection and recovery shared by every platform: typed device identifiers
 # Package com.letta.mobile.data.voice.audio.line
 
 The blocking line layer under the Android and desktop audio implementations: minimal microphone and speaker line interfaces that `TargetDataLine`, `AudioRecord`, `SourceDataLine` and `AudioTrack` sit behind, a capture thread that hands fixed-size frames to a bounded drop-oldest buffer and releases the line before a cancelled collection completes, and a player that decodes, resamples, paces and aborts at once on cancellation. Internal; tested with fake lines and no devices.
+
+# Package com.letta.mobile.data.voice.audio.opus
+
+Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisional MediaCodec implementation; unsupported platforms report that the codec is unavailable.
 
 # Package com.letta.mobile.data.voice.audio.pcm
 
@@ -953,7 +953,7 @@ Provisioning of wake-word engine model files, separate from the engines: assets 
 
 # Package com.letta.mobile.data.voice.wake.openwakeword
 
-The fixed-phrase openWakeWord model catalog and shared audio inference pipeline. Android runs the models through ONNX Runtime, with model bytes supplied through verified wake asset handles.
+The host-provided openWakeWord model catalog and shared audio inference pipeline. Android runs the models through ONNX Runtime, with model bytes supplied through verified wake asset handles.
 
 # Package com.letta.mobile.data.workspace
 
