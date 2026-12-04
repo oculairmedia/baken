@@ -85,7 +85,8 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellTaskRegistry provides context.panels.subagents.repository,
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
-        PlainContextMenus(enabled = Platform.Current == Platform.Windows) { ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
+        val windowsMenus = Platform.Current == Platform.Windows
+        PlainContextMenus(enabled = windowsMenus) { ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
                 state = LettaShellWorkspaceState(
                     header = header.state,
