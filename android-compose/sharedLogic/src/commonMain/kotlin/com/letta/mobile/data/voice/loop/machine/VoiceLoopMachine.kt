@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.loop.machine
 
 import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 
@@ -18,8 +19,25 @@ internal object VoiceLoopMachine {
             is LoopInput.InterruptSettled -> ReplyRules.settled(model, input.turn, input.outcome)
             else -> ControlRules.on(model, input)
         }
-        return closeMicView(step)
+        return closeMicView(handOff(model, step))
     }
+
+    /**
+     * The microphone changes hands exactly when the loop leaves or returns to rest: a session claims
+     * it (before its ear opens) and gives it back once it is idle or failed again with the ear closed.
+     * Between turns of one session it never moves.
+     */
+    private fun handOff(before: LoopModel, step: Step): Step {
+        val wasResting = before.phase.resting
+        val resting = step.model.phase.resting
+        return when {
+            wasResting && !resting -> step.after(listOf(LoopEffect.ClaimMicrophone))
+            !wasResting && resting -> step + listOf(LoopEffect.ReturnMicrophone)
+            else -> step
+        }
+    }
+
+    private val VoicePhase.resting: Boolean get() = this == VoicePhase.IDLE || this == VoicePhase.FAILED
 
     private fun closeMicView(step: Step): Step {
         if (step.model.micWanted) return step
@@ -51,6 +69,9 @@ internal object ControlRules {
 
     private fun listen(model: LoopModel, kind: VoiceActivationKind): LoopModel = model.copy(
         phase = VoicePhase.LISTENING,
+        window = false,
+        followUp = FollowUp.LOOP_MODE,
+        escalation = null,
         view = model.view.copy(
             failure = null,
             transcript = null,

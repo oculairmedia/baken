@@ -1,7 +1,9 @@
 package com.letta.mobile.data.voice.loop.machine
 
 import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.CapturedAudioHandle
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.SpeechStopReason
 import com.letta.mobile.data.voice.VoiceError
@@ -129,6 +131,12 @@ internal data class LoopModel(
     val view: LoopView = LoopView(),
     /** A capture retry waiting for the ear to report it is listening. */
     val pendingRetry: CapturedAudioHandle? = null,
+    /** A call the host asked for, handed out once the answer has been spoken and nothing is pending. */
+    val escalation: CallEscalation? = null,
+    /** What the ear decided about listening after the latest answered turn. */
+    val followUp: FollowUp = FollowUp.LOOP_MODE,
+    /** A bounded follow-up window is open: the ear closes it ([com.letta.mobile.data.voice.engine.VoiceEarEvent.FollowUpClosed]) when nothing is said. */
+    val window: Boolean = false,
 ) {
     /** Whether the microphone should be open: always while listening, while answering only for barge-in. */
     val micWanted: Boolean
@@ -195,6 +203,9 @@ internal sealed interface ReplySignal {
     /** The answer is complete. */
     data object Completed : ReplySignal
 
+    /** The answerer asks for a call. */
+    data class Escalate(val escalation: CallEscalation) : ReplySignal
+
     /** The answer failed. */
     data class Failed(val error: VoiceError) : ReplySignal
 
@@ -233,6 +244,22 @@ internal sealed interface LoopEffect {
 
     /** Ask the ear to retry the capture [handle]. */
     data class RetryCapture(val handle: CapturedAudioHandle) : LoopEffect
+
+    /**
+     * The loop leaves rest (idle or failed) for a session: whoever else holds the microphone (the
+     * wake-word listener) lets go before the ear opens, and hands the ear the audio it heard after
+     * its phrase ([com.letta.mobile.data.voice.engine.VoiceEar.seed]).
+     */
+    data object ClaimMicrophone : LoopEffect
+
+    /** The loop is back at rest and its ear is closed: the microphone may return to whoever held it. */
+    data object ReturnMicrophone : LoopEffect
+
+    /** Ask the running ear to bound a follow-up listen; one that cannot closes the window at once. */
+    data object OpenFollowUpWindow : LoopEffect
+
+    /** Hand the host's request for a call to whoever runs calls; the loop does nothing more with it. */
+    data class EscalateToCall(val escalation: CallEscalation) : LoopEffect
 
     /** Report that [segments] segments (or a whole unspoken answer) were not spoken, for [reason]. */
     data class SpeechSkipped(val reason: SpeechSkipReason, val segments: Int) : LoopEffect
