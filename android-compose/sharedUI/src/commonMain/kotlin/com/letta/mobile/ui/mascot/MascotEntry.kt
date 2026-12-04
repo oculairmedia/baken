@@ -146,8 +146,8 @@ abstract class MascotEntry internal constructor(
         director.setGazeWorld(world)
     }
 
-    /** Each live surface's latest world, in the order the surfaces started writing. */
-    private val surfaceWorlds = LinkedHashMap<Any, GazeWorld>()
+    /** Each live surface's latest world by its slot key, in the order the surfaces started writing. */
+    private val surfaceWorlds = LinkedHashMap<String, GazeWorld>()
 
     /**
      * [world] from the surface [writer]. Several surfaces of one agent can draw this entry at once
@@ -156,13 +156,13 @@ abstract class MascotEntry internal constructor(
      * re-measured, and the same pointer read as left of one tile and right of the other: the eyes and
      * head swung side to side with no input. The first surface owns the world until it leaves.
      */
-    internal fun setGazeWorld(world: GazeWorld, writer: Any) {
+    internal fun setGazeWorld(world: GazeWorld, writer: String) {
         surfaceWorlds[writer] = world
         if (surfaceWorlds.keys.first() == writer) setGazeWorld(world)
     }
 
     /** [writer] left composition: the next surface in line, if any, owns the world from its latest measurement. */
-    internal fun releaseGazeWorld(writer: Any) {
+    internal fun releaseGazeWorld(writer: String) {
         val owned = surfaceWorlds.keys.firstOrNull() == writer
         surfaceWorlds.remove(writer)
         if (owned) surfaceWorlds.values.firstOrNull()?.let(::setGazeWorld)
