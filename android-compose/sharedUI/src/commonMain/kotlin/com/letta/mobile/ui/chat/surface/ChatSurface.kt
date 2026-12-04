@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import com.letta.mobile.ui.chat.session.ChatDockRect
+import com.letta.mobile.ui.mascot.LocalMascotSeatInTransit
 import com.letta.mobile.ui.mascot.mascotTouchPresence
 import androidx.compose.foundation.lazy.LazyListState
 import com.letta.mobile.ui.theme.LettaDimens
@@ -393,7 +394,7 @@ private fun CanvasChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers
     if (layers.showPage) {
         // The panel rises above the keyboard (DockedChatPanel lifts itself); the page does not.
         val keyboard = LocalChatKeyboardLift.current
-        PageLayerLocals(primary = !layers.dockedPrimary) {
+        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
             MorphPageLayer({ w, h -> dock.rectIn(w, (h - keyboard.value.value).coerceAtLeast(0f)) }, morph, Modifier.fillMaxSize()) {
                 FullPageBody(frame, ChatSurfaceMode.FullScreen)
             }
@@ -478,7 +479,7 @@ private fun TouchChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers,
         }
     }
     if (layers.showPage) {
-        PageLayerLocals(primary = !layers.dockedPrimary) {
+        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
             MorphPageLayer(
                 from = { w, h ->
                     val barHeight = with(density) { bar.heightPx.toDp().value }
@@ -622,12 +623,16 @@ private fun CompanionSeat(
     )
 }
 
-/** Marks [content] as the page layer; [primary] while it is the one the person is arriving at. */
+/**
+ * Marks [content] as the page layer; [primary] while it is the one the person is arriving at, and
+ * [inTransit] while the page itself is moving to or from canvas mode (its mascot seats ride along).
+ */
 @Composable
-private fun PageLayerLocals(primary: Boolean, content: @Composable () -> Unit) {
+private fun PageLayerLocals(primary: Boolean, inTransit: Boolean = false, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalCompanionLayer provides CompanionLayer.Page,
         LocalComposerPrimary provides primary,
+        LocalMascotSeatInTransit provides inTransit,
         content = content,
     )
 }

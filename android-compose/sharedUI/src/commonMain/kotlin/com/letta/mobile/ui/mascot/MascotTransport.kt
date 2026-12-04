@@ -53,6 +53,7 @@ import com.letta.mobile.avatar.core.MascotEvent
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.avatar.core.body.MascotVector
 import com.letta.mobile.data.model.AgentId
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.letta.mobile.ui.haptics.LocalHaptics
@@ -95,6 +96,13 @@ internal data class MascotSeatInfo(
     val layoutWidth: Float = 0f,
     /** The seat's live-or-still rule ([MascotSeat]'s `live`); a [MascotTransport.followsSeatRule] layer honours it. */
     val live: Boolean = true,
+    /**
+     * The seat is part of a surface that is itself moving between modes (the chat page growing out
+     * of, or back into, the panel docked over the canvas: [LocalMascotSeatInTransit]). A stage
+     * change to or from such a seat travels with the surface; every other stage change is a
+     * handoff in place.
+     */
+    val inTransit: Boolean = false,
 ) {
     val onClick: (() -> Unit)? get() = handlers.onClick
     val onEdit: (() -> Unit)? get() = handlers.onEdit
@@ -188,6 +196,13 @@ class MascotTransport(
     val followsSeatRule: Boolean = false,
 ) {
     internal val seats = mutableStateMapOf<SeatKey, MascotSeatInfo>()
+
+    /**
+     * Each seat's [MascotSeatInfo.inTransit] as last published, kept after the seat goes: the page
+     * layer's seats leave on the frame the surface lands in canvas mode, and the stage change that
+     * follows must still know it left with the surface.
+     */
+    internal val lastInTransit = HashMap<SeatKey, Boolean>()
     private val requested = mutableStateMapOf<String, MascotStage>()
     private val previews = mutableStateMapOf<String, MascotIdentity>()
 
@@ -206,9 +221,10 @@ class MascotTransport(
 
     /**
      * One slot's flight: the character's [body] - where it is along a hop and
-     * how it squashes, stretches and leans - how far it has come in on its entrance, and the stage
-     * it was last seen standing on. Kept here, not in the drawing composable, so a recomposition or
-     * a stage flicker during the sidebar's own animation cannot reset a hop halfway through.
+     * how it squashes, stretches and leans - how far it has come in on its entrance and on a
+     * handoff, and the stage it was last seen standing on. Kept here, not in the drawing
+     * composable, so a recomposition or a stage flicker during the sidebar's own animation cannot
+     * reset a move halfway through.
      */
     internal class Flight {
         val body = MascotBody()
@@ -227,6 +243,24 @@ class MascotTransport(
 
         /** Where the hop started; the endpoint is the destination seat as it is each frame. */
         var from: Rect = Rect.Zero
+
+        /**
+         * A handoff without travel (see [runHandoff]): 1 fully shown, 0 gone. While [leaving] is
+         * set it is the exit at the old place, otherwise the entrance at the seat.
+         */
+        val handoff = Animatable(1f)
+
+        /** Where the character is leaving from during a handoff's exit; null once it has gone. */
+        var leaving: Rect? by mutableStateOf(null)
+
+        /** Bumped for every handoff; the slot's driver runs the latest ([runHandoff]). */
+        var handoffs: Int by mutableIntStateOf(0)
+
+        /** Starts a handoff out of [from] (or carries on with the exit already running). */
+        fun handOffFrom(from: Rect) {
+            if (leaving == null) leaving = from
+            handoffs++
+        }
         /** The stage last shown; null until the slot first stands somewhere (it enters there, no hop). */
         var shownStage: MascotStage? = null
 
@@ -285,6 +319,15 @@ class MascotTransport(
         requested[agentId] = stage
     }
 
+    /**
+     * [agentId]'s seat has just moved to another place without changing stage (the chat's docked
+     * companion handed from the open panel's badge to the minimised dock, or back): the character
+     * leaves [from] (window px) and arrives at the seat, with no travel between them.
+     */
+    internal fun handOff(agentId: String, from: Rect) {
+        flights.values.filter { it.shownAgent == agentId }.forEach { it.handOffFrom(from) }
+    }
+
     /** Lets [agentId]'s mascot settle back to its rest seat. */
     fun rest(agentId: String) {
         requested.remove(agentId)
@@ -329,8 +372,15 @@ val LocalMascotTransport = compositionLocalOf { MascotTransport() }
 internal fun MascotTransport.publishSeat(key: MascotTransport.SeatKey?, bounds: Rect?, describe: (Rect) -> MascotSeatInfo) {
     if (key == null || bounds == null) return
     val next = describe(bounds)
+    lastInTransit[key] = next.inTransit
     if (seats[key] != next) seats[key] = next
 }
+
+/**
+ * Seats compose inside a surface that is moving between modes while this is true (the chat page
+ * during its morph to or from canvas mode); see [MascotSeatInfo.inTransit].
+ */
+internal val LocalMascotSeatInTransit = compositionLocalOf { false }
 
 /** One agent's mascot as the layer draws it: who, in what look, at which seat. */
 private class SeatedMascot(val agentId: String, val identity: MascotIdentity, val seat: MascotSeatInfo)
@@ -348,12 +398,11 @@ private fun TransportedMascot(
     val transport = LocalMascotTransport.current
     val flight = transport.flight(sceneKey)
     SideEffect { transport.transportedCompositions++ }
-    // Every hop is the same function (letta-mobile-te3n1.3): the body crouches, springs along an
-    // arc to the destination seat with one overshoot, stretching along its travel and leaning
-    // into it, and lands with a squash. The endpoint is the destination seat *as it is each
-    // frame* - a pane that is still opening moves its seat, and the character follows it in
-    // without the spring restarting. A stage change mid-flight hops on from where the character
-    // is drawn, keeping its squash and lean, so nothing ever jumps.
+    // A stage change is a handoff in place: the character leaves the old seat with a short fade
+    // and a slight shrink, and arrives at the new one with a quick fade-in - no travel across the
+    // screen, no overshoot, no landing. Only a stage change that rides on the chat page's own
+    // move to or from canvas mode ([MascotSeatInfo.inTransit]) still travels: the body springs
+    // to the destination seat *as it is each frame*, so it follows the surface as it moves.
     // The slot outlives the agent it shows: the driver reads whichever agent stands here now.
     val currentAgent by rememberUpdatedState(agentId)
     val density = LocalDensity.current
@@ -382,14 +431,15 @@ private fun TransportedMascot(
         if (reducedMotion) flight.body.snap()
         launch { flight.enter(reducedMotion, landed) }
         launch { flight.drive(reducedMotion, landed) }
+        launch { snapshotFlow { flight.handoffs }.collectLatest { flight.runHandoff(reducedMotion) } }
         val motion = HopMotion(reducedMotion, density.density)
-        // Each hop takes off on the frame its stage changes (te3n1.11: no lead before it), the eyes
-        // turning to the next seat as the body goes (te3n1.2).
+        // A move starts on the frame its stage changes, with no lead before it; a travelling one
+        // turns the eyes to the next seat as the body goes.
         snapshotFlow { currentAgent.let { agent -> transport.activeStage(agent)?.let { MascotTransport.SeatKey(agent, it) } } }
             .distinctUntilChanged()
             .collect { next ->
                 if (next == null) return@collect
-                val hop = transport.beginHop(flight, next, motion)
+                val hop = transport.beginStageChange(flight, next, motion)
                 if (hop != null) flight.takeOff(hop, currentDirector, motion.density) else flight.wakeIfMoving()
             }
     }
@@ -440,24 +490,35 @@ private fun SeatedCharacter(seated: SeatedMascot, boxSize: Dp, sceneKey: String,
 }
 
 /**
- * Starts [flight]'s hop to the seat [next] (the agent the slot shows now, at its active stage),
- * from wherever it is drawn this frame; nothing when that stage is the one already shown. The
- * slot's first stage is no hop: the character enters there ([MascotTransport.Flight.enter]).
- * Returns the hop when one started: the body is set moving from its origin and the caller wakes
- * it at once ([takeOff]); null when it snapped or nothing moved.
+ * Moves [flight] to the seat [next] (the agent the slot shows now, at its active stage) from
+ * wherever it is drawn this frame; nothing when that stage is the one already shown. The slot's
+ * first stage is no move: the character enters there ([MascotTransport.Flight.enter]).
+ *
+ * Most stage changes are a handoff in place ([MascotTransport.Flight.runHandoff]): the body is
+ * stood still at once, so there is no travel and no landing. A change to or from a seat that is
+ * moving with its surface ([MascotSeatInfo.inTransit]) hops instead, so the chat page's move to or
+ * from canvas mode carries the character with it. Returns the hop when one started (the caller
+ * wakes it at once, [takeOff]); null otherwise. Under reduced motion every change snaps.
  */
-private fun MascotTransport.beginHop(flight: MascotTransport.Flight, next: MascotTransport.SeatKey, motion: HopMotion): HopTakeOff? {
+private fun MascotTransport.beginStageChange(flight: MascotTransport.Flight, next: MascotTransport.SeatKey, motion: HopMotion): HopTakeOff? {
     if (next.stage == flight.shownStage) return null
     val ends = hopEnds(flight, next)
+    val travels = travelsWithSurface(flight, next)
     flight.shownStage = next.stage
     flight.shownAgent = next.agentId
-    if (ends == null || motion.reducedMotion) {
+    if (ends == null || motion.reducedMotion || !travels) {
         flight.body.snap()
         flight.frame++
+        if (ends != null && !motion.reducedMotion) flight.handOffFrom(ends.first)
         return null
     }
     val (from, destination) = ends
     flight.from = from
+    // A hop takes over from a handoff that was still running.
+    if (flight.leaving != null) {
+        flight.leaving = null
+        flight.handoffs++
+    }
     val density = motion.density
     flight.body.hop(MascotVector((destination.center.x - from.center.x) / density, (destination.center.y - from.center.y) / density))
     // Placed at its origin, crouched, until it takes off.
@@ -475,6 +536,13 @@ private fun MascotTransport.hopEnds(flight: MascotTransport.Flight, next: Mascot
     val from = leaving?.let { flight.shownRect(it) } ?: flight.drawnRect() ?: return null
     val destination = seat(next)?.bounds ?: return null
     return from to destination
+}
+
+/** Whether the stage change to [next] rides on a surface's own move: the seat it leaves, or the one it goes to, is [MascotSeatInfo.inTransit]. */
+private fun MascotTransport.travelsWithSurface(flight: MascotTransport.Flight, next: MascotTransport.SeatKey): Boolean {
+    val previous = flight.shownStage ?: return false
+    val leaving = MascotTransport.SeatKey(flight.shownAgent ?: next.agentId, previous)
+    return lastInTransit[leaving] == true || seat(next)?.inTransit == true
 }
 
 /** How the layer moves: whether motion is reduced, and the screen density that turns px into the body's dp. */

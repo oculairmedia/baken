@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import com.letta.mobile.avatar.core.body.MascotEntrance
+import com.letta.mobile.ui.theme.tokens.LettaHandoffMotion
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -18,29 +19,32 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
 
 /*
- * letta-mobile-te3n1.3: how a transported character moves between seats, read off its
- * [MascotBody]. The drawing composable reads none of this in composition: placement and the layer
- * read the flight's frame counter, so a hop or an entrance re-places and re-draws the character
- * without recomposing it, and nothing here allocates per frame.
+ * How a transported character moves between seats, read off its [MascotBody] and its handoff.
+ * The drawing composable reads none of this in composition: placement and the layer read the
+ * flight's frame counter and handoff state, so a move or an entrance re-places and re-draws the
+ * character without recomposing it, and nothing here allocates per frame.
  */
 
 /** Lerp of two floats; [t] may run past 1 while the body overshoots. */
 private fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
 
-/** The character's centre x this frame, window px. */
+/** The character's centre x this frame, window px: where it is leaving from during a handoff's exit. */
 private fun MascotTransport.Flight.centerX(to: Rect): Float {
+    leaving?.let { return it.center.x }
     val t = body.travel
     return if (t == 1f) to.center.x else mix(from.center.x, to.center.x, t)
 }
 
 /** The character's centre y this frame, window px, lifted along the hop's arc. */
 private fun MascotTransport.Flight.centerY(to: Rect): Float {
+    leaving?.let { return it.center.y }
     val t = body.travel
     return if (t == 1f) to.center.y else mix(from.center.y, to.center.y, t) - arcLift(to)
 }
 
 /** The character's width this frame: the seat's sizes blended along the hop, never past either. */
 private fun MascotTransport.Flight.width(to: Rect): Float {
+    leaving?.let { return it.width }
     val t = body.travel.coerceIn(0f, 1f)
     return if (t == 1f) to.width else mix(from.width, to.width, t)
 }
@@ -87,8 +91,8 @@ internal fun MascotTransport.Flight.placement(seat: MascotSeatInfo, origin: Offs
 /**
  * The character's shape this frame on its layer: the seat-to-seat size as a scale, the body's
  * squash, stretch and lean (unless [deform] is off because the rig draws them from the body's
- * motion), and the entrance, all about its feet. Under [reducedMotion] only the entrance's fade
- * remains: no squash, no lean, no rise.
+ * motion), the entrance and a handoff's exit or entrance, all about its feet. Under
+ * [reducedMotion] only the entrance's fade remains: no squash, no lean, no rise.
  */
 internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: MascotSeatInfo, reducedMotion: Boolean, deform: Boolean) {
     // Read so a moving body re-draws the layer each frame (draw only, never composition).
@@ -101,16 +105,52 @@ internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: M
     val enterDeform = if (reducedMotion) 0f else MascotEntrance.deform(shown)
     val bodyX = if (deform) body.scaleX else 1f
     val bodyY = if (deform) body.scaleY else 1f
+    val handoffScale = handoffScale()
     with(scope) {
         transformOrigin = FEET
-        scaleX = flightScale * enter * bodyX * exp(-enterDeform)
-        scaleY = flightScale * enter * bodyY * exp(enterDeform)
+        scaleX = flightScale * enter * handoffScale * bodyX * exp(-enterDeform)
+        scaleY = flightScale * enter * handoffScale * bodyY * exp(enterDeform)
         rotationZ = if (deform) body.rotationDegrees else 0f
-        alpha = if (reducedMotion) shown else (shown * ENTRANCE_ALPHA_RATE).coerceAtMost(1f)
+        val entranceAlpha = if (reducedMotion) shown else (shown * ENTRANCE_ALPHA_RATE).coerceAtMost(1f)
+        alpha = entranceAlpha * handoffAlpha()
         // Scaled about the feet, a smaller seat would drop the character's middle: lift it by the
         // unused height so the seat-to-seat scale stays centred, as it was before the body.
         translationY = -(1f - flightScale) * size.height / 2f
     }
+}
+
+/** The handoff's scale now: receding during the exit, growing in during the entrance, 1 at rest. */
+internal fun MascotTransport.Flight.handoffScale(): Float {
+    val shown = handoff.value
+    val start = if (leaving != null) LettaHandoffMotion.EXIT_SCALE else LettaHandoffMotion.ENTER_SCALE
+    return mix(start, 1f, shown)
+}
+
+/** The handoff's opacity now: the exit's fade is over within [LettaHandoffMotion.EXIT_FADE_SHARE] of it. */
+internal fun MascotTransport.Flight.handoffAlpha(): Float {
+    val shown = handoff.value
+    if (leaving == null) return shown
+    val gone = 1f - shown
+    return (1f - gone / LettaHandoffMotion.EXIT_FADE_SHARE).coerceIn(0f, 1f)
+}
+
+/**
+ * Runs the latest handoff: the exit at [MascotTransport.Flight.leaving] (when the character is
+ * still shown there), then the entrance at its seat. A handoff that starts mid-way picks up from
+ * where the last one was. Under [reducedMotion] it stands the character at its seat at once.
+ */
+internal suspend fun MascotTransport.Flight.runHandoff(reducedMotion: Boolean) {
+    if (leaving == null && handoff.value >= 1f) return
+    if (reducedMotion) {
+        leaving = null
+        handoff.snapTo(1f)
+        return
+    }
+    if (leaving != null) {
+        handoff.animateTo(0f, tween(LettaHandoffMotion.EXIT_MILLIS, easing = LettaHandoffMotion.easing))
+        leaving = null
+    }
+    handoff.animateTo(1f, tween(LettaHandoffMotion.ENTER_MILLIS, easing = LettaHandoffMotion.easing))
 }
 
 /**
