@@ -35,6 +35,8 @@ import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.ui.canvas.boards.LocalCanvasBoardSessions
 import com.letta.mobile.ui.canvas.mount.ConversationCanvasFrame
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
 import com.letta.mobile.util.runCatchingCancellable
 import com.letta.mobile.data.storage.AssetStore
 import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
@@ -207,7 +209,9 @@ private fun ShellCanvasOwner.mountTarget(): ConversationCanvasTarget? =
 /**
  * The board on show: the [mounted] canvas held through the window's boards, or else (no mount, no
  * window boards, or a mount this device cannot open) the conversation's own board, created on
- * first open. None for a chat that has no conversation yet.
+ * first open. None for a chat that has no conversation yet, and none while the board cannot be
+ * opened: a notebook lookup that runs out of time throws rather than answer "absent" (so it never
+ * makes a second board), and that must not take the window down with it.
  */
 @Composable
 private fun rememberConversationBoard(board: ShellChatBoard, owner: ShellCanvasOwner, mounted: CanvasId?): CanvasSession? {
@@ -220,16 +224,18 @@ private fun rememberConversationBoard(board: ShellChatBoard, owner: ShellCanvasO
         value = null
         val conversation = owner.conversationId ?: return@produceState
         val held = mounted?.let { canvas -> boards?.let { runCatchingCancellable { it.acquire(canvas) }.getOrNull() } }
-        value = held ?: CanvasSession.getOrCreateForConversation(
-            store = board.store,
-            conversationId = ConversationId(conversation),
-            options = CanvasConversationOptions(
-                agentId = owner.agentId,
-                title = title,
-                opLog = board.opLog,
-                syncTransport = board.syncTransport,
-            ),
-        )
+        value = held ?: runCatchingCancellable {
+            CanvasSession.getOrCreateForConversation(
+                store = board.store,
+                conversationId = ConversationId(conversation),
+                options = CanvasConversationOptions(
+                    agentId = owner.agentId,
+                    title = title,
+                    opLog = board.opLog,
+                    syncTransport = board.syncTransport,
+                ),
+            )
+        }.onFailure { Telemetry.error("ShellChatBoard", "board.open.failed", it, "conversationId" attr conversation) }.getOrNull()
         if (held != null) awaitDispose { boards?.release(held) }
     }
     return session
