@@ -80,7 +80,10 @@ internal object HeadReplyRules {
      */
     private fun segment(model: LoopModel, head: PendingReply, text: VoiceText): Step {
         if (!canSpeak(model, head)) return Step(model.withTurn { update(head.key) { copy(held = held + text) } })
-        val owned = model.copy(phase = VoicePhase.SPEAKING, speech = model.speech.copy(owner = head.key))
+        val owned = model.copy(
+            phase = VoicePhase.SPEAKING,
+            speech = model.speech.copy(owner = head.key, ownerTurn = head.utterance?.turn),
+        )
         return Transitions.speak(owned, text)
     }
 

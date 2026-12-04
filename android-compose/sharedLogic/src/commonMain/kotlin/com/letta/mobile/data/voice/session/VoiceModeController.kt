@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceLoopConfig
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.activation.VoiceActivationEvent
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrantSource
@@ -16,6 +17,7 @@ import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetry
+import com.letta.mobile.data.voice.session.choice.WakeActivations
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetrySink
 import com.letta.mobile.data.voice.session.telemetry.diagnosticKey
 import kotlinx.coroutines.CancellationException
@@ -90,6 +92,12 @@ enum class VoicePress {
  * has no setup, or the person chose this device's own server. A failed read of the shared setup keeps
  * the last one known, so a host setup in force never silently gives way to this device's own.
  *
+ * The wake phrase ([wake], opt-in through the stored setup and only where one is supplied) starts voice
+ * mode from standby: while no session runs it listens, and an accepted hit presses to start (the
+ * setup and the microphone permission are checked as for a press, without ever opening anything
+ * to ask); while a session runs the wake listener has handed the microphone to the loop's ear and
+ * hears nothing. The loop returns it when the session ends.
+ *
  * Commands are applied in order by one coroutine in [runtime]'s scope and dispatcher; [sessions] is
  * opened on the thread that presses (the UI thread), so a host may read its own UI state there.
  * Nothing here logs audio, transcripts, addresses or keys; every `VoiceMode` event is timed on
@@ -105,6 +113,7 @@ class VoiceModeController(
     timeSource: TimeSource = TimeSource.Monotonic,
     telemetrySink: VoiceTelemetrySink = VoiceTelemetrySink.None,
     private val shared: SharedVoiceSetup? = null,
+    private val wake: WakeActivations? = null,
 ) {
     private val telemetry = VoiceTelemetry(timeSource, telemetrySink)
     private val routing = SessionRouting(store, engines, shared)
@@ -179,6 +188,12 @@ class VoiceModeController(
     val handover: StateFlow<LocalHandoverReason?> = mutableHandover.asStateFlow()
 
     init {
+        wake?.let { standby ->
+            runtime.scope.launch(runtime.dispatcher) {
+                store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
+            }
+            runtime.scope.launch(runtime.dispatcher) { standby.activations.collect(::onWake) }
+        }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
             runtime.scope.launch(runtime.dispatcher) { host.state.collect { offer(Command.SetupChanged) } }
@@ -199,6 +214,19 @@ class VoiceModeController(
         mutableState.value == VoiceModeState.Speaking -> VoicePress.INTERRUPTED.also { offer(Command.Interrupt) }
         mutableState.value.active -> VoicePress.STOPPED.also { stop() }
         else -> pressToStart()
+    }
+
+    /**
+     * A wake phrase heard from standby starts voice mode like a press that never asks: with the setup
+     * incomplete, or the microphone not allowed, nothing opens (a hands-free start must not raise a
+     * prompt the person did not ask for). Heard while a session rests, it listens again. A listener that
+     * degraded (no engine, a missing model) changes nothing: voice mode carries on with a press.
+     */
+    private fun onWake(event: VoiceActivationEvent) {
+        when {
+            closing.value -> Unit
+            event is VoiceActivationEvent.Activated -> offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
+        }
     }
 
     /** Setup first, then the microphone permission, then start. */
@@ -250,7 +278,7 @@ class VoiceModeController(
 
     private suspend fun apply(command: Command) {
         when (command) {
-            is Command.Start -> begin(command.session)
+            is Command.Start -> if (command.kind == VoiceActivationKind.WAKE_WORD) wakeBegin(command.session) else begin(command.session)
             is Command.Stop -> end(VoiceModeState.Off, command.reason)
             is Command.Retry -> retryOrBegin(command.session)
             is Command.Close -> end(VoiceModeState.Off, SHUTDOWN).also { command.done.complete(Unit) }
@@ -272,6 +300,16 @@ class VoiceModeController(
 
 
 
+    /** The wake phrase from standby: a session starts when nothing runs and the setup and microphone already allow it. */
+    private suspend fun wakeBegin(session: VoiceChatSession?) {
+        val running = live
+        // A session at rest (a single shot that finished) listens again for the phrase: the loop is activated.
+        if (running != null) return running.wake()
+        val setup = store.setup.value
+        val ready = routing.gapNow(setup) == null && microphone.granted() && !routing.pending
+        if (ready) begin(session, VoiceActivationKind.WAKE_WORD)
+    }
+
     private suspend fun retryOrBegin(session: VoiceChatSession?) {
         val current = live ?: return begin(session)
         val loop = current.loop
@@ -283,7 +321,7 @@ class VoiceModeController(
         }
     }
 
-    private suspend fun begin(opened: VoiceChatSession?) {
+    private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
         val running = live
         if (running != null && running.loop.state.value.failure == null) return
         end(VoiceModeState.Off, RESTARTED)
@@ -303,7 +341,7 @@ class VoiceModeController(
         mutableBargeInByVoice.value = started.set.bargeInByVoice
         telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
         mutableState.value = VoiceModeState.Listening
-        started.loop.activate(VoiceActivationKind.TAP)
+        started.loop.activate(kind)
     }
 
     private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute): LiveVoice? {
@@ -373,6 +411,8 @@ class VoiceModeController(
             current.set.release()
             current.job.cancelAndJoin()
         }
+        // The loop already gave the microphone back when it went to rest; this covers a session that never got that far.
+        wake?.reclaim()
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
         mutablePartialTranscript.value = null
@@ -389,6 +429,11 @@ class VoiceModeController(
     }
 
     private class LiveVoice(val loop: VoiceLoop, val set: VoiceEngineSet, val job: Job, val watchers: List<Job>) {
+        /** The wake phrase while the loop rests between turns: it listens again (a phrase over a reply is not heard: the listener is held off while the app speaks). */
+        fun wake() {
+            if (loop.state.value.phase == VoicePhase.IDLE) loop.activate(VoiceActivationKind.WAKE_WORD)
+        }
+
         /** A tap while speaking: the loop stops playback, drops what was pending and listens. */
         fun interruptSpeech() {
             if (loop.state.value.phase == VoicePhase.SPEAKING) loop.activate(VoiceActivationKind.TAP)
@@ -396,7 +441,7 @@ class VoiceModeController(
     }
 
     private sealed interface Command {
-        class Start(val session: VoiceChatSession?) : Command
+        class Start(val session: VoiceChatSession?, val kind: VoiceActivationKind = VoiceActivationKind.TAP) : Command
 
         data class Stop(val reason: String) : Command
 

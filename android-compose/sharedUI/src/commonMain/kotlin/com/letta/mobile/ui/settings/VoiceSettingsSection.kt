@@ -19,6 +19,7 @@ import com.letta.mobile.data.voice.catalog.SpeechCatalogSource
 import com.letta.mobile.data.voice.host.client.HostVoiceState
 import com.letta.mobile.data.voice.session.VoiceEndpointRules
 import com.letta.mobile.data.voice.session.VoiceListening
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.session.VoiceSetup
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.sharedui.resources.Res
@@ -31,6 +32,13 @@ import com.letta.mobile.sharedui.resources.voice_settings_key
 import com.letta.mobile.sharedui.resources.voice_settings_key_remove
 import com.letta.mobile.sharedui.resources.voice_settings_key_saved
 import com.letta.mobile.sharedui.resources.voice_settings_listening
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_cascade
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_cascade_help
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_host
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_host_help
+import com.letta.mobile.sharedui.resources.voice_settings_wake_word
+import com.letta.mobile.sharedui.resources.voice_settings_wake_word_help
 import com.letta.mobile.sharedui.resources.voice_settings_listening_automatic
 import com.letta.mobile.sharedui.resources.voice_settings_listening_automatic_help
 import com.letta.mobile.sharedui.resources.voice_settings_listening_local
@@ -165,6 +173,7 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
         }
         access.routing?.let { VoiceRoutingRows(it) }
         VoiceListeningRow(access, stored.listening)
+        VoicePipelineRows(access, stored)
         VoiceInterruptRow(access, stored.interruptBySpeaking)
         if (mode == VoiceSettingsMode.LOCAL) {
             VoiceActionRow(form, keySaved, onSaved)
@@ -251,6 +260,41 @@ private fun SettingsScope.VoiceListeningRow(access: VoiceSetupAccess, listening:
         onSelect = { picked -> access.store.setListening(VoiceListening.valueOf(picked)) },
     )
     ChoiceRow(row)
+}
+
+/**
+ * Which pipeline sits behind voice mode, and the opt-in wake phrase: the same voice mode, only its engines
+ * change. Both are stored at once, from the next start. The pipeline choice is offered where the host serves
+ * the host-triage contract and this device has its own recogniser; the wake phrase where a wake engine runs.
+ */
+@Composable
+private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: VoiceSetup) {
+    if (access.hostTurns != null && access.localListening.available) {
+        val options = listOf(
+            SettingsOption(VoicePipeline.CASCADE.name, stringResource(Res.string.voice_settings_pipeline_cascade), stringResource(Res.string.voice_settings_pipeline_cascade_help)),
+            SettingsOption(VoicePipeline.HOST_TRIAGE.name, stringResource(Res.string.voice_settings_pipeline_host), stringResource(Res.string.voice_settings_pipeline_host_help)),
+        )
+        ChoiceRow(
+            SettingsRow.Choice(
+                key = VoiceSettingsKeys.PIPELINE,
+                title = stringResource(Res.string.voice_settings_pipeline),
+                options = options,
+                selected = stored.pipeline.name,
+                supporting = options.first { it.key == stored.pipeline.name }.description,
+                onSelect = { picked -> access.store.setPipeline(VoicePipeline.valueOf(picked)) },
+            ),
+        )
+    }
+    if (access.wakeWords != null) {
+        ToggleRow(
+            SettingsRow.Toggle(
+                key = VoiceSettingsKeys.WAKE_WORD,
+                title = stringResource(Res.string.voice_settings_wake_word),
+                checked = stored.wakeWord,
+                supporting = stringResource(Res.string.voice_settings_wake_word_help),
+            ) { checked -> access.store.setWakeWord(checked) },
+        )
+    }
 }
 
 @Composable

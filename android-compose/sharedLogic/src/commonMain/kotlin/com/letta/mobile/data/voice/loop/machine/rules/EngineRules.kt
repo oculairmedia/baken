@@ -121,7 +121,7 @@ internal object Turns {
 
     /** The turn is answered (so no window waits on it any more) and carries what the ear decided about listening and a call. */
     private fun LoopModel.settled(utterance: VoiceUtterance): LoopModel {
-        val call = (utterance.decision as? VoiceDecision.EscalateToCall)?.let { CallEscalation(it.reason, utterance.turn) }
+        val call = (utterance.decision as? VoiceDecision.EscalateToCall)?.let { CallEscalation(utterance.turn, it.wantsSeedAudio) }
         return copy(window = false, followUp = utterance.followUp, escalation = call ?: escalation)
     }
 
