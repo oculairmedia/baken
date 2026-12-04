@@ -247,7 +247,9 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session --             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
 
       - name: Gate the measurements against the perf ratchet
-        run: python perf/check_desktop_native_perf.py "$RUNNER_TEMP/native-perf/perf.json"
+        run: |
+          python "$GITHUB_WORKSPACE/android-compose/perf/test_check_desktop_native_perf.py"
+          python perf/check_desktop_native_perf.py "$RUNNER_TEMP/native-perf/perf.json"
 
       - name: Upload the native perf evidence
         if: always()
