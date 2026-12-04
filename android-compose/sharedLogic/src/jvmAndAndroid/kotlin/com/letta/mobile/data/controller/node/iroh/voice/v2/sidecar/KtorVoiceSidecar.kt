@@ -159,6 +159,7 @@ internal class KtorVoiceSidecar(
             status == CONFLICT -> HostVoiceV2ErrorCode.BUSY
             status == FORBIDDEN || status == UNAUTHORIZED -> HostVoiceV2ErrorCode.UPSTREAM_UNAUTHORIZED
             status == REQUEST_TIMEOUT || status == GATEWAY_TIMEOUT -> HostVoiceV2ErrorCode.UPSTREAM_TIMEOUT
+            status == BAD_GATEWAY || status == SERVICE_UNAVAILABLE -> HostVoiceV2ErrorCode.UPSTREAM_UNREACHABLE
             status in CLIENT_FIRST..CLIENT_LAST -> HostVoiceV2ErrorCode.UPSTREAM_REJECTED
             else -> HostVoiceV2ErrorCode.UPSTREAM_BAD_RESPONSE
         }
@@ -205,6 +206,8 @@ internal class KtorVoiceSidecar(
         const val FORBIDDEN = 403
         const val REQUEST_TIMEOUT = 408
         const val CONFLICT = 409
+        const val BAD_GATEWAY = 502
+        const val SERVICE_UNAVAILABLE = 503
         const val GATEWAY_TIMEOUT = 504
     }
 }
