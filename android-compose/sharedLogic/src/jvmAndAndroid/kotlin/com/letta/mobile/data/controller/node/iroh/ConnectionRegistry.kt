@@ -103,6 +103,12 @@ fun interface ViewerJoinedListener {
     suspend fun onViewerJoined(conversationId: String, viewer: ViewerHandle)
 }
 
+/** Hears that a paired peer's connection ended. */
+fun interface ConnectionClosedListener {
+    /** The current connection of [endpointId] ended. */
+    fun onConnectionClosed(endpointId: String)
+}
+
 /** Opaque ownership token for one canonical endpoint connection generation. */
 class ViewerRegistration internal constructor(
     internal val endpointId: String,
@@ -213,11 +219,24 @@ class ConnectionRegistry {
      * disconnect cannot evict a newer claim for the same endpoint.
      */
     suspend fun release(registration: ViewerRegistration) {
-        mutex.withLock {
-            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock
+        val ended = mutex.withLock {
+            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock false
             activeByEndpoint.remove(registration.endpointId)
             removeSubscriptionsLocked(registration)
+            true
         }
+        if (ended) closeListeners.forEach { runCatching { it.onConnectionClosed(registration.endpointId) } }
+    }
+
+    private val closeListeners = java.util.concurrent.CopyOnWriteArrayList<ConnectionClosedListener>()
+
+    /**
+     * Hear each connection's end: told once, with the canonical endpoint id, when the endpoint's CURRENT
+     * connection generation is released (a superseded generation's release is silent). This is the host's
+     * liveness signal for state keyed by a paired peer; it needs no heartbeat. Must not block.
+     */
+    fun addConnectionClosedListener(listener: ConnectionClosedListener) {
+        closeListeners += listener
     }
 
     /** Snapshot of viewers for a conversation (defensive copy — safe to iterate + write outside the lock). */

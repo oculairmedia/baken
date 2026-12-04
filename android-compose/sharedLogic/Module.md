@@ -1049,6 +1049,10 @@ Streamed admin_rpc: a method registered with `AdminRpcRouter.registerStreamed` w
 
 The host's v2 voice refusal: `VoiceV2Refusal` carries exactly one code of the closed `HostVoiceV2ErrorCode` set and no text, so a route can answer its wire string and nothing an upstream said, an address or a key can reach a caller or a log.
 
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
+
+The host's one active voice device, keyed by the paired peer. `ActiveVoiceDevices` selects a peer (an explicit takeover that displaces any other and bumps a fencing epoch), releases it, and answers whether a peer is active at exactly an epoch, which is the fence a call, turn or stream checks before acting. Liveness comes from the connection: the endpoint tells the registry when a peer's connection ends, so there is no lease, heartbeat or timer for a client to keep. `PushedDeviceEvents` tells the displaced and the selected device with a `voice_device_event` frame that carries the kind and epoch only.
+
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
 
 The host-owned voice settings and the wake catalog the host serves. `VoiceSettingsStore` keeps the primary agent and the phrase to agent routes in `voice-settings.json` beside the voice setup file (a phrase routes to at most one agent, every phrase must be in the catalog, every write takes a new revision and an old `expected_revision` never matches newer settings). `WakeCatalogSource` lists the wake models under a host directory (`catalog.json` plus the model files) and serves their bytes in chunks, but only entries whose file is a plain name, exists, and matches the catalog's exact size and SHA-256; anything else is absent. No audio, transcript or secret is stored.
