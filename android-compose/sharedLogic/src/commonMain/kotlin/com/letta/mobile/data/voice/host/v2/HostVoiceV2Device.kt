@@ -1,5 +1,8 @@
 package com.letta.mobile.data.voice.host.v2
 
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
+import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

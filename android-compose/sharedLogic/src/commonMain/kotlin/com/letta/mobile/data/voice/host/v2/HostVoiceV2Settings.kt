@@ -2,6 +2,11 @@ package com.letta.mobile.data.voice.host.v2
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.host.HostVoiceGrants
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
+import com.letta.mobile.data.voice.host.v2.base.WakeCatalogRevision
+import com.letta.mobile.data.voice.host.v2.base.WakeModelId
+import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
 import com.letta.mobile.data.voice.wake.assets.Sha256Digest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -1,7 +1,7 @@
 package com.letta.mobile.data.voice.host.v2.live
 
-import com.letta.mobile.data.voice.host.v2.CallSample
 import com.letta.mobile.data.serialization.LettaJson
+import com.letta.mobile.data.voice.host.v2.base.CallSample
 
 /** The kind byte of a call-stream frame payload. */
 enum class CallFrameKind(

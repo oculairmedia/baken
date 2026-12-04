@@ -1,7 +1,9 @@
 package com.letta.mobile.data.voice.host.v2.live
 
-import com.letta.mobile.data.voice.host.v2.CallSample
-import com.letta.mobile.data.voice.host.v2.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.base.CallSample
+import com.letta.mobile.data.voice.host.v2.base.CallSampleRange
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import kotlinx.coroutines.flow.Flow
 
 /** What a live call reports to the client, in order. Realtime-shaped: the session, the agent's text, flushes, rows and the end. */
@@ -45,7 +47,7 @@ sealed interface LiveCallEvent {
         /** The turn ordinal. */
         val turn: Int,
         /** The samples to discard. */
-        val range: com.letta.mobile.data.voice.host.v2.CallSampleRange,
+        val range: CallSampleRange,
     ) : LiveCallEvent
 
     /** A typed timeline row. */
@@ -57,7 +59,7 @@ sealed interface LiveCallEvent {
     /** The host proposes ending; it ends after [graceMs] unless [LiveCallSession.cancelEnd] is called. */
     data class EndProposed(
         /** The proposal. */
-        val proposalId: com.letta.mobile.data.voice.host.v2.EndProposalId,
+        val proposalId: EndProposalId,
         /** Why. */
         val reason: CallEndReason,
         /** Milliseconds until the call ends. */
@@ -86,13 +88,10 @@ data class PlaybackAck(
     /** Samples actually played. */
     val played: CallSample,
     /** Ranges dropped since the previous ack, flushed audio included. */
-    val dropped: List<CallSampleRangeAlias>,
+    val dropped: List<CallSampleRange>,
     /** Samples still buffered. */
     val buffered: CallSample,
 )
-
-/** Alias kept for readability of [PlaybackAck]. */
-typealias CallSampleRangeAlias = com.letta.mobile.data.voice.host.v2.CallSampleRange
 
 /**
  * The client's end of one live call over the dedicated call stream. The transport binding (the `/letta/voice-call/1` ALPN
@@ -112,7 +111,7 @@ interface LiveCallSession {
     suspend fun acknowledge(ack: PlaybackAck)
 
     /** Cancels the host's end proposal (the user kept talking or tapped keep talking). */
-    suspend fun cancelEnd(proposalId: com.letta.mobile.data.voice.host.v2.EndProposalId)
+    suspend fun cancelEnd(proposalId: EndProposalId)
 
     /** Ends the call from the client. Idempotent. */
     suspend fun end(reason: ClientEndReason = ClientEndReason.USER)
