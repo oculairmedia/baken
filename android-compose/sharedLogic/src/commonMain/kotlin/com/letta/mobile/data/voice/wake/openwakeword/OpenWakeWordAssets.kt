@@ -65,8 +65,10 @@ class OpenWakeWordAssets(
         try {
             fileSystem.createDirectories(directory)
             if (fileSystem.exists(destination)) {
-                val bytes = fileSystem.read(destination) { readByteArray() }
-                if (matches(asset, bytes)) return null
+                if (fileSystem.metadata(destination).size == asset.byteSize) {
+                    val bytes = fileSystem.read(destination) { readByteArray() }
+                    if (matches(asset, bytes)) return null
+                }
                 fileSystem.delete(destination)
             }
         } catch (cancelled: CancellationException) {
@@ -142,8 +144,11 @@ private class FileWakeAssetHandle(
     private val fileSystem: FileSystem,
     private val path: Path,
 ) : WakeAssetHandle {
-    override suspend fun bytes(): ByteArray = fileSystem.read(path) { readByteArray() }.also {
-        check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" }
+    override suspend fun bytes(): ByteArray {
+        check(fileSystem.metadata(path).size == asset.byteSize) { "Wake asset no longer matches its pinned size" }
+        return fileSystem.read(path) { readByteArray() }.also {
+            check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" }
+        }
     }
 }
 
