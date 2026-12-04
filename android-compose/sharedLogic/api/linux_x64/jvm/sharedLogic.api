@@ -42791,6 +42791,21 @@ public final class com/letta/mobile/data/pins/wire/AgentPinsWire {
 	public final fun getMETHODS ()Ljava/util/Set;
 }
 
+public final class com/letta/mobile/data/platform/CollectionSample {
+	public fun <init> (JJJ)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun copy (JJJ)Lcom/letta/mobile/data/platform/CollectionSample;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/platform/CollectionSample;JJJILjava/lang/Object;)Lcom/letta/mobile/data/platform/CollectionSample;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCollections ()J
+	public final fun getMaxBytes ()J
+	public final fun getUsedBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/platform/HeapPressure {
 	public static final field CRITICAL_RATIO D
 	public static final field INSTANCE Lcom/letta/mobile/data/platform/HeapPressure;
@@ -42803,6 +42818,19 @@ public final class com/letta/mobile/data/platform/HeapPressureGate {
 	public synthetic fun <init> (JJLkotlin/time/TimeSource$WithComparableMarks;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJLkotlin/time/TimeSource$WithComparableMarks;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun offer (JJ)Lcom/letta/mobile/data/platform/MemoryPressureLevel;
+}
+
+public final class com/letta/mobile/data/platform/HeapPressurePoller {
+	public fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/platform/HeapPressureGate;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun poll ()V
+	public final fun start-LRDsOJo (J)Ljava/lang/AutoCloseable;
+}
+
+public final class com/letta/mobile/data/platform/HeapPressurePollerKt {
+	public static final fun collectionUsageOf (Ljavax/management/Notification;)Ljava/lang/management/MemoryUsage;
+	public static final fun isTenuredHeap (Ljava/lang/management/MemoryPoolMXBean;)Z
+	public static final fun sampleCollectionUsage ()Lcom/letta/mobile/data/platform/CollectionSample;
 }
 
 public final class com/letta/mobile/data/platform/MemoryPressure {
@@ -58039,6 +58067,15 @@ public final class com/letta/mobile/data/shell/ShellRoute {
 	public final fun encode (Lcom/letta/mobile/data/shell/ShellDestination;)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/shell/ShellRouteWalk {
+	public static final field INSTANCE Lcom/letta/mobile/data/shell/ShellRouteWalk;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun destinations ()Ljava/util/List;
+	public final fun requestedDwell-LV8wdWc (Ljava/lang/String;)Lkotlin/time/Duration;
+	public static synthetic fun requestedDwell-LV8wdWc$default (Lcom/letta/mobile/data/shell/ShellRouteWalk;Ljava/lang/String;ILjava/lang/Object;)Lkotlin/time/Duration;
+	public final fun walk-KLykuaI (JLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/shell/ShellSettingsSection : java/lang/Enum {
 	public static final field About Lcom/letta/mobile/data/shell/ShellSettingsSection;
 	public static final field Appearance Lcom/letta/mobile/data/shell/ShellSettingsSection;
@@ -59280,6 +59317,40 @@ public final class com/letta/mobile/data/skills/SkillsPageFilter {
 	public static final field INSTANCE Lcom/letta/mobile/data/skills/SkillsPageFilter;
 	public final fun skills (Ljava/util/List;Ljava/util/Set;Ljava/lang/String;Z)Ljava/util/List;
 	public static synthetic fun skills$default (Lcom/letta/mobile/data/skills/SkillsPageFilter;Ljava/util/List;Ljava/util/Set;Ljava/lang/String;ZILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class com/letta/mobile/data/smoke/NativeProbeResult {
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;)Lcom/letta/mobile/data/smoke/NativeProbeResult;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/smoke/NativeProbeResult;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/smoke/NativeProbeResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPassed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/smoke/NativeProbeRun {
+	public static final field INSTANCE Lcom/letta/mobile/data/smoke/NativeProbeRun;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun digest (Ljava/lang/String;)Ljava/lang/String;
+	public final fun probe (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun report (Ljava/io/File;Ljava/util/List;)V
+	public final fun requestedReport ()Ljava/io/File;
+	public final fun runAll (Ljava/util/List;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/letta/mobile/data/smoke/NativeProbeSet {
+	public abstract fun probes ()Ljava/util/Map;
+}
+
+public final class com/letta/mobile/data/smoke/UnattendedLaunch {
+	public static final field INSTANCE Lcom/letta/mobile/data/smoke/UnattendedLaunch;
+	public final fun run (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/storage/AssetRef {
@@ -77277,6 +77348,14 @@ public final class com/letta/mobile/data/transport/iroh/RuntimeEventServerFrameM
 	public final fun getTurnId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;
+	public static final field PROPERTY Ljava/lang/String;
+	public final fun report-8Mi8wO0 (Ljava/io/File;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requestedMarker (Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun requestedMarker$default (Lcom/letta/mobile/data/transport/iroh/readiness/IrohReadinessProbe;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/transport/teardown/TransportTeardown : java/lang/AutoCloseable {

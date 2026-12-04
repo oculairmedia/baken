@@ -1,7 +1,9 @@
 name: Desktop Installer
 
-# Builds the shared :desktop Compose client on native hosts: Windows EXE/MSI
-# and a Linux x86-64 AppImage with bundled JBR/Node/AppServer and Linux JNI.
+# Builds the shared :desktop Compose client on native hosts. The release build is the GraalVM native
+# image (desktop-graalvm.yml, called below): Windows EXE/MSI and a Linux x86-64 AppImage, each smoke-
+# launched until its window opens and an Iroh endpoint is up. The JVM distribution (bundled JBR,
+# Node/AppServer, Linux JNI) is still built and smoked here as the fallback artifact (*-jvm).
 #
 # letta-mobile-2frn5: no pull_request trigger. The 30+ min Windows/Linux
 # packaging used to run on nearly every PR (the shared-first rule means almost
@@ -22,6 +24,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/desktop.yml"
+      - ".github/workflows/desktop-graalvm.yml"
       - ".github/workflows/release.yml"
       - ".github/actions/baken-core/**"
       - "core/**"
@@ -59,6 +62,11 @@ env:
   GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
 
 jobs:
+  # The release build: native installers for Windows and Linux, smoke-launched.
+  native:
+    uses: ./.github/workflows/desktop-graalvm.yml
+
+  # The JVM fallback build.
   windows-installer:
     runs-on: windows-latest
     defaults:
@@ -250,7 +258,7 @@ jobs:
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: letta-desktop-windows-installer-${{ github.run_number }}
+          name: letta-desktop-windows-installer-jvm-${{ github.run_number }}
           path: |
             D:\l\compose\binaries\main\exe\*.exe
             D:\l\compose\binaries\main\msi\*.msi
@@ -387,7 +395,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p desktop/build/linux-release
-          name="baken-${ARTIFACT_TAG}-linux-x64.AppImage"
+          name="baken-${ARTIFACT_TAG}-linux-x64-jvm.AppImage"
           cp -f "$APPIMAGE_PATH" "desktop/build/linux-release/$name"
           cd desktop/build/linux-release
           sha256sum "$name" > "$name.sha256"
@@ -432,18 +440,24 @@ jobs:
       - name: Upload Linux desktop AppImage and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: letta-desktop-linux-x64-${{ github.run_number }}
+          name: letta-desktop-linux-x64-jvm-${{ github.run_number }}
           path: android-compose/desktop/build/linux-release/*
           if-no-files-found: error
 
   # Stable status check for branch protection.
   desktop-installer-pass:
     runs-on: ubuntu-latest
-    needs: [windows-installer, linux-desktop]
+    needs: [native, windows-installer, linux-desktop]
     if: always()
     steps:
-      - name: Verify both native desktop builds succeeded
+      - name: Verify the native and JVM desktop builds succeeded
         run: |
+          result="${{ needs.native.result }}"
+          if [ "$result" != "success" ]; then
+            echo "native did not succeed (result=$result)"
+            exit 1
+          fi
+          echo "native succeeded"
           result="${{ needs.windows-installer.result }}"
           if [ "$result" != "success" ]; then
             echo "windows-installer did not succeed (result=$result)"

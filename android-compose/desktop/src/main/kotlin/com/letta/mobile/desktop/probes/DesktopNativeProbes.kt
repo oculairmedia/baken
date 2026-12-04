@@ -1,0 +1,91 @@
+package com.letta.mobile.desktop.probes
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import com.letta.mobile.data.smoke.NativeProbeRun
+import com.letta.mobile.data.smoke.NativeProbeSet
+import com.letta.mobile.desktop.security.DesktopSecretVaults
+import dev.nucleusframework.core.runtime.Platform
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.util.UUID
+import javax.imageio.ImageIO
+
+/**
+ * The desktop's probes of the native paths a user action reaches but no screen does: the clipboard
+ * text fields paste from, the OS vault that saves the backend token, ImageIO for pasted images and,
+ * on Windows, the AWT clipboard flavors the image paste checks. Probes of the app's own window-level
+ * bindings (the touch keyboard, the quick query) come in from the caller, so this package depends on
+ * neither. The clipboard probe leaves its token on the clipboard, which the smoke reads back with the
+ * OS's own tools. [clipboard] is the composition's, the one text fields paste from.
+ */
+internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativeProbeSet {
+    override fun probes(): Map<String, suspend () -> String> = buildMap {
+        put("clipboard-text", suspend { clipboardRoundTrip() })
+        put("secret-vault", suspend { vaultRoundTrip() })
+        put("imageio-png", suspend { pngRoundTrip() })
+        if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })
+    }
+
+    /**
+     * Reads what is there first (the smoke puts a known string there and compares digests), then
+     * writes a token and reads it back, as copy and paste do.
+     */
+    @OptIn(ExperimentalComposeUiApi::class)
+    internal suspend fun clipboardRoundTrip(): String {
+        val before = clipboard.readString()
+        val token = "letta-native-probe-${UUID.randomUUID()}"
+        clipboard.setClipEntry(ClipEntry(StringSelection(token)))
+        val after = clipboard.readString()
+        check(after == token) { "wrote $token, read back ${NativeProbeRun.digest(after)}" }
+        return "read ${NativeProbeRun.digest(before)} wrote $token"
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private suspend fun Clipboard.readString(): String? {
+        val clip = getClipEntry()?.nativeClipEntry as? Transferable ?: return null
+        clip.transferDataFlavors
+        return clip.takeIf { it.isDataFlavorSupported(DataFlavor.stringFlavor) }?.getTransferData(DataFlavor.stringFlavor) as? String
+    }
+
+    /** The image ingress' Ctrl+V check and the pairing link copy go to the AWT clipboard directly. */
+    private fun awtClipboardFlavors(): String {
+        val system = Toolkit.getDefaultToolkit().systemClipboard
+        val contents = checkNotNull(system.getContents(null)) { "no clipboard contents" }
+        val image = contents.isDataFlavorSupported(DataFlavor.imageFlavor)
+        val files = contents.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
+        val text = system.getData(DataFlavor.stringFlavor) as? String
+        return "image $image files $files text ${text?.length ?: 0} chars"
+    }
+
+    /** The OS vault the settings store saves secrets through, against a throwaway state directory. */
+    private fun vaultRoundTrip(): String {
+        val directory = Files.createTempDirectory("letta-vault-probe")
+        try {
+            val vault = DesktopSecretVaults.forCurrentOs(directory)
+            val plaintext = "letta-vault-probe".encodeToByteArray()
+            val restored = vault.unprotect(vault.protect(plaintext))
+            check(restored.contentEquals(plaintext)) { "the vault did not round-trip" }
+            return vault::class.simpleName.orEmpty()
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    /** Pasted images are redrawn into a buffer and encoded as PNG before they become attachments. */
+    private fun pngRoundTrip(): String {
+        val source = BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB)
+        val drawn = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
+        drawn.createGraphics().run { drawImage(source, 0, 0, null); dispose() }
+        val bytes = ByteArrayOutputStream().also { check(ImageIO.write(drawn, "png", it)) { "no PNG writer" } }.toByteArray()
+        val decoded: BufferedImage = checkNotNull(ImageIO.read(ByteArrayInputStream(bytes))) { "no PNG reader" }
+        return "${bytes.size} bytes ${decoded.width}x${decoded.height}"
+    }
+}

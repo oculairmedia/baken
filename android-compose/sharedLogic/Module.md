@@ -721,6 +721,10 @@ The side menu's parts as view ids: the agent rail's (Home, the agents, New) and 
 
 Skill catalog API, categorization and controller state. Available/installed entries and controllability come from active backend contracts, including explicit read-only/unavailable outcomes. Keep direct filesystem deletion outside catalog actions; provide supported backend operations through [SkillsApi](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-api/index.html) to [SkillsCatalogController](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-catalog-controller/index.html).
 
+# Package com.letta.mobile.data.smoke
+
+Unattended launches of a packaged build (CI smoke runs, GraalVM native-image metadata tracing). UnattendedLaunch runs, once the main window is up, the native probes, the Iroh readiness proof and the page walk the launch asks for, then quits. NativeProbeRun runs each platform's NativeProbeSet (native paths a user action reaches but no screen does) and writes the pass/fail report the smoke reads. Nothing here runs unless the launch names a report, marker or walk; the probes themselves stay in the platform modules.
+
 # Package com.letta.mobile.data.storage
 
 Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-secure-settings-store/index.html) for each host.
@@ -806,6 +810,10 @@ App Server commands/frames, correlated requests, WebSocket transport and client 
 # Package com.letta.mobile.data.transport.iroh
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
+
+# Package com.letta.mobile.data.transport.iroh.readiness
+
+IrohReadinessProbe: proof that the Iroh stack is up in a packaged build's smoke launch (the GraalVM native image above all). It binds a relay-free endpoint, waits for the native address callback and writes `ready <endpoint id>` or `failed <reason>` to the marker file the launch names. It runs only when that marker is requested and holds no state.
 
 # Package com.letta.mobile.data.transport.teardown
 

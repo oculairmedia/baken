@@ -39,7 +39,12 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         for asset in ['release-assets/exe/*.exe', 'release-assets/msi/*.msi', 'release-assets/*.yml',
                       'release-assets/*.tar', 'release-assets/*.AppImage', 'release-assets/*.AppImage.sha256']:
             self.assertIn(asset, release)
-        self.assertIn('needs: [android-apk, desktop-installers, linux-desktop, server-wrapper]', release)
+        self.assertIn('needs: [android-apk, desktop-native, desktop-installers, linux-desktop, server-wrapper]', release)
+        # The native installers are the release build and the only update targets; the JVM ones are the -jvm fallback.
+        for asset in ['release-assets/native/*.exe', 'release-assets/native/*.msi', 'release-assets/native/*.AppImage']:
+            self.assertIn(asset, release)
+        self.assertIn('uses: ./.github/workflows/desktop-graalvm.yml', release)
+        self.assertIn('find release-assets/native -type f', release)
         self.assertIn('Generate Nucleus Windows update metadata', release)
         self.assertIn('dbus-run-session -- bash ../scripts/desktop/linux-package-smoke.sh', release)
 
@@ -69,6 +74,21 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         for key in ['HOME', 'USERPROFILE', 'LETTA_HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME',
                     'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'JAVA_TOOL_OPTIONS']:
             self.assertIn(f'$env:{key} = ', before_probes, key)
+
+
+    def test_native_build_is_smoked_until_window_and_iroh_are_up(self):
+        workflow = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
+        self.assertIn('scripts/desktop/native-smoke.ps1', workflow)
+        self.assertIn('scripts/desktop/native-smoke.sh', workflow)
+        self.assertNotIn('allowMissingRiveBridge', workflow)
+        windows = (REPO / 'scripts/desktop/native-smoke.ps1').read_text()
+        linux = (REPO / 'scripts/desktop/native-smoke.sh').read_text()
+        for script in [windows, linux]:
+            self.assertIn('-Dletta.desktop.readyFile=', script)
+        self.assertIn('MainWindowHandle -ne 0', windows)
+        self.assertIn('xdotool search --onlyvisible --pid', linux)
+        desktop = (REPO / '.github/workflows/desktop.yml').read_text()
+        self.assertIn('needs: [native, windows-installer, linux-desktop]', desktop)
 
 
 if __name__ == '__main__':

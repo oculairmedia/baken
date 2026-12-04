@@ -545,13 +545,10 @@ nucleus.application {
     // text components, so the touch keyboard never pops).
     javaHome = packagingJavaHome
 
-    // The Windows touch keyboard: DesktopWindowsTouchKeyboard reflects onto
-    // WToolkit.showTouchKeyboard/hideTouchKeyboard to raise the touch
-    // keyboard, since the COM ITipInvocation route is dead on Windows 11
-    // (see that file's KDoc for the measured facts). Without this open,
-    // DesktopJdkTouchKeyboardAccessor.bindOrNull() returns null and the
-    // keyboard falls back to the legacy COM/TabTip path, which does not work
-    // on Windows 11 either.
+    // The Windows touch keyboard: DesktopWindowsTouchKeyboard raises it through the WinRT
+    // InputPane of our window, in both runtimes. When the pane does not answer, the JVM build falls
+    // back to reflecting onto WToolkit.showTouchKeyboard/hideTouchKeyboard, which needs this open;
+    // without it DesktopJdkTouchKeyboardAccessor.bindOrNull() returns null and only the pane is tried.
     //
     // Nucleus feeds `jvmArgs` to BOTH the `run` task and jpackage's
     // --java-options, so dev runs and installed builds stay in sync; verify a
@@ -561,7 +558,9 @@ nucleus.application {
 
     if (isLinuxHost) {
         // jpackage expands $APPDIR to lib/app at launch, including after AppImage relocation.
-        // Bind the existing explicit-runtime contract; never capture a build-machine path.
+        // Bind the existing explicit-runtime contract; never capture a build-machine path. The native
+        // image has no launcher to expand it: DesktopLettaCodeRuntimeLocator finds the runtime in the
+        // resources directory beside the executable, and main() sets the app id.
         jvmArgs(
             // Nucleus uses this ID for MPRIS: a display name with spaces leaves its
             // native D-Bus registration waiting on the AWT event thread at startup.
@@ -589,13 +588,25 @@ nucleus.application {
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
 
-    // The GraalVM native image is built beside the JVM distribution (desktop-graalvm.yml), from one
-    // source tree. Plugin live views run on Nucleus' WebView in both runtimes. In a native image the
-    // heap-pressure thresholds are skipped (installDesktopMemoryPressure). The committed metadata
-    // under src/main/graalvm covers what static analysis cannot see (JNA, JNI, reflection); refresh
-    // it with `:desktop:runWithNativeAgent` and walk the app. Do not prune it with cleanupGraalvmMetadata:
-    // that drops JNI access automerge's native side needs (its loader then dies). The native tasks exist only with
-    // -PnucleusGraalvm=true, so JVM packaging and tests never configure the GraalVM toolchain.
+    // Unattended runs. -ProuteWalk=<ms per page> walks every shell page and quits (ShellRouteWalk);
+    // -PreadyFile=<path> writes "ready <endpoint id>" once an Iroh endpoint is up (IrohReadinessProbe);
+    // -PprobeFile=<path> writes one pass/fail line per native path user actions reach (DesktopNativeProbes,
+    // which the route walk also runs); -PdesktopUserHome=<dir> runs against another profile. The native
+    // image takes the same four as -D arguments on its command line.
+    providers.gradleProperty("routeWalk").orNull?.let { jvmArgs("-Dletta.desktop.routeWalk=$it") }
+    providers.gradleProperty("readyFile").orNull?.let { jvmArgs("-Dletta.desktop.readyFile=$it") }
+    providers.gradleProperty("probeFile").orNull?.let { jvmArgs("-Dletta.desktop.probeFile=$it") }
+    providers.gradleProperty("desktopUserHome").orNull?.let { jvmArgs("-Duser.home=$it") }
+
+    // The GraalVM native image is the release build (release.yml, desktop.yml); the JVM distribution
+    // is the fallback artifact, from the same source tree. The committed metadata under src/main/graalvm
+    // covers what static analysis cannot see (JNA, JNI, reflection, proxies). Refresh it by walking the
+    // app under the agent and committing the merged result:
+    //   :desktop:runWithNativeAgent -PnucleusGraalvm=true -ProuteWalk=2500 -PdesktopUserHome=<profile>
+    // (the retrace job in desktop-graalvm.yml runs exactly that). Do not prune it with
+    // cleanupGraalvmMetadata: that drops JNI access automerge's native side needs (its loader then
+    // dies). The native tasks exist only with -PnucleusGraalvm=true, so JVM packaging and tests never
+    // configure the GraalVM toolchain.
     graalvm {
         isEnabled = providers.gradleProperty("nucleusGraalvm").orNull.toBoolean()
         imageName = "letta-desktop"
@@ -1024,6 +1035,9 @@ tasks.configureEach {
 tasks.configureEach {
     if (!(name.startsWith("createDistributable") ||
             name.startsWith("createReleaseDistributable") ||
+            // The native image ships the same app resources beside its executable (copyGraalvmAppResources).
+            name.startsWith("createGraalvmNativeDistributable") ||
+            name.startsWith("packageGraalvm") ||
             name.startsWith("packageDistributionForCurrentOS") ||
             name.startsWith("packageReleaseDistributionForCurrentOS"))) return@configureEach
     val staged = stagedRiveBridge

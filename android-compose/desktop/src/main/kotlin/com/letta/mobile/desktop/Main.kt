@@ -46,6 +46,7 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
+private const val LINUX_APP_ID = "ca.oculair.meridian.desktop"
 internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.PRODUCT
 
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
@@ -57,6 +58,8 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         keepWindowsAwtHeadful()
         dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     }
+    // No launcher passes a native image jvmArgs: Linux gets the app id they carry (MPRIS registration) here.
+    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null) System.setProperty("nucleus.app.id", LINUX_APP_ID)
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
@@ -157,6 +160,10 @@ private fun runDesktopApplication(
                             // undecorated frame.
                             DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
                             activationHandler.completeHides(nucleusWindow)
+                        }
+                        // Unattended launches only (CI smoke, native metadata tracing).
+                        DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
+                            deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
                         }
                         // Ctrl+scroll scales app type, persisted across
                         // launches. Wraps the shell only, so the custom title
