@@ -68,8 +68,10 @@ class GazePropertyTest {
                 val pose = gaze.tick(seconds(frame), frame.state, world)
                 time += ticked(frame)
                 val now = eyeSide(pose)
-                if (now != 0 && side != 0 && now != side) transitions++
-                if (now != 0) side = now
+                if (now != 0) {
+                    if (side != 0 && now != side) transitions++
+                    side = now
+                }
             }
             val cycle = (tune.cursorInterestRearm - tune.cursorInterestFloor) * tune.habituationRestoreSeconds
             val allowed = 2 * (1 + (time / cycle).toInt())

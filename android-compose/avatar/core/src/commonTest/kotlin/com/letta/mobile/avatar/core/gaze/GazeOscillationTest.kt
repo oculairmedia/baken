@@ -44,8 +44,10 @@ class GazeOscillationTest {
         repeat(FRAMES) { frame ->
             val pose = gaze.tick(FRAME_SECONDS, AvatarState.WORKING, worldAt(frame))
             val now = sideOf(pose)
-            if (now != 0 && side != 0 && now != side) sideChanges++
-            if (now != 0) side = now
+            if (now != 0) {
+                if (side != 0 && now != side) sideChanges++
+                side = now
+            }
             if (gaze.owner != previousOwner) ownerChanges++
             previousOwner = gaze.owner
         }
