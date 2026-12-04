@@ -84,13 +84,6 @@ fun SubagentDualViewBinding?.openDispatchOr(
 }
 
 /**
- * The dispatch a tapped chip names by its raw wire values: [call]'s tool call id, the child agent
- * when [childAgent] is not blank, and its [description].
- */
-fun subagentDispatchTarget(call: String, childAgent: String?, description: String): SubagentDispatchTarget =
-    SubagentDispatchTarget(ToolCallId(call), childAgent?.takeIf { it.isNotBlank() }?.let(::AgentId), description)
-
-/**
  * The newest Letta run described as [description], for a caller that knows the run only by its
  * words. An external coding agent's run (no conversation) is never matched here: it is found by its
  * tool call or task id alone ([subagentViewForDispatch], as [openExternalDispatch] does), so a fresh
