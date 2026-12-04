@@ -262,21 +262,15 @@ class IrohChannelTransportSameConversationSupersessionTest {
 
         override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = Unit
 
-        suspend fun emitAssistant(conversationId: String, runId: String, seq: Long) {
-            val body = """
-                {
-                  "type": "stream_delta",
-                  "runtime": {"agent_id": "$AGENT", "conversation_id": "$conversationId"},
-                  "event_seq": $seq,
-                  "emitted_at": "2026-08-23T00:00:00Z",
-                  "idempotency_key": "evt-$conversationId-$seq",
-                  "delta": {"message_type": "assistant_message", "id": "msg-$seq", "content": "hi", "run_id": "$runId"}
-                }
-            """.trimIndent()
-            stream.emit(AppServerProtocol.decodeFrame(body, AppServerChannel.Stream))
-        }
+        suspend fun emitAssistant(conversationId: String, runId: String, seq: Long) = emitDelta(
+            conversationId, seq, """{"message_type": "assistant_message", "id": "msg-$seq", "content": "hi", "run_id": "$runId"}""",
+        )
 
-        suspend fun emitStopReason(conversationId: String, runId: String, seq: Long) {
+        suspend fun emitStopReason(conversationId: String, runId: String, seq: Long) = emitDelta(
+            conversationId, seq, """{"message_type": "stop_reason", "stop_reason": "end_turn", "run_id": "$runId"}""",
+        )
+
+        private suspend fun emitDelta(conversationId: String, seq: Long, delta: String) {
             val body = """
                 {
                   "type": "stream_delta",
@@ -284,7 +278,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
                   "event_seq": $seq,
                   "emitted_at": "2026-08-23T00:00:00Z",
                   "idempotency_key": "evt-$conversationId-$seq",
-                  "delta": {"message_type": "stop_reason", "stop_reason": "end_turn", "run_id": "$runId"}
+                  "delta": $delta
                 }
             """.trimIndent()
             stream.emit(AppServerProtocol.decodeFrame(body, AppServerChannel.Stream))
