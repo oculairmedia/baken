@@ -1225,3 +1225,7 @@ Shared contracts for host-relayed full-duplex voice sessions and playback accoun
 # Package com.letta.mobile.data.voice.live.call
 
 The narrow seam between voice mode and a live call: the seed carried over from the turn-based loop, the request a call is built from, the factory that builds the driver, and the handle voice mode holds while the call runs.
+
+# Package com.letta.mobile.data.voice.routing
+
+Host-owned wake routing and catalog contracts with device-local sensitivity overrides. Hosts provide persistence and confirmed state.
