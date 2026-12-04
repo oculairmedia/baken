@@ -68,6 +68,12 @@ internal interface ActiveVoiceDevices {
 
     /** Whether [peer] is active at exactly [epoch]: the fence a call, a turn or a stream checks before acting. */
     fun isActive(peer: PairedPeerId, epoch: Long): Boolean
+
+    /**
+     * Hears each time a peer stops being active (displaced, released, or its connection ended), with the epoch it held.
+     * Called after the change, outside the registry's lock, once per change; must not block.
+     */
+    fun onStopped(listener: (peer: PairedPeerId, epoch: Long) -> Unit)
 }
 
 /** The registry in memory: the host's state is its connections, so nothing is persisted. */
@@ -75,6 +81,11 @@ internal class InMemoryActiveVoiceDevices(private val sink: DeviceEventSink = De
     private val lock = Any()
     private var owner: PairedPeerId? = null
     private var epoch = 0L
+    private val stopped = java.util.concurrent.CopyOnWriteArrayList<(PairedPeerId, Long) -> Unit>()
+
+    override fun onStopped(listener: (peer: PairedPeerId, epoch: Long) -> Unit) {
+        stopped += listener
+    }
 
     override fun select(peer: PairedPeerId): Long {
         val displaced: PairedPeerId?
@@ -85,16 +96,28 @@ internal class InMemoryActiveVoiceDevices(private val sink: DeviceEventSink = De
             owner = peer
             granted = ++epoch
         }
-        displaced?.let { notify(DeviceTransition(it, VoiceDeviceEventKind.STANDBY, granted)) }
+        displaced?.let {
+            tellStopped(it, granted - 1)
+            notify(DeviceTransition(it, VoiceDeviceEventKind.STANDBY, granted))
+        }
         notify(DeviceTransition(peer, VoiceDeviceEventKind.SELECTED, granted))
         return granted
     }
 
-    override fun release(peer: PairedPeerId): Boolean = synchronized(lock) {
-        if (owner != peer) return@synchronized false
-        owner = null
-        epoch++
-        true
+    override fun release(peer: PairedPeerId): Boolean {
+        val held: Long
+        synchronized(lock) {
+            if (owner != peer) return false
+            held = epoch
+            owner = null
+            epoch++
+        }
+        tellStopped(peer, held)
+        return true
+    }
+
+    private fun tellStopped(peer: PairedPeerId, held: Long) {
+        stopped.forEach { runCatching { it(peer, held) } }
     }
 
     override fun connectionClosed(peer: PairedPeerId): Boolean = release(peer)
