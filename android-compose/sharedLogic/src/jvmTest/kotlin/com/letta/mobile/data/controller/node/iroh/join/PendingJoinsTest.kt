@@ -1,0 +1,223 @@
+package com.letta.mobile.data.controller.node.iroh.join
+
+import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
+import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
+import com.letta.mobile.data.controller.node.iroh.IrohPairingService
+import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.pairing.join.InMemoryJoinNetwork
+import com.letta.mobile.data.pairing.join.JoinAccess
+import com.letta.mobile.data.pairing.join.JoinFixtures
+import com.letta.mobile.data.pairing.join.JoinFrame
+import com.letta.mobile.data.pairing.join.JoinNodeId
+import com.letta.mobile.data.pairing.join.JoinNonce
+import com.letta.mobile.data.pairing.join.JoinPolicy
+import com.letta.mobile.data.pairing.join.JoinRefusalCode
+import com.letta.mobile.data.pairing.join.JoinRequest
+import com.letta.mobile.data.pairing.join.JoinRequestCodec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The host's rules for a browser sign-in: the welcome reaches only the browser in the QR, the grant never
+ * exceeds the approver's, a nonce works once, only the approver may finish, and the browser or the clock can
+ * end it.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PendingJoinsTest {
+    private val nowMs = JoinFixtures.NOW_SEC * 1_000
+    private val admin = PendingJoins.Approver("aa".repeat(32), setOf(IrohPeerCapabilities.ADMIN_FULL), null)
+    private val chatApprover = PendingJoins.Approver(
+        "bb".repeat(32),
+        IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.DEVICES_APPROVE,
+        setOf("agent-1"),
+    )
+
+    private class Host(scope: CoroutineScope, nowMs: Long) {
+        val network = InMemoryJoinNetwork()
+        val store = InMemoryPairedPeerStore()
+        val pairing = IrohPairingService(store, nowMs = { nowMs })
+        val joins = PendingJoins(network.dialer(JoinFixtures.host), pairing, { JoinFixtures.host }, scope, { nowMs })
+    }
+
+    private fun link(request: JoinRequest = JoinFixtures.request) = JoinRequestCodec.encode(request)
+
+    private fun TestScope.host() = Host(backgroundScope, nowMs)
+
+    private fun refusal(block: suspend () -> Unit): suspend () -> JoinRefusalCode? = {
+        val error = runCatching { block() }.exceptionOrNull() as? AdminRpcClientError
+        JoinRefusalCode.of(error?.message)
+    }
+
+    @Test
+    fun admitWelcomesTheBrowserWithTheQrNonceAndAFreshHostNonce() = runTest {
+        val host = host()
+        val browser = host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val welcome = JoinFrame.decode(checkNotNull(browser.accept().receive())) as JoinFrame.Welcome
+        assertEquals(JoinFixtures.nonce.text, welcome.nonce)
+        assertEquals(started.hostNonce.text, welcome.hostNonce)
+        assertEquals(JoinFixtures.host, started.host)
+        assertEquals(1, host.joins.waiting)
+    }
+
+    @Test
+    fun confirmStoresTheBrowserGrantAndTellsTheBrowser() = runTest {
+        val host = host()
+        val browser = host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val channel = browser.accept().also { it.receive() }
+        val peer = host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.DESKTOP)
+        assertEquals(JoinFixtures.browser.hex, peer.nodeId)
+        assertEquals("Chrome on Windows", peer.name)
+        assertEquals(IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE, peer.capabilities)
+        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertTrue(host.pairing.isPaired(JoinFixtures.browser.hex))
+        assertEquals(0, host.joins.waiting)
+    }
+
+    @Test
+    fun theGrantNeverExceedsTheApproverAndCarriesItsAgentScope() = runTest {
+        val host = host()
+        host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), chatApprover)
+        val peer = host.joins.confirm(started.pendingId, chatApprover.nodeId, JoinAccess.DESKTOP)
+        assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
+        assertEquals(setOf("agent-1"), peer.agentIds)
+        assertFalse(IrohPeerCapabilities.ADMIN_FULL in peer.capabilities)
+    }
+
+    @Test
+    fun anAdminApproverStillNeverMakesTheBrowserAnAdministrator() = runTest {
+        val host = host()
+        host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val peer = host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.CHAT)
+        assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
+        assertNull(peer.agentIds)
+    }
+
+    @Test
+    fun aQrNonceIsAcceptedOnce() = runTest {
+        val host = host()
+        host.network.listen(JoinFixtures.browser)
+        host.joins.admit(link(), admin)
+        assertEquals(JoinRefusalCode.REPLAYED, refusal { host.joins.admit(link(), admin) }())
+    }
+
+    @Test
+    fun staleFutureAndDamagedCodesAreRefusedBeforeAnyDial() = runTest {
+        val host = host()
+        val expired = JoinFixtures.request.copy(createdAtSec = JoinFixtures.NOW_SEC - JoinPolicy.QR_TTL_SEC - JoinPolicy.CLOCK_SKEW_SEC - 1)
+        val future = JoinFixtures.request.copy(createdAtSec = JoinFixtures.NOW_SEC + JoinPolicy.CLOCK_SKEW_SEC + 1)
+        assertEquals(JoinRefusalCode.EXPIRED, refusal { host.joins.admit(link(expired), admin) }())
+        assertEquals(JoinRefusalCode.CLOCK_WRONG, refusal { host.joins.admit(link(future), admin) }())
+        assertEquals(JoinRefusalCode.NOT_A_JOIN_CODE, refusal { host.joins.admit("meridian://pair?x", admin) }())
+    }
+
+    @Test
+    fun aBrowserThatCannotBeReachedOrAnswersAsSomeoneElseIsNotWelcomed() = runTest {
+        val host = host()
+        assertEquals(JoinRefusalCode.UNREACHABLE, refusal { host.joins.admit(link(), admin) }())
+        val impostor = checkNotNull(JoinNodeId.parse("44".repeat(32)))
+        host.network.listen(JoinFixtures.browser)
+        host.network.impostors[JoinFixtures.browser] = impostor
+        val second = JoinFixtures.request.copy(nonce = JoinFixtures.otherNonce)
+        assertEquals(JoinRefusalCode.UNREACHABLE, refusal { host.joins.admit(link(second), admin) }())
+        assertEquals(0, host.joins.waiting)
+    }
+
+    @Test
+    fun onlyTheApproverWhoStartedASignInMayFinishIt() = runTest {
+        val host = host()
+        host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        assertEquals(JoinRefusalCode.NOT_FOUND, refusal { host.joins.confirm(started.pendingId, chatApprover.nodeId, JoinAccess.CHAT) }())
+        assertFalse(host.joins.cancel(started.pendingId, chatApprover.nodeId))
+        assertFalse(host.pairing.isPaired(JoinFixtures.browser.hex))
+        assertEquals(1, host.joins.waiting)
+    }
+
+    @Test
+    fun cancelTellsTheBrowserNoAndStoresNothing() = runTest {
+        val host = host()
+        val browser = host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val channel = browser.accept().also { it.receive() }
+        assertTrue(host.joins.cancel(started.pendingId, admin.nodeId))
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertFalse(host.pairing.isPaired(JoinFixtures.browser.hex))
+        assertEquals(JoinRefusalCode.NOT_FOUND, refusal { host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.CHAT) }())
+    }
+
+    @Test
+    fun aBrowserThatSaysTheCodesDifferEndsTheSignIn() = runTest {
+        val host = host()
+        val browser = host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        browser.accept().send(JoinFrame.encode(JoinFrame.Mismatch))
+        runCurrent()
+        assertEquals(0, host.joins.waiting)
+        assertEquals(
+            JoinRefusalCode.REFUSED_BY_BROWSER,
+            refusal { host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.CHAT) }(),
+        )
+        assertFalse(host.pairing.isPaired(JoinFixtures.browser.hex))
+    }
+
+    @Test
+    fun aSignInLeftWaitingExpiresAndTheBrowserIsTold() = runTest {
+        val host = host()
+        val browser = host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val channel = browser.accept().also { it.receive() }
+        advanceTimeBy(JoinPolicy.PENDING_TTL_SEC * 1_000 + 1)
+        runCurrent()
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertEquals(JoinRefusalCode.EXPIRED, refusal { host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.CHAT) }())
+    }
+
+    @Test
+    fun pendingSignInsAreCappedPerApprover() = runTest {
+        val host = host()
+        repeat(PendingJoins.MAX_PER_APPROVER) { index ->
+            val id = checkNotNull(JoinNodeId.parse("%02x".format(0x50 + index).repeat(32)))
+            host.network.listen(id)
+            host.joins.admit(link(fresh(id, index)), admin)
+        }
+        val extra = checkNotNull(JoinNodeId.parse("66".repeat(32)))
+        host.network.listen(extra)
+        assertEquals(JoinRefusalCode.BUSY, refusal { host.joins.admit(link(fresh(extra, 9)), admin) }())
+    }
+
+    @Test
+    fun aBrowserAlreadySignedInKeepsItsExistingGrant() = runTest {
+        val host = host()
+        host.pairing.admit(JoinFixtures.browser.hex, "Old", IrohPeerCapabilities.CHAT_ROLE, setOf("agent-9"))
+        host.network.listen(JoinFixtures.browser)
+        val started = host.joins.admit(link(), admin)
+        val peer = host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.DESKTOP)
+        assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
+        assertEquals(setOf("agent-9"), peer.agentIds)
+    }
+
+    @Test
+    fun theStoredGrantRefusesAdministrator() {
+        val pairing = IrohPairingService(InMemoryPairedPeerStore())
+        assertFailsWith<IllegalArgumentException> {
+            pairing.admit("cc".repeat(32), "x", setOf(IrohPeerCapabilities.ADMIN_FULL), null)
+        }
+    }
+
+    private fun fresh(browser: JoinNodeId, seed: Int) =
+        JoinRequest(browser, "Browser $seed", checkNotNull(JoinNonce.of(JoinFixtures.counting(from = 40 + seed))), JoinFixtures.NOW_SEC)
+}

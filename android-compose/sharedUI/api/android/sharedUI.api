@@ -5867,6 +5867,36 @@ public final class com/letta/mobile/ui/pairing/AgentChoice {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/pairing/ApproveJoinActions {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public final fun getOnApprove ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnCancel ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnDismiss ()Lkotlin/jvm/functions/Function0;
+}
+
+public final class com/letta/mobile/ui/pairing/ApproveJoinCardKt {
+	public static final fun ApproveJoinCard (Lcom/letta/mobile/data/pairing/join/machine/PhoneApproveState;Lcom/letta/mobile/ui/pairing/ApproveJoinActions;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/letta/mobile/ui/pairing/ApprovingScan {
+	public static final field $stable I
+	public fun <init> (Lcom/letta/mobile/data/pairing/join/machine/PhoneApproveState;Lcom/letta/mobile/ui/pairing/ApproveJoinActions;)V
+	public final fun getActions ()Lcom/letta/mobile/ui/pairing/ApproveJoinActions;
+	public final fun getState ()Lcom/letta/mobile/data/pairing/join/machine/PhoneApproveState;
+}
+
+public final class com/letta/mobile/ui/pairing/BrowserJoinActions {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public final fun getOnCodesDiffer ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnNewCode ()Lkotlin/jvm/functions/Function0;
+}
+
+public final class com/letta/mobile/ui/pairing/BrowserJoinCardKt {
+	public static final fun BrowserJoinCard (Lcom/letta/mobile/data/pairing/join/machine/BrowserJoinState;Ljava/lang/String;Lcom/letta/mobile/data/pairing/QrModules;Lcom/letta/mobile/ui/pairing/BrowserJoinActions;Landroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/letta/mobile/ui/pairing/CameraAccess : java/lang/Enum {
 	public static final field DENIED Lcom/letta/mobile/ui/pairing/CameraAccess;
 	public static final field GRANTED Lcom/letta/mobile/ui/pairing/CameraAccess;
@@ -5895,6 +5925,8 @@ public final class com/letta/mobile/ui/pairing/InstallAndPairBindings {
 }
 
 public final class com/letta/mobile/ui/pairing/InstallAndPairCardKt {
+	public static final fun approveJoinActions (Lcom/letta/mobile/data/pairing/join/machine/JoinApproval;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/ui/pairing/ApproveJoinActions;
+	public static final fun pairingScanActions (Lcom/letta/mobile/data/pairing/PairingFlow;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/pairing/join/machine/JoinApproval;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/pairing/PairingScanActions;
 	public static final fun pairingScanActions (Lcom/letta/mobile/data/pairing/PairingFlow;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/pairing/PairingScanActions;
 }
 
@@ -5912,6 +5944,68 @@ public final class com/letta/mobile/ui/pairing/InviteScopeSummary {
 	public final fun getTtlMs ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/pairing/JoinStrings {
+	public static final field $stable I
+	public static final field ACCESS_CHAT Ljava/lang/String;
+	public static final field ACCESS_CHAT_DESCRIPTION Ljava/lang/String;
+	public static final field ACCESS_DESKTOP Ljava/lang/String;
+	public static final field ACCESS_DESKTOP_DESCRIPTION Ljava/lang/String;
+	public static final field APPROVE Ljava/lang/String;
+	public static final field APPROVED Ljava/lang/String;
+	public static final field APPROVE_ACCESS_LABEL Ljava/lang/String;
+	public static final field APPROVE_ACTION Ljava/lang/String;
+	public static final field APPROVE_COMPARE Ljava/lang/String;
+	public static final field APPROVE_CONTACTING Ljava/lang/String;
+	public static final field APPROVING Ljava/lang/String;
+	public static final field BROWSER_ADMITTED Ljava/lang/String;
+	public static final field BROWSER_COMPARE_BODY Ljava/lang/String;
+	public static final field BROWSER_COMPARE_TITLE Ljava/lang/String;
+	public static final field BROWSER_EXPIRED Ljava/lang/String;
+	public static final field BROWSER_MISMATCH Ljava/lang/String;
+	public static final field BROWSER_NOT_READY Ljava/lang/String;
+	public static final field BROWSER_NO_IDENTITY Ljava/lang/String;
+	public static final field BROWSER_PREPARING Ljava/lang/String;
+	public static final field BROWSER_QR_DESCRIPTION Ljava/lang/String;
+	public static final field BROWSER_REFUSED Ljava/lang/String;
+	public static final field BROWSER_STEPS Ljava/lang/String;
+	public static final field BROWSER_TITLE Ljava/lang/String;
+	public static final field CANCEL Ljava/lang/String;
+	public static final field CODES_DIFFER Ljava/lang/String;
+	public static final field DONE Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/ui/pairing/JoinStrings;
+	public static final field LINK_LABEL Ljava/lang/String;
+	public static final field NEW_CODE Ljava/lang/String;
+	public static final field PASTE_HINT Ljava/lang/String;
+	public static final field TRY_AGAIN Ljava/lang/String;
+	public static final field USE_PAIRING_LINK Ljava/lang/String;
+	public final fun approveNote (Ljava/lang/String;)Ljava/lang/String;
+	public final fun approveTitle (Ljava/lang/String;)Ljava/lang/String;
+	public final fun failure (Lcom/letta/mobile/data/pairing/join/machine/ApproveFailure;)Ljava/lang/String;
+	public final fun refusal (Lcom/letta/mobile/data/pairing/join/machine/JoinRefusal;)Ljava/lang/String;
+	public final fun spaced-sugyOYg (Ljava/lang/String;)Ljava/lang/String;
+	public final fun spoken-sugyOYg (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/pairing/JoinTags {
+	public static final field $stable I
+	public static final field ACCESS_CHAT Ljava/lang/String;
+	public static final field ACCESS_DESKTOP Ljava/lang/String;
+	public static final field APPROVE Ljava/lang/String;
+	public static final field APPROVE_CANCEL Ljava/lang/String;
+	public static final field APPROVE_CARD Ljava/lang/String;
+	public static final field APPROVE_CODE Ljava/lang/String;
+	public static final field APPROVE_DONE Ljava/lang/String;
+	public static final field APPROVE_RESULT Ljava/lang/String;
+	public static final field BROWSER_CARD Ljava/lang/String;
+	public static final field BROWSER_CODE Ljava/lang/String;
+	public static final field BROWSER_LINK Ljava/lang/String;
+	public static final field BROWSER_QR Ljava/lang/String;
+	public static final field BROWSER_RESULT Ljava/lang/String;
+	public static final field CODES_DIFFER Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/ui/pairing/JoinTags;
+	public static final field NEW_CODE Ljava/lang/String;
 }
 
 public final class com/letta/mobile/ui/pairing/PairDeviceActions {
@@ -5966,8 +6060,10 @@ public final class com/letta/mobile/ui/pairing/PairedDevicesListKt {
 
 public final class com/letta/mobile/ui/pairing/PairingScan {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/pairing/PairingState;Lcom/letta/mobile/ui/pairing/ScanCamera;Lcom/letta/mobile/ui/pairing/PairingScanActions;)V
+	public fun <init> (Lcom/letta/mobile/data/pairing/PairingState;Lcom/letta/mobile/ui/pairing/ScanCamera;Lcom/letta/mobile/ui/pairing/PairingScanActions;Lcom/letta/mobile/ui/pairing/ApprovingScan;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/pairing/PairingState;Lcom/letta/mobile/ui/pairing/ScanCamera;Lcom/letta/mobile/ui/pairing/PairingScanActions;Lcom/letta/mobile/ui/pairing/ApprovingScan;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getActions ()Lcom/letta/mobile/ui/pairing/PairingScanActions;
+	public final fun getApproval ()Lcom/letta/mobile/ui/pairing/ApprovingScan;
 	public final fun getCamera ()Lcom/letta/mobile/ui/pairing/ScanCamera;
 	public final fun getState ()Lcom/letta/mobile/data/pairing/PairingState;
 }
@@ -12341,6 +12437,7 @@ public final class com/letta/mobile/ui/theme/tokens/LettaTextStyles {
 	public final fun getLabelSmallSemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public final fun getMono (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public final fun getMonoBody (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
+	public final fun getMonoCode (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public final fun getMonoLabel (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public final fun getPageTitle (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 	public final fun getTitleMediumSemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;

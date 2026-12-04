@@ -9,7 +9,7 @@ import com.letta.mobile.data.plugin.wire.LcpCallException
 import com.letta.mobile.data.plugin.wire.LcpErrorCode
 import com.letta.mobile.data.plugin.wire.LcpUploadedAsset
 import com.letta.mobile.data.plugin.wire.LogParams
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.plugin.api.ElementQuery
 import com.letta.mobile.plugin.api.LogLevel
 import com.letta.mobile.plugin.api.PluginEmit

@@ -6,6 +6,12 @@ import com.letta.mobile.data.pairing.join.JoinFixtures.hostNonce
 import com.letta.mobile.data.pairing.join.JoinFixtures.otherHost
 import com.letta.mobile.data.pairing.join.JoinFixtures.otherNonce
 import com.letta.mobile.data.pairing.join.JoinFixtures.request
+import com.letta.mobile.data.pairing.join.machine.BrowserJoinEvent
+import com.letta.mobile.data.pairing.join.machine.BrowserJoinMachine
+import com.letta.mobile.data.pairing.join.machine.BrowserJoinState
+import com.letta.mobile.data.pairing.join.machine.PhoneApproveEvent
+import com.letta.mobile.data.pairing.join.machine.PhoneApproveMachine
+import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -21,7 +27,7 @@ class ComparisonCodeTest {
     @Test
     fun thePhoneAndTheBrowserAgreeWhenTheyHoldTheSameValues() {
         val start = PhoneApproveMachine.start(JoinRequestCodec.encode(request), JoinFixtures.NOW_SEC)
-        val phone = PhoneApproveMachine.next(start, PhoneApproveEvent.HostPending(host, hostNonce)) as PhoneApproveState.Confirming
+        val phone = PhoneApproveMachine.next(start, PhoneApproveEvent.HostPending(host, hostNonce, "p1")) as PhoneApproveState.Confirming
         val welcome = BrowserJoinEvent.Welcome(host, request.nonce, hostNonce)
         val browserSide = BrowserJoinMachine.next(BrowserJoinState.ShowingCode(request), welcome) as BrowserJoinState.Waiting
         assertEquals(phone.code, browserSide.code)

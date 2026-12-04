@@ -152,6 +152,33 @@ class IrohPairingService(
         return RedeemResult.Paired(peer)
     }
 
+    /**
+     * Stores a grant for [nodeId] that a paired device approved directly (a browser sign-in), with no invite.
+     * The caller has already checked the approver's right and capped [capabilities] at its own grant.
+     */
+    fun admit(nodeId: String, name: String, capabilities: Set<String>, agentIds: Set<String>?): PairedPeer {
+        val unknown = capabilities - IrohPeerCapabilities.ALL
+        require(unknown.isEmpty() && capabilities.isNotEmpty()) { "an admitted grant names known capabilities" }
+        require(IrohPeerCapabilities.ADMIN_FULL !in capabilities) { "an admitted device is never an administrator" }
+        val now = nowMs()
+        val peer = PairedPeer(
+            nodeId = nodeId,
+            name = name.trim().take(MAX_NAME_CHARS).ifBlank { "Browser" },
+            pairedAtMs = now,
+            capabilities = capabilities,
+            agentIds = agentIds,
+            lastSeenAtMs = now,
+        )
+        store.save(peer)
+        Telemetry.event(
+            "IrohPairing", "peer.admitted",
+            "nodeId" attr nodeId,
+            "capabilities" attr capabilities.sorted().joinToString(","),
+            "agentScoped" attr (agentIds != null),
+        )
+        return peer
+    }
+
     fun listPeers(): List<PairedPeer> = store.list()
 
     /** Unredeemed, unexpired invites — non-secret metadata only. */

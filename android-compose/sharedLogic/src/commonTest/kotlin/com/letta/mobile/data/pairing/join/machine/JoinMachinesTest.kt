@@ -1,11 +1,14 @@
-package com.letta.mobile.data.pairing.join
+package com.letta.mobile.data.pairing.join.machine
 
+import com.letta.mobile.data.pairing.join.ComparisonCode
 import com.letta.mobile.data.pairing.join.JoinFixtures.NOW_SEC
 import com.letta.mobile.data.pairing.join.JoinFixtures.host
 import com.letta.mobile.data.pairing.join.JoinFixtures.hostNonce
 import com.letta.mobile.data.pairing.join.JoinFixtures.otherHost
 import com.letta.mobile.data.pairing.join.JoinFixtures.otherNonce
 import com.letta.mobile.data.pairing.join.JoinFixtures.request
+import com.letta.mobile.data.pairing.join.JoinPolicy
+import com.letta.mobile.data.pairing.join.JoinRequestCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -55,25 +58,25 @@ class JoinMachinesTest {
     @Test
     fun phoneTransitions() {
         val scanned = PhoneApproveState.Scanned(request)
-        val confirming = PhoneApproveState.Confirming(request, host, code)
-        val admitting = PhoneApproveState.Admitting(request, host)
+        val confirming = PhoneApproveState.Confirming(request, host, code, "p1")
+        val admitting = PhoneApproveState.Admitting(request, host, "p1")
         val done = PhoneApproveState.Done(request, host)
         val unreachable = PhoneApproveState.Failed(ApproveFailure.BROWSER_UNREACHABLE)
         val notAllowed = PhoneApproveState.Failed(ApproveFailure.NOT_ALLOWED)
         val late = NOW_SEC + JoinPolicy.QR_TTL_SEC + JoinPolicy.CLOCK_SKEW_SEC + 1
         val steps = listOf<Step<PhoneApproveState, PhoneApproveEvent>>(
-            Step("the host is pending: show the code", scanned, PhoneApproveEvent.HostPending(host, hostNonce), confirming),
+            Step("the host is pending: show the code", scanned, PhoneApproveEvent.HostPending(host, hostNonce, "p1"), confirming),
             Step("cannot approve before a code is shown", scanned, PhoneApproveEvent.Approve, scanned),
             Step("the browser is unreachable", scanned, PhoneApproveEvent.HostFailed(ApproveFailure.BROWSER_UNREACHABLE), unreachable),
             Step("approve", confirming, PhoneApproveEvent.Approve, admitting),
-            Step("a stale pending answer is ignored", confirming, PhoneApproveEvent.HostPending(otherHost, hostNonce), confirming),
+            Step("a stale pending answer is ignored", confirming, PhoneApproveEvent.HostPending(otherHost, hostNonce, "p2"), confirming),
             Step("the code times out", confirming, PhoneApproveEvent.Tick(late), PhoneApproveState.Failed(ApproveFailure.EXPIRED)),
             Step("cancel", confirming, PhoneApproveEvent.Cancel, PhoneApproveState.Failed(ApproveFailure.CANCELLED)),
             Step("an early admitted answer is ignored", confirming, PhoneApproveEvent.HostAdmitted, confirming),
             Step("the host stored the grant", admitting, PhoneApproveEvent.HostAdmitted, done),
             Step("the host refused the grant", admitting, PhoneApproveEvent.HostFailed(ApproveFailure.NOT_ALLOWED), notAllowed),
             Step("done is final", done, PhoneApproveEvent.Cancel, done),
-            Step("failed is final", unreachable, PhoneApproveEvent.HostPending(host, hostNonce), unreachable),
+            Step("failed is final", unreachable, PhoneApproveEvent.HostPending(host, hostNonce, "p1"), unreachable),
         )
         steps.forEach { assertEquals(it.to, PhoneApproveMachine.next(it.from, it.event), it.name) }
     }
