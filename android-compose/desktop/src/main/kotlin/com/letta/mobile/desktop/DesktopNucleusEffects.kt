@@ -36,6 +36,35 @@ import com.letta.mobile.data.model.UiMessage
 import java.awt.event.KeyEvent
 import kotlinx.coroutines.flow.filter
 import com.letta.mobile.ui.shell.rememberShellQuit
+import androidx.compose.ui.platform.LocalClipboard
+import com.letta.mobile.data.smoke.UnattendedLaunch
+import com.letta.mobile.desktop.probes.DesktopBindingProbes
+import com.letta.mobile.desktop.probes.DesktopDialogProbes
+import com.letta.mobile.desktop.probes.DesktopNativeProbes
+import com.letta.mobile.desktop.touch.DesktopWindowsInputPane
+import kotlinx.coroutines.delay
+
+/**
+ * Runs an unattended launch ([UnattendedLaunch]) once the window is up: the desktop's native probes
+ * plus this window's own Windows bindings, then the page walk through [openLink], the quick query held
+ * open for one dwell, and [exit]. A launch that asks for none of it does nothing.
+ */
+@Composable
+internal fun DesktopUnattendedLaunchEffect(quickQuery: DesktopQuickQueryCoordinator, exit: () -> Unit, openLink: (String) -> Unit) {
+    val clipboard = LocalClipboard.current
+    LaunchedEffect(Unit) {
+        val windowProbes: Map<String, suspend () -> String> = if (Platform.Current != Platform.Windows) emptyMap() else mapOf(
+            "touch-keyboard-pane" to suspend { "hide answered ${DesktopWindowsInputPane.hide()}" },
+            "foreground-window" to suspend { "title ${foregroundWindowTitleOrThrow()?.length ?: 0} chars" },
+        )
+        val probes = listOf(DesktopNativeProbes(clipboard), DesktopBindingProbes, DesktopDialogProbes)
+        UnattendedLaunch.run(probes, windowProbes, openLink, exit = exit, afterWalk = { dwell ->
+            quickQuery.open()
+            delay(dwell)
+            quickQuery.close()
+        })
+    }
+}
 
 /**
  * Owns the Nucleus controller for the composition, closing the superseded

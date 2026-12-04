@@ -8,6 +8,7 @@ import com.letta.mobile.data.canvas.CanvasDocument
 import com.letta.mobile.data.canvas.NotebookCanvasDocumentStore
 import com.letta.mobile.data.canvas.NotebookLocalStore
 import com.letta.mobile.data.model.CanvasId
+import com.letta.mobile.data.smoke.NativeProbeSet
 import java.util.UUID
 import java.util.concurrent.FutureTask
 
@@ -17,14 +18,14 @@ import java.util.concurrent.FutureTask
  * real connection), and an Automerge document created on an IO worker (what opening a conversation
  * that needs a new notebook does). Both run where the app runs them, off the UI thread.
  */
-internal object DesktopBindingProbes {
+internal object DesktopBindingProbes : NativeProbeSet {
     /** One callback result struct per UniFFI binding; each nests the binding's RustCallStatus by value. */
     private val CALLBACK_STRUCTS = listOf(
         "computer.iroh.UniffiForeignFutureResultVoid\$UniffiByValue",
         "com.letta.mobile.core.ffi.UniffiForeignFutureResultVoid\$UniffiByValue",
     )
 
-    fun all(): Map<String, suspend () -> String> = mapOf(
+    override fun probes(): Map<String, suspend () -> String> = mapOf(
         "uniffi-callback-structs" to suspend { withContext(Dispatchers.Default) { callbackStructs() } },
         "automerge-create" to suspend { automergeCreate() },
     )

@@ -1,9 +1,11 @@
 package com.letta.mobile.desktop.probes
 
+import com.letta.mobile.data.smoke.NativeProbeSet
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
+import dev.nucleusframework.core.runtime.Platform
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
@@ -21,7 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The Windows probes of the platform file dialogs (FileKit's COM `IFileOpenDialog` and
+ * The Windows probes (none elsewhere) of the platform file dialogs (FileKit's COM `IFileOpenDialog` and
  * `IFileSaveDialog` over JNA) and of `java.awt.Desktop`. Each dialog really opens, the way the plugin
  * install, transcript export and working-directory picker open it, and is cancelled as soon as its
  * window appears: a `WM_CLOSE` to the common dialog, which it answers like the Cancel button. A
@@ -30,13 +32,13 @@ import kotlin.time.Duration.Companion.seconds
  * `Desktop.open` would open a real Explorer window, so the Desktop probe stops at what the folder
  * opener checks first: that the Desktop and its OPEN action are supported.
  */
-object DesktopDialogProbes {
+internal object DesktopDialogProbes : NativeProbeSet {
     /** The common dialog's window class. */
     private const val DIALOG_CLASS = "#32770"
     private val APPEAR_TIMEOUT = 15.seconds
     private val POLL = 150.milliseconds
 
-    fun all(): Map<String, suspend () -> String> = mapOf(
+    override fun probes(): Map<String, suspend () -> String> = if (Platform.Current != Platform.Windows) emptyMap() else mapOf(
         "file-dialog-open" to suspend { cancelled { FileKit.openFilePicker(dialogSettings = settings("open")) } },
         "file-dialog-save" to suspend { cancelled { FileKit.openFileSaver(suggestedName = "probe", extension = "md", dialogSettings = settings("save")) } },
         "file-dialog-directory" to suspend { cancelled { FileKit.openDirectoryPicker(dialogSettings = settings("directory")) } },

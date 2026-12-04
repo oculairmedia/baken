@@ -5,18 +5,15 @@ import com.letta.mobile.data.platform.HeapPressureGate
 import com.letta.mobile.data.platform.HeapPressurePoller
 import com.letta.mobile.data.platform.MemoryPressure
 import com.letta.mobile.data.platform.MemoryPressureLevel
+import com.letta.mobile.data.platform.collectionUsageOf
+import com.letta.mobile.data.platform.isTenuredHeap
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import dev.nucleusframework.core.runtime.ExecutableRuntime
 import java.lang.management.ManagementFactory
-import java.lang.management.MemoryNotificationInfo
-import java.lang.management.MemoryPoolMXBean
-import java.lang.management.MemoryType
 import java.lang.management.MemoryUsage
-import javax.management.Notification
 import javax.management.NotificationEmitter
 import javax.management.NotificationListener
-import javax.management.openmbean.CompositeData
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -25,8 +22,8 @@ import kotlin.time.Duration.Companion.seconds
  * live data. Raw heap usage counts uncollected garbage and reads as nearly full before every GC.
  */
 internal class DesktopMemoryPressureMonitor(
-    private val gate: HeapPressureGate = HeapPressureGate(floorWindow = Duration.ZERO, repeatAfter = 30.seconds),
-    private val emit: (MemoryPressureLevel) -> Unit = MemoryPressure::emit,
+    val gate: HeapPressureGate = HeapPressureGate(floorWindow = Duration.ZERO, repeatAfter = 30.seconds),
+    val emit: (MemoryPressureLevel) -> Unit = MemoryPressure::emit,
 ) {
     fun onCollectionUsage(usage: MemoryUsage) {
         gate.offer(usage.used, HeapPressure.effectiveMax(usage.max, usage.committed))?.let(emit)
@@ -41,9 +38,8 @@ internal class DesktopMemoryPressureMonitor(
 internal fun installDesktopMemoryPressure(
     monitor: DesktopMemoryPressureMonitor = DesktopMemoryPressureMonitor(),
 ): AutoCloseable {
-    val gate = HeapPressureGate(floorWindow = Duration.ZERO, repeatAfter = 30.seconds)
     if (ExecutableRuntime.isGraalVmNativeImage) {
-        return HeapPressurePoller(gate, MemoryPressure::emit, onStart = ::reportPollerStart).start(5.seconds)
+        return HeapPressurePoller(monitor.gate, monitor.emit, onStart = ::reportPollerStart).start(5.seconds)
     }
     val pools = ManagementFactory.getMemoryPoolMXBeans().filter(::isTenuredHeap)
     pools.forEach { pool ->
@@ -61,14 +57,4 @@ internal fun installDesktopMemoryPressure(
 
 private fun reportPollerStart(available: Boolean, period: Duration) {
     Telemetry.event("HeapPressure", "poller.start", "available" attr available, "periodMs" attr period.inWholeMilliseconds)
-}
-
-/** Old-generation pools: heap pools that take both a usage and a collection-usage threshold. */
-internal fun isTenuredHeap(pool: MemoryPoolMXBean): Boolean =
-    pool.type == MemoryType.HEAP && pool.isUsageThresholdSupported && pool.isCollectionUsageThresholdSupported
-
-private fun collectionUsageOf(notification: Notification): MemoryUsage? {
-    if (notification.type != MemoryNotificationInfo.MEMORY_COLLECTION_THRESHOLD_EXCEEDED) return null
-    val data = notification.userData as? CompositeData ?: return null
-    return MemoryNotificationInfo.from(data).usage
 }

@@ -44,7 +44,6 @@ internal interface DesktopTouchKeyboardController {
  * [bindOrNull] returns null and the JVM build has only the InputPane route.
  */
 internal object DesktopJdkTouchKeyboardAccessor {
-
     /**
      * Binds against [toolkit] — defaults to the live AWT toolkit
      * (`sun.awt.windows.WToolkit` on Windows) — or returns null when the
@@ -131,6 +130,10 @@ internal object DesktopWindowsInputPane {
     private const val GET_FOR_WINDOW = 6
     private const val TRY_SHOW = 6
     private const val TRY_HIDE = 7
+    private val combase: Combase by lazy {
+        val exports = FunctionMapper { _, method -> method.name.replaceFirstChar(Char::uppercaseChar) }
+        Native.load("combase", Combase::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to exports))
+    }
 
     /** True when the pane agreed to show; false when there is no pane for our window or it declined. */
     fun show(): Boolean = callPane(TRY_SHOW)
@@ -161,13 +164,13 @@ internal object DesktopWindowsInputPane {
 
     private fun activationFactory(): WinRtObject? {
         val name = PointerByReference()
-        if (!COMUtils.SUCCEEDED(Combase.INSTANCE.windowsCreateString(WString(CLASS_ID), CLASS_ID.length, name))) return null
+        if (!COMUtils.SUCCEEDED(combase.windowsCreateString(WString(CLASS_ID), CLASS_ID.length, name))) return null
         try {
             val factory = PointerByReference()
-            val hr = Combase.INSTANCE.roGetActivationFactory(name.value, IID_INPUT_PANE_INTEROP, factory)
+            val hr = combase.roGetActivationFactory(name.value, IID_INPUT_PANE_INTEROP, factory)
             return factory.value?.takeIf { COMUtils.SUCCEEDED(hr) }?.let(::WinRtObject)
         } finally {
-            Combase.INSTANCE.windowsDeleteString(name.value)
+            combase.windowsDeleteString(name.value)
         }
     }
 
@@ -196,13 +199,6 @@ internal interface Combase : Library {
     fun windowsDeleteString(string: Pointer?): Int
 
     fun roGetActivationFactory(activatableClassId: Pointer?, iid: Guid.GUID, factory: PointerByReference): Int
-
-    companion object {
-        val INSTANCE: Combase by lazy {
-            val exports = FunctionMapper { _, method -> method.name.replaceFirstChar(Char::uppercaseChar) }
-            Native.load("combase", Combase::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to exports))
-        }
-    }
 }
 
 /**

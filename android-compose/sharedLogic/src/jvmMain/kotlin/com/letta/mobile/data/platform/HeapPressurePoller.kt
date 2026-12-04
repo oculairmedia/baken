@@ -1,8 +1,13 @@
 package com.letta.mobile.data.platform
 
 import java.lang.management.ManagementFactory
+import java.lang.management.MemoryNotificationInfo
+import java.lang.management.MemoryPoolMXBean
 import java.lang.management.MemoryType
+import java.lang.management.MemoryUsage
 import java.util.Timer
+import javax.management.Notification
+import javax.management.openmbean.CompositeData
 import kotlin.concurrent.timer
 import kotlin.time.Duration
 
@@ -51,4 +56,15 @@ fun sampleCollectionUsage(): CollectionSample? {
     if (usages.isEmpty()) return null
     val collections = ManagementFactory.getGarbageCollectorMXBeans().sumOf { it.collectionCount.coerceAtLeast(0L) }
     return CollectionSample(collections, usages.sumOf { it.used }, Runtime.getRuntime().maxMemory())
+}
+
+/** Old-generation pools: heap pools that take both a usage and a collection-usage threshold. */
+fun isTenuredHeap(pool: MemoryPoolMXBean): Boolean =
+    pool.type == MemoryType.HEAP && pool.isUsageThresholdSupported && pool.isCollectionUsageThresholdSupported
+
+/** The pool usage a collection-usage threshold notification carries, or null for any other notification. */
+fun collectionUsageOf(notification: Notification): MemoryUsage? {
+    if (notification.type != MemoryNotificationInfo.MEMORY_COLLECTION_THRESHOLD_EXCEEDED) return null
+    val data = notification.userData as? CompositeData ?: return null
+    return MemoryNotificationInfo.from(data).usage
 }
