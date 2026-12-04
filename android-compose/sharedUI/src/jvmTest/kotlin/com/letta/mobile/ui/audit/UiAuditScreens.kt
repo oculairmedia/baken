@@ -261,7 +261,9 @@ internal object UiAuditScreens {
         }
     }
 
-    private fun admin(): List<UiAuditScreen> = listOf(
+    private fun admin(): List<UiAuditScreen> = providersAndRuns() + catalogs()
+
+    private fun providersAndRuns(): List<UiAuditScreen> = listOf(
         UiAuditScreen(
             ShellPageKind.Providers, UiAuditStates.LOADED, "Provider accounts, API keys and the models the picker shows.",
             content = framed(UiAuditChrome("Providers")) { modifier ->
@@ -284,6 +286,9 @@ internal object UiAuditScreens {
             ShellPageKind.Runs, UiAuditStates.EMPTY, "The run monitor with no runs.",
             content = paged(UiAuditChrome("Runs"), ShellDestination.Runs, shellRunsPage(F.runsEmpty, F.runsActions)),
         ),
+    )
+
+    private fun catalogs(): List<UiAuditScreen> = listOf(
         UiAuditScreen(
             ShellPageKind.Templates, UiAuditStates.LOADED, "The starter templates a new agent is made from.",
             content = paged(
