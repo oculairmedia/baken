@@ -102,6 +102,11 @@ runs:
           library="$out/$ABI/libbaken_core.so"
           echo "jni-libs=$out" >> "$GITHUB_OUTPUT"
         else
+          if [ "$RUNNER_OS" = "Windows" ] && command -v cl.exe >/dev/null 2>&1; then
+            # With the MSVC developer environment loaded, cargo links with whatever link.exe PATH
+            # finds first, and Git Bash puts coreutils' /usr/bin/link ahead of MSVC's. MSVC first.
+            export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+          fi
           cargo build --locked -p core-ffi --lib --profile ffi-release
           case "$RUNNER_OS" in
             Windows) name=baken_core.dll ;;
