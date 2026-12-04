@@ -172,6 +172,10 @@ jobs:
           NATIVE_ARGS: ${{ inputs.native_args }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
+            # Git Bash puts its own /usr/bin/link (coreutils) ahead of MSVC's link.exe, and cargo's
+            # MSVC target then links the native Rust crates with it. MSVC's tool directory goes first.
+            msvc_bin="$(dirname "$(command -v cl.exe)")"
+            export PATH="$msvc_bin:$PATH"
             tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
           else
             tasks=(:desktop:packageGraalvmAppImage)
