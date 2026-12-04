@@ -18,6 +18,14 @@ on:
         description: Git ref to build (defaults to the calling ref).
         type: string
         default: ""
+      native_args:
+        description: Extra Gradle properties for the native build (perf A/B runs).
+        type: string
+        default: ""
+      perf_args:
+        description: Extra launch arguments for the perf harness's runs (perf A/B runs).
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       retrace:
