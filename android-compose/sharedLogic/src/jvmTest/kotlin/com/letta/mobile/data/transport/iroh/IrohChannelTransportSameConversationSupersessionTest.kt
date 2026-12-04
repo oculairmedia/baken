@@ -149,8 +149,15 @@ class IrohChannelTransportSameConversationSupersessionTest {
         firstTurnId: String,
     ) {
         assertEquals(firstTurnId, transport.activeTurnId(CONV_1), "cancel must target turn #1")
+        // A live run has streamed its run id; the Stop aborts exactly that run.
+        client.emitAssistant(CONV_1, FIRST_RUN_ID, seq = 1)
+        withTimeout(3.seconds) {
+            while (transport.turnRegistry().snapshotForTest(IrohConversationId(CONV_1))?.runId?.value != FIRST_RUN_ID) {
+                delay(10.milliseconds)
+            }
+        }
         val cancelResult = transport.cancel(CONV_1)
-        assertTrue(cancelResult, "cancel returns true")
+        assertNotNull(cancelResult, "cancel reports an outcome for the active turn")
         withTimeout(3.seconds) {
             while (client.abortCommands.isEmpty()) delay(10.milliseconds)
         }
@@ -158,6 +165,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
         val abortCmd = client.abortCommands.single()
         assertEquals(CONV_1, abortCmd.runtime.conversationId)
         assertEquals(AGENT, abortCmd.runtime.agentId)
+        assertEquals(FIRST_RUN_ID, abortCmd.runId, "the abort names turn #1's own run")
     }
 
     private suspend fun completeFirstTurn(
@@ -165,7 +173,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
         frames: List<ServerFrame>,
         firstTurn: RunningTurn,
     ) {
-        client.emitStopReason(CONV_1, firstTurn.runId, seq = 2)
+        client.emitStopReason(CONV_1, FIRST_RUN_ID, seq = 2)
         client.releaseFirstInput.complete(Unit)
         withTimeout(3.seconds) {
             while (frames.filterIsInstance<ServerFrame.TurnDone>().none { it.turnId == firstTurn.id }) {
@@ -209,6 +217,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
     private companion object {
         const val AGENT = "agent-1"
         const val CONV_1 = "conv-1"
+        const val FIRST_RUN_ID = "run-first-real"
     }
 
     private class ScriptedClient : AppServerClient {
@@ -252,6 +261,20 @@ class IrohChannelTransportSameConversationSupersessionTest {
             error("adminRpc unused")
 
         override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = Unit
+
+        suspend fun emitAssistant(conversationId: String, runId: String, seq: Long) {
+            val body = """
+                {
+                  "type": "stream_delta",
+                  "runtime": {"agent_id": "$AGENT", "conversation_id": "$conversationId"},
+                  "event_seq": $seq,
+                  "emitted_at": "2026-08-23T00:00:00Z",
+                  "idempotency_key": "evt-$conversationId-$seq",
+                  "delta": {"message_type": "assistant_message", "id": "msg-$seq", "content": "hi", "run_id": "$runId"}
+                }
+            """.trimIndent()
+            stream.emit(AppServerProtocol.decodeFrame(body, AppServerChannel.Stream))
+        }
 
         suspend fun emitStopReason(conversationId: String, runId: String, seq: Long) {
             val body = """

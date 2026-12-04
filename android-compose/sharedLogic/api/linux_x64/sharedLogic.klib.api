@@ -7778,7 +7778,7 @@ abstract interface com.letta.mobile.data.transport.api/IChannelTransport { // co
         open fun <get-toolsetStates>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<com.letta.mobile.data.toolsets/ToolsetRuntime, com.letta.mobile.data.toolsets/ToolsetState>> // com.letta.mobile.data.transport.api/IChannelTransport.toolsetStates.<get-toolsetStates>|<get-toolsetStates>(){}[0]
 
     abstract fun bye(): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.bye|bye(){}[0]
-    abstract fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.cancel|cancel(kotlin.String){}[0]
+    abstract fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport.api/IChannelTransport.cancel|cancel(kotlin.String){}[0]
     abstract fun send(kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlinx.serialization.json/JsonArray? = ..., kotlin/Boolean = ...): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.send|send(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonArray?;kotlin.Boolean){}[0]
     abstract fun subscribe(kotlin/String, kotlin/Long = ...): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.subscribe|subscribe(kotlin.String;kotlin.Long){}[0]
     abstract suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/IChannelTransport.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
@@ -19743,6 +19743,68 @@ sealed interface com.letta.mobile.data.tooloutput/ToolOutputBlock { // com.letta
     }
 }
 
+sealed interface com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome|null[0]
+    abstract val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.stopped|{}stopped[0]
+        abstract fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+    final class NotStopped : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+        final val error // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.error|{}error[0]
+            final fun <get-error>(): kotlin/String? // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.error.<get-error>|<get-error>(){}[0]
+        final val reason // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.reason.<get-reason>|<get-reason>(){}[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.copy|copy(kotlin.String;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.NotStopped.toString|toString(){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion|null[0]
+        final const val ABORT_FAILED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.ABORT_FAILED|{}ABORT_FAILED[0]
+            final fun <get-ABORT_FAILED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.ABORT_FAILED.<get-ABORT_FAILED>|<get-ABORT_FAILED>(){}[0]
+        final const val CLOSED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.CLOSED|{}CLOSED[0]
+            final fun <get-CLOSED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.CLOSED.<get-CLOSED>|<get-CLOSED>(){}[0]
+        final const val NOT_ABORTED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NOT_ABORTED|{}NOT_ABORTED[0]
+            final fun <get-NOT_ABORTED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NOT_ABORTED.<get-NOT_ABORTED>|<get-NOT_ABORTED>(){}[0]
+        final const val NO_ACTIVE_TURN // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_ACTIVE_TURN|{}NO_ACTIVE_TURN[0]
+            final fun <get-NO_ACTIVE_TURN>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_ACTIVE_TURN.<get-NO_ACTIVE_TURN>|<get-NO_ACTIVE_TURN>(){}[0]
+        final const val NO_RUN_ID // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_RUN_ID|{}NO_RUN_ID[0]
+            final fun <get-NO_RUN_ID>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.NO_RUN_ID.<get-NO_RUN_ID>|<get-NO_RUN_ID>(){}[0]
+        final const val REFUSED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REFUSED|{}REFUSED[0]
+            final fun <get-REFUSED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REFUSED.<get-REFUSED>|<get-REFUSED>(){}[0]
+        final const val REPLACED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REPLACED|{}REPLACED[0]
+            final fun <get-REPLACED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.REPLACED.<get-REPLACED>|<get-REPLACED>(){}[0]
+        final const val TURN_ENDED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.TURN_ENDED|{}TURN_ENDED[0]
+            final fun <get-TURN_ENDED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.TURN_ENDED.<get-TURN_ENDED>|<get-TURN_ENDED>(){}[0]
+        final const val UNANSWERED // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.UNANSWERED|{}UNANSWERED[0]
+            final fun <get-UNANSWERED>(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Companion.UNANSWERED.<get-UNANSWERED>|<get-UNANSWERED>(){}[0]
+    }
+
+    final object Stopped : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped|null[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Stopped.toString|toString(){}[0]
+    }
+
+    final object Withdrawn : com.letta.mobile.data.transport.api/TurnStopOutcome { // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn|null[0]
+        final val stopped // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.stopped|{}stopped[0]
+            final fun <get-stopped>(): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.stopped.<get-stopped>|<get-stopped>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/TurnStopOutcome.Withdrawn.toString|toString(){}[0]
+    }
+}
+
 sealed interface com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision { // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision|null[0]
     final class Allow : com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision { // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision.Allow|null[0]
         constructor <init>(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ...) // com.letta.mobile.data.transport.appserver/AppServerApprovalResponseDecision.Allow.<init>|<init>(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?){}[0]
@@ -28239,8 +28301,8 @@ final class <#A: kotlin/Any> com.letta.mobile.data.chat.runtime/ChatRunInterrupt
             final fun <get-CANCEL_TERMINAL_TIMEOUT_MS>(): kotlin/Long // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.CANCEL_TERMINAL_TIMEOUT_MS.<get-CANCEL_TERMINAL_TIMEOUT_MS>|<get-CANCEL_TERMINAL_TIMEOUT_MS>(){}[0]
         final const val REASON_CANNOT_ABORT // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_CANNOT_ABORT|{}REASON_CANNOT_ABORT[0]
             final fun <get-REASON_CANNOT_ABORT>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_CANNOT_ABORT.<get-REASON_CANNOT_ABORT>|<get-REASON_CANNOT_ABORT>(){}[0]
-        final const val REASON_NOT_DISPATCHED // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_DISPATCHED|{}REASON_NOT_DISPATCHED[0]
-            final fun <get-REASON_NOT_DISPATCHED>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_DISPATCHED.<get-REASON_NOT_DISPATCHED>|<get-REASON_NOT_DISPATCHED>(){}[0]
+        final const val REASON_NOT_CONFIRMED // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_CONFIRMED|{}REASON_NOT_CONFIRMED[0]
+            final fun <get-REASON_NOT_CONFIRMED>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_NOT_CONFIRMED.<get-REASON_NOT_CONFIRMED>|<get-REASON_NOT_CONFIRMED>(){}[0]
         final const val REASON_SECOND_PRESS // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_SECOND_PRESS|{}REASON_SECOND_PRESS[0]
             final fun <get-REASON_SECOND_PRESS>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_SECOND_PRESS.<get-REASON_SECOND_PRESS>|<get-REASON_SECOND_PRESS>(){}[0]
         final const val REASON_TERMINAL_TIMEOUT // com.letta.mobile.data.chat.runtime/ChatRunInterrupter.Companion.REASON_TERMINAL_TIMEOUT|{}REASON_TERMINAL_TIMEOUT[0]
@@ -38728,7 +38790,7 @@ final class com.letta.mobile.data.chat.send/ChatSendCoordinator { // com.letta.m
     final val sendQueue // com.letta.mobile.data.chat.send/ChatSendCoordinator.sendQueue|{}sendQueue[0]
         final fun <get-sendQueue>(): com.letta.mobile.data.chat.send/ChatSendQueueControls // com.letta.mobile.data.chat.send/ChatSendCoordinator.sendQueue.<get-sendQueue>|<get-sendQueue>(){}[0]
 
-    final fun cancel(): kotlin/Boolean // com.letta.mobile.data.chat.send/ChatSendCoordinator.cancel|cancel(){}[0]
+    final fun cancel(): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.chat.send/ChatSendCoordinator.cancel|cancel(){}[0]
     final fun send(kotlin/String, kotlin.collections/List<com.letta.mobile.data.model/MessageContentPart.Image> = ...): kotlinx.coroutines/Job // com.letta.mobile.data.chat.send/ChatSendCoordinator.send|send(kotlin.String;kotlin.collections.List<com.letta.mobile.data.model.MessageContentPart.Image>){}[0]
     final suspend fun handleEvent(com.letta.mobile.data.transport/WsTimelineEvent) // com.letta.mobile.data.chat.send/ChatSendCoordinator.handleEvent|handleEvent(com.letta.mobile.data.transport.WsTimelineEvent){}[0]
 }
@@ -72256,7 +72318,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.transport/WsChatBridge.state.<get-state>|<get-state>(){}[0]
 
     final fun bye(): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.bye|bye(){}[0]
-    final fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.cancel|cancel(kotlin.String){}[0]
+    final fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport/WsChatBridge.cancel|cancel(kotlin.String){}[0]
     final fun hasActiveChatTurn(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.hasActiveChatTurn|hasActiveChatTurn(kotlin.String){}[0]
     final fun isConnected(): kotlin/Boolean // com.letta.mobile.data.transport/WsChatBridge.isConnected|isConnected(){}[0]
     final fun probeNow() // com.letta.mobile.data.transport/WsChatBridge.probeNow|probeNow(){}[0]
@@ -78998,7 +79060,7 @@ open class com.letta.mobile.data.transport.api/NoOpChannelTransport : com.letta.
         open fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.transport.api/NoOpChannelTransport.state.<get-state>|<get-state>(){}[0]
 
     open fun bye(): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.bye|bye(){}[0]
-    open fun cancel(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.cancel|cancel(kotlin.String){}[0]
+    open fun cancel(kotlin/String): kotlinx.coroutines/Deferred<com.letta.mobile.data.transport.api/TurnStopOutcome>? // com.letta.mobile.data.transport.api/NoOpChannelTransport.cancel|cancel(kotlin.String){}[0]
     open fun send(kotlin/String, kotlin/String, kotlin/String, kotlin/String?, kotlinx.serialization.json/JsonArray?, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.send|send(kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonArray?;kotlin.Boolean){}[0]
     open fun subscribe(kotlin/String, kotlin/Long): kotlin/Boolean // com.letta.mobile.data.transport.api/NoOpChannelTransport.subscribe|subscribe(kotlin.String;kotlin.Long){}[0]
     open suspend fun addCron(com.letta.mobile.data.transport.api/CronAddRequest, kotlin.time/Duration): com.letta.mobile.data.transport/ServerFrame.CronAddResponse // com.letta.mobile.data.transport.api/NoOpChannelTransport.addCron|addCron(com.letta.mobile.data.transport.api.CronAddRequest;kotlin.time.Duration){}[0]

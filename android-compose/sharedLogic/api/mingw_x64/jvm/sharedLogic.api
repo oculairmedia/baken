@@ -16731,7 +16731,7 @@ public final class com/letta/mobile/data/chat/runtime/ChatRunInterrupter {
 	public static final field CANCEL_TERMINAL_TIMEOUT_MS J
 	public static final field Companion Lcom/letta/mobile/data/chat/runtime/ChatRunInterrupter$Companion;
 	public static final field REASON_CANNOT_ABORT Ljava/lang/String;
-	public static final field REASON_NOT_DISPATCHED Ljava/lang/String;
+	public static final field REASON_NOT_CONFIRMED Ljava/lang/String;
 	public static final field REASON_SECOND_PRESS Ljava/lang/String;
 	public static final field REASON_TERMINAL_TIMEOUT Ljava/lang/String;
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/chat/runtime/ChatRunInterruptHost;Lcom/letta/mobile/data/chat/runtime/ChatRunInterruptTelemetry;Lkotlin/jvm/functions/Function0;J)V
@@ -17435,7 +17435,7 @@ public final class com/letta/mobile/data/chat/runtime/SubagentStack {
 public final class com/letta/mobile/data/chat/send/ChatSendCoordinator {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/transport/WsChatBridge;Lcom/letta/mobile/data/timeline/api/TimelineExternalTransportWriter;Lcom/letta/mobile/data/repository/api/IConversationRepository;Lcom/letta/mobile/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/transport/WsChatBridge;Lcom/letta/mobile/data/timeline/api/TimelineExternalTransportWriter;Lcom/letta/mobile/data/repository/api/IConversationRepository;Lcom/letta/mobile/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun cancel ()Z
+	public final fun cancel ()Lkotlinx/coroutines/Deferred;
 	public final fun getEventSubscription ()Lcom/letta/mobile/data/chat/send/ChatSendEventSubscription;
 	public final fun getIdentifiedSend ()Lcom/letta/mobile/data/chat/sentruns/IdentifiedChatSend;
 	public final fun getSendQueue ()Lcom/letta/mobile/data/chat/send/ChatSendQueueControls;
@@ -68332,7 +68332,7 @@ public final class com/letta/mobile/data/transport/WsChatBridge {
 	public fun <init> (Lcom/letta/mobile/data/transport/api/IChannelTransport;)V
 	public final fun awaitConnected (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun bye ()Z
-	public final fun cancel (Ljava/lang/String;)Z
+	public final fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public final fun connect (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun disconnect (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAgentScopes ()Lcom/letta/mobile/data/transport/AgentEventScopes;
@@ -68798,7 +68798,7 @@ public abstract interface class com/letta/mobile/data/transport/api/IChannelTran
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun bye ()Z
-	public abstract fun cancel (Ljava/lang/String;)Z
+	public abstract fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public abstract fun connect (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun disconnect (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getActiveTurnEvents ()Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;
@@ -68866,7 +68866,7 @@ public class com/letta/mobile/data/transport/api/NoOpChannelTransport : com/lett
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
 	public fun bye ()Z
-	public fun cancel (Ljava/lang/String;)Z
+	public fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public fun connect (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected fun deleteAllCrons-gYbmAUk (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected fun deleteCron-BXm1pDA (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -68950,6 +68950,63 @@ public final class com/letta/mobile/data/transport/api/ToolsetStatusStore {
 	public final fun getStates ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun observe (Lcom/letta/mobile/data/transport/appserver/AppServerReceivedFrame;Ljava/lang/Long;)V
 	public static synthetic fun observe$default (Lcom/letta/mobile/data/transport/api/ToolsetStatusStore;Lcom/letta/mobile/data/transport/appserver/AppServerReceivedFrame;Ljava/lang/Long;ILjava/lang/Object;)V
+}
+
+public abstract interface class com/letta/mobile/data/transport/api/TurnStopOutcome {
+	public static final field ABORT_FAILED Ljava/lang/String;
+	public static final field CLOSED Ljava/lang/String;
+	public static final field Companion Lcom/letta/mobile/data/transport/api/TurnStopOutcome$Companion;
+	public static final field NOT_ABORTED Ljava/lang/String;
+	public static final field NO_ACTIVE_TURN Ljava/lang/String;
+	public static final field NO_RUN_ID Ljava/lang/String;
+	public static final field REFUSED Ljava/lang/String;
+	public static final field REPLACED Ljava/lang/String;
+	public static final field TURN_ENDED Ljava/lang/String;
+	public static final field UNANSWERED Ljava/lang/String;
+	public abstract fun getStopped ()Z
+}
+
+public final class com/letta/mobile/data/transport/api/TurnStopOutcome$Companion {
+	public static final field ABORT_FAILED Ljava/lang/String;
+	public static final field CLOSED Ljava/lang/String;
+	public static final field NOT_ABORTED Ljava/lang/String;
+	public static final field NO_ACTIVE_TURN Ljava/lang/String;
+	public static final field NO_RUN_ID Ljava/lang/String;
+	public static final field REFUSED Ljava/lang/String;
+	public static final field REPLACED Ljava/lang/String;
+	public static final field TURN_ENDED Ljava/lang/String;
+	public static final field UNANSWERED Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/TurnStopOutcome$NotStopped : com/letta/mobile/data/transport/api/TurnStopOutcome {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/TurnStopOutcome$NotStopped;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/TurnStopOutcome$NotStopped;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/TurnStopOutcome$NotStopped;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public fun getStopped ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/TurnStopOutcome$Stopped : com/letta/mobile/data/transport/api/TurnStopOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/TurnStopOutcome$Stopped;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getStopped ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/TurnStopOutcome$Withdrawn : com/letta/mobile/data/transport/api/TurnStopOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/TurnStopOutcome$Withdrawn;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getStopped ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/transport/appserver/AdminRpcParamsKt {
@@ -76394,7 +76451,7 @@ public final class com/letta/mobile/data/transport/iroh/IrohChannelTransport : c
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
 	public fun bye ()Z
-	public fun cancel (Ljava/lang/String;)Z
+	public fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun connect (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun disconnect (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

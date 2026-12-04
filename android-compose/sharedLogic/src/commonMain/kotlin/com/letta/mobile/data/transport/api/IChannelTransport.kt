@@ -7,6 +7,7 @@ import com.letta.mobile.data.transport.ChannelTransportDefaults
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.TransportFrameEvent
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +72,12 @@ interface IChannelTransport {
         startNewConversation: Boolean = false,
     ): Boolean
 
-    fun cancel(conversationId: String): Boolean
+    /**
+     * Stops [conversationId]'s active turn, and only that turn. Null when the conversation has no
+     * active turn here. Otherwise the turn stops rendering output at once, and the returned value
+     * completes with how the Stop ended, within the transport's bounded terminal wait.
+     */
+    fun cancel(conversationId: String): Deferred<TurnStopOutcome>?
     fun bye(): Boolean
     suspend fun disconnect()
 

@@ -1548,7 +1548,8 @@ class WsChatSendCoordinatorTest {
         sendAccepted: Boolean,
         eventFlow: kotlinx.coroutines.flow.Flow<WsTimelineEvent> = emptyFlow(),
         redialFlow: kotlinx.coroutines.flow.Flow<RedialWhileTurnActive> = emptyFlow(),
-        cancelResult: Boolean = true,
+        cancelResult: com.letta.mobile.data.transport.api.TurnStopOutcome? =
+            com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped,
     ): WsChatBridge = mockBridge(
         sendResults = listOf(sendAccepted),
         eventFlow = eventFlow,
@@ -1560,7 +1561,8 @@ class WsChatSendCoordinatorTest {
         sendResults: List<Boolean>,
         eventFlow: kotlinx.coroutines.flow.Flow<WsTimelineEvent> = emptyFlow(),
         redialFlow: kotlinx.coroutines.flow.Flow<RedialWhileTurnActive> = emptyFlow(),
-        cancelResult: Boolean = true,
+        cancelResult: com.letta.mobile.data.transport.api.TurnStopOutcome? =
+            com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped,
     ): WsChatBridge = mockk(relaxed = true) {
         every { state } returns MutableStateFlow(
             ChannelTransportState.Connected(
@@ -1577,6 +1579,6 @@ class WsChatSendCoordinatorTest {
             catalog = null,
         )
         every { send(any(), any(), any(), any(), any(), any()) } returnsMany sendResults
-        every { cancel(any()) } returns cancelResult
+        every { cancel(any()) } answers { cancelResult?.let { kotlinx.coroutines.CompletableDeferred(it) } }
     }
 }

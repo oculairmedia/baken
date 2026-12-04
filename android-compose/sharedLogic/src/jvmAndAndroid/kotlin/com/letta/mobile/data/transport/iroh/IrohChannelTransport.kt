@@ -29,6 +29,7 @@ import com.letta.mobile.data.transport.api.CronRpcChannel
 import com.letta.mobile.data.transport.api.CronControlTransport
 import com.letta.mobile.data.transport.api.CronPauseCommand
 import com.letta.mobile.data.transport.api.CronResumeCommand
+import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.data.controller.node.iroh.EphemeralIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.runtime.RuntimeEventPayload
@@ -36,6 +37,7 @@ import com.letta.mobile.runtime.TurnInput
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -141,10 +143,19 @@ class IrohChannelTransport(
     private val transportScope: CoroutineScope =
         CoroutineScope((scope?.coroutineContext ?: Dispatchers.IO) + transportJob)
 
-    private val turnEvents = com.letta.mobile.data.transport.api.ChannelTurnEventTap.fromEngine(
+    private val turnEvents = com.letta.mobile.data.transport.api.ChannelTurnEventTap(
         logicalRun = { frame -> RunId(turnRegistry.getActiveTurn(IrohConversationId(frame.conversationId))
             ?.takeIf { it.turnId == frame.turnId }?.logicalRunId ?: frame.turnId) },
-        engine = { supervisor.ready().turnEngine },
+        abort = { agent, conversation, run ->
+            // The owner's exact Stop hides that run's output at once, as [cancel] does.
+            turnRegistry.getActiveTurn(IrohConversationId(conversation.value))
+                ?.takeIf { it.runId == run.value }
+                ?.hideOutput()
+            supervisor.ready().turnEngine?.let { engine ->
+                com.letta.mobile.data.transport.appserver.AppServerRunControls(engine)
+                    .stop(agent, com.letta.mobile.data.model.ConversationId(conversation.value), run)
+            } ?: false
+        },
     )
     override val activeTurnEvents: com.letta.mobile.data.transport.api.RuntimeTurnEventSource get() = turnEvents
 
@@ -555,8 +566,13 @@ class IrohChannelTransport(
      * the streaming send job and [cancel]. Only the first [ServerFrame.TurnDone]
      * for a turn is forwarded; the loser is dropped. This holds no matter which
      * side (server terminal or synthetic cancel) reaches the terminal first.
+     *
+     * Once Stop was pressed for [turn], its content is dropped here, so the user sees output stop
+     * at once instead of when the server's terminal arrives. Its lifecycle still flows, so the turn
+     * settles exactly as before. The gate is keyed by [turn]; no other turn is affected.
      */
     private suspend fun emitTurnFrame(turn: IrohActiveTurn, frame: ServerFrame) {
+        if (turn.stopRequested && !frame.isTurnLifecycle()) return
         if (frame is ServerFrame.TurnDone) {
             if (!emitTerminalFrame(turn, frame, IrohTerminalSource.Engine)) {
                 Telemetry.event(
@@ -686,10 +702,17 @@ class IrohChannelTransport(
      * name only — it read the single global `activeTurn`/`activeSendJob` and so
      * aborted and cancelled whichever conversation happened to occupy the slot.
      * That is the reported "cancelling one conversation froze the other".
+     *
+     * The turn captured here is the only one this Stop ever acts on. Its output stops rendering at
+     * once ([emitTurnFrame]); the abort waits for this turn's own server run id, never another's;
+     * and the returned outcome is the server's answer, ready within [serverTerminalWaitMs].
      */
-    override fun cancel(conversationId: String): Boolean {
+    override fun cancel(conversationId: String): Deferred<TurnStopOutcome>? {
         val turn = turnRegistry.getActiveTurn(IrohConversationId(conversationId))
+            ?.takeUnless { it.terminalReached.isCompleted }
             ?: return cancelWithoutActiveTurn(conversationId)
+        // A second press of the same turn joins the first Stop rather than aborting again.
+        if (!turn.claimStop()) return turn.stopOutcome
         Telemetry.event(
             "IrohTransport", "cancel.begin",
             "conversationId" attr conversationId,
@@ -697,72 +720,93 @@ class IrohChannelTransport(
             "runId" attr turn.runId,
         )
         transportScope.launch {
-            // Guard against stale ActiveTurn race: if send(A) was called twice
-            // quickly and this cancel captured the old ActiveTurn, aborting would
-            // target the NEW turn. Only proceed if this is still the active turn.
-            if (turnRegistry.getActiveTurn(IrohConversationId(conversationId)) !== turn) return@launch
-            // 1. Ask the server to abort the active run so it emits its own
-            //    authoritative terminal (and, per 8s45p, closes open tool_calls).
-            //    A still-synthetic run id means the real run id has not streamed
-            //    yet — pass null so the server aborts whatever run is active for
-            //    the runtime.
-            runCatching {
-                val handle = supervisor.ready()
-                // letta-mobile-8xxzv: keyed abort — a cancel for THIS conversation
-                // must be addressed to THIS conversation's runtime scope.
-                // letta-mobile-qygvv.9: never for a turn still queued on the server.
-                handle.turnEngine?.abortUnlessQueued(turn)
-            }.onFailure { error ->
-                if (error is CancellationException) throw error
-                Telemetry.event(
-                    "IrohTransport", "cancel.abort_failed",
-                    "turnId" attr turn.turnId,
-                    "error" attr (error.message ?: error.toString()),
-                    "class" attr error::class.simpleName,
-                )
-            }
-            // 2. Bounded wait for the server terminal to flow through the normal
-            //    streaming path (emitTurnFrame claims the single terminal).
-            val serverTerminalStatus = withTimeoutOrNull(serverTerminalWaitMs.milliseconds) {
-                turn.terminalReached.await()
-            }
-            // 3. Fallback: only if the server never produced a terminal, synthesize
-            //    a cancelled one — routed through the SAME guard so exactly one
-            //    terminal is ever emitted for the turn.
-            if (serverTerminalStatus == null) {
-                val cancelFrame = ServerFrame.TurnDone(
-                    id = IrohTransportSupport.frameId("cancelled"),
-                    ts = IrohTransportSupport.nowIso(),
-                    turnId = turn.turnId,
-                    runId = turn.runId,
-                    status = "cancelled",
-                )
-                if (emitTerminalFrame(turn, cancelFrame, IrohTerminalSource.CancelSynthetic)) {
-                    Telemetry.event(
-                        "IrohTransport", "cancel.synthetic_terminal",
-                        "turnId" attr turn.turnId,
-                        "runId" attr turn.runId,
-                    )
-                }
-            }
-            // 4. Terminal settled — tear down THIS conversation's streaming job
-            //    only. Keyed removal: another conversation's in-flight job is
-            //    structurally unreachable from here.
-            turn.job?.cancel()
-            turn.job?.let { turnRegistry.unregisterSendJob(IrohSendJobRegistration(IrohConversationId(conversationId), it)) }
-            if (!turnRegistry.finish(turn.token)) {
-                Telemetry.event(
-                    "IrohTransport", "cancel.turn_already_replaced",
-                    "conversationId" attr conversationId,
-                    "turnId" attr turn.turnId,
-                    "currentTurnId" attr (turnRegistry.getActiveTurn(IrohConversationId(conversationId))?.turnId ?: ""),
-                )
+            try {
+                stopCapturedTurn(turn)
+            } finally {
+                turn.stopOutcome.complete(TurnStopOutcome.NotStopped(TurnStopOutcome.CLOSED))
             }
         }
-        return true
+        return turn.stopOutcome
     }
 
-    private fun cancelWithoutActiveTurn(conversationId: String): Boolean {
+    /**
+     * Asks the server to abort [turn]'s own run and reports the answer as soon as it is known, then
+     * settles [turn] with exactly one terminal: the server's if it arrives within
+     * [serverTerminalWaitMs] of the Stop, else a synthetic one.
+     */
+    private suspend fun stopCapturedTurn(turn: IrohActiveTurn) {
+        val conversation = turn.token.conversationId
+        // Guard against stale ActiveTurn race: if send(A) was called twice
+        // quickly and this cancel captured the old ActiveTurn, aborting would
+        // target the NEW turn. Only proceed if this is still the active turn.
+        if (turnRegistry.getActiveTurn(conversation) !== turn) {
+            turn.stopOutcome.complete(TurnStopOutcome.NotStopped(TurnStopOutcome.REPLACED))
+            return
+        }
+        val startedAt = kotlin.time.TimeSource.Monotonic.markNow()
+        // 1. Ask the server to abort this turn's run so it emits its own authoritative terminal
+        //    (and closes open tool calls). Keyed by this conversation's runtime scope.
+        val outcome = abortTurnWithin(turn, serverTerminalWaitMs, transportScope) { supervisor.ready().turnEngine }
+        // Reported before the terminal wait: a Stop the server did not confirm must reach the
+        // caller while the turn is still stopping, not after a synthetic terminal settled it.
+        turn.stopOutcome.complete(outcome)
+        if (outcome is TurnStopOutcome.NotStopped) {
+            Telemetry.event(
+                "IrohTransport", "cancel.abort_not_confirmed",
+                "turnId" attr turn.turnId,
+                "reason" attr outcome.reason,
+                "error" attr outcome.error,
+                level = Telemetry.Level.WARN,
+            )
+        }
+        // 2. Bounded wait for the server terminal to flow through the normal
+        //    streaming path (emitTurnFrame claims the single terminal).
+        val remainingMs = (serverTerminalWaitMs - startedAt.elapsedNow().inWholeMilliseconds).coerceAtLeast(0L)
+        withTimeoutOrNull(remainingMs.milliseconds) { turn.terminalReached.await() }
+        // 3. Fallback: only if the server never produced a terminal, synthesize
+        //    a cancelled one — routed through the SAME guard so exactly one
+        //    terminal is ever emitted for the turn.
+        if (!turn.hasTerminal) {
+            val cancelFrame = ServerFrame.TurnDone(
+                id = IrohTransportSupport.frameId("cancelled"),
+                ts = IrohTransportSupport.nowIso(),
+                turnId = turn.turnId,
+                runId = turn.runId,
+                status = "cancelled",
+            )
+            emitTerminalFrame(turn, cancelFrame, IrohTerminalSource.CancelSynthetic)
+        }
+        reportStopTerminal(turn, outcome)
+        // 4. Terminal settled — tear down THIS conversation's streaming job
+        //    only. Keyed removal: another conversation's in-flight job is
+        //    structurally unreachable from here.
+        turn.job?.cancel()
+        turn.job?.let { turnRegistry.unregisterSendJob(IrohSendJobRegistration(conversation, it)) }
+        if (!turnRegistry.finish(turn.token)) {
+            Telemetry.event(
+                "IrohTransport", "cancel.turn_already_replaced",
+                "conversationId" attr conversation.value,
+                "turnId" attr turn.turnId,
+                "currentTurnId" attr (turnRegistry.getActiveTurn(conversation)?.turnId ?: ""),
+            )
+        }
+    }
+
+    /** How the stopped turn ended: who emitted its terminal, and whether the server confirmed the stop. */
+    private fun reportStopTerminal(turn: IrohActiveTurn, outcome: TurnStopOutcome) {
+        val source = turn.terminalSource
+        Telemetry.event(
+            "IrohTransport", "cancel.terminal",
+            "turnId" attr turn.turnId,
+            "runId" attr turn.runId,
+            "source" attr source?.name,
+            "serverConfirmed" attr (outcome == TurnStopOutcome.Stopped),
+            "outcome" attr ((outcome as? TurnStopOutcome.NotStopped)?.reason ?: outcome.toString()),
+            level = if (source == IrohTerminalSource.CancelSynthetic) Telemetry.Level.WARN else Telemetry.Level.INFO,
+        )
+    }
+
+    private fun cancelWithoutActiveTurn(conversationId: String): Deferred<TurnStopOutcome>? {
         turnRegistry.removeInterruptedTurn(IrohConversationId(conversationId))
         Telemetry.event(
             "IrohTransport", "cancel.no_active_turn",
@@ -770,7 +814,7 @@ class IrohChannelTransport(
             "otherActiveConversations" attr IrohTransportSupport.otherActiveConversationsLabel(turnRegistry, conversationId),
         )
         turnRegistry.removeSendJob(IrohConversationId(conversationId))?.cancel()
-        return false
+        return null
     }
 
     override fun bye(): Boolean = true
