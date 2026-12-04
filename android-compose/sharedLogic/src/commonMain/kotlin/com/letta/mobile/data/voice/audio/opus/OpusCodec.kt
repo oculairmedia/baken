@@ -1,15 +1,15 @@
-package com.letta.mobile.data.voice.alba.codec
+package com.letta.mobile.data.voice.audio.opus
 
 /** Creates stateful mono Ogg/Opus stream encoders and decoders. */
-interface AlbaOpusCodec {
+interface OpusCodec {
     /** Opens a decoder for the requested PCM rate. */
-    fun newDecoder(sampleRateHz: Int = 24000): AlbaOpusDecoder
+    fun newDecoder(sampleRateHz: Int = 24000): OpusDecoder
     /** Opens an encoder; input is PCM at [sampleRateHz] in [frameMs] blocks. */
-    fun newEncoder(sampleRateHz: Int = 24000, frameMs: Int = 80): AlbaOpusEncoder
+    fun newEncoder(sampleRateHz: Int = 24000, frameMs: Int = 80): OpusEncoder
 }
 
 /** Decodes successive arbitrary chunks of one Ogg/Opus stream. */
-interface AlbaOpusDecoder {
+interface OpusDecoder {
     /** Returns decoded mono PCM available after appending [bytes]. */
     fun decode(bytes: ByteArray): ShortArray
     /** Releases native resources. */
@@ -17,7 +17,7 @@ interface AlbaOpusDecoder {
 }
 
 /** Encodes successive PCM blocks into chunks of one Ogg/Opus stream. */
-interface AlbaOpusEncoder {
+interface OpusEncoder {
     /** Returns stream bytes available after appending [pcm]. */
     fun encode(pcm: ShortArray): ByteArray
     /** Releases native resources. */
@@ -25,7 +25,7 @@ interface AlbaOpusEncoder {
 }
 
 /** Explicit unavailable implementation for platforms without an Opus backend. */
-object UnavailableAlbaOpusCodec : AlbaOpusCodec {
-    override fun newDecoder(sampleRateHz: Int): AlbaOpusDecoder = throw UnsupportedOperationException("Opus unavailable")
-    override fun newEncoder(sampleRateHz: Int, frameMs: Int): AlbaOpusEncoder = throw UnsupportedOperationException("Opus unavailable")
+object UnavailableOpusCodec : OpusCodec {
+    override fun newDecoder(sampleRateHz: Int): OpusDecoder = throw UnsupportedOperationException("Opus unavailable")
+    override fun newEncoder(sampleRateHz: Int, frameMs: Int): OpusEncoder = throw UnsupportedOperationException("Opus unavailable")
 }

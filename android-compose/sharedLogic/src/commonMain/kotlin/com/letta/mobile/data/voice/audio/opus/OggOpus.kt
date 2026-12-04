@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.alba.codec
+package com.letta.mobile.data.voice.audio.opus
 
 /** A packet reconstructed from an Ogg logical stream. */
 data class OggPacket(

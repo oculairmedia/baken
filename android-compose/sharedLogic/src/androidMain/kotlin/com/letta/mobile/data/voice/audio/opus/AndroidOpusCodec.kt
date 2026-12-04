@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.alba.codec
+package com.letta.mobile.data.voice.audio.opus
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -10,15 +10,15 @@ import java.nio.ByteOrder
 /**
  * Android MediaCodec-backed mono Opus codec, available on API 29 and later.
  * Provisional: encoder headers and timing, decoder buffering and end-of-stream behavior have not
- * been verified against the Alba server on a device.
+ * been verified against the duplex server on a device.
  */
-object AndroidAlbaOpusCodec : AlbaOpusCodec {
-    override fun newDecoder(sampleRateHz: Int): AlbaOpusDecoder {
+object AndroidOpusCodec : OpusCodec {
+    override fun newDecoder(sampleRateHz: Int): OpusDecoder {
         requireSupported(sampleRateHz)
         return AndroidDecoder(sampleRateHz)
     }
 
-    override fun newEncoder(sampleRateHz: Int, frameMs: Int): AlbaOpusEncoder {
+    override fun newEncoder(sampleRateHz: Int, frameMs: Int): OpusEncoder {
         requireSupported(sampleRateHz)
         require(frameMs == 80) { "Only 80 ms input blocks are supported" }
         return AndroidEncoder(sampleRateHz)
@@ -26,7 +26,7 @@ object AndroidAlbaOpusCodec : AlbaOpusCodec {
 
     private fun requireSupported(rate: Int) {
         check(Build.VERSION.SDK_INT >= 29) { "Opus requires Android API 29" }
-        require(rate == 24000) { "Alba uses 24 kHz mono PCM" }
+        require(rate == 24000) { "Only 24 kHz mono PCM is supported" }
     }
 }
 
@@ -47,7 +47,7 @@ private fun nativeLong(value: Long): ByteBuffer = ByteBuffer.allocate(8).order(B
     flip()
 }
 
-private class AndroidDecoder(private val rate: Int) : AlbaOpusDecoder {
+private class AndroidDecoder(private val rate: Int) : OpusDecoder {
     private val ogg = OggOpusReader()
     private var codec: MediaCodec? = null
     private var skip = 0
@@ -107,7 +107,7 @@ private class AndroidDecoder(private val rate: Int) : AlbaOpusDecoder {
     }
 }
 
-private class AndroidEncoder(private val rate: Int) : AlbaOpusEncoder {
+private class AndroidEncoder(private val rate: Int) : OpusEncoder {
     private val ogg = OggOpusWriter()
     private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
     private var timestamp = 0L
