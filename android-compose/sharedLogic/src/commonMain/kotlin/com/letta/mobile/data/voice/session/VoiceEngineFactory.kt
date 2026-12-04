@@ -184,6 +184,8 @@ class EndpointVoiceEngineFactory(
     private val wake: () -> SharedEarMicrophone? = { null },
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
+        // Each session says for itself whether its ear reads the shared microphone; a stale answer from the last one never holds the device.
+        wake()?.earShares(false)
         val speech = speechFor(request)
         val throughHost = request.route is VoiceRoute.Host
         val telemetry = request.telemetry

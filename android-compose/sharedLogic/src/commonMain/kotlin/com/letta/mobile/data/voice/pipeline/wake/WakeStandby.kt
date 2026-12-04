@@ -1,7 +1,6 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
 import com.letta.mobile.data.voice.WakePhrase
-import com.letta.mobile.data.voice.WakeWordEngineId
 import com.letta.mobile.data.voice.activation.VoiceActivationEvent
 import com.letta.mobile.data.voice.activation.WakeWordActivationSource
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
@@ -10,6 +9,7 @@ import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.host.client.turn.WakeModelRef
 import com.letta.mobile.data.voice.session.choice.SharedEarMicrophone
 import com.letta.mobile.data.voice.session.choice.WakeActivations
+import com.letta.mobile.data.voice.session.choice.WakeWordKit
 import com.letta.mobile.data.voice.wake.WakeWordEngines
 import com.letta.mobile.data.voice.wake.WakeWordHit
 import com.letta.mobile.data.voice.wake.WakeWordListener
@@ -23,32 +23,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
-
-/**
- * Everything a platform supplies to listen for wake phrases: the engines it can run, the exact
- * frame format they process, the phrases to arm (a fixed-set engine identifies each by its model
- * id) and which engine to try first.
- */
-class WakeWordKit(
-    /** The engines that can run here, with their assets. */
-    val engines: WakeWordEngines,
-    /** The frames the engines process; the microphone is opened in exactly this format. */
-    val format: AudioFrameFormat,
-    /** The phrases to arm. */
-    val phrases: List<WakePhrase>,
-    /** The engine to try first; null takes the first that can run. */
-    val preferredEngine: WakeWordEngineId? = null,
-)
-
-/**
- * Where a wake-word kit comes from: a platform that can run a wake engine, over the models the host
- * assigned. Preparing may download models, so it is only called once the person opted in; null when
- * this device or host offers none (voice then continues with a tap).
- */
-fun interface WakeWordProvider {
-    /** The kit, or null when there is none. */
-    suspend fun prepare(): WakeWordKit?
-}
 
 /**
  * Listens for the wake phrase while no voice session runs, and hands the microphone to a session
