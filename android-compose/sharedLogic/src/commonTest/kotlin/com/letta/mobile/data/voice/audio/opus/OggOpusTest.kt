@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.alba.codec
+package com.letta.mobile.data.voice.audio.opus
 
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
