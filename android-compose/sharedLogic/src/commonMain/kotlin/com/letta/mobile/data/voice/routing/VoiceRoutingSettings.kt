@@ -32,7 +32,7 @@ data class VoiceRoutingAgent(
 /** Host-owned routing and catalog, with device-owned sensitivity overrides. */
 data class VoiceRoutingState(
     /** Available agents. */ val agents: List<VoiceRoutingAgent> = emptyList(),
-    /** Default target when no chat is open. */ val primaryVoiceAgentId: VoiceAgentId? = null,
+    /** Default target when no chat is open. */ val primaryAgentId: VoiceAgentId? = null,
     /** Each model maps to at most one agent. */ val assignments: Map<WakeModelId, VoiceAgentId> = emptyMap(),
     /** Host-served models. */ val catalog: List<WakeCatalogEntry> = emptyList(),
     /** This device's overrides, absent when using the model default. */ val sensitivities: Map<WakeModelId, WakeSensitivity> = emptyMap(),
