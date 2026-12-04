@@ -18,7 +18,8 @@ import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
 import com.letta.mobile.data.voice.local.LocalHandoverReason
 import com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess
 import com.letta.mobile.data.voice.pipeline.factory.turnAccess
-import com.letta.mobile.data.voice.pipeline.wake.WakeWordProvider
+import com.letta.mobile.data.voice.pipeline.wake.HostWakeWords
+import com.letta.mobile.data.voice.session.choice.WakeWordProvider
 import com.letta.mobile.data.voice.local.LocalSpeechAvailability
 import com.letta.mobile.data.voice.session.VoiceModeController
 import com.letta.mobile.data.voice.session.VoiceModeState
@@ -86,10 +87,14 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
         val shared = hostLink?.let(::SharedVoiceSetup)
         val hostTurns = hostLink?.turnAccess()
+        // The wake phrase is offered only where this platform can run it and a host assigns the phrases.
+        val wakeWords = hostLink?.let { link ->
+            audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
+        }
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords = null, catalog = catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
+        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
 
