@@ -14,6 +14,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -70,6 +71,23 @@ class OpenWakeWordAssetsTest {
             assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_WHITELISTED), assets.ensure(listOf(escaped)))
             assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_WHITELISTED), assets.ensure(listOf(model.copy(byteSize = 1))))
             assets.close()
+        }
+    }
+
+    @Test
+    fun originAcceptsOptionalTrailingSlashButRejectsPathsQueriesAndFragments() = runTest {
+        withDirectory { directory ->
+            val engine = MockEngine { error("No request expected") }
+            for (origin in listOf("https://voice.example", "https://voice.example/")) {
+                val assets = OpenWakeWordAssets(origin, engine, FileSystem.SYSTEM, directory.toOkioPath()) { false }
+                assertEquals(WakeWordAssetState.Failed(WakeAssetFailure.NOT_ENABLED), assets.ensure(emptyList()))
+                assets.close()
+            }
+            for (origin in listOf("https://voice.example/path", "https://voice.example/?q=1", "https://voice.example/#a")) {
+                assertFailsWith<IllegalArgumentException> {
+                    OpenWakeWordAssets(origin, engine, FileSystem.SYSTEM, directory.toOkioPath()) { false }
+                }
+            }
         }
     }
 
