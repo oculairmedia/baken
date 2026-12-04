@@ -2,6 +2,7 @@ package com.letta.mobile.data.voice.local
 
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
+import com.letta.mobile.data.voice.pipeline.SeenEvents
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -22,10 +23,10 @@ class LocalFollowUpWindowSpec : FunSpec({
         val recognizer = FakeLocalRecognizer()
         val ear = LocalVoiceEar(recognizer, null, LocalEarConfig(pauseDuringOutput = false))
         val scope = CoroutineScope(Dispatchers.Default)
-        val events = mutableListOf<VoiceEarEvent>()
-        val job: Job = scope.launch { ear.listen().collect { synchronized(events) { events += it } } }
+        val events = SeenEvents<VoiceEarEvent>()
+        val job: Job = scope.launch { ear.listen().collect { events.add(it) } }
 
-        fun seen(): List<VoiceEarEvent> = synchronized(events) { events.toList() }
+        fun seen(): List<VoiceEarEvent> = events.snapshot()
 
         suspend fun recognition(count: Int) = waitFor { recognizer.recognitions.size >= count }
 

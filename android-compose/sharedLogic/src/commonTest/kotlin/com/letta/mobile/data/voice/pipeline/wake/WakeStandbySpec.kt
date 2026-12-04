@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
+import com.letta.mobile.data.voice.pipeline.SeenEvents
 import com.letta.mobile.data.voice.WakeLanguage
 import com.letta.mobile.data.voice.WakePhrase
 import com.letta.mobile.data.voice.WakeSensitivity
@@ -119,20 +120,20 @@ class WakeStandbySpec : FunSpec({
     val phrase = WakePhrase("hey letta", sensitivity = WakeSensitivity(0.5f), modelId = "wake_a")
     fun kit() = WakeWordKit(WakeWordEngines().apply { register(WakeWordBinding(HearsAt(at = 2, model = "wake_a"), NoAssets)) }, FORMAT, listOf(phrase))
 
-    suspend fun activations(standby: WakeStandby, scope: CoroutineScope, into: MutableList<VoiceActivationEvent>): Job =
-        scope.launch { standby.activations.collect { into += it } }
+    suspend fun activations(standby: WakeStandby, scope: CoroutineScope, into: SeenEvents<VoiceActivationEvent>): Job =
+        scope.launch { standby.activations.collect { into.add(it) } }
 
     test("a hit activates the loop as a wake word and names the model, until the session returns to rest") {
         val mic = FedMicrophone()
         val scope = CoroutineScope(Dispatchers.Default)
         val standby = WakeStandby(kit(), SharedMicrophone(mic, scope))
-        val seen = mutableListOf<VoiceActivationEvent>()
+        val seen = SeenEvents<VoiceActivationEvent>()
         val job = activations(standby, scope, seen)
         standby.listening(true)
         waitFor { mic.open }
         (0..3).forEach { mic.push(it) }
-        waitFor { seen.any { it is VoiceActivationEvent.Activated } }
-        seen.filterIsInstance<VoiceActivationEvent.Activated>().single().kind shouldBe VoiceActivationKind.WAKE_WORD
+        waitFor { seen.snapshot().any { it is VoiceActivationEvent.Activated } }
+        seen.snapshot().filterIsInstance<VoiceActivationEvent.Activated>().single().kind shouldBe VoiceActivationKind.WAKE_WORD
         standby.wakeModel() shouldBe WakeModelRef("wake_a")
         standby.release()
         standby.reclaim()
@@ -145,7 +146,7 @@ class WakeStandbySpec : FunSpec({
         val mic = FedMicrophone()
         val scope = CoroutineScope(Dispatchers.Default)
         val standby = WakeStandby(kit(), SharedMicrophone(mic, scope))
-        val job = activations(standby, scope, mutableListOf())
+        val job = activations(standby, scope, SeenEvents())
         delay(50)
         mic.opens shouldBe 0
         standby.listening(true)
@@ -161,7 +162,7 @@ class WakeStandbySpec : FunSpec({
         val scope = CoroutineScope(Dispatchers.Default)
         val standby = WakeStandby(kit(), SharedMicrophone(mic, scope))
         standby.earShares(false)
-        val job = activations(standby, scope, mutableListOf())
+        val job = activations(standby, scope, SeenEvents())
         standby.listening(true)
         waitFor { mic.open }
         standby.release()
@@ -178,7 +179,7 @@ class WakeStandbySpec : FunSpec({
         val scope = CoroutineScope(Dispatchers.Default)
         val standby = WakeStandby(kit(), SharedMicrophone(mic, scope))
         standby.earShares(true)
-        val job = activations(standby, scope, mutableListOf())
+        val job = activations(standby, scope, SeenEvents())
         standby.listening(true)
         waitFor { mic.open }
         standby.release()
@@ -197,19 +198,19 @@ class WakeStandbySpec : FunSpec({
         val scope = CoroutineScope(Dispatchers.Default)
         val standby = WakeStandby(kit(), SharedMicrophone(mic, scope))
         standby.earShares(true)
-        val seen = mutableListOf<VoiceActivationEvent>()
+        val seen = SeenEvents<VoiceActivationEvent>()
         val job = activations(standby, scope, seen)
         standby.listening(true)
         waitFor { mic.open }
         (0..4).forEach { mic.push(it) }
-        waitFor { seen.any { it is VoiceActivationEvent.Activated } }
+        waitFor { seen.snapshot().any { it is VoiceActivationEvent.Activated } }
         standby.release()
-        val first = mutableListOf<AudioFrame>()
-        val ear = scope.launch { standby.earSource().frames().collect { first += it } }
-        waitFor { first.isNotEmpty() }
+        val first = SeenEvents<AudioFrame>()
+        val ear = scope.launch { standby.earSource().frames().collect { first.add(it) } }
+        waitFor { first.snapshot().isNotEmpty() }
         // The hit ended after frame 2 (its position is the end of frame 2): the ear opens on frame 3, the first after the phrase.
-        first.first().samples[0].toInt() shouldBe 4
-        first.first().start.value shouldBe 0L
+        first.snapshot().first().samples[0].toInt() shouldBe 4
+        first.snapshot().first().start.value shouldBe 0L
         ear.cancel()
         job.cancel()
         scope.coroutineContext[Job]?.cancel()
@@ -219,12 +220,12 @@ class WakeStandbySpec : FunSpec({
         val scope = CoroutineScope(Dispatchers.Default)
         val none = WakeWordKit(WakeWordEngines(), FORMAT, listOf(phrase))
         val standby = WakeStandby(none, SharedMicrophone(FedMicrophone(), scope))
-        val seen = mutableListOf<VoiceActivationEvent>()
+        val seen = SeenEvents<VoiceActivationEvent>()
         val job = activations(standby, scope, seen)
         standby.listening(true)
-        waitFor { seen.any { it is VoiceActivationEvent.Degraded } }
-        seen.filterIsInstance<VoiceActivationEvent.Degraded>().first().kind shouldBe VoiceActivationKind.WAKE_WORD
-        seen.filterIsInstance<VoiceActivationEvent.Activated>().isEmpty() shouldBe true
+        waitFor { seen.snapshot().any { it is VoiceActivationEvent.Degraded } }
+        seen.snapshot().filterIsInstance<VoiceActivationEvent.Degraded>().first().kind shouldBe VoiceActivationKind.WAKE_WORD
+        seen.snapshot().filterIsInstance<VoiceActivationEvent.Activated>().isEmpty() shouldBe true
         standby.wakeModel().shouldBeNull()
         job.cancel()
         scope.coroutineContext[Job]?.cancel()

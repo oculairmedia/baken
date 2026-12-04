@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
+import com.letta.mobile.data.voice.pipeline.SeenEvents
 import com.letta.mobile.data.voice.audio.AudioFrame
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
@@ -72,12 +73,12 @@ class SharedMicrophoneSpec : FunSpec({
         val mic = TestMicrophone()
         val scope = CoroutineScope(Dispatchers.Default)
         val shared = SharedMicrophone(mic, scope)
-        val heard = mutableListOf<Short>()
-        val listening = scope.launch { shared.listenerSource.frames().collect { heard += it.samples[0] } }
+        val heard = SeenEvents<Short>()
+        val listening = scope.launch { shared.listenerSource.frames().collect { heard.add(it.samples[0]) } }
         waitFor { mic.open }
         mic.push(0, 1)
         mic.push(frame.toLong(), 2)
-        waitFor { heard.size == 2 }
+        waitFor { heard.snapshot().size == 2 }
         mic.opens shouldBe 1
         listening.cancel()
         scope.coroutineContext[Job]?.cancel()
@@ -93,12 +94,12 @@ class SharedMicrophoneSpec : FunSpec({
         delay(50)
         shared.hold()
         listener.cancel()
-        val collected = mutableListOf<AudioFrame>()
-        val ear = scope.launch { shared.earSource { SamplePosition(3L * frame) }.frames().take(3).collect { collected += it } }
+        val collected = SeenEvents<AudioFrame>()
+        val ear = scope.launch { shared.earSource { SamplePosition(3L * frame) }.frames().take(3).collect { collected.add(it) } }
         mic.push(5L * frame, 6)
         withTimeout(5_000) { ear.join() }
-        collected.map { it.samples[0].toInt() } shouldContainExactly listOf(4, 5, 6)
-        collected.map { it.start.value } shouldContainExactly listOf(0L, frame.toLong(), 2L * frame)
+        collected.snapshot().map { it.samples[0].toInt() } shouldContainExactly listOf(4, 5, 6)
+        collected.snapshot().map { it.start.value } shouldContainExactly listOf(0L, frame.toLong(), 2L * frame)
         scope.coroutineContext[Job]?.cancel()
     }
 
@@ -171,10 +172,10 @@ class SharedMicrophoneSpec : FunSpec({
             delay(20)
             shared.hold()
             listener.cancel()
-            val replayed = mutableListOf<AudioFrame>()
-            val ear = scope.launch { shared.earSource { SamplePosition(0) }.frames().collect { replayed += it } }
+            val replayed = SeenEvents<AudioFrame>()
+            val ear = scope.launch { shared.earSource { SamplePosition(0) }.frames().collect { replayed.add(it) } }
             delay(20)
-            val seconds = replayed.sumOf { it.samples.size }.toDouble() / TestMicrophone.FORMAT.sampleRateHz
+            val seconds = replayed.snapshot().sumOf { it.samples.size }.toDouble() / TestMicrophone.FORMAT.sampleRateHz
             (seconds <= 1.0 + frame.toDouble() / TestMicrophone.FORMAT.sampleRateHz) shouldBe true
             ear.cancel()
             scope.coroutineContext[Job]?.cancel()

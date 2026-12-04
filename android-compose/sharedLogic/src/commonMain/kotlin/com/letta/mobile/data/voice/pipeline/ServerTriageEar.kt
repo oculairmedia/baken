@@ -48,11 +48,20 @@ class ServerTriageEar(
     private val turns: HostTurns,
     private val context: TriageContext = TriageContext.Primary,
     private val ids: TurnIds = TurnIds.Random,
+    /**
+     * What the ear decides about listening once an answered turn has been spoken, read per turn: a
+     * session the wake phrase started listens on for a bounded follow-up window, then goes back to
+     * waiting for the phrase ([FollowUp.WINDOW]); a session a press started follows the loop's own
+     * conversation mode.
+     */
+    private val afterAnswer: () -> FollowUp = { FollowUp.LOOP_MODE },
 ) : VoiceEar {
     private val last = atomic<VoiceTurnRef?>(null)
     private val windowOf = atomic<VoiceTurnRef?>(null)
 
     override fun listen(): Flow<VoiceEarEvent> = channelFlow {
+        // A listen is a new opening of the microphone: a window left over from an earlier one is not this one's.
+        windowOf.value = null
         // overflow: one entry per finished turn, consumed as soon as its triage settles; it ends with the listen.
         val settled = Channel<Deferred<VoiceEarEvent>>(Channel.UNLIMITED)
         launch { for (turn in settled) send(turn.await()) }
@@ -104,7 +113,7 @@ class ServerTriageEar(
     }
 
     private fun responded(heard: VoiceUtterance, decided: TurnTriage.Decided, decision: VoiceDecision): VoiceUtterance =
-        VoiceUtterance(heard.text, decision = decision, capture = heard.capture, turn = decided.turn)
+        VoiceUtterance(heard.text, decision = decision, capture = heard.capture, turn = decided.turn, followUp = afterAnswer())
 
     /** Nothing was meant for the agent: an empty turn, so the loop listens on. */
     private fun ignored(heard: VoiceUtterance): VoiceUtterance = VoiceUtterance(VoiceText.Empty, capture = heard.capture)
