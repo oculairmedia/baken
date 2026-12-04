@@ -172,7 +172,9 @@ class TimelineOneFingerScrollPropertyTest {
             if (zoomFrame != null) return
             val pinching = onAllNodesWithTag(ChatTimelineTags.FONT_SCALE).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             val width = list.fetchSemanticsNode().boundsInRoot.width
-            if (pinching || abs(width - restingWidth) > 0.5f) zoomFrame = "$label: list width $width of $restingWidth, read-out shown=$pinching"
+            if (pinching || abs(width - restingWidth) > 0.5f) {
+                zoomFrame = "$label: list width $width of $restingWidth, read-out shown=$pinching"
+            }
         }
 
         var finger = Offset(bounds.left + bounds.width * 0.4f, bounds.top + bounds.height * 0.2f)
