@@ -500,7 +500,11 @@ private fun SeatedCharacter(seated: SeatedMascot, boxSize: Dp, sceneKey: String,
  * from canvas mode carries the character with it. Returns the hop when one started (the caller
  * wakes it at once, [takeOff]); null otherwise. Under reduced motion every change snaps.
  */
-private fun MascotTransport.beginStageChange(flight: MascotTransport.Flight, next: MascotTransport.SeatKey, motion: HopMotion): HopTakeOff? {
+private fun MascotTransport.beginStageChange(
+    flight: MascotTransport.Flight,
+    next: MascotTransport.SeatKey,
+    motion: HopMotion,
+): HopTakeOff? {
     if (next.stage == flight.shownStage) return null
     val ends = hopEnds(flight, next)
     val travels = travelsWithSurface(flight, next)
