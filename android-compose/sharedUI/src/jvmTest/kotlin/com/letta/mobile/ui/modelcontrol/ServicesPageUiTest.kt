@@ -155,7 +155,7 @@ class ServicesPageUiTest {
                 val card = onNodeWithTag("${ServiceCredentialTags.CARD_PREFIX}typesafe-jev").getUnclippedBoundsInRoot()
                 assertTrue(card.left >= 0.dp && card.right <= width.dp, "card overflows at ${width}dp: $card")
                 val mark = onNodeWithTag("${ProviderIconTags.LOGO_PREFIX}typesafe-jev", useUnmergedTree = true).getUnclippedBoundsInRoot()
-                assertEquals(LettaDimens.Orb.md, mark.width, "mark width at ${width}dp")
+                assertEquals(LettaDimens.Orb.md, (mark.right - mark.left), "mark width at ${width}dp")
                 assertTrue(mark.left >= card.left && mark.right <= card.right, "mark outside its card at ${width}dp")
             }
         }

@@ -98,8 +98,8 @@ class VoiceProviderEntryUiTest {
                 val mark = onNodeWithTag(ProviderIconTags.GLYPH_PREFIX + VOICE_PROVIDER_ID, useUnmergedTree = true)
                     .assertIsDisplayed()
                     .getUnclippedBoundsInRoot()
-                assertEquals(LettaDimens.Orb.md, mark.width, "mark width at ${width}dp")
-                assertEquals(LettaDimens.Orb.md, mark.height, "mark height at ${width}dp")
+                assertEquals(LettaDimens.Orb.md, (mark.right - mark.left), "mark width at ${width}dp")
+                assertEquals(LettaDimens.Orb.md, (mark.bottom - mark.top), "mark height at ${width}dp")
                 assertTrue(mark.left >= cardBounds.left && mark.right <= cardBounds.right, "mark outside its card at ${width}dp")
             }
         }
