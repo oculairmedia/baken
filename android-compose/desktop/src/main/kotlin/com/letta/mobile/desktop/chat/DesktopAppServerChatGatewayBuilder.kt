@@ -357,7 +357,7 @@ internal suspend fun authenticateDesktopIrohAppServer(
     accessToken: String?,
     requestIdFactory: () -> String = { "desktop-auth-${UUID.randomUUID()}" },
 ) {
-    val auth = client.irohAuth(requestIdFactory(), accessToken)
+    val auth = client.irohAuth(accessToken, requestIdFactory)
     if (!auth.success) {
         throw DesktopIrohAuthRefusedException("Desktop iroh App Server auth failed: ${auth.error ?: "unknown error"}")
     }

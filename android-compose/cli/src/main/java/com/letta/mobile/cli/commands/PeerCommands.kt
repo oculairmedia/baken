@@ -123,7 +123,7 @@ internal class IrohAdminDialer(
             ) as IrohAppServerTransport
             transport.awaitConnectionReady()
             val client = DefaultAppServerClient(transport, requestTimeoutMs = timeoutMs)
-            val auth = client.irohAuth("peer-auth-${UUID.randomUUID()}", token)
+            val auth = client.irohAuth(token) { "peer-auth-${UUID.randomUUID()}" }
             if (!auth.success) error("Iroh auth failed: ${auth.error ?: "denied"}")
             block(client)
         } finally {

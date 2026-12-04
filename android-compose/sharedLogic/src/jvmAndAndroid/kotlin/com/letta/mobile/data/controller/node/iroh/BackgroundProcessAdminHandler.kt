@@ -24,7 +24,8 @@ internal fun registerMonitorStop(router: AdminRpcRouter, nativeClient: AppServer
         if (!context.canAccessConversation(conversationId)) adminError("authz.denied: conversation is out of scope")
         val client = nativeClient ?: adminError("capability_unavailable: monitor operations require the native App Server client")
         param(params, AdminParamKey("subagent_agent_id"))?.let {
-            return@registerScoped stopSubagent(client, AppServerRuntimeScope(agentId, conversationId), it)
+            if (it.isBlank()) adminError("subagent_agent_id required")
+            return@registerScoped stopSubagent(client, AppServerRuntimeScope(agentId, conversationId), AgentId(it))
         }
         val response = client.monitorStop(
             AppServerCommand.MonitorStop(
@@ -39,10 +40,9 @@ internal fun registerMonitorStop(router: AdminRpcRouter, nativeClient: AppServer
 }
 
 /** The `subagent_agent_id` arm: forward `subagent_stop` for the parent [runtime] and the named child agent. */
-private suspend fun stopSubagent(client: AppServerClient, runtime: AppServerRuntimeScope, subagentAgentId: String): JsonObject {
-    if (subagentAgentId.isBlank()) adminError("subagent_agent_id required")
+private suspend fun stopSubagent(client: AppServerClient, runtime: AppServerRuntimeScope, subagent: AgentId): JsonObject {
     val response = client.subagentStop(
-        AppServerCommand.SubagentStop(requestId = NativeAdmin.requestId(), runtime = runtime, agentId = AgentId(subagentAgentId)),
+        AppServerCommand.SubagentStop(requestId = NativeAdmin.requestId(), runtime = runtime, agentId = subagent),
     )
     if (!response.success) adminError(response.error ?: "subagent_stop failed")
     return buildJsonObject {

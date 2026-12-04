@@ -25,14 +25,11 @@ sealed interface TurnStopOutcome {
         override val stopped: Boolean = true
     }
 
-    /**
-     * The Stop did not stop a run.
-     *
-     */
+    /** The Stop did not stop a run; [reason] says why. */
     data class NotStopped(
         /** One of the companion's reason codes (stable telemetry values). */
         val reason: String,
-        /** The server's error text when the abort itself failed; null when there was nothing to abort. */
+        /** The server's error text, when it gave one; [reason] tells the outcomes apart. */
         val error: String? = null,
     ) : TurnStopOutcome {
         override val stopped: Boolean = false

@@ -1615,7 +1615,7 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewKt {
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentDualViewOpenersKt {
 	public static final fun conversationOpener (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function2;
-	public static final fun openDispatchOr (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewBinding;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public static final fun openDispatchOr (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewBinding;Ljava/util/List;Lcom/letta/mobile/data/subagents/SubagentDispatchTarget;Lkotlin/jvm/functions/Function0;)V
 	public static final fun openExternalDispatch-0FYv5cI (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public static final fun rosterOpener (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function1;
 	public static synthetic fun rosterOpener$default (Lcom/letta/mobile/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;

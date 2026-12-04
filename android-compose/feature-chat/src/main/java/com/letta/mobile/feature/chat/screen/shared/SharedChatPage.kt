@@ -65,6 +65,9 @@ import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.share.NucleusShareSheet
 import com.letta.mobile.ui.shell.pages.workspace.WorkspaceFiles
 import com.letta.mobile.ui.chat.subagents.openDispatchOr
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.runtime.ToolCallId
+import com.letta.mobile.data.subagents.SubagentDispatchTarget
 import kotlinx.coroutines.launch
 
 /** The page's workspace files: the viewer its file chips open, and the `@` search its draft drives. */
@@ -321,7 +324,9 @@ private fun ChatScreenNavigationCallbacks.toSurfaceHost(
         // A dispatch opens its subagent: a Letta run's todo sheet, an external coding agent's status
         // view in the dual view (where the host has resolved it).
         openSubagent = { call, agent, description ->
-            dualView.openDispatchOr(subagents.source.rosterEntriesWithHistory.value, call, agent, description) {
+            val childAgent = agent?.takeIf { it.isNotBlank() }?.let(::AgentId)
+            val target = SubagentDispatchTarget(ToolCallId(call), childAgent, description)
+            dualView.openDispatchOr(subagents.source.rosterEntriesWithHistory.value, target) {
                 subagents.openDispatch(call, agent, description)
             }
         },

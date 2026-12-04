@@ -76607,7 +76607,7 @@ public final class com/letta/mobile/data/transport/iroh/IrohAuthFailure : java/l
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohAuthHandshakeKt {
-	public static final fun irohAuth (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun irohAuth (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohCanvasPresenceTransport : com/letta/mobile/data/canvas/CanvasPresenceTransport {
