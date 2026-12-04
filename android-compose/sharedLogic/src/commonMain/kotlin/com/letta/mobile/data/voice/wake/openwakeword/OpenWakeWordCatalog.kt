@@ -1,5 +1,7 @@
 package com.letta.mobile.data.voice.wake.openwakeword
 
+import com.letta.mobile.data.voice.WakePhrase
+import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.wake.assets.Sha256Digest
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
 import com.letta.mobile.data.voice.wake.assets.WakeWordAsset
@@ -35,6 +37,10 @@ object OpenWakeWordCatalog {
 
     /** The preferred model, Hey Alba. */
     val default: OpenWakeWordPhrase = phrases.first { it.id == "hey_alba" }
+
+    /** Creates the listener phrase using the selected model's default threshold. */
+    fun wakePhrase(model: OpenWakeWordPhrase): WakePhrase =
+        WakePhrase(model.spokenLabel, sensitivity = WakeSensitivity(1f - model.defaultThreshold))
 
     /** Shared spectrogram model. */
     val melAsset: WakeWordAsset = asset("melspectrogram.onnx", 1087958, "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f")
