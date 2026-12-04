@@ -131,6 +131,7 @@ kotlin {
                 // duplicated per platform (letta-mobile-mqzkc).
                 api(libs.ktor.client.core)
                 api(libs.ktor.client.websockets)
+                api(libs.okio)
                 // letta-mobile-o4ygk.4: the canonical timeline presentation pages its settled rows
                 // in commonMain so :sharedUI can render it on wasm. paging-common is KMP (android,
                 // jvm, wasmJs, linux/mingw/macos-arm64 native).
