@@ -8,7 +8,13 @@ import dev.nucleusframework.desktop.application.dsl.GraalvmDistribution
 import dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.BufferedOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 // WiX 4 still resolves installer sources through Win32 paths. Keep CI's
 // packaging workspace short so deeply nested production dependencies remain
@@ -640,12 +646,16 @@ nucleus.application {
         // but java.management (reached through jdk.management) and the ServiceLoader-only charsets
         // and zipfs providers. A class from a missing module fails at runtime, not at packaging:
         // ManagementFactory crashed every installed launch (DesktopMemoryPressureMonitor).
+        // letta-mobile-qxy9d: jdk.httpserver comes from the sink's nucleus.media-player
+        // (mediaplayer.desktop.HeaderProxy/OfflineServer serve range requests through
+        // com.sun.net.httpserver.HttpServer); the check below failed packaging without it.
         modules(
             "java.compiler",
             "java.instrument",
             "java.management",
             "java.sql",
             "jdk.charsets",
+            "jdk.httpserver",
             "jdk.management",
             "jdk.net",
             "jdk.security.auth",
@@ -1062,6 +1072,63 @@ tasks.configureEach {
             "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
                 "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +
                 "(or BAKEN_CORE_LIBRARY), or -PallowMissingBakenCore=true for a local installer that does not need it."
+        }
+    }
+}
+
+/*
+ * letta-mobile-qxy9d: Nucleus 3.0.1's startup pack (nucleusOptimization) merges every runtime jar
+ * into one flattened.jar (:desktop:flattenJars). The merge dedupes entry names first-wins, so the
+ * merged jar keeps ONE input jar's module-info.class and silently drops the other ~180 jars'
+ * descriptors: it claims one module's identity while containing every module's classes. With the
+ * sink's classpath the surviving descriptor is org.freedesktop.dbus.transport.jre
+ * (dbus-java-transport-native-unixsocket, which filekit-dialogs pulls in), and it `requires
+ * org.freedesktop.dbus` -- the core jar's descriptor that the merge dropped. jdeps
+ * (verifyBundledModules below) resolves that stale descriptor as a root module and dies: "Module
+ * org.freedesktop.dbus not found, required by org.freedesktop.dbus.transport.jre" -- a hard
+ * module-resolution error that --ignore-missing-deps does not cover. A merged classpath jar is not
+ * a module, so strip every module-info.class (root and META-INF/versions/<n>) from it: JPMS
+ * consumers then analyze its classes instead of resolving a descriptor that no longer describes
+ * anything, and the app itself runs the jar on the classpath, where descriptors are never read.
+ */
+// withType().configureEach, not tasks.named(): the plugin registers flattenJars lazily, after this
+// script body runs, and the type filter never realizes tasks (like the configureEach blocks above).
+tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class.java).configureEach {
+    val staleModuleDescriptor = Regex("META-INF/versions/\\d+/module-info\\.class")
+    doLast {
+        val merged = flattenedJar.get().asFile
+        ZipFile(merged).use { zip ->
+            val descriptors = zip.entries().asSequence()
+                .filter { it.name == "module-info.class" || staleModuleDescriptor.matches(it.name) }
+                .map { it.name }.toSet()
+            if (descriptors.isEmpty()) return@doLast
+            val rewritten = File(merged.parentFile, "${merged.name}.without-module-infos")
+            ZipOutputStream(BufferedOutputStream(rewritten.outputStream(), 1 shl 16)).use { out ->
+                zip.entries().asSequence().filter { it.name !in descriptors }.forEach { entry ->
+                    val copy = ZipEntry(entry.name).apply {
+                        time = entry.time
+                        if (entry.method == ZipEntry.STORED) {
+                            method = ZipEntry.STORED
+                            size = entry.size
+                            crc = entry.crc
+                            compressedSize = entry.size
+                        } else {
+                            method = ZipEntry.DEFLATED
+                        }
+                    }
+                    out.putNextEntry(copy)
+                    zip.getInputStream(entry).copyTo(out)
+                    out.closeEntry()
+                }
+            }
+            Files.move(
+                rewritten.toPath(), merged.toPath(),
+                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
+            )
+            logger.lifecycle(
+                "flattenJars: dropped ${descriptors.size} stale module-info descriptor(s) from the merged jar; " +
+                    "a merged classpath jar is not a module.",
+            )
         }
     }
 }

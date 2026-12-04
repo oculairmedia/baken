@@ -166,9 +166,18 @@ jobs:
           path: android-compose/desktop/src/main/graalvm/reachability-metadata.json
           if-no-files-found: error
 
+      # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
+      # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
+      # Restore-only (default save-cache: false): desktop.yml's linux-desktop job owns the
+      # ubuntu-22.04 cache entry and saves it from main pushes; dispatch builds never save.
+      - name: Build the Rust core (host library, ffi-release)
+        id: core
+        uses: ./.github/actions/baken-core
+
       # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
       - name: Build the native installers
         env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
           NATIVE_ARGS: ${{ inputs.native_args }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
