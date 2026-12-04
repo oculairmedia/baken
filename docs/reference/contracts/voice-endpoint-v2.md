@@ -1,7 +1,7 @@
 # Voice endpoint v2: host-mediated hands-free turns and live calls
 
 Status: **PROPOSED contract, written first (epic letta-mobile-jmi80, stage H1).** Three workers build against this text:
-the host handler, the client engines and the live call. Fixtures and per-method specs follow in later commits; until
+the host handler, the client engines and the live session. Fixtures and per-method specs follow in later commits; until
 then this document and the Kotlin wire types in `data/voice/host/v2/` are the contract.
 
 Extends [voice endpoint v1](voice-endpoint-v1.md) under its coexistence rules: a **new capability family
@@ -10,7 +10,8 @@ highest family both sides advertise. v1 (shared speech-server setup, `voice.tran
 stays the cascade-mode and fallback path.
 
 Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/host/v2/`
-(core, settings, wake, device), `.../v2/turn/` (hands-free turn), `.../v2/live/` (live call, call-stream codec).
+(settings, wake catalog, device), `.../v2/base/` (names, id and sample types, error codes), `.../v2/turn/` (hands-free turn, decision seam),
+`.../v2/live/` (live session: Realtime-shaped events).
 
 ## Who owns what
 
@@ -18,7 +19,7 @@ Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commo
 | --- | --- |
 | **Client** (phone, desktop) | Microphone and speaker, on-device wake detection over the armed phrases, endpointing (the ear), on-device speech recognition (Nucleus `speech-recognition`), playback, honest playback acks, gestures, ringing, per-device wake sensitivity and calibration. |
 | **Host** (Iroh wrapper / App Server) | Device identity (the paired peer), active-device fencing (liveness is the connection), conversation binding, turn creation in the canonical journal, call lifecycle and auto-end, consent, voice-host credentials, busy arbitration, the wake-phrase catalog and assignments, primary agent. |
-| **Voice host** (sidecar / duplex server) | Stateless engines behind a host-minted session: speech to text, typed decisions, fast lookup, grounding, speech synthesis, the duplex model, barge-in, the playback ledger, the guardrail. Never reached by a client. |
+| **Voice host** (speech server, decision model, duplex server) | Stateless engines behind a host-minted session: speech to text, the decision model, fast lookup, grounding, speech synthesis, the duplex adapter, barge-in, the playback ledger, the guardrail. Never reached by a client. |
 
 Consequences the contract enforces:
 
@@ -56,7 +57,7 @@ Consequences the contract enforces:
 | `voice.v2.turn.start` | `chat.send` | yes | One hands-free turn |
 | `voice.v2.turn.cancel` | `chat.send` | no | Cancel a turn by id (from any stream of the same peer) |
 | `voice.v2.turn.rejoin` | `chat.send` | yes | Re-attach to a turn after a reconnect |
-| `voice.v2.live.start` | `chat.send` | no | Open a live call; returns where the audio stream is |
+| `voice.v2.live.start` | `chat.send` | no | Open a live call; returns where its Realtime-shaped stream is |
 | `voice.v2.live.end` | `chat.send` | no | End a live call |
 | `voice.v2.live.state` | `chat.read` | no | The current call of this device, if any (reconnect) |
 
@@ -70,7 +71,7 @@ device send a message. A turn also requires the consent below.
 
 ```json
 {"contract_version": 2, "revision": "s-7", "primary_agent_id": "agent-a",
- "wake_assignments": [{"agent_id": "agent-a", "model_id": "hey_alba"}, {"agent_id": "agent-b", "model_id": "computer_v2"}],
+ "wake_assignments": [{"agent_id": "agent-a", "model_id": "wake_a"}, {"agent_id": "agent-b", "model_id": "wake_b"}],
  "catalog_revision": "c-3",
  "triage": {"input": "text"},
  "live": {"available": true, "seed_audio": "when_requested"},
@@ -99,7 +100,7 @@ device send a message. A turn also requires the consent below.
 
 ```json
 {"contract_version": 2, "revision": "c-3",
- "entries": [{"model_id": "hey_alba", "label": "Hey Alba", "sha256": "<64 lowercase hex>", "size_bytes": 206975,
+ "entries": [{"model_id": "wake_a", "label": "Wake phrase A", "sha256": "<64 lowercase hex>", "size_bytes": 206975,
               "default_sensitivity": 0.2, "licence": "Community model (personal use)", "dev_only": true}]}
 ```
 
@@ -112,7 +113,7 @@ before use. The session returns raw scores and the on-device listener gates by t
 
 ### Wake model bytes (`voice.v2.wake.asset`, streamed)
 
-Params `{"model_id": "hey_alba"}`. Frames: `{"event":"asset","offset":0,"bytes":"<base64>"}` of at most 64 KiB of model
+Params `{"model_id": "wake_a"}`. Frames: `{"event":"asset","offset":0,"bytes":"<base64>"}` of at most 64 KiB of model
 bytes each, `offset` the byte position (gap-free), then a final response `{"model_id","size_bytes","sha256"}`. Unknown id:
 `voice.v2.unknown_model`. The client resumes with `"from_offset"`. The host serves only catalog entries.
 
@@ -163,7 +164,7 @@ Request params:
 
 ```json
 {"turn_id": "voice-6f1c", 
- "target": {"wake_model_id": "hey_alba", "focus": {"agent_id": "agent-a", "conversation_id": "conv-1"}},
+ "target": {"wake_model_id": "wake_a", "focus": {"agent_id": "agent-a", "conversation_id": "conv-1"}},
  "input": {"kind": "text", "text": "what's happening in Toronto this weekend", "language": "en"},
  "follow_up": {"of_turn": "voice-6f0a"}}
 ```
@@ -229,129 +230,167 @@ expired turn: `voice.v2.unknown_turn`. A turn of another peer is `voice.v2.unkno
 is `voice.busy` (retryable). A turn whose device is not active is `voice.v2.standby`. The voice host's own capacity limits also surface as
 `voice.busy`.
 
-## VoiceDecisionModel: the seam
+## Pipeline, not a mode
 
-The triage engine is replaceable. The shared interface `VoiceDecisionModel` (in `data/voice/host/v2/turn/`) is:
+Hands-free and live voice are **not a new mode or screen**. They are the existing voice mode with a different pipeline selected
+behind the existing seams: a server-triage ear and a triage-aware responder on `VoiceLoop` (`VoiceEar`, `VoiceResponder`,
+`VoiceMouth`), and a live session behind `AudioCapture` / `AudioPlayer`. The contract names everything by role (pipeline,
+decision model, live session), never by a persona. The persona and voice of the agent's speech are the host's business and are
+never sent by a client.
+
+## VoiceDecisionModel: the pluggable decision seam
+
+Whether an utterance is for the agent, how to answer it and whether it needs a live call is decided by a **decision model**
+behind one seam, `VoiceDecisionModel` (`data/voice/host/v2/turn/`): **typed questions in, probabilities out**.
 
 ```kotlin
-interface VoiceDecisionModel { suspend fun decide(request: VoiceDecisionRequest): VoiceDecisionOutcome }
+interface VoiceDecisionModel { suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement }
 ```
 
-`VoiceDecisionRequest` is the utterance text (and, only when `triage.input` is `audio`, a handle to the audio), the
-bounded follow-up context, the bound agent and whether a live call is possible. `VoiceDecisionOutcome` is the typed route
-(`Ignore`, `Answer`, `Lookup`, `QuickAction`, `Escalate`) the `decision` frame carries. The host implements it in front of the voice
-host's typed-question model (today Jev: `addressed`, `needs_dialogue`, `needs_lookup`, `needs_agent`, and the action
-decider); the route table (quick action first, then timer status, then addressed below 0.5 is ignore, then needs-dialogue
-escalates, then lookup, then a self-contained question, otherwise small talk escalates) is host-internal. Clients never
-implement it except as a test double; the client side of the seam is the engine that maps `decision` frames onto the voice
-loop (`VoiceUtterance.immediateReply`, `VoiceDecision.AnsweredByEar` / `Act`, and a new escalate-to-call decision).
+A `VoiceJudgementRequest` is the utterance, the bounded follow-up context and a list of `VoiceQuestion`s (`score`, `choice` or
+`yes_no`, each with an id, instructions and criteria); a `VoiceJudgement` maps each question id to a probability (or, for a choice,
+a probability per criterion). A pure `VoiceTriagePolicy` turns the probabilities into a `VoiceDecisionOutcome`
+(`Ignore`, `Answer`, `Lookup`, `QuickAction`, `Escalate`), which the `decision` frame carries as its `route`, and
+`VoiceDecisionOutcome.toVoiceDecision()` maps onto the existing `VoiceDecision` (`Respond`, `Act`) for the loop; ignore and escalate
+have no `VoiceDecision` today, and the escalate-to-call decision is a loop addition for the engines worker.
 
-## Live call
+**Host-internal, documented here but not exposed.** The default implementation is **TypeSafe Jev**, reached by the host with the
+API key the host already stores as the `typesafe-jev` service credential (see `TypeSafeJevAdapter`, `POST /v1/systemone`,
+`servicecredentials`). The key never leaves the host, no client calls Jev, no method of this contract names it, and a missing
+or refused credential surfaces to the client only as a `decision` of `answer` with the turn continuing through the agent (the
+host's `VoiceJudgement.Unavailable`), never as a Jev error. Another model (a local classifier, another provider) plugs in
+by implementing the seam on the host. The default question set and truth table (quick action first, then timer status, then
+not-addressed below 0.5 ignores, then needs-dialogue escalates, then lookup, then a self-contained question, otherwise small
+talk escalates) is the host's tuning, not a wire fact.
 
-A live call is a duplex speech-to-speech session with the bound agent's voice, started from a triaged turn or directly.
+## Live session (Realtime-shaped)
 
-### `voice.v2.live.start` (control method)
+A live call is a duplex speech session with the bound agent. **The client-facing live session is the OpenAI Realtime API's event
+shape**, not a bespoke protocol of ours: the host relays Realtime-shaped JSON events over Iroh, so a client engine written for
+that shape works against any backend the host puts behind it. The PersonaPlex/Moshi duplex server is the **first adapter** behind
+it on the host; its own frames are an adapter concern (see *Adapter notes*), never part of this contract.
 
-Params `{"turn_id"?, "target"?, "seed_audio"?}`: `turn_id` seeds the call with the triaged turn (its transcript is already in the
-journal; the host holds the decision); without it a `target` as in `turn.start` starts a call cold. `seed_audio` is the base64
-24 kHz WAV of the utterance, sent **only** when the decision frame said `seed_audio_requested`. The host checks, in order:
-the device is active (`voice.v2.standby`), consent, busy (`voice.busy` when a call or a turn runs, or the voice host holds its
-single session: **busy result**), then mints the voice-host session. Result:
+### `voice.v2.live.start`, `live.end`, `live.state` (control methods)
+
+`live.start` params `{"turn_id"?, "target"?, "seed_audio"?}`: `turn_id` seeds the call with the triaged turn (its transcript is
+already in the journal and the host holds the decision); without it a `target` as in `turn.start` starts a call cold. `seed_audio` is
+the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `decision` frame said `seed_audio_requested`. The host
+checks, in order: the device is active (`voice.v2.standby`), consent, busy (`voice.busy` while a call or a turn runs, or the adapter
+holds its single session), then mints the backend session. Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
- "transport": {"alpn": "/letta/voice-call/1", "codec": "opus", "sample_rate_hz": 24000, "channels": 1, "frame_samples": 1920}}
+ "transport": {"alpn": "/letta/voice-live/1", "audio_format": "pcm16", "sample_rate_hz": 24000, "channels": 1}}
 ```
 
-The client then opens the audio stream (below) and sends `session.hello` with the `call_id`. If the stream does not open within 10 s the
-host ends the call (`ended` reason `setup_failed`). A call is a turn source: what the user and the agent say becomes journal turns of the
-bound conversation (the host writes them; the client does not).
+The client then opens the stream and waits for `session.created`. If the stream does not open within 10 s the host ends the call
+(`voice.ended` reason `setup_failed`). What the user and the agent say becomes journal turns of the bound conversation, written
+by the host.
 
-`voice.v2.live.end` params `{"call_id", "reason"}` ends it (`ended` reason `client_end`); idempotent. `voice.v2.live.state`
-returns `{"call_id"?, "state": "none"|"connecting"|"live"|"ending"}` for a client that restarted mid-call: it may re-open the
-audio stream for the same `call_id` within `device_grace_ms` and gets `session.created` again.
+`live.end` params `{"call_id", "reason"}` ends the call; idempotent. `live.state` returns `{"call_id"?, "state": "none"|"connecting"|"live"|"ending"}`
+for a client that restarted mid-call; it may re-open the stream for the same `call_id` within `device_grace_ms` and gets
+`session.created` again.
 
-### Audio stream: a dedicated ALPN
+### The stream: a dedicated ALPN carrying Realtime events
 
-Call audio rides its own Iroh connection on ALPN **`/letta/voice-call/1`** (the existing ALPNs are `/letta/appserver/0`,
-`/letta/a2a/0` and the `meridian/canvas-*` family; this one follows the `/letta/<name>/<n>` form). One bi-stream per call, the
-connection accepted only from a peer with an authenticated App Server connection (the canvas rule), the peer must be the active
-device that called `live.start`.
+One Iroh connection on ALPN **`/letta/voice-live/1`** (existing ALPNs: `/letta/appserver/0`, `/letta/a2a/0`, `meridian/canvas-*`), one
+bi-stream per call, accepted only from a peer with an authenticated App Server connection (the canvas rule), and only from the
+active device that called `live.start`. Every frame is one **Realtime event as a UTF-8 JSON object**, length-delimited exactly like
+`IrohFrameCodec` plain frames (4-byte big-endian length, then the JSON; at most 1 MiB; audio events carry at most 64 KiB of decoded
+audio). There is no other framing, no kind byte and no binary audio: audio travels base64 inside events, as in Realtime.
 
-Why not an `admin_rpc` stream: audio is continuous and latency-bound, and the admin stream is JSON with base64 (a third
-more bytes), one 1 MiB frame cap and shared head-of-line blocking with feed pushes and other control traffic; a dedicated
-connection isolates a stalled control stream from the call and lets a call be torn down by closing one connection. Why not a v2
-*stream type* on the App Server ALPN: it would need a new per-stream preamble inside the one protocol every host serves, whereas the ALPN is
-negotiated by QUIC, refused cheaply by a host that lacks it (capability `voice_endpoint_v2` says it does not), and versioned in its own name
-(`/1`). The Iroh frame codec is reused: each frame is length-delimited exactly as `IrohFrameCodec` plain frames (4-byte
-big-endian length, then the payload), and the payload is `kind (1 byte) + body`:
+Why a dedicated ALPN and not an `admin_rpc` stream or a stream type on the App Server ALPN: a call is continuous and latency-bound
+and must not share head-of-line blocking, flow control or teardown with feed pushes and control traffic; a separate QUIC connection
+isolates it, a host without it refuses it cheaply (it also does not advertise `voice_endpoint_v2`), and its version is in its name.
+Only the *carrier* is ours; the *payload* is Realtime's.
 
-| Kind | Dir | Body |
-| --- | --- | --- |
-| `0x01` audio up | C to H | `position` u64 BE (the sample index of the packet's first sample on the microphone timeline of this call) + one Opus packet (24 kHz mono, 80 ms = 1920 samples) |
-| `0x02` audio down | H to C | `position` u64 BE (sample index on the **call stream**, from 0 at call start) + one Opus packet |
-| `0x10` control | both | UTF-8 JSON object, see below |
+Unknown event types and fields are ignored, never fatal. There is no application ping, heartbeat or lease: the connection is the
+liveness. Audio is **`pcm16`, 24 000 Hz, mono, little-endian**, the Realtime format; a compressed format (Opus) is an additive
+`audio_format` value, an open question below.
 
-Unknown kinds are ignored, never fatal. There is no application ping; QUIC keepalive and the connection are the liveness.
-Raw PCM (`codec: "pcm_s16le"`, kind bodies identical with PCM in place of the packet) is the fallback when a platform lacks Opus; the codec is
-named in `live.start`'s result and the client must support the named one or end the call (`voice.v2.unsupported_codec`).
+**Positions are integer samples.** Every position, offset and range counts samples at the session's sample rate from the start of
+the stream it belongs to, as JSON integers (`*_sample` fields). Realtime's millisecond fields (`audio_start_ms`, `audio_end_ms`)
+become `audio_start_sample` and `audio_end_sample`; this is the one deliberate deviation from Realtime's field names. There are no
+float seconds anywhere.
 
-**Positions are integers.** Every position, range and acknowledgement counts **samples at the call's sample rate**
-(24 000 Hz), as JSON integers or u64s. There are no float seconds anywhere in the contract (the prototype's `frame_s: 0.08`,
-`pos: 12.48` become `frame_samples: 1920`, `position: 299520`).
-
-### Control messages (Realtime-shaped)
-
-JSON objects on kind `0x10` with a `type`, named in the vocabulary of realtime speech APIs where one fits. Host to client:
-
-| `type` | Fields | Meaning |
-| --- | --- | --- |
-| `session.created` | `call_id`, `epoch`, `sample_rate_hz`, `frame_samples` | Sent once the voice host's session is ready (after prompt load). **The client sends no audio before it.** `epoch` fences acks: an ack with another epoch is ignored. Sent again on a re-open. |
-| `input_audio.speech_started` / `input_audio.speech_stopped` | `position` | The host's server-side detection of the user speaking, for the avatar; optional to act on. |
-| `response.text.delta` | `turn`, `text` | A piece of text the agent is saying; display only. |
-| `response.audio.flush` | `epoch`, `turn`, `from`, `to` | The user's interruption was confirmed: **discard buffered audio in the sample range `[from, to)` immediately** and count it dropped. |
-| `conversation.item` | `item` | A typed timeline row (below). |
-| `session.end_proposed` | `proposal_id`, `reason`, `grace_ms` | The host proposes ending the call (auto-end). The call ends after `grace_ms` unless the client sends `session.end_cancel`. |
-| `session.ended` | `reason` | The call is over. Last message. |
-| `error` | `code` | A closed code (below); the call ends after it unless the code says otherwise. |
+### Events
 
 Client to host:
 
-| `type` | Fields | Meaning |
+| Event | Fields | Meaning |
 | --- | --- | --- |
-| `session.hello` | `call_id` | First message on the stream. |
-| `playback.ack` | `epoch`, `position`, `played`, `dropped`, `buffered` | About every 100 ms of consumed audio and at once on any drop or flush. `position`: samples consumed (played plus dropped or flushed) since call start; `played`: samples actually played; `dropped`: `[{"from","to"}]` sample ranges dropped (underrun, overflow, flush) since the previous ack; `buffered`: samples still buffered. Sent only after `session.created`. |
-| `session.end_cancel` | `proposal_id` | The user kept talking or tapped "keep talking"; the proposal is void. |
-| `session.end` | `reason` | The user ended the call. |
+| `session.update` | `session: {input_audio_format?, output_audio_format?, turn_detection?}` | Sent once, after `session.created`. Only the audio format (`pcm16`) and `turn_detection` (`{"type":"server_vad"}`, the default, or `{"type":"none"}` for manual commit) are honoured; `instructions`, `voice`, `model`, `tools` and anything else are **ignored**: persona, voice and tools are host-owned. Answered by `session.updated`. |
+| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio. Sent only after `session.created`. |
+| `input_audio_buffer.commit` | none | Manual turn end when `turn_detection` is `none`. |
+| `input_audio_buffer.clear` | none | Drop uncommitted audio. |
+| `conversation.item.truncate` | `item_id`, `content_index`, `audio_end_sample` | **Barge-in.** The reply item was interrupted: `audio_end_sample` is how many samples of that item's audio the client actually played. The host discards the rest and ends the item there. |
+| `response.cancel` | `response_id`? | Stop the current response. |
+| `output_audio_buffer.progress` (extension) | `item_id`, `content_index`, `played_sample`, `dropped`: `[{"from","to"}]`, `buffered_sample` | Honest playback report, about every 100 ms of consumed audio and at once on any drop or clear. Optional: without it timeline rows stop at `spoken` and truncation offsets are the client's `audio_end_sample` alone. `dropped` ranges count audio cleared on barge-in as dropped. |
+| `voice.end_cancel` (extension) | `proposal_id` | Cancel the host's end proposal. |
+| `voice.end` (extension) | `reason` | The user ended the call. |
 
-A client that sends no acks still has a working call; segments then stop at *sent* and interruption offsets are unknown. The
-client reports **honestly**: audio cleared on a flush counts as dropped.
+Host to client:
 
-**Timeline rows** (`conversation.item`): `{"id": 12, "kind": "lookup"|"action", "phase": <enum>, "turn": 3, "text"?}` with
-`phase` one of `checking`, `ready`, `spoken` (queued to the model), `played` (confirmed heard by acks; the only phase that
-means the user heard it), `paused`, `resumed`, `interrupted`, `dropped`, `cancelled`, `failed`, `refused` (no evidence; the agent says so).
-`turn` is a small integer ordinal in the call, not text; `text` is the answer, only on `ready` and `spoken`, at most 300 characters. A client
-ignores kinds and phases it does not know. The host's guardrail activity is internal and has no row.
+| Event | Fields | Meaning |
+| --- | --- | --- |
+| `session.created` | `session: {call_id, input_audio_format, output_audio_format, sample_rate_hz, turn_detection}` | The backend session is ready. **No audio before it.** Sent again on a re-open. |
+| `session.updated` | `session` | The effective configuration. |
+| `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). |
+| `input_audio_buffer.speech_stopped` | `item_id`, `audio_end_sample` | Server VAD end. |
+| `input_audio_buffer.committed` | `item_id`, `previous_item_id`? | The user's turn became an item. |
+| `conversation.item.created` / `conversation.item.done` | `item` | A timeline row; see items. |
+| `conversation.item.truncated` | `item_id`, `content_index`, `audio_end_sample` | The host applied the truncation. |
+| `response.created` | `response: {id}` | The agent starts a reply. |
+| `response.audio.delta` | `response_id`, `item_id`, `content_index`, `sample_offset`, `delta` (base64 pcm16) | Reply audio. `sample_offset` is the integer index of the delta's first sample within that item's audio, so a client can truncate exactly. |
+| `response.audio_transcript.delta` | `response_id`, `item_id`, `delta` | Text of what the agent is saying (display only). |
+| `response.text.delta` | `response_id`, `item_id`, `delta` | Reply text of a text-only response. |
+| `response.audio.done` | `response_id`, `item_id`, `content_index`, `audio_samples` | The item's audio is complete. |
+| `response.done` | `response: {id, status}` | `status`: `completed`, `cancelled`, `incomplete` (barge-in or failure), `failed`. |
+| `voice.end_proposed` (extension) | `proposal_id`, `reason`, `grace_ms` | The host proposes ending the call (auto-end); it ends after `grace_ms` unless cancelled. The client keeps no timer and only cancels. |
+| `voice.ended` (extension) | `reason` | The call is over; the last event. |
+| `error` | `error: {type, code}` | A failure; `code` is from the closed set below. The call ends after it unless the code says otherwise. |
 
-**Auto-end.** The host classifies the user's closing (typed probability, 0.8 confidence in the alpha), and applies the
-conditions the prototype did (confident, not a question, nothing pending, speaker finished, 1.2 s after the goodbye) plus an idle backstop
-of 20 s. It sends `session.end_proposed` with `grace_ms` (1750); the **client only cancels**. Reasons: `user_goodbye`, `idle`, `agent_unavailable`,
-`device_changed` (these also appear in `session.ended`). The client keeps no end timer and sends no utterance to the host for it:
-the host hears the same mic stream.
+**Items.** `item` is `{"id", "type", ...}`. A spoken turn is a Realtime `message` item (`role` `user` or `assistant`, `content`
+with `transcript`). **Helper and tool activity are typed timeline rows**: a `function_call` item with `name` `lookup` or `action`
+and a `phase` (an extension field), one of `checking`, `ready`, `spoken` (queued to the model), `played` (confirmed heard by the
+progress reports; the only phase that means the user heard it), `paused`, `resumed`, `interrupted`, `dropped`, `cancelled`, `failed`,
+`refused` (no evidence; the agent says so). `text` (the answer, at most 300 characters) appears only on `ready` and `spoken`. A
+client ignores item types and phases it does not know. The backend's guardrail and routing activity is internal and has no row.
 
-**Interruption** is entirely the host's decision (tentative pause, resume on a backchannel, confirm after sustained speech or a correction word);
-the client keeps streaming the microphone, honours `response.audio.flush` and keeps acking. Hands-free direct answers have no voice barge-in (tap
-to stop calls `voice.v2.turn.cancel`).
+**Auto-end** is entirely the host's: it classifies the user's closing, applies its conditions and an idle backstop, and proposes with
+`voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`, `device_changed`). The client sends no utterance for it; the
+host hears the same microphone stream. Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
 
-**Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; Baken's tuned
-capture constants apply (900 ms end silence, 160 ms pre-roll), re-tuned on device. On a live call, echo cancellation is the platform's; the contract
-carries no echo knobs.
+**Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
+Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.
+
+### Adapter notes: Realtime event <-> current duplex server frame
+
+Not our contract; for the host's first adapter, the PersonaPlex/Moshi duplex server (its WebSocket frames are a first byte kind,
+then the payload).
+
+| Realtime event (client facing) | Duplex server frame (adapter side) |
+| --- | --- |
+| `session.created` | kind `0x00` handshake, plus the first `0x07` event `playback` (its `epoch` is kept by the adapter and stamped on acks; the client never sees it) |
+| `input_audio_buffer.append` | kind `0x01`, Ogg/Opus 24 kHz mono 80 ms: the adapter re-encodes the pcm16 |
+| `response.audio.delta` | kind `0x01` downstream, decoded to pcm16; `sample_offset` counted by the adapter per item from its segment ledger |
+| `response.audio_transcript.delta` | kind `0x02` text piece |
+| `input_audio_buffer.speech_started` (+ client clears) | `0x07` `flush` `{epoch, turn, from, to}` (confirmed interruption); frame seconds converted to samples at 24 kHz (`frame_s` 0.08 = 1 920 samples) |
+| `conversation.item.truncate` / `output_audio_buffer.progress` | kind `0x08` ack `{epoch, pos, played, drops, buf}`, seconds computed from samples |
+| `conversation.item.created` (`function_call`, `phase`) | `0x07` `helper` `{id, what, kind, turn, answer}`: `what` becomes `phase`, `kind` becomes `name`, `turn` text becomes an ordinal (never forwarded) |
+| `error` | kind `0x05` |
+| `voice.end_proposed` | the host's own auto-end classifier; no frame |
+| seed (`live.start` `turn_id` / `seed_audio`) | kind `0x09`, sent by the adapter, never by a client |
+| (none) | kinds `0x03` control (reserved) and `0x06` ping: internal to the adapter |
+
+The adapter also owns, and never exposes: sampling knobs (`/api/tune`), traces, `build-info`, the seed query parameters, the persona
+`text_prompt` and `voice_prompt`, and the carry-over line.
 
 ### Call error set
 
-`error.code` on the call stream and the failures of `live.start` use codes from the one family table below; the ones a call can end with are
-`voice.busy`, `voice.v2.standby`, `voice.consent_required`, `voice.v2.call_ended`, `voice.v2.unsupported_codec`, `voice.upstream_unreachable`,
-`voice.upstream_timeout`, `voice.upstream_bad_response` and `internal`.
+`error.error.code` and the failures of `live.start` use codes from the one family table below; a call can end with `voice.busy`,
+`voice.v2.standby`, `voice.consent_required`, `voice.v2.call_ended`, `voice.v2.unsupported_codec` (a format the client cannot do),
+`voice.upstream_unreachable`, `voice.upstream_timeout`, `voice.upstream_bad_response` and `internal`.
 
 ## Errors (closed set)
 
@@ -406,12 +445,14 @@ words, the wake audio, the voice host's internal fields.
 2. **Voice conversation per agent**: a dedicated, reused conversation (built). Alternatives: one new conversation per day, or per call.
 3. **Who owns timers**: the host (built for the alpha) or the device (phone alarms when backgrounded)? Typed `quick_action` supports both.
 4. **`triage.input: "audio"`**: shipped as a possibility; today's decision model needs text only. Keep the option or drop it?
-5. **Auto-end cancel path**: only on the call stream (built). Should `voice.v2.live.end_cancel` exist as a control-method fallback when the
+5. **Auto-end cancel path**: only on the live stream (built, `voice.end_cancel`). Should a control-method fallback exist when the
    stream is down? Without it a dead stream means the call ends after `grace_ms`.
 6. **Standby grace** `device_grace_ms` = 20 s (the prototype's lease TTL): right for a phone that backgrounds?
 7. **Rejoin audio**: replay the last seconds from a memory ring or never (built: never, `speech_gap` instead).
 8. **Takeover default**: the alpha always sends `takeover: true`; should production ask the user before taking over a live
    device? The contract allows both.
-9. **Codec**: Opus mandatory on Android (MediaCodec, API 29+); is the PCM fallback worth keeping for desktop and web?
+9. **Live audio format**: Realtime's `pcm16` at 24 kHz is about 384 kbit/s each way as base64 JSON. Over relay that may be too much; an Opus `audio_format` is an additive value (Android MediaCodec, API 29+). Decide after the alpha's latency and bandwidth measurement.
 10. **Capability split**: one `voice_endpoint_v2` for hands-free and call, or `voice_endpoint_v2_live` so a host without the duplex server serves hands-free only
     (recommended; not built, it would be an additive capability in v2 itself).
+11. **Realtime extensions**: three events are ours (`output_audio_buffer.progress`, `voice.end_proposed`/`voice.end_cancel`/`voice.end`/`voice.ended`) and one field (`phase`) because Realtime has no equivalents; `*_sample` replaces its millisecond fields. Acceptable deviations, or lobby for neither?
+12. **Decision model**: the contract fixes the seam and keeps the default (TypeSafe Jev with the host's `typesafe-jev` credential) host-internal. Should a host without that credential serve hands-free through a rule-based fallback instead of `answer`-always?

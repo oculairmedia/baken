@@ -889,11 +889,11 @@ Names, limits, error codes and value types shared by every v2 message: [HostVoic
 
 # Package com.letta.mobile.data.voice.host.v2.turn
 
-One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the [VoiceDecisionModel](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.turn/-voice-decision-model/index.html) seam the host implements in front of its triage engine.
+One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the [VoiceDecisionModel](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.turn/-voice-decision-model/index.html) seam (typed questions in, probabilities out) the host implements, by default with TypeSafe Jev.
 
 # Package com.letta.mobile.data.voice.host.v2.live
 
-One live call: starting and ending it, the dedicated call stream's frame codec ([CallStreamCodec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-call-stream-codec/index.html)), the control messages in both directions, typed timeline rows, playback acknowledgements in samples, and the [LiveCallSession](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-call-session/index.html) the client drives.
+One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and [LiveEvent](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-event/index.html), the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. [LiveSession](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-session/index.html) is what the live-session pipeline drives.
 
 # Package com.letta.mobile.data.voice.host.client
 
