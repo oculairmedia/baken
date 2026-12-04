@@ -40851,6 +40851,7 @@ public final class com/letta/mobile/data/node/info/RuntimePatchBootLineObserver 
 public final class com/letta/mobile/data/node/info/RuntimePatchSet {
 	public static final field Companion Lcom/letta/mobile/data/node/info/RuntimePatchSet$Companion;
 	public static final field SOURCE_BOOT_LINE Ljava/lang/String;
+	public static final field SOURCE_STATUS_FILE Ljava/lang/String;
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -40895,6 +40896,11 @@ public abstract interface class com/letta/mobile/data/node/info/RuntimePatchSetS
 
 public final class com/letta/mobile/data/node/info/RuntimePatchSetSource$Companion {
 	public final fun getUnknown ()Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;
+}
+
+public final class com/letta/mobile/data/node/info/RuntimePatchStatusFileSource : com/letta/mobile/data/node/info/RuntimePatchSetSource {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun current ()Lcom/letta/mobile/data/node/info/RuntimePatchSet;
 }
 
 public final class com/letta/mobile/data/node/info/StoreFormatVersion {

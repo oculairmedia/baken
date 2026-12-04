@@ -13,18 +13,23 @@ fun interface RuntimePatchSetSource {
     }
 }
 
-/** Parses the patch loader's boot summary, `lcp-patches applied=N skipped=M`. */
+/**
+ * Parses the patch loader's boot summary, `lcp-patches applied=N skipped=M ids_sha256=<hex>`. The
+ * digest is optional: a loader that predates it prints the counts only.
+ */
 object RuntimePatchBootLine {
-    private val SUMMARY = Regex("""\blcp-patches applied=(\d{1,6}) skipped=(\d{1,6})\b""")
+    private val SUMMARY = Regex("""\blcp-patches applied=(\d{1,6}) skipped=(\d{1,6})\b(?: ids_sha256=([0-9a-f]{64})\b)?""")
 
     /** The set [line] reports, or null when it is not the boot summary. */
-    fun parse(line: String): RuntimePatchSet? = SUMMARY.find(line)?.let { match ->
-        RuntimePatchSet(
-            source = RuntimePatchSet.SOURCE_BOOT_LINE,
-            applied = match.groupValues[1].toInt(),
-            skipped = match.groupValues[2].toInt(),
-        )
-    }
+    fun parse(line: String): RuntimePatchSet? =
+        SUMMARY.find(line)?.let { match ->
+            RuntimePatchSet(
+                source = RuntimePatchSet.SOURCE_BOOT_LINE,
+                applied = match.groupValues[1].toInt(),
+                skipped = match.groupValues[2].toInt(),
+                digest = match.groupValues[3].ifEmpty { null },
+            )
+        }
 }
 
 /**
@@ -40,4 +45,17 @@ class RuntimePatchBootLineObserver : RuntimePatchSetSource {
     }
 
     override fun current(): RuntimePatchSet = last.value
+}
+
+/**
+ * Reads the boot summary the patch loader writes to its status file (`LETTA_PATCH_STATUS_FILE`), for an
+ * App Server this node does not supervise. [read] returns the file's text, or null when it is absent
+ * or unreadable; it is read on every call, so an App Server restart's new summary is seen at once.
+ */
+class RuntimePatchStatusFileSource(private val read: () -> String?) : RuntimePatchSetSource {
+    override fun current(): RuntimePatchSet =
+        runCatching(read).getOrNull()
+            ?.let(RuntimePatchBootLine::parse)
+            ?.copy(source = RuntimePatchSet.SOURCE_STATUS_FILE)
+            ?: RuntimePatchSet.UNKNOWN
 }

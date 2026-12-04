@@ -3,7 +3,22 @@
 `letta-code-patch-register.mjs` is passed to the Meridian App Server as
 `NODE_OPTIONS=--import=file://…/letta-code-patch-register.mjs`; it registers
 `letta-code-patch-loader.mjs`, which rewrites the deployed `letta.js` bundle at load time
-(the `lcp-*` patches; the boot log reports `lcp-patches applied=N skipped=M`).
+(the `lcp-*` patches; the boot log reports `lcp-patches applied=N skipped=M ids_sha256=<hex>`).
+
+## Boot summary and status file
+
+`ids_sha256` is the lowercase hex sha256 of the applied patch ids, sorted and joined with `\n`. A
+patch id is the step's name in the loader's `PATCH_STEPS`; a step that lands several units reports
+`<id>`, `<id>#2`, ... so the list always has `applied` entries. Two App Servers with the same
+digest applied the same patches; `node.info` reports it as `runtime_patches.patch_ids_sha256`.
+
+With `LETTA_PATCH_STATUS_FILE` set, the loader also writes the same summary line (without the
+`[letta-code-patch]` prefix) to that file, replacing it through a rename. The wrapper reads it with
+`--runtime-patch-status-file`, because a separate `meridian-iroh-wrapper` unit cannot see the App
+Server's stderr. The repository units use `/run/meridian-appserver/lcp-patches.status`: systemd
+removes that runtime directory when the App Server stops, so a summary from an earlier boot is never
+read. A write failure only logs a `WARN`; the App Server still starts. Tests:
+`test/patch-loader-ids-digest.test.ts`.
 
 ## Bundle parity
 
