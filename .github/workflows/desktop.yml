@@ -23,6 +23,8 @@ on:
     paths:
       - ".github/workflows/desktop.yml"
       - ".github/workflows/release.yml"
+      - ".github/actions/baken-core/**"
+      - "core/**"
       - "scripts/desktop/**"
       - "scripts/tests/test_desktop_packaging*.py"
       - "scripts/tests/desktop_packaging_fixtures.py"
@@ -153,12 +155,18 @@ jobs:
           path: D:\rb\work\sdk
           key: ${{ steps.rive-sdk.outputs.cache-primary-key }}
 
+      - name: Build the Rust core (baken_core.dll, ffi-release)
+        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore).
+        id: core
+        uses: ./.github/actions/baken-core
+
       - name: Build Windows EXE + MSI installers
         env:
           # WiX still resolves source files through MAX_PATH-limited Win32 APIs.
           # Keep this at the drive root; the bundled npm graph contains paths
           # long enough to overflow even RUNNER_TEMP/letta-desktop-build.
           LETTA_DESKTOP_BUILD_DIR: D:\l
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         # Non-minified distributable: builds EXE/MSI without the ProGuard pass.
         # The *Release* variant runs proguardReleaseJars, which fails on JDK 26
         # ("can't find superclass java.lang.Object") because ProGuard can't see
@@ -184,6 +192,13 @@ jobs:
         run: |
           $dll = Get-ChildItem 'D:\l\compose\binaries\main\app\*\app\resources\rive_desktop_bridge.dll' -ErrorAction SilentlyContinue
           if (-not $dll) { throw "rive_desktop_bridge.dll is missing from the packaged app resources" }
+          Write-Host "Packaged $($dll.FullName) ($($dll.Length) bytes)"
+
+      - name: Verify the Rust core is in the app image
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem 'D:\l\compose\binaries\main\app\*\app\resources\baken_core.dll' -ErrorAction SilentlyContinue
+          if (-not $dll) { throw "baken_core.dll is missing from the packaged app resources" }
           Write-Host "Packaged $($dll.FullName) ($($dll.Length) bytes)"
 
       - name: Verify the installers carry only Windows x64 native code and stay in budget
@@ -333,9 +348,19 @@ jobs:
           path: ${{ runner.temp }}/linux-rive-smoke/
           if-no-files-found: warn
 
+      - name: Build the Rust core (libbaken_core.so, ffi-release)
+        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore). This
+        # job owns the ubuntu-22.04 cache entry, so it saves it from main pushes.
+        id: core
+        uses: ./.github/actions/baken-core
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+
       - name: Build Linux x86-64 AppImage
         # Nucleus AppImage uses the real jpackage app image, JBR, Node and shared UI.
         # Includes the native EGL/OpenGL Rive renderer; packaging rejects a missing bridge.
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
 
       - name: Verify the shipped Linux desktop

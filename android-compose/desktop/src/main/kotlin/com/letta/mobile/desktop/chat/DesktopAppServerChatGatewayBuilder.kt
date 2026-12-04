@@ -208,8 +208,8 @@ class DesktopAppServerChatGatewayBuilder(
                 opened.client,
                 controllerScope,
                 desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults),
-            )
-            engine = turnEngine
+            ).also { engine = it }
+            if (spec.local) leases += DesktopLocalAppServerClientRegistry.turns.install(turnEngine)
             return DesktopAppServerChatGateway(
                 turnEngine = turnEngine,
                 client = opened.client,

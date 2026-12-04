@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.node.core.TurnLedgerRegistry
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -63,5 +64,8 @@ class DesktopLocalAppServerClientRegistry {
          * App Server directly, since every node (Iroh, or the desktop's own) relays its workspace commands instead.
          */
         val shared: DesktopLocalAppServerClientRegistry = DesktopLocalAppServerClientRegistry()
+
+        /** The bundled App Server's in-flight turns: every LOCAL gateway installs its turn engine's ledger. */
+        val turns: TurnLedgerRegistry = TurnLedgerRegistry()
     }
 }

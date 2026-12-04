@@ -1021,7 +1021,8 @@ tasks.configureEach {
  * (-PbakenCoreSlice=true, -Dbaken.coreSlice=true or BAKEN_CORE_SLICE=1; CoreSliceLauncher). Handed in
  * like the Rive bridge, -PbakenCoreLibrary=path or BAKEN_CORE_LIBRARY, or found in core/target/ffi-release.
  * Staged into the app resources, so `:desktop:run` and the installed app both find it through
- * compose.application.resources.dir. Without it nothing is staged and the app is unchanged.
+ * compose.application.resources.dir. `:desktop:run` and the tests work without it; packaging an
+ * installer refuses to (the check after this block) unless -PallowMissingBakenCore=true.
  */
 val bakenCoreFileName = if (isWindowsHost) "baken_core.dll" else "libbaken_core.so"
 val bakenCoreExplicit: String? = providers.gradleProperty("bakenCoreLibrary")
@@ -1066,6 +1067,16 @@ tasks.configureEach {
             "No $riveBridgeFileName staged: this installer would ship without the mascot renderer. " +
                 "Build it with avatar/renderer-rive/native/desktop/build-bridge.sh and pass " +
                 "-PriveBridge=<native library> (or LETTA_RIVE_BRIDGE)."
+        }
+    }
+    val stagedCore = stagedBakenCore
+    val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
+    doFirst {
+        if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst
+        check(stagedCore.get().asFile.isFile) {
+            "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
+                "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +
+                "(or BAKEN_CORE_LIBRARY), or -PallowMissingBakenCore=true for a local installer that does not need it."
         }
     }
 }
