@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice
 
+import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
 
 /** A BCP-47 language tag for a wake phrase, for example `en` or `de-CH`. */
@@ -45,6 +46,14 @@ value class WakeWordEngineId(
     val value: String,
 )
 
+/** The stable id of a fixed-set wake model, independent of its display text. */
+@Serializable
+@JvmInline
+value class WakeModelId(
+    /** The id. */
+    val value: String,
+)
+
 /** Why a wake phrase's text is not acceptable. */
 enum class WakePhraseProblem {
     /** Nothing but whitespace. */
@@ -73,7 +82,7 @@ data class WakePhrase(
     /** How readily it triggers. */
     val sensitivity: WakeSensitivity = WakeSensitivity.Default,
     /** Stable fixed-set model id, or null for typed or enrolled phrases. */
-    val modelId: String? = null,
+    val modelId: WakeModelId? = null,
 ) {
     init {
         require(problemWith(text) == null) { "Invalid wake phrase" }
