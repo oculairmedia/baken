@@ -3,7 +3,7 @@ package com.letta.mobile.data.voice.host.v2
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
-import com.letta.mobile.data.voice.host.v2.live.LiveCallSession
+import com.letta.mobile.data.voice.host.v2.live.LiveSession
 import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
@@ -71,8 +71,8 @@ interface HostVoiceV2Endpoint {
     /** Re-attaches to a turn after a reconnect. */
     fun rejoinTurn(request: TurnRejoinRequest): Flow<TurnStreamItem>
 
-    /** Opens a call: the control method, then the audio stream and `session.hello`. */
-    suspend fun startCall(request: LiveStartRequest): LiveCallSession
+    /** Opens a call: the control method, then the live stream; the session emits `session.created` when ready. */
+    suspend fun startCall(request: LiveStartRequest): LiveSession
 
     /** The result of the control method alone, for a transport binding that opens the stream itself. */
     suspend fun startCallControl(request: LiveStartRequest): LiveStartResult

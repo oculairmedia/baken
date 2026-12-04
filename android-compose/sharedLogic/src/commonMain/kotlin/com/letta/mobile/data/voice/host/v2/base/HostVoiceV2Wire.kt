@@ -66,14 +66,17 @@ object HostVoiceV2Wire {
     /** Frame type of the host's push about this device's standing. */
     const val DEVICE_FRAME_TYPE: String = "voice_v2_device"
 
-    /** ALPN of the dedicated call-audio connection. */
-    const val CALL_ALPN: String = "/letta/voice-call/1"
+    /** ALPN of the dedicated live-session connection; its frames are Realtime-shaped JSON events. */
+    const val LIVE_ALPN: String = "/letta/voice-live/1"
 
     /** Longest text of a turn, in characters (the v1 synthesis limit). */
     const val MAX_TURN_TEXT_CHARS: Int = 4_096
 
     /** Most wake phrases armed at once (the engine's bound). */
     const val MAX_WAKE_ASSIGNMENTS: Int = 8
+
+    /** Most decoded audio bytes one live audio event carries. */
+    const val MAX_LIVE_AUDIO_BYTES: Int = 65_536
 
     /** Most bytes of model one `wake.asset` frame carries, before encoding. */
     const val MAX_ASSET_FRAME_BYTES: Int = 65_536
@@ -87,11 +90,8 @@ object HostVoiceV2Wire {
     /** How long a standby host waits for the active device's connection to return, in milliseconds. */
     const val DEVICE_GRACE_MS: Long = 20_000L
 
-    /** The sample rate of call audio and of seed audio, in hertz. */
-    const val CALL_SAMPLE_RATE_HZ: Int = 24_000
-
-    /** Samples in one call audio packet (80 ms). */
-    const val CALL_FRAME_SAMPLES: Int = 1_920
+    /** The sample rate of live audio and of seed audio, in hertz (Realtime pcm16 at 24 kHz). */
+    const val LIVE_SAMPLE_RATE_HZ: Int = 24_000
 }
 
 /** A voice turn's id, minted by the client as `voice-<uuid>`: the idempotency key and the journal turn id. */

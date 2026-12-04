@@ -2,19 +2,60 @@ package com.letta.mobile.data.voice.host.v2.turn
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.CapturedAudioHandle
+import com.letta.mobile.data.voice.VoiceActionDecision
+import com.letta.mobile.data.voice.VoiceActionKind
+import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceText
+import kotlin.jvm.JvmInline
 
 /**
- * The triage seam: what decides whether an utterance is for the agent, how to answer it, and whether it needs a live call.
- * The host implements it in front of the voice host's typed-question model; clients implement it only as a test double.
+ * The pluggable decision seam: typed questions in, probabilities out. The host implements it (default: TypeSafe Jev with the
+ * `typesafe-jev` service credential the host already stores; the key never leaves the host and no client calls it). A client
+ * implements it only as a test double. It is an internal concern of the host: no method of the contract exposes a question
+ * or a probability, only the resulting [VoiceDecisionOutcome] as a `decision` frame.
  */
 interface VoiceDecisionModel {
-    /** Decides [request]. Failures are [VoiceDecisionOutcome.Unavailable], never thrown for an engine being down. */
-    suspend fun decide(request: VoiceDecisionRequest): VoiceDecisionOutcome
+    /** Answers every question in [request]. A model that cannot answer returns [VoiceJudgement.Unavailable], never throws for being down. */
+    suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement
+}
+
+/** How a question is answered. */
+enum class VoiceQuestionKind {
+    /** One probability that the criterion holds (0..1). */
+    SCORE,
+
+    /** One probability per listed criterion, summing to 1. */
+    CHOICE,
+
+    /** The probability of yes. */
+    YES_NO,
+}
+
+/** One typed question about an utterance. */
+data class VoiceQuestion(
+    /** The question's id, the key of its answer. */
+    val id: String,
+    /** What is asked. */
+    val kind: VoiceQuestionKind,
+    /** The question, in the model's terms. */
+    val instructions: String,
+    /** For a choice, the options; for a score, the labelled anchors; empty for yes or no. */
+    val criteria: List<String> = emptyList(),
+)
+
+/** A probability from 0 to 1. */
+@JvmInline
+value class VoiceProbability(
+    /** The probability, within 0..1. */
+    val value: Double,
+) {
+    init {
+        require(value in 0.0..1.0) { "VoiceProbability outside 0..1" }
+    }
 }
 
 /** What the decision model sees. Prints no words. */
-data class VoiceDecisionRequest(
+data class VoiceJudgementRequest(
     /** The transcript. */
     val utterance: VoiceText,
     /** The audio of the turn; set only when the settings' triage input is audio. */
@@ -23,9 +64,29 @@ data class VoiceDecisionRequest(
     val context: VoiceText? = null,
     /** The agent the turn is bound to. */
     val agentId: AgentId,
-    /** True when a live call can be started now (so escalation is possible). */
-    val liveAvailable: Boolean,
+    /** The questions to answer. */
+    val questions: List<VoiceQuestion>,
 )
+
+/** The model's answers. */
+sealed interface VoiceJudgement {
+    /** Answers by question id; a choice answers per criterion. */
+    data class Answered(
+        /** The probability of each score or yes-no question. */
+        val scores: Map<String, VoiceProbability>,
+        /** The probability of each criterion of each choice question. */
+        val choices: Map<String, Map<String, VoiceProbability>> = emptyMap(),
+    ) : VoiceJudgement
+
+    /** The model could not answer (credential missing or refused, rate limited, down); the turn falls back to a plain answer. */
+    data object Unavailable : VoiceJudgement
+}
+
+/** Turns a judgement into the route; pure, host tuning rather than a wire fact. */
+fun interface VoiceTriagePolicy {
+    /** The outcome for [judgement] of the questions the policy asked. */
+    fun outcome(judgement: VoiceJudgement, liveAvailable: Boolean): VoiceDecisionOutcome
+}
 
 /** The typed route; the `decision` frame carries its [TurnRoute]. */
 sealed interface VoiceDecisionOutcome {
@@ -42,7 +103,7 @@ sealed interface VoiceDecisionOutcome {
         override val route: TurnRoute = TurnRoute.ANSWER
     }
 
-    /** The grounded fast lookup; [speculative] when an early run was kept. */
+    /** The grounded fast lookup. */
     data class Lookup(
         /** Whether a speculative run started on a partial transcript was kept. */
         val speculative: Boolean = false,
@@ -58,16 +119,31 @@ sealed interface VoiceDecisionOutcome {
         override val route: TurnRoute = TurnRoute.QUICK_ACTION
     }
 
-    /** Needs a live call; [wantsSeedAudio] asks the client for the turn's audio in `live.start`. */
+    /** Needs a live call; [wantsSeedAudio] asks the client for the utterance's audio in `live.start`. */
     data class Escalate(
         /** Whether the call needs the utterance's audio. */
         val wantsSeedAudio: Boolean = false,
     ) : VoiceDecisionOutcome {
         override val route: TurnRoute = TurnRoute.ESCALATE
     }
+}
 
-    /** The engine could not decide; the turn falls back to [Answer]. */
-    data object Unavailable : VoiceDecisionOutcome {
-        override val route: TurnRoute = TurnRoute.ANSWER
-    }
+/**
+ * The loop's own [VoiceDecision] for this outcome, or null when the loop has none yet: [VoiceDecisionOutcome.Ignore] ends the turn
+ * with nothing, and [VoiceDecisionOutcome.Escalate] is the escalate-to-call decision the engines add to the loop.
+ */
+fun VoiceDecisionOutcome.toVoiceDecision(): VoiceDecision? = when (this) {
+    VoiceDecisionOutcome.Answer, is VoiceDecisionOutcome.Lookup -> VoiceDecision.Respond
+    is VoiceDecisionOutcome.QuickAction -> VoiceDecision.Act(
+        VoiceActionDecision(
+            VoiceActionKind(action.kind.wire),
+            buildMap {
+                action.label?.let { put("label", it) }
+                action.seconds?.let { put("seconds", it.toString()) }
+                action.atEpochMs?.let { put("at_epoch_ms", it.toString()) }
+                action.targetLabel?.let { put("target_label", it) }
+            },
+        ),
+    )
+    VoiceDecisionOutcome.Ignore, is VoiceDecisionOutcome.Escalate -> null
 }
