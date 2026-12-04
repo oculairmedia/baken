@@ -211,7 +211,7 @@ are validated and resolved to a full immutable object ID before comparison.
 The API documentation convention enables Kotlin's built-in ABI validation for
 all five published modules. The required `shared-multiplatform` CI job runs
 `apiCheck`, which compares compiler-derived public signatures with the
-checked-in `api` and `api-android` dumps (the job already compiles the shared
+checked-in `api` dumps (the job already compiles the shared
 wasmJs/hostNative targets; the Windows host re-verifies them through the
 path-gated `api-contract-windows` job).
 A public signature change fails until its dump is explicitly regenerated:
@@ -233,13 +233,13 @@ source-text heuristic. No packages or declarations are excluded by this policy.
 See [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
 for the underlying format and platform support.
 
-Kotlin 2.4.10 does not include the AGP 9 KMP Android target in its built-in
-extraction task. The convention therefore also extracts Android compilation
-class files with Kotlin's `abi-tools-embeddable` and checks `api-android/android.api`.
-Both paths participate in `apiCheck` and `apiDump`. The Android-specific mutation
-fixture prevents this target from silently falling out of coverage. Once the
-pinned Kotlin version supports this target directly, migrate its snapshot into
-the built-in format and remove the companion tasks in the same reviewed change.
+Since Kotlin 2.5.0 the built-in validator also extracts the AGP 9 KMP Android
+target, so Android declarations are checked by the same `checkKotlinAbi` task as
+every other target. Each reference root holds an `android/<module>.api` dump next
+to `jvm/<module>.api` (for example `sharedUI/api/android/sharedUI.api` or
+`core/ids/api/linux_x64/android/ids.api`); there is no separate Android task or
+`api-android` directory. The Android-specific mutation fixture in
+`ApiContractPluginTest` keeps this target from silently falling out of coverage.
 
 The repository chooses `hostNative` from the build host OS. Modules with that
 target keep separate reference roots under `api/linux_x64` and `api/mingw_x64`
@@ -248,8 +248,7 @@ so Windows developers can update and verify contracts locally without Linux.
 Each root includes the complete Kotlin dump, including JVM and Wasm declarations:
 this intentional duplication uses Kotlin's supported whole-directory validator,
 rather than rewriting target identities or relying on internal task APIs.
-Android references remain shared under `api-android`; modules without host-native
-targets keep their host-independent `api` root.
+Modules without host-native targets keep their host-independent `api` root.
 
 Both Linux and Windows API checks gate the required `test` status. A common API
 change requires updated snapshots on both hosts. Run `apiDump` on each host or
@@ -259,9 +258,9 @@ stops at the first failure. Artifacts may therefore contain only outputs complet
 before that failure; missing output is not evidence that a contract is unchanged.
 The artifacts are `api-contract-<commit>` (Linux) and
 `api-contract-windows-<commit>` (Windows). Preserve the real compiler output bytes;
-never relabel one platform's dump as another. macOS uses its own compiler target
-root (`api/macos_arm64` or `api/macos_x64`); initialize it with `apiDump` before
-checking on a Mac. Linux and Windows are the CI-verified host contracts.
+never relabel one platform's dump as another. Apple-silicon macOS uses its own compiler target
+root (`api/macos_arm64`); initialize it with `apiDump` before checking on a Mac.
+Intel Macs have no host-native target (Kotlin 2.5.0 dropped macOS x64). Linux and Windows are the CI-verified host contracts.
 
 To prepare both host snapshots from any workstation, dispatch the isolated
 capture workflow on the branch containing the intended API change:
@@ -276,8 +275,8 @@ The Linux/Windows jobs run only `apiDump` and upload actual compiler outputs wit
 `source-commit.txt` and `host.txt`; they neither commit changes nor change the
 required checks. Verify the recorded source SHA matches your reviewed checkout.
 For each module, copy its `build/kotlin/abi` contents into the matching reference
-root (`api/linux_x64`, `api/mingw_x64`, or host-independent `api`), and its
-`build/api-contract/android.api` into `api-android/android.api`. Review and commit
+root (`api/linux_x64`, `api/mingw_x64`, or host-independent `api`); the Android
+dump arrives with the rest under `android/`. Review and commit
 the resulting diff, then require both checks to pass. A failed capture publishes
 no artifact; resolve its compilation failure rather than accepting partial data.
 

@@ -20,7 +20,7 @@ The primary production transport is **Iroh QUIC** (`iroh://<nodeId>@…`). The W
 - Hilt (Android DI), Room (Android persistence), Ktor (HTTP + WebSocket transports)
 - Iroh QUIC (`computer.iroh:iroh:1.1.0`, pinned in `gradle/libs.versions.toml`) for P2P transport
 - Material 3 + Lucide icons + A2UI renderer
-- Gradle 9.6.1 (wrapper); daemon JDK 21 is pinned in `gradle/gradle-daemon-jvm.properties`. CI launcher JDKs vary by job; several use 26.
+- Gradle 9.9.3 (wrapper); daemon JDK 21 is pinned in `gradle/gradle-daemon-jvm.properties`. CI launcher JDKs vary by job; several use 26.
 
 ---
 

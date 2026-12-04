@@ -79,7 +79,7 @@ class ActiveTurnSession(
     }
 
     /** One session projection covers background turns even when no presentation is attached. */
-    fun bindRegistry(registry: ConversationRunRegistry) = kotlinx.atomicfu.locks.synchronized(lock) {
+    fun bindRegistry(registry: ConversationRunRegistry): Unit = kotlinx.atomicfu.locks.synchronized(lock) {
         if (!registries.add(registry)) return
         collectorJobs += scope.launch(start = CoroutineStart.UNDISPATCHED) {
             states.collect { turns ->

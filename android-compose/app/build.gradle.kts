@@ -34,6 +34,39 @@ plugins {
 val kotzillaEnabled = providers.gradleProperty("kotzilla").orNull == "true"
 if (kotzillaEnabled) {
     apply(plugin = "io.kotzilla.kotzilla-plugin")
+    // Runtime SDK only, without the Compose instrumentation. That part is a Kotlin compiler plugin
+    // built against Kotlin 2.4, and it does not load under the repo's Kotlin 2.5.0: Kotzilla 2.3.3's
+    // still registers the legacy ComponentRegistrar (removed in Kotlin 2.4.21), so the compiler fails
+    // with NoClassDefFoundError: ComponentRegistrar, and 3.0.1's fails registering its IR extensions
+    // (NoSuchFieldError: CLIConfigurationKeys.MESSAGE_COLLECTOR_KEY). Its `composeInstrumentation`
+    // switch cannot help: the plugin reads it while being applied and still passes the jar. So the
+    // plugin's -Xplugin/-P arguments come off every Kotlin compilation here, after the plugin's own
+    // afterEvaluate has added them. Remove this once Kotzilla ships a compiler plugin that supports
+    // Kotlin 2.5.
+    afterEvaluate {
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
+            val args = compilerOptions.freeCompilerArgs
+            args.set(withoutKotzillaCompilerPlugin(args.get()))
+        }
+    }
+}
+
+/** [args] without the Kotzilla compiler plugin's `-Xplugin=` jar and its `-P plugin:io.kotzilla...` options. */
+fun withoutKotzillaCompilerPlugin(args: List<String>): List<String> {
+    val kept = mutableListOf<String>()
+    var index = 0
+    while (index < args.size) {
+        val arg = args[index]
+        when {
+            arg.startsWith("-Xplugin=") && arg.contains("kotzilla-plugin") -> index += 1
+            arg == "-P" && args.getOrNull(index + 1)?.startsWith("plugin:io.kotzilla.") == true -> index += 2
+            else -> {
+                kept += arg
+                index += 1
+            }
+        }
+    }
+    return kept
 }
 
 kover {
