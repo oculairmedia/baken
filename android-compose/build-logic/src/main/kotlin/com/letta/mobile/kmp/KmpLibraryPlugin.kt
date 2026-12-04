@@ -50,16 +50,16 @@ private fun Project.catalogInt(name: String): Int =
         .toInt()
 
 /**
- * Declares the Kotlin/Native target for the build host as `hostNative` (macOS arm64/x64, Windows
- * x64 or Linux x64), so `hostNativeTest` runs the common tests natively wherever the build runs.
- * Unknown hosts get no native target.
+ * Declares the Kotlin/Native target for the build host as `hostNative` (macOS arm64, Windows x64
+ * or Linux x64), so `hostNativeTest` runs the common tests natively wherever the build runs.
+ * Other hosts get no native target, Intel Macs included: Kotlin 2.5.0 no longer compiles for
+ * macOS x64 (https://kotl.in/native-targets-tiers), so they build and test the JVM targets only.
  */
 fun KotlinMultiplatformExtension.hostNative() {
     val hostOs = System.getProperty("os.name")
     val hostArch = System.getProperty("os.arch")
     when {
         hostOs == "Mac OS X" && hostArch == "aarch64" -> macosArm64("hostNative")
-        hostOs == "Mac OS X" -> macosX64("hostNative")
         hostOs.startsWith("Windows") -> mingwX64("hostNative")
         hostOs == "Linux" -> linuxX64("hostNative")
     }
