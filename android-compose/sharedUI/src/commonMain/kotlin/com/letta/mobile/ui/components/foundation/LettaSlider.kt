@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
@@ -41,13 +44,14 @@ fun LettaSlider(
         activeTrackColor = scheme.primary,
         inactiveTrackColor = scheme.surfaceVariant,
     )
+    // Compose 1.13 takes a custom thumb/track only through SliderState; the caller's value stays the source of truth.
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    SideEffect { state.value = value }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         thumb = { LettaSliderThumb(colors, enabled) },
