@@ -195,7 +195,7 @@ def inspect(root, native_dir, forbidden=()):
     require(not list(root.rglob('rive_desktop_bridge.dll')), 'Windows Rive bridge reached Linux image')
     return dict(rive=str(bridges[0]), root=str(root), node=str(node), js=str(js), jvm=str(jvm), launcher=str(launcher), cfg=str(cfg),
                 jars=[str(p) for p in jars], natives=[str(p) for p in natives],
-                jni=[str(p) for p in extracted if p.name in required], manifest=manifest)
+                jni=[str(p) for p in natives if p.name in required], manifest=manifest)
 
 
 def inspect_dynamic_library(path, library_env):

@@ -106,7 +106,10 @@ class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
 
     def test_hotkey_unpacked_beside_the_merged_jar_is_verified(self):
         self.unpack_hotkey(elf())
-        self.inspect()
+        layout = self.inspect()
+        # The unpacked library must still reach the JVM System.load probe.
+        self.assertIn(str(self.jar.parent / 'libnucleus_global_hotkey.so'), layout['jni'])
+        self.assertEqual(len(layout['jni']), 4)
 
 
     def test_unpacked_hotkey_that_differs_from_its_provenance_is_rejected(self):

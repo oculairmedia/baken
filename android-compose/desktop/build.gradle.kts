@@ -1118,7 +1118,7 @@ tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class
                         }
                     }
                     out.putNextEntry(copy)
-                    zip.getInputStream(entry).copyTo(out)
+                    zip.getInputStream(entry).use { input -> input.copyTo(out) }
                     out.closeEntry()
                 }
             }
