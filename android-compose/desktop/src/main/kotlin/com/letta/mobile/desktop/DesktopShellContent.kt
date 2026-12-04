@@ -48,9 +48,11 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceEvents
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceNavigation
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceNavigationActions
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceOverlayData
+import com.letta.mobile.ui.text.PlainContextMenus
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.shell.pages.plugins.ProvidePluginToolPresenters
 import com.letta.mobile.ui.context.FocusedAgentContextCard
+import dev.nucleusframework.core.runtime.Platform
 
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
@@ -83,7 +85,8 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellTaskRegistry provides context.panels.subagents.repository,
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
-        ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
+        val windowsMenus = Platform.Current == Platform.Windows
+        PlainContextMenus(enabled = windowsMenus) { ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
                 state = LettaShellWorkspaceState(
                     header = header.state,
@@ -107,7 +110,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     )
                 },
             )
-        }
+        } }
     }
 }
 
