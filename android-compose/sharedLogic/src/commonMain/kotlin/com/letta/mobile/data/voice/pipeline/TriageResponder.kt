@@ -1,7 +1,6 @@
 package com.letta.mobile.data.voice.pipeline
 
 import com.letta.mobile.data.voice.CallEscalation
-import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoicePort
@@ -58,8 +57,15 @@ private class HostTurnReply(
 
     override val events: Flow<VoiceReplyEvent> = flow {
         try {
-            val known = utterance.turn ?: triage()?.also { turn.value = it }
-            if (known != null) follow(known)
+            // The ear's host turn, when its text is still there to follow; otherwise (no ear triage, or this is a retry of a
+            // reply already followed) the turn is triaged here, as a new one.
+            val claimed = utterance.turn?.let { host -> turns.sentences(host)?.let { host to it } }
+            if (claimed != null) {
+                turn.value = claimed.first
+                follow(claimed.first, claimed.second)
+            } else {
+                triage()?.also { turn.value = it }?.let { host -> follow(host, turns.sentences(host)) }
+            }
         } finally {
             finished.value = true
         }
@@ -98,8 +104,8 @@ private class HostTurnReply(
         return null
     }
 
-    private suspend fun FlowCollector<VoiceReplyEvent>.follow(host: VoiceTurnRef) {
-        val sentences = turns.sentences(host) ?: return emit(failed(VoiceErrorCode.NOT_DELIVERED))
+    private suspend fun FlowCollector<VoiceReplyEvent>.follow(host: VoiceTurnRef, sentences: Flow<TurnText>?) {
+        sentences ?: return emit(failed(VoiceErrorCode.NOT_DELIVERED))
         var ended = false
         sentences.collect { item ->
             if (ended) return@collect

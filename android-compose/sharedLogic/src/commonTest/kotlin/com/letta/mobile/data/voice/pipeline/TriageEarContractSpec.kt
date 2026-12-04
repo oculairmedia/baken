@@ -64,7 +64,7 @@ internal class ServerTriageEarHarness : TriageEarHarness {
     override val host = HostSimulator()
     private val recognizer = FakeLocalRecognizer()
     private val scope = CoroutineScope(Dispatchers.Default)
-    private val seen = mutableListOf<VoiceEarEvent>()
+    private val seen = SeenEvents<VoiceEarEvent>()
     private val turns = HostTurns(host, scope)
     private var job: Job? = null
     private var heard = 0
@@ -74,10 +74,10 @@ internal class ServerTriageEarHarness : TriageEarHarness {
         TriageContext.Primary,
         TurnIds { VoiceTurnRef("voice-${++heard}") },
     )
-    override val events: List<VoiceEarEvent> get() = synchronized(seen) { seen.toList() }
+    override val events: List<VoiceEarEvent> get() = seen.snapshot()
 
     override fun start() {
-        job = scope.launch { ear.listen().collect { synchronized(seen) { seen += it } } }
+        job = scope.launch { ear.listen().collect { seen.add(it) } }
     }
 
     override suspend fun say(words: String) {

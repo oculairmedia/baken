@@ -38,10 +38,11 @@ class WakeStandbyHolder(
 
     override fun listening(on: Boolean) {
         wanted.value = on
-        if (!on) return built.value?.listening(false) ?: Unit
         val existing = built.value
-        if (existing != null) return existing.listening(true)
-        scope.launch { prepare() }
+        when {
+            existing != null -> existing.listening(on)
+            on -> scope.launch { prepare() }
+        }
     }
 
     override fun reclaim() {
