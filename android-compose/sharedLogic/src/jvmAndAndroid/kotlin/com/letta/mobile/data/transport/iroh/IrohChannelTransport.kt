@@ -152,7 +152,7 @@ class IrohChannelTransport(
                 ?.takeIf { it.runId == run.value }
                 ?.hideOutput()
             supervisor.ready().turnEngine?.let { engine ->
-                com.letta.mobile.data.transport.appserver.AppServerRunControls(engine)
+                com.letta.mobile.data.controller.AppServerRunControls(engine)
                     .stop(agent, com.letta.mobile.data.model.ConversationId(conversation.value), run)
             } ?: false
         },
