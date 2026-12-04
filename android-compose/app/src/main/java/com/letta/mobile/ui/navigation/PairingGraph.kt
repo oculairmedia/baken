@@ -1,6 +1,8 @@
 package com.letta.mobile.ui.navigation
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,8 +47,10 @@ internal fun NavGraphBuilder.pairingRoutes(navController: NavHostController) {
         val viewModel: PairInviteViewModel = hiltViewModel()
         val agents by hiltViewModel<PairingViewModel>().agents.collectAsStateWithLifecycle()
         val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val links = remember(context, scope) { AndroidPairingShell.linkSharer(context, scope) }
         PairDevicePage(
-            binding = PairDeviceBinding(viewModel.session, agents, System::currentTimeMillis) { AndroidPairingShell.share(context, it) },
+            binding = PairDeviceBinding(viewModel.session, agents, System::currentTimeMillis, links::share),
             onNavigateBack = { navController.popBackStack() },
         )
     }

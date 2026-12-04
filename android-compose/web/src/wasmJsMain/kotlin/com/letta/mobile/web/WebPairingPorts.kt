@@ -11,9 +11,13 @@ import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.qr.PortableQrEncoder
 import com.letta.mobile.ui.pairing.AgentChoice
+import com.letta.mobile.ui.pairing.PairingStrings
 import com.letta.mobile.ui.pairing.composition.PairingShellPorts
+import com.letta.mobile.ui.share.LinkShareLauncher
+import com.letta.mobile.ui.share.NucleusShareSheet
 import com.letta.mobile.web.data.RelayInviteAuthenticator
 import com.letta.mobile.web.data.WebPairedHostStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.await
 import kotlin.js.Promise
 import kotlin.time.Clock
@@ -30,7 +34,14 @@ internal class WebPairingPorts(
     private val workspace: ShellWorkspaceState,
     override val hostStore: WebPairedHostStore,
     override val adminRpc: AdminRpcInvoker?,
+    scope: CoroutineScope,
 ) : PairingPorts, PairingShellPorts {
+    // Pairing links go through the Web Share API in [scope], and to the clipboard where the browser
+    // has none (Firefox desktop) or the page is not a secure context.
+    private val links = LinkShareLauncher(NucleusShareSheet(), scope, PairingStrings.INVITE_TITLE) { link ->
+        browserNavigator.clipboard?.writeText(link)
+    }
+
     override suspend fun loadIdentityKey(): ByteArray =
         checkNotNull(irohLoadOrCreateIdentity().await<JsString?>()) {
             "This browser cannot keep an Iroh identity (private window or insecure origin), so it cannot stay paired"
@@ -56,9 +67,7 @@ internal class WebPairingPorts(
         workspace.navigate(ShellDestination.Chat())
     }
 
-    override fun shareLink(link: String) {
-        browserNavigator.clipboard?.writeText(link)
-    }
+    override fun shareLink(link: String) = links.share(link)
 }
 
 /** This browser's identity secret as hex, created on first use; null when it cannot keep one (`index.html`). */

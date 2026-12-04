@@ -114,6 +114,10 @@ kotlin {
                 // HTML media element on the web.
                 implementation(libs.nucleus.media.engine)
                 implementation(libs.nucleus.media.player)
+
+                // The OS share sheet behind OutgoingShareSheet (NucleusShareSheet): Android's chooser,
+                // Windows' Share UI, macOS' picker, the Linux portal, the Web Share API.
+                implementation(libs.nucleus.share)
                 // DrawBoxController inherits from androidx.lifecycle.ViewModel; exposed as api so consumers resolve ViewModel hierarchy.
                 api(libs.androidx.lifecycle.viewmodel)
             }

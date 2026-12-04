@@ -1,7 +1,8 @@
 package com.letta.mobile.ui.screens.pairing
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.QrEncoder
@@ -17,8 +18,11 @@ import com.letta.mobile.runtime.iroh.IrohAndroidInit
 import com.letta.mobile.ui.pairing.AgentChoice
 import com.letta.mobile.ui.pairing.composition.PairingShellPorts
 import com.letta.mobile.ui.pairing.PairingStrings
+import com.letta.mobile.ui.share.LinkShareLauncher
+import com.letta.mobile.ui.share.NucleusShareSheet
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * What Android owns for pairing (letta-mobile-wisqe.1): the Keystore-sealed identity the chat
@@ -53,9 +57,9 @@ class AndroidPairingPorts @Inject constructor(
 
 /** Android's shell for the install-and-pair card: deep links held in [PendingPairLink] and the share sheet. */
 class AndroidPairingShell(
-    private val context: Context,
     override val agents: List<AgentChoice>,
     private val onOpenChat: () -> Unit,
+    private val links: LinkShareLauncher,
 ) : PairingShellPorts {
     override val pendingLink: String? get() = PendingPairLink.peek()
 
@@ -65,13 +69,18 @@ class AndroidPairingShell(
 
     override fun openChat() = onOpenChat()
 
-    override fun shareLink(link: String) = share(context, link)
+    override fun shareLink(link: String) = links.share(link)
 
     companion object {
-        /** The Android share sheet for a pairing link (the user picks the recipient; nothing is sent automatically). */
-        fun share(context: Context, link: String) {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-            context.startActivity(Intent.createChooser(send, PairingStrings.INVITE_TITLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        /**
+         * Pairing links through the shared share sheet in [scope] (the user picks the recipient;
+         * nothing is sent automatically), copied to the clipboard where no app can take one.
+         */
+        fun linkSharer(context: Context, scope: CoroutineScope): LinkShareLauncher {
+            val app = context.applicationContext
+            return LinkShareLauncher(NucleusShareSheet(), scope, PairingStrings.INVITE_TITLE) { link ->
+                app.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(PairingStrings.INVITE_TITLE, link))
+            }
         }
     }
 }

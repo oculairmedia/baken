@@ -668,6 +668,20 @@ final enum class com.letta.mobile.ui.settings/SettingsLayout : kotlin/Enum<com.l
     }
 }
 
+final enum class com.letta.mobile.ui.share/OutgoingShareResult : kotlin/Enum<com.letta.mobile.ui.share/OutgoingShareResult> { // com.letta.mobile.ui.share/OutgoingShareResult|null[0]
+    enum entry Failed // com.letta.mobile.ui.share/OutgoingShareResult.Failed|null[0]
+    enum entry Invalid // com.letta.mobile.ui.share/OutgoingShareResult.Invalid|null[0]
+    enum entry NoHandler // com.letta.mobile.ui.share/OutgoingShareResult.NoHandler|null[0]
+    enum entry Shown // com.letta.mobile.ui.share/OutgoingShareResult.Shown|null[0]
+    enum entry Unsupported // com.letta.mobile.ui.share/OutgoingShareResult.Unsupported|null[0]
+
+    final val entries // com.letta.mobile.ui.share/OutgoingShareResult.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.share/OutgoingShareResult> // com.letta.mobile.ui.share/OutgoingShareResult.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.ui.share/OutgoingShareResult // com.letta.mobile.ui.share/OutgoingShareResult.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.ui.share/OutgoingShareResult> // com.letta.mobile.ui.share/OutgoingShareResult.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.ui.shell.header/UnifiedSearchKind : kotlin/Enum<com.letta.mobile.ui.shell.header/UnifiedSearchKind> { // com.letta.mobile.ui.shell.header/UnifiedSearchKind|null[0]
     enum entry Agents // com.letta.mobile.ui.shell.header/UnifiedSearchKind.Agents|null[0]
     enum entry Canvases // com.letta.mobile.ui.shell.header/UnifiedSearchKind.Canvases|null[0]
@@ -1023,6 +1037,13 @@ abstract interface com.letta.mobile.ui.pairing.composition/PairingShellPorts { /
 abstract interface com.letta.mobile.ui.secrets/SecureSurface { // com.letta.mobile.ui.secrets/SecureSurface|null[0]
     abstract fun enter(): com.letta.mobile.data.secrets.client/SecureSurfaceCapabilities // com.letta.mobile.ui.secrets/SecureSurface.enter|enter(){}[0]
     abstract fun exit() // com.letta.mobile.ui.secrets/SecureSurface.exit|exit(){}[0]
+}
+
+abstract interface com.letta.mobile.ui.share/OutgoingShareSheet { // com.letta.mobile.ui.share/OutgoingShareSheet|null[0]
+    abstract val isSupported // com.letta.mobile.ui.share/OutgoingShareSheet.isSupported|{}isSupported[0]
+        abstract fun <get-isSupported>(): kotlin/Boolean // com.letta.mobile.ui.share/OutgoingShareSheet.isSupported.<get-isSupported>|<get-isSupported>(){}[0]
+
+    abstract suspend fun share(com.letta.mobile.ui.share/OutgoingShare): com.letta.mobile.ui.share/OutgoingShareResult // com.letta.mobile.ui.share/OutgoingShareSheet.share|share(com.letta.mobile.ui.share.OutgoingShare){}[0]
 }
 
 abstract interface com.letta.mobile.ui.shell.pages.home/BrandMarkHost { // com.letta.mobile.ui.shell.pages.home/BrandMarkHost|null[0]
@@ -6341,6 +6362,62 @@ final class com.letta.mobile.ui.settings/SettingsSearchEntry { // com.letta.mobi
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.settings/SettingsSearchEntry.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.settings/SettingsSearchEntry.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.settings/SettingsSearchEntry.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.ui.share/LinkShareLauncher { // com.letta.mobile.ui.share/LinkShareLauncher|null[0]
+    constructor <init>(com.letta.mobile.ui.share/OutgoingShareSheet, kotlinx.coroutines/CoroutineScope, kotlin/String, kotlin/Function1<kotlin/String, kotlin/Unit>) // com.letta.mobile.ui.share/LinkShareLauncher.<init>|<init>(com.letta.mobile.ui.share.OutgoingShareSheet;kotlinx.coroutines.CoroutineScope;kotlin.String;kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
+
+    final fun share(kotlin/String) // com.letta.mobile.ui.share/LinkShareLauncher.share|share(kotlin.String){}[0]
+}
+
+final class com.letta.mobile.ui.share/NucleusShareSheet : com.letta.mobile.ui.share/OutgoingShareSheet { // com.letta.mobile.ui.share/NucleusShareSheet|null[0]
+    constructor <init>() // com.letta.mobile.ui.share/NucleusShareSheet.<init>|<init>(){}[0]
+
+    final val isSupported // com.letta.mobile.ui.share/NucleusShareSheet.isSupported|{}isSupported[0]
+        final fun <get-isSupported>(): kotlin/Boolean // com.letta.mobile.ui.share/NucleusShareSheet.isSupported.<get-isSupported>|<get-isSupported>(){}[0]
+
+    final suspend fun share(com.letta.mobile.ui.share/OutgoingShare): com.letta.mobile.ui.share/OutgoingShareResult // com.letta.mobile.ui.share/NucleusShareSheet.share|share(com.letta.mobile.ui.share.OutgoingShare){}[0]
+}
+
+final class com.letta.mobile.ui.share/OutgoingShare { // com.letta.mobile.ui.share/OutgoingShare|null[0]
+    constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., com.letta.mobile.ui.share/OutgoingShareFile? = ...) // com.letta.mobile.ui.share/OutgoingShare.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;com.letta.mobile.ui.share.OutgoingShareFile?){}[0]
+
+    final val file // com.letta.mobile.ui.share/OutgoingShare.file|{}file[0]
+        final fun <get-file>(): com.letta.mobile.ui.share/OutgoingShareFile? // com.letta.mobile.ui.share/OutgoingShare.file.<get-file>|<get-file>(){}[0]
+    final val subject // com.letta.mobile.ui.share/OutgoingShare.subject|{}subject[0]
+        final fun <get-subject>(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.subject.<get-subject>|<get-subject>(){}[0]
+    final val text // com.letta.mobile.ui.share/OutgoingShare.text|{}text[0]
+        final fun <get-text>(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.text.<get-text>|<get-text>(){}[0]
+    final val title // com.letta.mobile.ui.share/OutgoingShare.title|{}title[0]
+        final fun <get-title>(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.title.<get-title>|<get-title>(){}[0]
+    final val url // com.letta.mobile.ui.share/OutgoingShare.url|{}url[0]
+        final fun <get-url>(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // com.letta.mobile.ui.share/OutgoingShare.component4|component4(){}[0]
+    final fun component5(): com.letta.mobile.ui.share/OutgoingShareFile? // com.letta.mobile.ui.share/OutgoingShare.component5|component5(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., com.letta.mobile.ui.share/OutgoingShareFile? = ...): com.letta.mobile.ui.share/OutgoingShare // com.letta.mobile.ui.share/OutgoingShare.copy|copy(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;com.letta.mobile.ui.share.OutgoingShareFile?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.share/OutgoingShare.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.share/OutgoingShare.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.share/OutgoingShare.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.ui.share/OutgoingShareFile { // com.letta.mobile.ui.share/OutgoingShareFile|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.ui.share/OutgoingShareFile.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val location // com.letta.mobile.ui.share/OutgoingShareFile.location|{}location[0]
+        final fun <get-location>(): kotlin/String // com.letta.mobile.ui.share/OutgoingShareFile.location.<get-location>|<get-location>(){}[0]
+    final val mimeType // com.letta.mobile.ui.share/OutgoingShareFile.mimeType|{}mimeType[0]
+        final fun <get-mimeType>(): kotlin/String // com.letta.mobile.ui.share/OutgoingShareFile.mimeType.<get-mimeType>|<get-mimeType>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.ui.share/OutgoingShareFile.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.ui.share/OutgoingShareFile.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.ui.share/OutgoingShareFile // com.letta.mobile.ui.share/OutgoingShareFile.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.share/OutgoingShareFile.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.share/OutgoingShareFile.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.share/OutgoingShareFile.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.ui.shell.conversations/ShellTimelineConversationList { // com.letta.mobile.ui.shell.conversations/ShellTimelineConversationList|null[0]
@@ -13893,6 +13970,10 @@ final val com.letta.mobile.ui.settings/settingsDescription // com.letta.mobile.u
     final fun (com.letta.mobile.data.model/LettaConfig.Mode).<get-settingsDescription>(): kotlin/String // com.letta.mobile.ui.settings/settingsDescription.<get-settingsDescription>|<get-settingsDescription>@com.letta.mobile.data.model.LettaConfig.Mode(){}[0]
 final val com.letta.mobile.ui.settings/settingsLabel // com.letta.mobile.ui.settings/settingsLabel|@com.letta.mobile.data.model.LettaConfig.Mode{}settingsLabel[0]
     final fun (com.letta.mobile.data.model/LettaConfig.Mode).<get-settingsLabel>(): kotlin/String // com.letta.mobile.ui.settings/settingsLabel.<get-settingsLabel>|<get-settingsLabel>@com.letta.mobile.data.model.LettaConfig.Mode(){}[0]
+final val com.letta.mobile.ui.share/com_letta_mobile_ui_share_LinkShareLauncher$stableprop // com.letta.mobile.ui.share/com_letta_mobile_ui_share_LinkShareLauncher$stableprop|#static{}com_letta_mobile_ui_share_LinkShareLauncher$stableprop[0]
+final val com.letta.mobile.ui.share/com_letta_mobile_ui_share_NucleusShareSheet$stableprop // com.letta.mobile.ui.share/com_letta_mobile_ui_share_NucleusShareSheet$stableprop|#static{}com_letta_mobile_ui_share_NucleusShareSheet$stableprop[0]
+final val com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShare$stableprop // com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShare$stableprop|#static{}com_letta_mobile_ui_share_OutgoingShare$stableprop[0]
+final val com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShareFile$stableprop // com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShareFile$stableprop|#static{}com_letta_mobile_ui_share_OutgoingShareFile$stableprop[0]
 final val com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop // com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop|#static{}com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop[0]
 final val com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop // com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop|#static{}com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop[0]
 final val com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineConversationList$stableprop // com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineConversationList$stableprop|#static{}com_letta_mobile_ui_shell_conversations_ShellTimelineConversationList$stableprop[0]
@@ -15139,6 +15220,11 @@ final fun com.letta.mobile.ui.settings/rememberNodeHandshake(com.letta.mobile.da
 final fun com.letta.mobile.ui.settings/rememberUnifiedSearchOptions(com.letta.mobile.data.model/LettaConfig?, kotlin/Function0<kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int): kotlin.collections/List<com.letta.mobile.ui.shell.header/UnifiedSettingsOption> // com.letta.mobile.ui.settings/rememberUnifiedSearchOptions|rememberUnifiedSearchOptions(com.letta.mobile.data.model.LettaConfig?;kotlin.Function0<kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/settingsScrollSpy(kotlin.collections/List<kotlin/Pair<com.letta.mobile.data.settings/SettingsGroup, kotlin/Int>>, kotlin/Int, kotlin/Boolean, kotlin/Int): com.letta.mobile.data.settings/SettingsGroup? // com.letta.mobile.ui.settings/settingsScrollSpy|settingsScrollSpy(kotlin.collections.List<kotlin.Pair<com.letta.mobile.data.settings.SettingsGroup,kotlin.Int>>;kotlin.Int;kotlin.Boolean;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/wallpaperColoursSupported(): kotlin/Boolean // com.letta.mobile.ui.settings/wallpaperColoursSupported|wallpaperColoursSupported(){}[0]
+final fun com.letta.mobile.ui.share/com_letta_mobile_ui_share_LinkShareLauncher$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.share/com_letta_mobile_ui_share_LinkShareLauncher$stableprop_getter|com_letta_mobile_ui_share_LinkShareLauncher$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.share/com_letta_mobile_ui_share_NucleusShareSheet$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.share/com_letta_mobile_ui_share_NucleusShareSheet$stableprop_getter|com_letta_mobile_ui_share_NucleusShareSheet$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShare$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShare$stableprop_getter|com_letta_mobile_ui_share_OutgoingShare$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShareFile$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.share/com_letta_mobile_ui_share_OutgoingShareFile$stableprop_getter|com_letta_mobile_ui_share_OutgoingShareFile$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.share/transcriptShare(com.letta.mobile.data.chat.display/TranscriptInput, kotlin/String): com.letta.mobile.ui.share/OutgoingShare // com.letta.mobile.ui.share/transcriptShare|transcriptShare(com.letta.mobile.data.chat.display.TranscriptInput;kotlin.String){}[0]
 final fun com.letta.mobile.ui.shell.conversations/SyncTimelineConversations(com.letta.mobile.data.shell/ShellWorkspaceState, com.letta.mobile.data.chat.conversations/TimelineConversations?, kotlin/String, kotlin.collections/List<com.letta.mobile.data.model/Agent>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.shell.conversations/SyncTimelineConversations|SyncTimelineConversations(com.letta.mobile.data.shell.ShellWorkspaceState;com.letta.mobile.data.chat.conversations.TimelineConversations?;kotlin.String;kotlin.collections.List<com.letta.mobile.data.model.Agent>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop_getter|com_letta_mobile_ui_shell_conversations_ShellTimelineChat$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.shell.conversations/com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop_getter|com_letta_mobile_ui_shell_conversations_ShellTimelineChatBinding$stableprop_getter(){}[0]

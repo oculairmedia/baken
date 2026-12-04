@@ -2,7 +2,6 @@ package com.letta.mobile.feature.chat.util
 
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Base64
@@ -10,6 +9,10 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.letta.mobile.data.media.UiMediaAttachment
 import com.letta.mobile.feature.chat.R
+import com.letta.mobile.ui.share.OutgoingShare
+import com.letta.mobile.ui.share.OutgoingShareFile
+import com.letta.mobile.ui.share.OutgoingShareResult
+import com.letta.mobile.ui.share.OutgoingShareSheet
 import io.github.vinceglb.filekit.AndroidFile
 import io.github.vinceglb.filekit.PlatformFile
 import java.io.File
@@ -35,19 +38,18 @@ internal suspend fun saveAttachment(context: Context, attachment: UiMediaAttachm
     )
 }
 
-/** The shared image viewer's Share: the share sheet through the chat-image FileProvider. */
-internal suspend fun shareAttachment(context: Context, attachment: UiMediaAttachment) {
+/** The shared image viewer's Share: the share sheet over the chat-image FileProvider's URI. */
+internal suspend fun shareAttachment(context: Context, sheet: OutgoingShareSheet, attachment: UiMediaAttachment) {
     val uri = withContext(Dispatchers.IO) { writeAttachmentForSharing(context, attachment) }
-    if (uri == null) {
-        context.toast(context.getString(R.string.screen_chat_image_share_error))
-        return
+    val share = uri?.let {
+        OutgoingShare(
+            title = context.getString(R.string.screen_chat_image_share_chooser),
+            file = OutgoingShareFile(it.toString(), attachment.mediaType),
+        )
     }
-    context.startActivity(
-        Intent.createChooser(
-            attachment.shareIntent(uri),
-            context.getString(R.string.screen_chat_image_share_chooser),
-        ),
-    )
+    if (share == null || sheet.share(share) != OutgoingShareResult.Shown) {
+        context.toast(context.getString(R.string.screen_chat_image_share_error))
+    }
 }
 
 private fun saveAttachmentToMediaStore(context: Context, attachment: UiMediaAttachment): Boolean {
@@ -83,12 +85,6 @@ private fun writeAttachmentForSharing(context: Context, attachment: UiMediaAttac
     imageFile.writeBytes(bytes)
     FileProvider.getUriForFile(context, "${context.packageName}.chat-image-share", imageFile)
 }.getOrNull()
-
-private fun UiMediaAttachment.shareIntent(uri: Uri): Intent = Intent(Intent.ACTION_SEND).apply {
-    type = mediaType
-    putExtra(Intent.EXTRA_STREAM, uri)
-    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-}
 
 private fun UiMediaAttachment.decodeBytesOrNull(): ByteArray? = runCatching {
     Base64.decode(base64, Base64.DEFAULT)

@@ -7681,6 +7681,74 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
 	public static final fun VoiceSetupPane (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/share/LinkShareLauncher {
+	public static final field $stable I
+	public fun <init> (Lcom/letta/mobile/ui/share/OutgoingShareSheet;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun share (Ljava/lang/String;)V
+}
+
+public final class com/letta/mobile/ui/share/NucleusShareSheet : com/letta/mobile/ui/share/OutgoingShareSheet {
+	public static final field $stable I
+	public fun isSupported ()Z
+	public fun share (Lcom/letta/mobile/ui/share/OutgoingShare;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShare {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;)Lcom/letta/mobile/ui/share/OutgoingShare;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/share/OutgoingShare;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/ui/share/OutgoingShareFile;ILjava/lang/Object;)Lcom/letta/mobile/ui/share/OutgoingShare;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFile ()Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public final fun getSubject ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShareFile {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/share/OutgoingShareFile;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/ui/share/OutgoingShareFile;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLocation ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingShareResult : java/lang/Enum {
+	public static final field Failed Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Invalid Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field NoHandler Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Shown Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static final field Unsupported Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShareResult;
+	public static fun values ()[Lcom/letta/mobile/ui/share/OutgoingShareResult;
+}
+
+public abstract interface class com/letta/mobile/ui/share/OutgoingShareSheet {
+	public abstract fun isSupported ()Z
+	public abstract fun share (Lcom/letta/mobile/ui/share/OutgoingShare;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/share/OutgoingSharesKt {
+	public static final fun transcriptShare (Lcom/letta/mobile/data/chat/display/TranscriptInput;Ljava/lang/String;)Lcom/letta/mobile/ui/share/OutgoingShare;
+}
+
 public final class com/letta/mobile/ui/shell/AgentEditorBinding {
 	public static final field $stable I
 	public fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;)V

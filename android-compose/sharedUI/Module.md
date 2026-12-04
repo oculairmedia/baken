@@ -289,6 +289,10 @@ Reusable search scaffold, models and anchored/inline wrappers. Supply search mod
 
 Settings sections, search, rows and backend-connection presentation. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
 
+# Package com.letta.mobile.ui.share
+
+Outgoing shares for every client behind one port, `OutgoingShareSheet`: the transcript, an attachment and a pairing invite go through the OS share sheet (`NucleusShareSheet`, over `nucleus.share`: Android's chooser, Windows' Share UI, macOS' picker, the Linux portal, the Web Share API), with a shared contract suite. `LinkShareLauncher` shares links from non-suspending callers and falls back to the clipboard where no sheet can take them. Send only: receiving `ACTION_SEND` stays with the Android host.
+
 # Package com.letta.mobile.ui.shell
 
 Navigation drawer, page selection and contextual row/undo controls. ObjectVerbMenus renders core.pin descriptors for rows, the rail, Home and projects; workspace hosts supply one PinBinding and never supply pin policy. [ShellPageDeps](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.shell/-shell-page-deps/index.html), workspace/navigation bindings and drawer actions connect destinations; repository implementations and native shell effects stay outside shared drawer composition.
