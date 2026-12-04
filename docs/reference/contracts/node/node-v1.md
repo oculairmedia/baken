@@ -39,7 +39,11 @@ feed journal index, and one actor per agent log it stores.
   their own (C1 §5.10, one stream per exchange). A message naming a log (`move_request`, `prepare`, `claim_request`,
   `fenced`, and `commit` through its seal header) goes to that log's actor; a reply (`prepared`, `refused`, `verified`,
   `verify_failed`, `abort`) goes to the log of the move in progress with its sender.
-- N-6 This node answers `claim_request` with `claim_refused {not_voter}`: quorum voting is not served yet.
+- N-6 A `claim_request` goes to the log's actor, which answers as a voter (placement-v1 P-22): it decides V1-V3
+  against its canonical line (complete seq = its canonical tip), the policy, and when it last heard the holder (itself
+  counting as heard when it is the holder), persists the promise in the same transaction (V4), and sends `claim_vote`
+  only after that commits; otherwise `claim_refused {promised | behind | holder_alive | not_voter}`. A `claim_vote`
+  goes to the log its vote names.
 
 ### 3.2 `baken/member/1`
 
@@ -87,7 +91,20 @@ refused during a move's quiesce is refused by construction.
   appends a `divergence` entry from projection-v1 §5.
 - N-18 **Failover.** Each tick a replica that is not in a move runs placement's evaluator with its liveness view (last heard,
   last failed dial) and the configured node classes. On `claim` it claims `epoch_open {reason: failover}` over its canonical
-  tip (`prior_head_seen` = that tip), materializes the whole line, installs it and becomes holder.
+  tip (`prior_head_seen` = that tip), materializes the whole line, installs it and becomes holder. With a quorum it
+  first sends `claim_request {epoch: (max_n_seen + 1, self), parent: its tip, reason: failover}` to every voter (voting
+  itself when it is one), tallies the votes for exactly that claim, and claims with the certificate once `required` are
+  in; it asks again after `stagger_ms × 2^attempt` (8 attempts, then a full `after_ms` window), and drops the claim when
+  the evaluator no longer says `claim` or the log moved past the request.
+- N-18a **Restart** (C1 §5.5 crash table, from the log alone). A source whose segment is sealed (`ResendCommit`) never
+  writes again: it sends `commit {seal}` every 5 s until the sealed-to epoch (or any higher one) is canonical. A holder
+  of record (`ResumeAfterStartupCheck`) and a target whose seal has no open yet (`WriteOpen`) run the startup probe
+  first (P-44): the probe passes when a store peer is heard after it started (no quorum) or `required` voters are
+  (quorum, the node itself counting), or, when the window (`NodeConfig::startup_probe`, default 10 s) ends with no
+  answer, only if `resume_alone`. Until it passes the node neither holds nor fails over. It then acts on the log as it
+  is: resume holding, or write `epoch_open {reason: move}` over the seal, materialize the line, install it and become
+  holder. Any other restart discards stale staging. A running node with no move in progress that sees a seal naming
+  it, stored with its payload, opens the same way.
 
 ## 6. The runtime host and node.info
 
@@ -105,6 +122,6 @@ refused during a move's quiesce is refused by construction.
 
 ## 7. Not in v1 (open)
 
-Quorum votes (`claim_request` answered `not_voter`), the startup probe before a restarted holder resumes, a source or
-target restarting mid-move (placement's recovery functions exist; the actor does not act on them yet), writing the
-catalog placement copy, `materialize_branch`, payloads by hash over `baken/blob/1`, and pushes on the session's push lane.
+The holder's self-fence (P-43) and manual takeovers under a quorum, writing the catalog placement copy,
+`materialize_branch`, payloads by hash over `baken/blob/1`, pushes on the session's push lane, and cleaning up an old
+copy of an agent left in the backend after a takeover.

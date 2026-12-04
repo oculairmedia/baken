@@ -3291,6 +3291,7 @@ public final class com/letta/mobile/data/agents/RecentAgentsInput {
 public final class com/letta/mobile/data/agents/RecentAgentsPolicy {
 	public static final field Companion Lcom/letta/mobile/data/agents/RecentAgentsPolicy$Companion;
 	public static final field DEFAULT_MAX_AGENTS I
+	public fun <init> ()V
 	public synthetic fun <init> (JIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JIZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -15516,6 +15517,7 @@ public final class com/letta/mobile/data/chat/conversations/TimelineConversation
 }
 
 public final class com/letta/mobile/data/chat/conversations/TimelineConversationsState {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/util/List;ZZLjava/util/Set;Ljava/lang/String;ZLjava/util/Set;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/util/List;ZZLjava/util/Set;Ljava/lang/String;ZLjava/util/Set;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
@@ -20288,6 +20290,7 @@ public final class com/letta/mobile/data/controller/RuntimeSyncScheduler {
 }
 
 public final class com/letta/mobile/data/controller/RuntimeSyncScheduler$Policy {
+	public fun <init> ()V
 	public synthetic fun <init> (JJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -24081,6 +24084,7 @@ public abstract interface class com/letta/mobile/data/controller/reconnect/Syste
 
 public final class com/letta/mobile/data/controller/reconnect/WallClockJumpSuspendSignal : com/letta/mobile/data/controller/reconnect/SystemSuspendSignal {
 	public static final field Companion Lcom/letta/mobile/data/controller/reconnect/WallClockJumpSuspendSignal$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lkotlin/time/Clock;JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lkotlin/time/Clock;JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun events ()Lkotlinx/coroutines/flow/Flow;
@@ -30277,6 +30281,7 @@ public final class com/letta/mobile/data/model/AgentCreateModelRoutingKt {
 
 public final class com/letta/mobile/data/model/AgentCreateParams {
 	public static final field Companion Lcom/letta/mobile/data/model/AgentCreateParams$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/ModelSettings;Lcom/letta/mobile/data/model/LlmConfig;Lcom/letta/mobile/data/model/EmbeddingConfig;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Boolean;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Lkotlinx/serialization/json/JsonElement;Lkotlinx/serialization/json/JsonElement;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;Lcom/letta/mobile/data/model/CompactionSettings;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/ModelSettings;Lcom/letta/mobile/data/model/LlmConfig;Lcom/letta/mobile/data/model/EmbeddingConfig;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Boolean;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Lkotlinx/serialization/json/JsonElement;Lkotlinx/serialization/json/JsonElement;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Integer;Lcom/letta/mobile/data/model/CompactionSettings;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -30529,6 +30534,7 @@ public final class com/letta/mobile/data/model/AgentTodoParserKt {
 
 public final class com/letta/mobile/data/model/AgentUpdateParams {
 	public static final field Companion Lcom/letta/mobile/data/model/AgentUpdateParams$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/ModelSettings;Lcom/letta/mobile/data/model/LlmConfig;Lcom/letta/mobile/data/model/EmbeddingConfig;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlinx/serialization/json/JsonElement;Ljava/lang/Boolean;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Ljava/lang/Boolean;Lcom/letta/mobile/data/model/CompactionSettings;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/ModelSettings;Lcom/letta/mobile/data/model/LlmConfig;Lcom/letta/mobile/data/model/EmbeddingConfig;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlinx/serialization/json/JsonElement;Ljava/lang/Boolean;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Ljava/lang/Boolean;Lcom/letta/mobile/data/model/CompactionSettings;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -30625,6 +30631,7 @@ public final class com/letta/mobile/data/model/AgentUpdateParams$Companion {
 
 public final class com/letta/mobile/data/model/AgentsMdRefreshRequest {
 	public static final field Companion Lcom/letta/mobile/data/model/AgentsMdRefreshRequest$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-FhThgns ()Ljava/lang/String;
@@ -33415,6 +33422,7 @@ public final class com/letta/mobile/data/model/GroupMessagesListParams {
 
 public final class com/letta/mobile/data/model/GroupUpdateParams {
 	public static final field Companion Lcom/letta/mobile/data/model/GroupUpdateParams$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/util/List;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/util/List;Ljava/lang/Boolean;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
@@ -34807,6 +34815,7 @@ public final class com/letta/mobile/data/model/PmAgentMetadata$Companion {
 
 public final class com/letta/mobile/data/model/ProjectAgentsInfo {
 	public static final field Companion Lcom/letta/mobile/data/model/ProjectAgentsInfo$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Integer;
@@ -34899,6 +34908,7 @@ public final class com/letta/mobile/data/model/ProjectCatalog$Companion {
 
 public final class com/letta/mobile/data/model/ProjectConversationsInfo {
 	public static final field Companion Lcom/letta/mobile/data/model/ProjectConversationsInfo$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/Integer;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/Integer;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Integer;
@@ -45064,6 +45074,7 @@ public final class com/letta/mobile/data/plugin/catalog/PluginsPageModel {
 }
 
 public final class com/letta/mobile/data/plugin/catalog/PluginsPageState {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/util/List;Lcom/letta/mobile/data/plugin/catalog/PickedPluginPackage;Lcom/letta/mobile/data/plugin/catalog/PluginConsentSheet;ZLjava/lang/String;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/util/List;Lcom/letta/mobile/data/plugin/catalog/PickedPluginPackage;Lcom/letta/mobile/data/plugin/catalog/PluginConsentSheet;ZLjava/lang/String;ZLjava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
@@ -46431,6 +46442,7 @@ public final class com/letta/mobile/data/projects/ProjectDraft$Companion {
 }
 
 public final class com/letta/mobile/data/projects/ProjectEditor {
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/projects/ProjectDraft;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/projects/ProjectDraft;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/projects/ProjectDraft;
@@ -46575,6 +46587,7 @@ public final class com/letta/mobile/data/projects/ProjectsPageSources {
 }
 
 public final class com/letta/mobile/data/projects/ProjectsPageState {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/util/List;ZLjava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Lcom/letta/mobile/data/projects/ProjectEditor;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/util/List;ZLjava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Lcom/letta/mobile/data/projects/ProjectEditor;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun beadsOf (Lcom/letta/mobile/data/model/ProjectSummary;)Lcom/letta/mobile/data/model/BeadsRemoteStatus;
@@ -50567,6 +50580,7 @@ public abstract interface class com/letta/mobile/data/runtime/ConversationRowsSo
 
 public final class com/letta/mobile/data/runtime/DurableTurnDelivery {
 	public static final field Companion Lcom/letta/mobile/data/runtime/DurableTurnDelivery$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getClientPreferencesFor ()Lkotlin/jvm/functions/Function1;
@@ -54633,6 +54647,7 @@ public final class com/letta/mobile/data/servicecredentials/ServiceCredentialsCo
 }
 
 public final class com/letta/mobile/data/servicecredentials/ServiceCredentialsState {
+	public fun <init> ()V
 	public synthetic fun <init> (ZZZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/servicecredentials/ServiceCredentialErrorCode;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZZZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/servicecredentials/ServiceCredentialErrorCode;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -55480,6 +55495,7 @@ public final class com/letta/mobile/data/settings/SettingsTone : java/lang/Enum 
 
 public final class com/letta/mobile/data/shell/CurrentFocus {
 	public static final field Companion Lcom/letta/mobile/data/shell/CurrentFocus$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/shell/CurrentFocusChatMode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/shell/CurrentFocusChatMode;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -57752,7 +57768,6 @@ public final class com/letta/mobile/data/subagents/SubagentDispatchTarget {
 
 public final class com/letta/mobile/data/subagents/SubagentDualViewKt {
 	public static final field MAX_OPEN_SUBAGENT_VIEWS I
-	public static final fun entryForExternalView (Ljava/util/List;Lcom/letta/mobile/data/subagents/SubagentView;)Lcom/letta/mobile/data/model/SubagentEntry;
 	public static final fun subagentViewForDispatch (Ljava/util/List;Lcom/letta/mobile/data/subagents/SubagentDispatchTarget;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public static final fun subagentViewOf-wCNAoIs (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewLabel;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public static final fun toSubagentView (Lcom/letta/mobile/data/subagents/SubagentRosterItem;)Lcom/letta/mobile/data/subagents/SubagentView;
@@ -57760,6 +57775,7 @@ public final class com/letta/mobile/data/subagents/SubagentDualViewKt {
 
 public final class com/letta/mobile/data/subagents/SubagentDualViewState {
 	public static final field Companion Lcom/letta/mobile/data/subagents/SubagentDualViewState$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/subagents/DualViewFocus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/subagents/DualViewFocus;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close-aQwmqWk (Ljava/lang/String;)Lcom/letta/mobile/data/subagents/SubagentDualViewState;
@@ -57985,19 +58001,17 @@ public final class com/letta/mobile/data/subagents/SubagentTodosKt {
 }
 
 public final class com/letta/mobile/data/subagents/SubagentView {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-zqmzO_A ()Ljava/lang/String;
-	public final fun component2-hsG4S5c ()Ljava/lang/String;
+	public final fun component2-nFOXY6g ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lcom/letta/mobile/data/subagents/SubagentViewKind;
-	public final fun component5 ()Lcom/letta/mobile/data/subagents/SubagentIdentity;
-	public final fun copy-reH6ORk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;)Lcom/letta/mobile/data/subagents/SubagentView;
-	public static synthetic fun copy-reH6ORk$default (Lcom/letta/mobile/data/subagents/SubagentView;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;Lcom/letta/mobile/data/subagents/SubagentIdentity;ILjava/lang/Object;)Lcom/letta/mobile/data/subagents/SubagentView;
+	public final fun copy-Bhp5Npc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;)Lcom/letta/mobile/data/subagents/SubagentView;
+	public static synthetic fun copy-Bhp5Npc$default (Lcom/letta/mobile/data/subagents/SubagentView;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/subagents/SubagentViewKind;ILjava/lang/Object;)Lcom/letta/mobile/data/subagents/SubagentView;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
-	public final fun getConversationId-hsG4S5c ()Ljava/lang/String;
-	public final fun getIdentity ()Lcom/letta/mobile/data/subagents/SubagentIdentity;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
 	public final fun getKey-oeoyB4s ()Ljava/lang/String;
 	public final fun getKind ()Lcom/letta/mobile/data/subagents/SubagentViewKind;
 	public final fun getShortAgentId ()Ljava/lang/String;
@@ -58421,6 +58435,7 @@ public final class com/letta/mobile/data/swarm/DeliveryFailure$Unreachable : com
 }
 
 public final class com/letta/mobile/data/swarm/DeliveryPolicy {
+	public fun <init> ()V
 	public synthetic fun <init> (IJJJJIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (IJJJJIJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
@@ -75330,6 +75345,7 @@ public final class com/letta/mobile/data/voice/VoiceEarKind : java/lang/Enum {
 }
 
 public final class com/letta/mobile/data/voice/VoiceEndpointSettings {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-MPXUHBE ()Ljava/lang/String;
@@ -75396,6 +75412,7 @@ public final class com/letta/mobile/data/voice/VoiceErrorCode : java/lang/Enum {
 }
 
 public final class com/letta/mobile/data/voice/VoiceLoopConfig {
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceConversationMode;ZZLcom/letta/mobile/data/voice/LateReplyPolicy;JJILjava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceConversationMode;ZZLcom/letta/mobile/data/voice/LateReplyPolicy;JJILjava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/VoiceConversationMode;
@@ -75545,6 +75562,7 @@ public final class com/letta/mobile/data/voice/VoiceUtterance {
 public final class com/letta/mobile/data/voice/VoiceWakeWordSettings {
 	public static final field Companion Lcom/letta/mobile/data/voice/VoiceWakeWordSettings$Companion;
 	public static final field MAX_PHRASES I
+	public fun <init> ()V
 	public synthetic fun <init> (ZLjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZLjava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -75670,6 +75688,7 @@ public final class com/letta/mobile/data/voice/activation/ActivationKeyMode : ja
 }
 
 public final class com/letta/mobile/data/voice/activation/KeyClassifierState {
+	public fun <init> ()V
 	public synthetic fun <init> (ZLcom/letta/mobile/data/voice/activation/KeyTime;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZLcom/letta/mobile/data/voice/activation/KeyTime;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -76056,6 +76075,7 @@ public abstract interface class com/letta/mobile/data/voice/audio/device/AudioFr
 }
 
 public final class com/letta/mobile/data/voice/audio/device/CaptureRecoveryPolicy {
+	public fun <init> ()V
 	public synthetic fun <init> (IJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (IJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun backoff-5sfh64U (I)J
@@ -76450,6 +76470,7 @@ public final class com/letta/mobile/data/voice/endpoint/SpeechSpeed$Companion {
 }
 
 public final class com/letta/mobile/data/voice/endpoint/SpeechTimeouts {
+	public fun <init> ()V
 	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -77273,6 +77294,7 @@ public final class com/letta/mobile/data/voice/host/HostVoiceWire {
 }
 
 public final class com/letta/mobile/data/voice/host/SpeechContext {
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-rC5dE0I ()Lcom/letta/mobile/data/voice/tone/ToneModule;
@@ -77391,6 +77413,7 @@ public final class com/letta/mobile/data/voice/host/client/VoiceRoute$Host : com
 
 public final class com/letta/mobile/data/voice/local/LocalEarConfig {
 	public static final field Companion Lcom/letta/mobile/data/voice/local/LocalEarConfig$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;ZJLcom/letta/mobile/data/voice/vad/ear/TranscriptPolicy;Ljava/util/List;Lcom/letta/mobile/data/voice/local/LocalEarObserver;Lkotlin/time/TimeSource;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;ZJLcom/letta/mobile/data/voice/vad/ear/TranscriptPolicy;Ljava/util/List;Lcom/letta/mobile/data/voice/local/LocalEarObserver;Lkotlin/time/TimeSource;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -77677,6 +77700,7 @@ public final class com/letta/mobile/data/voice/loop/VoiceLoopRuntime {
 }
 
 public final class com/letta/mobile/data/voice/loop/VoiceLoopState {
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoicePhase;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFZZLcom/letta/mobile/data/voice/VoiceError;Lcom/letta/mobile/data/voice/VoiceError;Lcom/letta/mobile/data/voice/activation/VoiceActivationKind;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Lcom/letta/mobile/data/voice/InterruptStatus;ZILcom/letta/mobile/data/voice/VoiceError;ZILkotlin/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoicePhase;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFZZLcom/letta/mobile/data/voice/VoiceError;Lcom/letta/mobile/data/voice/VoiceError;Lcom/letta/mobile/data/voice/activation/VoiceActivationKind;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Lcom/letta/mobile/data/voice/InterruptStatus;ZILcom/letta/mobile/data/voice/VoiceError;ZILkotlin/time/Instant;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/VoicePhase;
@@ -77778,6 +77802,7 @@ public final class com/letta/mobile/data/voice/output/VoiceTurnClock {
 }
 
 public final class com/letta/mobile/data/voice/responder/ChatReplyPolicy {
+	public fun <init> ()V
 	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -77854,6 +77879,7 @@ public final class com/letta/mobile/data/voice/responder/VoiceChatSession$Defaul
 }
 
 public final class com/letta/mobile/data/voice/responder/VoiceChatState {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Map;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Map;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-n7MmrEY ()Ljava/lang/String;
@@ -78172,6 +78198,7 @@ public final class com/letta/mobile/data/voice/session/VoicePress : java/lang/En
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceSetup {
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun bargeInByVoice (Z)Z
@@ -78267,6 +78294,7 @@ public final class com/letta/mobile/data/voice/session/VoiceSetupStore$Companion
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceTuning {
+	public fun <init> ()V
 	public synthetic fun <init> (FJLjava/lang/Boolean;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FJLjava/lang/Boolean;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-DPQ_umU ()F
@@ -78491,6 +78519,7 @@ public final class com/letta/mobile/data/voice/vad/DetectorHop {
 
 public final class com/letta/mobile/data/voice/vad/EndOfTurnPolicy {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/EndOfTurnPolicy$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/vad/SpeechThresholds;Lcom/letta/mobile/data/voice/vad/SpeechThresholds;JJJJJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/vad/SpeechThresholds;Lcom/letta/mobile/data/voice/vad/SpeechThresholds;JJJJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/vad/SpeechThresholds;
@@ -78526,6 +78555,7 @@ public final class com/letta/mobile/data/voice/vad/EndOfTurnPolicy$Companion {
 
 public final class com/letta/mobile/data/voice/vad/EnergyDetectorConfig {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/EnergyDetectorConfig$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (JDDDDDDDJJJJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JDDDDDDDJJJJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -78716,6 +78746,7 @@ public final class com/letta/mobile/data/voice/vad/ear/EarTurnReport$Companion {
 
 public final class com/letta/mobile/data/voice/vad/ear/EarlyTurns {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/ear/EarlyTurns$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lkotlin/time/Duration;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lkotlin/time/Duration;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-FghU774 ()Lkotlin/time/Duration;
@@ -78736,6 +78767,7 @@ public final class com/letta/mobile/data/voice/vad/ear/EarlyTurns$Companion {
 
 public final class com/letta/mobile/data/voice/vad/ear/LivePartials {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/ear/LivePartials$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (ZJJJLkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZJJJLkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -78790,6 +78822,7 @@ public final class com/letta/mobile/data/voice/vad/ear/SpeechTranscriber$Compani
 
 public final class com/letta/mobile/data/voice/vad/ear/TranscriptPolicy {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/ear/TranscriptPolicy$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (IJJLjava/util/Set;Ljava/util/Set;Lcom/letta/mobile/data/voice/vad/ear/NotSpeechThresholds;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (IJJLjava/util/Set;Ljava/util/Set;Lcom/letta/mobile/data/voice/vad/ear/NotSpeechThresholds;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
@@ -78820,6 +78853,7 @@ public final class com/letta/mobile/data/voice/vad/ear/TranscriptPolicy$Companio
 
 public final class com/letta/mobile/data/voice/vad/ear/VadEarConfig {
 	public static final field Companion Lcom/letta/mobile/data/voice/vad/ear/VadEarConfig$Companion;
+	public fun <init> ()V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lcom/letta/mobile/data/voice/vad/EndOfTurnPolicy;Lcom/letta/mobile/data/voice/vad/VadSensitivity;Lcom/letta/mobile/data/voice/vad/SpeechDetectorFactory;Lcom/letta/mobile/data/voice/vad/ear/TranscriptPolicy;Lcom/letta/mobile/data/voice/vad/ear/EarObserver;ZJLcom/letta/mobile/data/voice/vad/ear/LivePartials;Lcom/letta/mobile/data/voice/vad/ear/EarlyTurns;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lcom/letta/mobile/data/voice/vad/EndOfTurnPolicy;Lcom/letta/mobile/data/voice/vad/VadSensitivity;Lcom/letta/mobile/data/voice/vad/SpeechDetectorFactory;Lcom/letta/mobile/data/voice/vad/ear/TranscriptPolicy;Lcom/letta/mobile/data/voice/vad/ear/EarObserver;ZJLcom/letta/mobile/data/voice/vad/ear/LivePartials;Lcom/letta/mobile/data/voice/vad/ear/EarlyTurns;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
@@ -79093,6 +79127,7 @@ public final class com/letta/mobile/data/voice/wake/WakeWordListener {
 }
 
 public final class com/letta/mobile/data/voice/wake/WakeWordListenerConfig {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/wake/WakeWordPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/wake/WakeWordPolicy;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-3zlmQBM ()Ljava/lang/String;
@@ -79117,6 +79152,7 @@ public final class com/letta/mobile/data/voice/wake/WakeWordOpenFailure : java/l
 }
 
 public final class com/letta/mobile/data/voice/wake/WakeWordPolicy {
+	public fun <init> ()V
 	public synthetic fun <init> (JJLcom/letta/mobile/data/voice/wake/WakeHitConfirmer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJLcom/letta/mobile/data/voice/wake/WakeHitConfirmer;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
@@ -79672,6 +79708,7 @@ public final class com/letta/mobile/data/workspace/directory/WorkingDirectoryPic
 }
 
 public final class com/letta/mobile/data/workspace/directory/WorkingDirectoryPickerState {
+	public fun <init> ()V
 	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLcom/letta/mobile/data/workspace/directory/WorktreeLocation;Lcom/letta/mobile/data/workspace/directory/WorktreeListState;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLcom/letta/mobile/data/workspace/directory/WorktreeLocation;Lcom/letta/mobile/data/workspace/directory/WorktreeListState;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
@@ -81640,6 +81677,7 @@ public final class com/letta/mobile/ui/chat/session/ConversationModelBackend$Com
 }
 
 public final class com/letta/mobile/ui/chat/session/ConversationModelFocus {
+	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-hsG4S5c ()Ljava/lang/String;
