@@ -16,6 +16,7 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.ui.chat.session.ChatPermissionModeSource
 import com.letta.mobile.ui.chat.session.ChatPermissionModeUiState
 import javax.inject.Inject
+import com.letta.mobile.ui.chat.session.chip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -47,9 +48,9 @@ class ChatApprovalRelay @Inject constructor(
 
     val pendingDetails: StateFlow<Map<String, PendingApprovalDetails>> get() = client.pending
 
-    /** The chip for [runtime], or null (no chip) while the host cannot read or change modes; see [RelayedPermissionModes.chip]. */
+    /** The chip for [runtime], or null (no chip) while the host cannot read or change modes; see [com.letta.mobile.ui.chat.session.chip]. */
     fun permissionMode(runtime: AppServerRuntimeScope?): Flow<ChatPermissionModeUiState?> =
-        runtime?.let { modes.chip(it, transport) } ?: flowOf(null)
+        runtime?.let { modes.chip(it, transport.state) { transport.hostNodeId } } ?: flowOf(null)
 
     suspend fun setPermissionMode(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode): Boolean =
         modes.supported && modes.set(runtime, mode)

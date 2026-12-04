@@ -11,7 +11,7 @@ import com.letta.mobile.data.model.GoalStatus
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.repository.api.ISlashCommandRepository
-import com.letta.mobile.data.transport.api.stoppedOrReport
+import com.letta.mobile.data.chat.send.stoppedOrReport
 import com.letta.mobile.feature.chat.send.ChatSendContext
 import com.letta.mobile.feature.chat.send.ChatSendStrategySelector
 import com.letta.mobile.feature.chat.state.ChatBannerController

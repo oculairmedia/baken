@@ -17573,6 +17573,10 @@ public final class com/letta/mobile/data/chat/send/ServerQueueBlocker : java/lan
 	public static fun values ()[Lcom/letta/mobile/data/chat/send/ServerQueueBlocker;
 }
 
+public final class com/letta/mobile/data/chat/send/TurnStopReportingKt {
+	public static final fun stoppedOrReport (Lcom/letta/mobile/data/transport/api/TurnStopOutcome;Ljava/lang/String;Ljava/util/List;)Z
+}
+
 public abstract interface class com/letta/mobile/data/chat/sentruns/IdentifiedChatSend {
 	public abstract fun getSentRuns ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun sendIdentified-mHpWIMA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -51086,7 +51090,6 @@ public final class com/letta/mobile/data/runtime/RelayedPendingApprovals {
 public final class com/letta/mobile/data/runtime/RelayedPermissionModes {
 	public fun <init> (Lcom/letta/mobile/data/runtime/PermissionModeRegistry;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlin/jvm/functions/Function0;)V
 	public final fun bind (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/Job;
-	public final fun chip (Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Lcom/letta/mobile/data/transport/api/IChannelTransport;)Lkotlinx/coroutines/flow/Flow;
 	public final fun getModes ()Lcom/letta/mobile/data/runtime/PermissionModeRegistry;
 	public final fun getSupported ()Z
 	public final fun observe (Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;)Lkotlinx/coroutines/flow/Flow;
@@ -67157,10 +67160,6 @@ public final class com/letta/mobile/data/transport/api/TurnStopOutcome$Withdrawn
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/letta/mobile/data/transport/api/TurnStopOutcomeKt {
-	public static final fun stoppedOrReport (Lcom/letta/mobile/data/transport/api/TurnStopOutcome;Ljava/lang/String;[Lkotlin/Pair;)Z
-}
-
 public final class com/letta/mobile/data/transport/appserver/AdminRpcParamsKt {
 	public static final fun appServerAdminRpcParams (Ljava/lang/String;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;
 }
@@ -81977,6 +81976,10 @@ public final class com/letta/mobile/ui/chat/session/ReadOnlySubagentSessionPort 
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public final class com/letta/mobile/ui/chat/session/RelayedPermissionModeChipKt {
+	public static final fun chip (Lcom/letta/mobile/data/runtime/RelayedPermissionModes;Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function0;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/ui/chat/session/RequiredCatalogModel {
