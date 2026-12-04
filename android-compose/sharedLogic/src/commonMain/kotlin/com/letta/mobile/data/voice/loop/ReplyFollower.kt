@@ -154,6 +154,7 @@ private class ReplyForwarder(
             is VoiceReplyEvent.Text -> text(event)
             VoiceReplyEvent.PartEnded -> flush()
             VoiceReplyEvent.AwaitingLateReply -> flush(ReplySignal.Delegated).also { chunker.startNewPart() }
+            is VoiceReplyEvent.EscalateToCall -> send(listOf(ReplySignal.Escalate(event.escalation)))
             VoiceReplyEvent.Completed -> end(ReplySignal.Completed)
             is VoiceReplyEvent.Failed -> end(ReplySignal.Failed(event.error))
         }

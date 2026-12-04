@@ -18,11 +18,21 @@ import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
  */
 internal object ReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step = when {
+        signal is ReplySignal.Escalate -> escalation(model, turn, signal)
         turn == model.turn.active -> HeadReplyRules.on(model, signal)
         model.turn.find(turn) != null -> QueuedReplyRules.on(model, turn, signal)
         turn in model.turn.interrupting -> interrupted(model, turn, signal)
         turn in model.late.delegated -> LateReplyRules.on(model, turn, signal)
         else -> Step(model)
+    }
+
+    /**
+     * The answerer of a turn the loop still follows (pending, being spoken or delegated) asks for a
+     * call: it is held until the answer has been spoken, then handed out. A stale turn's is dropped.
+     */
+    private fun escalation(model: LoopModel, turn: TurnKey, signal: ReplySignal.Escalate): Step {
+        val known = model.turn.find(turn) != null || turn in model.late.delegated
+        return if (known) Step(model.copy(escalation = signal.escalation)) else Step(model)
     }
 
     /** A requested interrupt of [turn] settled. */
@@ -54,6 +64,7 @@ internal object HeadReplyRules {
             ReplySignal.Completed -> close(model, head, delegate = false)
             is ReplySignal.Failed -> failed(model, head, signal.error)
             ReplySignal.ThinkingTimedOut -> timedOut(model, head)
+            is ReplySignal.Escalate -> Step(model)
         }
     }
 
@@ -105,7 +116,7 @@ internal object QueuedReplyRules {
             ReplySignal.Delegated -> Step(closed(model, turn).copy(late = model.late.copy(delegated = model.late.delegated + turn)))
             ReplySignal.Completed -> Step(closed(model, turn))
             is ReplySignal.Failed -> failed(model, reply, signal.error)
-            ReplySignal.ThinkingTimedOut -> Step(model)
+            ReplySignal.ThinkingTimedOut, is ReplySignal.Escalate -> Step(model)
         }
     }
 
