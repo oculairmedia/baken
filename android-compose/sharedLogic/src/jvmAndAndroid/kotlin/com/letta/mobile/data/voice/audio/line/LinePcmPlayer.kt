@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.PcmFormat
+import com.letta.mobile.data.voice.audio.PlaybackProgress
 import com.letta.mobile.data.voice.audio.pcm.PcmLevels
 import com.letta.mobile.data.voice.audio.pcm.StreamingResampler
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
@@ -68,21 +69,39 @@ internal class LinePcmPlayer(
     }
 
     override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) {
+        playInternal(chunks, onLevel, null)
+    }
+
+    override suspend fun playTracked(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: (PlaybackProgress) -> Unit) {
+        playInternal(chunks, onLevel, onPlayed)
+    }
+
+    private suspend fun playInternal(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: ((PlaybackProgress) -> Unit)?) {
         coroutineScope {
             // overflow: the source is one sentence's audio, already held in memory by its producer.
             val source = chunks.buffer(Channel.UNLIMITED).produceIn(this)
-            receiveNext(source)?.let { first -> playOn(first, source, onLevel) }
+            receiveNext(source)?.let { first -> playOn(first, source, onLevel, onPlayed) }
         }
     }
 
-    private suspend fun playOn(first: PcmChunk, source: ReceiveChannel<PcmChunk>, onLevel: (AudioLevel) -> Unit) {
+    private suspend fun playOn(first: PcmChunk, source: ReceiveChannel<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: ((PlaybackProgress) -> Unit)?) {
         val line = acquire(options.dispatcher) { device.open(PcmFormat(first.format.sampleRateHz)) }
         try {
             coroutineScope {
                 val progress = WriteProgress()
                 val sink = WriteSink(onLevel) { muted }
+                if (onPlayed != null && line.format.sampleRateHz != first.format.sampleRateHz) {
+                    throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
+                }
                 val writer = launch(options.dispatcher) { LineWriter(line, options, sink, progress).playAll(first, source) }
-                val watchdog = launch { watchWrites(line, progress, options) }
+                var lastPlayed = 0L
+                val report = {
+                    val submitted = progress.queued.get()
+                    val played = line.playedFrames().coerceIn(lastPlayed, submitted)
+                    lastPlayed = played
+                    onPlayed?.invoke(PlaybackProgress(submitted, played))
+                }
+                val watchdog = launch { watchWrites(line, progress, options, report) }
                 var ended = false
                 try {
                     writer.join()
@@ -91,7 +110,15 @@ internal class LinePcmPlayer(
                     // A writer cancelled while waiting for the queue to play out may already have
                     // completed here: the queued audio must still be discarded, not left to drain.
                     // A writer that failed on its own has nothing left to discard.
-                    if (!ended && !progress.failed) line.abort()
+                    watchdog.cancel()
+                    if (!ended && !progress.failed) {
+                        val stoppedAt = line.abortAndPlayed()
+                        withContext(NonCancellable) { writer.join() }
+                        val submitted = progress.queued.get()
+                        onPlayed?.invoke(PlaybackProgress(submitted, stoppedAt.coerceIn(lastPlayed, submitted)))
+                    } else {
+                        report()
+                    }
                 }
                 watchdog.cancel()
             }
@@ -169,11 +196,12 @@ private data class LineProgress(val played: Long, val queued: Long)
  * arrives. Failing cancels the scope, whose caller aborts the line so the blocked call returns,
  * then releases it.
  */
-private suspend fun watchWrites(line: PcmOutputLine, progress: WriteProgress, options: PlayerOptions) {
+private suspend fun watchWrites(line: PcmOutputLine, progress: WriteProgress, options: PlayerOptions, report: () -> Unit) {
     var last = LineProgress(line.playedFrames(), progress.queued.get())
     var stalled = Duration.ZERO
     while (progress.writing) {
         delay(options.drainPoll)
+        report()
         val now = LineProgress(line.playedFrames(), progress.queued.get())
         val waiting = !progress.awaitingInput && (progress.inCall || now.queued > now.played)
         stalled = if (now == last && waiting) stalled + options.drainPoll else Duration.ZERO
