@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.timeline_font_scale_percent
+import com.letta.mobile.ui.input.withoutTouchEcho
 import com.letta.mobile.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -126,7 +127,8 @@ internal class TimelinePinchScale(
 
 /**
  * Watches every gesture on the Initial pass and only consumes it once a second finger is down, so
- * one-finger scroll and taps still reach the list and rows. [enabled] false is a no-op modifier.
+ * one-finger scroll and taps still reach the list and rows. Fingers are counted without Windows'
+ * emulated-mouse echo ([withoutTouchEcho]). [enabled] false is a no-op modifier.
  */
 internal fun Modifier.timelinePinchZoom(
     enabled: Boolean,
@@ -141,12 +143,13 @@ internal fun Modifier.timelinePinchZoom(
             var pinching = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.count { it.pressed } >= 2) {
+                val fingers = event.withoutTouchEcho()
+                if (fingers.changes.count { it.pressed } >= 2) {
                     if (!pinching) {
                         pinching = true
                         pinch.begin(committedScale())
                     }
-                    val zoom = event.calculateZoom()
+                    val zoom = fingers.calculateZoom()
                     if (zoom != 1f) {
                         event.changes.forEach { it.consume() }
                         pinch.applyZoom(zoom)

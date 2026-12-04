@@ -26,6 +26,7 @@ import com.letta.mobile.desktop.touch.recordTouchOrigin
 import com.letta.mobile.ui.components.foundation.LocalMenuActionScope
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.icons.BakenAppIcon
+import com.letta.mobile.ui.input.consumeTouchEcho
 import com.letta.mobile.ui.host.LocalLettaHost
 import com.letta.mobile.ui.host.desktopPointer
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeader
@@ -123,7 +124,8 @@ internal fun DesktopJewelWindow(
                         val dropZone = Modifier.dragAndDropTarget(
                             shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
                         )
-                        Box(Modifier.fillMaxSize().recordTouchOrigin().then(dropZone)) { content() }
+                        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
+                        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
                         com.letta.mobile.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }

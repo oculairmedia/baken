@@ -4731,6 +4731,10 @@ public final class com/letta/mobile/ui/image/ImageBitmapDecoder_skikoKt {
 	public static final fun decodeImageBitmap ([B)Landroidx/compose/ui/graphics/ImageBitmap;
 }
 
+public final class com/letta/mobile/ui/input/TouchEchoKt {
+	public static final fun consumeTouchEcho (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
+}
+
 public final class com/letta/mobile/ui/markdown/MarkdownBlock {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
