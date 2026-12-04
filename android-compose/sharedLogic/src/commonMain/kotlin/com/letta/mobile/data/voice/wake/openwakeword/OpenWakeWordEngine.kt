@@ -37,6 +37,12 @@ fun interface OpenWakeWordInferenceFactory {
     fun open(mel: ByteArray, embedding: ByteArray, wake: ByteArray): OpenWakeWordInference
 }
 
+/** Inference factory for platforms without an ONNX Runtime adapter. */
+object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
+    override fun open(mel: ByteArray, embedding: ByteArray, wake: ByteArray): OpenWakeWordInference =
+        throw UnsupportedOperationException("openWakeWord unavailable")
+}
+
 /** Fixed-model wake engine; instantiate a new engine when the selected model changes. */
 class OpenWakeWordEngine(
     private val model: OpenWakeWordPhrase = OpenWakeWordCatalog.default,
