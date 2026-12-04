@@ -11587,6 +11587,10 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceSearch {
 	public final fun getSources ()Lcom/letta/mobile/ui/shell/header/UnifiedSearchSources;
 }
 
+public final class com/letta/mobile/ui/text/PlainContextMenusKt {
+	public static final fun PlainContextMenus (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class com/letta/mobile/ui/text/QuoteSink {
 	public static final field $stable I
 	public fun <init> ()V
