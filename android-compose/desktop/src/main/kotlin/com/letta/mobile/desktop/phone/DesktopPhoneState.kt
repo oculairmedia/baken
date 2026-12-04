@@ -106,8 +106,6 @@ internal class DesktopPhoneState(
     var autoKeyboard by mutableStateOf(true)
     var deviceFrame by mutableStateOf(true)
 
-    /** Left-button mouse input reaches Compose as touch (see [DesktopPhoneTouchPointer]). */
-    var touchPointer by mutableStateOf(true)
     var showShortcuts by mutableStateOf(true)
 
     /** Counts Ctrl+Shift+S presses; the window saves a screenshot for each. */

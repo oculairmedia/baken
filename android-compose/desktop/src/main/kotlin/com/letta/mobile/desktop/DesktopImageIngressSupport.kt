@@ -4,17 +4,8 @@ import com.letta.mobile.data.attachment.ImageIngressPolicy
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.desktop.chat.DesktopImageAttachmentLoader
 import com.letta.mobile.ui.chat.surface.composer.composerAttachFailedMessage
-import java.awt.Component
-import java.awt.Container
-import java.awt.Window
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
-import java.awt.dnd.DnDConstants
-import java.awt.dnd.DropTarget
-import java.awt.dnd.DropTargetAdapter
-import java.awt.dnd.DropTargetDropEvent
-import java.awt.event.KeyEvent
-import java.awt.event.WindowEvent
 import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -39,8 +30,6 @@ internal data class DesktopImageIngressSink(
         }
     }
 }
-
-internal fun KeyEvent.isShortcutPaste(): Boolean = isControlDown || isMetaDown
 
 internal fun java.awt.Image.toBufferedImage(): BufferedImage? {
     if (this is BufferedImage) return this
@@ -92,77 +81,17 @@ internal fun handleClipboardImageFilePaste(
     return true
 }
 
-internal fun createImageFileDropTarget(
-    sink: DesktopImageIngressSink,
-    onDragActive: (Boolean) -> Unit = {},
-): DropTargetAdapter =
-    object : DropTargetAdapter() {
-        override fun dragEnter(event: java.awt.dnd.DropTargetDragEvent) {
-            onDragActive(true)
-        }
-
-        override fun dragOver(event: java.awt.dnd.DropTargetDragEvent) {
-            onDragActive(true)
-        }
-
-        override fun dragExit(event: java.awt.dnd.DropTargetEvent) {
-            onDragActive(false)
-        }
-
-        override fun drop(event: DropTargetDropEvent) {
-            onDragActive(false)
-            // acceptDrop MUST precede transferable access: on Windows, reading
-            // the file list from an unaccepted drop throws
-            // InvalidDnDOperationException, which made drops look dead.
-            event.acceptDrop(DnDConstants.ACTION_COPY)
-            val files = event.transferable.allFiles()
-            val paths = files.filter { it.isImageFile() }
-                .take(ImageIngressPolicy.MAX_FILES)
-                .map { it.toPath() }
-            when {
-                paths.isNotEmpty() -> paths.forEach { path -> sink.launchLoad { load(path) } }
-                // Give feedback instead of a silent dead drop.
-                files.isNotEmpty() -> sink.onError(
-                    "Only images can be attached for now (${ImageIngressPolicy.supportedFormatsLabel()}).",
-                )
-                else -> sink.onError("Nothing attachable in that drop — try image files.")
-            }
-            event.dropComplete(true)
-        }
-    }
-
-internal fun installDropTargetOnComponentTree(
-    component: Component,
-    target: DropTargetAdapter,
-    installed: java.util.WeakHashMap<Component, DropTarget?>,
-) {
-    if (!component.isDisplayable || component in installed) return
-    installed[component] = component.dropTarget
-    runCatching { component.dropTarget = DropTarget(component, DnDConstants.ACTION_COPY, target, true) }
-    if (component is Container) {
-        component.components.forEach { installDropTargetOnComponentTree(it, target, installed) }
+/** Attaches the image files among [files] (up to the policy's count), or says why nothing could be. */
+internal fun handleDroppedFiles(files: List<File>, sink: DesktopImageIngressSink) {
+    val paths = files.filter { it.isImageFile() }
+        .take(ImageIngressPolicy.MAX_FILES)
+        .map { it.toPath() }
+    when {
+        paths.isNotEmpty() -> paths.forEach { path -> sink.launchLoad { load(path) } }
+        // Give feedback instead of a silent dead drop.
+        files.isNotEmpty() -> sink.onError(
+            "Only images can be attached for now (${ImageIngressPolicy.supportedFormatsLabel()}).",
+        )
+        else -> sink.onError("Nothing attachable in that drop — try image files.")
     }
 }
-
-internal fun installDropTargetsOnWindows(
-    target: DropTargetAdapter,
-    installed: java.util.WeakHashMap<Component, DropTarget?>,
-) {
-    Window.getWindows().forEach { installDropTargetOnComponentTree(it, target, installed) }
-}
-
-internal fun restoreDropTargets(installed: java.util.WeakHashMap<Component, DropTarget?>) {
-    installed.forEach { (component, previous) ->
-        runCatching { component.dropTarget = previous }
-    }
-}
-
-internal fun createWindowOpenedDropTargetInstaller(
-    target: DropTargetAdapter,
-    installed: java.util.WeakHashMap<Component, DropTarget?>,
-): java.awt.event.AWTEventListener =
-    java.awt.event.AWTEventListener { event ->
-        if (event is WindowEvent && event.id == WindowEvent.WINDOW_OPENED) {
-            (event.window as? Window)?.let { installDropTargetOnComponentTree(it, target, installed) }
-        }
-    }

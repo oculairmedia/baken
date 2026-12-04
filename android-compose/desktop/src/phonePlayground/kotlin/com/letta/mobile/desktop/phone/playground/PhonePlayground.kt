@@ -40,19 +40,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.desktop.DesktopMaterialTheme
 import com.letta.mobile.desktop.DesktopThemeOverride
 import com.letta.mobile.desktop.LocalDesktopThemeOverride
 import com.letta.mobile.desktop.avatar.rive.DesktopMascotHost
 import com.letta.mobile.desktop.avatar.rive.RiveBridgeNative
-import com.letta.mobile.desktop.initializeDesktopLifecycleMainThread
 import com.letta.mobile.desktop.phone.DesktopPhoneScreen
 import com.letta.mobile.desktop.phone.DesktopPhoneState
-import com.letta.mobile.desktop.phone.DesktopPhoneTouchPointer
 import com.letta.mobile.desktop.phone.PhoneDevice
 import com.letta.mobile.desktop.phone.PhoneShortcut
 import com.letta.mobile.desktop.phone.apply
@@ -66,6 +62,8 @@ import com.letta.mobile.ui.devfixtures.PhoneSceneSurface
 import com.letta.mobile.ui.devfixtures.PhoneScenes
 import com.letta.mobile.ui.devfixtures.StandInMascotHost
 import com.letta.mobile.ui.theme.LettaDimens
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.application.nucleusApplication
 
 /*
  * `:desktop:runPhonePlayground` (docs/development/phone-preview.md): the shared chat page's phone
@@ -79,10 +77,9 @@ import com.letta.mobile.ui.theme.LettaDimens
  */
 
 fun main() {
-    initializeDesktopLifecycleMainThread()
     println("PHONE: phone playground - ${PhoneScenes.all.size} screens from sharedUI-devfixtures. Press F1 for the shortcuts.")
     reportRiveBridge()
-    application {
+    nucleusApplication(enableSingleInstance = false) {
         val initial = remember { initialScenes() }
         val shown = remember { mutableStateListOf<PhoneScene>().apply { addAll(initial) } }
         val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = playgroundWindowSize(shown.size))
@@ -95,8 +92,7 @@ fun main() {
             title = "Letta phone playground - ${shown.joinToString { it.label }} - F1 shortcuts",
             onPreviewKeyEvent = { event -> onPlaygroundKey(event, presets, panes.values) },
         ) {
-            LaunchedEffect(window) { DesktopPhoneTouchPointer.install(window) { presets.touchPointer } }
-            PhoneScreenshots(window, presets, "phone-playground", ::exitApplication)
+            PhoneScreenshots(nucleusWindow, presets, "phone-playground", ::exitApplication)
             CompositionLocalProvider(LocalDesktopThemeOverride provides DesktopThemeOverride(dark = presets.dark, phoneMetrics = true)) {
                 DesktopMaterialTheme {
                     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {

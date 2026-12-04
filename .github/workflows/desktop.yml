@@ -293,10 +293,13 @@ jobs:
           mkdir -p "$HOME/.gradle"
           echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
 
-      - name: Setup Node for Nucleus electron-builder tooling
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Cache the Node.js Nucleus downloads for packaging
+        uses: actions/cache@v4
         with:
-          node-version: 24.13.1
+          path: ~/.gradle/nucleus/nodejs
+          key: ${{ runner.os }}-nucleus-nodejs-${{ hashFiles('android-compose/gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-nucleus-nodejs-
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4

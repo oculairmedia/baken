@@ -538,7 +538,7 @@ jobs:
           retention-days: 30
 
       # ci-speedup-pr2: the additive :sharedUI:jvmTest (412 files) and :desktop:test
-      # (121 files + the Rust native/tablet_input build) suites moved out of this
+      # (121 files + the Rust native builds) suites moved out of this
       # job into the parallel shared-ui-desktop-tests job below. On main pushes and
       # sharedUI/desktop-touched PRs they ran sequentially on this single 4-vCPU
       # runner; they now run concurrently with the Android graph instead.
@@ -636,11 +636,10 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc pkg-config patch libx11-dev libglib2.0-dev xvfb xauth
 
-      # :desktop:test triggers processResources, which stages BOTH Rust bridges
-      # (desktop/build.gradle.kts): the pen bridge native/tablet_input (with the
-      # vendored ../octotablet) and the Mermaid renderer native/mermaid_renderer
-      # (resvg/fontdb). Cargo registry/git sources and both target dirs were
-      # rebuilt from scratch every run otherwise. Key on both Cargo.lock so a
+      # :desktop:test triggers processResources, which stages the Rust Mermaid
+      # renderer native/mermaid_renderer (resvg/fontdb; desktop/build.gradle.kts).
+      # Cargo registry/git sources and the target dir were rebuilt from scratch
+      # every run otherwise. Key on its Cargo.lock so a
       # dependency bump misses exactly once. desktop.yml's Linux leg relies on
       # the runner's preinstalled cargo; no toolchain step is needed here.
       - name: Restore Cargo build state
@@ -650,9 +649,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            android-compose/native/tablet_input/target
             android-compose/native/mermaid_renderer/target
-          key: ${{ runner.os }}-cargo-desktop-native-v1-${{ hashFiles('android-compose/native/tablet_input/Cargo.lock', 'android-compose/native/mermaid_renderer/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-desktop-native-v1-${{ hashFiles('android-compose/native/mermaid_renderer/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-desktop-native-v1-
 

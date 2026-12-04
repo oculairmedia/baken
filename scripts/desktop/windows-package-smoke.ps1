@@ -265,10 +265,6 @@ function Save-ThreadDump([string]$Jcmd, [int]$TargetPid, [string]$EvidencePath) 
 function Get-ThreadDumpTargets([int]$LauncherPid, [string]$EvidencePath) {
   $targetPids = [System.Collections.Generic.HashSet[int]]::new()
   [void]$targetPids.Add($LauncherPid)
-  $stderr = Join-Path $EvidencePath 'stderr.log'
-  foreach ($match in (Read-LogMatches $stderr 'TABLET: native tablet_input[^\r\n]* pid=(\d+)')) {
-    [void]$targetPids.Add([int]$match.Groups[1].Value)
-  }
   return $targetPids
 }
 

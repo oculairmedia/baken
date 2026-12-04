@@ -15,8 +15,8 @@ import com.letta.mobile.data.presence.ConversationRunState
 import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.launcher.windows.WindowsBadgeManager
 import dev.nucleusframework.notification.common.notification
-import dev.nucleusframework.taskbarprogress.TaskbarProgress
-import java.awt.Window
+import dev.nucleusframework.application.NucleusWindow
+import dev.nucleusframework.taskbarprogress.tao.NucleusTaskbarProgress
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +41,7 @@ internal data class DesktopApprovalNotice(val event: AttentionEvent.ApprovalNeed
  * person looking. Approval toasts and the finished-reply toast both ask it, so a muted agent is
  * silent on both.
  */
-internal class DesktopAttention(val bindings: DesktopAttentionBindings, val window: Window) {
+internal class DesktopAttention(val bindings: DesktopAttentionBindings, val window: NucleusWindow) {
     val gate = AttentionGate(prefs = { bindings.prefs.prefs.value }, focus = { window.isFocused })
     private val finishedTurns = AtomicLong()
 
@@ -54,7 +54,7 @@ internal class DesktopAttention(val bindings: DesktopAttentionBindings, val wind
 }
 
 @Composable
-internal fun rememberDesktopAttention(bindings: DesktopAttentionBindings, window: Window): DesktopAttention =
+internal fun rememberDesktopAttention(bindings: DesktopAttentionBindings, window: NucleusWindow): DesktopAttention =
     remember(bindings, window) { DesktopAttention(bindings, window) }
 
 /**
@@ -69,7 +69,7 @@ internal fun ApprovalAttentionEffect(attention: DesktopAttention, onOpen: (conve
             postApprovalToast(DesktopApprovalNotice(event, attention.bindings.agentNameFor(event.agentId))) {
                 open(event.conversationId)
             }
-            TaskbarProgress.requestAttention(attention.window)
+            NucleusTaskbarProgress.requestAttention(attention.window)
             if (Platform.Current == Platform.Windows && WindowsBadgeManager.isAvailable) WindowsBadgeManager.setCount(1)
         }
     }

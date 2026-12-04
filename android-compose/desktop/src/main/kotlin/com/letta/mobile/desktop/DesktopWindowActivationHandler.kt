@@ -1,62 +1,55 @@
 package com.letta.mobile.desktop
 
-import java.awt.EventQueue
-import java.awt.Frame
-import java.awt.Window
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
+import dev.nucleusframework.application.NucleusWindow
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** Shows and hides the main window for the tray, the single-instance restore and deep links. */
 internal class DesktopWindowActivationHandler {
-    private val windowRef = AtomicReference<Window?>()
+    private val windowRef = AtomicReference<NucleusWindow?>()
+    private val hidePending = AtomicBoolean(false)
 
-    fun attach(window: Window) {
+    fun attach(window: NucleusWindow) {
         windowRef.set(window)
     }
 
     fun showUserThatAppIsRunning() {
-        EventQueue.invokeLater {
-            val window = windowRef.get() ?: return@invokeLater
-            window.isVisible = true
-            if (window is Frame) {
-                window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
-            }
-            window.toFront()
-            window.requestFocus()
-        }
+        hidePending.set(false)
+        windowRef.get()?.let(::activateDesktopWindow)
     }
 
     /**
-     * Hides the window to the tray (background agents/schedules keep running;
-     * Quit remains available from the tray menu — see Main.kt).
-     *
-     * letta-mobile-scedm: previously this set `isVisible = false` immediately,
-     * which made the window vanish with no transition — part of what read as
-     * "does not animate down nicely" even after native decoration restored
-     * real minimize/restore animations elsewhere. Now that the window has a
-     * genuine native frame (DesktopJewelWindow.kt), iconifying first lets DWM
-     * play its standard minimize-to-taskbar animation; the window is hidden
-     * only once that transition actually completes (`windowIconified`),
-     * matching how native close-to-tray apps (e.g. Slack, Discord) animate
-     * away instead of snapping to nothing.
+     * Hides the window to the tray (background agents and schedules keep running; Quit stays in
+     * the tray menu). The window is minimized first so the OS plays its minimize animation, and
+     * leaves the screen once that finishes ([completeHides]).
      */
     fun hideWindow() {
-        EventQueue.invokeLater {
-            val window = windowRef.get() ?: return@invokeLater
-            val frame = window as? Frame
-            if (frame != null && frame.extendedState and Frame.ICONIFIED == 0) {
-                frame.addWindowListener(
-                    object : WindowAdapter() {
-                        override fun windowIconified(e: WindowEvent) {
-                            frame.removeWindowListener(this)
-                            frame.isVisible = false
-                        }
-                    },
-                )
-                frame.extendedState = frame.extendedState or Frame.ICONIFIED
-            } else {
-                window.isVisible = false
-            }
+        val window = windowRef.get() ?: return
+        if (window.isMinimized) {
+            window.hide()
+            return
+        }
+        hidePending.set(true)
+        window.setMinimized(true)
+    }
+
+    /** Runs for the window's lifetime: a pending hide completes each time [window] reports it is minimized. */
+    suspend fun completeHides(window: NucleusWindow) {
+        window.minimizedFlow.collect { minimized ->
+            if (minimized && hidePending.compareAndSet(true, false)) window.hide()
         }
     }
+}
+
+/** Brings [window] back from the tray or the taskbar, in front and focused. */
+internal fun activateDesktopWindow(window: NucleusWindow) {
+    window.show()
+    window.setMinimized(false)
+    // Windows focus-stealing prevention: a raise from a background process (a toast click, while
+    // the shell is foreground) degrades to a taskbar flash. A momentary always-on-top toggle puts
+    // the window on top regardless, so the focus request lands on a window that is frontmost.
+    window.setAlwaysOnTop(true)
+    window.setAlwaysOnTop(false)
+    window.toFront()
+    window.requestFocus()
 }

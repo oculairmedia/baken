@@ -2,24 +2,30 @@ package com.letta.mobile.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.desktop.chat.DesktopImageAttachmentLoader
-import java.awt.Component
-import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
-import java.awt.event.KeyEvent
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 internal data class DesktopImageIngressConfig(
     val enabled: Boolean,
@@ -30,97 +36,87 @@ internal data class DesktopImageIngressConfig(
 )
 
 /**
- * Installs clipboard-paste and file-drop image ingress. Returns whether an OS
- * drag is currently hovering the window, for the drop-hint overlay.
+ * One window's image ingress: files dropped anywhere on the window and images pasted with
+ * Ctrl/Cmd+V go to whichever chat registered a sink ([DesktopImageIngressEffect]). The window
+ * root carries [dropTarget] and offers its key events to [onPreviewKeyEvent].
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+internal class DesktopImageIngressRouter {
+    private val sink: MutableState<DesktopImageIngressSink?> = mutableStateOf(null)
+
+    /** Whether an OS drag is hovering the window, for the drop-hint overlay. */
+    val dragActive: MutableState<Boolean> = mutableStateOf(false)
+
+    fun accepts(): Boolean = sink.value != null
+
+    fun register(next: DesktopImageIngressSink): () -> Unit {
+        sink.value = next
+        return { if (sink.value === next) sink.value = null }
+    }
+
+    /** An image paste goes to the chat; anything else is left to the focused text field. */
+    fun onPreviewKeyEvent(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown || event.key != Key.V) return false
+        if (!event.isCtrlPressed && !event.isMetaPressed) return false
+        val target = sink.value ?: return false
+        val transferable = clipboardTransferable() ?: return false
+        return when {
+            transferable.isDataFlavorSupported(DataFlavor.imageFlavor) -> handleClipboardImagePaste(transferable, target)
+            transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) -> handleClipboardImageFilePaste(transferable, target)
+            else -> false
+        }
+    }
+
+    val dropTarget: DragAndDropTarget = object : DragAndDropTarget {
+        override fun onEntered(event: DragAndDropEvent) {
+            dragActive.value = true
+        }
+
+        override fun onExited(event: DragAndDropEvent) {
+            dragActive.value = false
+        }
+
+        override fun onEnded(event: DragAndDropEvent) {
+            dragActive.value = false
+        }
+
+        override fun onDrop(event: DragAndDropEvent): Boolean {
+            dragActive.value = false
+            val target = sink.value ?: return false
+            handleDroppedFiles(event.awtTransferable.allFiles(), target)
+            return true
+        }
+    }
+
+    private fun clipboardTransferable(): Transferable? =
+        runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }.getOrNull()
+}
+
+/** The window's image ingress; null outside a desktop window (previews, tests). */
+internal val LocalDesktopImageIngress = staticCompositionLocalOf<DesktopImageIngressRouter?> { null }
+
+/**
+ * Registers this chat as where the window's clipboard images and dropped files go while
+ * [DesktopImageIngressConfig.enabled]. Returns whether an OS drag is hovering the window, for the
+ * drop-hint overlay.
  */
 @Composable
 internal fun DesktopImageIngressEffect(config: DesktopImageIngressConfig): State<Boolean> {
-    DesktopClipboardImagePasteEffect(config)
-    return DesktopImageFileDropEffect(config)
-}
-
-@Composable
-private fun DesktopClipboardImagePasteEffect(config: DesktopImageIngressConfig) {
+    val router = LocalDesktopImageIngress.current ?: return remember { mutableStateOf(false) }
     val currentOnImage by rememberUpdatedState(config.onImage)
     val currentOnError by rememberUpdatedState(config.onError)
     val currentScope by rememberUpdatedState(config.scope)
-    DisposableEffect(config.enabled, config.loader) {
+    DisposableEffect(router, config.enabled, config.loader) {
         if (!config.enabled) return@DisposableEffect onDispose { }
-        val manager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-        val dispatcher = clipboardImagePasteDispatcher(
-            sinkProvider = {
-                DesktopImageIngressSink(currentScope, config.loader, currentOnImage, currentOnError)
-            },
+        val unregister = router.register(
+            DesktopImageIngressSink(
+                scope = currentScope,
+                loader = config.loader,
+                onImage = { currentOnImage(it) },
+                onError = { currentOnError(it) },
+            ),
         )
-        manager.addKeyEventDispatcher(dispatcher)
-        onDispose { manager.removeKeyEventDispatcher(dispatcher) }
+        onDispose(unregister)
     }
+    return router.dragActive
 }
-
-private fun clipboardImagePasteDispatcher(
-    sinkProvider: () -> DesktopImageIngressSink,
-): java.awt.KeyEventDispatcher =
-    java.awt.KeyEventDispatcher { event ->
-        if (!isClipboardPasteShortcut(event)) return@KeyEventDispatcher false
-        val transferable = clipboardTransferable() ?: return@KeyEventDispatcher false
-        dispatchClipboardImagePaste(transferable, sinkProvider())
-    }
-
-private fun isClipboardPasteShortcut(event: KeyEvent): Boolean =
-    event.id == KeyEvent.KEY_PRESSED &&
-        event.keyCode == KeyEvent.VK_V &&
-        event.isShortcutPaste()
-
-private fun clipboardTransferable(): Transferable? =
-    runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }.getOrNull()
-
-private fun dispatchClipboardImagePaste(
-    transferable: Transferable,
-    sink: DesktopImageIngressSink,
-): Boolean = when {
-    transferable.isDataFlavorSupported(DataFlavor.imageFlavor) ->
-        handleClipboardImagePaste(transferable, sink)
-    transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) ->
-        handleClipboardImageFilePaste(transferable, sink)
-    else -> false
-}
-
-@Composable
-private fun DesktopImageFileDropEffect(config: DesktopImageIngressConfig): State<Boolean> {
-    val currentOnImage by rememberUpdatedState(config.onImage)
-    val currentOnError by rememberUpdatedState(config.onError)
-    val currentScope by rememberUpdatedState(config.scope)
-    val dragActive = remember { mutableStateOf(false) }
-    DisposableEffect(config.enabled, config.loader) {
-        if (!config.enabled) return@DisposableEffect onDispose { }
-        val installed = java.util.WeakHashMap<Component, java.awt.dnd.DropTarget?>()
-        val sink = DesktopImageIngressSink(currentScope, config.loader, currentOnImage, currentOnError)
-        // Crossing between child components fires rapid exit/enter pairs, so
-        // clears are debounced to keep the overlay from flickering.
-        var clearJob: Job? = null
-        val onDragActive: (Boolean) -> Unit = { active ->
-            clearJob?.cancel()
-            if (active) {
-                if (!dragActive.value) dragActive.value = true
-            } else {
-                clearJob = currentScope.launch {
-                    delay(DRAG_EXIT_CLEAR_DELAY_MS.milliseconds)
-                    dragActive.value = false
-                }
-            }
-        }
-        val target = createImageFileDropTarget(sink, onDragActive)
-        installDropTargetsOnWindows(target, installed)
-        val listener = createWindowOpenedDropTargetInstaller(target, installed)
-        Toolkit.getDefaultToolkit().addAWTEventListener(listener, java.awt.AWTEvent.WINDOW_EVENT_MASK)
-        onDispose {
-            clearJob?.cancel()
-            dragActive.value = false
-            Toolkit.getDefaultToolkit().removeAWTEventListener(listener)
-            restoreDropTargets(installed)
-        }
-    }
-    return dragActive
-}
-
-private const val DRAG_EXIT_CLEAR_DELAY_MS = 120L

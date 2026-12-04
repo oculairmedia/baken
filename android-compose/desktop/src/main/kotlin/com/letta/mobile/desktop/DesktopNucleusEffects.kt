@@ -27,17 +27,14 @@ import dev.nucleusframework.media.control.MediaMetadata
 import dev.nucleusframework.media.control.MediaPlaybackState
 import dev.nucleusframework.media.control.MediaPlaybackStatus
 import dev.nucleusframework.taskbarprogress.TaskbarProgress
-import dev.nucleusframework.composenativetray.tray.api.Tray
+import dev.nucleusframework.taskbarprogress.tao.NucleusTaskbarProgress
+import dev.nucleusframework.tray.Tray
+import dev.nucleusframework.application.NucleusWindow
 import com.letta.mobile.data.model.SubagentStatus
 import com.letta.mobile.ui.icons.BakenMark
 import com.letta.mobile.data.model.UiMessage
-import java.awt.Frame
-import java.awt.Window
 import java.awt.event.KeyEvent
-import java.awt.event.WindowEvent
-import java.awt.event.WindowFocusListener
-import javax.swing.SwingUtilities
-import kotlin.system.exitProcess
+import kotlinx.coroutines.flow.filter
 import com.letta.mobile.ui.shell.rememberShellQuit
 
 /**
@@ -54,32 +51,10 @@ internal fun rememberDesktopNucleusController(scope: CoroutineScope): DesktopNuc
     return controller
 }
 
-internal fun activateDesktopWindow(window: Window) {
-    SwingUtilities.invokeLater {
-        window.isVisible = true
-        if (window is Frame) {
-            window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
-        }
-        // Windows focus-stealing prevention: toFront()/requestFocus() from a
-        // background process (e.g. a toast-activation callback, where the
-        // shell is foreground) is denied and degrades to a taskbar flash. A
-        // momentary always-on-top toggle forces the window to the top of the
-        // z-order regardless, so the focus request lands on a window that is
-        // actually frontmost. Skipped when the window is deliberately
-        // always-on-top, so we never switch that off.
-        if (!window.isAlwaysOnTop && window.isAlwaysOnTopSupported) {
-            window.isAlwaysOnTop = true
-            window.isAlwaysOnTop = false
-        }
-        window.toFront()
-        window.requestFocus()
-    }
-}
-
 @Immutable
 internal data class DesktopNucleusEffectBindings(
     val applicationScope: NucleusApplicationScope,
-    val window: Window,
+    val window: NucleusWindow,
     val controller: DesktopNucleusController,
     /** Latest assistant reply preview for a conversation, for the toast body. */
     val replyPreviewFor: (String) -> String?,
@@ -148,7 +123,7 @@ internal fun desktopNucleusEffectState(
 )
 
 private data class AgentCompletionBindings(
-    val window: Window,
+    val window: NucleusWindow,
     val controller: DesktopNucleusController,
     val onActivate: () -> Unit,
     val replyPreviewFor: (String) -> String?,
@@ -159,7 +134,7 @@ private data class AgentCompletionBindings(
 )
 
 private data class AgentFailureBindings(
-    val window: Window,
+    val window: NucleusWindow,
     val controller: DesktopNucleusController,
     val onActivate: () -> Unit,
 )
@@ -173,7 +148,7 @@ private data class DesktopTrayActions(
 
 internal fun destinationNucleusActions(
     controller: DesktopNucleusController,
-    window: Window,
+    window: NucleusWindow,
 ): DestinationNucleusActions = DestinationNucleusActions(
     onCheckForUpdates = controller::checkForUpdates,
     onDownloadUpdate = controller::downloadUpdate,
@@ -213,7 +188,7 @@ internal fun DesktopNucleusEffects(
                 actions.onOpenSettings()
             },
             onCheckForUpdates = bindings.controller::checkForUpdates,
-            onQuit = rememberShellQuit(actions.prepareQuit, exit = { exitProcess(0) }) {
+            onQuit = rememberShellQuit(actions.prepareQuit, exit = bindings.applicationScope::exitApplication) {
                 bindings.controller.notifyFailure("A note could not be saved. Save or copy it, or Quit again to discard it.", activate)
                 activate()
             },
@@ -251,7 +226,7 @@ internal fun DesktopNucleusEffects(
 
 @Composable
 private fun DesktopIntegrationLifecycleEffect(
-    window: Window,
+    window: NucleusWindow,
     agentName: String,
     onActivate: () -> Unit,
     actions: DesktopNucleusEffectActions,
@@ -261,29 +236,29 @@ private fun DesktopIntegrationLifecycleEffect(
         val hotKey = registerQuickSwitcher(actions.onQuickQuery)
         configureLauncherMenus(onShow = onActivate, onOpenSettings = actions.onOpenSettings)
         configureMediaControls(agentName = agentName, onActivate = onActivate)
-        val focusListener = desktopFocusListener(window)
-        window.addWindowFocusListener(focusListener)
 
         onDispose {
-            disposeDesktopIntegrations(window, focusListener, hotKey)
+            disposeDesktopIntegrations(window, hotKey)
         }
     }
+    // Focus clears the taskbar attention and the badge a background toast set.
+    LaunchedEffect(window) { window.focusFlow.filter { it }.collect { clearAttention(window) } }
     // Explorer can stall BeginList for a minute, holding back the first paint on the UI thread;
     // the Jump List has no teardown and its native bridge initializes COM, so any thread will do.
     LaunchedEffect(Unit) { if (Platform.Current == Platform.Windows) withContext(Dispatchers.IO) { configureWindowsJumpList() } }
 }
 
 @Composable
-private fun AgentWorkEffect(window: Window, state: DesktopNucleusEffectState) {
+private fun AgentWorkEffect(window: NucleusWindow, state: DesktopNucleusEffectState) {
     LaunchedEffect(state.isAgentWorking, state.agentName, state.workProgress) {
         if (state.isAgentWorking) {
             // Countable subagent steps → precise taskbar progress; otherwise
             // the indeterminate pulse.
             val progress = state.workProgress
             if (progress != null) {
-                TaskbarProgress.showProgress(window, progress)
+                NucleusTaskbarProgress.showProgress(window, progress)
             } else {
-                TaskbarProgress.showIndeterminate(window)
+                NucleusTaskbarProgress.showIndeterminate(window)
             }
             EnergyManager.disableLightEfficiencyMode()
             EnergyManager.keepScreenAwake()
@@ -292,7 +267,7 @@ private fun AgentWorkEffect(window: Window, state: DesktopNucleusEffectState) {
             )
             MediaControlService.setPlaybackState(MediaPlaybackState(MediaPlaybackStatus.PLAYING))
         } else {
-            TaskbarProgress.hideProgress(window)
+            NucleusTaskbarProgress.hideProgress(window)
             EnergyManager.releaseScreenAwake()
             EnergyManager.enableLightEfficiencyMode()
             MediaControlService.setMetadata(
@@ -330,7 +305,7 @@ private fun AgentCompletionEffect(
                     }
                 },
             )
-            TaskbarProgress.requestAttention(bindings.window)
+            NucleusTaskbarProgress.requestAttention(bindings.window)
             setWindowsCompletionBadge()
         }
         wasWorking = state.isAgentWorking
@@ -351,7 +326,7 @@ internal fun notificationReplyPreview(messages: List<UiMessage>?): String? =
 
 private const val NOTIFICATION_PREVIEW_MAX_CHARS = 180
 
-private fun shouldNotifyCompletion(wasWorking: Boolean, state: DesktopNucleusEffectState, window: Window): Boolean {
+private fun shouldNotifyCompletion(wasWorking: Boolean, state: DesktopNucleusEffectState, window: NucleusWindow): Boolean {
     if (!wasWorking) return false
     if (state.isAgentWorking) return false
     return !window.isFocused
@@ -373,10 +348,10 @@ private fun AgentFailureEffect(
         when (failureProgressAction(state, previousError, bindings.window)) {
             FailureProgressAction.Notify -> {
                 bindings.controller.notifyFailure(state.errorMessage.orEmpty(), bindings.onActivate)
-                TaskbarProgress.showError(bindings.window)
-                TaskbarProgress.requestAttention(bindings.window, TaskbarProgress.AttentionType.CRITICAL)
+                NucleusTaskbarProgress.showError(bindings.window)
+                NucleusTaskbarProgress.requestAttention(bindings.window, TaskbarProgress.AttentionType.CRITICAL)
             }
-            FailureProgressAction.ClearProgress -> TaskbarProgress.hideProgress(bindings.window)
+            FailureProgressAction.ClearProgress -> NucleusTaskbarProgress.hideProgress(bindings.window)
             FailureProgressAction.None -> Unit
         }
         previousError = state.errorMessage
@@ -393,7 +368,7 @@ private enum class FailureProgressAction { Notify, ClearProgress, None }
 private fun failureProgressAction(
     state: DesktopNucleusEffectState,
     previousError: String?,
-    window: Window,
+    window: NucleusWindow,
 ): FailureProgressAction {
     val current = state.errorMessage
     if (current != null) {
@@ -413,22 +388,17 @@ private fun registerQuickSwitcher(onQuickQuery: () -> Unit): Long =
         // Deliberately does NOT activate the main window: the quick-query bar
         // floats over the user's current context (which it also captures —
         // the foreground app must still be frontmost at this point).
-        SwingUtilities.invokeLater(onQuickQuery)
+        onQuickQuery()
     }
 
-private fun desktopFocusListener(window: Window): WindowFocusListener = object : WindowFocusListener {
-    override fun windowGainedFocus(event: WindowEvent?) {
-        TaskbarProgress.stopAttention(window)
-        if (Platform.Current == Platform.Windows && WindowsBadgeManager.isAvailable) {
-            WindowsBadgeManager.clear()
-        }
+private fun clearAttention(window: NucleusWindow) {
+    NucleusTaskbarProgress.stopAttention(window)
+    if (Platform.Current == Platform.Windows && WindowsBadgeManager.isAvailable) {
+        WindowsBadgeManager.clear()
     }
-
-    override fun windowLostFocus(event: WindowEvent?) = Unit
 }
 
-private fun disposeDesktopIntegrations(window: Window, focusListener: WindowFocusListener, hotKey: Long) {
-    window.removeWindowFocusListener(focusListener)
+private fun disposeDesktopIntegrations(window: NucleusWindow, hotKey: Long) {
     hotKey.takeIf { it >= 0 }?.let(GlobalHotKeyManager::unregister)
     GlobalHotKeyManager.shutdown()
     MediaControlService.detach()
@@ -440,7 +410,7 @@ private fun disposeDesktopIntegrations(window: Window, focusListener: WindowFocu
         Platform.Windows -> WindowsBadgeManager.uninitialize()
         else -> Unit
     }
-    TaskbarProgress.hideProgress(window)
+    NucleusTaskbarProgress.hideProgress(window)
     EnergyManager.releaseScreenAwake()
     EnergyManager.disableLightEfficiencyMode()
 }
