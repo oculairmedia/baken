@@ -39,5 +39,12 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
+
+        // Property tests over the pure gaze code (generated input sequences, shrunk on failure).
+        jvmTest {
+            dependencies {
+                implementation(libs.kotest.property)
+            }
+        }
     }
 }

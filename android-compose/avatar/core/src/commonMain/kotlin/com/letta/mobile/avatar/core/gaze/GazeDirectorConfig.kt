@@ -49,7 +49,18 @@ class GazeDirectorConfig {
     var springZeta: Float = 0.92f
     var habituationDecaySeconds: Float = 4f
     var habituationRestoreSeconds: Float = 12f
+    /** A pointer stops demanding looks once its habituated interest falls to this... */
     var cursorInterestFloor: Float = 0.3f
+    /**
+     * ...and demands them again only once the interest has recovered to this. The band between the
+     * two is the hysteresis that keeps a pointer that keeps moving from ping-ponging the look against
+     * the plan every fixation slot; it must sit above [cursorInterestFloor].
+     */
+    var cursorInterestRearm: Float = 0.9f
+        set(value) {
+            require(value.isFinite() && value in 0f..1f) { "The pointer re-arm level must be within 0..1" }
+            field = value
+        }
     var cursorNearRadius: Float = 0.4f
     var cursorDemandSeconds: Float = 0.5f
     var headCommitDelta: Float = 0.15f
