@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.session
 
 import com.letta.mobile.data.flow.DerivedStateFlow
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceLoopConfig
 import com.letta.mobile.data.voice.VoicePhase
@@ -31,8 +32,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -142,6 +146,15 @@ class VoiceModeController(
 
     /** What the chat bar shows. */
     val state: StateFlow<VoiceModeState> = mutableState.asStateFlow()
+
+    private val mutableCalls = MutableSharedFlow<CallEscalation>(extraBufferCapacity = CALL_BUFFER)
+
+    /**
+     * Calls the host asked for in the current session (an escalation to a call), each once the answer was
+     * spoken and nothing is pending. The controller only hands them out; running the call is the call
+     * session's. Hot: a collector that is not there when one is emitted misses it.
+     */
+    val calls: SharedFlow<CallEscalation> = mutableCalls.asSharedFlow()
 
     private val mutableBargeInByVoice = MutableStateFlow(false)
 
@@ -382,7 +395,8 @@ class VoiceModeController(
         }
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
-        return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled))
+        val called = scope.launch { loop.escalations.collect { mutableCalls.emit(it) } }
+        return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called))
     }
 
     /**
@@ -426,6 +440,7 @@ class VoiceModeController(
         const val CONVERSATION_CHANGED = "conversationChanged"
         const val RESTARTED = "restarted"
         const val SHUTDOWN = "shutdown"
+        const val CALL_BUFFER = 8
     }
 
     private class LiveVoice(val loop: VoiceLoop, val set: VoiceEngineSet, val job: Job, val watchers: List<Job>) {

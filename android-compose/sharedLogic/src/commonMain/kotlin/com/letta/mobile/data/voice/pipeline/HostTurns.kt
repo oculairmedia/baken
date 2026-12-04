@@ -15,6 +15,7 @@ import com.letta.mobile.data.voice.host.client.turn.HostTurnRequest
 import com.letta.mobile.data.voice.host.client.turn.ReplyKind
 import com.letta.mobile.data.voice.host.client.turn.TriageRoute
 import com.letta.mobile.data.voice.host.client.turn.TurnEnd
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -111,8 +112,11 @@ class HostTurns(
         return stream.triage.await()
     }
 
-    /** The turn's reply sentences from the first one the responder has not taken, then its end; null for a turn that is not open. */
-    internal fun sentences(turn: VoiceTurnRef): Flow<TurnText>? = find(turn)?.text?.receiveAsFlow()
+    /**
+     * The turn's reply sentences, then its end, for the one reader that claims them; null for a turn that is
+     * not open or whose text was already claimed (a retry of that reply then triages a turn of its own).
+     */
+    internal fun sentences(turn: VoiceTurnRef): Flow<TurnText>? = find(turn)?.claimText()
 
     /**
      * The audio the host sent for the sentence [text] of [turn]: the first sentence not yet played
@@ -156,6 +160,7 @@ class HostTurns(
         @Volatile
         var finished = false
             private set
+        private val claimed = atomic(false)
         private var binding: TurnBinding? = null
         private var pending: TurnTriage.Decided? = null
         private val sentences = ArrayList<Sentence>()
@@ -167,12 +172,17 @@ class HostTurns(
 
         suspend fun pump(items: Flow<HostTurnItem>) {
             try {
-                items.collect(::dispatch)
+                items.collect { dispatch(it) }
                 finish(null, null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: HostTurnException) {
                 finish(null, failure.code)
+            } catch (_: Exception) {
+                finish(null, VoiceErrorCode.ENGINE_FAILED)
+            } finally {
+                // A stream that was cancelled still settles whoever waits on its decision or its text.
+                finish(null, VoiceErrorCode.CANCELLED)
             }
         }
 
@@ -238,6 +248,9 @@ class HostTurns(
             text.close()
             synchronized(gate) { audio.values.toList() }.forEach { it.close() }
         }
+
+        /** The reply text for its one reader; null once it was claimed. */
+        fun claimText(): Flow<TurnText>? = if (claimed.compareAndSet(expect = false, update = true)) text.receiveAsFlow() else null
 
         /** Nothing reads this turn any more: its stream is cancelled and every reader released. */
         fun release() {
