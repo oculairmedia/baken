@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.filter
 import com.letta.mobile.ui.shell.rememberShellQuit
 import androidx.compose.ui.platform.LocalClipboard
 import com.letta.mobile.data.smoke.UnattendedLaunch
-import com.letta.mobile.desktop.probes.DesktopBindingProbes
+import com.letta.mobile.data.smoke.BindingProbes
 import com.letta.mobile.desktop.probes.DesktopDialogProbes
 import com.letta.mobile.desktop.probes.DesktopNativeProbes
 import com.letta.mobile.desktop.touch.DesktopWindowsInputPane
@@ -57,7 +57,7 @@ internal fun DesktopUnattendedLaunchEffect(quickQuery: DesktopQuickQueryCoordina
             "touch-keyboard-pane" to suspend { "hide answered ${DesktopWindowsInputPane.hide()}" },
             "foreground-window" to suspend { "title ${foregroundWindowTitleOrThrow()?.length ?: 0} chars" },
         )
-        val probes = listOf(DesktopNativeProbes(clipboard), DesktopBindingProbes, DesktopDialogProbes)
+        val probes = listOf(DesktopNativeProbes(clipboard), BindingProbes, DesktopDialogProbes)
         UnattendedLaunch.run(probes, windowProbes, openLink, exit = exit, afterWalk = { dwell ->
             quickQuery.open()
             delay(dwell)

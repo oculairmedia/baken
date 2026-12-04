@@ -59316,6 +59316,11 @@ public final class com/letta/mobile/data/skills/SkillsPageFilter {
 	public static synthetic fun skills$default (Lcom/letta/mobile/data/skills/SkillsPageFilter;Ljava/util/List;Ljava/util/Set;Ljava/lang/String;ZILjava/lang/Object;)Ljava/util/List;
 }
 
+public final class com/letta/mobile/data/smoke/BindingProbes : com/letta/mobile/data/smoke/NativeProbeSet {
+	public static final field INSTANCE Lcom/letta/mobile/data/smoke/BindingProbes;
+	public fun probes ()Ljava/util/Map;
+}
+
 public final class com/letta/mobile/data/smoke/NativeProbeResult {
 	public fun <init> (Ljava/lang/String;ZLjava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -59337,6 +59342,7 @@ public final class com/letta/mobile/data/smoke/NativeProbeRun {
 	public final fun digest (Ljava/lang/String;)Ljava/lang/String;
 	public final fun probe (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun report (Ljava/io/File;Ljava/util/List;)V
+	public final fun reportLines (Ljava/util/List;)Ljava/util/List;
 	public final fun requestedReport ()Ljava/io/File;
 	public final fun runAll (Ljava/util/List;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

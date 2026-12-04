@@ -16,7 +16,8 @@ interface NativeProbeSet {
 data class NativeProbeResult(val name: String, val passed: Boolean, val detail: String)
 
 /**
- * Runs native probes once for an unattended launch and writes the report the native smoke reads. A
+ * Runs native probes once for an unattended launch and writes the report the native smoke reads (the
+ * Android release probe logs the same lines). A
  * GraalVM native image only reaches these paths if its reachability metadata covers them, and a page
  * walk never touches them, so metadata tracing runs them too and the smoke fails when one does not
  * pass. [PROPERTY] names the report file.
@@ -38,11 +39,14 @@ object NativeProbeRun {
             { NativeProbeResult(name, passed = false, detail = failure(it)) },
         )
 
-    /** Writes `pass|fail <name> <detail>` per probe, then `done`, so a reader knows the run finished. */
+    /** `pass|fail <name> <detail>` per probe, then `done`, so a reader knows the run finished. */
+    fun reportLines(results: List<NativeProbeResult>): List<String> =
+        results.map { "${if (it.passed) "pass" else "fail"} ${it.name} ${it.detail.lineSequence().first()}" } + "done"
+
+    /** Writes [reportLines] to [file], the report the desktop native smoke reads. */
     fun report(file: File, results: List<NativeProbeResult>) {
         file.parentFile?.mkdirs()
-        val lines = results.map { "${if (it.passed) "pass" else "fail"} ${it.name} ${it.detail.lineSequence().first()}" }
-        file.writeText((lines + "done").joinToString("\n", postfix = "\n"))
+        file.writeText(reportLines(results).joinToString("\n", postfix = "\n"))
     }
 
     /**
