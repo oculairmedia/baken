@@ -19,46 +19,66 @@ import com.letta.mobile.data.voice.wake.WakeWordSessionResult
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
 import kotlinx.coroutines.CancellationException
 
-/** Platform inference for one selected wake model. Input and output arrays use ONNX row-major order. */
+/**
+ * Platform inference: one shared mel/embedding front end and one small classifier per wake model.
+ * Input and output arrays use ONNX row-major order.
+ */
 interface OpenWakeWordInference {
     /** Produces flattened 32-bin mel rows from 1760 signed PCM samples. */
     fun mel(samples: FloatArray): FloatArray
     /** Produces one 96-value embedding from 76 flattened 32-bin mel rows. */
     fun embedding(mel: FloatArray): FloatArray
-    /** Scores 16 flattened 96-value embeddings. */
-    fun score(embeddings: FloatArray): Float
+    /** Scores 16 flattened 96-value embeddings with the classifier at [classifier], the index of its model. */
+    fun score(classifier: Int, embeddings: FloatArray): Float
     /** Releases platform inference resources. */
     fun close()
 }
 
 /** Loads verified in-memory model bytes on a platform. */
 fun interface OpenWakeWordInferenceFactory {
-    /** Opens the three model sessions. */
-    fun open(mel: ByteArray, embedding: ByteArray, wake: ByteArray): OpenWakeWordInference
+    /** Opens the shared mel and embedding sessions and one classifier session per entry of [classifiers], in order. */
+    fun open(mel: ByteArray, embedding: ByteArray, classifiers: List<ByteArray>): OpenWakeWordInference
 }
 
 /** Inference factory for platforms without an ONNX Runtime adapter. */
 object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
-    override fun open(mel: ByteArray, embedding: ByteArray, wake: ByteArray): OpenWakeWordInference =
+    override fun open(mel: ByteArray, embedding: ByteArray, classifiers: List<ByteArray>): OpenWakeWordInference =
         throw UnsupportedOperationException("openWakeWord unavailable")
 }
 
 /**
- * Fixed-model wake engine; instantiate a new engine when the selected model changes. Once warmed
- * up, each frame produces a raw score; the listener alone applies sensitivity and cooldown gates.
+ * Fixed-model wake engine over the host [models] it may arm; instantiate a new engine when that set
+ * changes. A session loads one classifier per model, then arms up to [MAX_PHRASES] of them through
+ * `setPhrases`, identified by [WakePhrase.modelId]. The mel and embedding front end runs once per
+ * frame however many phrases are armed; only the small classifiers scale with the phrase count.
+ * Once warmed up, each frame yields at most one hit: the armed phrase whose raw score clears its own
+ * threshold by the widest margin (all armed phrases when none clears it). The hit carries the raw
+ * score; the listener alone applies sensitivity and cooldown gates.
  */
 class OpenWakeWordEngine(
-    private val model: OpenWakeWordPhrase,
+    models: List<OpenWakeWordPhrase>,
     private val inferenceFactory: OpenWakeWordInferenceFactory,
 ) : WakeWordEngine {
+    private val models: List<OpenWakeWordPhrase> = models.toList()
+
+    init {
+        require(this.models.isNotEmpty()) { "At least one wake model is required" }
+        require(this.models.map { it.modelId }.toSet().size == this.models.size) { "Duplicate wake model id" }
+    }
+
+    /** Limits shared with callers that arm phrases. */
+    companion object {
+        /** The most phrases armed at once; later ones are rejected with [PhraseRejection.TOO_MANY]. */
+        const val MAX_PHRASES: Int = 8
+    }
 
     override val descriptor: WakeWordEngineDescriptor = WakeWordEngineDescriptor(
         id = WakeWordEngineId("openwakeword"),
         phraseKinds = setOf(WakePhraseKind.FIXED_SET),
         languages = setOf(WakeLanguage.English),
-        maxPhrases = 1,
+        maxPhrases = MAX_PHRASES,
         format = AudioFrameFormat(sampleRateHz = SAMPLE_RATE, frameSamples = FRAME),
-        requiredAssets = listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding, model.asset),
+        requiredAssets = listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding) + this.models.map { it.asset },
     )
 
     override suspend fun open(assets: ReadyWakeWordAssets): WakeWordSessionResult {
@@ -66,8 +86,8 @@ class OpenWakeWordEngine(
         return try {
             val mel = assets.handle(OpenWakeWordSharedModels.mel.id)!!.bytes()
             val embedding = assets.handle(OpenWakeWordSharedModels.embedding.id)!!.bytes()
-            val wake = assets.handle(model.asset.id)!!.bytes()
-            WakeWordSessionResult.Opened(Session(model, inferenceFactory.open(mel, embedding, wake)))
+            val classifiers = models.map { assets.handle(it.asset.id)!!.bytes() }
+            WakeWordSessionResult.Opened(Session(models, inferenceFactory.open(mel, embedding, classifiers)))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: UnsupportedOperationException) {
@@ -87,10 +107,11 @@ private const val EMB_ROWS = 16
 private const val EMB_SIZE = 96
 
 private class Session(
-    private val model: OpenWakeWordPhrase,
+    private val models: List<OpenWakeWordPhrase>,
     private val inference: OpenWakeWordInference,
 ) : WakeWordSession {
-    private var phrase: WakePhrase? = null
+    /** Armed phrases with the classifier index of their model. */
+    private var armed: List<Pair<Int, WakePhrase>> = emptyList()
     private var closed = false
     private var pending = ShortArray(0)
     private val mel = ArrayDeque<FloatArray>()
@@ -100,26 +121,29 @@ private class Session(
     init { reset() }
 
     override suspend fun setPhrases(phrases: List<WakePhrase>): List<PhraseOutcome> {
-        phrase = null
+        val accepted = mutableListOf<Pair<Int, WakePhrase>>()
         val outcomes = phrases.map { candidate ->
+            val index = models.indexOfFirst { it.modelId == candidate.modelId }
             val rejection = when {
                 candidate.language != WakeLanguage.English -> PhraseRejection.UNSUPPORTED_LANGUAGE
-                candidate.modelId != model.modelId -> PhraseRejection.UNPRONOUNCEABLE
-                phrase != null -> PhraseRejection.TOO_MANY
+                index < 0 -> PhraseRejection.UNPRONOUNCEABLE
+                // A repeated model counts as beyond the bound: it would add no new classifier.
+                accepted.size >= OpenWakeWordEngine.MAX_PHRASES || accepted.any { it.first == index } ->
+                    PhraseRejection.TOO_MANY
                 else -> null
             }
             if (rejection != null) PhraseOutcome.Rejected(candidate, rejection) else {
-                phrase = candidate
+                accepted += index to candidate
                 PhraseOutcome.Accepted(candidate)
             }
         }
+        armed = accepted
         reset()
         return outcomes
     }
 
     override fun process(frame: AudioFrame): WakeWordHit? {
-        val selected = phrase ?: return null
-        if (!accepts(frame)) return null
+        if (armed.isEmpty() || !accepts(frame)) return null
         if (nextStart != null && frame.start.value != nextStart) reset()
         nextStart = frame.start.value + FRAME
         val merged = pending + frame.samples
@@ -130,7 +154,7 @@ private class Session(
         val input = FloatArray(MEL_PAD + FRAME) { merged[it].toFloat() }
         pending = merged.copyOfRange(FRAME, merged.size)
         updateEmbedding(input)
-        return score(frame, selected)
+        return score(frame)
     }
 
     private fun accepts(frame: AudioFrame): Boolean = !closed && frame.samples.size == FRAME
@@ -150,13 +174,22 @@ private class Session(
         if (embeddings.size > EMB_ROWS) embeddings.removeFirst()
     }
 
-    private fun score(frame: AudioFrame, selected: WakePhrase): WakeWordHit? {
+    private fun score(frame: AudioFrame): WakeWordHit? {
         if (embeddings.size < EMB_ROWS) return null
         val flatEmbeddings = FloatArray(EMB_ROWS * EMB_SIZE)
         embeddings.forEachIndexed { i, row -> row.copyInto(flatEmbeddings, i * EMB_SIZE) }
-        val score = inference.score(flatEmbeddings)
-        val end = frame.start.value + MEL_PAD
-        return WakeWordHit(selected, DetectionConfidence(score), SamplePosition(end))
+        var best: WakeWordHit? = null
+        var bestMargin = Float.NEGATIVE_INFINITY
+        val end = SamplePosition(frame.start.value + MEL_PAD)
+        for ((classifier, phrase) in armed) {
+            val score = inference.score(classifier, flatEmbeddings)
+            val margin = score - phrase.sensitivity.threshold
+            if (margin > bestMargin) {
+                bestMargin = margin
+                best = WakeWordHit(phrase, DetectionConfidence(score), end)
+            }
+        }
+        return best
     }
 
     override fun reset() {
