@@ -1,6 +1,6 @@
 package com.letta.mobile.data.voice.contract
 
-import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.voice.routing.VoiceAgentId
 import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
 import com.letta.mobile.data.voice.routing.VoiceRoutingState
 import com.letta.mobile.data.voice.routing.WakeModelId
@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Contract laws for a routing implementation; Kotest commonTest wiring is supplied by kotest-sharedlogic. */
 abstract class VoiceRoutingSettingsContract(create: () -> VoiceRoutingSettings) : FunSpec({
-    val first = AgentId("agent-first")
-    val second = AgentId("agent-second")
+    val first = VoiceAgentId("agent-first")
+    val second = VoiceAgentId("agent-second")
     val phrase = WakeModelId("hello")
 
     test("assigning a taken phrase moves it to the new agent") {
@@ -41,8 +41,8 @@ abstract class VoiceRoutingSettingsContract(create: () -> VoiceRoutingSettings) 
 private class FakeVoiceRoutingSettings : VoiceRoutingSettings {
     private val mutable = MutableStateFlow(VoiceRoutingState())
     override val state: StateFlow<VoiceRoutingState> = mutable
-    override suspend fun setPrimaryAgent(agentId: AgentId) { mutable.value = mutable.value.copy(primaryAgentId = agentId) }
-    override suspend fun assign(modelId: WakeModelId, agentId: AgentId?) {
+    override suspend fun setPrimaryAgent(agentId: VoiceAgentId) { mutable.value = mutable.value.copy(primaryAgentId = agentId) }
+    override suspend fun assign(modelId: WakeModelId, agentId: VoiceAgentId?) {
         val assignments = mutable.value.assignments.filterValues { it != agentId || agentId == null } - modelId
         mutable.value = mutable.value.copy(assignments = if (agentId == null) assignments else assignments + (modelId to agentId))
     }
