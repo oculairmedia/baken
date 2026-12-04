@@ -1165,3 +1165,7 @@ The client of the conversation feed (`docs/reference/contracts/conversation-feed
 # Package com.letta.mobile.data.feed.channel
 
 The binding of the feed client to a session's channel transport: `channelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
+
+# Package com.letta.mobile.data.voice.live
+
+Shared contracts for host-relayed full-duplex voice sessions and playback accounting.
