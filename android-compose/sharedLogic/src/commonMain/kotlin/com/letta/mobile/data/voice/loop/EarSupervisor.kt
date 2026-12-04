@@ -32,7 +32,8 @@ internal class EarSupervisor(private val wiring: LoopWiring) {
     fun isStale(input: LoopInput): Boolean = input is LoopInput.FromEar && input.generation != generation
 
     /** True for effects that call into the running ear (applied after the microphone opens). */
-    fun handles(effect: LoopEffect): Boolean = effect is LoopEffect.CommitTurn || effect is LoopEffect.RetryCapture
+    fun handles(effect: LoopEffect): Boolean =
+        effect is LoopEffect.CommitTurn || effect is LoopEffect.RetryCapture || effect == LoopEffect.OpenFollowUpWindow
 
     /**
      * Calls into the ear for [effect]; a retry the ear can no longer serve becomes a CAPTURE_EXPIRED
@@ -41,7 +42,15 @@ internal class EarSupervisor(private val wiring: LoopWiring) {
     fun call(effect: LoopEffect): LoopInput? = when (effect) {
         LoopEffect.CommitTurn -> wiring.call(VoicePort.EAR) { wiring.engines.ear.commitTurn() }
         is LoopEffect.RetryCapture -> retry(effect)
+        LoopEffect.OpenFollowUpWindow -> window()
         else -> null
+    }
+
+    /** An ear that cannot bound a follow-up listen closes the window at once, as its own outcome. */
+    private fun window(): LoopInput? {
+        var accepted = false
+        val fault = wiring.call(VoicePort.EAR) { accepted = wiring.engines.ear.openFollowUpWindow() }
+        return fault ?: if (accepted) null else LoopInput.FromEar(VoiceEarEvent.FollowUpClosed, generation)
     }
 
     private fun retry(effect: LoopEffect.RetryCapture): LoopInput? {

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.loop
 
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceLoopConfig
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
 /** Where the runner's collaborators launch work and send follow-up inputs. */
@@ -24,6 +26,8 @@ internal class LoopWiring(
     val scope: CoroutineScope,
     val inputs: SendChannel<LoopInput>,
     val observer: VoiceLoopObserver = VoiceLoopObserver.None,
+    /** Where a call the host asked for is handed out ([VoiceLoop.escalations]). */
+    val escalations: MutableSharedFlow<CallEscalation> = MutableSharedFlow(extraBufferCapacity = ESCALATION_BUFFER),
 ) {
     /** A fault for an engine on [port] that would not let go. */
     fun unresponsive(port: VoicePort): LoopInput = LoopInput.Fault(VoiceError(VoiceErrorCode.UNRESPONSIVE, port))
@@ -33,6 +37,10 @@ internal class LoopWiring(
         val error = runCatching(block).exceptionOrNull() ?: return null
         if (error is CancellationException) throw error
         return LoopInput.Fault(VoiceError(VoiceErrorCode.ENGINE_FAILED, port))
+    }
+
+    private companion object {
+        const val ESCALATION_BUFFER = 8
     }
 }
 
@@ -45,6 +53,7 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
     private val ear = EarSupervisor(wiring)
     private val mouth = MouthSupervisor(wiring)
     private val replies = ReplyFollower(wiring)
+    private val handoff = HandoffSupervisor(wiring)
     private var timer: Job? = null
     private var timerTurn: TurnKey? = null
 
@@ -64,6 +73,8 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
         val model = step.model
         val faults = mutableListOf<LoopInput>()
         if (!model.micWanted) ear.reconcile(model)?.let(faults::add)
+        // A session leaving rest takes the microphone from its other holder before its ear opens.
+        if (faults.isEmpty() && LoopEffect.ClaimMicrophone in step.effects) handoff.claim()?.let(faults::add)
         // Output starting is reported before the mouth is handed anything; output ending only after
         // the stop below has returned (the speaker is silent).
         if (model.outputActive) ear.reportOutput(true)?.let(faults::add)
@@ -71,6 +82,8 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
             if (faults.isEmpty() || !effect.startsOutput()) execute(effect)?.let(faults::add)
         }
         if (faults.isEmpty()) faults += openEar(step)
+        // Back at rest with the ear confirmed closed: the microphone returns to its other holder.
+        if (faults.isEmpty() && LoopEffect.ReturnMicrophone in step.effects) handoff.reclaim()
         ear.reportOutput(model.outputActive || mouth.holding)?.let(faults::add)
         reconcileTimer(model)
         return faults
@@ -87,7 +100,7 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
         timer?.cancel()
         timer = null
         timerTurn = null
-        return listOfNotNull(mouth.release(), replies.cancelAll(), ear.close())
+        return listOfNotNull(mouth.release(), replies.cancelAll(), ear.close()).also { handoff.reclaim() }
     }
 
     private fun LoopEffect.startsOutput(): Boolean = this is LoopEffect.Speak || this is LoopEffect.FlushMouth
@@ -104,6 +117,7 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
         is LoopEffect.RequestInterrupt -> replies.requestInterrupt(effect.turn)
         is LoopEffect.ReleaseReply -> replies.release(effect.turn)
         LoopEffect.CancelAllReplies -> replies.cancelAll()
+        is LoopEffect.EscalateToCall -> null.also { wiring.escalations.tryEmit(effect.escalation) }
         else -> mouthEffect(effect)
     }
 
