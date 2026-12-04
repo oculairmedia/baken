@@ -47,6 +47,15 @@ on:
       - "android-compose/build.gradle.kts"
       - "android-compose/gradle.properties"
   workflow_dispatch:
+    inputs:
+      native_args:
+        description: Extra Gradle properties for the native build, for perf A/B runs (desktop-graalvm.yml).
+        type: string
+        default: ""
+      perf_args:
+        description: Extra launch arguments for the native perf harness, for perf A/B runs.
+        type: string
+        default: ""
 
 concurrency:
   group: desktop-installer-${{ github.workflow }}-${{ github.ref }}
@@ -65,6 +74,9 @@ jobs:
   # The release build: native installers for Windows and Linux, smoke-launched.
   native:
     uses: ./.github/workflows/desktop-graalvm.yml
+    with:
+      native_args: ${{ inputs.native_args || '' }}
+      perf_args: ${{ inputs.perf_args || '' }}
 
   # The JVM fallback build.
   windows-installer:
