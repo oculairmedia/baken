@@ -1,10 +1,12 @@
 package com.letta.mobile.nativebinding
 
+import com.letta.mobile.nativebinding.fixture.firstparty.CallsLibraryReturningStray
 import com.letta.mobile.nativebinding.fixture.firstparty.OwnDllApi
 import com.letta.mobile.nativebinding.fixture.firstparty.OwnDllTakingStray
 import com.letta.mobile.nativebinding.fixture.firstparty.UsesStray
 import com.letta.mobile.nativebinding.fixture.jni.FakeHubPointer
 import com.letta.mobile.nativebinding.fixture.stray.DescriptorOnlyStruct
+import com.letta.mobile.nativebinding.fixture.stray.MemberDescriptorOnlyStruct
 import com.letta.mobile.nativebinding.fixture.stray.StrayStruct
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeConverter
 import com.letta.mobile.nativebinding.fixture.uniffi.FakeDirectLib
@@ -101,10 +103,11 @@ class NativeBindingCoverageTest {
         assertEquals(
             listOf(
                 ReachabilityMetadata.Uncovered(OwnDllTakingStray::class.java.name, DescriptorOnlyStruct::class.java.name),
+                ReachabilityMetadata.Uncovered(CallsLibraryReturningStray::class.java.name, MemberDescriptorOnlyStruct::class.java.name),
                 ReachabilityMetadata.Uncovered(UsesStray::class.java.name, StrayStruct::class.java.name),
             ),
             uncovered,
-            "a type named only in a method descriptor counts as used",
+            "a type named only in a method descriptor (declared or invoked) counts as used",
         )
 
         val declared = BindingSurface(

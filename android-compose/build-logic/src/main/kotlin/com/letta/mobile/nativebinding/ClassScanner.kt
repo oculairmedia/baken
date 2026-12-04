@@ -83,21 +83,44 @@ class ClassIndex(classes: Iterable<ScannedClass>) {
             )
         }
 
-        /** Classes named by CONSTANT_Class entries, arrays reduced to their element class. */
+        /**
+         * Classes named by CONSTANT_Class entries, plus every class in the descriptor of a field or
+         * method the class refers to: a call's return type is named only in its CONSTANT_NameAndType,
+         * with no class constant of its own. Arrays are reduced to their element class.
+         */
         private fun classReferences(reader: ClassReader): Set<String> {
             val buffer = CharArray(reader.maxStringLength)
             val references = HashSet<String>()
             for (index in 1 until reader.itemCount) {
                 val offset = reader.getItem(index)
-                // A CONSTANT_Class entry (tag 7) holds the index of its name.
-                if (offset > 0 && reader.readByte(offset - 1) == CONSTANT_CLASS) {
-                    reader.readUTF8(offset, buffer)?.let { objectClassName(Type.getObjectType(it)) }?.let(references::add)
+                if (offset <= 0) continue
+                when (reader.readByte(offset - 1)) {
+                    // A CONSTANT_Class entry holds the index of its name.
+                    CONSTANT_CLASS ->
+                        reader.readUTF8(offset, buffer)?.let { objectClassName(Type.getObjectType(it)) }?.let(references::add)
+                    // A member reference names its NameAndType second; that entry holds name, then descriptor.
+                    CONSTANT_FIELDREF, CONSTANT_METHODREF, CONSTANT_INTERFACE_METHODREF ->
+                        memberDescriptorTypes(reader, offset, buffer).forEach(references::add)
                 }
             }
             return references
         }
 
+        private fun memberDescriptorTypes(reader: ClassReader, offset: Int, buffer: CharArray): List<String> {
+            val nameAndType = reader.getItem(reader.readUnsignedShort(offset + 2))
+            val descriptor = reader.readUTF8(nameAndType + 2, buffer) ?: return emptyList()
+            val types = if (descriptor.startsWith("(")) {
+                Type.getMethodType(descriptor).let { it.argumentTypes.toList() + it.returnType }
+            } else {
+                listOf(Type.getType(descriptor))
+            }
+            return types.mapNotNull(::objectClassName)
+        }
+
         private const val CONSTANT_CLASS = 7
+        private const val CONSTANT_FIELDREF = 9
+        private const val CONSTANT_METHODREF = 10
+        private const val CONSTANT_INTERFACE_METHODREF = 11
 
         /** A class file of the jar's own, not a multi-release variant under META-INF or a module descriptor. */
         private fun isScannedClassFile(path: String): Boolean =

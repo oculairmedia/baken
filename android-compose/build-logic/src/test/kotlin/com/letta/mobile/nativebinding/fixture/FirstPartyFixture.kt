@@ -15,6 +15,11 @@ class UsesStray {
     fun make(): Any = StrayStruct()
 }
 
+/** Calls [FakeLibReturningStray.make] and keeps the result as Any: the struct is named only in the call's descriptor. */
+class CallsLibraryReturningStray(private val library: com.letta.mobile.nativebinding.fixture.uniffi.FakeLibReturningStray) {
+    fun call(): Any = library.make()
+}
+
 class UsesBinding {
     fun make(): Any = FakeRustBuffer()
 }

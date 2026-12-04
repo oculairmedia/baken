@@ -29,6 +29,11 @@ object FakeFutureCompleteImpl : FakeFutureComplete {
 
 interface FakeLib : Library
 
+/** A declared Library that hands back a Structure no binding declares. */
+interface FakeLibReturningStray : Library {
+    fun make(): com.letta.mobile.nativebinding.fixture.stray.MemberDescriptorOnlyStruct
+}
+
 /** Direct mapping: native methods registered by name. */
 object FakeDirectLib {
     external fun uniffi_fake_fn_call(): Int
