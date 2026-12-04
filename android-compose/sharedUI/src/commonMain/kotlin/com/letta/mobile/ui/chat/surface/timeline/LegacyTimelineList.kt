@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -230,10 +231,11 @@ private fun rememberLegacyFollow(
     FollowTailEffect(listState, tail) { following }
     ForceFollowOnSendEffect(listState, tail.newest) { following = true }
     // Off the newest rows by the shared policy, and then a meaningful distance off (with hysteresis).
-    val showButton = rememberScrollToLatestVisible(
-        listState,
-        eligible = ChatViewportFollowPolicy.shouldShowScrollToLatest(listState.reversedViewportSnapshot(isDragged)),
-    )
+    // Derived, so a scroll recomposes the list only when eligibility flips, not on every frame.
+    val eligible by remember(listState) {
+        derivedStateOf { ChatViewportFollowPolicy.shouldShowScrollToLatest(listState.reversedViewportSnapshot(dragged)) }
+    }
+    val showButton = rememberScrollToLatestVisible(listState, eligible = eligible)
     return TimelineFollow(showScrollToLatest = showButton) {
         following = true
         scope.launch { glide.toNewest() }
