@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.platform.testTag
@@ -42,18 +41,14 @@ class TouchSelectionFlickerPropertyTest {
 
     @Test
     fun aHeldFingerLeavesTheSelectionStill() = runBlocking<Unit> {
-        checkGestures(emulatedMouse = false)
-    }
-
-    private suspend fun checkGestures(emulatedMouse: Boolean) {
         checkAll(
             PropTestConfig(iterations = ITERATIONS, seed = SEED),
             Arb.list(Arb.float(-60f, 60f), 1..6),
             Arb.int(1, 3),
         ) { steps, scaleIndex ->
             val scale = scaleIndex.toFloat()
-            val trace = runGesture(scale, steps, emulatedMouse)
-            val where = "scale=$scale steps=$steps emulatedMouse=$emulatedMouse"
+            val trace = runGesture(scale, steps)
+            val where = "scale=$scale steps=$steps"
             if (trace.events.none { it.startsWith("handles[") && !it.startsWith("handles[]") }) {
                 fail("$where: the long press never made a selection, so nothing was tested")
             }
@@ -84,9 +79,9 @@ class TouchSelectionFlickerPropertyTest {
 
     /**
      * Long-presses a word, then drags by each of [steps] (dp along x) in small moves and holds still
-     * after each. With [emulatedMouse], every touch event is followed by a mouse event at the same spot.
+     * after each.
      */
-    private fun runGesture(scale: Float, steps: List<Float>, emulatedMouse: Boolean): Trace {
+    private fun runGesture(scale: Float, steps: List<Float>): Trace {
         lateinit var result: Trace
         runComposeUiTest {
             val toolbar = RecordingToolbar(TouchTextToolbar())
@@ -114,7 +109,6 @@ class TouchSelectionFlickerPropertyTest {
                 events += selectionState(toolbar)
             }
             node.performTouchInput { down(start) }
-            if (emulatedMouse) node.performMouseInput { moveTo(start); press() }
             mainClock.advanceTimeBy(LONG_PRESS_MILLIS)
             record()
             val windows = mutableListOf<List<String>>()
@@ -127,10 +121,6 @@ class TouchSelectionFlickerPropertyTest {
                     val target = from + (finger - from) * (part / MOVES_PER_STEP.toFloat())
                     node.performTouchInput { moveTo(target) }
                     record()
-                    if (emulatedMouse) {
-                        node.performMouseInput { moveTo(target) }
-                        record()
-                    }
                 }
                 moves += events.subList(moveStart, events.size).toList()
                 // Let the drag's own frames land, then watch a held finger.
@@ -141,7 +131,6 @@ class TouchSelectionFlickerPropertyTest {
                 }
             }
             node.performTouchInput { up() }
-            if (emulatedMouse) node.performMouseInput { release() }
             repeat(SETTLE_FRAMES) { mainClock.advanceTimeByFrame() }
             result = Trace(windows, events, moves, toolbar.flips, toolbar.calls)
         }

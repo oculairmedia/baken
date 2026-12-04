@@ -31,7 +31,13 @@ class TouchToolbarPlacementTest {
     @Test
     fun theBarOpensNoPopupWindow() = runComposeUiTest {
         val toolbar = TouchTextToolbar()
-        toolbar.showMenu(Rect(100f, 200f, 220f, 230f), onCopyRequested = {}, onPasteRequested = {}, onCutRequested = null, onSelectAllRequested = null)
+        toolbar.showMenu(
+            Rect(100f, 200f, 220f, 230f),
+            onCopyRequested = {},
+            onPasteRequested = {},
+            onCutRequested = null,
+            onSelectAllRequested = null,
+        )
         setContent { MaterialTheme { Box(Modifier.size(600.dp, 400.dp)) { TouchTextToolbarHost(toolbar) } } }
         onNodeWithText("Copy").assertExists()
         assertEquals(1, onAllNodes(isRoot()).fetchSemanticsNodes().size, "the bar opened a popup window")
