@@ -164,8 +164,16 @@ private fun NewTabButton(label: String, onNew: () -> Unit) {
     }
 }
 
-/** Whether a tab is the open one and whether it is being dragged. */
-private data class LettaTabItemState(val active: Boolean, val dragging: Boolean, val pinEnabled: Boolean)
+/** Whether a tab is the open one, being dragged, hovered, and whether tabs can be pinned. */
+private data class LettaTabItemState(
+    val active: Boolean,
+    val dragging: Boolean,
+    val pinEnabled: Boolean,
+    val hovered: Boolean = false,
+) {
+    /** The pin and close glyphs show on the open tab and under the pointer. */
+    val showsGlyphs: Boolean get() = hovered || active
+}
 
 @Composable
 private fun LettaTabItem(
@@ -176,31 +184,32 @@ private fun LettaTabItem(
 ) {
     val interactionSource = remember(tab.key) { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val look = state.copy(hovered = hovered)
     val tabShape = MaterialTheme.shapes.small.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
     Surface(
         modifier = modifier
             .fillMaxHeight()
             .hoverable(interactionSource)
-            .tabClick(tab, actions, interactionSource, state.pinEnabled)
+            .tabClick(tab, actions, interactionSource, look)
             .widthIn(min = TabMinWidth, max = TabMaxWidth)
             .padding(top = LettaDimens.Space.xs)
-            .carried(state.dragging, tabShape)
+            .carried(look, tabShape)
             .semantics { selected = state.active }
             .testTag(LettaTabStripTags.tab(tab.key)),
         shape = tabShape,
-        color = tabColor(active = state.active, hovered = hovered),
+        color = tabColor(look),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Box {
-            LettaTabLabel(tab, state.active, state.pinEnabled, Modifier.align(Alignment.Center))
-            if (hovered || state.active) TabGlyphs(tab, state.pinEnabled, actions)
+            LettaTabLabel(tab, look, Modifier.align(Alignment.Center))
+            if (look.showsGlyphs) TabGlyphs(tab, look, actions)
         }
     }
 }
 
 /** A tab being carried: lifted on a shadow, under the closed hand (over its glyphs too). */
-private fun Modifier.carried(dragging: Boolean, shape: Shape): Modifier =
-    if (dragging) {
+private fun Modifier.carried(state: LettaTabItemState, shape: Shape): Modifier =
+    if (state.dragging) {
         shadow(LettaDimens.Space.xs, shape).pointerHoverIcon(grabbingPointerIcon(), overrideDescendants = true)
     } else {
         this
@@ -208,16 +217,16 @@ private fun Modifier.carried(dragging: Boolean, shape: Shape): Modifier =
 
 /** The open tab sits on the page's background, a hovered one on the container; the rest are clear. */
 @Composable
-private fun tabColor(active: Boolean, hovered: Boolean): Color = when {
-    active -> MaterialTheme.colorScheme.background
-    hovered -> MaterialTheme.colorScheme.surfaceContainer
+private fun tabColor(state: LettaTabItemState): Color = when {
+    state.active -> MaterialTheme.colorScheme.background
+    state.hovered -> MaterialTheme.colorScheme.surfaceContainer
     else -> Color.Transparent
 }
 
 /** The pin (where pinning is on) and close glyphs at a hovered or open tab's end. */
 @Composable
-private fun BoxScope.TabGlyphs(tab: LettaTab, pinEnabled: Boolean, actions: LettaTabStripActions) {
-    if (pinEnabled) {
+private fun BoxScope.TabGlyphs(tab: LettaTab, state: LettaTabItemState, actions: LettaTabStripActions) {
+    if (state.pinEnabled) {
         val pinLabel = if (tab.isTransient) "Pin" else "Unpin"
         LettaIconButton(
             tabGlyphButton(LettaIcons.Pin, "$pinLabel ${tab.title} tab"),
@@ -232,8 +241,8 @@ private fun Modifier.tabClick(
     tab: LettaTab,
     actions: LettaTabStripActions,
     interactionSource: MutableInteractionSource,
-    pinEnabled: Boolean,
-): Modifier = if (tab.isTransient && pinEnabled) {
+    state: LettaTabItemState,
+): Modifier = if (tab.isTransient && state.pinEnabled) {
     combinedClickable(
         interactionSource = interactionSource,
         indication = null,
@@ -248,12 +257,13 @@ private fun Modifier.tabClick(
 }
 
 @Composable
-private fun LettaTabLabel(tab: LettaTab, active: Boolean, pinEnabled: Boolean, modifier: Modifier = Modifier) {
+private fun LettaTabLabel(tab: LettaTab, state: LettaTabItemState, modifier: Modifier = Modifier) {
+    val active = state.active
     // One line, browser-thin: the title, then the subtitle in the quieter colour; the end clears the close button.
     Row(
         modifier = modifier.padding(
             start = LettaDimens.Space.md,
-            end = LettaDimens.Space.xl + if (pinEnabled) LettaDimens.Control.iconButtonSm else 0.dp,
+            end = LettaDimens.Space.xl + if (state.pinEnabled) LettaDimens.Control.iconButtonSm else 0.dp,
         ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),

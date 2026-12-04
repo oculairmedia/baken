@@ -556,7 +556,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
 
     /** Shows [target] without recording the move: the history step that found it already did. */
     private fun travelTo(target: ShellLocation?): ShellLocation? {
-        if (target == null || !target.focus.valid() || !validFocusEditorRoute(target.editorRoute)) return null
+        if (target?.isValid() != true) return null
         closeStartup()
         val saved = value.saved.copy(focus = target.focus, editorRoute = target.editorRoute)
         if (target.focus == currentFocus) value = value.copy(saved = saved) else publishSelection(saved, record = false)
@@ -606,6 +606,9 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         return true
     }
 }
+
+/** Whether this location is still one the workspace can show: a valid focus and editor route. */
+private fun ShellLocation.isValid(): Boolean = focus.valid() && validFocusEditorRoute(editorRoute)
 
 /** Whether this focus asks for the same agent as [current]. */
 private fun CurrentFocus.sameAgentAs(current: CurrentFocus): Boolean = agentId == current.agentId
