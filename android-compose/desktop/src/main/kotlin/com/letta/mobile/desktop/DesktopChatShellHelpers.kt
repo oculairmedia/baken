@@ -291,9 +291,10 @@ internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversa
     val messages = rememberConversationMessageIndex(conversations, chat.conversationManagement.messageReader)
     val workPlayMode = context.navigator.workPlayMode
     val destinations = remember(workPlayMode) { buildPaletteDestinations(workPlayMode) }
-    val settings = rememberUnifiedSearchOptions(context.core.bootstrap.activeConfig) {
-        context.navigator.navigate(ShellDestination.Providers)
-    }
+    val settings = rememberUnifiedSearchOptions(
+        context.core.bootstrap.activeConfig,
+        desktopProvidersEntry(context.core.bootstrap.dataBindings.modelControl) { context.navigator.navigate(ShellDestination.Providers) },
+    )
     return remember(conversations, focus, canvases, destinations, messages, settings) {
         UnifiedSearchSources(
             conversations, focus.rosterAgents, canvases, focus.avatarStyleByAgentId, focus.selectedAgentId, destinations,

@@ -220,7 +220,9 @@ private fun desktopSettingsActions(context: DesktopShellContext): DesktopSetting
     val bootstrap = core.bootstrap
     return DesktopSettingsActions(
         onRailRecencyDaysChange = core.railPrefs::updateRecencyDays,
-        onOpenProviders = { context.navigator.navigate(ShellDestination.Providers) },
+        onOpenProviders = desktopProvidersEntry(bootstrap.dataBindings.modelControl) {
+            context.navigator.navigate(ShellDestination.Providers)
+        },
         onOpenPlugins = { context.navigator.navigate(ShellDestination.Plugins) },
         pluginViews = bootstrap.dataBindings.pluginViews,
         onConfigSaved = { bootstrap.applyConfig(it) },
