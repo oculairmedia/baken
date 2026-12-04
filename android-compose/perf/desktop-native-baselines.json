@@ -9,62 +9,62 @@
     "windows": {
       "metrics": {
         "frames.canvas-open.p95_ms": {
-          "baseline": null,
+          "baseline": 15.93,
           "tolerance_pct": 30,
           "tolerance_abs": 5
         },
         "frames.chat-scroll.cpu_ms": {
-          "baseline": null,
+          "baseline": 34859.4,
           "tolerance_pct": 25,
           "tolerance_abs": 300
         },
         "frames.chat-scroll.jank": {
-          "baseline": null,
+          "baseline": 0.0,
           "tolerance_pct": 50,
           "tolerance_abs": 5
         },
         "frames.chat-scroll.p95_ms": {
-          "baseline": null,
+          "baseline": 25.04,
           "tolerance_pct": 25,
           "tolerance_abs": 3
         },
         "frames.route-walk.cpu_ms": {
-          "baseline": null,
+          "baseline": 9125.0,
           "tolerance_pct": 25,
           "tolerance_abs": 500
         },
         "frames.route-walk.jank": {
-          "baseline": null,
+          "baseline": 6.0,
           "tolerance_pct": 50,
           "tolerance_abs": 8
         },
         "frames.route-walk.p95_ms": {
-          "baseline": null,
+          "baseline": 14.73,
           "tolerance_pct": 30,
           "tolerance_abs": 5
         },
         "memory.session.private_mb": {
-          "baseline": null,
+          "baseline": 552.6,
           "tolerance_pct": 10,
           "tolerance_abs": 40
         },
         "memory.session.ws_mb": {
-          "baseline": null,
+          "baseline": 355.1,
           "tolerance_pct": 10,
           "tolerance_abs": 40
         },
         "memory.start.private_mb": {
-          "baseline": null,
+          "baseline": 411.2,
           "tolerance_pct": 10,
           "tolerance_abs": 25
         },
         "memory.start.ws_mb": {
-          "baseline": null,
+          "baseline": 192.3,
           "tolerance_pct": 10,
           "tolerance_abs": 25
         },
         "ttff_ms": {
-          "baseline": null,
+          "baseline": 379.6,
           "tolerance_pct": 30,
           "tolerance_abs": 400
         }
