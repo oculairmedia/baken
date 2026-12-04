@@ -946,19 +946,19 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
                 store.put_segment(row)?;
             }
         }
-        let on_line: BTreeSet<EntryHash> = analysis.line.iter().map(|e| e.entry_hash).collect();
+        let seq_on_line: BTreeMap<EntryHash, u64> = analysis
+            .line
+            .iter()
+            .map(|e| (e.entry_hash, e.seq))
+            .collect();
         for divergence in &analysis.divergences {
             let id = divergence.inputs.id();
             let existing = store.divergence(&id)?;
-            // The recording entry comes from the line, so a replica learns it from whichever
-            // holder wrote it. A record this node made itself stays while its entry is on the
-            // line, even if that entry's payload is not held here.
-            let recorded_entry = divergence.recorded_entry.or_else(|| {
-                existing
-                    .as_ref()
-                    .and_then(|r| r.recorded_entry)
-                    .filter(|h| on_line.contains(h))
-            });
+            let recorded_entry = latest_recording(
+                &seq_on_line,
+                divergence.recorded_entry,
+                existing.as_ref().and_then(|r| r.recorded_entry),
+            );
             let record = DivergenceRecord {
                 id,
                 log_id: self.log_id,
@@ -1030,6 +1030,24 @@ fn canonical_open<S: LogStore + ?Sized>(
 /// The `divergence` entries on the canonical line, by the id they record. A later one (a
 /// re-record after the tail grew) replaces an earlier one; an entry whose payload is not held is
 /// skipped.
+/// The recording entry to keep for a divergence: whichever candidate sits later on the canonical
+/// line. `found` is the newest recording whose payload is held here; `stored` is the one the
+/// divergence record already names. The line comes from every holder, so a replica learns a
+/// recording from whichever holder wrote it, and a stored recording stays while its entry is on
+/// the line even if its payload is not held here, unless a later one has been found.
+fn latest_recording(
+    seq_on_line: &BTreeMap<EntryHash, u64>,
+    found: Option<EntryHash>,
+    stored: Option<EntryHash>,
+) -> Option<EntryHash> {
+    [found, stored]
+        .into_iter()
+        .flatten()
+        .filter_map(|hash| seq_on_line.get(&hash).map(|seq| (*seq, hash)))
+        .max()
+        .map(|(_, hash)| hash)
+}
+
 fn recorded_on_line<S: LogStore + ?Sized>(
     store: &S,
     line: &[StoredEntry],

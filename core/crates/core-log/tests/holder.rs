@@ -361,6 +361,104 @@ fn failover_fences_the_old_holder_and_the_new_holder_records_the_divergence() {
 }
 
 #[test]
+fn a_newer_recording_is_kept_over_an_older_one_whose_payload_is_held() {
+    let judge = StructuralJudge;
+    let log = AgentLog::for_agent(&agent(), &judge);
+    let a = MemoryStore::new();
+    w(&a, |t| log.genesis(t, &key(1), open_genesis(), 1)).expect("genesis");
+    let a1 = w(&a, |t| {
+        log.append(t, &key(1), &append_payload("c1", 0, "m1\n"), 2)
+    })
+    .expect("a1");
+    let mut b = Replica::new();
+    copy_to(&a, &mut b);
+    w(&a, |t| {
+        log.append(t, &key(1), &append_payload("c1", 3, "a2\n"), 3)
+    })
+    .expect("a2");
+    let parent = Pos {
+        seq: a1.header().seq,
+        hash: a1.hash(),
+    };
+    w(&b.store, |t| {
+        log.claim(
+            t,
+            &key(2),
+            &open_of(
+                Reason::Failover,
+                Epoch {
+                    n: 1,
+                    claimant: node(1),
+                },
+            ),
+            parent,
+            10,
+        )
+    })
+    .expect("failover");
+    copy_to(&a, &mut b);
+    let analysis = b
+        .store
+        .read(|t| log.analyze(t).map_err(common::to_store))
+        .expect("analyze");
+    assert_eq!(analysis.divergences.len(), 1);
+    let divergence = analysis.divergences[0].clone();
+    let projection = DivergenceProjection::default();
+    // Recording A, then recording B later on the line.
+    let older = w(&b.store, |t| {
+        log.record_divergence(t, &key(2), &divergence, &projection, 20)
+    })
+    .expect("record A");
+    let newer = w(&b.store, |t| {
+        log.record_divergence(t, &key(2), &divergence, &projection, 21)
+    })
+    .expect("record B");
+    assert!(newer.header().seq > older.header().seq);
+    // B's payload is no longer held here, so analysis can only find A on the line.
+    w(&b.store, |t| {
+        t.set_payload_state(&newer.hash(), PayloadState::Missing)?;
+        log.evaluate(t)
+    })
+    .expect("evaluate");
+    let record = b
+        .store
+        .read(|t| t.divergence(&divergence.inputs.id()))
+        .expect("read")
+        .expect("record");
+    assert_eq!(
+        record.recorded_entry,
+        Some(newer.hash()),
+        "the later recording on the line wins over an older one"
+    );
+    // A recording learned after B still replaces it.
+    w(&b.store, |t| {
+        t.set_payload_state(&newer.hash(), PayloadState::Stored)?;
+        Ok(())
+    })
+    .expect("restore");
+    let newest = w(&b.store, |t| {
+        log.record_divergence(t, &key(2), &divergence, &projection, 22)
+    })
+    .expect("record C");
+    // The stored record still names B, as on a replica that has just learned C.
+    w(&b.store, |t| {
+        let stale = t.divergence(&divergence.inputs.id())?.expect("record");
+        t.put_divergence(&core_store::DivergenceRecord {
+            recorded_entry: Some(newer.hash()),
+            ..stale
+        })?;
+        log.evaluate(t)
+    })
+    .expect("evaluate");
+    let record = b
+        .store
+        .read(|t| t.divergence(&divergence.inputs.id()))
+        .expect("read")
+        .expect("record");
+    assert_eq!(record.recorded_entry, Some(newest.hash()));
+}
+
+#[test]
 fn pending_entries_wait_for_their_parent_and_payloads_attach_later() {
     let judge = StructuralJudge;
     let log = AgentLog::for_agent(&agent(), &judge);
