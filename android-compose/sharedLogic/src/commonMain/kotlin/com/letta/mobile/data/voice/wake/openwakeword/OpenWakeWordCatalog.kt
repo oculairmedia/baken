@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.wake.openwakeword
 
 import com.letta.mobile.data.voice.WakePhrase
+import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.wake.assets.Sha256Digest
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
@@ -11,7 +12,7 @@ import kotlinx.serialization.json.Json
 /** One host-advertised model. [defaultSensitivity] uses the listener's 0..1 sensitivity scale. */
 @Serializable
 data class OpenWakeWordPhrase(
-    /** Stable identity used in saved wake phrases. */ val modelId: String,
+    /** Stable identity used in saved wake phrases. */ val modelId: WakeModelId,
     /** Human-readable label; not an identity. */ val label: String,
     /** Relative model filename on the host. */ val file: String,
     /** Lowercase SHA-256 of the exact model bytes. */ val sha256: String,
@@ -37,7 +38,7 @@ data class OpenWakeWordCatalog(
         /** Parses JSON and rejects duplicate or unsafe model entries. */
         fun parse(document: String): OpenWakeWordCatalog? = runCatching {
             require(document.length <= MAX_CATALOG_CHARS)
-            Json.decodeFromString<OpenWakeWordCatalog>(document).also { it.validate() }
+            catalogJson.decodeFromString<OpenWakeWordCatalog>(document).also { it.validate() }
         }.getOrNull()
     }
 
@@ -49,6 +50,9 @@ data class OpenWakeWordCatalog(
     }
 }
 
+/** Forward compatible: a newer host may add fields; bounds and per-entry validation still apply. */
+private val catalogJson = Json { ignoreUnknownKeys = true }
+
 private const val MAX_CATALOG_CHARS = 256 * 1024
 private const val MAX_ENTRIES = 128
 private const val MAX_MODEL_BYTES = 64L * 1024 * 1024
@@ -56,7 +60,7 @@ private val SAFE_MODEL_ID = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 private val SAFE_MODEL_FILE = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\\.onnx")
 
 private fun validatePhrase(phrase: OpenWakeWordPhrase) {
-    require(SAFE_MODEL_ID.matches(phrase.modelId))
+    require(SAFE_MODEL_ID.matches(phrase.modelId.value))
     require(SAFE_MODEL_FILE.matches(phrase.file) && ".." !in phrase.file)
     require(phrase.file != OpenWakeWordSharedModels.mel.id.value && phrase.file != OpenWakeWordSharedModels.embedding.id.value)
     require(WakePhrase.problemWith(phrase.label) == null && phrase.label == phrase.label.trim())
