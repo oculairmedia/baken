@@ -32,7 +32,8 @@ internal data class LedgerInterruption(
  * Laws, for any sequence of operations: [rendered] never decreases and never exceeds what was accepted
  * and not dropped; a sample is reported played at most once, and never reported dropped after being
  * played; an [interrupt] resolves every accepted sample into exactly one of played or dropped; a cut
- * position is item-relative and never exceeds what was rendered of that item.
+ * position is item-relative (the end of the item's last rendered sample) and never exceeds the
+ * samples of that item received.
  */
 internal class PlaybackLedger {
     private class Run(
@@ -48,6 +49,9 @@ internal class PlaybackLedger {
     // Runs not yet fully resolved (reported played or dropped), in output order.
     private val runs = ArrayList<Run>()
     private val itemTotals = HashMap<LiveVoiceItemId, Long>()
+
+    // Per item: how far into its own audio the device has rendered (the end of its last rendered sample).
+    private val itemPlayedEnd = HashMap<LiveVoiceItemId, Long>()
 
     // Index in accepted space below which everything is resolved and reported.
     private var resolved = 0L
@@ -113,6 +117,12 @@ internal class PlaybackLedger {
     fun takePlayed(): List<LiveVoiceSampleRange> {
         val count = rendered - reportedPlayed
         val ranges = extents(resolved, resolved + count)
+        for (run in runs) {
+            val hi = minOf(resolved + count, run.acceptedEnd)
+            if (hi > maxOf(resolved, run.acceptedBefore)) {
+                itemPlayedEnd[run.item] = maxOf(itemPlayedEnd[run.item] ?: 0L, run.itemBefore + (hi - run.acceptedBefore))
+            }
+        }
         resolved += count
         reportedPlayed = rendered
         runs.removeAll { it.acceptedEnd <= resolved }
@@ -128,8 +138,8 @@ internal class PlaybackLedger {
         val played = takePlayed()
         val lost = extents(resolved, accepted)
         val cuts = LinkedHashMap<LiveVoiceItemId, Long>()
-        for (run in runs) cuts.getOrPut(run.item) { run.itemBefore + (resolved - run.acceptedBefore).coerceIn(0L, run.length) }
-        if (current != null) itemTotals[current]?.let { total -> cuts.getOrPut(current) { total } }
+        for (run in runs) cuts.getOrPut(run.item) { itemPlayedEnd[run.item] ?: 0L }
+        if (current != null && itemTotals.containsKey(current)) cuts.getOrPut(current) { itemPlayedEnd[current] ?: 0L }
         dropped += accepted - resolved
         runs.clear()
         resolved = accepted
