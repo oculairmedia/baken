@@ -36,6 +36,21 @@ fun chosenMascotIdentity(agent: Agent?, localValue: String?): MascotIdentity? =
 fun resolveMascotIdentity(agentId: String, agent: Agent?, localValue: String?): MascotIdentity =
     chosenMascotIdentity(agent, localValue) ?: MascotIdentity.seeded(agentId)
 
+/**
+ * Every id in [agentIds] plus every [roster] agent's id, each with the identity it draws with
+ * ([resolveMascotIdentity]): the roster's metadata first, then this device's cache in [settings].
+ */
+fun resolveMascotIdentities(
+    agentIds: List<String>,
+    roster: List<Agent>,
+    settings: com.letta.mobile.data.storage.SecureSettingsStore,
+): Map<String, MascotIdentity> {
+    val rosterById = roster.associateBy { it.id.value }
+    return (agentIds + rosterById.keys).distinct().associateWith { id ->
+        resolveMascotIdentity(id, rosterById[id], settings.getString(mascotIdentitySettingsKey(id)))
+    }
+}
+
 /** [existing] metadata with this identity written in - the whole map, since an agent PATCH replaces it. */
 fun MascotIdentity.withinAgentMetadata(existing: Map<String, JsonElement>?): Map<String, JsonElement> =
     existing.orEmpty() + (MASCOT_IDENTITY_METADATA_KEY to JsonPrimitive(encode()))

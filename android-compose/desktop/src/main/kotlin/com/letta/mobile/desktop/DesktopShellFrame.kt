@@ -26,7 +26,6 @@ import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.SubagentStatus
 import com.letta.mobile.data.presence.presenceByAgent
 import com.letta.mobile.ui.shell.header.UnifiedSearchSources
-import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.desktop.chat.ConversationArchiveFilter
 import com.letta.mobile.desktop.chat.DesktopChatSurfaceState
 import com.letta.mobile.desktop.chat.projectWorkspace
@@ -35,7 +34,7 @@ import com.letta.mobile.data.chat.runtime.ChatConnectionState
 import com.letta.mobile.desktop.home.toFleetConversation
 import com.letta.mobile.data.schedules.ScheduleLibraryState
 import com.letta.mobile.ui.mascot.LocalMascotRegistry
-import com.letta.mobile.ui.mascot.resolveMascotIdentity
+import com.letta.mobile.ui.mascot.resolveMascotIdentities
 import com.letta.mobile.ui.shell.pages.ShellHomeConnection
 import com.letta.mobile.ui.shell.pages.ShellHomeFleet
 import com.letta.mobile.ui.shell.pages.ShellHomeFleetEffect
@@ -139,8 +138,12 @@ private fun rememberDesktopAgentFocus(context: DesktopShellContext, chatState: D
     val railAgents = remember(conversations, rosterAgents) { buildRailAgents(conversations, rosterAgents) }
     val selectedAgentId = context.navigator.currentFocus.agentId?.value
     // Session overrides win over the cached/backend value so a just-saved icon shows instantly.
-    val identityByAgentId = rememberCachedIdentities(railAgents, rosterAgents, context.core.bootstrap.secureSettingsStore) +
-        context.avatarOverrides.value
+    // Every rail and roster agent's identity (metadata, then this machine's cache, else seeded),
+    // re-derived on each roster reload so a freshly-saved icon shows on the orbs.
+    val store = context.core.bootstrap.secureSettingsStore
+    val identityByAgentId = remember(railAgents, rosterAgents) {
+        resolveMascotIdentities(railAgents.map { it.first }, rosterAgents, store)
+    } + context.avatarOverrides.value
     val avatarStyleByAgentId = identityByAgentId.mapValues { it.value.legacyOrbIndex() }
     // Every AgentOrb in the app reads identities from the registry; keep it current.
     val mascotRegistry = LocalMascotRegistry.current
@@ -156,26 +159,6 @@ private fun rememberDesktopAgentFocus(context: DesktopShellContext, chatState: D
         identityByAgentId = identityByAgentId,
         avatarStyleByAgentId = avatarStyleByAgentId,
     )
-}
-
-/**
- * Every known agent's identity - the rail's and the whole roster's, so the palette and quick
- * query draw roster-only agents too: the one chosen in the editor (agent metadata, then this
- * machine's cache), else the one generated from the agent id. Re-derived whenever the roster
- * changes - which includes the post-save reload - so a freshly-saved icon shows on the orbs.
- */
-@Composable
-private fun rememberCachedIdentities(
-    railAgents: List<Pair<String, String>>,
-    rosterAgents: List<Agent>,
-    store: SecureSettingsStore,
-): Map<String, MascotIdentity> {
-    return remember(railAgents, rosterAgents) {
-        val rosterById = rosterAgents.associateBy { it.id.value }
-        (railAgents.map { it.first } + rosterById.keys).distinct().associateWith { id ->
-            resolveMascotIdentity(id, rosterById[id], store.getString(com.letta.mobile.ui.mascot.mascotIdentitySettingsKey(id)))
-        }
-    }
 }
 
 private fun selectedAgentName(

@@ -7,7 +7,6 @@ import com.letta.mobile.data.chat.branch.ConversationForkGateway
 import com.letta.mobile.data.chat.recompile.ConversationRecompileGateway
 import com.letta.mobile.data.chat.branch.ConversationForkRequest
 import com.letta.mobile.data.chat.runtime.AgentConversationPage
-import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.chat.runtime.ChatGatewayExtras
 import com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior
 import com.letta.mobile.data.chat.runtime.ConversationSummaryGateway
@@ -206,11 +205,7 @@ class DesktopAppServerChatGateway internal constructor(
     override var deviceStatuses: StateFlow<Map<AppServerRuntimeScope, AppServerReceivedFrame>> = MutableStateFlow(emptyMap())
         internal set
 
-    /**
-     * Names an agent-task row's dispatched child agent from the session's subagent registry, so its
-     * stop routes to the App Server's `subagent_stop`; bound with [deviceStatuses]. Left null,
-     * stopping an agent task reports a clear failure instead of pretending the monitor command did.
-     */
+    /** Names an agent-task row's child agent, so its stop reaches `subagent_stop`; null fails such a stop clearly. */
     var agentTaskResolver: AgentTaskResolver? = null
         internal set
 
@@ -225,20 +220,18 @@ class DesktopAppServerChatGateway internal constructor(
     override suspend fun abortConversationTurn(conversationId: String): Boolean =
         abortConversationTurn(ConversationId(conversationId))
 
-    suspend fun abortConversationTurn(conversationId: ConversationId): Boolean {
-        val engine = turnEngine as? AppServerTurnEngine ?: return false
-        val runId = activeRunIdByConversation[conversationId]
-        val agentId = runCatching { agentIdFor(conversationId) }.getOrNull() ?: return false
-        val response = engine.abort(agentId.value, conversationId.value, runId?.value) ?: return false
-        return response.success && response.aborted
-    }
+    suspend fun abortConversationTurn(conversationId: ConversationId): Boolean =
+        abortRun(conversationId, activeRunIdByConversation[conversationId]?.value)
 
     /** Exact captured-run abort; missing correlation never falls back to the server's current turn. */
-    internal suspend fun abortConversationTurn(conversationId: ConversationId, expectedRunId: DesktopRunId?): Boolean {
-        val run = expectedRunId ?: return false
+    internal suspend fun abortConversationTurn(conversationId: ConversationId, expectedRunId: DesktopRunId?): Boolean =
+        expectedRunId != null && abortRun(conversationId, expectedRunId.value)
+
+    /** Aborts [runId] (null: the server's current turn) in [conversationId]; true once the server confirmed it. */
+    private suspend fun abortRun(conversationId: ConversationId, runId: String?): Boolean {
         val engine = turnEngine as? AppServerTurnEngine ?: return false
         val agentId = runCatching { agentIdFor(conversationId) }.getOrNull() ?: return false
-        val response = engine.abort(agentId.value, conversationId.value, run.value)
+        val response = engine.abort(agentId.value, conversationId.value, runId)
         return response.success && response.aborted
     }
 

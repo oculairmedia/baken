@@ -101,15 +101,7 @@ internal object DesktopAppServerChatGateways {
 internal suspend fun createDefaultDesktopChatGateway(
     config: LettaConfig,
     appServerConfig: DesktopAppServerRuntimeConfig = DesktopAppServerRuntimeConfig.fromProcess(),
-    appServerGatewayFactory: DesktopAppServerChatGatewayFactory = defaultDesktopAppServerGatewayFactory(),
+    appServerGatewayFactory: DesktopAppServerChatGatewayFactory = DesktopAppServerChatGateways.defaultFactory(),
     directAppServerAllowed: Boolean = DesktopAppServerRuntimeConfig.directAppServerAllowed(),
 ): DesktopChatGateway =
     DesktopAppServerChatGateways.createDefault(config, appServerConfig, appServerGatewayFactory, directAppServerAllowed)
-
-internal fun defaultDesktopAppServerGatewayFactory(
-    permissionModeSettings: PermissionModeSettings? = null,
-    agentDefaults: AgentDefaultsRepository? = null,
-    canvasSessions: CanvasSessionRegistry = CanvasSessionRegistry(),
-    agentTaskResolver: AgentTaskResolver? = null,
-): DesktopAppServerChatGatewayFactory =
-    DesktopAppServerChatGateways.defaultFactory(permissionModeSettings, agentDefaults, canvasSessions, agentTaskResolver)

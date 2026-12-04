@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.ui.chat.session.toUiState
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.transport.ServerFrame
@@ -13,7 +14,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -59,6 +63,24 @@ class RelayedPermissionModes(
     val supported: Boolean get() = PermissionModeRpc.CAPABILITY in hostCapabilities()
 
     fun observe(runtime: AppServerRuntimeScope): Flow<PermissionModeState> = modes.observe(runtime)
+
+    /**
+     * The chip for [runtime] while [transport]'s host offers modes, else null (no chip): synced with
+     * the host on open, then following its confirmed mode and other viewers' changes. Re-evaluated on
+     * every connection change, since the capability arrives with the host's handshake.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun chip(
+        runtime: AppServerRuntimeScope,
+        transport: IChannelTransport,
+    ): Flow<com.letta.mobile.ui.chat.session.ChatPermissionModeUiState?> =
+        transport.state.map { supported }.distinctUntilChanged().flatMapLatest { supported ->
+            if (!supported) return@flatMapLatest kotlinx.coroutines.flow.flowOf(null)
+            kotlinx.coroutines.flow.channelFlow {
+                launch { sync(runtime) }
+                observe(runtime).collect { send(it.toUiState(runtime = PermissionModeRuntime.Host(transport.hostNodeId))) }
+            }
+        }
 
     /** Asks the host for [mode]; true once its App Server runs the runtime in it. */
     suspend fun set(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode): Boolean =
@@ -151,3 +173,15 @@ class IrohApprovalControls(
         modeJob.cancel()
     }
 }
+
+/**
+ * The [IrohApprovalControls] a client's Iroh chat gateway uses: the app's one permission-mode
+ * registry from [settings], and its offline answers kept durably in [store].
+ */
+fun persistentIrohApprovalControls(
+    scope: CoroutineScope,
+    transport: IChannelTransport,
+    settings: PermissionModeSettings,
+    store: com.letta.mobile.data.storage.SecureSettingsStore,
+): IrohApprovalControls =
+    IrohApprovalControls(scope, transport, settings.modes, com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore(store))

@@ -2,7 +2,6 @@ package com.letta.mobile.web.data
 
 import com.letta.mobile.data.backend.SessionPlatform
 import com.letta.mobile.data.canvas.CanvasRelayDial
-import com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore
 import com.letta.mobile.data.chat.conversations.TimelineConversationChat
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.context.limit.AgentContextRoutes
@@ -20,7 +19,7 @@ import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
-import com.letta.mobile.data.runtime.IrohApprovalControls
+import com.letta.mobile.data.runtime.persistentIrohApprovalControls
 import com.letta.mobile.data.runtime.PermissionModeSettings
 import com.letta.mobile.data.session.graph.HostSessionBinding
 import com.letta.mobile.data.session.graph.HostSessionGraphFactory
@@ -215,7 +214,7 @@ class WasmAppServerClientGateway(
 
     /**
      * The shared Iroh chat gateway over the live session's channel, as desktop binds it: its models
-     * (`model.list` / `model.update`), and through the shared [IrohApprovalControls] the host's parked
+     * (`model.list` / `model.update`), and through the shared [com.letta.mobile.data.runtime.IrohApprovalControls] the host's parked
      * approvals (`pending_approvals`, replayed when the chat hydrates), `approval.submit` answers
      * through the durable outbox, and the mode chip over `permission_mode.get/set`.
      */
@@ -224,12 +223,7 @@ class WasmAppServerClientGateway(
         return IrohAdminRpcChatGateway(
             channel,
             deviceLabel = WEB_BACKEND_ID,
-            approvalControls = IrohApprovalControls(
-                scope = scope,
-                transport = channel,
-                registry = permissionModeSettings.modes,
-                outboxStore = SettingsApprovalOutboxStore(settings),
-            ),
+            approvalControls = persistentIrohApprovalControls(scope, channel, permissionModeSettings, settings),
         )
     }
     /**

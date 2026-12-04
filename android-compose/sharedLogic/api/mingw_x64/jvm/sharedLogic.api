@@ -17444,6 +17444,7 @@ public final class com/letta/mobile/data/chat/send/ChatSendCoordinator {
 	public final fun handleEvent (Lcom/letta/mobile/data/transport/WsTimelineEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send (Ljava/lang/String;Ljava/util/List;)Lkotlinx/coroutines/Job;
 	public static synthetic fun send$default (Lcom/letta/mobile/data/chat/send/ChatSendCoordinator;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun stopActiveTurn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/chat/send/ChatSendEventSubscription {
@@ -48602,6 +48603,7 @@ public final class com/letta/mobile/data/repository/AgentChangeObservationKt {
 
 public final class com/letta/mobile/data/repository/AgentTaskResolutionKt {
 	public static final fun agentOfTask-t-Mz6bE (Lcom/letta/mobile/data/repository/api/ISubagentRepository;Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun agentTaskResolverOver (Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function2;
 }
 
 public class com/letta/mobile/data/repository/CachedAgentRepository : com/letta/mobile/data/repository/api/IAgentRepository, com/letta/mobile/data/session/BackendScopedCache {
@@ -52867,6 +52869,10 @@ public final class com/letta/mobile/data/runtime/PermissionModeState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/runtime/RelayedApprovalControlsKt {
+	public static final fun persistentIrohApprovalControls (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/transport/api/IChannelTransport;Lcom/letta/mobile/data/runtime/PermissionModeSettings;Lcom/letta/mobile/data/storage/SecureSettingsStore;)Lcom/letta/mobile/data/runtime/IrohApprovalControls;
+}
+
 public final class com/letta/mobile/data/runtime/RelayedPendingApprovalStore {
 	public fun <init> ()V
 	public final fun apply (Lcom/letta/mobile/data/runtime/RelayedPendingApprovals;)V
@@ -52893,6 +52899,7 @@ public final class com/letta/mobile/data/runtime/RelayedPendingApprovals {
 public final class com/letta/mobile/data/runtime/RelayedPermissionModes {
 	public fun <init> (Lcom/letta/mobile/data/runtime/PermissionModeRegistry;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlin/jvm/functions/Function0;)V
 	public final fun bind (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/Job;
+	public final fun chip (Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;Lcom/letta/mobile/data/transport/api/IChannelTransport;)Lkotlinx/coroutines/flow/Flow;
 	public final fun getModes ()Lcom/letta/mobile/data/runtime/PermissionModeRegistry;
 	public final fun getSupported ()Z
 	public final fun observe (Lcom/letta/mobile/data/transport/appserver/AppServerRuntimeScope;)Lkotlinx/coroutines/flow/Flow;
@@ -69109,6 +69116,10 @@ public final class com/letta/mobile/data/transport/api/TurnStopOutcome$Withdrawn
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/transport/api/TurnStopOutcomeKt {
+	public static final fun stoppedOrReport (Lcom/letta/mobile/data/transport/api/TurnStopOutcome;Ljava/lang/String;[Lkotlin/Pair;)Z
+}
+
 public final class com/letta/mobile/data/transport/appserver/AdminRpcParamsKt {
 	public static final fun appServerAdminRpcParams (Ljava/lang/String;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;
 }
@@ -76529,6 +76540,10 @@ public final class com/letta/mobile/data/transport/iroh/IrohAppServerTransportAd
 public final class com/letta/mobile/data/transport/iroh/IrohAuthFailure : java/lang/IllegalStateException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/letta/mobile/data/transport/iroh/IrohAuthHandshakeKt {
+	public static final fun irohAuth (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohCanvasPresenceTransport : com/letta/mobile/data/canvas/CanvasPresenceTransport {

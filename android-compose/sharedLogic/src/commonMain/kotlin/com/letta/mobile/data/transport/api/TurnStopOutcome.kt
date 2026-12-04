@@ -1,5 +1,7 @@
 package com.letta.mobile.data.transport.api
 
+import com.letta.mobile.util.telemetryAttributes
+
 /**
  * How a Stop of one conversation's active turn ended, as [IChannelTransport.cancel] reports it.
  *
@@ -27,10 +29,13 @@ sealed interface TurnStopOutcome {
     /**
      * The Stop did not stop a run.
      *
-     * @property reason one of the companion's reason codes (stable telemetry values).
-     * @property error the server's error text when the abort itself failed; null when there was nothing to abort.
      */
-    data class NotStopped(val reason: String, val error: String? = null) : TurnStopOutcome {
+    data class NotStopped(
+        /** One of the companion's reason codes (stable telemetry values). */
+        val reason: String,
+        /** The server's error text when the abort itself failed; null when there was nothing to abort. */
+        val error: String? = null,
+    ) : TurnStopOutcome {
         override val stopped: Boolean = false
     }
 
@@ -63,4 +68,19 @@ sealed interface TurnStopOutcome {
         /** The transport closed before the Stop finished. */
         const val CLOSED = "closed"
     }
+}
+
+/**
+ * Whether this Stop stopped the run, logging a [TurnStopOutcome.NotStopped] as the WARN event
+ * `interrupt.abortNotConfirmed` under [tag] with [attributes], its reason and its error.
+ */
+fun TurnStopOutcome.stoppedOrReport(tag: String, attributes: List<Pair<String, String?>>): Boolean {
+    if (this is TurnStopOutcome.NotStopped) {
+        com.letta.mobile.util.Telemetry.event(
+            tag, "interrupt.abortNotConfirmed",
+            attrs = (attributes + listOf("reason" to reason, "error" to error)).telemetryAttributes(),
+            level = com.letta.mobile.util.Telemetry.Level.WARN,
+        )
+    }
+    return stopped
 }

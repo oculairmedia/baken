@@ -1,15 +1,13 @@
 package com.letta.mobile.feature.chat.coordination
 
-import com.letta.mobile.data.model.process.ProcessId
-
 import com.letta.mobile.data.chat.approval.ApprovalOutboxCoordinator
+import com.letta.mobile.data.model.process.ProcessId
 import com.letta.mobile.data.chat.approval.OutboxApproval
 import com.letta.mobile.data.chat.approval.OutboxSubmitResult
 import com.letta.mobile.data.repository.api.ISubagentRepository
 import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.runtime.ApprovalRelayClient
 import com.letta.mobile.data.runtime.PendingApprovalDetails
-import com.letta.mobile.data.runtime.PermissionModeRuntime
 import com.letta.mobile.data.runtime.RelayedPermissionModes
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.api.stopBackgroundProcess
@@ -17,13 +15,11 @@ import com.letta.mobile.data.transport.appserver.AppServerPermissionMode
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.ui.chat.session.ChatPermissionModeSource
 import com.letta.mobile.ui.chat.session.ChatPermissionModeUiState
-import com.letta.mobile.ui.chat.session.toUiState
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -51,24 +47,9 @@ class ChatApprovalRelay @Inject constructor(
 
     val pendingDetails: StateFlow<Map<String, PendingApprovalDetails>> get() = client.pending
 
-    /**
-     * The chip for [runtime], or null (no chip) while the connected host cannot read or change modes.
-     * Re-evaluated on every connection change, since the capability comes with the host's handshake.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun permissionMode(runtime: AppServerRuntimeScope?): Flow<ChatPermissionModeUiState?> {
-        if (runtime == null) return flowOf(null)
-        return transport.state
-            .map { modes.supported }
-            .distinctUntilChanged()
-            .flatMapLatest { supported -> if (supported) chip(runtime) else flowOf(null) }
-    }
-
-    /** Follows the host's confirmed mode and other viewers' changes. */
-    private fun chip(runtime: AppServerRuntimeScope): Flow<ChatPermissionModeUiState> = channelFlow {
-        launch { modes.sync(runtime) }
-        modes.observe(runtime).collect { send(it.toUiState(runtime = PermissionModeRuntime.Host(transport.hostNodeId))) }
-    }
+    /** The chip for [runtime], or null (no chip) while the host cannot read or change modes; see [RelayedPermissionModes.chip]. */
+    fun permissionMode(runtime: AppServerRuntimeScope?): Flow<ChatPermissionModeUiState?> =
+        runtime?.let { modes.chip(it, transport) } ?: flowOf(null)
 
     suspend fun setPermissionMode(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode): Boolean =
         modes.supported && modes.set(runtime, mode)
