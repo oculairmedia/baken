@@ -615,6 +615,10 @@ Local App Server launch contracts and lease-based supervision. Platform launcher
 
 Passive turn identity tracking and bounded completion history. The internal `ObservedTurnTracker` preserves newer activity when duplicate terminals arrive; transport adapters supply observed identities and round-continuation evidence. This package must not publish frames, own engine turns or perform network operations.
 
+# Package com.letta.mobile.data.runtime.settle
+
+Tracking of turns whose lease ended without a confirmed server end. The internal `UnsettledTurns` keeps each key until a confirmed abort, a later server terminal on the same key, or the end of its connection generation shows the turn is over; it is generic over the key so it depends on nothing in `data.runtime`. It holds no transport and performs no network operations.
+
 # Package com.letta.mobile.data.runtime.supervisor
 
 Pure crash/backoff policy and runtime health models. Exit decisions describe ignore/retry/intervention outcomes; process creation and termination remain host effects. Keep process creation and host UI outside crash decisions; feed [RuntimeExit](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-exit/index.html) and [RuntimeHealth](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-health/index.html) into [RuntimeCrashPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy/index.html) under [RuntimeCrashPolicyConfig](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy-config/index.html).
