@@ -1219,3 +1219,7 @@ The binding of the feed client to a session's channel transport: `channelFeedLin
 # Package com.letta.mobile.data.voice.routing
 
 Host-owned wake routing and catalog contracts with device-local sensitivity overrides. Hosts provide persistence and confirmed state.
+
+# Package com.letta.mobile.data.voice.live
+
+Shared contracts for host-relayed full-duplex voice sessions and playback accounting.

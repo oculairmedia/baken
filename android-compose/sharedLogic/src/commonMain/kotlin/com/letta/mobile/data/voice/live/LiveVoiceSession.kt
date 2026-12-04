@@ -1,4 +1,6 @@
-package com.letta.mobile.data.voice
+package com.letta.mobile.data.voice.live
+
+import com.letta.mobile.data.voice.VoiceErrorCode
 
 import com.letta.mobile.data.voice.audio.SamplePosition
 import kotlinx.coroutines.flow.Flow
