@@ -103,35 +103,54 @@ internal class OggOpusPager(private val writer: OggOpusWriter, private val input
     }
 }
 
+/** Bounded wait used only while an input buffer is genuinely needed or the stream end is awaited. */
+internal const val WAIT_US = 100_000L
+
+/** Consecutive idle polls tolerated, [WAIT_US] each, while waiting for the end-of-stream buffer. */
+internal const val END_IDLE_POLLS = 20
+
+/** The MediaCodec output side as seen by [drainCodecOutput]. */
+internal interface CodecOutput {
+    /** Dequeues one output status or buffer index, waiting at most [timeoutUs] microseconds. */
+    fun poll(timeoutUs: Long): Int
+
+    /** The output format changed. */
+    fun onFormatChanged()
+
+    /** Consumes buffer [index]; true when it carried the end-of-stream flag. */
+    fun onBuffer(index: Int): Boolean
+}
+
 /**
- * Polls codec output without blocking until nothing is ready. [poll] receives a timeout in
- * microseconds: always 0 here, except while [waitForEnd] is set, when up to [maxIdlePolls] consecutive
- * idle polls wait [idleTimeoutUs] each for the end-of-stream buffer to arrive. [onBuffer] consumes one
- * output buffer and returns true when it carried the end-of-stream flag. Returns whether the end of the
- * stream was reached.
+ * Polls codec output without blocking (timeout 0) until nothing is ready. With [waitForEnd] it
+ * instead tolerates up to [END_IDLE_POLLS] idle polls of [WAIT_US] each for the end-of-stream buffer.
+ * Returns whether the end of the stream was reached.
  */
-internal fun drainCodecOutput(
-    waitForEnd: Boolean,
-    maxIdlePolls: Int,
-    idleTimeoutUs: Long,
-    poll: (timeoutUs: Long) -> Int,
-    onFormatChanged: () -> Unit,
-    onBuffer: (Int) -> Boolean,
-): Boolean {
+internal fun drainCodecOutput(output: CodecOutput, waitForEnd: Boolean): Boolean {
     var idle = 0
     while (true) {
-        val timeout = if (waitForEnd && idle > 0) idleTimeoutUs else 0L
-        when (val index = poll(timeout)) {
-            CodecSignal.TRY_AGAIN_LATER -> if (!waitForEnd || ++idle > maxIdlePolls) return false
-            CodecSignal.FORMAT_CHANGED -> onFormatChanged()
-            CodecSignal.BUFFERS_CHANGED -> Unit
-            else -> {
-                if (index < 0) return false
-                idle = 0
-                if (onBuffer(index)) return true
-            }
+        val index = output.poll(pollTimeout(waitForEnd, idle))
+        if (index == CodecSignal.TRY_AGAIN_LATER) {
+            idle++
+            if (!waitForEnd || idle > END_IDLE_POLLS) return false
+            continue
         }
+        idle = 0
+        val step = react(output, index)
+        if (step != DrainStep.CONTINUE) return step == DrainStep.ENDED
     }
+}
+
+/** Zero (non-blocking) except for the bounded waits after the first idle poll while awaiting the end. */
+private fun pollTimeout(waitForEnd: Boolean, idle: Int): Long = if (waitForEnd && idle > 0) WAIT_US else 0L
+
+private enum class DrainStep { CONTINUE, ENDED, STOPPED }
+
+private fun react(output: CodecOutput, index: Int): DrainStep = when {
+    index >= 0 -> if (output.onBuffer(index)) DrainStep.ENDED else DrainStep.CONTINUE
+    index == CodecSignal.FORMAT_CHANGED -> DrainStep.CONTINUE.also { output.onFormatChanged() }
+    index == CodecSignal.BUFFERS_CHANGED -> DrainStep.CONTINUE
+    else -> DrainStep.STOPPED
 }
 
 /**

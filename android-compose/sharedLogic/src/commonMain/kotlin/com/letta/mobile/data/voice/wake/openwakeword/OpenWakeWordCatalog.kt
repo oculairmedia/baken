@@ -1,13 +1,13 @@
 package com.letta.mobile.data.voice.wake.openwakeword
 
 import com.letta.mobile.data.voice.WakePhrase
+import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.wake.assets.Sha256Digest
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
 import com.letta.mobile.data.voice.wake.assets.WakeWordAsset
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** One host-advertised model. [defaultSensitivity] uses the listener's 0..1 sensitivity scale. */
 @Serializable
@@ -35,10 +35,10 @@ data class OpenWakeWordCatalog(
 ) {
     /** Parsing and validation. */
     companion object {
-        /** Parses JSON and rejects duplicate or unsafe model entries. */
+        /** Parses JSON (unknown keys ignored, so a newer host stays compatible) and rejects duplicate or unsafe model entries. */
         fun parse(document: String): OpenWakeWordCatalog? = runCatching {
             require(document.length <= MAX_CATALOG_CHARS)
-            catalogJson.decodeFromString<OpenWakeWordCatalog>(document).also { it.validate() }
+            LettaJson.wire.decodeFromString<OpenWakeWordCatalog>(document).also { it.validate() }
         }.getOrNull()
     }
 
@@ -49,9 +49,6 @@ data class OpenWakeWordCatalog(
         entries.forEach(::validatePhrase)
     }
 }
-
-/** Forward compatible: a newer host may add fields; bounds and per-entry validation still apply. */
-private val catalogJson = Json { ignoreUnknownKeys = true }
 
 private const val MAX_CATALOG_CHARS = 256 * 1024
 private const val MAX_ENTRIES = 128
