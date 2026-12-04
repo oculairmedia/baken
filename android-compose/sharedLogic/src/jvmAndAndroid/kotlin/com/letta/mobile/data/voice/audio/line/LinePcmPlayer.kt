@@ -95,11 +95,12 @@ internal class LinePcmPlayer(
                 }
                 val writer = launch(options.dispatcher) { LineWriter(line, options, sink, progress).playAll(first, source) }
                 var lastPlayed = 0L
-                val report = {
+                val report: () -> Unit = {
                     val submitted = progress.queued.get()
                     val played = line.playedFrames().coerceIn(lastPlayed, submitted)
                     lastPlayed = played
                     onPlayed?.invoke(PlaybackProgress(submitted, played))
+                    Unit
                 }
                 val watchdog = launch { watchWrites(line, progress, options, report) }
                 var ended = false
