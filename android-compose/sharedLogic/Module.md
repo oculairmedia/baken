@@ -1283,3 +1283,23 @@ Listening for the wake phrase while voice mode is idle and handing the microphon
 # Package com.letta.mobile.data.voice.session.choice
 
 The person's choices that select engines for a session (which pipeline, whether the wake phrase starts voice mode) and the small ports the controller and the engine factories share for the wake phrase and its microphone.
+
+# Package com.letta.mobile.data.voice.live
+
+Shared contracts for host-relayed full-duplex voice sessions and playback accounting.
+
+# Package com.letta.mobile.data.voice.live.call
+
+The narrow seam between voice mode and a live call: the seed carried over from the turn-based loop, the request a call is built from, the factory that builds the driver, and the handle voice mode holds while the call runs.
+
+# Package com.letta.mobile.data.voice.live.capture
+
+Microphone PCM blocking and encoding for one live-call capture stream.
+
+# Package com.letta.mobile.data.voice.live.output
+
+Tracked speaker output and lifecycle for one live call, including playback progress and interruption.
+
+# Package com.letta.mobile.data.voice.session.bound
+
+Chat-session binding that prevents stopping a run after a conversation change.
