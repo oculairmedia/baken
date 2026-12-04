@@ -32,10 +32,7 @@ object AndroidOpusCodec : OpusCodec {
     }
 }
 
-/** Bounded wait used only when an input buffer is genuinely needed or the stream end is awaited. */
-private const val WAIT_US = 100_000L
 private const val INPUT_ATTEMPTS = 5
-private const val END_IDLE_POLLS = 20
 private const val PACKET_SAMPLES = 480
 private const val BLOCK_SAMPLES = 1920
 private const val PACKET_US = 20_000L
@@ -55,12 +52,13 @@ private fun nativeLong(value: Long): ByteBuffer = ByteBuffer.allocate(8).order(B
 
 /** Configures and starts [codec], releasing it if either step throws. */
 private fun MediaCodec.startOrRelease(format: MediaFormat, flags: Int): MediaCodec {
+    var started = false
     try {
         configure(format, null, null, flags)
         start()
-    } catch (failure: Throwable) {
-        release()
-        throw failure
+        started = true
+    } finally {
+        if (!started) release()
     }
     return this
 }
@@ -128,11 +126,14 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
 
     private fun drainPcm(decoder: MediaCodec, output: MutableList<ShortArray>) {
         val info = MediaCodec.BufferInfo()
-        drainCodecOutput(false, 0, 0, { decoder.dequeueOutputBuffer(info, it) }, {}) { index ->
-            val pcm = pcmOf(decoder.takeOutput(index, info))
-            output += preSkip.apply(pcm)
-            false
-        }
+        drainCodecOutput(object : CodecOutput {
+            override fun poll(timeoutUs: Long): Int = decoder.dequeueOutputBuffer(info, timeoutUs)
+            override fun onFormatChanged() = Unit
+            override fun onBuffer(index: Int): Boolean {
+                output += preSkip.apply(pcmOf(decoder.takeOutput(index, info)))
+                return false
+            }
+        }, waitForEnd = false)
     }
 
     private fun pcmOf(bytes: ByteArray): ShortArray {
@@ -192,12 +193,13 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
 
     private fun drain(waitForEnd: Boolean, result: ByteArrayOutputStream) {
         val info = MediaCodec.BufferInfo()
-        drainCodecOutput(
-            waitForEnd, END_IDLE_POLLS, WAIT_US,
-            poll = { codec.dequeueOutputBuffer(info, it) },
-            onFormatChanged = { codec.outputFormat.getByteBuffer("csd-0")?.let { result.write(headersFrom(it)) } },
-            onBuffer = { index -> consume(index, info, result) },
-        )
+        drainCodecOutput(object : CodecOutput {
+            override fun poll(timeoutUs: Long): Int = codec.dequeueOutputBuffer(info, timeoutUs)
+            override fun onFormatChanged() {
+                codec.outputFormat.getByteBuffer("csd-0")?.let { result.write(headersFrom(it)) }
+            }
+            override fun onBuffer(index: Int): Boolean = consume(index, info, result)
+        }, waitForEnd)
     }
 
     /** Handles one output buffer; true when it ends the stream. */

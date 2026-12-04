@@ -88,7 +88,7 @@ class OpenWakeWordAssets(
 
     private fun loadPersistedCatalog(): OpenWakeWordCatalog? = try {
         val path = directory / CATALOG_FILE
-        if (fileSystem.exists(path) && fileSystem.metadata(path).size.let { it != null && it <= MAX_CATALOG_BYTES }) {
+        if (fileSystem.exists(path) && withinCatalogLimit(fileSystem.metadata(path).size)) {
             decodeCatalog(fileSystem.read(path) { readByteArray() })
         } else {
             null
@@ -141,7 +141,7 @@ class OpenWakeWordAssets(
             return WakeAssetFailure.DOWNLOAD_FAILED
         }
         if (!matches(asset, bytes)) return WakeAssetFailure.DIGEST_MISMATCH
-        return store(asset, destination, bytes)
+        return store(asset, bytes)
     }
 
     private fun checkedCache(asset: WakeWordAsset, destination: Path): CacheResult = try {
@@ -157,7 +157,7 @@ class OpenWakeWordAssets(
         CacheResult.FAILED
     }
 
-    private fun store(asset: WakeWordAsset, destination: Path, bytes: ByteArray): WakeAssetFailure? {
+    private fun store(asset: WakeWordAsset, bytes: ByteArray): WakeAssetFailure? {
         if (!isEnabled()) return WakeAssetFailure.NOT_ENABLED
         return atomicWrite(asset.id.value, bytes)
     }
@@ -224,6 +224,8 @@ private const val CHUNK_BYTES = 16 * 1024
 private const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 5L * 60 * 1000
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val SOCKET_TIMEOUT_MILLIS = 30_000L
+
+private fun withinCatalogLimit(size: Long?): Boolean = size != null && size <= MAX_CATALOG_BYTES
 
 /** Decodes and validates a catalog document; null when oversized, not UTF-8, or invalid. */
 private fun decodeCatalog(document: ByteArray): OpenWakeWordCatalog? {

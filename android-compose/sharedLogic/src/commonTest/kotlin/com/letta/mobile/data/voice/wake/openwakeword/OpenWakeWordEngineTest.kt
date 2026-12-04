@@ -131,7 +131,7 @@ class OpenWakeWordEngineTest {
         val corrupt = ReadyWakeWordAssets(engine.descriptor.requiredAssets.associate { asset ->
             asset.id to object : WakeAssetHandle {
                 override val asset: WakeWordAsset = asset
-                override suspend fun bytes(): ByteArray = throw IllegalStateException("Wake asset no longer matches its pinned digest")
+                override suspend fun bytes(): ByteArray = error("Wake asset no longer matches its pinned digest")
             }
         })
         assertEquals(
