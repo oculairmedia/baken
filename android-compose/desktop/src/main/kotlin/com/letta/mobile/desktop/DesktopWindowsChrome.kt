@@ -17,13 +17,14 @@ import dev.nucleusframework.application.NucleusWindow
 internal object DesktopWindowsChrome {
     private const val DWMWA_WINDOW_CORNER_PREFERENCE = 33
     private const val DWMWCP_ROUND = 2
+    private val dwmApi: DwmApi by lazy { Native.load("dwmapi", DwmApi::class.java) }
 
     fun applyStandardChrome(window: NucleusWindow) {
         if (Platform.Current != Platform.Windows) return
         val handle = window.unsafe.taoWindow?.nativeHandle?.takeIf { it != 0L } ?: return
         runCatching {
             val hwnd = WinDef.HWND(Pointer(handle))
-            DwmApi.INSTANCE.DwmSetWindowAttribute(
+            dwmApi.DwmSetWindowAttribute(
                 hwnd,
                 DWMWA_WINDOW_CORNER_PREFERENCE,
                 IntByReference(DWMWCP_ROUND),
@@ -44,9 +45,5 @@ internal object DesktopWindowsChrome {
             value: IntByReference,
             size: Int,
         ): Int
-
-        companion object {
-            val INSTANCE: DwmApi = Native.load("dwmapi", DwmApi::class.java)
-        }
     }
 }

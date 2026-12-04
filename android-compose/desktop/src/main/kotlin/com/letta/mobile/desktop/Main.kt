@@ -1,7 +1,5 @@
 package com.letta.mobile.desktop
 
-import com.letta.mobile.desktop.window.DesktopSecondaryWindows
-import com.letta.mobile.desktop.window.DesktopWindowActivationHandler
 import com.letta.mobile.ui.components.beam.telemetry.installBeamShaderTelemetry
 import com.letta.mobile.data.canvas.bubble.CanvasBubbleLayout
 import com.letta.mobile.desktop.data.DesktopPreferences
@@ -252,12 +250,10 @@ internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFacto
             append("\n\nA crash log was written to:\n")
             append(DesktopCrashReporter.crashLogPath())
         }
-        throw DesktopFatalError(message, throwable)
+        // Nucleus's fatal-error dialog shows this message.
+        throw IllegalStateException(message, throwable)
     }
 }
-
-/** A window failure the app cannot survive, carrying the message the fatal-error dialog shows. */
-private class DesktopFatalError(message: String, cause: Throwable) : RuntimeException(message, cause)
 
 /** How many frames this session has lost to the disposed-layer race. */
 private val recoverableRenderFrames = java.util.concurrent.atomic.AtomicLong(0)

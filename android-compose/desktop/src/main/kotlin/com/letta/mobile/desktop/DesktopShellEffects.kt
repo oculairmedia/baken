@@ -8,7 +8,6 @@ import com.letta.mobile.data.chat.projection.chronologicalMessages
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.DesktopConversationSummary
-import com.letta.mobile.desktop.window.activateDesktopWindow
 import com.letta.mobile.ui.shell.SyncShellWorkspace
 import com.letta.mobile.ui.shell.workspace.openSearchHit
 
