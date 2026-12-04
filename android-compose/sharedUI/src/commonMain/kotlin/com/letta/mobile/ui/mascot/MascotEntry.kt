@@ -138,12 +138,34 @@ abstract class MascotEntry internal constructor(
     /**
      * Cursor / composer / timeline (already converted to gaze units; prefer
      * [GazeWorld.fromWindow] with a [GazeWindow]). A null pointer or missing rect still runs the justified
-     * plan so the eyes are never dead. Last writer wins when several surfaces of the
-     * same agent compose in one frame.
+     * plan so the eyes are never dead. Live surfaces go through the writer overload instead, so
+     * one surface owns the world at a time.
      */
     fun setGazeWorld(world: GazeWorld) {
         gazeWorld = world
         director.setGazeWorld(world)
+    }
+
+    /** Each live surface's latest world, in the order the surfaces started writing. */
+    private val surfaceWorlds = LinkedHashMap<Any, GazeWorld>()
+
+    /**
+     * [world] from the surface [writer]. Several surfaces of one agent can draw this entry at once
+     * (the agent panel's hero and a selected recents row, say), each measuring the world from its own
+     * tile. Taking the last writer flipped the director between those viewpoints whenever either
+     * re-measured, and the same pointer read as left of one tile and right of the other: the eyes and
+     * head swung side to side with no input. The first surface owns the world until it leaves.
+     */
+    internal fun setGazeWorld(world: GazeWorld, writer: Any) {
+        surfaceWorlds[writer] = world
+        if (surfaceWorlds.keys.first() == writer) setGazeWorld(world)
+    }
+
+    /** [writer] left composition: the next surface in line, if any, owns the world from its latest measurement. */
+    internal fun releaseGazeWorld(writer: Any) {
+        val owned = surfaceWorlds.keys.firstOrNull() == writer
+        surfaceWorlds.remove(writer)
+        if (owned) surfaceWorlds.values.firstOrNull()?.let(::setGazeWorld)
     }
 
     /** The last world handed to [setGazeWorld], as the director sees it. */

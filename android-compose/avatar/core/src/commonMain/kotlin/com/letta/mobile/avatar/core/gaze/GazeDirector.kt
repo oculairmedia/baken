@@ -29,6 +29,10 @@ class GazeDirector(
     var lastPose: GazePose = GazePose.CENTER
         private set
 
+    /** Which source owns the look this tick ([GazeArbiter]). */
+    var owner: GazeOwner = GazeOwner.REST
+        private set
+
     private val interest = mutableMapOf<GazeTarget, Float>().also { map ->
         GazeTarget.entries.forEach { map[it] = 1f }
     }
@@ -52,7 +56,10 @@ class GazeDirector(
     private var dwellLook: GazeLook? = null
 
     private var lastPointer: GazePoint? = null
+    private var lastPointerPx: GazePoint? = null
     private var pointerFresh: Float = 0f
+    /** The pointer's habituation hysteresis ([GazeArbiter.pointerArmed]). */
+    private var pointerArmed: Boolean = true
 
     private var scanKind: GazeTarget = GazeTarget.OWN
     private var scanX: Float = 0f
@@ -121,12 +128,19 @@ class GazeDirector(
             lastPose = GazePose.CENTER.copy(target = target)
             return lastPose
         }
-        notePointer(world.pointer)
+        notePointer(world)
         attentionClock.advance(world.attention, stepSeconds)
         still = world.mode == GazeDriveMode.JUSTIFIED && world.reducedMotion
         saccadeAge += stepSeconds
         chooseTarget(state, world)
-        cursorNear = cursorDemandsLook(state, world)
+        pointerArmed = GazeArbiter.pointerArmed(
+            wasArmed = pointerArmed,
+            interest = interestOf(GazeTarget.CURSOR),
+            floor = config.cursorInterestFloor,
+            rearm = config.cursorInterestRearm,
+        )
+        owner = GazeArbiter.owner(claims(state, world))
+        cursorNear = owner == GazeOwner.POINTER
         val next = if (cursorNear) GazeTarget.CURSOR else desiredTarget
         if (next != scanKind) resetScan(next)
         advanceScan(world.mode)
@@ -159,6 +173,14 @@ class GazeDirector(
         leadRemaining = seconds.coerceAtLeast(0f)
         leadShown = false
     }
+
+    /** What every source claims this tick; [GazeArbiter.owner] picks the one that owns the look. */
+    private fun claims(state: AvatarState, world: GazeWorld): GazeClaims = GazeClaims(
+        scene = leading(world.mode),
+        pointer = cursorDemandsLook(state, world),
+        reaction = cuedDwell || followUp != null,
+        work = planDrives(world.mode) && planOwnsWorkLook(lastState ?: state) && workTarget(world) != null,
+    )
 
     /** A lead counts down only once shown, or when the plan cannot show it at all (bench, still). */
     private fun tickLead(mode: GazeDriveMode) {
@@ -507,15 +529,26 @@ class GazeDirector(
 
     // --- pointer demand (spike `near`) ----------------------------------------
 
-    private fun notePointer(pointer: GazePoint?) {
+    private fun notePointer(world: GazeWorld) {
+        val pointer = world.pointer
         if (pointer == null) {
             lastPointer = null
+            lastPointerPx = null
             pointerFresh = 0f
             return
         }
         val previous = lastPointer
+        val previousPx = lastPointerPx
         lastPointer = pointer
-        val moved = previous == null || previous.x != pointer.x || previous.y != pointer.y
+        lastPointerPx = world.pointerPx
+        // In window pixels when the host has them: the mascot's own travel moves the pointer in gaze
+        // units without the hand moving, and must not renew the demand.
+        val px = world.pointerPx
+        val moved = when {
+            previous == null -> true
+            px != null && previousPx != null -> px != previousPx
+            else -> previous != pointer
+        }
         // A demand must survive until the next legal fixation, even when its normal freshness
         // window is shorter than the rate cap's remaining hold.
         val demandHold = maxOf(config.cursorDemandSeconds, 1f / config.maxSaccadesPerSecond - saccadeAge + 2f * stepSeconds)
@@ -525,8 +558,10 @@ class GazeDirector(
     private fun cursorDemandsLook(state: AvatarState, world: GazeWorld): Boolean {
         if (world.mode == GazeDriveMode.CURSOR) return world.pointer != null
         val pointer = world.pointer ?: return false
+        // Reduced motion holds its one look; a moving hand does not pull it around.
+        if (still) return false
         if (state.eyesClosed) return false
-        if (interestOf(GazeTarget.CURSOR) <= config.cursorInterestFloor) return false
+        if (!pointerArmed) return false
         val movedRecently = world.pointerMovedRecently ?: (pointerFresh > 0f)
         if (!movedRecently) return false
         return hypot(pointer.x, pointer.y) < config.cursorNearRadius
@@ -755,13 +790,15 @@ class GazeDirector(
         val scanning = !still && target.readsAsScan()
         val tau = if (scanning) config.scanTauSeconds else config.eyeTauSeconds
         val k = 1f - exp(-stepSeconds / tau)
-        val ex = want.x - headX * config.eyeHeadCompensation
+        // Head compensation can swing the eyes past the target while the head settles; a planned
+        // look still never reads as glancing left (the pointer, when it demands, is followed as is).
+        // The floor is on what the eyes ease toward, not on the eyes: eyes still left from a pointer
+        // look ease back over, where clamping them snapped them across in one frame.
+        val compensatedX = want.x - headX * config.eyeHeadCompensation
+        val ex = if (fixationFree) compensatedX else compensatedX.coerceAtLeast(ContentGaze.MAX_LEFT_X)
         val ey = want.y - headY * config.eyeHeadCompensation
         eyeX += (ex - eyeX) * k
         eyeY += (ey - eyeY) * k
-        // Head compensation can swing the eyes past the target while the head settles; a planned
-        // look still never reads as glancing left (the pointer, when it demands, is followed as is).
-        if (!fixationFree) eyeX = eyeX.coerceAtLeast(ContentGaze.MAX_LEFT_X)
     }
 
     private fun stepHeadSpring() {

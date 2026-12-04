@@ -24,3 +24,4 @@ for cfg in s3-settled-a s3-settled-b s3-settled-c; do
   done
 done
 OUT="$work/subagent" "$root/tools/subagent-lifecycle/check.sh"
+OUT="$work/gaze" "$root/tools/mascot-gaze/check.sh"

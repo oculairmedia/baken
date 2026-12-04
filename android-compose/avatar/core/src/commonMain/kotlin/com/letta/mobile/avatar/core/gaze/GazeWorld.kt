@@ -39,6 +39,12 @@ data class GazeWorld(
     val reducedMotion: Boolean = false,
     /** Attention points (te3n1.2), at most one per [AttentionKind]; a missing kind makes its plan row unavailable. */
     val attention: List<AttentionPoint> = emptyList(),
+    /**
+     * The pointer in window pixels, when the host has it. A pointer counts as moved only when this
+     * changes, so the mascot's own travel (a glide, a hop, a nudge), which moves [pointer] in gaze
+     * units, never reads as the hand moving. Null falls back to changes in [pointer].
+     */
+    val pointerPx: GazePoint? = null,
 ) {
     /** The point of [kind], or null; allocation-free (read every tick). */
     fun attentionOf(kind: AttentionKind): AttentionPoint? = attention.pointOf(kind)
@@ -62,6 +68,7 @@ data class GazeWorld(
             pointerMovedRecently = pointerMovedRecently,
             reducedMotion = reducedMotion,
             attention = window.rects.attention.toGazePoints(window.mascot, window.reach.minPx),
+            pointerPx = window.pointerPx.takeUnless { window.mascot.isEmpty },
         )
     }
 }

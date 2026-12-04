@@ -190,10 +190,12 @@ fun MascotLive(
     // This surface's slot in the registry, so the other agents' mascots can look at it.
     val slotKey = remember(agentId) { "$agentId#${slotCounter++}" }
     DisposableEffect(registry, slotKey) { onDispose { registry.mascotBounds.remove(slotKey) } }
+    // One surface owns the entry's gaze world at a time; the others queue behind it (MascotEntry).
+    DisposableEffect(entry, slotKey) { onDispose { entry.releaseGazeWorld(slotKey) } }
     val minReachPx = with(LocalDensity.current) { GAZE_MIN_REACH.toPx() }
     LaunchedEffect(entry, registry, agentId, minReachPx, reducedMotion) {
         snapshotFlow { registry.gazeWindow(AgentId(agentId), tile.value, GazeReach(minReachPx)) }
-            .collect { entry.setGazeWorld(GazeWorld.fromWindow(it, reducedMotion = reducedMotion)) }
+            .collect { entry.setGazeWorld(GazeWorld.fromWindow(it, reducedMotion = reducedMotion), writer = slotKey) }
     }
     // requiredSize: an overscaled mascot must exceed its tile so the tile's clip crops it;
     // plain size() is coerced down to the parent's constraints and never overscales.
