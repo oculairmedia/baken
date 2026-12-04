@@ -92,16 +92,22 @@ def write_jar(upstream, output, native, metadata):
                 require(original.read(name) == derived.read(name), f'Unexpected changed JAR member: {name}')
 
 
-def verify_jar(jar, pins):
+def verify_jar(jar, pins, native=None):
+    """Verifies the patched hotkey provenance in [jar]. [native] is the shipped library's bytes when the
+    packager unpacked it out of the JAR (Nucleus 3's merged jar); otherwise the JAR's own member is checked."""
     with zipfile.ZipFile(jar) as archive:
-        require(archive.namelist().count(MEMBER) == 1, 'Duplicate hotkey native member')
+        if native is None:
+            require(archive.namelist().count(MEMBER) == 1, 'Duplicate hotkey native member')
+            native = archive.read(MEMBER)
+        else:
+            require(MEMBER not in archive.namelist(), 'Hotkey native both inside the JAR and unpacked')
         metadata = json.loads(archive.read(PROVENANCE))
         require(metadata['commit'] == pins['commit'] and metadata['version'] == pins['version'], 'Hotkey pin mismatch')
         require(metadata['upstream_jar_sha256'] == pins['jar_sha256'], 'Hotkey upstream JAR mismatch')
         require(metadata['patch_sha256'] == sha256((HERE / 'preserve-xerror-handler.patch').read_bytes()),
                 'Hotkey patch mismatch')
         require(metadata['source_sha256'] == pins['patched_source_sha256'], 'Patched hotkey source mismatch')
-        require(metadata['native_sha256'] == sha256(archive.read(MEMBER)), 'Hotkey native checksum mismatch')
+        require(metadata['native_sha256'] == sha256(native), 'Hotkey native checksum mismatch')
         require(archive.read('META-INF/letta/Nucleus-LICENSE.txt') == (HERE / 'LICENSE').read_bytes(),
                 'Packaged hotkey license mismatch')
         return metadata

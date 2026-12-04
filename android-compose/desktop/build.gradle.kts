@@ -1097,12 +1097,13 @@ tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class
     val staleModuleDescriptor = Regex("META-INF/versions/\\d+/module-info\\.class")
     doLast {
         val merged = flattenedJar.get().asFile
-        ZipFile(merged).use { zip ->
+        val rewritten = File(merged.parentFile, "${merged.name}.without-module-infos")
+        // The rename happens after ZipFile is closed: Windows refuses to replace a file that is still open.
+        val dropped = ZipFile(merged).use { zip ->
             val descriptors = zip.entries().asSequence()
                 .filter { it.name == "module-info.class" || staleModuleDescriptor.matches(it.name) }
                 .map { it.name }.toSet()
-            if (descriptors.isEmpty()) return@doLast
-            val rewritten = File(merged.parentFile, "${merged.name}.without-module-infos")
+            if (descriptors.isEmpty()) return@use 0
             ZipOutputStream(BufferedOutputStream(rewritten.outputStream(), 1 shl 16)).use { out ->
                 zip.entries().asSequence().filter { it.name !in descriptors }.forEach { entry ->
                     val copy = ZipEntry(entry.name).apply {
@@ -1121,15 +1122,14 @@ tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class
                     out.closeEntry()
                 }
             }
-            Files.move(
-                rewritten.toPath(), merged.toPath(),
-                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
-            )
-            logger.lifecycle(
-                "flattenJars: dropped ${descriptors.size} stale module-info descriptor(s) from the merged jar; " +
-                    "a merged classpath jar is not a module.",
-            )
+            descriptors.size
         }
+        if (dropped == 0) return@doLast
+        Files.move(rewritten.toPath(), merged.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        logger.lifecycle(
+            "flattenJars: dropped $dropped stale module-info descriptor(s) from the merged jar; " +
+                "a merged classpath jar is not a module.",
+        )
     }
 }
 
