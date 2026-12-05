@@ -66670,6 +66670,8 @@ final class com.letta.mobile.data.shell/ShellWorkspaceState { // com.letta.mobil
     final fun goForward(): com.letta.mobile.data.shell/ShellLocation? // com.letta.mobile.data.shell/ShellWorkspaceState.goForward|goForward(){}[0]
     final fun holdPending(com.letta.mobile.data.shell/CurrentFocusSnapshot): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceState.holdPending|holdPending(com.letta.mobile.data.shell.CurrentFocusSnapshot){}[0]
     final fun initialize(com.letta.mobile.data.shell/CurrentFocusInputs): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceState.initialize|initialize(com.letta.mobile.data.shell.CurrentFocusInputs){}[0]
+    final fun interceptFocus(kotlin/Function1<com.letta.mobile.data.shell/CurrentFocus, kotlin/Boolean>): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.shell/ShellWorkspaceState.interceptFocus|interceptFocus(kotlin.Function1<com.letta.mobile.data.shell.CurrentFocus,kotlin.Boolean>){}[0]
+    final fun interceptedClosingConversation(): kotlin/String? // com.letta.mobile.data.shell/ShellWorkspaceState.interceptedClosingConversation|interceptedClosingConversation(){}[0]
     final fun navigate(com.letta.mobile.data.shell/ShellDestination) // com.letta.mobile.data.shell/ShellWorkspaceState.navigate|navigate(com.letta.mobile.data.shell.ShellDestination){}[0]
     final fun openNewAgent() // com.letta.mobile.data.shell/ShellWorkspaceState.openNewAgent|openNewAgent(){}[0]
     final fun openRoute(kotlin/String): kotlin/Boolean // com.letta.mobile.data.shell/ShellWorkspaceState.openRoute|openRoute(kotlin.String){}[0]

@@ -5,15 +5,11 @@ import com.letta.mobile.ui.components.foundation.LettaChipTabRow
 import com.letta.mobile.ui.components.foundation.LettaChipTab
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,21 +17,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.data.memory.MemoryParityAgentOption
 import com.letta.mobile.data.memory.MemoryParityControllerState
-import com.letta.mobile.data.memory.MemoryParitySummary
-import com.letta.mobile.data.memory.MemorySummaryMetricKind
 import com.letta.mobile.data.memory.graph.MemoryPageActions
 import com.letta.mobile.ui.components.disclosure.ChevronEmphasis
 import com.letta.mobile.ui.components.LettaInlineError
 import com.letta.mobile.ui.components.LettaPageHeader
-import com.letta.mobile.ui.components.lettaCount
 import com.letta.mobile.ui.theme.LettaDimens
-import com.letta.mobile.ui.theme.customColors
-import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import com.letta.mobile.ui.components.disclosure.LettaMenuIndicator
 import com.letta.mobile.ui.components.disclosure.LettaMenuIndicatorStyle
 import com.letta.mobile.ui.components.LettaPopupMenu
@@ -44,10 +34,10 @@ import com.letta.mobile.ui.components.LettaPopupMenu
 internal data class MemoryChromeOptions(val page: MemoryPageOptions, val canCreateBlock: Boolean)
 
 /**
- * The shared page header (title, agent picker, refresh, "New block", the host's controls) with the
- * load error and the stats strip under it, above the graph. The chrome scrolls (with nothing to
- * scroll) so a pull on it reaches the page's LettaRefreshable on touch; the graph keeps its drags
- * for panning.
+ * The shared page header (title, a standalone page's agent picker, refresh, "New block", the host's controls) with the
+ * load error and the context window meter under it, above the graph. The counts are not repeated
+ * here: the graph's legend chips carry them. The chrome scrolls (with nothing to scroll) so a pull
+ * on it reaches the page's LettaRefreshable on touch; the graph keeps its drags for panning.
  */
 @Composable
 internal fun MemoryPageChrome(
@@ -71,25 +61,32 @@ internal fun MemoryPageChrome(
         controls = options.page.headerControls,
     ) {
         parity.errorMessage?.let { MemoryErrorBanner(it) }
-        MemorySummaryStrip(parity.memory.summary)
+        MemoryContextMeter(
+            parity.memory.summary,
+            Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth).fillMaxWidth().testTag(MEMORY_CONTEXT_BAR_TAG),
+        )
     }
 }
 
-/** The agent whose memory the page shows: the header's context control. */
+/**
+ * The agent whose memory the page shows: the header's context control on a standalone page. The
+ * Memory destination has none; the shell's rail, panel or phone header picks its agent.
+ */
 @Composable
-internal fun MemoryAgentPicker(
+private fun MemoryAgentPicker(
     agents: List<MemoryParityAgentOption>,
     selectedAgentId: String?,
     onAgentSelected: (String) -> Unit,
-    /** What the button reads with no agent selected ("All agents" over the fleet view). */
-    unselectedLabel: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selected = agents.firstOrNull { it.id == selectedAgentId }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth)) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth).testTag(MEMORY_AGENT_PICKER_TAG),
+        ) {
             Text(
-                selected?.name ?: unselectedLabel ?: CHOOSE_AGENT,
+                selected?.name ?: CHOOSE_AGENT,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -109,27 +106,11 @@ internal fun MemoryAgentPicker(
 
 private const val CHOOSE_AGENT = "Choose agent"
 
-/**
- * Counts with grouped digits, then the context window as a meter ("801 / 1,000,000 tokens") on
- * its own line, capped at the side pane's width so it reads the same on a phone and a desktop.
- */
-@Composable
-private fun MemorySummaryStrip(summary: MemoryParitySummary) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        summary.metrics.filter { it.kind != MemorySummaryMetricKind.Context }.forEach { metric ->
-            Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs), verticalAlignment = Alignment.Bottom) {
-                val value = metric.value.toIntOrNull()?.let(::lettaCount) ?: metric.value
-                Text(value, style = LettaTextStyles.figure)
-                Text(metric.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.customColors.onSurfaceMutedColor)
-            }
-        }
-    }
-    MemoryContextMeter(summary, Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth).fillMaxWidth())
-}
+/** Test tag of the agent picker a standalone [MemoryPage] draws when its host does not pick the agent. */
+internal const val MEMORY_AGENT_PICKER_TAG = "memory_agent_picker"
+
+/** Test tag of the context window meter under the header's controls row. */
+internal const val MEMORY_CONTEXT_BAR_TAG = "memory_context_bar"
 
 /**  (S13): the page's load failure, as every page shows one. */
 @Composable
