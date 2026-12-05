@@ -35,8 +35,8 @@ internal fun SettingsScope.VoiceRoutingRows(settings: VoiceRoutingSettings) {
     val none = stringResource(Res.string.voice_routing_none)
     val restricted = stringResource(Res.string.voice_routing_dev_only)
     state.agents.forEach { agent ->
-        val assigned = state.assignments.entries.firstOrNull { it.value == agent.id }?.key
-        val options = listOf(SettingsOption("", none)) + state.catalog.map { model ->
+        val assigned = state.wakeAssignments[agent.id]
+        val options = listOf(SettingsOption("", none)) + state.selectableCatalog.map { model ->
             SettingsOption(model.modelId.value, if (model.devOnly) "${model.label} ($restricted)" else model.label, model.licence)
         }
         ChoiceRow(SettingsRow.Choice(
@@ -46,14 +46,13 @@ internal fun SettingsScope.VoiceRoutingRows(settings: VoiceRoutingSettings) {
             selected = assigned?.value.orEmpty(),
             alwaysList = true,
         ) { chosen ->
-            val model = state.catalog.find { it.modelId.value == chosen }
+            val model = state.selectableCatalog.find { it.modelId.value == chosen }
             scope.launch {
-                if (model != null) settings.assign(model.modelId, agent.id)
-                else if (assigned != null) settings.assign(assigned, null)
+                if (model != null || chosen.isEmpty()) settings.assign(agent.id, model?.modelId)
             }
         })
     }
-    state.catalog.filter { it.modelId in state.assignments }.forEach { model ->
+    state.selectableCatalog.filter { it.modelId in state.wakeAssignments.values }.forEach { model ->
         val value = state.sensitivities[model.modelId] ?: model.defaultSensitivity
         val levels = (listOf(0.25f, 0.5f, 0.75f) + value.value).distinct().sorted()
         val options = levels.map { SettingsOption(it.toString(), "${(it * 100).toInt()}%") }
@@ -65,6 +64,10 @@ internal fun SettingsScope.VoiceRoutingRows(settings: VoiceRoutingSettings) {
             options = options,
             selected = selected.toString(),
             alwaysList = true,
-        ) { chosen -> chosen.toFloatOrNull()?.let { level -> scope.launch { settings.setSensitivity(model.modelId, WakeSensitivity(level)) } } })
+        ) { chosen ->
+            chosen.toFloatOrNull()?.let { level ->
+                scope.launch { settings.setSensitivity(model.modelId, WakeSensitivity(level)) }
+            }
+        })
     }
 }
