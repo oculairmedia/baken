@@ -128,9 +128,8 @@ internal class VoiceTurnCoordinator(
             records[key] = record
             record.job = scope.launch(start = CoroutineStart.LAZY) {
                 try {
-                    val conversation = conversations.conversationFor(
-                        agent, request.target.focus?.takeIf { it.agentId == agent }?.conversationId,
-                    )
+                    val focus = request.target.focus?.takeIf { it.agentId == agent }?.conversationId
+                    val conversation = conversations.conversationFor(agent, focus)
                     record.add(buildJsonObject {
                         put("event", "accepted"); put("turn_id", request.turnId.value)
                         put("agent_id", agent.value); put("conversation_id", conversation.value); put("duplicate", false)
