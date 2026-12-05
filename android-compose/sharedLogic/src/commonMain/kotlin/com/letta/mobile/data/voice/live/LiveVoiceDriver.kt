@@ -393,7 +393,12 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
-                is LiveVoiceEvent.ItemDone -> onItemDone(event)
+                // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
+                is LiveVoiceEvent.ItemDone -> event.text?.takeUnless { it.isBlank }?.let { text ->
+                    mutableState.update {
+                        if (event.role == LiveVoiceRole.USER) it.copy(transcript = text) else it.copy(caption = text)
+                    }
+                }
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -434,15 +439,6 @@ class LiveVoiceDriver(
             microphone.stop()
             commands.trySend(LiveVoiceCommand.ClearAudio)
             microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
-        }
-
-        /** A finished turn's words: the person's become the transcript, the agent's (as heard) the caption. */
-        private fun onItemDone(event: LiveVoiceEvent.ItemDone) {
-            val text = event.text?.takeUnless { it.isBlank } ?: return
-            when (event.role) {
-                LiveVoiceRole.USER -> mutableState.update { it.copy(transcript = text) }
-                LiveVoiceRole.ASSISTANT -> mutableState.update { it.copy(caption = text) }
-            }
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
