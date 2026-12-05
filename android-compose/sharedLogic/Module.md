@@ -460,6 +460,8 @@ Validation of model handles for configuration/runtime flows. Syntactic validity 
 
 # Package com.letta.mobile.data.notify
 
+Proactive result actions are shared presentation policy; requesting a reply microphone is separate from delivery and playback.
+
 Attention preferences, event gating and notification copy. Shared policy identifies events warranting attention; hosts supply operating-system notification presentation. Keep OS notification APIs outside attention policy; bind preferences through [AttentionPrefsRepository](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-prefs-repository/index.html) and translate [AttentionDecision](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-decision/index.html) into host effects.
 
 # Package com.letta.mobile.data.observability
