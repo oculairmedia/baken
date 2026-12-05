@@ -1,5 +1,8 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +99,8 @@ fun HomePage(
     val lane = LocalHomeLane.current
     // Without its heading the page still announces itself as Home to assistive tech.
     val named = if (options.greeting != null) base.semantics { paneTitle = HOME_PAGE_NAME } else base
+    // Content the greeting's mascots must never cover registers here (the running row, Recent).
+    val guards = remember { CastGuards() }
     BoxWithConstraints(named) {
         val page = HomePageScope(
             state = state,
@@ -106,7 +111,9 @@ fun HomePage(
             editingPins = editingPins,
             onEditingPinsChange = { editingPins = it },
         )
-        if (page.wide) WideHomeLayout(page) else CompactHomeLayout(page)
+        CompositionLocalProvider(LocalCastGuards provides guards) {
+            if (page.wide) WideHomeLayout(page) else CompactHomeLayout(page)
+        }
     }
 }
 
@@ -208,6 +215,7 @@ private fun LazyListScope.homeGreetingAndSections(page: HomePageScope) {
             val cast = GreetingCast(
                 agents = page.state.avatarRowAgents().take(GREETING_CAST_LIMIT),
                 updatesToday = page.state.fleet.agents.associate { it.agentId to (it.activityByDay.lastOrNull() ?: 0) },
+                fleet = page.state.fleet.agents.associateBy { it.agentId },
             )
             HomeGreeting(cast, greeting, hydrating = page.state.stats.loading)
         }
