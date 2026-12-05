@@ -10,13 +10,11 @@ import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellOverlays
 import com.letta.mobile.data.shell.ShellPageKind
 import com.letta.mobile.data.shell.ShellWorkspaceState
-import com.letta.mobile.data.shell.pinConversationTab
-import com.letta.mobile.data.shell.reorderConversationTab
-import com.letta.mobile.data.shell.unpinConversationTab
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.DesktopChatSurfaceState
 import com.letta.mobile.ui.components.tabs.LettaTabStripActions
 import com.letta.mobile.ui.shell.ShellChatSelection
+import com.letta.mobile.ui.shell.workspace.tabStripActions
 /** Desktop destinations and the chat port over the shared workspace owner. */
 private val DesktopDestinationByKind: Map<ShellPageKind, DesktopDestination> = mapOf(
     ShellPageKind.Home to DesktopDestination.Home,
@@ -138,14 +136,5 @@ internal class DesktopShellChatPort(
 }
 
 /** The strip's verbs; its browser-style "+" is a new chat with the focused agent. */
-internal fun desktopTabActions(context: DesktopShellContext, frame: DesktopShellFrame): LettaTabStripActions {
-    val router = context.router
-    return LettaTabStripActions(
-        onSelect = { router.openConversation(ConversationId(it)) },
-        onClose = { router.closeConversationTab(ConversationId(it)) },
-        onReorder = { id, index -> router.reorderConversationTab(ConversationId(id), index) },
-        onPin = { router.pinConversationTab(ConversationId(it)) },
-        onUnpin = { router.unpinConversationTab(ConversationId(it)) },
-        onNew = { context.openNewChatForFocusedAgent(frame.focus) },
-    )
-}
+internal fun desktopTabActions(context: DesktopShellContext, frame: DesktopShellFrame): LettaTabStripActions =
+    context.router.tabStripActions().copy(onNew = { context.openNewChatForFocusedAgent(frame.focus) })
