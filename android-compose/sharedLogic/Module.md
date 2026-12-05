@@ -829,10 +829,6 @@ App Server commands/frames, correlated requests, WebSocket transport and client 
 
 The JVM's Ktor client factory, JvmHttpClients: the CIO engine trusting the operating system's certificate store and, for a client bound to one server, the proxy the operating system names for it. It imports nothing of the app's, so the node, the runtime host, the CLIs and the desktop all build their clients on it without an import cycle. Android builds its clients on OkHttp and does not use it.
 
-# Package com.letta.mobile.data.transport.identity
-
-Opaque peer identities proven by transport connections. Protocol handlers receive these typed values without changing or interpreting the underlying wire identity.
-
 # Package com.letta.mobile.data.transport.iroh
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
@@ -1110,38 +1106,6 @@ Streamed admin_rpc: a method registered with `AdminRpcRouter.registerStreamed` w
 # Package com.letta.mobile.data.controller.node.iroh.voice
 
 The host side of the voice-endpoint v1 contract: one speech server setup shared by every paired device, and speech through the host. `VoiceEndpointRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers the seven `voice.*` methods and advertises `voice_endpoint_v1`. The setup (server, model and voice names, the shared grant record per origin, the last reachability check and a revision for optimistic concurrency) lives in a JSON file; the key lives in a separate file only the host's user may read, bound to the origin it was entered for, and is write-only over the wire (status says only `has_api_key`). A write to a new origin drops the key and the grants it does not restate. The speech server is reached only through the `VoiceSpeechUpstream` seam, whose Ktor implementation refuses to send a key over plain http off loopback and maps every failure to the contract's closed codes. `voice.speech` is a streamed admin_rpc method: a format frame, then PCM audio frames of at most 64 KiB as they decode, then the final response; the client's cancel frame, its send half finishing or resetting, a failed write or a dropped connection cancel the upstream request. At most one transcription and one synthesis run per connection and four syntheses per host. Nothing here logs or reports audio, transcript or reply text, the key or the server address. The package depends on the iroh router package, never the reverse.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.core
-
-The host's v2 voice refusal: `VoiceV2Refusal` carries exactly one code of the contract's closed set (a v1 `HostVoiceErrorCode`, which keeps its meaning in v2, or a v2-only `HostVoiceV2ErrorCode`) and no text, so a route answers that wire string and nothing an upstream said, an address or a key reaches a caller or a log.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
-
-The voice-endpoint v2 methods the host serves so far. `VoiceV2Routes.forHost` registers the host-owned settings and wake catalog (`VoiceV2ConfigurationRoutes`: `voice.v2.settings.get`, `voice.v2.settings.set`, `voice.v2.wake.catalog`) and the active-device methods over one registry that hears the endpoint's connections end and pushes each standing change to its peer. It does not advertise `voice_endpoint_v2`: the contract reserves the capability for a host that serves every v2 method, and the turn, wake-asset and live methods are not registered yet.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
-
-The host's one active voice device, keyed by the paired peer (the endpoint id the connection authenticated, never a request parameter). `ActiveVoiceDevices` selects a peer (another active device is displaced only on an explicit takeover, which bumps a fencing epoch), releases it, and answers whether a peer is active at exactly an epoch, the fence a call or a turn checks before acting. Liveness is the connection: a peer whose connection ended stays active for the contract's device grace, then is not. `VoiceV2DeviceRoutes` serves `voice.v2.device.state`, `select` and `release`, and `PushedDeviceEvents` tells the displaced and the selected device with a `voice_v2_device` frame that never names the other device.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
-
-The host-owned v2 voice settings and the wake catalog the host serves. `VoiceV2SettingsStore` keeps the primary agent and the per-agent wake assignments in `voice-v2-settings.json` beside the voice setup (one phrase per agent and one agent per phrase, only catalogued models, a new revision on every write, a stale `expected_revision` refused). `WakeCatalogSource` lists the wake models under a host directory (`catalog.json` beside the model files) and serves their bytes in slices, but only entries whose file is a plain name, exists, and matches the manifest's exact size and SHA-256 and carries a licence and a default sensitivity; file names never cross the wire.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
-
-The host's decision model behind the contract's `VoiceDecisionModel` seam. `HostVoiceQuestions` are the typed questions the host asks about an utterance (addressed, needs a conversation, needs a lookup, work for the agent, closing a call), and `HostTriagePolicy` turns the answers into the contract's `VoiceDecisionOutcome` in the order of its truth table. `JevVoiceDecisionModel` is the default model: TypeSafe Jev called with the key the host already stores for the `typesafe-jev` service, so the key never leaves the host; any failure is `VoiceJudgement.Unavailable`, which degrades the turn to a plain answer. The person's words are never logged or kept.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.sidecar
-
-The voice host's stateless engines behind one interface. `VoiceSidecar` triages one WAVE clip (the words heard and the contract's outcome), answers a grounded lookup or refuses to, and speaks text as PCM chunks while it is generated; it keeps no per-device state, because the host decides which device is active. `KtorVoiceSidecar` is the adapter over the sidecar's HTTP API on an isolated Ktor client, and `SidecarWire` is the one place its raw strings are mapped to closed types. Audio and words are never logged or kept, and every failure is one closed code.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
-
-Turn creation for a voice utterance through the App Server like any client's input, so the turn is the conversation's own. `VoiceConversations` chooses where it goes: the conversation the client names as focused when it is that agent's, otherwise one dedicated voice conversation per agent, found by its tag or created once. `VoiceTurns` sends the text as the next user message and streams the agent's reply back as it arrives, so it can be spoken; the conversation, its journal and its viewers are the existing ones.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.live
-
-The host side of the Realtime-shaped live call. `LiveVoiceRelay` admits one call at a time for the active device at its epoch (another device is `voice.v2.standby`, a second call is `voice.busy` and leaves the first untouched) and ends the call the moment its device stops being active. `PersonaPlexLiveSession` is the contract's `LiveSession` over a `DuplexLink` to the PersonaPlex duplex server: client pcm16 is re-encoded to the server's Ogg/Opus through the `OpusCodec` seam and back, the server's frames become Realtime events, and `DuplexPlayback` turns the client's per-item sample positions into the server's acks, the one place seconds appear. `KtorDuplexConnector` opens the server's call socket and `LiveVoiceBridge` pumps the live stream's JSON frames to and from a session without knowing the transport. Nothing is persisted: no audio, transcript or call log.
 
 # Package com.letta.mobile.data.controller.node.iroh.pins
 
