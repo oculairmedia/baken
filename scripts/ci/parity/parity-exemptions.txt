@@ -32,7 +32,6 @@ desktop ChatSurfaceCapabilities.search | capability search not supported on desk
 desktop ChatSurfaceCapabilities.workingDirectory | platform-only by design (ckmub.17.8; letta-mobile-7d9ua): no local working directory on this platform yet
 desktop ChatSurfaceHost.openSubagent | desktop leaves openSubagent unbound (default, null, empty or false); bind it (letta-mobile-7d9ua)
 desktop ChatSurfaceHost.showOnCanvas | desktop leaves showOnCanvas unbound (default, null, empty or false); bind it (letta-mobile-7d9ua)
-desktop LettaTabStripActions.newLabel | desktop leaves newLabel unbound (default, null, empty or false); bind it (letta-mobile-7d9ua)
 desktop LocalAppServerHost.clockMs | test seam with a production default (clock/token/timeout/policy), not a platform capability (letta-mobile-7d9ua)
 desktop LocalAppServerHost.newToken | test seam with a production default (clock/token/timeout/policy), not a platform capability (letta-mobile-7d9ua)
 desktop LocalAppServerHost.policy | test seam with a production default (clock/token/timeout/policy), not a platform capability (letta-mobile-7d9ua)

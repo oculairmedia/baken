@@ -3,7 +3,6 @@ package com.letta.mobile.data.shell
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.letta.mobile.data.desktopshell.ConversationTabsReducer
 import com.letta.mobile.data.home.conversationRecency
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
@@ -94,15 +93,43 @@ class ShellWorkspaceNavigator(
         val owners = references.mapNotNull { it.agent }.distinct()
         val agent = owners.singleOrNull()
         if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
-        if (agent != null) {
-            state.completeFocus(state.requestToken(), conversation, agent, references.singleOrNull())
-            chat.selectConversation(conversation)
-        }
+        if (agent != null) loadConversation(conversation, agent, references)
     }
 
     /** Resume this agent only. No eligible conversation means unresolved/empty, never implicit creation. */
     fun openAgent(agent: AgentId) {
         if (!state.selectFocus(CurrentFocus("chat", agent))) return
+        resumeAgent(agent)
+    }
+
+    /** Steps back to where the workspace was before (a mouse's back button); false with nothing behind. */
+    fun back(): Boolean = state.goBack()?.also(::loadChatOf) != null
+
+    /** Retraces a [back] (a mouse's forward button); false with nothing ahead. */
+    fun forward(): Boolean = state.goForward()?.also(::loadChatOf) != null
+
+    /**
+     * Has the chat port show the conversation a history step landed on, as opening it would: an
+     * exact conversation is loaded, an agent's resumed chat resolved. Other pages need nothing loaded.
+     */
+    private fun loadChatOf(location: ShellLocation) {
+        val focus = location.focus
+        if (ShellRoute.decode(focus.pageRoute)?.isChatPage != true) return
+        val agent = focus.agentId ?: return
+        val conversation = focus.conversationId
+        when {
+            conversation != null -> loadConversation(conversation, agent, chat.conversations().filter { it.id == conversation })
+            focus.chatMode == CurrentFocusChatMode.Resume -> resumeAgent(agent)
+            else -> Unit
+        }
+    }
+
+    private fun loadConversation(conversation: ConversationId, agent: AgentId, references: List<ShellConversationRef>) {
+        state.completeFocus(state.requestToken(), conversation, agent, references.singleOrNull())
+        chat.selectConversation(conversation)
+    }
+
+    private fun resumeAgent(agent: AgentId) {
         val token = state.requestToken()
         val conversations = chat.conversations()
         val existing = state.resolveAgentChat(agent, conversations) ?: return
@@ -158,23 +185,6 @@ class ShellWorkspaceNavigator(
         if (active && next.agentId != null) next.conversationId?.let(chat::selectConversation)
     }
 
-    /** Keep the preview until explicitly unpinned or closed. */
-    fun pinConversationTab(conversation: ConversationId) {
-        state.tabs = ConversationTabsReducer.pin(state.tabs, state.tabs.openConversationIds.indexOf(conversation.value))
-    }
-
-    /** Unpin the owner-selected tab to preview, or close an inactive pinned tab. */
-    fun unpinConversationTab(conversation: ConversationId) {
-        state.tabs = ConversationTabsReducer.unpin(
-            state.tabs, state.tabs.pinnedConversationIds.indexOf(conversation.value), conversation == state.selectedConversationId,
-        )
-    }
-
-    /** Reorder within the pinned group; a preview keeps its trailing position. */
-    fun reorderConversationTab(conversation: ConversationId, targetIndex: Int) {
-        state.tabs = ConversationTabsReducer.reorder(state.tabs, conversation.value, targetIndex)
-    }
-
     private fun homeConversation(agent: AgentId?): ConversationId? {
         val conversations = chat.conversations().filter {
             it.agent != null && it.lane.isHumanFallback
@@ -196,8 +206,9 @@ class ShellWorkspaceNavigator(
             chat.stageComposerText(text)
         }
     }
-
-    private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
-        (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
-            .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 }
+
+/** The newest home-lane conversation, or the newest of all when none is a home lane. */
+private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
+    (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
+        .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id

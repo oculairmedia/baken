@@ -294,13 +294,19 @@ internal class MascotDragFeel(private val flight: MascotTransport.Flight) {
     var haptics: Haptics = NoHaptics
     var reducedMotion: Boolean = false
 
+    /** Whether the character is held mid-drag (snapshot state: its cursor follows it). */
+    var held: Boolean by mutableStateOf(false)
+        private set
+
     fun pickedUp() {
+        held = true
         director?.onEvent(MascotEvent.DragStarted)
         if (!reducedMotion) haptics.play(LettaHapticCue.GestureStart)
     }
 
     /** Put down while moving at [releaseVelocity] (dp/s). */
     fun putDown(releaseVelocity: MascotVector) {
+        held = false
         val impact = (releaseVelocity.speedDp() / flight.body.tune.impactSpeedDp).coerceIn(0f, 1f)
         director?.onEvent(MascotEvent.DragEnded(impact))
         if (reducedMotion) return

@@ -77,6 +77,7 @@ import com.letta.mobile.ui.memory.ReleaseCachesUnderPressure
 import com.letta.mobile.ui.a11y.AccessibilityTraversal
 import com.letta.mobile.ui.a11y.accessibilityTraversal
 import com.letta.mobile.ui.shell.shortcuts.ProvideShortcutHub
+import com.letta.mobile.ui.shell.mouseNavigationButtons
 import com.letta.mobile.ui.shell.shortcuts.rememberShellShortcuts
 import com.letta.mobile.ui.shell.sidebar.ShellAgentPanel
 import com.letta.mobile.ui.theme.LettaDimens
@@ -115,6 +116,8 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                     Modifier
                         .fillMaxSize()
                         .then(rememberShellShortcuts(host.events.shortcuts))
+                        // A mouse's side buttons step through the workspace's history, anywhere in it.
+                        .mouseNavigationButtons(onBack = host.actions.onBack, onForward = host.actions.onForward)
                         .railLightDismiss(state.navigation.rail.expanded, host.actions.onRailDismiss),
                 ) {
                     ShellLayoutChangeNotices(state.navigation.rail.agents)

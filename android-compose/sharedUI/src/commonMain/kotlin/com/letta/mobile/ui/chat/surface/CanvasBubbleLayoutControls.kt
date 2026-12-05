@@ -82,9 +82,9 @@ import com.letta.mobile.sharedui.resources.chat_surface_bubble_layout_seconds
 import com.letta.mobile.sharedui.resources.chat_surface_bubble_layout_width
 import com.letta.mobile.ui.canvas.LocalWheelZoomRegions
 import com.letta.mobile.ui.chat.surface.composer.MinimisedBarLayout
-import com.letta.mobile.ui.components.ResizeDirection
+import com.letta.mobile.ui.input.ResizeDirection
 import com.letta.mobile.ui.components.foundation.LettaSlider
-import com.letta.mobile.ui.components.resizePointerIcon
+import com.letta.mobile.ui.input.resizePointerIcon
 import com.letta.mobile.ui.theme.BUBBLE_LAYOUT_REVEAL_LINGER_MS
 import com.letta.mobile.ui.theme.BubbleLayoutControlSize
 import com.letta.mobile.ui.theme.BubbleLayoutEdgeStrip

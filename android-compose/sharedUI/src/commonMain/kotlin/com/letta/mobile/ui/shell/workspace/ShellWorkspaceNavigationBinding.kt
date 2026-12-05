@@ -114,6 +114,8 @@ fun ShellWorkspaceNavigator.workspaceNavigationActions(
         ),
         panel = (conversations?.panelActions(drawer.panel) ?: drawer.panel).tracingOpens(),
         onRailDismiss = { state.railExpanded = false },
+        onBack = { back() },
+        onForward = { forward() },
     )
 }
 

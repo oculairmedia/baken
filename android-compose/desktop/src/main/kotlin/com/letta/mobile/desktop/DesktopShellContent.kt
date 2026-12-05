@@ -235,6 +235,8 @@ private fun desktopWorkspaceActions(
         ),
         panel = desktopSidebarActions(context, frame, deleteBehavior.value) { fontScaleSetter.value(it) },
         onRailDismiss = { navigator.railExpanded = false },
+        onBack = { context.router.back() },
+        onForward = { context.router.forward() },
     )
 }
 

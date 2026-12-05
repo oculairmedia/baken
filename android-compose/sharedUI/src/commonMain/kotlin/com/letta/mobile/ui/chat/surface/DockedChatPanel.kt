@@ -94,9 +94,9 @@ import com.letta.mobile.ui.chat.surface.composer.CompanionSeatAnchor
 import com.letta.mobile.ui.chat.surface.composer.LocalCompanionSeatAnchors
 import com.letta.mobile.ui.chat.surface.composer.LocalMinimisedBarLayout
 import com.letta.mobile.ui.components.disclosure.LettaFoldButton
-import com.letta.mobile.ui.components.ResizeDirection
-import com.letta.mobile.ui.components.movePointerIcon
-import com.letta.mobile.ui.components.resizePointerIcon
+import com.letta.mobile.ui.input.ResizeDirection
+import com.letta.mobile.ui.input.movePointerIcon
+import com.letta.mobile.ui.input.resizePointerIcon
 import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotStage
 import com.letta.mobile.ui.mascot.mascotAvailable

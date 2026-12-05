@@ -6,7 +6,10 @@ import com.letta.mobile.data.home.HomePageActions
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceNavigator
+import com.letta.mobile.data.shell.pinConversationTab
+import com.letta.mobile.data.shell.reorderConversationTab
 import com.letta.mobile.data.shell.toShellDestination
+import com.letta.mobile.data.shell.unpinConversationTab
 import com.letta.mobile.ui.components.tabs.LettaTab
 import com.letta.mobile.ui.components.tabs.LettaTabStripActions
 import com.letta.mobile.ui.shell.header.ShellSearchContext
