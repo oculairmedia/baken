@@ -67,13 +67,8 @@ private fun LazyListScope.accountsSection(accounts: List<ConnectableProvider>, c
             onClick = { context.actions.onOpenSignIn(provider) },
         )
     }
+    // API keys are reached from the section nav only; no inline link repeats that entry.
     item("sign-in-note") { Hint(ModelControlStrings.SIGN_IN_NOTE) }
-    item("have-key") {
-        TextButton(
-            onClick = { context.onPageChange(ProviderSettingsPage.API_KEYS) },
-            modifier = Modifier.testTag(ProviderSettingsTags.HAVE_KEY),
-        ) { Text(ModelControlStrings.HAVE_API_KEY) }
-    }
 }
 
 private fun LazyListScope.connectedSection(

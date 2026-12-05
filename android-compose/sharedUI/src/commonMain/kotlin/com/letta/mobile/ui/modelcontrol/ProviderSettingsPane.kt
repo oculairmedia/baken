@@ -40,6 +40,7 @@ import com.letta.mobile.data.repository.modelcontrol.settingsLists
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.LettaRefreshable
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
+import com.letta.mobile.ui.host.LocalHostTitlesPage
 import com.letta.mobile.ui.theme.LettaDimens
 
 /** The sub-pages of Providers, in navigation order. */
@@ -93,7 +94,6 @@ object ProviderSettingsTags {
     const val REMOVE_PREFIX = "provider_remove_"
     const val ADD_PREFIX = "provider_add_"
     const val EDIT_PREFIX = "provider_edit_"
-    const val HAVE_KEY = "provider_have_api_key"
     const val INLINE_FORM = "provider_inline_form"
     const val SIGN_IN = "provider_sign_in"
     const val CHECK_AGAIN = "provider_check_again"
@@ -175,11 +175,14 @@ private fun SettingsNav(
         modifier = modifier.padding(vertical = LettaDimens.Space.md, horizontal = LettaDimens.Space.sm).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
     ) {
-        Text(
-            text = ModelControlStrings.PROVIDERS,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).semantics { heading() },
-        )
+        // A window header that already names the page is its only title; without one the column names it.
+        if (!LocalHostTitlesPage.current) {
+            Text(
+                text = ModelControlStrings.PROVIDERS,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).semantics { heading() },
+            )
+        }
         pages.forEach { entry -> NavEntry(entry, selected = entry == page, onClick = { onPageChange(entry) }) }
     }
 }
