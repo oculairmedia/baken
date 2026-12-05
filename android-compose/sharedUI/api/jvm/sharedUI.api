@@ -12250,7 +12250,6 @@ public final class com/letta/mobile/ui/theme/LettaDimensKt {
 }
 
 public final class com/letta/mobile/ui/theme/PlatformAccessibility_jvmKt {
-	public static final fun jvmOsHighContrast ()Z
 	public static final fun jvmOsReducedMotion ()Z
 }
 
