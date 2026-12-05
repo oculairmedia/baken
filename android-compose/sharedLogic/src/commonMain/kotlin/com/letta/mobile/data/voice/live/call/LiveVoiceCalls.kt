@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.live.call
 
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
@@ -15,6 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 class LiveVoiceSeed(
     /** The utterance that led to the escalation, or null when the person simply started a call. Never log it. */
     val utterance: VoiceText? = null,
+    /** The host turn whose transcript is already in the conversation. */
+    val turn: VoiceTurnRef? = null,
+    /** Whether the host requested that turn's audio as a seed. */
+    val wantsSeedAudio: Boolean = false,
 ) {
     override fun toString(): String = "LiveVoiceSeed(utterance=${utterance != null})"
 }
