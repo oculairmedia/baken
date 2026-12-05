@@ -154,11 +154,17 @@ private class ReplyForwarder(
             is VoiceReplyEvent.Text -> text(event)
             is VoiceReplyEvent.Segment -> whole(event)
             VoiceReplyEvent.PartEnded -> flush()
-            VoiceReplyEvent.AwaitingLateReply -> flush(ReplySignal.Delegated).also { chunker.startNewPart() }
+            VoiceReplyEvent.AwaitingLateReply -> delegated()
             is VoiceReplyEvent.EscalateToCall -> send(listOf(ReplySignal.Escalate(event.escalation)))
             VoiceReplyEvent.Completed -> end(ReplySignal.Completed)
             is VoiceReplyEvent.Failed -> end(ReplySignal.Failed(event.error))
         }
+    }
+
+    /** The answer handed off to a late reply: what is said so far goes out, and the late reply starts a new part. */
+    private suspend fun delegated() {
+        flush(ReplySignal.Delegated)
+        chunker.startNewPart()
     }
 
     /** The first non-blank delta ends the thinking wait even before a sentence is complete. */

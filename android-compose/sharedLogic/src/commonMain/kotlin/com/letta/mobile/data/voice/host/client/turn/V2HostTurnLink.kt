@@ -115,18 +115,33 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
 
         fun frame(frame: JsonObject): List<HostTurnItem> {
             if (frame.int("seq") != next++) throw bad()
-            return when (frame.text("event")) {
-                "accepted" -> accepted(frame)
-                "transcript" -> frame.text("text")?.let { listOf(HostTurnItem.Transcript(VoiceText(it))) }.orEmpty()
-                "decision" -> listOf(HostTurnItem.Decision(route(frame.text("route")), frame.flag("seed_audio_requested")))
-                "quick_action" -> frame["action"]?.let { listOf(HostTurnItem.QuickAction(action(it.jsonObject))) }.orEmpty()
-                "reply_text" -> reply(frame)
-                "speech_format" -> emptyList<HostTurnItem>().also { format = formatOf(frame) }
-                "speech_audio" -> listOf(speech(frame))
-                "speech_gap" -> frame.int("segment")?.let { listOf(HostTurnItem.SpeechGap(it)) }.orEmpty()
-                else -> emptyList()
-            }
+            val event = frame.text("event")
+            return if (event in SPEECH_EVENTS) speechEvent(event, frame) else turnEvent(event, frame)
         }
+
+        /** The turn's progress: acceptance, the transcript, the decision and the reply's words. */
+        private fun turnEvent(event: String?, frame: JsonObject): List<HostTurnItem> = when (event) {
+            "accepted" -> accepted(frame)
+            "transcript" -> transcript(frame)
+            "decision" -> listOf(HostTurnItem.Decision(route(frame.text("route")), frame.flag("seed_audio_requested")))
+            "quick_action" -> quickAction(frame)
+            "reply_text" -> reply(frame)
+            else -> emptyList()
+        }
+
+        /** The reply's speech: its format (state for the frames after it), its audio and the gaps between sentences. */
+        private fun speechEvent(event: String?, frame: JsonObject): List<HostTurnItem> = when (event) {
+            "speech_format" -> emptyList<HostTurnItem>().also { format = formatOf(frame) }
+            "speech_audio" -> listOf(speech(frame))
+            "speech_gap" -> frame.int("segment")?.let { listOf(HostTurnItem.SpeechGap(it)) }.orEmpty()
+            else -> emptyList()
+        }
+
+        private fun transcript(frame: JsonObject): List<HostTurnItem> =
+            frame.text("text")?.let { listOf(HostTurnItem.Transcript(VoiceText(it))) }.orEmpty()
+
+        private fun quickAction(frame: JsonObject): List<HostTurnItem> =
+            frame["action"]?.let { listOf(HostTurnItem.QuickAction(action(it.jsonObject))) }.orEmpty()
 
         fun response(frame: JsonObject): HostTurnItem {
             if (frame.flag("success")) return HostTurnItem.Done(end(frame["result"]?.jsonObject?.text("outcome")))
@@ -207,6 +222,7 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
         const val BYTES_PER_SAMPLE = 2
         const val BYTE_MASK = 0xFF
         const val BITS_PER_BYTE = 8
+        val SPEECH_EVENTS = setOf("speech_format", "speech_audio", "speech_gap")
 
         /** The voice loop's code for a failed response's `error`: the contract's v2 codes first, then v1's (and the transport's). */
         fun codeOf(error: String?): VoiceErrorCode = when (error) {

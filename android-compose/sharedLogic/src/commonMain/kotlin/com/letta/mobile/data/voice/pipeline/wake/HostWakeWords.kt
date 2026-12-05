@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
 import com.letta.mobile.data.voice.WakeModelId
+import com.letta.mobile.data.voice.WakePhrase
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
@@ -40,24 +41,31 @@ class HostWakeWords(
 ) : WakeWordProvider {
     override suspend fun prepare(): WakeWordKit? {
         if (!enabled() || HOST_CAPABILITY !in link.hostCapabilities) return null
-        val models = try {
-            usable(assigned(), catalog())
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return null
-        }
+        val models = models() ?: return null
         if (models.isEmpty()) return null
         val allowed = { models.map { it.asset } + listOf(OpenWakeWordSharedModels.mel, OpenWakeWordSharedModels.embedding) }
         val assets = HostWakeAssets(link, environment.fileSystem, environment.directory, enabled, allowed)
         val engine = OpenWakeWordEngine(models, environment.inference)
         val engines = WakeWordEngines().apply { register(WakeWordBinding(engine, assets)) }
-        val chosen = sensitivity()
-        val phrases = models.map { model -> model.wakePhrase().let { if (chosen == null) it else it.copy(sensitivity = chosen) } }
         return WakeWordKit(
             engines, engine.descriptor.format.let { AudioFrameFormat(it.sampleRateHz, it.channels, it.frameSamples) },
-            phrases, engine.descriptor.id,
+            phrases(models), engine.descriptor.id,
         )
+    }
+
+    /** The assigned models the host's catalog lists, or null when the host could not say. */
+    private suspend fun models(): List<OpenWakeWordPhrase>? = try {
+        usable(assigned(), catalog())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Each model's phrase, at this device's sensitivity when the person chose one. */
+    private fun phrases(models: List<OpenWakeWordPhrase>): List<WakePhrase> {
+        val chosen = sensitivity()
+        return models.map { model -> model.wakePhrase().let { if (chosen == null) it else it.copy(sensitivity = chosen) } }
     }
 
     private suspend fun assigned(): List<String> {
@@ -71,23 +79,31 @@ class HostWakeWords(
 
     private fun usable(assigned: List<String>, entries: List<JsonObject>): List<OpenWakeWordPhrase> {
         val byId = entries.associateBy { it.text("model_id") }
-        return assigned.mapNotNull { id ->
-            val entry = byId[id] ?: return@mapNotNull null
-            val devOnly = (entry["dev_only"] as? JsonPrimitive)?.booleanOrNull == true
-            if (devOnly && !environment.allowDevOnly) return@mapNotNull null
-            runCatching {
-                OpenWakeWordPhrase(
-                    modelId = WakeModelId(id),
-                    label = entry.text("label") ?: return@mapNotNull null,
-                    file = "$id.onnx",
-                    sha256 = entry.text("sha256") ?: return@mapNotNull null,
-                    sizeBytes = (entry["size_bytes"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null,
-                    defaultSensitivity = (entry["default_sensitivity"] as? JsonPrimitive)?.floatOrNull ?: WakeSensitivity.Default.value,
-                    licence = entry.text("licence") ?: "host catalog",
-                    devOnly = devOnly,
-                )
-            }.getOrNull()
-        }
+        return assigned.mapNotNull { id -> byId[id]?.let { entry -> phrase(id, entry) } }
+    }
+
+    /** The catalog [entry] for [id] as a phrase, unless it is dev-only where that is not allowed or it is incomplete. */
+    private fun phrase(id: String, entry: JsonObject): OpenWakeWordPhrase? {
+        val devOnly = (entry["dev_only"] as? JsonPrimitive)?.booleanOrNull == true
+        val allowed = !devOnly || environment.allowDevOnly
+        return if (allowed) runCatching { catalogPhrase(id, entry, devOnly) }.getOrNull() else null
+    }
+
+    /** The phrase the catalog [entry] describes, or null when its label, digest or size is missing. */
+    private fun catalogPhrase(id: String, entry: JsonObject, devOnly: Boolean): OpenWakeWordPhrase? {
+        val label = entry.text("label") ?: return null
+        val sha256 = entry.text("sha256") ?: return null
+        val sizeBytes = (entry["size_bytes"] as? JsonPrimitive)?.longOrNull ?: return null
+        return OpenWakeWordPhrase(
+            modelId = WakeModelId(id),
+            label = label,
+            file = "$id.onnx",
+            sha256 = sha256,
+            sizeBytes = sizeBytes,
+            defaultSensitivity = (entry["default_sensitivity"] as? JsonPrimitive)?.floatOrNull ?: WakeSensitivity.Default.value,
+            licence = entry.text("licence") ?: "host catalog",
+            devOnly = devOnly,
+        )
     }
 
     private suspend fun result(method: String): JsonObject? {

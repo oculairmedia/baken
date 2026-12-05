@@ -320,8 +320,7 @@ class VoiceModeController(
         val wake = kind == VoiceActivationKind.WAKE_WORD
         // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
         if (wake) running?.wake()
-        val wakeBlocked = wake &&
-            (running != null || routing.gapNow(store.setup.value) != null || !microphone.granted() || routing.pending)
+        val wakeBlocked = wake && !routing.admitsWake(idle = running == null, microphone::granted)
         if (wakeBlocked || running?.healthy == true) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
@@ -501,6 +500,13 @@ private class SessionRouting(
 
     /** What a session started now would still lack. */
     fun gapNow(setup: VoiceSetup): VoiceSetupGap? = gap(setup, now(setup))
+
+    /**
+     * Whether a wake hit may start a session: none runs ([idle]), and the setup, the microphone grant and
+     * the route are ready. Checked in that order; [granted] is asked only when the setup is complete.
+     */
+    fun admitsWake(idle: Boolean, granted: () -> Boolean): Boolean =
+        idle && gapNow(store.setup.value) == null && granted() && !pending
 
     /** Whether [state] asks for a setup that the stored and shared setup now complete. */
     fun completes(state: VoiceModeState): Boolean = state is VoiceModeState.NeedsSetup && gapNow(store.setup.value) == null
