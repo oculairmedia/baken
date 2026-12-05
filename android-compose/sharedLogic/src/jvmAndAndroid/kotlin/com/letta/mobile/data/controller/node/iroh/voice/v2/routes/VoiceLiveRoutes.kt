@@ -58,6 +58,8 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 
+internal class VoiceLiveAppServer(val conversations: VoiceConversations, val turns: VoiceTurns? = null)
+
 /** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
 internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
@@ -79,17 +81,16 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         router: AdminRpcRouter,
         registry: ActiveVoiceDevices,
         busy: AtomicBoolean,
-        conversations: VoiceConversations,
+        appServer: VoiceLiveAppServer,
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>? = { _, _ -> null },
         settings: suspend () -> HostVoiceV2Settings,
         grants: VoiceGrantsReader,
-        delegationTurns: VoiceTurns? = null,
     ) {
-        turns = delegationTurns
+        turns = appServer.turns
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
-        registerStart(router, conversations, liveSeed, settings, grants)
+        registerStart(router, appServer.conversations, liveSeed, settings, grants)
         router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
             val peer = context.voicePeer()
             val request = voiceParams(LiveEndRequest.serializer(), params)
