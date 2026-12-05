@@ -1,16 +1,25 @@
 package com.letta.mobile.data.voice.pipeline
 
 import com.letta.mobile.data.voice.CallEscalation
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceLoopConfig
 import com.letta.mobile.data.voice.VoicePort
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
+import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
+import com.letta.mobile.data.voice.engine.VoiceEarEvent
+import com.letta.mobile.data.voice.engine.VoiceMouthEvent
 import com.letta.mobile.data.voice.engine.VoiceReply
 import com.letta.mobile.data.voice.engine.VoiceReplyEvent
 import com.letta.mobile.data.voice.engine.VoiceResponder
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopInput
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
 import com.letta.mobile.testing.contract.ContractScope
 import com.letta.mobile.testing.contract.ContractSpec
 import com.letta.mobile.testing.contract.ContractSubject
@@ -52,6 +61,9 @@ internal interface ResponderHarness {
 
     /** The turns the responder asked its host to stop. */
     fun stoppedTurns(): List<VoiceTurnRef>
+
+    /** Exercises escalation at the actual boundary where the host decides it. */
+    suspend fun escalationEvents(): List<VoiceReplyEvent>
 }
 
 /** The real responder: [TriageResponder] over a [HostSimulator], with the utterance triaged by the ear's own call to [HostTurns.open]. */
@@ -67,8 +79,8 @@ internal class TriageResponderHarness(private val ear: Boolean) : ResponderHarne
         if (!ear) return VoiceUtterance(VoiceText(words))
         // An utterance the ear already triaged: the host turn is open and decided when the responder gets it.
         val turn = VoiceTurnRef("voice-e${++counter}")
-        turns.open(TriageContext.Primary.forTurn(turn, VoiceText(words), null, null))
-        return VoiceUtterance(VoiceText(words), decision = VoiceDecision.Respond, turn = turn)
+        val decided = turns.open(TriageContext.Primary.forTurn(turn, VoiceText(words), null, null))
+        return utteranceOf(VoiceUtterance(VoiceText(words)), decided, turns) { FollowUp.LOOP_MODE }
     }
 
     override fun answerWith(sentences: List<String>) {
@@ -84,6 +96,28 @@ internal class TriageResponderHarness(private val ear: Boolean) : ResponderHarne
     }
 
     override fun stoppedTurns(): List<VoiceTurnRef> = host.cancelled
+
+    override suspend fun escalationEvents(): List<VoiceReplyEvent> {
+        val utterance = utterance("hello")
+        if (!ear) return withTimeout(WAIT_MS) { responder.respond(utterance).events.toList() }
+        utterance.decision.shouldBeInstanceOf<VoiceDecision.EscalateToCall>()
+        val listening = VoiceLoopMachine.reduce(LoopModel(VoiceLoopConfig()), LoopInput.Activate(VoiceActivationKind.TAP))
+        val start = VoiceLoopMachine.reduce(listening.model, LoopInput.FromEar(VoiceEarEvent.EndOfTurn(utterance)))
+        start.effects.filterIsInstance<LoopEffect.Respond>().shouldBeEmpty()
+        val spoken = start.effects.filterIsInstance<LoopEffect.Speak>()
+        val events = spoken.map { VoiceReplyEvent.Segment(it.segment.text) }.toMutableList<VoiceReplyEvent>()
+        var model = start.model
+        val effects = start.effects.toMutableList()
+        spoken.forEach { speech ->
+            val started = VoiceLoopMachine.reduce(model, LoopInput.FromMouth(VoiceMouthEvent.Started(speech.segment.id)))
+            val finished = VoiceLoopMachine.reduce(started.model, LoopInput.FromMouth(VoiceMouthEvent.Finished(speech.segment.id)))
+            model = finished.model
+            effects += started.effects + finished.effects
+        }
+        events += effects.filterIsInstance<LoopEffect.EscalateToCall>().map { VoiceReplyEvent.EscalateToCall(it.escalation) }
+        events += VoiceReplyEvent.Completed
+        return events
+    }
 }
 
 internal fun responderSubject(name: String, build: () -> ResponderHarness): ContractSubject<ResponderHarness> =
@@ -127,7 +161,7 @@ private fun ContractScope<ResponderHarness>.triageResponderLaws() {
     }
     law("an escalation says its acknowledgement, asks for the call as an event, and completes") {
         escalate("Let me call you.")
-        val events = collect()
+        val events = escalationEvents()
         events.sentences() shouldContainExactly listOf("Let me call you.")
         events.filterIsInstance<VoiceReplyEvent.EscalateToCall>().size shouldBe 1
         events.filterIsInstance<VoiceReplyEvent.Text>().shouldBeEmpty()
@@ -135,7 +169,7 @@ private fun ContractScope<ResponderHarness>.triageResponderLaws() {
     }
     law("the call a reply asks for names the host turn and carries no words") {
         escalate(null)
-        val call = collect().filterIsInstance<VoiceReplyEvent.EscalateToCall>().single().escalation
+        val call = escalationEvents().filterIsInstance<VoiceReplyEvent.EscalateToCall>().single().escalation
         call.shouldBeInstanceOf<CallEscalation>()
         call.turn?.value?.isNotBlank() shouldBe true
     }
