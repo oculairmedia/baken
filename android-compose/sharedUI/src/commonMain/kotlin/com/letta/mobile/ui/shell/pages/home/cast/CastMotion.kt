@@ -10,29 +10,115 @@ import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.sqrt
 
 /**
  * One mascot as the stage draws it: where its tile is ([x], [y], dp from the container's top-left)
  * and how far it has faded in ([shown], 0..1). These are read in the layout and draw phases only
  * (an offset lambda, a graphics layer), so a moving mascot relays out and redraws without
- * recomposing anything.
+ * recomposing anything. Its motion (the spring on each axis, the fade, the hand) lives here too, so
+ * a frame touches only fields that already exist.
  */
 @Stable
 internal class CastSlot(val id: String) {
     val x: MutableFloatState = mutableFloatStateOf(0f)
     val y: MutableFloatState = mutableFloatStateOf(0f)
     val shown: MutableFloatState = mutableFloatStateOf(0f)
+
+    internal val across = CastAxis()
+    internal val down = CastAxis()
+    internal var fade = 0f
+    internal var held = false
+
+    /** Stands at [spot] at once, with no speed. */
+    internal fun place(spot: Offset) {
+        across.place(spot.x)
+        down.place(spot.y)
+    }
+
+    /** Aims at [spot]; a held slot stays under the hand. */
+    internal fun aim(spot: Offset) {
+        if (held) return
+        across.target = spot.x
+        down.target = spot.y
+    }
+
+    /** One step of [seconds] on [spring]: true while it still moves or fades. */
+    internal fun advance(seconds: Float, spring: CastSpring): Boolean {
+        fade = spring.fade(fade, seconds)
+        val jump = spring.snap || held
+        if (!jump) {
+            across.ease(seconds, spring.omega)
+            down.ease(seconds, spring.omega)
+        }
+        val arrived = jump || (across.settled && down.settled)
+        if (arrived) {
+            across.land()
+            down.land()
+        }
+        return !arrived || fade < 1f
+    }
+
+    /** Writes the drawn state only when it changed, so a still slot invalidates nothing. */
+    internal fun publish() {
+        if (x.floatValue != across.pos) x.floatValue = across.pos
+        if (y.floatValue != down.pos) y.floatValue = down.pos
+        if (shown.floatValue != fade) shown.floatValue = fade
+    }
+}
+
+/** One axis of a slot on a critically damped spring: where it is, how fast it goes, where it heads. */
+internal class CastAxis {
+    var pos = 0f
+    var vel = 0f
+    var target = 0f
+
+    /** Closer than this (dp, dp/s) is arrived. */
+    val settled: Boolean get() = abs(target - pos) < REST && abs(vel) < REST
+
+    fun place(at: Float) {
+        pos = at
+        target = at
+        vel = 0f
+    }
+
+    fun land() {
+        pos = target
+        vel = 0f
+    }
+
+    /** The critically damped spring's exact solution over [seconds]: no overshoot, whatever the step. */
+    fun ease(seconds: Float, omega: Float) {
+        val d = pos - target
+        val c = vel + omega * d
+        val decay = exp(-omega * seconds)
+        pos = target + (d + c * seconds) * decay
+        vel = (vel - omega * c * seconds) * decay
+    }
+
+    private companion object {
+        const val REST = 0.05f
+    }
+}
+
+/** How the cast moves: the spring's natural frequency, the fade-in time, and whether to snap instead. */
+internal class CastSpring(stiffness: Float, private val enterSeconds: Float) {
+    val omega = sqrt(stiffness)
+    var snap = false
+
+    fun fade(from: Float, seconds: Float): Float =
+        if (snap || enterSeconds <= 0f) 1f else (from + seconds / enterSeconds).coerceAtMost(1f)
 }
 
 /**
  * The cast's motion: each slot eases toward its spot on a critically damped spring (the closed form,
  * so it never overshoots or bounces, whatever the frame time), fades in where it first stands, and
- * follows a hand exactly while held. All per-body state is primitive arrays sized when the cast
- * changes, so a frame ([step]) allocates nothing; once every slot has arrived it stops asking for
- * frames ([moving] goes false) until a new spot, a hold or a release wakes it ([awaitMotion]).
+ * follows a hand exactly while held. A frame ([step]) walks the slots by index and allocates nothing;
+ * once every slot has arrived it stops asking for frames ([moving] goes false) until a new spot, a
+ * hold or a release wakes it ([awaitMotion]).
  */
 @Stable
-internal class CastMotion(private val stiffness: Float, private val enterSeconds: Float) {
+internal class CastMotion(stiffness: Float, enterSeconds: Float) {
     /** The slots on stage, in placement order; replaced only when the cast's membership changes. */
     var slots: List<CastSlot> by mutableStateOf(emptyList())
         private set
@@ -45,19 +131,16 @@ internal class CastMotion(private val stiffness: Float, private val enterSeconds
     var moving: Boolean = false
         private set
 
-    /** Snap instead of ease (reduced motion). */
-    var snap: Boolean = false
+    private val spring = CastSpring(stiffness, enterSeconds)
 
-    private var x = FloatArray(0)
-    private var y = FloatArray(0)
-    private var vx = FloatArray(0)
-    private var vy = FloatArray(0)
-    private var tx = FloatArray(0)
-    private var ty = FloatArray(0)
-    private var shown = FloatArray(0)
-    private var held = BooleanArray(0)
+    /** Snap instead of ease (reduced motion). */
+    var snap: Boolean
+        get() = spring.snap
+        set(value) {
+            spring.snap = value
+        }
+
     private var lastNanos = 0L
-    private val omega = kotlin.math.sqrt(stiffness)
     private val wakes = Channel<Unit>(Channel.CONFLATED)
 
     /** One frame at [nanos]: the same callback every frame, so the loop allocates no lambda. */
@@ -68,35 +151,33 @@ internal class CastMotion(private val stiffness: Float, private val enterSeconds
      * eases to its new spot; a new one appears at its spot and fades in; a missing one leaves.
      */
     fun retarget(spots: Map<String, Offset>) {
-        if (spots.keys.toList() != slots.map { it.id }) rebuild(spots)
-        slots.forEachIndexed { i, slot ->
-            val spot = spots.getValue(slot.id)
-            if (held[i]) return@forEachIndexed
-            tx[i] = spot.x
-            ty[i] = spot.y
+        if (spots.keys.toList() != slots.map { it.id }) {
+            val kept = slots.associateBy { it.id }
+            slots = spots.map { (id, spot) -> kept[id] ?: newSlot(id, spot) }
         }
+        slots.forEach { slot -> slot.aim(spots.getValue(slot.id)) }
         wake()
     }
 
     /** The hand has [id]'s tile at [topLeft]: it stands exactly there until [release]. */
     fun hold(id: String, topLeft: Offset) {
-        val i = indexOf(id) ?: return
-        held[i] = true
-        tx[i] = topLeft.x
-        ty[i] = topLeft.y
+        val slot = slotOf(id) ?: return
+        slot.held = true
+        slot.across.target = topLeft.x
+        slot.down.target = topLeft.y
         wake()
     }
 
     /** The hand let go of [id]: it eases to the spot the sim gives it next. */
     fun release(id: String) {
-        val i = indexOf(id) ?: return
-        held[i] = false
-        vx[i] = 0f
-        vy[i] = 0f
+        val slot = slotOf(id) ?: return
+        slot.held = false
+        slot.across.vel = 0f
+        slot.down.vel = 0f
     }
 
     /** Where [id]'s tile is now, or null when it is not on stage. */
-    fun positionOf(id: String): Offset? = indexOf(id)?.let { Offset(x[it], y[it]) }
+    fun positionOf(id: String): Offset? = slotOf(id)?.let { Offset(it.across.pos, it.down.pos) }
 
     /** Suspends until there is motion to play. */
     suspend fun awaitMotion() {
@@ -108,10 +189,12 @@ internal class CastMotion(private val stiffness: Float, private val enterSeconds
     fun step(seconds: Float): Boolean {
         steps++
         CastMotionWork.steps++
+        val current = slots
         var anyMoving = false
-        for (i in x.indices) {
-            if (advance(i, seconds)) anyMoving = true
-            publish(i)
+        for (i in current.indices) {
+            val slot = current[i]
+            if (slot.advance(seconds, spring)) anyMoving = true
+            slot.publish()
         }
         moving = anyMoving
         return anyMoving
@@ -123,101 +206,13 @@ internal class CastMotion(private val stiffness: Float, private val enterSeconds
         step(seconds)
     }
 
-    /** One slot one step: true while it still moves. */
-    private fun advance(i: Int, seconds: Float): Boolean {
-        shown[i] = if (snap || enterSeconds <= 0f) 1f else (shown[i] + seconds / enterSeconds).coerceAtMost(1f)
-        val jump = snap || held[i]
-        if (!jump) {
-            easeAxis(i, seconds, horizontal = true)
-            easeAxis(i, seconds, horizontal = false)
+    private fun newSlot(id: String, spot: Offset): CastSlot =
+        CastSlot(id).apply {
+            place(spot)
+            publish()
         }
-        val arrived = jump || isSettled(i)
-        if (arrived) land(i)
-        return !arrived || shown[i] < 1f
-    }
 
-    private fun isSettled(i: Int): Boolean = isAt(i) && isStill(i)
-
-    private fun isAt(i: Int): Boolean = abs(tx[i] - x[i]) < REST && abs(ty[i] - y[i]) < REST
-
-    private fun isStill(i: Int): Boolean = abs(vx[i]) < REST && abs(vy[i]) < REST
-
-    private fun land(i: Int) {
-        x[i] = tx[i]
-        y[i] = ty[i]
-        vx[i] = 0f
-        vy[i] = 0f
-    }
-
-    /** The critically damped spring's exact solution over [seconds] on one axis. */
-    private fun easeAxis(i: Int, seconds: Float, horizontal: Boolean) {
-        val pos = if (horizontal) x else y
-        val vel = if (horizontal) vx else vy
-        val target = if (horizontal) tx[i] else ty[i]
-        val d = pos[i] - target
-        val c = vel[i] + omega * d
-        val decay = exp(-omega * seconds)
-        pos[i] = target + (d + c * seconds) * decay
-        vel[i] = (vel[i] - omega * c * seconds) * decay
-    }
-
-    /** Writes a slot's state only when it changed, so a still slot invalidates nothing. */
-    private fun publish(i: Int) {
-        val slot = slots[i]
-        if (slot.x.floatValue != x[i]) slot.x.floatValue = x[i]
-        if (slot.y.floatValue != y[i]) slot.y.floatValue = y[i]
-        if (slot.shown.floatValue != shown[i]) slot.shown.floatValue = shown[i]
-    }
-
-    /** New arrays for the cast in [spots]; a slot that stays keeps its place, speed, fade and hold. */
-    private fun rebuild(spots: Map<String, Offset>) {
-        val old = Arrays(slots.withIndex().associate { (i, slot) -> slot.id to i }, x, y, vx, vy, shown, held)
-        val kept = slots.associateBy { it.id }
-        val size = spots.size
-        x = FloatArray(size)
-        y = FloatArray(size)
-        vx = FloatArray(size)
-        vy = FloatArray(size)
-        tx = FloatArray(size)
-        ty = FloatArray(size)
-        shown = FloatArray(size)
-        held = BooleanArray(size)
-        slots = spots.entries.mapIndexed { i, (id, spot) ->
-            val was = old.index[id]
-            if (was == null) place(i, spot) else old.copyInto(this, was, i)
-            kept[id] ?: CastSlot(id).also {
-                it.x.floatValue = x[i]
-                it.y.floatValue = y[i]
-            }
-        }
-    }
-
-    private fun place(i: Int, spot: Offset) {
-        x[i] = spot.x
-        y[i] = spot.y
-    }
-
-    /** The arrays before a rebuild, to carry a staying slot's state across. */
-    private class Arrays(
-        val index: Map<String, Int>,
-        val x: FloatArray,
-        val y: FloatArray,
-        val vx: FloatArray,
-        val vy: FloatArray,
-        val shown: FloatArray,
-        val held: BooleanArray,
-    ) {
-        fun copyInto(motion: CastMotion, from: Int, to: Int) {
-            motion.x[to] = x[from]
-            motion.y[to] = y[from]
-            motion.vx[to] = vx[from]
-            motion.vy[to] = vy[from]
-            motion.shown[to] = shown[from]
-            motion.held[to] = held[from]
-        }
-    }
-
-    private fun indexOf(id: String): Int? = slots.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+    private fun slotOf(id: String): CastSlot? = slots.firstOrNull { it.id == id }
 
     private fun wake() {
         moving = true
@@ -229,9 +224,6 @@ internal class CastMotion(private val stiffness: Float, private val enterSeconds
 
         /** A frame longer than this (the window was hidden) counts as this long. */
         const val MAX_FRAME_SECONDS = 0.1f
-
-        /** Closer than this (dp, dp/s) is arrived. */
-        const val REST = 0.05f
     }
 }
 
