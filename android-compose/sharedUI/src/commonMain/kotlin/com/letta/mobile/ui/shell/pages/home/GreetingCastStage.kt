@@ -42,6 +42,7 @@ import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingMood
 import com.letta.mobile.ui.shell.pages.home.cast.CastBody
 import com.letta.mobile.ui.shell.pages.home.cast.CastField
+import com.letta.mobile.ui.shell.pages.home.cast.CastFrame
 import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
 import com.letta.mobile.ui.shell.pages.home.cast.CastRules
@@ -92,7 +93,7 @@ internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifie
 internal class CastStage {
     val frame = mutableStateOf(Rect.Zero)
     val sim = MascotCastSim(ClusterCastPhysics(castTuning()))
-    val motion = CastMotion(stiffness = Spring.StiffnessMediumLow, enterSeconds = LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND)
+    val motion = CastMotion(CastFrame(Spring.StiffnessMediumLow, LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND))
     val commands = Channel<CastCommand>(Channel.UNLIMITED)
 
     /** The field the sim last placed the cast in, for keeping a hand inside it. */
@@ -220,7 +221,7 @@ private fun CastActor(slot: CastSlot, member: LineupMember, actors: CastActors) 
         Modifier
             .offset { IntOffset(slot.x.floatValue.dp.roundToPx(), slot.y.floatValue.dp.roundToPx()) }
             .size(trait.size)
-            .castDrag(member.id, trait.size.value, actors.stage)
+            .castDrag(slot, trait.size.value, actors.stage)
             .zIndex(if (member.busy) 1f else 0f)
             .graphicsLayer {
                 val shown = slot.shown.floatValue
@@ -248,21 +249,22 @@ private fun CastActor(slot: CastSlot, member: LineupMember, actors: CastActors) 
  * Dragging a mascot takes it out of the sim: the motion holds it exactly under the hand (kept inside
  * the field) at once, and the sim makes room around it off the main thread. Letting go hands it back.
  */
-private fun Modifier.castDrag(id: String, tile: Float, stage: CastStage): Modifier = pointerInput(id, stage) {
+private fun Modifier.castDrag(slot: CastSlot, tile: Float, stage: CastStage): Modifier = pointerInput(slot, stage) {
+    val id = slot.id
     var hand = Offset.Zero
     fun holdAt(at: Offset) {
         val field = stage.field ?: return
         val kept = CastRules.keepInside(CastBody(id, tile, ShellDimens.homeLineupBodyShare, 0), at, field)
-        stage.motion.hold(id, kept)
+        stage.motion.hold(slot, kept)
         stage.commands.trySend(CastCommand.Hold(id, kept))
     }
     detectDragGestures(
         onDragStart = {
-            hand = stage.motion.positionOf(id) ?: Offset.Zero
+            hand = slot.position
             holdAt(hand)
         },
-        onDragEnd = { release(id, stage) },
-        onDragCancel = { release(id, stage) },
+        onDragEnd = { release(slot, stage) },
+        onDragCancel = { release(slot, stage) },
     ) { change, drag ->
         change.consume()
         hand += drag / density
@@ -270,9 +272,9 @@ private fun Modifier.castDrag(id: String, tile: Float, stage: CastStage): Modifi
     }
 }
 
-private fun release(id: String, stage: CastStage) {
-    stage.motion.release(id)
-    stage.commands.trySend(CastCommand.Release(id))
+private fun release(slot: CastSlot, stage: CastStage) {
+    stage.motion.release(slot)
+    stage.commands.trySend(CastCommand.Release(slot.id))
 }
 
 /** The page's guards that reach into the container, in the container's dp. */

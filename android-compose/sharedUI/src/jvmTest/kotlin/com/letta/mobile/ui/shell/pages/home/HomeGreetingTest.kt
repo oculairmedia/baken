@@ -153,7 +153,7 @@ class HomeGreetingTest {
         }
         val node = onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id)))
         // The sim settles the release off the main thread; wait for the mascot to land back.
-        waitUntil(SETTLE_TIMEOUT_MS) {
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
             val now = node.getUnclippedBoundsInRoot()
             abs(now.left.value - before.left.value) < EDGE && abs(now.top.value - before.top.value) < EDGE
         }

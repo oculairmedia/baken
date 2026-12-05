@@ -11,7 +11,11 @@ import kotlin.test.assertTrue
  * mascot sits exactly under the hand; a released one eases back to the spot the sim gives it.
  */
 class CastMotionTest {
-    private fun motion() = CastMotion(stiffness = STIFFNESS, enterSeconds = ENTER_SECONDS)
+    private fun motion() = CastMotion(CastFrame(STIFFNESS, ENTER_SECONDS))
+
+    private fun CastMotion.positionOf(id: String): Offset? = slots.firstOrNull { it.id == id }?.position
+
+    private fun CastMotion.slot(id: String): CastSlot = slots.first { it.id == id }
 
     /** Steps at 60 fps until the motion stops; the number of frames it took. */
     private fun CastMotion.settle(): Int {
@@ -65,14 +69,14 @@ class CastMotionTest {
         val motion = motion()
         motion.retarget(mapOf("a" to Offset(5f, 5f), "b" to Offset(100f, 5f)))
         motion.settle()
-        motion.hold("a", Offset(60f, 40f))
+        motion.hold(motion.slot("a"), Offset(60f, 40f))
         motion.step(FRAME)
         assertEquals(Offset(60f, 40f), motion.positionOf("a"), "under the hand at once")
         // The sim's next spots do not move a held mascot.
         motion.retarget(mapOf("a" to Offset(5f, 5f), "b" to Offset(150f, 5f)))
         motion.step(FRAME)
         assertEquals(Offset(60f, 40f), motion.positionOf("a"))
-        motion.release("a")
+        motion.release(motion.slot("a"))
         motion.retarget(mapOf("a" to Offset(5f, 5f), "b" to Offset(150f, 5f)))
         motion.settle()
         assertEquals(Offset(5f, 5f), motion.positionOf("a"), "back at the sim's spot")
