@@ -27,7 +27,7 @@ def window_energy(frames: bytes, frame_bytes: int) -> list[int]:
 
 
 def wilson(successes: int, trials: int, z: float = 1.959963984540054) -> dict:
-    if trials <= 0 or successes < 0 or successes > trials:
+    if not (trials > 0 and 0 <= successes <= trials):
         raise ValueError("successes must be between zero and trials, with trials > zero")
     p = successes / trials
     denominator = 1 + z * z / trials
@@ -140,7 +140,9 @@ def report(args: argparse.Namespace) -> int:
     allowed = {"owner_rejection", "household_false_accept", "replay_accept"}
     for row in rows:
         missing = required - row.keys()
-        if missing or row["outcome"] not in allowed or not row["reply_length"] or not row["mic_route"] or not row["population"]:
+        incomplete = not all(row.get(key) for key in ("reply_length", "mic_route", "population"))
+        invalid_outcome = row.get("outcome") not in allowed if not missing else True
+        if invalid_outcome or incomplete:
             raise ValueError(f"invalid row: missing={sorted(missing)} outcome={row.get('outcome')}")
         interval = wilson(int(row["events"]), int(row["trials"]))
         print(json.dumps({**row, "confidence": "95% Wilson", "bound": interval}, sort_keys=True))
@@ -170,7 +172,8 @@ def self_test(_: argparse.Namespace) -> int:
 
 
 def validate_capture_args(args: argparse.Namespace) -> None:
-    if args.observation_seconds <= 0 or args.window_ms <= 0 or args.energy_rms < 0:
+    invalid_duration = any(value <= 0 for value in (args.observation_seconds, args.window_ms))
+    if invalid_duration or args.energy_rms < 0:
         raise ValueError("capture durations must be positive and energy threshold non-negative")
 
 
