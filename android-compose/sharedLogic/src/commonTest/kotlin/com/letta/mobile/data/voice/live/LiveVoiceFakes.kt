@@ -223,10 +223,16 @@ internal class FakeLiveVoiceSession(
         if (terminal) return
         emitted += event
         wire.trySend(event)
-        if (event is LiveVoiceEvent.Busy || event is LiveVoiceEvent.Ended || event is LiveVoiceEvent.Error) {
+        if (event.endsCall()) {
             terminal = true
             wire.close()
         }
+    }
+
+    /** The events after which the host says nothing more. */
+    private fun LiveVoiceEvent.endsCall(): Boolean = when (this) {
+        LiveVoiceEvent.Busy, LiveVoiceEvent.Ended, is LiveVoiceEvent.Error -> true
+        else -> false
     }
 
     /** The host proposes ending the call. */
@@ -289,21 +295,35 @@ internal class FakeLiveVoiceSession(
         if (holdAppends && command is LiveVoiceCommand.AppendAudio) awaitCancellation()
         sent += command
         when (command) {
-            LiveVoiceCommand.SessionUpdate -> if (busy) emit(LiveVoiceEvent.Busy) else {
-                ready = true
-                emit(LiveVoiceEvent.Ready)
-            }
-            is LiveVoiceCommand.AppendAudio -> if (!ready) emit(LiveVoiceEvent.Error(VoiceErrorCode.REJECTED))
+            LiveVoiceCommand.SessionUpdate -> open()
+            is LiveVoiceCommand.AppendAudio -> append()
             is LiveVoiceCommand.Playback -> record(command)
             is LiveVoiceCommand.Truncate -> truncate(command)
+            else -> control(command)
+        }
+    }
+
+    private fun append() {
+        if (!ready) emit(LiveVoiceEvent.Error(VoiceErrorCode.REJECTED))
+    }
+
+    /** The session opens, unless the host is busy. */
+    private fun open() {
+        if (busy) return emit(LiveVoiceEvent.Busy)
+        ready = true
+        emit(LiveVoiceEvent.Ready)
+    }
+
+    /** The commands that steer the response or the call rather than carry audio or books. */
+    private fun control(command: LiveVoiceCommand) {
+        when (command) {
             LiveVoiceCommand.CancelResponse -> {
                 queued.clear()
                 if (!deferCancelAck) emit(LiveVoiceEvent.ResponseDone)
             }
             LiveVoiceCommand.CancelAutoEnd -> autoEndPending = false
             LiveVoiceCommand.End -> emit(LiveVoiceEvent.Ended)
-            LiveVoiceCommand.CommitAudio -> Unit
-            LiveVoiceCommand.ClearAudio -> Unit
+            else -> Unit
         }
     }
 

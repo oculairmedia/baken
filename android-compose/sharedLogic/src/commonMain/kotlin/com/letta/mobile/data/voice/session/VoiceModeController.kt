@@ -299,16 +299,18 @@ class VoiceModeController(
                 call?.driver?.interrupt()
             }
             // A prompt for a setup that is now complete clears, unless a session started meanwhile.
-            Command.SetupChanged -> if (live == null && call == null && routing.completes(mutableState.value)) {
+            Command.SetupChanged -> if (idle && routing.completes(mutableState.value)) {
                 mutableState.value = VoiceModeState.Off
             }
             // Shows why nothing started, unless a session started meanwhile.
-            is Command.Idle -> if (live == null && call == null) mutableState.value = command.state
+            is Command.Idle -> if (idle) mutableState.value = command.state
             else -> Unit
         }
     }
 
 
+
+    private val idle: Boolean get() = live == null && call == null
 
     private suspend fun retryOrBegin(session: VoiceChatSession?) {
         if (call != null) return
@@ -517,7 +519,8 @@ class VoiceModeController(
             }
             val setup = store.setup.value
             val route = routing.resolve(setup)
-            if (ended.resumeLoop && session != null && !closing.value && routing.gap(setup, route) == null) {
+            val loopCanResume = ended.resumeLoop && session != null && !closing.value
+            if (loopCanResume && routing.gap(setup, route) == null) {
                 startLoop(session, setup, route)
                 return
             }

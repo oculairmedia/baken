@@ -159,8 +159,9 @@ class LiveVoiceDriver(
         data object ClearAudio : Input
     }
 
-    // overflow: events, device ticks and presses are tiny and must never block their producer; the
-    // reactor drains it in order, and dropping an end or an interrupt would be a bug.
+    // Callbacks and thread-safe presses use trySend, so a bounded SUSPEND channel would lose messages
+    // when full just like a drop policy. Host audio must reach the ledger, and End and barge-in must not be lost.
+    // overflow: unbounded to preserve all events in reactor order; a stalled reactor can grow memory usage.
     private val inbox = Channel<Input>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(LiveVoiceState())
     private var started = false
@@ -304,26 +305,9 @@ class LiveVoiceDriver(
         private suspend fun wrapUp(result: LiveVoiceOutcome): LiveVoiceOutcome {
             microphone.stop()
             // Once the host ends or the transport fails, only the local ledger can be settled.
-            val final = if (hostReachable) endWithHost(result) else result.also { playback.settleLocally() }
+            val final = if (hostReachable) playback.endWithHost(result) else result.also { playback.settleLocally() }
             commands.close()
             if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
-            return final
-        }
-
-        /** The host is still there: the answer in progress is dropped, the last turn's audio and the books go out, then End. */
-        private suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
-            decoderItem?.let { activeItem ->
-                silenced = silenced + activeItem
-                playback.finishDecoder()
-            }
-            // A normal end sends what the microphone still holds and ends its encoder stream, unless that fails.
-            val final = if (ready && result is LiveVoiceOutcome.Ended) {
-                microphone.finish()?.let { LiveVoiceOutcome.Failed(it) } ?: result
-            } else {
-                result
-            }
-            settle(send = false)
-            commands.trySend(LiveVoiceCommand.End)
             return final
         }
 
@@ -353,28 +337,27 @@ class LiveVoiceDriver(
 
         private suspend fun handle(input: Input, scope: CoroutineScope) {
             when (input) {
-                is Input.Host -> onHost(input.event, scope)
-                is Input.Rendered -> if (input.epoch == output?.current?.epoch) playback.onRendered()
-                is Input.PlayerFailed -> if (input.epoch == output?.current?.epoch) {
-                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
-                }
-                is Input.Failed -> {
-                    transportDown = input.transportDown
-                    outcome = LiveVoiceOutcome.Failed(input.code)
-                }
+                is Input.Host -> playback.onHost(input.event, scope)
+                is Input.Rendered, is Input.PlayerFailed, is Input.Failed -> playback.onDevice(input)
+                else -> onPress(input, scope)
+            }
+            if (outcome == null) playback.publishPhase()
+        }
+
+        /** The person's presses. */
+        private suspend fun onPress(input: Input, scope: CoroutineScope) {
+            when (input) {
                 Input.Interrupt -> settle(send = true)
-                Input.CancelAutoEnd -> if (mutableState.value.autoEndProposed) {
-                    commands.trySend(LiveVoiceCommand.CancelAutoEnd)
-                    mutableState.update { it.copy(autoEndProposed = false) }
-                }
+                Input.CancelAutoEnd -> playback.cancelAutoEnd()
                 Input.End -> outcome = LiveVoiceOutcome.Ended(byHost = false)
                 Input.CommitAudio -> commitAudio(scope)
                 Input.ClearAudio -> clearAudio(scope)
+                else -> Unit
             }
-            if (outcome == null) publishPhase()
         }
 
-        private suspend fun onHost(event: LiveVoiceEvent, scope: CoroutineScope) {
+        /** The session opens, and the host hears the person start and stop. */
+        private suspend fun onTurn(event: LiveVoiceEvent, scope: CoroutineScope) {
             when (event) {
                 LiveVoiceEvent.Ready -> if (!ready) {
                     ready = true
@@ -390,31 +373,38 @@ class LiveVoiceDriver(
                     cancelledResponse = false
                     thinking = true
                 }
+                else -> Unit
+            }
+        }
+
+        /** The host's answer: its audio, its text, its end, and ranges it discards. */
+        private suspend fun onResponse(event: LiveVoiceEvent) {
+            when (event) {
                 is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
-                LiveVoiceEvent.ResponseDone -> {
-                    decoderItem?.let { playback.onAudioDone(it) }
-                    if (outcome != null) return
-                    cancelledResponse = false
-                    responseActive = false
-                    thinking = false
-                    if (ledger.unrendered == 0L) currentItem = null
-                }
+                LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
                     settle(send = false)
                 }
+                else -> Unit
+            }
+        }
+
+        /** The host proposes ending the call, or ends it. */
+        private fun onCallControl(event: LiveVoiceEvent) {
+            fun hostFinished(result: LiveVoiceOutcome) {
+                hostEnded = true
+                outcome = result
+            }
+            when (event) {
                 LiveVoiceEvent.AutoEndProposed -> mutableState.update { it.copy(autoEndProposed = true) }
                 LiveVoiceEvent.Busy -> hostFinished(LiveVoiceOutcome.Busy)
                 is LiveVoiceEvent.Error -> hostFinished(LiveVoiceOutcome.Failed(event.code))
                 LiveVoiceEvent.Ended -> hostFinished(LiveVoiceOutcome.Ended(byHost = true))
+                else -> Unit
             }
-        }
-
-        private fun hostFinished(result: LiveVoiceOutcome) {
-            hostEnded = true
-            outcome = result
         }
 
         /** Ends the turn keeping everything captured; an encoder that cannot end its stream fails the call. */
@@ -457,13 +447,7 @@ class LiveVoiceDriver(
             val cancelling = send && responseActive
             val resolved = ledger.interrupt(currentItem.takeIf { cancelling })
             if (cancelling) commands.trySend(LiveVoiceCommand.CancelResponse)
-            if (resolved.played.isNotEmpty() || resolved.dropped.isNotEmpty()) {
-                commands.trySend(LiveVoiceCommand.Playback(resolved.played, resolved.dropped))
-            }
-            if (send) {
-                resolved.cuts.forEach { commands.trySend(LiveVoiceCommand.Truncate(it.item, it.position)) }
-                silenced = silenced + resolved.cuts.map { it.item }
-            }
+            playback.account(resolved, truncate = send)
             if (cancelling) {
                 responseActive = false
                 cancelledResponse = true
@@ -472,6 +456,82 @@ class LiveVoiceDriver(
         }
 
         private inner class PlaybackSide {
+            suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
+                decoderItem?.let { activeItem ->
+                    silenced = silenced + activeItem
+                    finishDecoder()
+                }
+                val final = if (ready && result is LiveVoiceOutcome.Ended) {
+                    microphone.finish()?.let { LiveVoiceOutcome.Failed(it) } ?: result
+                } else {
+                    result
+                }
+                settle(send = false)
+                commands.trySend(LiveVoiceCommand.End)
+                return final
+            }
+
+            suspend fun onHost(event: LiveVoiceEvent, scope: CoroutineScope) {
+                when (event) {
+                    LiveVoiceEvent.Ready, LiveVoiceEvent.SpeechStarted, LiveVoiceEvent.SpeechStopped -> onTurn(event, scope)
+                    is LiveVoiceEvent.AudioDelta, is LiveVoiceEvent.AudioDone, is LiveVoiceEvent.TextDelta,
+                    LiveVoiceEvent.ResponseDone, is LiveVoiceEvent.Flush,
+                    -> onResponse(event)
+                    else -> onCallControl(event)
+                }
+            }
+
+            suspend fun onDevice(input: Input) {
+                val currentEpoch = output?.current?.epoch
+                when (input) {
+                    is Input.Rendered -> if (input.epoch == currentEpoch) onRendered()
+                    is Input.PlayerFailed -> if (input.epoch == currentEpoch) {
+                        outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
+                    }
+                    is Input.Failed -> {
+                        transportDown = input.transportDown
+                        outcome = LiveVoiceOutcome.Failed(input.code)
+                    }
+                    else -> Unit
+                }
+            }
+
+            fun publishPhase() {
+                val phase = when {
+                    !ready -> LiveVoicePhase.CONNECTING
+                    userSpeaking -> LiveVoicePhase.HEARING
+                    ledger.unrendered > 0 -> LiveVoicePhase.SPEAKING
+                    thinking || responseActive -> LiveVoicePhase.THINKING
+                    else -> LiveVoicePhase.LISTENING
+                }
+                publish(phase)
+            }
+
+            fun cancelAutoEnd() {
+                if (!mutableState.value.autoEndProposed) return
+                commands.trySend(LiveVoiceCommand.CancelAutoEnd)
+                mutableState.update { it.copy(autoEndProposed = false) }
+            }
+
+            suspend fun onResponseDone() {
+                decoderItem?.let { onAudioDone(it) }
+                if (outcome != null) return
+                cancelledResponse = false
+                responseActive = false
+                thinking = false
+                if (ledger.unrendered == 0L) currentItem = null
+            }
+
+            /** Reports the played and dropped ranges and, with [truncate] (a barge-in), cuts each item short. */
+            fun account(resolved: LedgerInterruption, truncate: Boolean) {
+                if (resolved.played.isNotEmpty() || resolved.dropped.isNotEmpty()) {
+                    commands.trySend(LiveVoiceCommand.Playback(resolved.played, resolved.dropped))
+                }
+                if (!truncate) return
+                resolved.cuts.forEach { commands.trySend(LiveVoiceCommand.Truncate(it.item, it.position)) }
+                silenced = silenced + resolved.cuts.map { it.item }
+            }
+
             /** Stops playback and settles the books locally only: the host cannot receive the report. */
             suspend fun settleLocally() {
                 output?.stop()?.let { ledger.render(it) }
@@ -480,7 +540,9 @@ class LiveVoiceDriver(
 
             suspend fun onRendered() {
                 output?.current?.let { ledger.render(it.rendered) }
-                if (ledger.unreported >= config.reportEverySamples || (ledger.unrendered == 0L && ledger.unreported > 0)) {
+                val batchFull = ledger.unreported >= config.reportEverySamples
+                val drainedWithUnreported = ledger.unrendered == 0L && ledger.unreported > 0
+                if (batchFull || drainedWithUnreported) {
                     commands.trySend(LiveVoiceCommand.Playback(ledger.takePlayed(), emptyList()))
                 }
             }
@@ -519,11 +581,16 @@ class LiveVoiceDriver(
             }
 
             private fun acceptPcm(item: LiveVoiceItemId, pcm: ShortArray) {
-                if (pcm.isEmpty()) return markProducing(item)
-                // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
-                val refused = if (cancelledResponse || item in silenced) pcm.size else {
-                    minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
+                if (pcm.isEmpty()) {
+                    // Audio of [item] arrived but decoded to nothing yet (an Ogg page split before its first
+                    // packet): its response is still being produced, so a barge-in must cancel it.
+                    if (cancelledResponse || item in silenced) return
+                    responseActive = true
+                    currentItem = item
+                    return
                 }
+                // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
+                val refused = refusedSamples(pcm.size, cancelledResponse || item in silenced, discardUntil - ledger.streamEnd)
                 if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(item, refused))))
                 if (refused == pcm.size) return
                 thinking = false
@@ -532,16 +599,6 @@ class LiveVoiceDriver(
                 val kept = if (refused == 0) pcm else pcm.copyOfRange(refused, pcm.size)
                 ledger.accept(item, kept.size)
                 output?.write(kept)
-            }
-
-            /**
-             * Audio of [item] arrived but decoded to nothing yet (an Ogg page split before its first
-             * packet): its response is still being produced, so a barge-in must cancel it.
-             */
-            private fun markProducing(item: LiveVoiceItemId) {
-                if (cancelledResponse || item in silenced) return
-                responseActive = true
-                currentItem = item
             }
 
             suspend fun finishDecoder() {
@@ -563,15 +620,13 @@ class LiveVoiceDriver(
 
         }
 
-        private fun publishPhase() {
-            val phase = when {
-                !ready -> LiveVoicePhase.CONNECTING
-                userSpeaking -> LiveVoicePhase.HEARING
-                ledger.unrendered > 0 -> LiveVoicePhase.SPEAKING
-                thinking || responseActive -> LiveVoicePhase.THINKING
-                else -> LiveVoicePhase.LISTENING
-            }
-            publish(phase)
-        }
     }
 }
+
+/**
+ * How many of [size] decoded samples to drop: all of them when the item is [silenced] (its response
+ * was cancelled or truncated), else those still inside a flushed range ending [flushedAhead] samples
+ * past the stream end.
+ */
+private fun refusedSamples(size: Int, silenced: Boolean, flushedAhead: Long): Int =
+    if (silenced) size else minOf(size.toLong(), maxOf(0L, flushedAhead)).toInt()

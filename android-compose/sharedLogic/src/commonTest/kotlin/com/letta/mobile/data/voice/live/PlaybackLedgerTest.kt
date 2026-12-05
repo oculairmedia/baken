@@ -1,15 +1,13 @@
 package com.letta.mobile.data.voice.live
 
-import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
-import io.kotest.matchers.longs.shouldBeLessThanOrEqual
-import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.pair
 import io.kotest.property.checkAll
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 private val A = LiveVoiceItemId("a")
@@ -52,9 +50,9 @@ class PlaybackLedgerTest {
             var last = 0L
             script.map(::step).forEach {
                 apply(ledger, it)
-                ledger.rendered shouldBeGreaterThanOrEqual last
-                ledger.rendered shouldBeLessThanOrEqual ledger.accepted
-                ledger.rendered + ledger.dropped + ledger.unrendered shouldBe ledger.accepted
+                assertTrue(ledger.rendered >= last, "rendered went backwards: ${ledger.rendered} < $last")
+                assertTrue(ledger.rendered <= ledger.accepted, "rendered ${ledger.rendered} > accepted ${ledger.accepted}")
+                assertEquals(ledger.accepted, ledger.rendered + ledger.dropped + ledger.unrendered)
                 last = ledger.rendered
             }
         }
@@ -67,30 +65,16 @@ class PlaybackLedgerTest {
             val played = HashSet<Long>()
             val dropped = HashSet<Long>()
             val acceptedStream = HashSet<Long>()
-            script.map(::step).forEach { s ->
-                when (s) {
-                    is Step.Accept -> {
-                        val r = ledger.accept(s.item, s.count)
-                        for (i in r.start.value until r.end.value) acceptedStream += i
-                    }
-                    is Step.Skip -> { val r = ledger.skip(s.item, s.count); for (i in r.start.value until r.end.value) dropped += i }
-                    is Step.Render -> ledger.render(s.total)
-                    Step.Report -> ledger.takePlayed().forEach { r ->
-                        for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" }
-                    }
-                    is Step.Interrupt -> {
-                        val out = ledger.interrupt(s.current)
-                        out.played.forEach { r -> for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" } }
-                        out.dropped.forEach { r -> for (i in r.start.value until r.end.value) check(dropped.add(i)) { "dropped twice" } }
-                    }
-                }
+            script.map(::step).forEach {
+                if (it is Step.Accept) acceptedStream += ledger.accept(it.item, it.count).samples()
+                else record(ledger, it, played, dropped)
             }
             val last = ledger.interrupt()
-            last.played.forEach { r -> for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" } }
-            last.dropped.forEach { r -> for (i in r.start.value until r.end.value) check(dropped.add(i)) { "dropped twice" } }
-            (played intersect dropped).size shouldBe 0
-            (played union dropped) shouldBe (acceptedStream union dropped)
-            ledger.unrendered shouldBe 0L
+            played.addOnce(last.played, "played")
+            dropped.addOnce(last.dropped, "dropped")
+            assertEquals(emptySet(), played intersect dropped)
+            assertEquals(acceptedStream union dropped, played union dropped)
+            assertEquals(0L, ledger.unrendered)
         }
     }
 
@@ -100,15 +84,10 @@ class PlaybackLedgerTest {
             val ledger = PlaybackLedger()
             val received = HashMap<LiveVoiceItemId, Long>()
             script.map(::step).forEach { s ->
-                when (s) {
-                    is Step.Accept -> { ledger.accept(s.item, s.count); received[s.item] = (received[s.item] ?: 0L) + s.count }
-                    is Step.Skip -> { ledger.skip(s.item, s.count); received[s.item] = (received[s.item] ?: 0L) + s.count }
-                    is Step.Render -> ledger.render(s.total)
-                    Step.Report -> ledger.takePlayed()
-                    is Step.Interrupt -> ledger.interrupt(s.current).cuts.forEach {
-                        it.position.value shouldBeLessThanOrEqual (received[it.item] ?: 0L)
-                        it.position.value shouldBeGreaterThanOrEqual 0L
-                    }
+                countReceived(received, s)
+                apply(ledger, s).forEach {
+                    val ofItem = received[it.item] ?: 0L
+                    assertTrue(it.position.value in 0L..ofItem, "cut at ${it.position.value} outside 0..$ofItem")
                 }
             }
         }
@@ -122,7 +101,7 @@ class PlaybackLedgerTest {
             ledger.render(target.toLong())
             val total = sizes.sum().toLong()
             val cut = ledger.interrupt(A).cuts.single()
-            cut.position.value shouldBe minOf(target.toLong(), total)
+            assertEquals(minOf(target.toLong(), total), cut.position.value)
         }
     }
 
@@ -134,17 +113,56 @@ class PlaybackLedgerTest {
         ledger.interrupt(A)
         ledger.accept(B, 500)
         ledger.render(200)
-        ledger.takePlayed().flatMap { listOf(it.start.value, it.end.value) }.shouldContainExactly(1_000L, 1_200L)
-        ledger.interrupt(B).cuts.single().position.value shouldBe 200L
+        assertEquals(listOf(1_000L, 1_200L), ledger.takePlayed().flatMap { listOf(it.start.value, it.end.value) })
+        assertEquals(200L, ledger.interrupt(B).cuts.single().position.value)
     }
 }
 
-private fun apply(ledger: PlaybackLedger, step: Step) {
+/** Applies [step] to [ledger]; returns the cuts an interruption made, none for any other step. */
+private fun apply(ledger: PlaybackLedger, step: Step): List<LedgerCut> {
     when (step) {
         is Step.Accept -> ledger.accept(step.item, step.count)
         is Step.Skip -> ledger.skip(step.item, step.count)
         is Step.Render -> ledger.render(step.total)
         Step.Report -> ledger.takePlayed()
-        is Step.Interrupt -> ledger.interrupt(step.current)
+        is Step.Interrupt -> return ledger.interrupt(step.current).cuts
     }
+    return emptyList()
+}
+
+/** Applies a non-accept step, collecting every stream sample reported played or dropped. */
+private fun record(
+    ledger: PlaybackLedger,
+    step: Step,
+    played: MutableSet<Long>,
+    dropped: MutableSet<Long>,
+) {
+    when (step) {
+        is Step.Accept -> error("Accept steps must be recorded separately")
+        is Step.Skip -> dropped += ledger.skip(step.item, step.count).samples()
+        is Step.Render -> ledger.render(step.total)
+        Step.Report -> played.addOnce(ledger.takePlayed(), "played")
+        is Step.Interrupt -> {
+            val out = ledger.interrupt(step.current)
+            played.addOnce(out.played, "played")
+            dropped.addOnce(out.dropped, "dropped")
+        }
+    }
+}
+
+/** Counts the samples of each item that reached the client, kept or refused. */
+private fun countReceived(received: MutableMap<LiveVoiceItemId, Long>, step: Step) {
+    val (item, count) = when (step) {
+        is Step.Accept -> step.item to step.count
+        is Step.Skip -> step.item to step.count
+        else -> return
+    }
+    received[item] = (received[item] ?: 0L) + count
+}
+
+private fun LiveVoiceSampleRange.samples(): LongRange = start.value until end.value
+
+/** Adds every sample of [ranges], failing when one was already there: it would be [what] twice. */
+private fun MutableSet<Long>.addOnce(ranges: List<LiveVoiceSampleRange>, what: String) {
+    ranges.forEach { range -> range.samples().forEach { check(add(it)) { "$what twice" } } }
 }
