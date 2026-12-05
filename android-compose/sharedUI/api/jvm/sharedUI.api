@@ -2174,16 +2174,17 @@ public final class com/letta/mobile/ui/chat/voice/VoiceModeTags {
 
 public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCatalog ()Lkotlin/jvm/functions/Function2;
 	public final fun getCheck ()Lkotlin/jvm/functions/Function2;
 	public final fun getEchoCancelled ()Z
+	public final fun getHostTurns ()Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;
 	public final fun getLocalListening ()Lcom/letta/mobile/data/voice/local/LocalSpeechAvailability;
 	public final fun getMigration ()Lcom/letta/mobile/data/voice/session/migration/VoiceSetupMigration;
-	public final fun getRouting ()Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;
 	public final fun getShared ()Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;
 	public final fun getStore ()Lcom/letta/mobile/data/voice/session/VoiceSetupStore;
+	public final fun getWakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;
 }
 
 public final class com/letta/mobile/ui/clipboard/AwtClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
@@ -7857,6 +7858,7 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsKeys {
 	public static final field KEY Ljava/lang/String;
 	public static final field LISTENING Ljava/lang/String;
 	public static final field PANE Ljava/lang/String;
+	public static final field PIPELINE Ljava/lang/String;
 	public static final field REMOVE_LOCAL Ljava/lang/String;
 	public static final field SAVE Ljava/lang/String;
 	public static final field SECTION Ljava/lang/String;
@@ -7869,6 +7871,7 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsKeys {
 	public static final field TRANSCRIPTION_MODEL Ljava/lang/String;
 	public static final field URL Ljava/lang/String;
 	public static final field VOICE Ljava/lang/String;
+	public static final field WAKE_WORD Ljava/lang/String;
 }
 
 public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
