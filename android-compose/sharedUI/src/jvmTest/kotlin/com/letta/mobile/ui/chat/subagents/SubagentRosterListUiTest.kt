@@ -7,12 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.SubagentActivitySnapshot
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.subagents.QUIET_AFTER_MS
@@ -170,6 +174,41 @@ class SubagentRosterListUiTest {
         runOnIdle { assertEquals("toolu_run", opened?.key) }
         onNodeWithText("Dismiss").performClick()
         runOnIdle { assertEquals("toolu_run", dismissed?.key) }
+    }
+
+    @Test
+    fun runningCardCentersVisibleContentAndKeepsDismissTouchTarget() = runComposeUiTest {
+        val running = entry("toolu_center")
+        var dismissClicks = 0
+        setContent {
+            MaterialTheme {
+                SubagentRosterList(
+                    roster = projectSubagentRoster(listOf(running), now),
+                    onOpenConversation = null,
+                    onClearFinished = {},
+                    onDismiss = { dismissClicks++ },
+                    dismissableToolCallIds = setOf(running.toolCallId),
+                )
+            }
+        }
+        val card = onNodeWithTag(SubagentRosterTag.RUNNING.of(running.toolCallId)).fetchSemanticsNode().boundsInRoot
+        val title = onNodeWithText("work toolu_center", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val label = onNodeWithText("Dismiss", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val target = onNodeWithText("Dismiss").fetchSemanticsNode().boundsInRoot
+        val top = title.top - card.top
+        val bottom = card.bottom - label.bottom
+        val tolerance = with(density) { 1.dp.toPx() }
+        val minimum = with(density) { 48.dp.toPx() }
+        println("running card insets: top=$top px, bottom=$bottom px; dismiss target=${target.width}x${target.height} px")
+        assertTrue(abs(top - bottom) <= tolerance, "visible insets: top=$top px, bottom=$bottom px")
+        assertTrue(
+            target.width >= minimum - tolerance && target.height >= minimum - tolerance,
+            "dismiss target=$target, minimum=$minimum px",
+        )
+        onNodeWithTag(SubagentRosterTag.RUNNING.of(running.toolCallId)).performTouchInput {
+            click(Offset(target.center.x - card.left, target.bottom - card.top - 1f))
+        }
+        runOnIdle { assertEquals(1, dismissClicks) }
     }
 
     @Test

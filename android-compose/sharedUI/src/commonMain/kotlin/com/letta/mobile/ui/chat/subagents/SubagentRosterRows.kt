@@ -63,7 +63,7 @@ internal fun RunningCard(
             leading = { AgentActivityOrb(size = LettaDimens.Orb.sm, activity = orbActivity) },
             modifier = Modifier
                 .then(expandToggle)
-                .padding(LettaDimens.Space.md),
+                .padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.lg),
         ) {
             TitleBlock(item)
             visibleLines.forEach { line -> ActivityLine(line) }
