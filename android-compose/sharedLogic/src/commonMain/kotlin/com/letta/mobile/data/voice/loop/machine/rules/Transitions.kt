@@ -1,14 +1,25 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.SpeechStopReason
 import com.letta.mobile.data.voice.VoiceConversationMode
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.engine.SpeechSegment
 import com.letta.mobile.data.voice.engine.SpeechSegmentId
+import com.letta.mobile.data.voice.loop.machine.LateState
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.LoopView
+import com.letta.mobile.data.voice.loop.machine.PendingReply
+import com.letta.mobile.data.voice.loop.machine.SpeechQueue
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
+import com.letta.mobile.data.voice.loop.machine.TurnState
 import com.letta.mobile.data.voice.tone.ToneCues
 
 /** This model with its view changed by [change]. */
@@ -55,6 +66,9 @@ internal object Transitions {
                 retryUtterance = null,
             ),
             pendingRetry = null,
+            escalation = null,
+            followUp = FollowUp.LOOP_MODE,
+            window = false,
         )
         return Step(halted, effects)
     }
@@ -72,15 +86,15 @@ internal object Transitions {
         val (tone, untagged) = ToneCues.untag(text.value)
         val words = VoiceText(untagged)
         val speech = model.speech.copy(outstanding = model.speech.outstanding + (id to words), nextId = model.speech.nextId + 1)
-        return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(SpeechSegment(id, words, tone))))
+        return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(SpeechSegment(id, words, tone, speech.ownerTurn))))
     }
 
     /**
      * Queues every text in [texts] for [owner] (null: standalone speech), moves to speaking and
      * flushes: these texts are complete, so a buffering mouth must not wait for more.
      */
-    fun speakAll(model: LoopModel, texts: List<VoiceText>, owner: TurnKey? = null): Step {
-        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = model.speech.copy(owner = owner))
+    fun speakAll(model: LoopModel, texts: List<VoiceText>, owner: TurnKey? = null, ownerTurn: VoiceTurnRef? = null): Step {
+        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = model.speech.copy(owner = owner, ownerTurn = ownerTurn))
         return texts.fold(Step(speaking)) { step, text ->
             val next = speak(step.model, text)
             Step(next.model, step.effects + next.effects)
@@ -117,23 +131,59 @@ internal object Transitions {
         // An answer to words offered early waits, whatever it holds, until the turn confirms them.
         if (head.key == model.turn.tentative) return Step(model.copy(phase = VoicePhase.THINKING))
         val emptied = model.withTurn { if (head.open) update(head.key) { copy(held = emptyList()) } else without(head.key) }
-        return speakAll(emptied, head.held, owner = head.key)
+        return speakAll(emptied, head.held, owner = head.key, ownerTurn = head.utterance?.turn)
     }
 
-    /** No answer is pending: speak held late text, or go back to listening (or idle). */
+    /**
+     * No answer is pending: hand out the call the host asked for, then speak held late text, or go
+     * back to listening (or idle).
+     */
     fun afterTurn(model: LoopModel): Step {
         val cleared = model.withView { copy(speaking = null, outputLevel = AudioLevel.Silent) }
-        return when {
-            cleared.late.held.isNotEmpty() -> speakHeld(cleared)
-            else -> Step(cleared.copy(phase = restingPhase(cleared)))
-        }
+        val call = FollowUps.releaseEscalation(cleared)
+        val next = if (call.model.late.held.isNotEmpty()) speakHeld(call.model) else FollowUps.rest(call.model)
+        return next.after(call.effects)
+    }
+}
+
+/**
+ * What happens after the last answer: the ear's decision about listening on ([FollowUp]) over the
+ * loop's own conversation mode, and a call the host asked for. Neither involves a timer of the
+ * loop's: a bounded window is closed by the ear's own outcome.
+ */
+internal object FollowUps {
+    /** The call the host asked for leaves the model as an effect, once. */
+    fun releaseEscalation(model: LoopModel): Step {
+        val call = model.escalation ?: return Step(model)
+        return Step(model.copy(escalation = null), listOf(LoopEffect.EscalateToCall(call)))
     }
 
-    /** Listening again; a single shot goes idle, but not while the person's last turn is still being transcribed. */
-    private fun restingPhase(model: LoopModel): VoicePhase = when {
-        model.turn.transcribing > 0 -> VoicePhase.LISTENING
-        model.config.mode == VoiceConversationMode.CONTINUOUS -> VoicePhase.LISTENING
-        else -> VoicePhase.IDLE
+    /**
+     * Listening again: while the person's last turn is still being transcribed, or while a bounded
+     * window is open, always; otherwise the ear's decision (end the conversation, or open a bounded
+     * window, even from a single shot), else a single shot goes idle and a continuous loop listens on.
+     */
+    fun rest(model: LoopModel): Step = when {
+        model.turn.transcribing > 0 || model.window -> Step(model.copy(phase = VoicePhase.LISTENING))
+        model.followUp == FollowUp.END -> Step(model.copy(phase = VoicePhase.IDLE, followUp = FollowUp.LOOP_MODE))
+        model.followUp == FollowUp.WINDOW ->
+            Step(model.copy(phase = VoicePhase.LISTENING, window = true), listOf(LoopEffect.OpenFollowUpWindow))
+        model.config.mode == VoiceConversationMode.CONTINUOUS -> Step(model.copy(phase = VoicePhase.LISTENING))
+        else -> Step(model.copy(phase = VoicePhase.IDLE))
+    }
+
+    /** The ear could not bound the window it was asked for: back to the loop's own mode. */
+    fun unbounded(model: LoopModel): Step {
+        if (!model.window || model.phase != VoicePhase.LISTENING) return Step(model)
+        return rest(model.copy(window = false, followUp = FollowUp.LOOP_MODE))
+    }
+
+    /** The ear's window closed with nothing said: the loop is done listening, unless the person is mid-turn or answers are pending. */
+    fun windowClosed(model: LoopModel): Step {
+        val quiet = model.turn.replies.isEmpty() && !model.turn.userSpeaking && model.turn.transcribing == 0
+        val windowOpen = model.window && model.phase == VoicePhase.LISTENING
+        if (!windowOpen || !quiet) return Step(model)
+        return Step(model.copy(phase = VoicePhase.IDLE, window = false, followUp = FollowUp.LOOP_MODE))
     }
 }
 
