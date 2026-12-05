@@ -6,6 +6,8 @@ import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceDelegation
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
@@ -36,12 +38,15 @@ import java.util.UUID
 import kotlin.time.TimeSource
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
@@ -53,9 +58,12 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 
+internal class VoiceLiveAppServer(val conversations: VoiceConversations, val turns: VoiceTurns? = null)
+
 /** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
 internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
-    private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?) {
+    private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
+        val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
         val job = Job()
     }
@@ -63,6 +71,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     private val client = HttpClient(CIO) { install(WebSockets) }
     private val current = AtomicReference<Call?>()
     private lateinit var devices: ActiveVoiceDevices
+    private var turns: VoiceTurns? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
@@ -72,15 +81,16 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         router: AdminRpcRouter,
         registry: ActiveVoiceDevices,
         busy: AtomicBoolean,
-        conversations: VoiceConversations,
+        appServer: VoiceLiveAppServer,
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>? = { _, _ -> null },
         settings: suspend () -> HostVoiceV2Settings,
         grants: VoiceGrantsReader,
     ) {
+        turns = appServer.turns
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
-        registerStart(router, conversations, liveSeed, settings, grants)
+        registerStart(router, appServer.conversations, liveSeed, settings, grants)
         router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
             val peer = context.voicePeer()
             val request = voiceParams(LiveEndRequest.serializer(), params)
@@ -123,7 +133,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             val target = request.target ?: TurnTarget()
             val agent = seed?.first ?: voiceTarget(configured, target, context.authorizedAgentIds)
             if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
-            val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"), seed?.third)
+            val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"), seed?.third, agent)
             Telemetry.event(
                 TAG, "live.seed", "callId" attr call.id.value, "turnId" attr request.turnId?.value,
                 "state" attr if (seed == null) "absent" else "accepted", "seedChars" attr seed?.third?.length,
@@ -135,6 +145,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                     agent, target.focus?.takeIf { it.agentId == agent }?.conversationId,
                 )
                 if (!devices.isActive(peer, epoch)) adminError("voice.v2.standby")
+                call.conversation.complete(conversation)
                 scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
                 voiceWire(
                     LiveStartResult.serializer(),
@@ -174,34 +185,45 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
         val seed = call.seed
         val started = TimeSource.Monotonic.markNow()
+        val conversation = call.conversation.await()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
             val session = withTimeout(10_000) { client.webSocketSession(url) }
+            val sendLock = Mutex()
+            suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
+            val delegation = LiveVoiceDelegation(
+                this, call.agent, conversation, turns, { session.send(Frame.Text(it)) }, ::toDevice,
+            )
             val upload = launch {
-                if (seed != null) {
-                    session.send(Frame.Text(realtimeSeed(seed)))
-                    Telemetry.event(
-                        TAG, "live.seedSent", "callId" attr call.id.value,
-                        "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
-                    )
+                try {
+                    if (seed != null) {
+                        session.send(Frame.Text(realtimeSeed(seed)))
+                        Telemetry.event(
+                            TAG, "live.seedSent", "callId" attr call.id.value,
+                            "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
+                        )
+                    }
+                    IrohFrameCodec.readAll(stream.recv()) {
+                        if (LiveVoiceDelegation.acceptsDeviceEvent(it)) session.send(Frame.Text(it))
+                    }
+                } finally {
+                    session.cancel()
                 }
-                try { IrohFrameCodec.readAll(stream.recv()) { session.send(Frame.Text(it)) } }
-                finally { session.cancel() }
             }
             try {
                 var answered = false
-                for (frame in session.incoming) {
-                    if (frame !is Frame.Text) continue
-                    val text = frame.readText()
-                    if (!answered && FIRST_RESPONSE.any { it in text }) {
+                for (frame in session.incoming) if (frame is Frame.Text) {
+                    val raw = frame.readText()
+                    if (!answered && FIRST_RESPONSE.any { it in raw }) {
                         answered = true
                         Telemetry.event(
                             TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (seed != null),
                             "atMs" attr started.elapsedNow().inWholeMilliseconds,
                         )
                     }
-                    IrohFrameCodec.write(stream.send(), text)
+                    if (!delegation.consume(raw)) toDevice(raw)
                 }
             } finally {
+                delegation.cancel()
                 upload.cancel()
                 session.cancel()
             }
