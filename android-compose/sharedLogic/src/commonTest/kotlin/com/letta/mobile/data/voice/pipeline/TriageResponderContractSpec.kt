@@ -86,7 +86,8 @@ internal class TriageResponderHarness(private val ear: Boolean) : ResponderHarne
     override fun stoppedTurns(): List<VoiceTurnRef> = host.cancelled
 }
 
-internal fun responderSubject(name: String, build: () -> ResponderHarness): ContractSubject<ResponderHarness> = ContractSubject(name, { build() })
+internal fun responderSubject(name: String, build: () -> ResponderHarness): ContractSubject<ResponderHarness> =
+    ContractSubject(name, { build() })
 
 /**
  * The laws of a triage-aware responder: its reply is the host's sentences in order, each whole; a
@@ -159,7 +160,8 @@ private fun ContractScope<ResponderHarness>.triageResponderLaws() {
 }
 
 /** A spoken sentence: words from a small alphabet, ending in a full stop. */
-private val sentence = Arb.list(Arb.element("the", "sun", "is", "out", "today", "a", "hat", "helps"), 1..MAX_WORDS).map { it.joinToString(" ") + "." }
+private val sentence = Arb.list(Arb.element("the", "sun", "is", "out", "today", "a", "hat", "helps"), 1..MAX_WORDS)
+    .map { it.joinToString(" ") + "." }
 
 private const val WAIT_MS = 5_000L
 private const val PROPERTY_RUNS = 25
@@ -167,7 +169,11 @@ private const val MAX_WORDS = 24
 private const val MAX_SENTENCES = 5
 
 /** The pipeline responder, whether the ear triaged the utterance first or the responder triages it itself. */
-internal class TriageResponderAfterEarContractTest : TriageResponderContractSpec(responderSubject("TriageResponder (ear triaged)") { TriageResponderHarness(ear = true) })
+internal class TriageResponderAfterEarContractTest : TriageResponderContractSpec(
+    responderSubject("TriageResponder (ear triaged)") { TriageResponderHarness(ear = true) },
+)
 
 /** The pipeline responder triaging an utterance no ear triaged. */
-internal class TriageResponderAloneContractTest : TriageResponderContractSpec(responderSubject("TriageResponder (alone)") { TriageResponderHarness(ear = false) })
+internal class TriageResponderAloneContractTest : TriageResponderContractSpec(
+    responderSubject("TriageResponder (alone)") { TriageResponderHarness(ear = false) },
+)

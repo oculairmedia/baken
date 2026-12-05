@@ -157,8 +157,8 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
 
         private fun speech(frame: JsonObject): HostTurnItem {
             val pcm = format ?: throw bad()
-            val bytes = runCatching { Base64.decode(frame.text("pcm").orEmpty()) }.getOrNull() ?: throw bad()
-            if (bytes.isEmpty() || bytes.size % (pcm.channels * BYTES_PER_SAMPLE) != 0) throw bad()
+            val bytes = runCatching { Base64.decode(frame.text("pcm").orEmpty()) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() && it.size % (pcm.channels * BYTES_PER_SAMPLE) == 0 } ?: throw bad()
             val samples = ShortArray(bytes.size / BYTES_PER_SAMPLE) { index ->
                 val low = bytes[index * BYTES_PER_SAMPLE].toInt() and BYTE_MASK
                 val high = bytes[index * BYTES_PER_SAMPLE + 1].toInt()

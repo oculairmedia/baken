@@ -37,7 +37,9 @@ import io.kotest.property.checkAll
  */
 class PipelineMachineSpec : FunSpec({
     fun step(model: LoopModel, vararg inputs: LoopInput): Step =
-        inputs.fold(Step(model)) { acc, input -> VoiceLoopMachine.reduce(acc.model, input).let { Step(it.model, acc.effects + it.effects) } }
+        inputs.fold(Step(model)) { acc, input ->
+            VoiceLoopMachine.reduce(acc.model, input).let { Step(it.model, acc.effects + it.effects) }
+        }
 
     val idle = LoopModel(VoiceLoopConfig())
     val tap = LoopInput.Activate(VoiceActivationKind.TAP)
@@ -47,7 +49,10 @@ class PipelineMachineSpec : FunSpec({
 
     fun spoken(model: LoopModel): Step {
         val ids = model.speech.outstanding.keys.toList()
-        return step(model, *ids.map { LoopInput.FromMouth(VoiceMouthEvent.Started(it)) }.toTypedArray(), *ids.map { LoopInput.FromMouth(VoiceMouthEvent.Finished(it)) }.toTypedArray())
+        return step(
+            model, *ids.map { LoopInput.FromMouth(VoiceMouthEvent.Started(it)) }.toTypedArray(),
+            *ids.map { LoopInput.FromMouth(VoiceMouthEvent.Finished(it)) }.toTypedArray(),
+        )
     }
 
     test("leaving rest claims the microphone before anything else, once") {
@@ -97,7 +102,9 @@ class PipelineMachineSpec : FunSpec({
 
     test("an escalation with nothing to say is handed out at once, and the conversation ends") {
         val running = step(idle, tap).model
-        val utterance = VoiceUtterance(VoiceText("call me"), decision = VoiceDecision.EscalateToCall(), turn = turnRef, followUp = FollowUp.END)
+        val utterance = VoiceUtterance(
+            VoiceText("call me"), decision = VoiceDecision.EscalateToCall(), turn = turnRef, followUp = FollowUp.END,
+        )
         val answered = step(running, heard(utterance))
         answered.effects.filterIsInstance<LoopEffect.EscalateToCall>().size shouldBe 1
         answered.model.phase shouldBe VoicePhase.IDLE
@@ -124,7 +131,9 @@ class PipelineMachineSpec : FunSpec({
         val running = step(single, tap).model
         val asked = step(running, heard(VoiceUtterance(VoiceText("hello"), turn = turnRef, followUp = FollowUp.WINDOW)))
         val key = asked.effects.filterIsInstance<LoopEffect.Respond>().single().turn
-        val done = step(asked.model, LoopInput.FromReply(key, ReplySignal.Segment(VoiceText("Hi."))), LoopInput.FromReply(key, ReplySignal.Completed))
+        val done = step(
+            asked.model, LoopInput.FromReply(key, ReplySignal.Segment(VoiceText("Hi."))), LoopInput.FromReply(key, ReplySignal.Completed),
+        )
         spoken(done.model).let { settled ->
             settled.effects shouldContain LoopEffect.OpenFollowUpWindow
             settled.model.phase shouldBe VoicePhase.LISTENING
@@ -158,7 +167,9 @@ class PipelineMachineSpec : FunSpec({
         val running = step(idle, tap).model
         val asked = step(running, heard(VoiceUtterance(VoiceText("goodbye"), turn = turnRef, followUp = FollowUp.END)))
         val key = asked.effects.filterIsInstance<LoopEffect.Respond>().single().turn
-        val done = step(asked.model, LoopInput.FromReply(key, ReplySignal.Segment(VoiceText("Bye."))), LoopInput.FromReply(key, ReplySignal.Completed))
+        val done = step(
+            asked.model, LoopInput.FromReply(key, ReplySignal.Segment(VoiceText("Bye."))), LoopInput.FromReply(key, ReplySignal.Completed),
+        )
         spoken(done.model).model.phase shouldBe VoicePhase.IDLE
     }
 

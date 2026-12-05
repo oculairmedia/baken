@@ -62,6 +62,7 @@ class HostTriageEngineFactory(
     private val host: HostTurnAccess,
     private val standby: () -> SharedEarMicrophone? = { null },
     /** The model of the wake phrase that started the running session (the host resolves its agent); null when none did. */
+    override val wakeActivations: com.letta.mobile.data.voice.session.choice.WakeActivations? = null,
     private val wakeModel: () -> WakeModelRef? = { null },
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
@@ -76,8 +77,12 @@ class HostTriageEngineFactory(
         telemetry.event("pipeline.chosen", "pipeline" attr VoicePipeline.HOST_TRIAGE.name)
         val turns = HostTurns(link, request.scope)
         val context = contextOf(request, wakeModel)
-        val localEar = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = LocalEarTelemetry(telemetry)))
-        val ear = ServerTriageEar(localEar, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE })
+        val localEar = LocalVoiceEar(
+            local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = LocalEarTelemetry(telemetry)),
+        )
+        val ear = ServerTriageEar(
+            localEar, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE },
+        )
         val speaker = request.controls.speaker(TelemetryPlayer(audio.speaker(request.scope), telemetry))
         val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, MouthOptions.SEQUENTIAL), telemetry)
         val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
@@ -94,7 +99,9 @@ class HostTriageEngineFactory(
         val agent = request.session.focusedAgentId?.takeIf { it.isNotBlank() }
         when {
             wake != null -> HostTurnTarget.Wake(wake)
-            agent != null -> HostTurnTarget.Agent(HostAgentRef(agent), request.session.state.value.conversation?.let { HostConversationRef(it.value) })
+            agent != null -> HostTurnTarget.Agent(
+                HostAgentRef(agent), request.session.state.value.conversation?.let { HostConversationRef(it.value) },
+            )
             else -> HostTurnTarget.Primary
         }
     }

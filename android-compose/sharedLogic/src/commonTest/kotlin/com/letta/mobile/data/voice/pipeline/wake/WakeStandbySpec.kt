@@ -67,7 +67,9 @@ private class FedMicrophone : AudioFrameSource {
     }
 
     fun push(index: Int) {
-        feed.trySend(AudioFrame(ShortArray(FORMAT.samplesPerFrame) { (index + 1).toShort() }, SamplePosition(index.toLong() * FORMAT.frameSamples)))
+        feed.trySend(
+            AudioFrame(ShortArray(FORMAT.samplesPerFrame) { (index + 1).toShort() }, SamplePosition(index.toLong() * FORMAT.frameSamples)),
+        )
     }
 }
 
@@ -120,7 +122,10 @@ private suspend fun waitFor(what: () -> Boolean) = withTimeout(5_000) { while (!
  */
 class WakeStandbySpec : FunSpec({
     val phrase = WakePhrase("hey letta", sensitivity = WakeSensitivity(0.5f), modelId = WakeModelId("wake_a"))
-    fun kit() = WakeWordKit(WakeWordEngines().apply { register(WakeWordBinding(HearsAt(at = 2, model = WakeModelId("wake_a")), NoAssets)) }, FORMAT, listOf(phrase))
+    fun kit() = WakeWordKit(
+        WakeWordEngines().apply { register(WakeWordBinding(HearsAt(at = 2, model = WakeModelId("wake_a")), NoAssets)) },
+        FORMAT, listOf(phrase),
+    )
 
     suspend fun activations(standby: WakeStandby, scope: CoroutineScope, into: SeenEvents<VoiceActivationEvent>): Job =
         scope.launch { standby.activations.collect { into.add(it) } }

@@ -49,7 +49,9 @@ internal sealed interface HostScript {
 }
 
 /** A host that answers each turn the way its [script] says and records what the client sent. */
-internal class HostSimulator(var script: (HostTurnRequest) -> HostScript = { HostScript.Answer(sentences = listOf(SaidSentence("Sure."))) }) :
+internal class HostSimulator(
+    var script: (HostTurnRequest) -> HostScript = { HostScript.Answer(sentences = listOf(SaidSentence("Sure."))) },
+) :
     HostTurnLink {
     /** Every request, in order. */
     val requests = mutableListOf<HostTurnRequest>()

@@ -140,6 +140,9 @@ fun interface VoiceEngineFactory {
      * own recogniser; the default assumes it does.
      */
     fun listensOnServer(setup: VoiceSetup): Boolean = true
+
+    /** The optional foreground wake listener associated with this factory. */
+    val wakeActivations: com.letta.mobile.data.voice.session.choice.WakeActivations? get() = null
 }
 
 /**

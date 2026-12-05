@@ -18,7 +18,6 @@ import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetry
-import com.letta.mobile.data.voice.session.choice.WakeActivations
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetrySink
 import com.letta.mobile.data.voice.session.telemetry.diagnosticKey
 import kotlinx.coroutines.CancellationException
@@ -96,7 +95,7 @@ enum class VoicePress {
  * has no setup, or the person chose this device's own server. A failed read of the shared setup keeps
  * the last one known, so a host setup in force never silently gives way to this device's own.
  *
- * The wake phrase ([wake], opt-in through the stored setup and only where one is supplied) starts voice
+ * The wake phrase ([VoiceEngineFactory.wakeActivations], opt-in through the stored setup and only where one is supplied) starts voice
  * mode from standby: while no session runs it listens, and an accepted hit presses to start (the
  * setup and the microphone permission are checked as for a press, without ever opening anything
  * to ask); while a session runs the wake listener has handed the microphone to the loop's ear and
@@ -117,7 +116,6 @@ class VoiceModeController(
     timeSource: TimeSource = TimeSource.Monotonic,
     telemetrySink: VoiceTelemetrySink = VoiceTelemetrySink.None,
     private val shared: SharedVoiceSetup? = null,
-    private val wake: WakeActivations? = null,
 ) {
     private val telemetry = VoiceTelemetry(timeSource, telemetrySink)
     private val routing = SessionRouting(store, engines, shared)
@@ -201,11 +199,17 @@ class VoiceModeController(
     val handover: StateFlow<LocalHandoverReason?> = mutableHandover.asStateFlow()
 
     init {
-        wake?.let { standby ->
+        engines.wakeActivations?.let { standby ->
             runtime.scope.launch(runtime.dispatcher) {
                 store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
             }
-            runtime.scope.launch(runtime.dispatcher) { standby.activations.collect(::onWake) }
+            runtime.scope.launch(runtime.dispatcher) {
+                standby.activations.collect { event ->
+                    if (!closing.value && event is VoiceActivationEvent.Activated) {
+                        offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
+                    }
+                }
+            }
         }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
@@ -227,19 +231,6 @@ class VoiceModeController(
         mutableState.value == VoiceModeState.Speaking -> VoicePress.INTERRUPTED.also { offer(Command.Interrupt) }
         mutableState.value.active -> VoicePress.STOPPED.also { stop() }
         else -> pressToStart()
-    }
-
-    /**
-     * A wake phrase heard from standby starts voice mode like a press that never asks: with the setup
-     * incomplete, or the microphone not allowed, nothing opens (a hands-free start must not raise a
-     * prompt the person did not ask for). Heard while a session rests, it listens again. A listener that
-     * degraded (no engine, a missing model) changes nothing: voice mode carries on with a press.
-     */
-    private fun onWake(event: VoiceActivationEvent) {
-        when {
-            closing.value -> Unit
-            event is VoiceActivationEvent.Activated -> offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
-        }
     }
 
     /** Setup first, then the microphone permission, then start. */
@@ -426,7 +417,7 @@ class VoiceModeController(
             current.job.cancelAndJoin()
         }
         // The loop already gave the microphone back when it went to rest; this covers a session that never got that far.
-        wake?.reclaim()
+        engines.wakeActivations?.reclaim()
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
         mutablePartialTranscript.value = null
