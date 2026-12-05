@@ -20,6 +20,7 @@ import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
 import com.letta.mobile.data.voice.host.v2.live.LiveEventType
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
 import com.letta.mobile.data.voice.host.v2.turn.TurnFocus
@@ -106,7 +107,7 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
             // The driver queues its update before ready; the wire handshake sends it after session.created.
             LiveVoiceCommand.SessionUpdate, is LiveVoiceCommand.Playback -> null
             is LiveVoiceCommand.AppendAudio -> LiveClientEvents.append(Base64.encode(audio))
-            is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(itemId.value, CallSample(position.value))
+            is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(LiveItemId(itemId.value), CallSample(position.value))
             LiveVoiceCommand.CancelResponse -> LiveClientEvents.cancelResponse()
             LiveVoiceCommand.CancelAutoEnd -> cancelEnd(proposal)
             LiveVoiceCommand.CommitAudio, LiveVoiceCommand.ClearAudio, LiveVoiceCommand.End -> fixedClientEvents.getValue(this)
