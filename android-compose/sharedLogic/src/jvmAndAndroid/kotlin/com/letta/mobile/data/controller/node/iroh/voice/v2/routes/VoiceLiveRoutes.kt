@@ -77,14 +77,19 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
             val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"))
             current.set(call)
+            var started = false
             try {
-                val conversation = conversations.conversationFor(agent, target.focus?.takeIf { it.agentId == agent }?.conversationId)
+                val conversation = conversations.conversationFor(
+                    agent, target.focus?.takeIf { it.agentId == agent }?.conversationId,
+                )
                 if (!devices.isActive(peer, epoch)) adminError("voice.v2.standby")
                 scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
-                voiceWire(LiveStartResult.serializer(), LiveStartResult(call.id, agent, conversation, LiveTransport(audioFormat = LiveAudioFormat.OPUS)))
-            } catch (failure: Exception) {
-                end(call)
-                throw failure
+                voiceWire(
+                    LiveStartResult.serializer(),
+                    LiveStartResult(call.id, agent, conversation, LiveTransport(audioFormat = LiveAudioFormat.OPUS)),
+                ).also { started = true }
+            } finally {
+                if (!started) end(call)
             }
         }
         router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
