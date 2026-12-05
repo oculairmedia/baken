@@ -23,13 +23,93 @@ class OpusStreamMathTest {
     }
 
     @Test
-    fun granulesIncludePreSkip() {
-        assertEquals(3840L + 960 * 3, granuleAfterPackets(3840, 3))
-        // Real input shorter than the packets carry: 100 ms of 24 kHz = 4800 granules.
-        assertEquals(3840L + 4800, endGranule(3840, 2400, 24000, 6))
+    fun granulesCountDecodedSamplesWithoutAddingPreSkip() {
+        // RFC 7845 section 4: a non-final granule is the 48 kHz samples decoded so far, pre-skip included.
+        assertEquals(960L * 3, granuleAfterPackets(3))
+        // Real input shorter than the packets carry: pre-skip 3840 + 100 ms of 24 kHz (4800 granules).
+        assertEquals(3840L + 4800, endGranule(3840, 2400, 24000, 10))
         // Never beyond what the packets carry, never before the previous page.
-        assertEquals(granuleAfterPackets(3840, 2), endGranule(3840, 999_999, 24000, 2))
-        assertEquals(granuleAfterPackets(3840, 1), endGranule(3840, 0, 24000, 2))
+        assertEquals(granuleAfterPackets(2), endGranule(3840, 999_999, 24000, 2))
+        assertEquals(granuleAfterPackets(1), endGranule(312, 0, 24000, 2))
+    }
+
+    @Test
+    fun aConformingDecoderKeepsExactlyTheInputLength() {
+        // Pre-skip 312, 80 ms of 24 kHz input (1920 samples = 3840 at 48 kHz), five 20 ms packets.
+        val preSkip = 312
+        val final = endGranule(preSkip, 1920, 24000, 5)
+        assertEquals(312L + 3840, final)
+        // Decoder arithmetic: total decoded = 5 * 960 = 4800; drop the pre-skip at the start and trim
+        // the end padding to the final granule.
+        val decoded = 5 * 960L
+        val kept = minOf(decoded, final) - preSkip
+        assertEquals(3840L, kept)
+        assertEquals(3840L, retainedSamples48k(final, preSkip))
+        assertEquals(1920L, retainedSamples(final, preSkip, 24000))
+    }
+
+    @Test
+    fun retainedSamplesNeverGoNegative() {
+        assertEquals(0L, retainedSamples48k(100, 312))
+        assertEquals(0L, retainedSamples(0, 312, 24000))
+    }
+
+    @Test
+    fun decodedPathAppliesPreSkipAtTheActualRateAndResamplesToTheRequestedRate() {
+        // Requested 24 kHz, codec outputs 48 kHz: pre-skip 312 @48k is dropped before resampling.
+        val path = DecodedPcmPath(preSkip48k = 312, requestedRate = 24000)
+        path.onOutputRate(48000)
+        val raw = ShortArray(312 + 4800) { if (it < 312) 7000 else 0 }
+        val out = path.accept(raw) + path.finish()
+        // 4800 kept 48 kHz samples -> 2400 at 24 kHz, and the pre-skip junk (7000) did not leak in.
+        assertEquals(2400, out.size)
+        assertTrue(out.all { it.toInt() == 0 })
+    }
+
+    @Test
+    fun decodedPathUsesTheDirectPathWhenRatesMatch() {
+        val path = DecodedPcmPath(preSkip48k = 960, requestedRate = 24000) // 480 samples at 24 kHz
+        path.onOutputRate(24000)
+        val first = path.accept(ShortArray(400) { 1 })
+        val second = path.accept(ShortArray(200) { (it + 10).toShort() })
+        assertEquals(0, first.size)
+        assertContentEquals(ShortArray(120) { (it + 90).toShort() }, second)
+        assertEquals(0, path.finish().size)
+    }
+
+    @Test
+    fun decodedPathAssumesTheRequestedRateWhenTheCodecNeverReportsOne() {
+        val path = DecodedPcmPath(preSkip48k = 96, requestedRate = 24000)
+        assertEquals(10, path.accept(ShortArray(58)).size)
+    }
+
+    @Test
+    fun decodedPathTrimsEndPaddingToTheFinalGranule() {
+        // Pre-skip 312, 3840 real 48 kHz samples; the codec emits 5 * 960 = 4800 samples at 48 kHz.
+        val path = DecodedPcmPath(preSkip48k = 312, requestedRate = 48000)
+        path.onOutputRate(48000)
+        path.endOfStream(endGranule(312, 1920, 24000, 5))
+        val chunks = List(5) { path.accept(ShortArray(960) { 1 }) }
+        assertEquals(3840, chunks.sumOf { it.size } + path.finish().size)
+    }
+
+    @Test
+    fun decodedPathWithoutEndPaddingIsUntouched() {
+        val path = DecodedPcmPath(preSkip48k = 312, requestedRate = 48000)
+        path.onOutputRate(48000)
+        path.endOfStream(312L + 4800) // final granule equals everything decoded
+        assertEquals(4800, path.accept(ShortArray(5112)).size)
+    }
+
+    @Test
+    fun decodedPathRejectsAChangingRateAndUseAfterFinish() {
+        val path = DecodedPcmPath(0, 24000)
+        path.onOutputRate(48000)
+        path.onOutputRate(48000)
+        assertFailsWith<IllegalStateException> { path.onOutputRate(24000) }
+        assertFailsWith<IllegalArgumentException> { DecodedPcmPath(0, 24000).onOutputRate(0) }
+        path.finish()
+        assertFailsWith<IllegalStateException> { path.accept(ShortArray(1)) }
     }
 
     @Test
@@ -41,23 +121,27 @@ class OpusStreamMathTest {
     }
 
     @Test
-    fun pagerHoldsLastPacketAndEndsWithFlaggedPageAfterPreSkip() {
+    fun pagerHoldsLastPacketAndEndsWithFlaggedPageTrimmedToInput() {
         val pager = OggOpusPager(OggOpusWriter(7), 24000)
         val reader = OggOpusReader()
         val packets = mutableListOf<OggPacket>()
-        var stream = pager.headers(head(3840), tags)
-        assertContentEquals(ByteArray(0), pager.headers(head(3840), tags))
-        repeat(3) { stream += pager.packet(byteArrayOf(it.toByte(), 1)) }
-        pager.inputConsumed(1200) // 50 ms of real 24 kHz input = 2400 granules at 48 kHz
+        var stream = pager.headers(head(312), tags)
+        assertContentEquals(ByteArray(0), pager.headers(head(312), tags))
+        repeat(5) { stream += pager.packet(byteArrayOf(it.toByte(), 1)) }
+        pager.inputConsumed(1920) // 80 ms of real 24 kHz input = 3840 granules at 48 kHz
         stream += pager.finish()
         assertContentEquals(ByteArray(0), pager.finish())
         packets += reader.append(stream)
-        assertEquals(5, packets.size)
-        // Headers, then each page counts the pre-skip; the last is trimmed to the real input length.
-        assertEquals(listOf(0L, 0L, 3840L + 960, 3840L + 1920, 3840L + 2400), packets.map { it.granulePosition })
+        assertEquals(7, packets.size)
+        // Headers, then plain packet counts; the last is preSkip + real input length (RFC 7845 section 4).
+        val granules = packets.map { it.granulePosition }
+        assertEquals(listOf(0L, 0L, 960L, 1920L, 2880L, 3840L, 312L + 3840), granules)
+        // A conforming decoder drops the pre-skip and keeps exactly the 3840 input samples.
+        assertEquals(3840L, granules.last() - 312)
+        assertEquals(listOf(false, false, false, false, false, false, true), packets.map { it.endOfStream })
         // The last page carries the end-of-stream flag (bit 4 of the header type); earlier ones do not.
         val flags = pageFlags(stream)
-        assertEquals(listOf(false, false, false, false, true), flags)
+        assertEquals(listOf(false, false, false, false, false, false, true), flags)
     }
 
     @Test

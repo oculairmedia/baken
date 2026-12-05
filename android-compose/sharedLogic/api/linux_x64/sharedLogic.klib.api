@@ -7930,6 +7930,7 @@ abstract interface com.letta.mobile.data.voice.audio.opus/OpusCodec { // com.let
 abstract interface com.letta.mobile.data.voice.audio.opus/OpusDecoder { // com.letta.mobile.data.voice.audio.opus/OpusDecoder|null[0]
     abstract fun close() // com.letta.mobile.data.voice.audio.opus/OpusDecoder.close|close(){}[0]
     abstract fun decode(kotlin/ByteArray): kotlin/ShortArray // com.letta.mobile.data.voice.audio.opus/OpusDecoder.decode|decode(kotlin.ByteArray){}[0]
+    abstract fun finish(): kotlin/ShortArray // com.letta.mobile.data.voice.audio.opus/OpusDecoder.finish|finish(){}[0]
 }
 
 abstract interface com.letta.mobile.data.voice.audio.opus/OpusEncoder { // com.letta.mobile.data.voice.audio.opus/OpusEncoder|null[0]
@@ -72601,16 +72602,19 @@ final class com.letta.mobile.data.voice.audio.opus/OggOpusWriter { // com.letta.
 }
 
 final class com.letta.mobile.data.voice.audio.opus/OggPacket { // com.letta.mobile.data.voice.audio.opus/OggPacket|null[0]
-    constructor <init>(kotlin/ByteArray, kotlin/Long) // com.letta.mobile.data.voice.audio.opus/OggPacket.<init>|<init>(kotlin.ByteArray;kotlin.Long){}[0]
+    constructor <init>(kotlin/ByteArray, kotlin/Long, kotlin/Boolean = ...) // com.letta.mobile.data.voice.audio.opus/OggPacket.<init>|<init>(kotlin.ByteArray;kotlin.Long;kotlin.Boolean){}[0]
 
     final val bytes // com.letta.mobile.data.voice.audio.opus/OggPacket.bytes|{}bytes[0]
         final fun <get-bytes>(): kotlin/ByteArray // com.letta.mobile.data.voice.audio.opus/OggPacket.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val endOfStream // com.letta.mobile.data.voice.audio.opus/OggPacket.endOfStream|{}endOfStream[0]
+        final fun <get-endOfStream>(): kotlin/Boolean // com.letta.mobile.data.voice.audio.opus/OggPacket.endOfStream.<get-endOfStream>|<get-endOfStream>(){}[0]
     final val granulePosition // com.letta.mobile.data.voice.audio.opus/OggPacket.granulePosition|{}granulePosition[0]
         final fun <get-granulePosition>(): kotlin/Long // com.letta.mobile.data.voice.audio.opus/OggPacket.granulePosition.<get-granulePosition>|<get-granulePosition>(){}[0]
 
     final fun component1(): kotlin/ByteArray // com.letta.mobile.data.voice.audio.opus/OggPacket.component1|component1(){}[0]
     final fun component2(): kotlin/Long // com.letta.mobile.data.voice.audio.opus/OggPacket.component2|component2(){}[0]
-    final fun copy(kotlin/ByteArray = ..., kotlin/Long = ...): com.letta.mobile.data.voice.audio.opus/OggPacket // com.letta.mobile.data.voice.audio.opus/OggPacket.copy|copy(kotlin.ByteArray;kotlin.Long){}[0]
+    final fun component3(): kotlin/Boolean // com.letta.mobile.data.voice.audio.opus/OggPacket.component3|component3(){}[0]
+    final fun copy(kotlin/ByteArray = ..., kotlin/Long = ..., kotlin/Boolean = ...): com.letta.mobile.data.voice.audio.opus/OggPacket // com.letta.mobile.data.voice.audio.opus/OggPacket.copy|copy(kotlin.ByteArray;kotlin.Long;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.audio.opus/OggPacket.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.audio.opus/OggPacket.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.audio.opus/OggPacket.toString|toString(){}[0]
@@ -85219,6 +85223,8 @@ final const val com.letta.mobile.data.transport.appserver/APP_SERVER_STREAM_HEAR
     final fun <get-APP_SERVER_STREAM_HEARTBEAT_MS>(): kotlin/Long // com.letta.mobile.data.transport.appserver/APP_SERVER_STREAM_HEARTBEAT_MS.<get-APP_SERVER_STREAM_HEARTBEAT_MS>|<get-APP_SERVER_STREAM_HEARTBEAT_MS>(){}[0]
 final const val com.letta.mobile.data.transport.appserver/APP_SERVER_TIMELINE_BACKEND_ID // com.letta.mobile.data.transport.appserver/APP_SERVER_TIMELINE_BACKEND_ID|{}APP_SERVER_TIMELINE_BACKEND_ID[0]
     final fun <get-APP_SERVER_TIMELINE_BACKEND_ID>(): kotlin/String // com.letta.mobile.data.transport.appserver/APP_SERVER_TIMELINE_BACKEND_ID.<get-APP_SERVER_TIMELINE_BACKEND_ID>|<get-APP_SERVER_TIMELINE_BACKEND_ID>(){}[0]
+final const val com.letta.mobile.data.voice.audio.opus/MAX_OGG_PACKET_BYTES // com.letta.mobile.data.voice.audio.opus/MAX_OGG_PACKET_BYTES|{}MAX_OGG_PACKET_BYTES[0]
+    final fun <get-MAX_OGG_PACKET_BYTES>(): kotlin/Int // com.letta.mobile.data.voice.audio.opus/MAX_OGG_PACKET_BYTES.<get-MAX_OGG_PACKET_BYTES>|<get-MAX_OGG_PACKET_BYTES>(){}[0]
 final const val com.letta.mobile.ui.ambient/AMBIENT_GLOW_MAIN_PREMULTIPLIED // com.letta.mobile.ui.ambient/AMBIENT_GLOW_MAIN_PREMULTIPLIED|{}AMBIENT_GLOW_MAIN_PREMULTIPLIED[0]
     final fun <get-AMBIENT_GLOW_MAIN_PREMULTIPLIED>(): kotlin/String // com.letta.mobile.ui.ambient/AMBIENT_GLOW_MAIN_PREMULTIPLIED.<get-AMBIENT_GLOW_MAIN_PREMULTIPLIED>|<get-AMBIENT_GLOW_MAIN_PREMULTIPLIED>(){}[0]
 final const val com.letta.mobile.ui.ambient/AMBIENT_GLOW_MAIN_UNPREMULTIPLIED // com.letta.mobile.ui.ambient/AMBIENT_GLOW_MAIN_UNPREMULTIPLIED|{}AMBIENT_GLOW_MAIN_UNPREMULTIPLIED[0]

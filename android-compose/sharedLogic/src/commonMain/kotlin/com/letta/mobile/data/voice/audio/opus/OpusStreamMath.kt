@@ -27,18 +27,30 @@ internal fun opusPreSkip(head: ByteArray): Int {
 /** Pre-skip converted to samples at [rate] (decoded PCM). */
 internal fun preSkipSamples(preSkip: Int, rate: Int): Int = preSkip * rate / OGG_OPUS_RATE
 
-/** Granule position after [packets] 20 ms packets: Ogg Opus counts the pre-skip in the granule. */
-internal fun granuleAfterPackets(preSkip: Int, packets: Long): Long = preSkip + packets * PACKET_GRANULES
+/**
+ * Granule position after [packets] 20 ms packets. RFC 7845 section 4: a granule is the total number of
+ * 48 kHz samples the decoder has produced since the start of the stream, pre-skip samples included
+ * (the decoder discards them afterwards: PCM position = granule - pre-skip). So it is just the packets
+ * decoded so far; the pre-skip is not added on top.
+ */
+internal fun granuleAfterPackets(packets: Long): Long = packets * PACKET_GRANULES
 
 /**
- * Granule of the final page: the pre-skip plus the real input length at 48 kHz, never past what the
- * emitted [packets] could carry and never before the previous page.
+ * Granule of the final page (RFC 7845 section 4.4 end trimming): the pre-skip plus the real input
+ * length at 48 kHz, so the decoder keeps exactly the input length once it drops the pre-skip. It never
+ * exceeds what the emitted [packets] decode to and never falls before the previous page.
  */
 internal fun endGranule(preSkip: Int, inputSamples: Long, inputRate: Int, packets: Long): Long {
-    val carried = granuleAfterPackets(preSkip, packets)
     val real = preSkip + inputSamples * OGG_OPUS_RATE / inputRate
-    return real.coerceIn(granuleAfterPackets(preSkip, packets - 1).coerceAtLeast(0), carried)
+    return real.coerceIn(granuleAfterPackets((packets - 1).coerceAtLeast(0)), granuleAfterPackets(packets))
 }
+
+/** Samples a decoder keeps at 48 kHz for a stream whose final page has [finalGranule]. */
+internal fun retainedSamples48k(finalGranule: Long, preSkip: Int): Long = (finalGranule - preSkip).coerceAtLeast(0)
+
+/** [retainedSamples48k] scaled to PCM at [rate]. */
+internal fun retainedSamples(finalGranule: Long, preSkip: Int, rate: Int): Long =
+    retainedSamples48k(finalGranule, preSkip) * rate / OGG_OPUS_RATE
 
 /** Drops the first samples of a decoded stream (the Ogg pre-skip) across successive chunks. */
 internal class PreSkip(private var remaining: Int) {
@@ -98,7 +110,7 @@ internal class OggOpusPager(private val writer: OggOpusWriter, private val input
     private fun page(packet: ByteArray, endOfStream: Boolean): ByteArray {
         packets++
         val granule = if (endOfStream) endGranule(preSkip, inputSamples, inputRate, packets)
-        else granuleAfterPackets(preSkip, packets)
+        else granuleAfterPackets(packets)
         return writer.page(packet, granule, endOfStream)
     }
 }
