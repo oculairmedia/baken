@@ -153,13 +153,6 @@ class PendingJoins(
         return channel
     }
 
-    private fun dialFailed(request: JoinRequest, e: Exception): Nothing {
-        Telemetry.event(
-            "IrohJoin", "join.dial_failed", "browser" attr request.browser.hex,
-            "error" attr (e::class.simpleName ?: "error"),
-        )
-        refuse(JoinRefusalCode.UNREACHABLE)
-    }
 
     /** Ends [entry] when the browser hangs up or reports a mismatch, or when its time is up. */
     private suspend fun watch(entry: Pending) {
@@ -219,3 +212,11 @@ class PendingJoins(
 }
 
 private fun refuse(code: JoinRefusalCode): Nothing = adminError(code.message)
+
+private fun dialFailed(request: JoinRequest, e: Exception): Nothing {
+    Telemetry.event(
+        "IrohJoin", "join.dial_failed", "browser" attr request.browser.hex,
+        "error" attr (e::class.simpleName ?: "error"),
+    )
+    refuse(JoinRefusalCode.UNREACHABLE)
+}
