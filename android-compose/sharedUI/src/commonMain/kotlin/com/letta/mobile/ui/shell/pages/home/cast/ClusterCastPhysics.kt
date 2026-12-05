@@ -4,14 +4,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
 /**
- * The cast settled by Kuiver's force-directed layout ([KuiverCluster]): Kuiver relaxes the crew into
- * an organic cluster around an anchor. This adapter then pins the anchor to the
- * field's bottom-left corner, folds the cluster into the field, hands the spots nearest the corner to
+ * The cast settled around an attractor in the field's bottom-left corner: [SpiralCluster] gives the
+ * crew an organic cluster shape, and this adapter pins it to the corner, hands the spots nearest the corner to
  * the most active mascots, and moves each one the least it must to stay inside the field and clear
  * of the guards, the held mascots and the ones already placed ([CastSpotSearch]).
  */
-internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
-    private val cluster = KuiverCluster()
+internal class ClusterCastPhysics(private val tuning: CastTuning) : CastPhysics {
+    private val cluster = SpiralCluster()
     private val search = CastSpotSearch(tuning.step)
 
     override fun settle(bodies: List<CastBody>, field: CastField, held: Map<String, Offset>): Map<String, Offset> {
@@ -19,7 +18,7 @@ internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
         // Busiest first; a tie keeps the order the bodies came in (sortedByDescending is stable).
         val ranked = bodies.sortedByDescending { it.activity }
         val gap = if (field.huddled) tuning.huddleGap else tuning.gap
-        val spots = cluster.spots(ranked, ranked.map { it.tile * it.bodyShare }.average().toFloat() + gap)
+        val spots = cluster.spots(ranked.size, ranked.map { it.tile * it.bodyShare }.average().toFloat() + gap)
         val placing = Placing(field, gap, field.guards.map { it.inflate(tuning.guardMargin) })
         ranked.filter { it.id in held }.forEach { body -> placing.put(body, CastRules.keepInside(body, held.getValue(body.id), field)) }
         ranked.filterNot { it.id in held }.forEachIndexed { rank, body ->

@@ -47,7 +47,7 @@ import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
 import com.letta.mobile.ui.shell.pages.home.cast.CastRules
 import com.letta.mobile.ui.shell.pages.home.cast.CastSlot
 import com.letta.mobile.ui.shell.pages.home.cast.CastTuning
-import com.letta.mobile.ui.shell.pages.home.cast.KuiverCastPhysics
+import com.letta.mobile.ui.shell.pages.home.cast.ClusterCastPhysics
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.MascotCastSim
 import com.letta.mobile.ui.shell.tokens.ShellDimens
@@ -91,7 +91,7 @@ internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifie
 @Stable
 internal class CastStage {
     val frame = mutableStateOf(Rect.Zero)
-    val sim = MascotCastSim(KuiverCastPhysics(castTuning()))
+    val sim = MascotCastSim(ClusterCastPhysics(castTuning()))
     val motion = CastMotion(stiffness = Spring.StiffnessMediumLow, enterSeconds = LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND)
     val commands = Channel<CastCommand>(Channel.UNLIMITED)
 
@@ -124,7 +124,7 @@ internal sealed interface CastCommand {
 private class CastActors(val scene: GreetingScene, val cast: GreetingCast, val stage: CastStage)
 
 /**
- * The cast over the container. Kuiver (behind [MascotCastSim]) settles the crew toward the
+ * The cast over the container. The sim (behind [MascotCastSim]) settles the crew toward the
  * container's bottom-left corner, the busiest today nearest it, clear of every guard on the page
  * that reaches into the container (the greeting's lines, the running row, Recent, the rail). Only the
  * agents that found room are the reducer's cast, so its neighbours are the ones the user sees.
