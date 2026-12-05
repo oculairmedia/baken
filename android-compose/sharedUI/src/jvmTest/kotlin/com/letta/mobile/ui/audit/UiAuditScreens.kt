@@ -18,7 +18,6 @@ import com.letta.mobile.ui.chat.surface.ChatSurface
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.devfixtures.FakePluginCatalog
 import com.letta.mobile.ui.devfixtures.FixtureChatSessionPort
-import com.letta.mobile.ui.devfixtures.MicStandIn
 import com.letta.mobile.ui.devfixtures.PhoneFixtures
 import com.letta.mobile.ui.devfixtures.StandInMascotHost
 import com.letta.mobile.ui.mascot.FakeMascotShell
@@ -363,7 +362,7 @@ private fun ChatPage(presentation: ChatSurfacePresentation, withCanvas: Boolean,
                     presentation = presentation,
                     onIntent = {},
                     host = ChatSurfaceHost(openCanvas = {}, openAgentPane = {}, openAgentSwitcher = {}, showOnCanvas = {}),
-                    platform = ChatSurfacePlatform(showKeyboardHints = true, voiceInput = { _ -> MicStandIn() }),
+                    platform = ChatSurfacePlatform(showKeyboardHints = true),
                     canvas = if (withCanvas) { { _ -> CanvasWorkspace(showTitle = false) } } else null,
                     modifier = modifier,
                 )
