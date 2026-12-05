@@ -92,10 +92,9 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
         val started = start()
         callId = started.callId
         val transport = started.transport
-        if (transport.alpn != HostVoiceV2Wire.LIVE_ALPN || transport.sampleRateHz != HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ ||
-            transport.audioFormat != LiveAudioFormat.OPUS
+        if (transport.alpn != HostVoiceV2Wire.LIVE_ALPN || transport.sampleRateHz != HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ
         ) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
-        if (transport.channels != 1) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
+        if (transport.channels != 1 || transport.audioFormat != LiveAudioFormat.OPUS) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
         return checkNotNull(link.openLiveStream(transport.alpn)).also { stream = it }
     }
 
@@ -112,9 +111,11 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
             LiveVoiceCommand.ClearAudio -> LiveEvent(LiveEventType.AUDIO_CLEAR)
             is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(itemId.value, CallSample(position.value))
             LiveVoiceCommand.CancelResponse -> LiveClientEvents.cancelResponse()
-            LiveVoiceCommand.CancelAutoEnd -> proposal?.let(LiveClientEvents::cancelEnd)
+            LiveVoiceCommand.CancelAutoEnd -> cancelEnd(proposal)
             LiveVoiceCommand.End -> LiveEvent(LiveEventType.END, reason = "user")
     }
+
+    private fun cancelEnd(proposal: EndProposalId?): LiveEvent? = proposal?.let(LiveClientEvents::cancelEnd)
 
     override suspend fun close() {
         try {
@@ -138,14 +139,18 @@ private fun liveError(code: String?): VoiceErrorCode = when (code) {
 private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? {
     return when (type) {
         LiveEventType.SESSION_CREATED -> LiveVoiceEvent.Ready
-        LiveEventType.SPEECH_STARTED -> LiveVoiceEvent.SpeechStarted
-        LiveEventType.SPEECH_STOPPED -> LiveVoiceEvent.SpeechStopped
         LiveEventType.RESPONSE_DONE -> LiveVoiceEvent.ResponseDone
         LiveEventType.END_PROPOSED -> LiveVoiceEvent.AutoEndProposed
         LiveEventType.ENDED -> LiveVoiceEvent.Ended
         LiveEventType.ERROR -> LiveVoiceEvent.Error(liveError(error?.code))
-        else -> toOutputEvent()
+        else -> toSpeechEvent() ?: toOutputEvent()
     }
+}
+
+private fun LiveEvent.toSpeechEvent(): LiveVoiceEvent? = when (type) {
+    LiveEventType.SPEECH_STARTED -> LiveVoiceEvent.SpeechStarted
+    LiveEventType.SPEECH_STOPPED -> LiveVoiceEvent.SpeechStopped
+    else -> null
 }
 
 private fun LiveEvent.toOutputEvent(): LiveVoiceEvent? {
