@@ -42,14 +42,16 @@ internal fun playbackDecision(
     taskId: String,
     deviceId: String,
     connectedHeadsetId: String?,
-): SpokenUpdatePlaybackDecision =
-    if (
-        grant.state == SpokenUpdateGrantState.CONSUMED &&
-        grant.scope.taskId == taskId &&
-        grant.scope.deviceId == deviceId &&
-        grant.scope.headsetId == connectedHeadsetId
-    ) {
+): SpokenUpdatePlaybackDecision {
+    if (grant.state != SpokenUpdateGrantState.CONSUMED) return SpokenUpdatePlaybackDecision.STOP
+    return if (grant.scope.matchesRoute(taskId, deviceId, connectedHeadsetId)) {
         SpokenUpdatePlaybackDecision.CONTINUE
     } else {
         SpokenUpdatePlaybackDecision.STOP
     }
+}
+
+private fun SpokenUpdateScope.matchesRoute(taskId: String, deviceId: String, headsetId: String?): Boolean {
+    if (this.taskId != taskId || this.deviceId != deviceId) return false
+    return this.headsetId == headsetId
+}
