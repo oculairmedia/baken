@@ -81,7 +81,9 @@ class V2HostTurnLinkTest : FunSpec({
     test("an agent target names the agent and, when one is open, its conversation as focus") {
         val (link, host) = link(listOf(done("ignored")))
         link.startTurn(
-            HostTurnRequest(VoiceTurnRef("v"), VoiceText("hi"), HostTurnTarget.Agent(HostAgentRef("agent-a"), HostConversationRef("conv-9"))),
+            HostTurnRequest(
+                VoiceTurnRef("v"), VoiceText("hi"), HostTurnTarget.Agent(HostAgentRef("agent-a"), HostConversationRef("conv-9")),
+            ),
         ).toList()
         val target = host.calls.single().second["target"]!!.jsonObject
         target["agent_id"]!!.jsonPrimitive.content shouldBe "agent-a"
