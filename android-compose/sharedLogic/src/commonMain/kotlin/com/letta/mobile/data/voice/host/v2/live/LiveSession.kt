@@ -42,7 +42,8 @@ object LiveClientEvents {
         LiveEvent(type = LiveEventType.ITEM_TRUNCATE, itemId = itemId.value, contentIndex = 0, audioEndSample = playedSamples)
 
     /** Stops the current response. */
-    fun cancelResponse(responseId: LiveResponseId? = null): LiveEvent = LiveEvent(type = LiveEventType.RESPONSE_CANCEL, responseId = responseId?.value)
+    fun cancelResponse(responseId: LiveResponseId? = null): LiveEvent =
+        LiveEvent(type = LiveEventType.RESPONSE_CANCEL, responseId = responseId?.value)
 
     /** Cancels the host's end proposal. */
     fun cancelEnd(proposalId: EndProposalId): LiveEvent = LiveEvent(type = LiveEventType.END_CANCEL, proposalId = proposalId)
