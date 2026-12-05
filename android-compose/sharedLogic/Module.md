@@ -19,6 +19,22 @@ facilities. Android, host-native and wasmJs actuals implement their declared sea
 appearing here does not mean its native runtime is available on every target. These package
 overviews describe responsibilities, not deployment health or remote-server capabilities.
 
+# Package com.letta.mobile.data.controller.node.iroh.join
+
+Host-side Iroh browser-join transport, pending requests and administrative approval handlers.
+
+# Package com.letta.mobile.data.hash
+
+Portable SHA-256 hashing used by shared protocol implementations.
+
+# Package com.letta.mobile.data.pairing.join
+
+Browser-join request, channel and wire contracts, including comparison-code derivation.
+
+# Package com.letta.mobile.data.pairing.join.machine
+
+Browser and approving-device state machines for the explicit browser-join flow.
+
 # Package com.letta.mobile.appserver
 
 Host App Server command specifications and argument validation shared by the command-line entry points. Keep process launching in host bindings; construct validated arguments with `buildAppServerServeCommand` and configure them through [AppServerServeSpec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.appserver/-app-server-serve-spec/index.html). Smoke-run scenarios live in the separate `:appserver-testkit` module.
