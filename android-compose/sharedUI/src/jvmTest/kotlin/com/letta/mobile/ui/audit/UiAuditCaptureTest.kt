@@ -64,9 +64,8 @@ class UiAuditCaptureTest {
      * it, so no page control may sit under the header's pills. The open drawer covers the page anyway.
      */
     private fun UiAuditScreenRecord.controlsUnderFloatingHeader(): List<String> {
-        if (screen.kind == ShellPageKind.Chat || screen.state == "beside-chat" || screen.state == UiAuditStates.DRAWER_OPEN) {
-            return emptyList()
-        }
+        if (screen.kind == ShellPageKind.Chat) return emptyList()
+        if (screen.state in setOf("beside-chat", UiAuditStates.DRAWER_OPEN)) return emptyList()
         val pills = actions.filter { it.label.startsWith(SWITCH_AGENT) || it.label == AGENTS_MENU }
         return actions.filterNot { it in pills }.mapNotNull { action ->
             pills.firstOrNull { pill -> action.boundsDp.overlaps(pill.boundsDp) }?.let { "$id: '${action.label}' under '${it.label}'" }
