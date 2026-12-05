@@ -28,6 +28,7 @@ import com.letta.mobile.ui.memory.MemoryGraphRenderTest
 import com.letta.mobile.ui.modelcontrol.ModelControlUiFixtures
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPane
 import com.letta.mobile.ui.shell.ShellPageContent
+import com.letta.mobile.ui.shell.belowFloatingChrome
 import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView
 import com.letta.mobile.ui.shell.pages.plugins.PluginsPageBinding
 import com.letta.mobile.ui.shell.pages.plugins.shellPluginsPage
@@ -67,15 +68,26 @@ internal class UiAuditScreen(
 
 private fun ShellPageKind.routeName(): String = name.replace(Regex("([a-z])([A-Z])"), "$1-$2").lowercase()
 
-/** A shell page in the workspace: [chrome] around [page] drawn for [destination]. */
+/**
+ * A shell page in the workspace: [chrome] around [page] drawn for [destination], resting below the
+ * floating chrome as [com.letta.mobile.ui.shell.ShellPage] places every page but the chat.
+ */
 private fun <D : ShellDestination> paged(chrome: UiAuditChrome, destination: D, page: ShellPageContent<D>): @Composable () -> Unit = {
-    UiAuditShell(chrome) { modifier -> page.Content(destination, modifier) }
+    UiAuditShell(chrome) { modifier ->
+        page.Content(destination, if (destination.kind == ShellPageKind.Chat) modifier else modifier.belowFloatingChrome())
+    }
 }
 
-/** Any page body in the workspace. */
-private fun framed(chrome: UiAuditChrome, page: @Composable (Modifier) -> Unit): @Composable () -> Unit = {
-    UiAuditShell(chrome, page)
+/** Any page body in the workspace; [belowChrome] false for the chat, which rests its own content below the chrome. */
+private fun framed(
+    chrome: UiAuditChrome,
+    belowChrome: Boolean = true,
+    page: @Composable (Modifier) -> Unit,
+): @Composable () -> Unit = {
+    UiAuditShell(chrome) { modifier -> page(if (belowChrome) modifier.belowFloatingChrome() else modifier) }
 }
+
+private const val SECTION_SCROLL_MILLIS = 2_000L
 
 private val chats = UiAuditChrome("Release train check-in", section = LensDestination.Conversations)
 
@@ -120,11 +132,15 @@ internal object UiAuditScreens {
         UiAuditScreen(
             ShellPageKind.Chat, UiAuditStates.LOADED,
             "A conversation: timeline with reasoning, a tool call and a reply, and the composer.",
-            content = framed(chats) { modifier -> ChatPage(ChatSurfacePresentation.ChatFirst, withCanvas = false, modifier) },
+            content = framed(chats, belowChrome = false) { modifier ->
+                ChatPage(ChatSurfacePresentation.ChatFirst, withCanvas = false, modifier)
+            },
         ),
         UiAuditScreen(
             ShellPageKind.Chat, "canvas-mode", "The conversation in canvas mode: the board first, the chat head docked.",
-            content = framed(chats) { modifier -> ChatPage(ChatSurfacePresentation.CanvasFirst, withCanvas = true, modifier) },
+            content = framed(chats, belowChrome = false) { modifier ->
+                ChatPage(ChatSurfacePresentation.CanvasFirst, withCanvas = true, modifier)
+            },
         ),
         UiAuditScreen(
             ShellPageKind.Chat, "conversations", "Every conversation across agents, pinned first then by day.", route = "chat-list",
@@ -148,7 +164,7 @@ internal object UiAuditScreens {
         UiAuditScreen(ShellPageKind.Canvas, UiAuditStates.LOADED, "A library board open as the page.") {
             UiAuditBoard { board ->
                 UiAuditShell(UiAuditChrome("Roadmap board")) { modifier ->
-                    CanvasWorkspace(modifier = modifier.fillMaxSize(), session = board.session, showTitle = true)
+                    CanvasWorkspace(modifier = modifier.belowFloatingChrome().fillMaxSize(), session = board.session, showTitle = true)
                 }
             }
         },
@@ -256,6 +272,8 @@ internal object UiAuditScreens {
         return opening + ShellSettingsSection.entries.map { section ->
             UiAuditScreen(
                 ShellPageKind.Settings, section.name.lowercase(), "Settings opened on its ${section.name} section.",
+                // The section scrolls into view after the page's first frame: give it time to land.
+                settleMillis = SECTION_SCROLL_MILLIS,
                 content = paged(chrome, ShellDestination.Settings(section), F.settingsLoaded),
             )
         }
