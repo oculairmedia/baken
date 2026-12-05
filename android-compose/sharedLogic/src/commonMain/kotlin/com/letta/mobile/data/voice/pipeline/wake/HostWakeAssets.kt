@@ -5,7 +5,6 @@ import com.letta.mobile.data.voice.wake.assets.AssetProgress
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
 import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
 import com.letta.mobile.data.voice.wake.assets.FileWakeAssetHandle
-import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
 import com.letta.mobile.data.voice.wake.assets.WakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.matchesPinnedBytes
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
