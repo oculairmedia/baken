@@ -101,7 +101,8 @@ fun BackgroundTasksPanel(
                 entries = subagents,
                 onOpenConversation = onOpenConversation,
                 onDismiss = dismiss,
-                modifier = Modifier.fillMaxHeight().padding(horizontal = LettaDimens.Space.lg),
+                alignSectionLabels = true,
+                modifier = Modifier.fillMaxHeight().padding(horizontal = LettaDimens.Space.xl),
                 now = now,
             )
         }

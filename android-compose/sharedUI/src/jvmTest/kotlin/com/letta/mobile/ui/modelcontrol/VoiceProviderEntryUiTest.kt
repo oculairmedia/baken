@@ -40,9 +40,6 @@ class VoiceProviderEntryUiTest {
     private val access = VoiceSetupAccess(store) { null }
     private val card = "${ProviderSettingsTags.CARD_PREFIX}$VOICE_PROVIDER_ID"
 
-    /** The stand-in pane's done callback, called to close it as the real pane would. */
-    private var closePane: ((Boolean) -> Unit)? = null
-
     private val actions = ProviderSettingsActions(
         management = ProviderManagementActions(
             onRefresh = {}, onQueryChange = {}, onFilterChange = {}, onToggleExpanded = {}, onExposedChange = {},
@@ -57,10 +54,7 @@ class VoiceProviderEntryUiTest {
         MaterialTheme(colorScheme = lightColorScheme()) {
             CompositionLocalProvider(
                 LocalVoiceSetup provides access,
-                LocalVoiceSetupPane provides { onDone ->
-                    closePane = onDone
-                    Text(PANE_TEXT)
-                },
+                LocalVoiceSetupPane provides { _ -> Text(PANE_TEXT) },
             ) {
                 Box(Modifier.size(width.dp, PANE_HEIGHT.dp)) { ProviderSettingsPane(ProviderManagementState(), actions) }
             }
@@ -68,16 +62,19 @@ class VoiceProviderEntryUiTest {
     }
 
     @Test
-    fun withoutAServerVoiceIsListedUnderOtherProvidersAndOpensItsPane() = runComposeUiTest {
+    fun voiceCardOpensProvidersPageAndBackReturnsToAccounts() = runComposeUiTest {
         showAccounts()
         onNodeWithText(ModelControlStrings.OTHER_PROVIDERS).assertIsDisplayed()
         onNodeWithTag(card).assertIsDisplayed().assert(hasText(ModelControlStrings.VOICE_DESCRIPTION))
         onNodeWithTag(ProviderIconTags.GLYPH_PREFIX + VOICE_PROVIDER_ID, useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag(card).performClick()
-        onNodeWithText(PANE_TEXT).assertIsDisplayed()
-        closePane?.invoke(false)
-        waitForIdle()
         onNodeWithText(PANE_TEXT).assertDoesNotExist()
+        onNodeWithTag(ProviderSettingsTags.VOICE_BACK).assertIsDisplayed()
+        onNodeWithTag("settings-row-voice-url").assertIsDisplayed()
+        onNodeWithTag(card).assertDoesNotExist()
+        onNodeWithTag(ProviderSettingsTags.VOICE_BACK).performClick()
+        onNodeWithTag(card).assertIsDisplayed()
+        onNodeWithTag(ProviderSettingsTags.VOICE_BACK).assertDoesNotExist()
     }
 
     @Test
@@ -105,6 +102,17 @@ class VoiceProviderEntryUiTest {
                 assertTrue(mark.left >= cardBounds.left && mark.right <= cardBounds.right, "mark outside its card at ${width}dp")
             }
         }
+    }
+
+    @Test
+    fun voicePageIsNotOfferedWithoutVoiceSupport() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                Box(Modifier.size(PANE_WIDTH.dp, PANE_HEIGHT.dp)) { ProviderSettingsPane(ProviderManagementState(), actions) }
+            }
+        }
+        onNodeWithTag(card).assertDoesNotExist()
+        onNodeWithTag(ProviderSettingsTags.NAV_PREFIX + "voice").assertDoesNotExist()
     }
 
     private companion object {

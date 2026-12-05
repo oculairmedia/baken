@@ -541,6 +541,7 @@ final enum class com.letta.mobile.ui.modelcontrol/ProviderSettingsPage : kotlin/
     enum entry ENDPOINTS // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.ENDPOINTS|null[0]
     enum entry MODELS // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.MODELS|null[0]
     enum entry SERVICES // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.SERVICES|null[0]
+    enum entry VOICE // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.VOICE|null[0]
 
     final val entries // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.modelcontrol/ProviderSettingsPage> // com.letta.mobile.ui.modelcontrol/ProviderSettingsPage.entries.<get-entries>|<get-entries>#static(){}[0]

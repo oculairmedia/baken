@@ -36,6 +36,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import com.letta.mobile.data.repository.modelcontrol.ProviderManagementState
+import com.letta.mobile.data.shell.SessionShellChatPort
+import com.letta.mobile.data.shell.ShellDestination
+import com.letta.mobile.data.shell.ShellWorkspaceNavigator
+import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.transport.appserver.AppServerPermissionMode
 import com.letta.mobile.data.voice.VoiceText
@@ -66,11 +71,21 @@ import com.letta.mobile.ui.chat.session.ChatComposerUiState
 import com.letta.mobile.ui.chat.session.ChatPermissionModeUiState
 import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
+import com.letta.mobile.ui.chat.voice.LocalOpenVoiceSettings
+import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.LocalVoiceMode
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
 import com.letta.mobile.ui.chat.voice.VoiceModeTags
 import com.letta.mobile.ui.chat.voice.VoiceSetupPaneHost
+import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
+import com.letta.mobile.ui.modelcontrol.ProviderFormActions
+import com.letta.mobile.ui.modelcontrol.ProviderManagementActions
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsActions
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsPages
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsPane
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsTags
+import com.letta.mobile.ui.shell.pages.VoiceProviderDestination
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.host.LettaInput
 import com.letta.mobile.ui.host.LocalLettaHost
@@ -428,6 +443,47 @@ class VoiceModeComposerUiTest {
         onNodeWithText("Voice mode needs a speech server and your consent.").assertExists()
         onNodeWithTag(VoiceModeTags.BUTTON).assert(stateDescription("Needs setup"))
         assertFalse(handle!!.controller.state.value.active)
+    }
+
+    @Test
+    fun missingSetupFromChatNavigatesToProvidersVoicePage() = runComposeUiTest {
+        val workspace = ShellWorkspaceState(ShellDestination.Chat())
+        val destination = VoiceProviderDestination(ShellWorkspaceNavigator(workspace, SessionShellChatPort()))
+        val access = VoiceSetupAccess(VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())) { null }
+        val actions = ProviderSettingsActions(
+            management = ProviderManagementActions(
+                onRefresh = {}, onQueryChange = {}, onFilterChange = {}, onToggleExpanded = {}, onExposedChange = {},
+                onProviderExposedChange = { _, _ -> }, onConnect = {}, onDisconnect = {},
+                form = ProviderFormActions(onChange = {}, onSubmit = {}, onDismiss = {}),
+                onConfirmDisconnect = {}, onDismissDisconnect = {},
+            ),
+            onOpenSignIn = {}, onCheckSignIn = {}, onDismissSignIn = {}, onEdit = {},
+        )
+        setContent {
+            val handle = rememberVoice(configured = false)
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalVoiceMode provides handle,
+                    LocalVoiceSetup provides access,
+                    LocalVoiceSetupPane provides { _ -> Text("voice setup pane") },
+                    LocalOpenVoiceSettings provides destination::open,
+                ) {
+                    if (workspace.page == ShellDestination.Providers) {
+                        val initial = remember { destination.takeInitialPage() }
+                        ProviderSettingsPane(ProviderManagementState(), actions, pages = ProviderSettingsPages(initial))
+                    } else {
+                        ChatComposerPanel(ComposerInputs(composer = composer, actions = RecordingChatActions()))
+                        VoiceSetupPaneHost(handle)
+                    }
+                }
+            }
+        }
+        onNodeWithTag(VoiceModeTags.BUTTON).performClick()
+        onNodeWithTag(ProviderSettingsTags.VOICE_BACK).assertExists()
+        onNodeWithTag("settings-row-voice-url").assertExists()
+        onNodeWithText("voice setup pane").assertDoesNotExist()
+        onNodeWithTag(ProviderSettingsTags.VOICE_BACK).performClick()
+        onNodeWithTag(ProviderSettingsTags.CARD_PREFIX + "voice").assertExists()
     }
 
     private fun stateDescription(text: String): SemanticsMatcher =

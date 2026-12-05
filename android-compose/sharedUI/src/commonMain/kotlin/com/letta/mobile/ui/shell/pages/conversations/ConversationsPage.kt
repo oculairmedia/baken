@@ -100,10 +100,14 @@ private fun ColumnScope.ConversationsPageRefreshable(actions: ConversationsPageA
 @Composable
 private fun ColumnScope.ConversationsRoster(state: ConversationsPageState, actions: ConversationsPageActions) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
-    ConversationsFilterRow(state.archiveFilter, actions, onShowArchived = { showArchived = true })
+    if (!actions.browseOnly) ConversationsFilterRow(state.archiveFilter, actions, onShowArchived = { showArchived = true })
     val ui = remember { ShellConversationListUi() }
     val panel = actions.conversations
     val sections = remember(state.pinned, state.groups) { conversationSections(state) }
+    if (actions.browseOnly) {
+        ConversationsRosterList(state, actions, sections, ui)
+        return
+    }
     LettaRefreshable(refreshing = false, onRefresh = actions.onReload, modifier = Modifier.fillMaxWidth().weight(1f)) {
         ConversationsRosterList(state, actions, sections, ui)
     }
@@ -137,7 +141,8 @@ private fun ConversationsRosterList(
             selection = RosterSelection(isSelected = ShellConversationRowModel::selected, onSelect = { panel.onConversationSelected(it.id) }),
             actions = RosterActions(
                 menu = { model, row ->
-                    model.shellConversationMenu(conversationRowActions(model, panel), ui, row, verbs) + actions.rowMenu(model)
+                    if (actions.browseOnly) emptyList()
+                    else model.shellConversationMenu(conversationRowActions(model, panel), ui, row, verbs) + actions.rowMenu(model)
                 },
                 rename = panel.onRenameConversation?.let(::conversationRename),
             ),
@@ -145,7 +150,10 @@ private fun ConversationsRosterList(
             empty = { LettaEmptyHint(emptyHint(state.archiveFilter), Modifier.padding(LettaDimens.Space.md)) },
         ),
         modifier = Modifier.fillMaxSize(),
-    ) { model, row -> ShellConversationRow(model, conversationRowActions(model, panel), row, ui) }
+    ) { model, row ->
+        val rowActions = conversationRowActions(model, panel).copy(allowArchive = !actions.browseOnly)
+        ShellConversationRow(model, rowActions, row, ui)
+    }
 }
 
 /** The pinned chats, then one section per agent headed by its name. */

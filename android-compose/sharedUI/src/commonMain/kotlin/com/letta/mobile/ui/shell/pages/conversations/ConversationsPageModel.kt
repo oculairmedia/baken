@@ -52,6 +52,7 @@ data class ConversationsPageActions(
     val onReload: () -> Unit = {},
     val onCreateAgent: (() -> Unit)? = null,
     val rowMenu: (ShellConversationRowModel) -> List<LettaMenuItem> = { emptyList() },
+    val browseOnly: Boolean = false,
 )
 
 /** What a host knows about the fleet's conversations, in platform-neutral terms. */

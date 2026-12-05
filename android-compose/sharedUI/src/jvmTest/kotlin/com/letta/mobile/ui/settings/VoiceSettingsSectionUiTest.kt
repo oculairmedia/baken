@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
@@ -47,6 +48,17 @@ class VoiceSettingsSectionUiTest {
         onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performClick()
         onNodeWithText("Saved.").assertExists()
         assertEquals(true, ready)
+        assertEquals(SpeechEndpointUrl("http://127.0.0.1:8880"), access.store.setup.value.endpoint.baseUrl)
+        assertNull(access.store.setup.value.gap)
+    }
+
+    @Test
+    fun providerPageSavesLocalServerAndConsent() = runComposeUiTest {
+        val access = access()
+        setContent { MaterialTheme { VoiceProviderPage(access) } }
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).performScrollTo().performTextInput("http://127.0.0.1:8880")
+        onNodeWithTag(row(VoiceSettingsKeys.CONSENT)).performScrollTo().performClick()
+        onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performScrollTo().performClick()
         assertEquals(SpeechEndpointUrl("http://127.0.0.1:8880"), access.store.setup.value.endpoint.baseUrl)
         assertNull(access.store.setup.value.gap)
     }
