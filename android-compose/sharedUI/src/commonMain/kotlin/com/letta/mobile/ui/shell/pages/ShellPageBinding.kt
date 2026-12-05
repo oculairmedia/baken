@@ -193,8 +193,7 @@ private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost
         DisposableEffect(workspace, controllers.memfs) {
             val unregister = workspace.interceptFocus { target ->
                 val files = controllers.memfs.state.value
-                if (target.agentId?.value != files.agentId && files.editor?.dirty == true) {
-                    if (target.agentId == null) return@interceptFocus false
+                if (target.agentId != null && target.agentId.value != files.agentId && files.editor?.dirty == true) {
                     pending.target = target
                     controllers.memfs.selectAgent(target.agentId.value)
                     view = com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView.Files
