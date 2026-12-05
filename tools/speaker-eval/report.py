@@ -22,28 +22,35 @@ def wilson(events, trials):
     return [max(0, (center - radius) / denominator), min(1, (center + radius) / denominator)]
 
 
+def adjudicated_trial(row):
+    outcome = row["decision"]
+    if outcome not in {"ACCEPT", "UNCERTAIN", "REJECT"}:
+        raise ValueError(f"invalid decision: {outcome!r}")
+    metric = METRICS[row["trial_kind"]]
+    key = tuple(row[field] for field in ("population", "reply_length", "mic_route"))
+    if any(not isinstance(value, str) or not value.strip() for value in key):
+        raise ValueError("population, reply_length and mic_route must be nonempty strings")
+    return (*key, metric), outcome
+
+
+def summarize_stratum(key, outcomes):
+    population, length, route, metric = key
+    trials = sum(outcomes.values())
+    # Uncertain owner attempts still require manual fallback, so count them as nonaccepts.
+    events = trials - outcomes["ACCEPT"] if metric == "owner_rejection" else outcomes["ACCEPT"]
+    lower, upper = wilson(events, trials)
+    return dict(population=population, reply_length=length, mic_route=route,
+                metric=metric, events=events, trials=trials, rate=events / trials,
+                confidence_bound=dict(method="wilson", level=0.95, lower=lower, upper=upper),
+                uncertain=outcomes["UNCERTAIN"])
+
+
 def report(rows):
     strata = {}
     for row in rows:
-        outcome = row["decision"]
-        if outcome not in {"ACCEPT", "UNCERTAIN", "REJECT"}:
-            raise ValueError(f"invalid decision: {outcome!r}")
-        metric = METRICS[row["trial_kind"]]
-        key = tuple(row[field] for field in ("population", "reply_length", "mic_route"))
-        if any(not isinstance(value, str) or not value.strip() for value in key):
-            raise ValueError("population, reply_length and mic_route must be nonempty strings")
-        strata.setdefault((*key, metric), Counter())[outcome] += 1
-    result = []
-    for (population, length, route, metric), outcomes in sorted(strata.items()):
-        trials = sum(outcomes.values())
-        # Uncertain owner attempts still require manual fallback, so count them as nonaccepts.
-        events = trials - outcomes["ACCEPT"] if metric == "owner_rejection" else outcomes["ACCEPT"]
-        lower, upper = wilson(events, trials)
-        result.append(dict(population=population, reply_length=length, mic_route=route,
-                           metric=metric, events=events, trials=trials, rate=events / trials,
-                           confidence_bound=dict(method="wilson", level=0.95, lower=lower, upper=upper),
-                           uncertain=outcomes["UNCERTAIN"]))
-    return result
+        key, outcome = adjudicated_trial(row)
+        strata.setdefault(key, Counter())[outcome] += 1
+    return [summarize_stratum(key, outcomes) for key, outcomes in sorted(strata.items())]
 
 
 def self_test():
