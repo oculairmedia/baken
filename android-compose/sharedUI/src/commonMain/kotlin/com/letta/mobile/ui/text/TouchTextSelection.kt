@@ -3,6 +3,11 @@ package com.letta.mobile.ui.text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -28,11 +33,7 @@ import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -208,53 +209,69 @@ fun TouchTextToolbarHost(toolbar: TouchTextToolbar, quoteSink: QuoteSink? = null
         listOfNotNull(quote?.let { "Quote" to it })
     if (actions.isEmpty()) return
     val gap = with(LocalDensity.current) { TOOLBAR_GAP.roundToPx() }
-    val position = remember(shown.rect, gap) { AboveSelection(shown.rect, gap) }
-    Popup(popupPositionProvider = position) {
-        Surface(
-            // Fully rounded: the bar is one touch target tall, as the platform's own text toolbar is.
-            shape = LettaShapes.pill,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = LettaSurfaceSizes.selectionToolbarTonalElevation,
-            shadowElevation = LettaSurfaceSizes.selectionToolbarShadow,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                actions.forEachIndexed { index, (label, action) ->
-                    if (index > 0) VerticalDivider(modifier = Modifier.heightIn(max = BUTTON_HEIGHT / 2))
-                    TextButton(
-                        onClick = {
-                            action()
-                            toolbar.hide()
-                        },
-                        modifier = Modifier.heightIn(min = BUTTON_HEIGHT).widthIn(min = BUTTON_MIN_WIDTH),
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = LettaSpaceTokens.xs),
-                        )
-                    }
+    // Drawn in the window, not in a Popup: a desktop popup is a native window of its own, and moving
+    // it on every selection update while a finger drags made the bar flicker.
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Layout(
+        content = { TouchToolbarBar(actions, toolbar) },
+        modifier = Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
+    ) { measurables, constraints ->
+        val bar = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            bar.place(
+                toolbarPosition(
+                    selection = shown.rect.translate(-origin),
+                    gap = gap,
+                    space = IntSize(constraints.maxWidth, constraints.maxHeight),
+                    bar = IntSize(bar.width, bar.height),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TouchToolbarBar(actions: List<Pair<String, () -> Unit>>, toolbar: TouchTextToolbar) {
+    Surface(
+        // Fully rounded: the bar is one touch target tall, as the platform's own text toolbar is.
+        shape = LettaShapes.pill,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = LettaSurfaceSizes.selectionToolbarTonalElevation,
+        shadowElevation = LettaSurfaceSizes.selectionToolbarShadow,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            actions.forEachIndexed { index, (label, action) ->
+                if (index > 0) VerticalDivider(modifier = Modifier.heightIn(max = BUTTON_HEIGHT / 2))
+                TextButton(
+                    onClick = {
+                        action()
+                        toolbar.hide()
+                    },
+                    modifier = Modifier.heightIn(min = BUTTON_HEIGHT).widthIn(min = BUTTON_MIN_WIDTH),
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = LettaSpaceTokens.xs),
+                    )
                 }
             }
         }
     }
 }
 
-/** Centred over [selection] (root space), clear of it by [gap]; below it when the top is out of room. */
-private class AboveSelection(private val selection: Rect, private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val centreX = anchorBounds.left + selection.center.x.roundToInt()
-        val x = (centreX - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        val above = anchorBounds.top + selection.top.roundToInt() - gap - popupContentSize.height
-        val below = anchorBounds.top + selection.bottom.roundToInt() + gap
-        val y = if (above >= 0) above else below.coerceAtMost((windowSize.height - popupContentSize.height).coerceAtLeast(0))
-        return IntOffset(x, y)
-    }
+/**
+ * Where the bar goes in a host of size [space]: centred over [selection] (host space) and clear of it
+ * by [gap], or below it when there is no room above, always inside the host.
+ */
+internal fun toolbarPosition(selection: Rect, gap: Int, space: IntSize, bar: IntSize): IntOffset {
+    val x = (selection.center.x.roundToInt() - bar.width / 2).coerceIn(0, (space.width - bar.width).coerceAtLeast(0))
+    val above = selection.top.roundToInt() - gap - bar.height
+    val below = selection.bottom.roundToInt() + gap
+    // A selection can run past the bottom of the window; the bar stays inside it either way.
+    val y = (if (above >= 0) above else below).coerceIn(0, (space.height - bar.height).coerceAtLeast(0))
+    return IntOffset(x, y)
 }
 
 private val BUTTON_HEIGHT = LettaControlTokens.minTouchTarget
