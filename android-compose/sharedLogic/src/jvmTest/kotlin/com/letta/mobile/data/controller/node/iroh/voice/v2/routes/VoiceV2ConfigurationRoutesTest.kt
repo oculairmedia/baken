@@ -17,7 +17,6 @@ import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState
 import com.letta.mobile.data.voice.host.HostVoiceGrants
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
-import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import com.letta.mobile.data.model.AgentId
@@ -51,7 +50,7 @@ class VoiceV2ConfigurationRoutesTest {
         val busy = AtomicBoolean()
         val grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence())
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, busy, conversations, settings = {
+            router, devices, busy, VoiceLiveAppServer(conversations), settings = {
                 HostVoiceV2Settings(revision = VoiceSettingsRevision("initial"))
             }, grants = grants,
         )
@@ -80,7 +79,7 @@ class VoiceV2ConfigurationRoutesTest {
         VoiceV2ConfigurationRoutes(directory).register(router)
         VoiceV2DeviceRoutes(devices).register(router)
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
             settings = { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) },
             grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence()),
         )
@@ -146,15 +145,15 @@ class VoiceV2ConfigurationRoutesTest {
         settings.register(router)
         val conversations = InMemoryVoiceConversations()
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), conversations,
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(conversations),
             settings = settings::settings, grants = grants,
         )
-        settings.store.set(HostVoiceV2SettingsWrite(primaryAgentId = AgentId("agent-consent")))
         val context = AdminRpcRequestContext(
             authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
             grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND),
         )
-        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, null, context))
+        val params = buildJsonObject { putJsonObject("target") { put("agent_id", "agent-consent") } }
+        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, params, context))
         assertTrue(response.contains("\"success\":true"), response)
         assertTrue(!java.nio.file.Files.exists(directory.resolve("voice-v2-settings.json")))
     }
@@ -170,7 +169,7 @@ class VoiceV2ConfigurationRoutesTest {
         ))
         VoiceV2ConfigurationRoutes(directory).register(router)
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
             settings = { VoiceV2ConfigurationRoutes(directory).settings() }, grants = grants,
         )
         val context = AdminRpcRequestContext(

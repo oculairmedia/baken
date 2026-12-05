@@ -95,7 +95,9 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
         val transport = started.transport
         if (transport.alpn != HostVoiceV2Wire.LIVE_ALPN || transport.sampleRateHz != HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ
         ) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
-        if (transport.channels != 1 || transport.audioFormat != LiveAudioFormat.OPUS) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
+        if (transport.channels != 1 || transport.audioFormat != LiveAudioFormat.OPUS) {
+            throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
+        }
         return checkNotNull(link.openLiveStream(transport.alpn)).also { stream = it }
     }
 
