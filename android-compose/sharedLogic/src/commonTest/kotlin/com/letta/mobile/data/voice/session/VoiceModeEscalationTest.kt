@@ -4,6 +4,7 @@ import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.consent.EndpointOrigin
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
 import com.letta.mobile.data.voice.host.client.HostVoiceReply
@@ -74,6 +75,7 @@ private class EscalationHarness(
     private val test: TestScope,
     microphoneAllowed: Boolean = true,
     offerCalls: Boolean = true,
+    acknowledgeAudio: Boolean = true,
     link: FakeHostVoiceLink = hostLink(),
 ) {
     val log = EngineLog()
@@ -85,7 +87,9 @@ private class EscalationHarness(
     var permissionAsks = 0
     val calls = mutableListOf<CallFakes>()
     val requests = mutableListOf<LiveVoiceCallRequest>()
-    val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
+    val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore()).apply {
+        if (acknowledgeAudio) acknowledgeHostAudio(EndpointOrigin("https://speech.example.invalid:443"))
+    }
     val controller = VoiceModeController(
         sessions = VoiceChatSessions { chat },
         store = store,
@@ -125,6 +129,17 @@ private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWir
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeEscalationTest {
+    @Test
+    fun escalationDoesNotStartWithoutThisDevicesHostAudioAcknowledgement() = runTest {
+        val h = EscalationHarness(this, acknowledgeAudio = false)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertEquals(VoiceModeState.NeedsSetup(VoiceSetupGap.NO_DEVICE_ACK), h.state)
+        assertTrue(h.calls.isEmpty())
+        assertFalse(h.ear.listening)
+    }
+
     @Test
     fun escalatingFromTheLoopHandsTheMicrophoneToTheCallAndBackWhenItEnds() = runTest {
         val h = EscalationHarness(this)
