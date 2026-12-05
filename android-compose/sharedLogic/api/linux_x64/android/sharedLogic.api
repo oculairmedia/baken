@@ -78509,6 +78509,2154 @@ public final class com/letta/mobile/data/voice/host/client/VoiceRoute$Host : com
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/host/v2/DeviceChangeReason : java/lang/Enum {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason$Companion;
+	public static final field DISCONNECTED Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static final field FENCED Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static final field RELEASED Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static final field SELECTED Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static final field TAKEN_OVER Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceChangeReason$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceChangeReasonSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReasonSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceFrame {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/DeviceFrame$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public final fun component3 ()Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public final fun component4--yqgA9k ()Ljava/lang/String;
+	public final fun copy-7oigWzo (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/DeviceFrame;
+	public static synthetic fun copy-7oigWzo$default (Lcom/letta/mobile/data/voice/host/v2/DeviceFrame;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/DeviceFrame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lcom/letta/mobile/data/voice/host/v2/DeviceChangeReason;
+	public final fun getSettingsRevision--yqgA9k ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/DeviceFrame$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/DeviceFrame$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/DeviceFrame;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/DeviceFrame;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceFrame$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceSelectRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTakeover ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/DeviceSelectRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/DeviceSelectRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceSelectRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceStanding : java/lang/Enum {
+	public static final field ACTIVE Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/DeviceStanding$Companion;
+	public static final field NONE Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public static final field STANDBY Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceStanding$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceStandingSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/DeviceStandingSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceState {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/DeviceState$Companion;
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public final fun component2--yqgA9k ()Ljava/lang/String;
+	public final fun copy-brj16sU (Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/DeviceState;
+	public static synthetic fun copy-brj16sU$default (Lcom/letta/mobile/data/voice/host/v2/DeviceState;Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/DeviceState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSettingsRevision--yqgA9k ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/voice/host/v2/DeviceStanding;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/DeviceState$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/DeviceState$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/DeviceState;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/DeviceState;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/DeviceState$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/HostVoiceV2Endpoint {
+	public abstract fun callState (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun cancelTurn-GYIpIWw (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun deviceState (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun endCall (Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getDeviceChanges ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun isAvailable ()Z
+	public abstract fun rejoinTurn (Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun releaseDevice (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun selectDevice (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun settings (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startCall (Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startCallControl (Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startTurn (Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun wakeAsset (Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun wakeCatalog (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun writeSettings (Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Exception : java/lang/Exception {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;)V
+	public final fun getCode ()Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Settings {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings$Companion;
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2-20xjkK4 ()Ljava/lang/String;
+	public final fun component3-hzr7vF4 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5-AIcHFJw ()Ljava/lang/String;
+	public final fun component6 ()Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
+	public final fun component7 ()Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
+	public final fun component8 ()Lcom/letta/mobile/data/voice/host/HostVoiceGrants;
+	public final fun copy-nqJ2Gik (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
+	public static synthetic fun copy-nqJ2Gik$default (Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCatalogRevision-AIcHFJw ()Ljava/lang/String;
+	public final fun getConsent ()Lcom/letta/mobile/data/voice/host/HostVoiceGrants;
+	public final fun getContractVersion ()I
+	public final fun getLive ()Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
+	public final fun getPrimaryAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getRevision-20xjkK4 ()Ljava/lang/String;
+	public final fun getTriage ()Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
+	public final fun getWakeAssignments ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/HostVoiceV2Settings$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Settings$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/Boolean;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/Boolean;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2-hzr7vF4 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Boolean;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5--yqgA9k ()Ljava/lang/String;
+	public final fun copy-x5jeDFg (ILjava/lang/String;Ljava/lang/Boolean;Ljava/util/List;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;
+	public static synthetic fun copy-x5jeDFg$default (Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;ILjava/lang/String;Ljava/lang/Boolean;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClearPrimaryAgent ()Ljava/lang/Boolean;
+	public final fun getContractVersion ()I
+	public final fun getExpectedRevision--yqgA9k ()Ljava/lang/String;
+	public final fun getPrimaryAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getWakeAssignments ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2SettingsWrite$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/SeedAudioPolicy : java/lang/Enum {
+	public static final field ALWAYS Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy$Companion;
+	public static final field NONE Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public static final field WHEN_REQUESTED Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/SeedAudioPolicy$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/SeedAudioPolicySerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicySerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/TriageInput : java/lang/Enum {
+	public static final field AUDIO Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/TriageInput$Companion;
+	public static final field TEXT Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/TriageInput$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/TriageInputSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/TriageInputSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/TurnStreamItem {
+}
+
+public final class com/letta/mobile/data/voice/host/v2/TurnStreamItem$Done : com/letta/mobile/data/voice/host/v2/TurnStreamItem {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;)Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Done;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Done;Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Done;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSummary ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/TurnStreamItem$Frame : com/letta/mobile/data/voice/host/v2/TurnStreamItem {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;)Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Frame;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Frame;Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/TurnStreamItem$Frame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrame ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/VoiceLiveSettings {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;)V
+	public synthetic fun <init> (ZLcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public final fun copy (ZLcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;)Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;ZLcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAvailable ()Z
+	public final fun getSeedAudio ()Lcom/letta/mobile/data/voice/host/v2/SeedAudioPolicy;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/VoiceLiveSettings$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/VoiceLiveSettings$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/VoiceTriageSettings {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/TriageInput;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/TriageInput;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/TriageInput;)Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/TriageInput;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInput ()Lcom/letta/mobile/data/voice/host/v2/TriageInput;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/VoiceTriageSettings$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/VoiceTriageSettings$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetFrame {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;JLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;JLjava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;JLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()Ljava/lang/String;
+	public final fun getEvent ()Ljava/lang/String;
+	public final fun getOffset ()J
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getSeq ()I
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeAssetFrame$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeAssetFrame;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetFrame$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1--sZIIHg ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun copy-YPyZj8Y (Ljava/lang/String;Ljava/lang/Long;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;
+	public static synthetic fun copy-YPyZj8Y$default (Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFromOffset ()Ljava/lang/Long;
+	public final fun getModelId--sZIIHg ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeAssetRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeAssetRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetSummary {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary$Companion;
+	public synthetic fun <init> (Ljava/lang/String;JLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1--sZIIHg ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy-tRKoJb8 (Ljava/lang/String;JLjava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary;
+	public static synthetic fun copy-tRKoJb8$default (Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary;Ljava/lang/String;JLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getModelId--sZIIHg ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeAssetSummary$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeAssetSummary;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssetSummary$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssignment {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeAssignment$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2--sZIIHg ()Ljava/lang/String;
+	public final fun copy-iBStCI4 (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/WakeAssignment;
+	public static synthetic fun copy-iBStCI4$default (Lcom/letta/mobile/data/voice/host/v2/WakeAssignment;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeAssignment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getModelId--sZIIHg ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeAssignment$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeAssignment$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeAssignment;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeAssignment;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeAssignment$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeCatalog {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeCatalog$Companion;
+	public synthetic fun <init> (ILjava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2-DykLGjs ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy-nArVY4A (ILjava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/voice/host/v2/WakeCatalog;
+	public static synthetic fun copy-nArVY4A$default (Lcom/letta/mobile/data/voice/host/v2/WakeCatalog;ILjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeCatalog;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContractVersion ()I
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getRevision-DykLGjs ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeCatalog$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeCatalog$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeCatalog;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeCatalog;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeCatalog$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeCatalogEntry {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1--sZIIHg ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5 ()F
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun copy-otPrlsk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;Z)Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry;
+	public static synthetic fun copy-otPrlsk$default (Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry;
+	public final fun digest-13eXjo4 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefaultSensitivity ()F
+	public final fun getDevOnly ()Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLicence ()Ljava/lang/String;
+	public final fun getModelId--sZIIHg ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/WakeCatalogEntry$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/WakeCatalogEntry;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/WakeCatalogEntry$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/CallSample {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/CallSample$Companion;
+	public static final synthetic fun box-impl (J)Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public static fun constructor-impl (J)J
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (JLjava/lang/Object;)Z
+	public static final fun equals-impl0 (JJ)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public static fun hashCode-impl (J)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (J)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()J
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/CallSample$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/CallSample$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-gKANBGw (Lkotlinx/serialization/encoding/Decoder;)J
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-Tst0kCI (Lkotlinx/serialization/encoding/Encoder;J)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/CallSample$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/CallSampleRange {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange$Companion;
+	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-xcJIQ4U ()J
+	public final fun component2-xcJIQ4U ()J
+	public final fun copy-OVBYrug (JJ)Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange;
+	public static synthetic fun copy-OVBYrug$default (Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange;JJILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrom-xcJIQ4U ()J
+	public final fun getTo-xcJIQ4U ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/CallSampleRange$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/base/CallSampleRange;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/CallSampleRange$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/EndProposalId {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/EndProposalId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/EndProposalId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/EndProposalId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/EndProposalId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-SjHJQoM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-roIueJQ (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/EndProposalId$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode : java/lang/Enum {
+	public static final field CALL_ENDED Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode$Companion;
+	public static final field NO_TARGET Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field STANDBY Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field UNKNOWN_MODEL Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field UNKNOWN_PHRASE Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field UNKNOWN_TURN Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static final field UNSUPPORTED_CODEC Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getRetryable ()Z
+	public final fun getVoiceCode ()Lcom/letta/mobile/data/voice/VoiceErrorCode;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode$Companion {
+	public final fun fromWire (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2ErrorCode;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/HostVoiceV2Wire {
+	public static final field CAPABILITY Ljava/lang/String;
+	public static final field CONTRACT_VERSION I
+	public static final field DEVICE_FRAME_TYPE Ljava/lang/String;
+	public static final field DEVICE_GRACE_MS J
+	public static final field DEVICE_RELEASE Ljava/lang/String;
+	public static final field DEVICE_SELECT Ljava/lang/String;
+	public static final field DEVICE_STATE Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/HostVoiceV2Wire;
+	public static final field LIVE_ALPN Ljava/lang/String;
+	public static final field LIVE_END Ljava/lang/String;
+	public static final field LIVE_SAMPLE_RATE_HZ I
+	public static final field LIVE_START Ljava/lang/String;
+	public static final field LIVE_STATE Ljava/lang/String;
+	public static final field MAX_ASSET_FRAME_BYTES I
+	public static final field MAX_LIVE_AUDIO_BYTES I
+	public static final field MAX_ROW_TEXT_CHARS I
+	public static final field MAX_TURN_TEXT_CHARS I
+	public static final field MAX_WAKE_ASSIGNMENTS I
+	public static final field REJOIN_WINDOW_MS J
+	public static final field SETTINGS_GET Ljava/lang/String;
+	public static final field SETTINGS_SET Ljava/lang/String;
+	public static final field TURN_CANCEL Ljava/lang/String;
+	public static final field TURN_REJOIN Ljava/lang/String;
+	public static final field TURN_START Ljava/lang/String;
+	public static final field WAKE_ASSET Ljava/lang/String;
+	public static final field WAKE_CATALOG Ljava/lang/String;
+	public final fun getMETHODS ()Ljava/util/Set;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceCallId {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/VoiceCallId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/VoiceCallId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/VoiceCallId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/VoiceCallId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-xq4x0No (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-MrMWU18 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceCallId$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-nVMItz8 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-zAH2y14 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceSettingsRevision$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceTurnId {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/VoiceTurnId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/VoiceTurnId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/VoiceTurnId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/VoiceTurnId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-EPcaCjA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-L4S0smI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/VoiceTurnId$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-UytuhEg (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-fCAAj4c (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/WakeCatalogRevision$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/base/WakeModelId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/base/WakeModelId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/base/WakeModelId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/base/WakeModelId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-TTPp_rc (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize--DZAExQ (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public class com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer : kotlinx/serialization/KSerializer {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;Ljava/lang/Enum;)V
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Enum;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Enum;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallEndReason : java/lang/Enum {
+	public static final field AGENT_UNAVAILABLE Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field CLIENT_END Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason$Companion;
+	public static final field DEVICE_CHANGED Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field ERROR Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field IDLE Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field SETUP_FAILED Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static final field USER_GOODBYE Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/CallEndReason;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallEndReason$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallEndReasonSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/CallEndReasonSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallStateKind : java/lang/Enum {
+	public static final field CONNECTING Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind$Companion;
+	public static final field ENDING Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static final field LIVE Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static final field NONE Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallStateKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/CallStateKindSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/CallStateKindSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ClientEndReason : java/lang/Enum {
+	public static final field APP_STOPPED Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason$Companion;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public static final field USER Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ClientEndReason$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ClientEndReasonSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReasonSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemPhase : java/lang/Enum {
+	public static final field CANCELLED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field CHECKING Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase$Companion;
+	public static final field DROPPED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field FAILED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field INTERRUPTED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field PAUSED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field PLAYED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field READY Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field REFUSED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field RESUMED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field SPOKEN Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemPhase$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemPhaseSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/ItemPhaseSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemType : java/lang/Enum {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/ItemType$Companion;
+	public static final field FUNCTION_CALL Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public static final field MESSAGE Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemType$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ItemTypeSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/ItemTypeSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveAudioFormat : java/lang/Enum {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat$Companion;
+	public static final field PCM16 Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveAudioFormat$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveAudioFormatSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormatSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveAudioLedger {
+	public fun <init> ()V
+	public final fun deliver-Mqlz9D4 (Ljava/lang/String;JI)V
+	public final fun deliveredOf-gKANBGw (Ljava/lang/String;)J
+	public final fun drop (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;)V
+	public final fun droppedOf (Ljava/lang/String;)Ljava/util/List;
+	public final fun play-Tst0kCI (Ljava/lang/String;J)V
+	public final fun playedOf-gKANBGw (Ljava/lang/String;)J
+	public final fun samplesOf (Ljava/lang/String;)I
+	public final fun truncation-gKANBGw (Ljava/lang/String;)J
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveClientEvents {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveClientEvents;
+	public final fun append (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun cancelEnd-XBswnqo (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun cancelResponse (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public static synthetic fun cancelResponse$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveClientEvents;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun progress-QOAN8NM (Ljava/lang/String;JLjava/util/List;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun truncate-Tst0kCI (Ljava/lang/String;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveDrop {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop$Companion;
+	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-xcJIQ4U ()J
+	public final fun component2-xcJIQ4U ()J
+	public final fun copy-OVBYrug (JJ)Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;
+	public static synthetic fun copy-OVBYrug$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;JJILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrom-xcJIQ4U ()J
+	public final fun getTo-xcJIQ4U ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveDrop$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveDrop;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveDrop$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEndRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-SI6lX6E ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public final fun copy-FXmW2Ro (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;
+	public static synthetic fun copy-FXmW2Ro$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCallId-SI6lX6E ()Ljava/lang/String;
+	public final fun getReason ()Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveEndRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveEndRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEndRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveError {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveError$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveError;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveError;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveError;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveError$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveError$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveError;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveError;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveError$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEvent {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent$Companion;
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/util/List;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lcom/letta/mobile/data/voice/host/v2/live/LiveError;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/util/List;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lcom/letta/mobile/data/voice/host/v2/live/LiveError;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;
+	public final fun component12-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component15-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component16 ()Ljava/util/List;
+	public final fun component17-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component18-DNzDHA8 ()Ljava/lang/String;
+	public final fun component19 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;
+	public final fun component20 ()Ljava/lang/Long;
+	public final fun component21 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveError;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component8-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component9 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;
+	public final fun copy-5eqJDj4 (Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/util/List;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lcom/letta/mobile/data/voice/host/v2/live/LiveError;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public static synthetic fun copy-5eqJDj4$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/util/List;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lcom/letta/mobile/data/voice/host/v2/live/LiveError;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Ljava/lang/String;
+	public final fun getAudioEndSample-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getAudioSamples-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getAudioStartSample-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getBufferedSample-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getContentIndex ()Ljava/lang/Integer;
+	public final fun getDelta ()Ljava/lang/String;
+	public final fun getDropped ()Ljava/util/List;
+	public final fun getError ()Lcom/letta/mobile/data/voice/host/v2/live/LiveError;
+	public final fun getGraceMs ()Ljava/lang/Long;
+	public final fun getItem ()Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;
+	public final fun getItemId ()Ljava/lang/String;
+	public final fun getPlayedSample-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getPreviousItemId ()Ljava/lang/String;
+	public final fun getProposalId-DNzDHA8 ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getResponse ()Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;
+	public final fun getResponseId ()Ljava/lang/String;
+	public final fun getSampleOffset-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getSession ()Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;
+	public final fun getType ()Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveEvent$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEvent$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEventType : java/lang/Enum {
+	public static final field AUDIO_APPEND Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field AUDIO_CLEAR Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field AUDIO_COMMIT Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field AUDIO_COMMITTED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType$Companion;
+	public static final field END Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ENDED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field END_CANCEL Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field END_PROPOSED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ERROR Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ITEM_CREATED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ITEM_DONE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ITEM_TRUNCATE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field ITEM_TRUNCATED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field PLAYBACK_PROGRESS Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_AUDIO_DELTA Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_AUDIO_DONE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_CANCEL Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_CREATED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_DONE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_TEXT_DELTA Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field RESPONSE_TRANSCRIPT_DELTA Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field SESSION_CREATED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field SESSION_UPDATE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field SESSION_UPDATED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field SPEECH_STARTED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field SPEECH_STOPPED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEventType$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveEventTypeSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveEventTypeSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveItem {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveItem$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPhase ()Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
+	public final fun getRole ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTranscript ()Ljava/lang/String;
+	public final fun getType ()Lcom/letta/mobile/data/voice/host/v2/live/ItemType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveItem$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveItem$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveItem;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveItem$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveResponse {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;)Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveResponse$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/live/LiveSession {
+	public abstract fun end (Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun end$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveSession;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun getCallId-SI6lX6E ()Ljava/lang/String;
+	public abstract fun getEvents ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun send (Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveSession$DefaultImpls {
+	public static synthetic fun end$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveSession;Lcom/letta/mobile/data/voice/host/v2/live/ClientEndReason;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveSessionConfig {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-yrMsdoE ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun component3 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;
+	public final fun copy-ApuPMNo (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;)Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;
+	public static synthetic fun copy-ApuPMNo$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;Ljava/lang/Integer;Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCallId-yrMsdoE ()Ljava/lang/String;
+	public final fun getInputAudioFormat ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun getOutputAudioFormat ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun getSampleRateHz ()Ljava/lang/Integer;
+	public final fun getTurnDetection ()Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveSessionConfig$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveSessionConfig;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveSessionConfig$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStartRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-kRS-g5A ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy-KjPTuss (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;
+	public static synthetic fun copy-KjPTuss$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSeedAudio ()Ljava/lang/String;
+	public final fun getTarget ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public final fun getTurnId-kRS-g5A ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveStartRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveStartRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStartRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStartResult {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-SI6lX6E ()Ljava/lang/String;
+	public final fun component2-zqmzO_A ()Ljava/lang/String;
+	public final fun component3-nFOXY6g ()Ljava/lang/String;
+	public final fun component4 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;
+	public final fun copy-r3jp64o (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult;
+	public static synthetic fun copy-r3jp64o$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getCallId-SI6lX6E ()Ljava/lang/String;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public final fun getTransport ()Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveStartResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveStartResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStartResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStateResult {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-yrMsdoE ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public final fun copy-_yZOiGY (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult;
+	public static synthetic fun copy-_yZOiGY$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCallId-yrMsdoE ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/voice/host/v2/live/CallStateKind;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveStateResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveStateResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveStateResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveTransport {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;II)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;II)Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;IIILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlpn ()Ljava/lang/String;
+	public final fun getAudioFormat ()Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
+	public final fun getChannels ()I
+	public final fun getSampleRateHz ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveTransport$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveTransport;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveTransport$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveTurnDetection {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveTurnDetection$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/live/LiveTurnDetection;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveTurnDetection$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ResponseStatus : java/lang/Enum {
+	public static final field CANCELLED Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static final field COMPLETED Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus$Companion;
+	public static final field FAILED Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static final field INCOMPLETE Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ResponseStatus$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/ResponseStatusSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatusSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/QuickAction {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction$Companion;
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtEpochMs ()Ljava/lang/Long;
+	public final fun getKind ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getSeconds ()Ljava/lang/Long;
+	public final fun getTargetLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/QuickAction$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/QuickAction$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/QuickActionKind : java/lang/Enum {
+	public static final field ALARM_SET Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind$Companion;
+	public static final field REMINDER_SET Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static final field TIMER_CANCEL Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static final field TIMER_SET Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static final field TIMER_STATUS Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKind;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/QuickActionKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/QuickActionKindSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/QuickActionKindSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/ReplyRole : java/lang/Enum {
+	public static final field ACK Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public static final field ANSWER Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public static final field CONFIRMATION Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole$Companion;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/ReplyRole$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/ReplyRoleSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRoleSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-mcDlTqQ ()Ljava/lang/String;
+	public final fun copy-Zh0YIds (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest;
+	public static synthetic fun copy-Zh0YIds$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTurnId-mcDlTqQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnCancelRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnEvent : java/lang/Enum {
+	public static final field ACCEPTED Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent$Companion;
+	public static final field DECISION Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field QUICK_ACTION Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field REPLY_TEXT Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field SPEECH_AUDIO Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field SPEECH_FORMAT Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field SPEECH_GAP Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field TRANSCRIPT Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnEvent$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnEventSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnEventSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnFocus {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2-nFOXY6g ()Ljava/lang/String;
+	public final fun copy-A7_tNwo (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;
+	public static synthetic fun copy-A7_tNwo$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnFocus$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnFocus$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnFollowUp {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-mcDlTqQ ()Ljava/lang/String;
+	public final fun copy-Zh0YIds (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;
+	public static synthetic fun copy-Zh0YIds$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOfTurn-mcDlTqQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnFollowUp$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnFollowUp$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnInput {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput$Companion;
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Ljava/lang/String;
+	public final fun getKind ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnInput$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnInput$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnInputKind : java/lang/Enum {
+	public static final field AUDIO Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind$Companion;
+	public static final field TEXT Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKind;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnInputKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnInputKindSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnInputKindSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnOutcome : java/lang/Enum {
+	public static final field AGENT_UNAVAILABLE Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static final field ANSWERED Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome$Companion;
+	public static final field ESCALATED Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static final field IGNORED Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static final field QUICK_ACTION Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnOutcome$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnOutcomeSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcomeSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-mcDlTqQ ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun copy-GYIpIWw (Ljava/lang/String;I)Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;
+	public static synthetic fun copy-GYIpIWw$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;Ljava/lang/String;IILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAfterSeq ()I
+	public final fun getTurnId-mcDlTqQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnRejoinRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnRoute : java/lang/Enum {
+	public static final field ANSWER Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute$Companion;
+	public static final field ESCALATE Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static final field IGNORE Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static final field LOOKUP Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static final field QUICK_ACTION Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnRoute$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnRouteSerializer : com/letta/mobile/data/voice/host/v2/base/WireEnumSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnRouteSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnStartRequest {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-mcDlTqQ ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public final fun component3 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;
+	public final fun component4 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;
+	public final fun copy-H6d1UyM (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;
+	public static synthetic fun copy-H6d1UyM$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFollowUp ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnFollowUp;
+	public final fun getInput ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnInput;
+	public final fun getTarget ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public final fun getTurnId-mcDlTqQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnStartRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnStartRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnStartRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;Ljava/lang/Boolean;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;Ljava/lang/Boolean;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public final fun component11 ()Ljava/lang/Boolean;
+	public final fun component12 ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public final fun component13 ()Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public final fun component14 ()Ljava/lang/Integer;
+	public final fun component15 ()Ljava/lang/Integer;
+	public final fun component16 ()Ljava/lang/Integer;
+	public final fun component17 ()Ljava/lang/String;
+	public final fun component18-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component19 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component20-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component21-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun component3 ()I
+	public final fun component4 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public final fun component5-kRS-g5A ()Ljava/lang/String;
+	public final fun component6-hzr7vF4 ()Ljava/lang/String;
+	public final fun component7-hsG4S5c ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/Boolean;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy-pikSKJw (Ljava/lang/String;Ljava/lang/String;ILcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;Ljava/lang/Boolean;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;
+	public static synthetic fun copy-pikSKJw$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;Ljava/lang/String;Ljava/lang/String;ILcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;Ljava/lang/Boolean;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;Lcom/letta/mobile/data/voice/host/v2/base/CallSample;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public final fun getAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getChannels ()Ljava/lang/Integer;
+	public final fun getConversationId-hsG4S5c ()Ljava/lang/String;
+	public final fun getDuplicate ()Ljava/lang/Boolean;
+	public final fun getEvent ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnEvent;
+	public final fun getFromPosition-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getPcm ()Ljava/lang/String;
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getRole ()Lcom/letta/mobile/data/voice/host/v2/turn/ReplyRole;
+	public final fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public final fun getSampleFormat ()Ljava/lang/String;
+	public final fun getSamplePosition-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getSampleRateHz ()Ljava/lang/Integer;
+	public final fun getSeedAudioRequested ()Ljava/lang/Boolean;
+	public final fun getSegment ()Ljava/lang/Integer;
+	public final fun getSeq ()I
+	public final fun getText ()Ljava/lang/String;
+	public final fun getToPosition-hiTHzV4 ()Lcom/letta/mobile/data/voice/host/v2/base/CallSample;
+	public final fun getTurnId-kRS-g5A ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnStreamFrame$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnSummary {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-mcDlTqQ ()Ljava/lang/String;
+	public final fun component2-nFOXY6g ()Ljava/lang/String;
+	public final fun component3-zqmzO_A ()Ljava/lang/String;
+	public final fun component4 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public final fun component5 ()J
+	public final fun copy-djIaWhc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;J)Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;
+	public static synthetic fun copy-djIaWhc$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;JILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public final fun getOutcome ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnOutcome;
+	public final fun getSpeechSamples ()J
+	public final fun getTurnId-mcDlTqQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnSummary$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnSummary;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnSummary$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnTarget {
+	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-7tZGzrI ()Ljava/lang/String;
+	public final fun component2-hzr7vF4 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;
+	public final fun copy-QhcEzKc (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public static synthetic fun copy-QhcEzKc$default (Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getFocus ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnFocus;
+	public final fun getWakeModelId-7tZGzrI ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/voice/host/v2/turn/TurnTarget$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/voice/host/v2/turn/TurnTarget;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/TurnTarget$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionModel {
+	public abstract fun judge (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgementRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionModelKt {
+	public static final fun toVoiceDecision (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome;)Lcom/letta/mobile/data/voice/VoiceDecision;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public abstract fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Answer : com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Answer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Escalate : com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Escalate;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Escalate;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Escalate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public final fun getWantsSeedAudio ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Ignore : com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Ignore;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Lookup : com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Lookup;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Lookup;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$Lookup;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public final fun getSpeculative ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$QuickAction : com/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$QuickAction;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$QuickAction;Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome$QuickAction;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Lcom/letta/mobile/data/voice/host/v2/turn/QuickAction;
+	public fun getRoute ()Lcom/letta/mobile/data/voice/host/v2/turn/TurnRoute;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/turn/VoiceJudgement {
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Answered : com/letta/mobile/data/voice/host/v2/turn/VoiceJudgement {
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Answered;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Answered;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Answered;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChoices ()Ljava/util/Map;
+	public final fun getScores ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Unavailable : com/letta/mobile/data/voice/host/v2/turn/VoiceJudgement {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgement$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceJudgementRequest {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-WHRWuv8 ()Ljava/lang/String;
+	public final fun component2-YTo8GjY ()Lcom/letta/mobile/data/voice/CapturedAudioHandle;
+	public final fun component3-r0nVoFo ()Ljava/lang/String;
+	public final fun component4-zqmzO_A ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun copy-Ep5Qka8 (Ljava/lang/String;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgementRequest;
+	public static synthetic fun copy-Ep5Qka8$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgementRequest;Ljava/lang/String;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgementRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getAudio-YTo8GjY ()Lcom/letta/mobile/data/voice/CapturedAudioHandle;
+	public final fun getContext-r0nVoFo ()Ljava/lang/String;
+	public final fun getQuestions ()Ljava/util/List;
+	public final fun getUtterance-WHRWuv8 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceProbability {
+	public static final synthetic fun box-impl (D)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceProbability;
+	public static fun constructor-impl (D)D
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (DLjava/lang/Object;)Z
+	public static final fun equals-impl0 (DD)Z
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public static fun hashCode-impl (D)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (D)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()D
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceQuestion {
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestion;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestion;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCriteria ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getInstructions ()Ljava/lang/String;
+	public final fun getKind ()Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind : java/lang/Enum {
+	public static final field CHOICE Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public static final field SCORE Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public static final field YES_NO Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/v2/turn/VoiceQuestionKind;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/v2/turn/VoiceTriagePolicy {
+	public abstract fun outcome (Lcom/letta/mobile/data/voice/host/v2/turn/VoiceJudgement;Z)Lcom/letta/mobile/data/voice/host/v2/turn/VoiceDecisionOutcome;
+}
+
 public final class com/letta/mobile/data/voice/local/LocalEarConfig {
 	public static final field Companion Lcom/letta/mobile/data/voice/local/LocalEarConfig$Companion;
 	public fun <init> ()V
