@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDev
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.InMemoryVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
@@ -59,6 +60,41 @@ class VoiceV2ConfigurationRoutesTest {
     }
 
     @Test
+    fun bootstrapAdminPassesVoicePeerChecks(@TempDir directory: Path) = runTest {
+        val devices = ActiveVoiceDevices()
+        val router = AdminRpcRouter()
+        VoiceV2ConfigurationRoutes(directory).register(router)
+        VoiceV2DeviceRoutes(devices).register(router)
+        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
+            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
+        ) { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }
+        val admin = AdminRpcRequestContext(
+            authenticated = true,
+            authenticatedEndpointId = "bootstrap",
+            pairedDevice = false,
+            grantedCapabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
+        )
+        suspend fun call(method: String, context: AdminRpcRequestContext = admin) = router.dispatch(
+            AdminRpcInvocation("auth-test", method, null, context),
+        )
+        val readMethods = listOf(HostVoiceV2Wire.SETTINGS_GET, HostVoiceV2Wire.WAKE_CATALOG, HostVoiceV2Wire.DEVICE_STATE)
+        val sendMethods = listOf(HostVoiceV2Wire.DEVICE_SELECT, HostVoiceV2Wire.DEVICE_RELEASE, HostVoiceV2Wire.LIVE_START)
+        val readOnly = admin.copy(pairedDevice = true, grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_READ))
+        for (method in readMethods + sendMethods + HostVoiceV2Wire.SETTINGS_SET) {
+            assertTrue(call(method, admin.copy(authenticated = false)).contains("forbidden"), method)
+            assertTrue(call(method, admin.copy(authenticatedEndpointId = " ")).contains("forbidden"), method)
+            assertTrue(call(method, readOnly.copy(pairedDevice = false)).contains("forbidden"), method)
+        }
+        for (method in sendMethods) assertTrue(call(method, readOnly).contains("forbidden"), method)
+        for (method in readMethods) assertTrue(call(method).contains("\"success\":true"), method)
+        assertTrue(call(HostVoiceV2Wire.LIVE_START).contains("voice.v2.standby"))
+        assertTrue(call(HostVoiceV2Wire.DEVICE_SELECT).contains("\"state\":\"active\""))
+        assertTrue(call(HostVoiceV2Wire.LIVE_START).contains("voice.consent_required"))
+        assertTrue(call(HostVoiceV2Wire.DEVICE_RELEASE).contains("\"success\":true"))
+        assertTrue(call(HostVoiceV2Wire.LIVE_START).contains("voice.v2.standby"))
+    }
+
+    @Test
     fun settingsAndCatalogUseTheHostStore(@TempDir directory: Path) = runTest {
         val router = AdminRpcRouter().also { VoiceV2ConfigurationRoutes(directory).register(it) }
         val read = setOf(IrohPeerCapabilities.CHAT_READ)
@@ -67,7 +103,9 @@ class VoiceV2ConfigurationRoutesTest {
                 requestId = "configuration-test",
                 method = method,
                 params = revision?.let { buildJsonObject { put("expected_revision", it) } },
-                context = AdminRpcRequestContext(true, grantedCapabilities = grants),
+                context = AdminRpcRequestContext(
+                    true, authenticatedEndpointId = "paired", pairedDevice = true, grantedCapabilities = grants,
+                ),
             ),
         )
         assertTrue(dispatch(HostVoiceV2Wire.SETTINGS_GET, read).contains("\"revision\":\"initial\""))
