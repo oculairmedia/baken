@@ -28,14 +28,6 @@ import com.letta.mobile.ui.components.foundation.LettaSpinner
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 
-/** What the browser's sign-in card can do. */
-class BrowserJoinActions(
-    /** "The codes are different": tells the host no. */
-    val onCodesDiffer: () -> Unit,
-    /** Starts over with a fresh code after an expired or refused sign-in. */
-    val onNewCode: () -> Unit,
-)
-
 /**
  * The browser's sign-in card: the QR another device scans, then the six digits to compare, then the result.
  * [link] is the QR's text (shown under it so a camera-less device can paste it); [qr] its drawn modules, null

@@ -33,14 +33,6 @@ import com.letta.mobile.ui.components.foundation.LettaSpinner
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 
-/** What the approving device's sign-in card can do. */
-class ApproveJoinActions(
-    val onApprove: (JoinAccess) -> Unit,
-    val onCancel: () -> Unit,
-    /** Closes a finished card (done or failed). */
-    val onDismiss: () -> Unit,
-)
-
 /**
  * The approving device's card for a browser sign-in: contacting the browser, then the code to compare with
  * the access to grant, then the result. Approve is offered only once the host is pending, so the code is
@@ -87,9 +79,13 @@ private fun ColumnScope.Confirm(state: PhoneApproveState.Confirming, actions: Ap
         LettaRadioList(
             LettaRadioChoice(
                 options = listOf(
-                    LettaChoiceOption(JoinAccess.CHAT.wire, JoinStrings.ACCESS_CHAT, JoinStrings.ACCESS_CHAT_DESCRIPTION, tag = JoinTags.ACCESS_CHAT),
                     LettaChoiceOption(
-                        JoinAccess.DESKTOP.wire, JoinStrings.ACCESS_DESKTOP, JoinStrings.ACCESS_DESKTOP_DESCRIPTION, tag = JoinTags.ACCESS_DESKTOP,
+                        JoinAccess.CHAT.wire, JoinStrings.ACCESS_CHAT,
+                        JoinStrings.ACCESS_CHAT_DESCRIPTION, tag = JoinTags.ACCESS_CHAT,
+                    ),
+                    LettaChoiceOption(
+                        JoinAccess.DESKTOP.wire, JoinStrings.ACCESS_DESKTOP,
+                        JoinStrings.ACCESS_DESKTOP_DESCRIPTION, tag = JoinTags.ACCESS_DESKTOP,
                     ),
                 ),
                 selected = access,

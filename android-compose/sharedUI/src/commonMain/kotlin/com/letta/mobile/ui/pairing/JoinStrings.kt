@@ -10,7 +10,8 @@ object JoinStrings {
     // Browser.
     const val BROWSER_TITLE = "Sign in with your phone"
     const val BROWSER_STEPS =
-        "On a phone or computer already signed in to ${PairLink.PRODUCT_NAME}, open Paired devices, choose Sign in a browser, and scan this code."
+        "On a phone or computer already signed in to ${PairLink.PRODUCT_NAME}, open Paired devices, " +
+            "choose Sign in a browser, and scan this code."
     const val BROWSER_PREPARING = "Getting a sign-in code ready…"
     const val BROWSER_NO_IDENTITY =
         "This browser cannot keep a sign-in (a private window, or a page not served over HTTPS). Open it in a normal window."
