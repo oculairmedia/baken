@@ -32,7 +32,7 @@ import com.letta.mobile.data.schedules.CalendarBand
 import com.letta.mobile.data.schedules.CalendarEntry
 import com.letta.mobile.data.schedules.RunStatus
 import com.letta.mobile.data.schedules.ScheduleFormat
-import com.letta.mobile.ui.components.LettaEmptyHint
+import com.letta.mobile.ui.components.LettaCaption
 import com.letta.mobile.ui.components.row.LettaListRow
 import com.letta.mobile.ui.components.row.LettaListRowSpec
 import com.letta.mobile.ui.theme.LettaDimens
@@ -78,7 +78,10 @@ private fun AgendaLine(item: AgendaItem, params: ScheduleCalendarParams) {
             "${ScheduleRunText.dayHeading(item.date, params.today)} · ${ScheduleRunText.runCount(item.count)}",
             Modifier.semantics { heading() },
         )
-        is AgendaItem.Empty -> LettaEmptyHint("Nothing scheduled", Modifier.padding(bottom = LettaDimens.Space.sm))
+        is AgendaItem.Empty -> LettaCaption(
+            ScheduleRunText.emptyDays(item.from, item.to),
+            Modifier.padding(vertical = LettaDimens.Space.sm).testTag(SCHEDULE_AGENDA_EMPTY_DAYS_TAG),
+        )
         is AgendaItem.Now -> CalendarNowDivider("Now · ${ScheduleRunText.clock(item.minuteOfDay)}")
         is AgendaItem.Entry -> when (val entry = item.entry) {
             is CalendarEntry.Event -> RunRow(entry, params)

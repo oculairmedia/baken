@@ -4,6 +4,7 @@ package com.letta.mobile.ui.shell.pages
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -99,7 +100,7 @@ class ShellPageDepsParityTest {
     }
 
     @Test
-    fun schedulesChipsFilterTheFleetWithoutMovingFocus() = runComposeUiTest {
+    fun schedulesWithNoAgentStartOnAllAgentsWithoutMovingFocus() = runComposeUiTest {
         val binding = HostSessionBinding(
             platform = SessionPlatform.DESKTOP, config = iroh, appServerClients = HostAppServerClients { null },
         )
@@ -141,8 +142,8 @@ class ShellPageDepsParityTest {
         setContent {
             MaterialTheme { ProvideLettaHost(LettaHost.Pointer) { ShellPage(ShellDestination.Schedules(), deps) } }
         }
-        onNodeWithTag(SchedulesPageTags.agent("a2")).performClick()
-        assertEquals("a2", fleet.state.value.agentFilter)
+        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).assertIsOn().assertIsNotEnabled()
+        assertEquals(null, fleet.state.value.agentFilter)
         assertEquals(null, workspace.currentFocus.agentId)
         scope.cancel()
         graph.close()

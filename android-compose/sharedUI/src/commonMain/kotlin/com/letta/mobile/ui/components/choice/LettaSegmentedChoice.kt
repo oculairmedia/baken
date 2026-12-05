@@ -8,6 +8,8 @@ import androidx.compose.runtime.Immutable
  * (the label is still what a screen reader says), so every segment then needs an icon. [showCheck]
  * false leaves a segment without an icon bare, for a row of short labels that must fit a phone; the
  * selected segment's fill says which is on. [tagPrefix] tags each segment `tagPrefix + key`.
+ * [compact] fits a narrow column (the agent panel beside the rail): a smaller label and a tighter
+ * inset in each segment, so a few short labels show whole where the default would cut them short.
  */
 @Immutable
 data class LettaSegmentedChoice(
@@ -17,4 +19,5 @@ data class LettaSegmentedChoice(
     val iconOnly: Boolean = false,
     val showCheck: Boolean = true,
     val tagPrefix: String? = null,
+    val compact: Boolean = false,
 )
