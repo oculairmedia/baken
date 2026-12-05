@@ -33,12 +33,16 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private var startupAvailable = true
     private var pendingSnapshot: CurrentFocusSnapshot? = null
     private var focusInterceptor: ((CurrentFocus) -> Boolean)? = null
+    private var closingConversation: ConversationId? = null
 
     /** Installs a transient focus veto. Disposing an older registration cannot remove a newer one. */
     fun interceptFocus(interceptor: (CurrentFocus) -> Boolean): () -> Unit {
         transition { focusInterceptor = interceptor }
         return { transition { if (focusInterceptor === interceptor) focusInterceptor = null } }
     }
+
+    /** The selected tab whose close is currently being offered to the focus interceptor. */
+    fun interceptedClosingConversation(): String? = transition { closingConversation?.value }
 
     /** Atomically published requested identity; absence in a roster never changes it. */
     val currentFocus: CurrentFocus get() = value.saved.focus
@@ -474,10 +478,17 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             val focus = if (fallback == null) CurrentFocus() else CurrentFocus(
                 "chat", value.owners[fallback], fallback, CurrentFocusChatMode.Exact,
             )
-            closeStartup()
             val validFocus = focus.takeIf { it.valid() } ?: CurrentFocus()
             // Closing a tab is not a place to step back to: the fallback is shown without a history step.
-            if (focusInterceptor?.invoke(validFocus) == false) return@transition
+            val previousClose = closingConversation
+            closingConversation = conversation
+            val allowed = try {
+                focusInterceptor?.invoke(validFocus) != false
+            } finally {
+                closingConversation = previousClose
+            }
+            if (!allowed) return@transition
+            closeStartup()
             publishSelection(value.saved.copy(focus = validFocus, editorRoute = null).withTabs(result.state), record = false)
         }
     }

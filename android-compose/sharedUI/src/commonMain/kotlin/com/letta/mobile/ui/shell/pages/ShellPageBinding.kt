@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.memory.MemoryParityControllerState
 import com.letta.mobile.data.memory.graph.MemoryPageState
 import com.letta.mobile.data.memory.memfs.MemfsNavigation
@@ -196,6 +197,7 @@ private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost
                 val targetAgent = target.agentId
                 if (targetAgent != null && targetAgent.value != files.agentId && files.editor?.dirty == true) {
                     pending.target = target
+                    pending.close = workspace.interceptedClosingConversation()?.let(::ConversationId)
                     controllers.memfs.selectAgent(targetAgent.value)
                     view = com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView.Files
                     false
@@ -225,7 +227,10 @@ private fun requestMemoryAgent(controllers: ShellLibraryControllers, workspace: 
     if (held || selectPageAgent(workspace, agent)) controllers.memfs.selectAgent(agent.value)
 }
 
-private class PendingMemoryFocus(var target: CurrentFocus? = null)
+private class PendingMemoryFocus(
+    var target: CurrentFocus? = null,
+    var close: ConversationId? = null,
+)
 
 private fun guardedMemfsActions(
     controllers: ShellLibraryControllers,
@@ -239,8 +244,16 @@ private fun guardedMemfsActions(
             val pendingAgent = (files.pendingNavigation as? MemfsNavigation.SwitchAgent)?.agentId
             val target = pendingFocus?.target
             if (target != null && target.agentId?.value == pendingAgent && navigator != null) {
+                val close = pendingFocus.close
                 pendingFocus.target = null
+                pendingFocus.close = null
                 controllers.memfs.confirmDiscard()
+                if (close != null) {
+                    if (workspace.currentFocus.conversationId == close && workspace.currentFocus.agentId?.value == files.agentId) {
+                        navigator.closeConversationTab(close)
+                    }
+                    return
+                }
                 val conversation = target.conversationId
                 val agent = target.agentId
                 when {
@@ -261,6 +274,7 @@ private fun guardedMemfsActions(
 
         override fun cancelDiscard() {
             pendingFocus?.target = null
+            pendingFocus?.close = null
             controllers.memfs.cancelDiscard()
         }
     }
