@@ -156,6 +156,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Service credentials v1: non-LLM service secrets held on the host](reference/contracts/service-credentials-v1.md)
 - [Shell state v1: the host's one versioned document of shell and user state](reference/contracts/shell-state-v1.md)
 - [Voice endpoint v1: host-stored speech setup and speech through the host](reference/contracts/voice-endpoint-v1.md)
+- [Voice endpoint v2: host-mediated hands-free turns and live calls](reference/contracts/voice-endpoint-v2.md)
 
 ### reference/contracts/agent.list
 
