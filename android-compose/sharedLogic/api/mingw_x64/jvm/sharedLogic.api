@@ -21993,6 +21993,7 @@ public final class com/letta/mobile/data/controller/node/iroh/ConnectionRegistry
 	public final fun claim (Lcom/letta/mobile/data/controller/node/iroh/ViewerHandle;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun connections (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun conversationCount (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getConnectionClosedListeners ()Ljava/util/Collection;
 	public final fun isViewed-LfPRSJk (Ljava/lang/String;)Z
 	public final fun register (Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/ViewerHandle;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun register (Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/ViewerRegistration;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -22367,6 +22368,7 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint {
 	public static final field Companion Lcom/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint$Companion;
 	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addConnectionClosedListener (Lkotlin/jvm/functions/Function1;)V
 	public final fun addr ()Lcomputer/iroh/EndpointAddr;
 	public final fun agentChangeTarget ()Lcom/letta/mobile/data/controller/node/iroh/AgentChangeTarget;
 	public final fun attachAppToolRelay (Lcom/letta/mobile/data/controller/extras/relay/AppToolRelayHost;)V
@@ -22388,6 +22390,7 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint {
 	public final fun getAdminRpcRouter ()Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRouter;
 	public final fun isConversationViewed-LfPRSJk (Ljava/lang/String;)Z
 	public final fun nodeIdHex ()Ljava/lang/String;
+	public final fun pushToPeer (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start (Lcom/letta/mobile/data/controller/AppServerController;)V
 	public final fun ticketString ()Ljava/lang/String;

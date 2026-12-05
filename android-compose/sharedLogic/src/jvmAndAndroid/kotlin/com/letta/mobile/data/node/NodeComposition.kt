@@ -26,6 +26,7 @@ import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCred
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStatePublisher
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStateRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceV2Routes
 import com.letta.mobile.data.node.carrier.InProcessNodeCarrier
 import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
@@ -112,6 +113,10 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
+        // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
+        // endpoint's connections end and pushes each standing change to its peer.
+        VoiceV2Routes.forHost(config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer, endpoint::addConnectionClosedListener)
+            .register(router)
         extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)

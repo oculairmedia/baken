@@ -213,6 +213,21 @@ class IrohNodeEndpoint(
         connectionRegistry.broadcast(frame) { it.receivesConversationActivity(AgentId(activity.agentId)) }
     }
 
+    /**
+     * Hears each paired peer's connection end (the host's liveness signal for state keyed by a paired peer, such as the
+     * active voice device). Told once per ended connection with the canonical endpoint id; must not block.
+     */
+    fun addConnectionClosedListener(listener: (endpointId: String) -> Unit) {
+        connectionRegistry.connectionClosedListeners += listener
+    }
+
+    /**
+     * Writes [frame] to the stream channel of [endpointId]'s current connection; false when that peer has no live
+     * connection or the write failed. Best effort: it never throws into the caller.
+     */
+    suspend fun pushToPeer(endpointId: String, frame: String): Boolean =
+        connectionRegistry.connections().firstOrNull { it.connectionId == endpointId }?.writeFrame(frame) ?: false
+
     /** Whether any connection views [conversation] as registered, so a push to its viewers can be skipped when none do. */
     fun isConversationViewed(conversation: ConversationId): Boolean = connectionRegistry.isViewed(conversation)
 
