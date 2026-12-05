@@ -28570,8 +28570,8 @@ public final class com/letta/mobile/data/memory/graph/MemoryGraphSize {
 public final class com/letta/mobile/data/memory/graph/MemoryGraphTuning : com/letta/mobile/data/memory/graph/forces/ForceElementTuning {
 	public static final field Companion Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning$Companion;
 	public fun <init> ()V
-	public fun <init> (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFFFFFFFFFFZZFFFF)V
-	public synthetic fun <init> (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFFFFFFFFFFZZFFFFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFZFFFFFFFFFZZFFFF)V
+	public synthetic fun <init> (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFZFFFFFFFFFZZFFFFIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun chargeOf (Lcom/letta/mobile/data/memory/MemoryGraphNodeKind;)F
 	public fun chargeOfKind (I)F
 	public final fun component1 ()F
@@ -28606,7 +28606,7 @@ public final class com/letta/mobile/data/memory/graph/MemoryGraphTuning : com/le
 	public final fun component36 ()F
 	public final fun component37 ()F
 	public final fun component38 ()F
-	public final fun component39 ()F
+	public final fun component39 ()Z
 	public final fun component4 ()F
 	public final fun component40 ()F
 	public final fun component41 ()F
@@ -28616,19 +28616,20 @@ public final class com/letta/mobile/data/memory/graph/MemoryGraphTuning : com/le
 	public final fun component45 ()F
 	public final fun component46 ()F
 	public final fun component47 ()F
-	public final fun component48 ()Z
+	public final fun component48 ()F
 	public final fun component49 ()Z
 	public final fun component5 ()F
-	public final fun component50 ()F
+	public final fun component50 ()Z
 	public final fun component51 ()F
 	public final fun component52 ()F
 	public final fun component53 ()F
+	public final fun component54 ()F
 	public final fun component6 ()F
 	public final fun component7 ()F
 	public final fun component8 ()Ljava/util/Map;
 	public final fun component9 ()F
-	public final fun copy (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFFFFFFFFFFZZFFFF)Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFFFFFFFFFFZZFFFFIILjava/lang/Object;)Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;
+	public final fun copy (FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFZFFFFFFFFFZZFFFF)Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;FLjava/util/Map;FFFFFLjava/util/Map;FLjava/util/Map;FFFFFFLjava/util/Map;FZFZFZFFFFFFFFLjava/util/Map;FFFFFFZFFFFFFFFFZZFFFFIILjava/lang/Object;)Lcom/letta/mobile/data/memory/graph/MemoryGraphTuning;
 	public final fun crowdednessOf (II)F
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlphaMin ()F
@@ -28683,6 +28684,7 @@ public final class com/letta/mobile/data/memory/graph/MemoryGraphTuning : com/le
 	public final fun getSeedSpacing ()F
 	public final fun getSeededLayout ()Z
 	public final fun getSettleSpeed ()F
+	public final fun getSparseCooling ()Z
 	public final fun getSparseCrowding ()F
 	public final fun getSparseDamping ()F
 	public final fun getSparseMaxSpeed ()F

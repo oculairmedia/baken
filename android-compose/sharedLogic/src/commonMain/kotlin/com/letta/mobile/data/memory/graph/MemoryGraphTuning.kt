@@ -38,13 +38,13 @@ data class MemoryGraphTuning(
     /** Beyond this distance two nodes stop repelling; 0 repels at any distance. */
     val repulsionCutoff: Float = 133.427f,
     /** Repulsion on a fully crowded graph, as a multiple of [repulsion] (blended in by crowding). */
-    val crowdedRepulsionScale: Float = 1.432116f,
+    val crowdedRepulsionScale: Float = 1f,
     /** Above this many nodes repulsion uses a Barnes–Hut quadtree instead of every pair. */
     val barnesHutAbove: Float = 150f,
     /** Barnes–Hut's opening angle: a cell this small against its distance counts as one body. */
-    val barnesHutTheta: Float = 1.176873f,
+    val barnesHutTheta: Float = 0.9f,
     /** Frames between rebuilding the Barnes–Hut tree (in between its cells follow their bodies), so its forces do not jump each frame. */
-    val barnesHutRebuildFrames: Float = 19f,
+    val barnesHutRebuildFrames: Float = 10f,
     /** Each edge kind's rest length. */
     val springLength: Map<MemoryGraphEdgeKind, Float> = mapOf(
         MemoryGraphEdgeKind.Uses to 400f,
@@ -80,12 +80,16 @@ data class MemoryGraphTuning(
     val clusterSpread: Float = 0.2f,
     /** How much longer an edge to a hub is (up to this fraction, for a node of 64 links or more); 0 is off. */
     val linkLengthDegreeBias: Float = 0.1f,
-    /** Each edge kind's stiffness: force per unit stretched past its rest length. */
+    /**
+     * Each edge kind's stiffness: force per unit stretched past its rest length. Both ends move, so
+     * a step corrects about twice this share of the stretch: above 0.5 (with the stiffness spread on
+     * top) an edge overshoots its rest length and rings instead of settling.
+     */
     val springStiffness: Map<MemoryGraphEdgeKind, Float> = mapOf(
-        MemoryGraphEdgeKind.Uses to 0.3077863f,
-        MemoryGraphEdgeKind.Remembers to 0.009868421f,
-        MemoryGraphEdgeKind.Runs to 0.9636452f,
-        MemoryGraphEdgeKind.Delivers to 0.7511727f,
+        MemoryGraphEdgeKind.Uses to 0.3f,
+        MemoryGraphEdgeKind.Remembers to 0.1f,
+        MemoryGraphEdgeKind.Runs to 0.38f,
+        MemoryGraphEdgeKind.Delivers to 0.38f,
     ),
     /**
      * In a graph with several agents, the stiffness of every spoke from the backend: weak, so the
@@ -120,7 +124,7 @@ data class MemoryGraphTuning(
     /** How hard overlapping circles push apart, per unit of overlap. */
     val collisionStrength: Float = 0.1674255f,
     /** Collision strength on a fully crowded graph (blended in by crowding). */
-    val crowdedCollisionStrength: Float = 1.082368f,
+    val crowdedCollisionStrength: Float = 0.7f,
     /**
      * The most of an overlap a node is pushed per frame (with its partner, twice this): stronger
      * collision overshoots, so overlapping nodes bounce off each other instead of settling.
@@ -144,11 +148,16 @@ data class MemoryGraphTuning(
     /** The fastest a node moves per frame on a sparse graph. */
     val sparseMaxSpeed: Float = 9.738071f,
     /** The fastest a node moves per frame on a crowded graph. */
-    val crowdedMaxSpeed: Float = 17.76639f,
+    val crowdedMaxSpeed: Float = 10f,
     /** Crowding (nodes plus twice each edge beyond a tree's) at or under which a graph is sparse. */
     val sparseCrowding: Float = 74.90636f,
     /** Crowding at or over which a graph is fully crowded. */
     val crowdedCrowding: Float = 120.3184f,
+    /**
+     * Whether a sparse graph (one agent's star) cools too, over [coolingFrames] like a crowded one,
+     * so a leftover oscillation dies away rather than running until [maxFramesPerHeat].
+     */
+    val sparseCooling: Boolean = true,
     /** The cooling's starting alpha, which the forces are scaled by. */
     val alphaStart: Float = 1f,
     /** Frames a crowded graph takes to cool from [alphaStart] to [alphaMin]. */
@@ -316,6 +325,7 @@ class MemoryGraphTunings {
                 "crowdedMaxSpeed" to tuning.crowdedMaxSpeed.literal(),
                 "sparseCrowding" to tuning.sparseCrowding.literal(),
                 "crowdedCrowding" to tuning.crowdedCrowding.literal(),
+                "sparseCooling" to tuning.sparseCooling.toString(),
                 "alphaStart" to tuning.alphaStart.literal(),
                 "coolingFrames" to tuning.coolingFrames.literal(),
                 "alphaMin" to tuning.alphaMin.literal(),
