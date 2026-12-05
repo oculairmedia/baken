@@ -1,4 +1,4 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.v2.device
 
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
@@ -6,7 +6,6 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.hostWireJson
-import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
 import com.letta.mobile.data.voice.host.v2.DeviceState
