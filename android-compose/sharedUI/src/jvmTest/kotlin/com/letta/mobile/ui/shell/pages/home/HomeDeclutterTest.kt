@@ -88,7 +88,10 @@ class HomeDeclutterTest {
             show(few, width)
             onNodeWithTag(HomePageTags.RECENTS).assertExists()
             onNodeWithTag(HomePageTags.seeAll(HomeShortcut.CONVERSATIONS)).assertDoesNotExist()
-            assertEquals(RECENT_FEW, few.fleet.recent.count { onAllNodesWithTag(HomePageTags.recent(it)).fetchSemanticsNodes().isNotEmpty() })
+            assertEquals(
+                RECENT_FEW,
+                few.fleet.recent.count { onAllNodesWithTag(HomePageTags.recent(it)).fetchSemanticsNodes().isNotEmpty() },
+            )
         }
     }
 
