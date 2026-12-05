@@ -9,6 +9,7 @@ import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.LiveDrop
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
 import com.letta.mobile.data.voice.host.v2.live.LiveEventType
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.host.v2.live.ResponseStatus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -123,7 +124,7 @@ internal class PersonaPlexLiveSessionTest : FunSpec({
         withSession {
             ready(epoch = 7)
             link.push(serverAudio(24_000))
-            val item = requireNotNull(session.next(3)[2].itemId)
+            val item = LiveItemId(requireNotNull(session.next(3)[2].itemId))
             session.send(LiveClientEvents.truncate(item, CallSample(12_000)))
             session.next(1).single().audioEndSample shouldBe CallSample(12_000)
             val ack = link.acks().single().json
@@ -138,7 +139,7 @@ internal class PersonaPlexLiveSessionTest : FunSpec({
             link.push(DuplexFrame.Handshake)
             session.next(1)
             link.push(serverAudio(4_800))
-            val item = requireNotNull(session.next(3)[2].itemId)
+            val item = LiveItemId(requireNotNull(session.next(3)[2].itemId))
             val dropped = listOf(LiveDrop(CallSample(2_400), CallSample(4_800)))
             session.send(LiveClientEvents.progress(item, CallSample(2_400), dropped, CallSample(0)))
             link.acks() shouldBe emptyList()
