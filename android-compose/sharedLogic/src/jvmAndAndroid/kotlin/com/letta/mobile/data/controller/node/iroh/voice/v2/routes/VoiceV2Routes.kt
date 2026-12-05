@@ -33,7 +33,10 @@ internal class VoiceV2Routes(
         if (client == null || live == null) return
         val arbiter = AtomicBoolean()
         val conversations = AppServerVoiceConversations(client)
-        val turns = VoiceTurnCoordinator(devices, scope, conversations, AppServerVoiceTurns(client, client.events), configuration::settings, arbiter, decision, true)
+        val turns = VoiceTurnCoordinator(
+            devices, scope, conversations, AppServerVoiceTurns(client, client.events),
+            configuration::settings, arbiter, decision, true,
+        )
         turns.register(router)
         live.register(router, devices, arbiter, conversations, turns::liveSeed, configuration::settings)
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY

@@ -80,7 +80,9 @@ internal class VoiceTurnCoordinator(
 
     init {
         devices.onStopped { peer, epoch ->
-            synchronized(records) { records.filterKeys { it.first == peer }.values.filter { it.epoch == epoch }.forEach { it.job.cancel() } }
+            synchronized(records) {
+                records.filterKeys { it.first == peer }.values.filter { it.epoch == epoch }.forEach { it.job.cancel() }
+            }
         }
     }
 
@@ -144,43 +146,7 @@ internal class VoiceTurnCoordinator(
             val record = Turn(request, epoch)
             records[key] = record
             record.job = scope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    val focus = request.target.focus?.takeIf { it.agentId == agent }?.conversationId
-                    val conversation = conversations.conversationFor(agent, focus)
-                    record.add(buildJsonObject {
-                        put("event", "accepted"); put("turn_id", request.turnId.value)
-                        put("agent_id", agent.value); put("conversation_id", conversation.value); put("duplicate", false)
-                    })
-                    val decision = triage(text, agent, liveAvailable && configured.consent.audioForTranscription)
-                    record.add(buildJsonObject { put("event", "decision"); put("route", decision.route.wire) })
-                    var segment = 0
-                    var outcome = when (decision) {
-                        VoiceDecisionOutcome.Ignore -> TurnOutcome.IGNORED
-                        is VoiceDecisionOutcome.Escalate -> TurnOutcome.ESCALATED
-                        else -> TurnOutcome.AGENT_UNAVAILABLE
-                    }
-                    if (outcome == TurnOutcome.AGENT_UNAVAILABLE) withTimeoutOrNull(60_000) {
-                        turns.submit(agent, conversation, request.turnId, text).collect { reply ->
-                            if (!devices.isActive(peer, epoch)) throw CancellationException()
-                            when (reply) {
-                                is VoiceReply.Text -> record.add(buildJsonObject {
-                                    put("event", "reply_text"); put("role", "answer"); put("segment", segment++); put("text", reply.text)
-                                })
-                                is VoiceReply.Finished -> if (!reply.failed) outcome = TurnOutcome.ANSWERED
-                            }
-                        }
-                    }
-                    if (outcome == TurnOutcome.ESCALATED) record.seed = Triple(agent, conversation, text)
-                    record.result.complete(AdminRpcStreamOutcome.Success(voiceWire(
-                        TurnSummary.serializer(), TurnSummary(request.turnId, conversation, agent, outcome),
-                    )))
-                } catch (failure: CancellationException) {
-                    throw failure
-                } catch (failure: VoiceV2Refusal) {
-                    record.result.complete(AdminRpcStreamOutcome.Failure(failure.wire))
-                } catch (_: Exception) {
-                    record.result.complete(AdminRpcStreamOutcome.Failure("voice.upstream_bad_response"))
-                }
+                runTurn(record, peer, text, agent, configured.consent.audioForTranscription)
             }
             record.job.invokeOnCompletion { failure ->
                 arbiter.set(false)
@@ -193,6 +159,55 @@ internal class VoiceTurnCoordinator(
         }
         if (turn.request != request) return AdminRpcStreamOutcome.Failure("voice.invalid_request")
         return replay(turn, call, 0, duplicate)
+    }
+
+    private suspend fun runTurn(
+        record: Turn,
+        peer: String,
+        text: String,
+        agent: com.letta.mobile.data.model.AgentId,
+        audioConsent: Boolean,
+    ) {
+        val request = record.request
+        try {
+            val conversation = conversations.conversationFor(
+                agent, request.target.focus?.takeIf { it.agentId == agent }?.conversationId,
+            )
+            record.add(buildJsonObject {
+                put("event", "accepted"); put("turn_id", request.turnId.value)
+                put("agent_id", agent.value); put("conversation_id", conversation.value); put("duplicate", false)
+            })
+            val decision = triage(text, agent, liveAvailable && audioConsent)
+            record.add(buildJsonObject { put("event", "decision"); put("route", decision.route.wire) })
+            var segment = 0
+            var outcome = when (decision) {
+                VoiceDecisionOutcome.Ignore -> TurnOutcome.IGNORED
+                is VoiceDecisionOutcome.Escalate -> TurnOutcome.ESCALATED
+                else -> TurnOutcome.AGENT_UNAVAILABLE
+            }
+            if (outcome == TurnOutcome.AGENT_UNAVAILABLE) withTimeoutOrNull(60_000) {
+                turns.submit(agent, conversation, request.turnId, text).collect { reply ->
+                    if (!devices.isActive(peer, record.epoch)) throw CancellationException()
+                    when (reply) {
+                        is VoiceReply.Text -> record.add(buildJsonObject {
+                            put("event", "reply_text"); put("role", "answer")
+                            put("segment", segment++); put("text", reply.text)
+                        })
+                        is VoiceReply.Finished -> if (!reply.failed) outcome = TurnOutcome.ANSWERED
+                    }
+                }
+            }
+            if (outcome == TurnOutcome.ESCALATED) record.seed = Triple(agent, conversation, text)
+            record.result.complete(AdminRpcStreamOutcome.Success(voiceWire(
+                TurnSummary.serializer(), TurnSummary(request.turnId, conversation, agent, outcome),
+            )))
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: VoiceV2Refusal) {
+            record.result.complete(AdminRpcStreamOutcome.Failure(failure.wire))
+        } catch (_: Exception) {
+            record.result.complete(AdminRpcStreamOutcome.Failure("voice.upstream_bad_response"))
+        }
     }
 
     private suspend fun rejoin(call: AdminRpcStreamedCall): AdminRpcStreamOutcome {
@@ -219,7 +234,9 @@ internal class VoiceTurnCoordinator(
         return HostTriagePolicy().outcome(judgement, canCall)
     }
 
-    private suspend fun replay(turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean): AdminRpcStreamOutcome = coroutineScope {
+    private suspend fun replay(
+        turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean,
+    ): AdminRpcStreamOutcome = coroutineScope {
         synchronized(turn) {
             turn.attachments++
             turn.disconnect?.cancel()
