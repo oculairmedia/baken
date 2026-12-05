@@ -113,12 +113,12 @@ internal class VoiceTurnCoordinator(
 
     private suspend fun start(call: AdminRpcStreamedCall): AdminRpcStreamOutcome {
         val peer = call.authenticatedEndpointId?.takeIf { call.pairedDevice && IrohPeerCapabilities.CHAT_SEND in call.grantedCapabilities }
-            ?: return AdminRpcStreamOutcome.Failure("forbidden")
+            ?: adminError("forbidden")
         val request = voiceParams(TurnStartRequest.serializer(), call.params)
         val text = request.input.text?.takeIf { it.isNotBlank() && request.input.kind == TurnInputKind.TEXT }
-            ?: return AdminRpcStreamOutcome.Failure("voice.invalid_request")
+            ?: adminError("voice.invalid_request")
         val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch
-            ?: return AdminRpcStreamOutcome.Failure("voice.v2.standby")
+            ?: adminError("voice.v2.standby")
         val agent = voiceTarget(settings(), request.target, call.authorizedAgentIds)
         val key = peer to request.turnId
         val (turn, duplicate) = synchronized(records) {
@@ -128,7 +128,9 @@ internal class VoiceTurnCoordinator(
             records[key] = record
             record.job = scope.launch(start = CoroutineStart.LAZY) {
                 try {
-                    val conversation = conversations.conversationFor(agent, request.target.focus?.takeIf { it.agentId == agent }?.conversationId)
+                    val conversation = conversations.conversationFor(
+                        agent, request.target.focus?.takeIf { it.agentId == agent }?.conversationId,
+                    )
                     record.add(buildJsonObject {
                         put("event", "accepted"); put("turn_id", request.turnId.value)
                         put("agent_id", agent.value); put("conversation_id", conversation.value); put("duplicate", false)
@@ -160,7 +162,8 @@ internal class VoiceTurnCoordinator(
             }
             record.job.invokeOnCompletion { failure ->
                 arbiter.set(false)
-                record.result.complete(AdminRpcStreamOutcome.Failure(if (failure is CancellationException) "voice.cancelled" else "voice.upstream_bad_response"))
+                val error = if (failure is CancellationException) "voice.cancelled" else "voice.upstream_bad_response"
+                record.result.complete(AdminRpcStreamOutcome.Failure(error))
                 scope.launch { delay(300_000); synchronized(records) { records.remove(key, record) } }
             }
             record.job.start()
@@ -179,7 +182,9 @@ internal class VoiceTurnCoordinator(
         return replay(turn, call, request.afterSeq.coerceAtLeast(-1).toLong() + 1, false)
     }
 
-    private suspend fun replay(turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean): AdminRpcStreamOutcome = coroutineScope {
+    private suspend fun replay(
+        turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean,
+    ): AdminRpcStreamOutcome = coroutineScope {
         var index = start
         val done = launch { turn.result.await(); turn.frames.value = turn.frames.value + JsonObject(emptyMap()) }
         try {
