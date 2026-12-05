@@ -136,6 +136,13 @@ class TurnTrackerTest {
     )
 
     @Test
+    fun shortBurstsDoNotAccumulateIntoBargeIn() {
+        val trace = List(5) { listOf(Run(12, 0.98f), Run(7, 0.1f)) }.flatten()
+        val result = replay(PolicyCase("intermittent speech", trace, emptyList(), outputActive = true))
+        assertEquals(emptyList(), result.filter { it.signal == TurnSignal.Confirmed })
+    }
+
+    @Test
     fun everyPolicyRowHolds() {
         cases.forEach { case -> assertEquals(case.expected, replay(case), case.name) }
     }
