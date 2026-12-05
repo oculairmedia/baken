@@ -489,6 +489,8 @@ class VoiceModeController(
             if (route !is VoiceRoute.Host) return refuse(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "Error")
             routing.callGap(setup, route)?.let { return refuse(VoiceModeState.NeedsSetup(it), "NeedsSetup") }
             if (session == null) return refuse(VoiceModeState.NeedsConversation, "NeedsConversation")
+            // Joins the loop's turn timings (same tMs clock) to the call's marks, which carry the same turn id.
+            telemetry.event("live.escalated", "turnId" attr seed.turn?.value, "fromLoop" attr (running != null))
             val request = LiveVoiceCallRequest(
                 seed, route, session.state.value.conversation, session.agentId ?: session.focusedAgentId,
                 controls.microphoneMuted, controls::speaker,
@@ -551,6 +553,7 @@ class VoiceModeController(
             telemetry.event("live.ended", "outcome" attr outcome::class.simpleName)
             mutableMicrophoneLevel.value = 0f
             mutablePlaybackLevel.value = 0f
+            mutablePartialTranscript.value = null
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
                 controls.endSession()
@@ -588,6 +591,10 @@ class VoiceModeController(
             }
             handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }
             handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
+            // The person's words of each finished turn, as the host heard them: the card shows them like the loop's.
+            handle.watchers += scope.launch {
+                states.map { it.transcript }.distinctUntilChanged().collect { mutablePartialTranscript.value = it }
+            }
             handle.watchers += scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
             scope.launch {
                 val outcome = driver.run()
