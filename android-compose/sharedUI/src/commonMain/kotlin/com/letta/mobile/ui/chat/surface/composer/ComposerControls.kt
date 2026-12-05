@@ -78,7 +78,7 @@ import com.letta.mobile.ui.components.foundation.lettaClickable
 /**
  * The prompt card's control row: the plus (attach / open canvas), the one model control (model and
  * effort, [ComposerModelControl]), the context chip (unless it rides the line under the card, see
- * [ComposerModel.contextInHintFooter]) and the platform's voice button. The permission mode is not
+ * [ComposerModel.contextInHintFooter]). The permission mode is not
  * here: it is the quiet line under the card ([ComposerUnderCardLine]).
  * Below [ChatComposerDimens.controlsWrapBreakpoint] the context chip wraps to a second row so the
  * primary controls stay reachable. Lifted from desktop's ComposerControlRow.
@@ -92,7 +92,7 @@ internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)
             ControlsRow {
                 if (model.offersOpenCanvas) ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
                 ComposerPlusButton(model, onAttachImage)
-                // The chips take what is left and clip their labels before they push the voice button off the card.
+                // The chips take what is left and clip their labels.
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
@@ -101,7 +101,6 @@ internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)
                     if (model.showModel) model.composer.model?.let { ComposerModelControl(it, model.host) }
                     if (!narrow) usage?.let { ComposerContextIndicator(it) }
                 }
-                ComposerVoiceButton(model)
             }
             if (narrow && usage != null) WrappedControlsRow { ComposerContextIndicator(usage) }
         }
@@ -222,16 +221,6 @@ internal fun ComposerShowCanvasButton(onShowCanvas: () -> Unit) {
         onClick = onShowCanvas,
         modifier = Modifier.testTag(ComposerTestTags.SHOW_CANVAS),
     )
-}
-
-/** The platform's dictation button (Android's speech recognizer); dictated text joins the draft. */
-@Composable
-internal fun ComposerVoiceButton(model: ComposerModel) {
-    val voice = model.platform.voiceInput ?: return
-    if (model.streaming) return
-    val currentText by rememberUpdatedState(model.composer.text)
-    val actions = model.actions
-    voice { dictated -> actions.updateComposerText(draftAfterDictation(currentText, dictated)) }
 }
 
 /**

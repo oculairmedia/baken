@@ -1,5 +1,8 @@
 package com.letta.mobile.ui.chat.voice
 
+import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.audio.opus.AndroidOpusCodec
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -61,3 +64,6 @@ private class AndroidMicrophoneAccess(private val context: Context) : Microphone
         callback(granted)
     }
 }
+
+internal actual val liveVoiceCodec: OpusCodec?
+    get() = AndroidOpusCodec.takeIf { android.os.Build.VERSION.SDK_INT >= 29 }

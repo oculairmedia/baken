@@ -66,6 +66,7 @@ import com.letta.mobile.ui.chat.session.ChatComposerUiState
 import com.letta.mobile.ui.chat.session.ChatPermissionModeUiState
 import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
+import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.chat.voice.LocalVoiceMode
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
@@ -159,14 +160,22 @@ class VoiceModeComposerUiTest {
     private var composer by mutableStateOf(drafted)
 
     @Composable
-    private fun rememberVoice(configured: Boolean, ear: () -> VoiceEar = { QuietEar() }): VoiceModeHandle {
+    private fun rememberVoice(configured: Boolean, ear: () -> VoiceEar, live: Boolean): VoiceModeHandle {
         val scope = rememberCoroutineScope()
         return remember {
             val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
             if (configured) store.save(VoiceSetupDraft("http://127.0.0.1:8880", consent = true))
-            val engines = VoiceEngineFactory { VoiceEngineSet(VoiceEngines(ear(), NoResponder, QuietMouth())) {} }
+            val engines = object : VoiceEngineFactory {
+                override fun create(request: com.letta.mobile.data.voice.session.VoiceEngineRequest) =
+                    VoiceEngineSet(VoiceEngines(ear(), NoResponder, QuietMouth())) {}
+
+                override val liveCalls = if (live) com.letta.mobile.data.voice.live.call.LiveVoiceCalls { null } else null
+            }
             val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
-            VoiceModeHandle(VoiceModeController(VoiceChatSessions { StillSession() }, store, engines, MicrophoneAccess.Granted, runtime))
+            VoiceModeHandle(
+                VoiceModeController(VoiceChatSessions { StillSession() }, store, engines, MicrophoneAccess.Granted, runtime),
+                canCall = { live },
+            )
         }
     }
 
@@ -176,6 +185,7 @@ class VoiceModeComposerUiTest {
         val shown: () -> Boolean = { true },
         val onHandle: (VoiceModeHandle) -> Unit = {},
         val ear: () -> VoiceEar = { QuietEar() },
+        val live: Boolean = false,
     )
 
     /**
@@ -190,7 +200,7 @@ class VoiceModeComposerUiTest {
     ) = setContent {
         val configured = voice.configured
         val withVoice = voice.shown
-        val handle = rememberVoice(configured, voice.ear).also(voice.onHandle)
+        val handle = rememberVoice(configured, voice.ear, voice.live).also(voice.onHandle)
         MaterialTheme {
             CompositionLocalProvider(
                 LocalLettaHost provides LettaHost(input = style),
@@ -416,6 +426,22 @@ class VoiceModeComposerUiTest {
         waitForIdle()
         onNodeWithTag(VoiceModeTags.STRIP).assertDoesNotExist()
         onNodeWithTag(VoiceModeTags.BUTTON).assertContentDescriptionEquals("Start voice conversation")
+    }
+
+    @Test
+    fun liveCapabilityMakesTheWaveformUseEscalationInsteadOfTheLoop() = runComposeUiTest {
+        var handle: VoiceModeHandle? = null
+        showComposer(360.dp, LettaInput.Touch, voice = VoiceOptions(onHandle = { handle = it }, live = true))
+        onNodeWithTag(VoiceModeTags.BUTTON).performClick()
+        // Only escalation refuses a direct route; the configured loop would start listening.
+        waitForState({ handle }, VoiceModeState.Error(com.letta.mobile.data.voice.VoiceErrorCode.UNAVAILABLE))
+    }
+
+    @Test
+    fun theComposerNoLongerAcceptsADictationButton() = runComposeUiTest {
+        showComposer(360.dp, LettaInput.Touch)
+        assertTrue(ChatSurfacePlatform::class.java.methods.none { it.name == "getVoiceInput" })
+        onNodeWithTag("composer-touch-voice").assertDoesNotExist()
     }
 
     @Test
