@@ -58916,6 +58916,7 @@ public final class com/letta/mobile/data/shell/ShellWorkspaceState {
 	public final fun goForward ()Lcom/letta/mobile/data/shell/ShellLocation;
 	public final fun holdPending (Lcom/letta/mobile/data/shell/CurrentFocusSnapshot;)Z
 	public final fun initialize (Lcom/letta/mobile/data/shell/CurrentFocusInputs;)Z
+	public final fun interceptFocus (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function0;
 	public final fun navigate (Lcom/letta/mobile/data/shell/ShellDestination;)V
 	public final fun openNewAgent ()V
 	public final fun openRoute (Ljava/lang/String;)Z
