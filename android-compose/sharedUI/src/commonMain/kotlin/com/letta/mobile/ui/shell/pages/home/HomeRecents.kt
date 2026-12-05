@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.testTag
 import com.letta.mobile.data.home.FleetRecentConversation
 import com.letta.mobile.data.home.HomeShortcut
 import com.letta.mobile.util.time.TimeLabels
-import com.letta.mobile.ui.components.LettaEmptyHint
+import com.letta.mobile.ui.components.foundation.LettaSectionHeader
 import com.letta.mobile.ui.components.row.LettaListRowSpec
 import com.letta.mobile.ui.components.list.RosterListRow
 import com.letta.mobile.ui.components.list.RosterRowSlots
@@ -28,17 +28,34 @@ import kotlinx.datetime.toLocalDateTime
  * Recent conversations, the body of Home at every width: newest first under Today / Yesterday /
  * Previous 7 days / Earlier, each row the agent's avatar, the title, "agent · last message" and
  * its age. A phone shows the latest few; a wide window everything the fleet aggregate carries.
+ *
+ * With no conversations the block is left out: a header over nothing, or a "See all" that opens an
+ * empty list, would only be noise. "See all" draws only when there are more conversations than the
+ * block shows.
  */
 internal fun LazyListScope.homeRecents(page: HomePageScope) {
-    item(key = "recents-header") { SeeAllHeader(RECENT_LABEL, HomeShortcut.CONVERSATIONS, page, Modifier.testTag(HomePageTags.RECENTS)) }
     val limit = if (page.wide) WIDE_RECENT_LIMIT else COMPACT_RECENT_LIMIT
-    val groups = recentDayGroups(page.state.fleet.recent.take(limit))
-    if (groups.isEmpty()) item(key = "recents-empty") { LettaEmptyHint(NO_CONVERSATIONS) }
+    val shown = page.state.fleet.recent.take(limit)
+    if (shown.isEmpty()) return
+    val total = maxOf(page.state.fleet.recent.size, page.state.fleet.summary.totalConversations)
+    item(key = "recents-header") { RecentsHeader(page, more = total > shown.size) }
+    val groups = recentDayGroups(shown)
     groups.forEach { group ->
         item(key = "recents-${group.day.name}") { RecentDayLabel(group.day) }
         items(items = group.conversations, key = { "recent-${it.conversationId}" }) { conversation ->
             RecentRow(conversation, page)
         }
+    }
+}
+
+/** The RECENT caption; its "See all" link only when there is more than the block shows. */
+@Composable
+private fun RecentsHeader(page: HomePageScope, more: Boolean) {
+    val tag = Modifier.testTag(HomePageTags.RECENTS)
+    if (more) {
+        SeeAllHeader(RECENT_LABEL, HomeShortcut.CONVERSATIONS, page, tag)
+    } else {
+        LettaSectionHeader(title = RECENT_LABEL, modifier = tag)
     }
 }
 
