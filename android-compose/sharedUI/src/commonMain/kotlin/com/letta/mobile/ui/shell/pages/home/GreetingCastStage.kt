@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -48,6 +47,7 @@ import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
 import com.letta.mobile.ui.shell.pages.home.cast.CastRules
 import com.letta.mobile.ui.shell.pages.home.cast.CastSlot
 import com.letta.mobile.ui.shell.pages.home.cast.CastTuning
+import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInWindow
 import com.letta.mobile.ui.shell.pages.home.cast.ClusterCastPhysics
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.MascotCastSim
@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifier: Modifier, lines: @Composable () -> Unit) {
     val stage = remember(scene) { CastStage() }
-    Box(modifier.onGloballyPositioned { stage.place(it.boundsInWindow()) }) {
+    Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInWindow()) }) {
         Column {
             lines()
             if (cast.agents.isNotEmpty()) Spacer(Modifier.height(GreetingStageHeight + ShellDimens.homeCastGap))
