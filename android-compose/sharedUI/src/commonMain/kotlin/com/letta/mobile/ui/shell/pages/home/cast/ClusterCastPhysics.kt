@@ -20,10 +20,16 @@ internal class ClusterCastPhysics(private val tuning: CastTuning) : CastPhysics 
         val gap = if (field.huddled) tuning.huddleGap else tuning.gap
         val spots = cluster.spots(ranked.size, ranked.map { it.tile * it.bodyShare }.average().toFloat() + gap)
         val placing = Placing(field, gap, field.guards.map { it.inflate(tuning.guardMargin) })
-        ranked.filter { it.id in held }.forEach { body -> placing.put(body, CastRules.keepInside(body, held.getValue(body.id), field)) }
+        ranked.filter { it.id in held && it.tile <= field.width && it.tile <= field.height }
+            .forEach { body -> placing.put(body, CastRules.keepInside(body, held.getValue(body.id), field)) }
+        var minimumDistance = 0f
+        val corner = Offset(0f, field.height)
         ranked.filterNot { it.id in held }.forEachIndexed { rank, body ->
-            val wanted = Offset(0f, field.height) + spots[rank] - Offset(body.tile / 2f, body.tile / 2f)
-            search.nearest(body, wanted, field, placing.blocked)?.let { placing.put(body, it) }
+            val wanted = corner + spots[rank] - Offset(body.tile / 2f, body.tile / 2f)
+            search.nearest(body, wanted, field, placing.blocked, minimumDistance)?.let {
+                placing.put(body, it)
+                minimumDistance = (CastRules.bodyRect(body, it).center - corner).getDistance()
+            }
         }
         return placing.placed
     }

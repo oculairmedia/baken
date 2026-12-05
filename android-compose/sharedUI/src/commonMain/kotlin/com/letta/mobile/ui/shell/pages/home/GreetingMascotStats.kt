@@ -36,7 +36,7 @@ internal fun fleetFacts(stat: FleetAgentStat?, now: Instant): List<Pair<String, 
     return listOf(
         "Chats" to "${stat?.conversationCount ?: 0}",
         "Streak" to streakLabel(byDay),
-        "Uptime" to if (byDay.isEmpty()) NONE else "${byDay.count { it > 0 }} of ${byDay.size} days",
+        "Active days" to if (byDay.isEmpty()) NONE else "${byDay.count { it > 0 }} of ${byDay.size} days",
         "Last seen" to (stat?.lastActivity?.let { lastSeen(it, now) } ?: NOTHING_YET),
         "Model" to (stat?.modelLabel ?: NONE),
     )

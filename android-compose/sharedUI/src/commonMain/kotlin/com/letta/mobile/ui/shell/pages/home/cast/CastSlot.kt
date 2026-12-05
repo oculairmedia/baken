@@ -44,10 +44,10 @@ internal class CastSlot(val id: String) {
         if (!held) aimAt(spot)
     }
 
-    /** The hand has it at [topLeft]. */
+    /** The hand has it at [topLeft], without waiting for another frame. */
     fun hold(topLeft: Offset) {
         held = true
-        aimAt(topLeft)
+        place(topLeft)
     }
 
     /** The hand let go: it starts from rest toward its next spot. */
@@ -81,8 +81,8 @@ internal class CastSlot(val id: String) {
     }
 
     private fun aimAt(spot: Offset) {
-        across.target = spot.x
-        down.target = spot.y
+        across.aim(spot.x)
+        down.aim(spot.y)
     }
 }
 
@@ -99,6 +99,13 @@ internal class CastAxis {
         pos = at
         target = at
         vel = 0f
+    }
+
+    fun aim(at: Float) {
+        if (target != at) {
+            target = at
+            vel = 0f
+        }
     }
 
     fun stop() {

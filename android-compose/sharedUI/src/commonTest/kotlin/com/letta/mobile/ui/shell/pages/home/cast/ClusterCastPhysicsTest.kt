@@ -142,6 +142,27 @@ class ClusterCastPhysicsTest {
     }
 
     @Test
+    fun oversizedTilesAreOmittedEvenWhenUnblockedOrHeld() {
+        val body = CastBody("large", 100f, BODY_SHARE, 1)
+        val physics = ClusterCastPhysics(tuning)
+        listOf(CastField(60f, 172f), CastField(172f, 60f)).forEach { field ->
+            assertTrue(physics.settle(listOf(body), field, emptyMap()).isEmpty())
+            assertTrue(physics.settle(listOf(body), field, mapOf(body.id to Offset.Zero)).isEmpty())
+        }
+    }
+
+    @Test
+    fun guardDisplacementDoesNotPutAQuieterMascotCloserToTheCorner() {
+        val field = CastField(400f, 200f, listOf(Rect(70f, 0f, 170f, 200f)))
+        val bodies = listOf(CastBody("busy", 100f, BODY_SHARE, 2), CastBody("idle", 72f, BODY_SHARE, 1))
+        val spots = ClusterCastPhysics(tuning).settle(bodies, field, emptyMap())
+        val corner = Offset(0f, field.height)
+        val busyDistance = (CastRules.bodyRect(bodies[0], spots.getValue("busy")).center - corner).getDistance()
+        val idleDistance = (CastRules.bodyRect(bodies[1], spots.getValue("idle")).center - corner).getDistance()
+        assertTrue(idleDistance >= busyDistance, "idle $idleDistance is nearer than busy $busyDistance")
+    }
+
+    @Test
     fun aResizeSettlesTheCastAgain() {
         val sim = MascotCastSim(ClusterCastPhysics(tuning))
         sim.update(crew, field(VIEWPORTS.first()))

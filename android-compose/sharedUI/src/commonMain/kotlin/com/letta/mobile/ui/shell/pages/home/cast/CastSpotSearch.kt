@@ -14,12 +14,22 @@ internal class CastSpotSearch(step: Float) {
     private val step = step.coerceAtLeast(MIN_STEP)
 
     /** The free spot nearest [wanted] for [body], or null when [field] has none. */
-    fun nearest(body: CastBody, wanted: Offset, field: CastField, blocked: List<Rect>): Offset? {
-        val start = CastRules.keepInside(body, wanted, field)
-        val free: (Offset) -> Boolean = { at -> isFree(body, at, blocked) }
-        if (free(start)) return start
+    fun nearest(
+        body: CastBody,
+        wanted: Offset,
+        field: CastField,
+        blocked: List<Rect>,
+        minimumCornerDistance: Float = 0f,
+    ): Offset? {
         val room = Offset(field.width - body.tile, field.height - body.tile)
         if (room.x < 0f || room.y < 0f) return null
+        val start = CastRules.keepInside(body, wanted, field)
+        val corner = Offset(0f, field.height)
+        val free: (Offset) -> Boolean = { at ->
+            (CastRules.bodyRect(body, at).center - corner).getDistance() + DISTANCE_EPSILON >= minimumCornerDistance &&
+                isFree(body, at, blocked)
+        }
+        if (free(start)) return start
         val rings = Rings(start, step, room)
         val count = (maxOf(room.x, room.y) / step).toInt() + 1
         for (ring in 1..count) {
@@ -69,5 +79,6 @@ internal class CastSpotSearch(step: Float) {
 
     private companion object {
         const val MIN_STEP = 1f
+        const val DISTANCE_EPSILON = 0.001f
     }
 }

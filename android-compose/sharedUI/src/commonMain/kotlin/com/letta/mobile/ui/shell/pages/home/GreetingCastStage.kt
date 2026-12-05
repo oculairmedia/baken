@@ -9,15 +9,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -28,6 +31,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -72,14 +78,20 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifier: Modifier, lines: @Composable () -> Unit) {
-    val stage = remember(scene) { CastStage() }
-    Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInRoot()) }) {
+    val stage = remember(scene, cast.agents.isEmpty()) { CastStage() }
+    val density = LocalDensity.current
+    Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInRoot(), density) }) {
         Column {
             lines()
             if (cast.agents.isNotEmpty()) Spacer(Modifier.height(GreetingStageHeight + ShellDimens.homeCastGap))
         }
         if (cast.agents.isNotEmpty()) {
-            CastLayer(CastActors(scene, cast, stage), Modifier.matchParentSize().testTag(HomeGreetingTags.STAGE))
+            CastLayer(
+                CastActors(scene, cast, stage),
+                Modifier.matchParentSize().testTag(HomeGreetingTags.STAGE).semantics {
+                    castSettled = stage.settled
+                },
+            )
         }
     }
 }
@@ -96,11 +108,46 @@ internal class CastStage {
     val motion = CastMotion(CastFrame(Spring.StiffnessMediumLow, LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND))
     val commands = Channel<CastCommand>(Channel.UNLIMITED)
 
-    /** The field the sim last placed the cast in, for keeping a hand inside it. */
+    /** The current field and bodies, for keeping slots inside while placement runs. */
     var field: CastField? = null
+    var bodies: List<CastBody> = emptyList()
+    private var enqueued by mutableStateOf(0L)
+    private var completed by mutableStateOf(0L)
+    val settled: Boolean get() = enqueued > 0L && enqueued == completed && !motion.moving
 
-    fun place(bounds: Rect) {
+    fun queue(command: CastCommand) {
+        if (commands.trySend(command).isSuccess) enqueued++
+    }
+
+    fun afterBatch(count: Int, spots: Map<String, Offset>) {
+        val nextCompleted = completed + count
+        if (nextCompleted != enqueued) {
+            completed = nextCompleted
+            return
+        }
+        val field = field ?: run {
+            completed = nextCompleted
+            return
+        }
+        val bodies = bodies.associateBy { it.id }
+        val current = spots.mapNotNull { (id, spot) ->
+            val body = bodies[id] ?: return@mapNotNull null
+            if (body.tile > field.width || body.tile > field.height) return@mapNotNull null
+            id to CastRules.keepInside(body, spot, field)
+        }.toMap()
+        motion.retarget(current)
+        motion.constrain(this.bodies, field)
+        completed = nextCompleted
+    }
+
+    fun place(bounds: Rect, density: Density) {
         if (frame.value != bounds) frame.value = bounds
+        val current = field ?: return
+        val resized = current.copy(width = bounds.width / density.density, height = bounds.height / density.density)
+        if (current == resized) return
+        field = resized
+        motion.constrain(bodies, resized)
+        queue(CastCommand.Update(bodies, resized))
     }
 }
 
@@ -170,7 +217,9 @@ private fun CastInputs(actors: CastActors, members: List<LineupMember>) {
             CastField(room.width, room.height, localGuards(guards, frame, density), huddled.value) to bodies.value
         }.distinctUntilChanged().collect { (field, cast) ->
             actors.stage.field = field
-            actors.stage.commands.send(CastCommand.Update(cast, field))
+            actors.stage.bodies = cast
+            actors.stage.motion.constrain(cast, field)
+            actors.stage.queue(CastCommand.Update(cast, field))
         }
     }
 }
@@ -192,7 +241,7 @@ private fun CastDriver(stage: CastStage) {
                 commands.forEach { it.applyTo(stage.sim) }
                 stage.sim.spots
             }
-            stage.motion.retarget(spots)
+            stage.afterBatch(commands.size, spots)
         }
     }
 }
@@ -216,12 +265,16 @@ private fun CastFrames(motion: CastMotion) {
 @Composable
 private fun CastActor(slot: CastSlot, member: LineupMember, actors: CastActors) {
     val trait = remember(member) { LineupTrait.of(member) }
+    val tile = rememberUpdatedState(trait.size.value)
     val scene = actors.scene
+    DisposableEffect(scene, member.id) {
+        onDispose { if (scene.statsFor == member.id) scene.statsFor = null }
+    }
     Box(
         Modifier
             .offset { IntOffset(slot.x.floatValue.dp.roundToPx(), slot.y.floatValue.dp.roundToPx()) }
             .size(trait.size)
-            .castDrag(slot, trait.size.value, actors.stage)
+            .castDrag(slot, tile, actors.stage)
             .zIndex(if (member.busy) 1f else 0f)
             .graphicsLayer {
                 val shown = slot.shown.floatValue
@@ -249,14 +302,14 @@ private fun CastActor(slot: CastSlot, member: LineupMember, actors: CastActors) 
  * Dragging a mascot takes it out of the sim: the motion holds it exactly under the hand (kept inside
  * the field) at once, and the sim makes room around it off the main thread. Letting go hands it back.
  */
-private fun Modifier.castDrag(slot: CastSlot, tile: Float, stage: CastStage): Modifier = pointerInput(slot, stage) {
+private fun Modifier.castDrag(slot: CastSlot, tile: State<Float>, stage: CastStage): Modifier = pointerInput(slot, stage) {
     val id = slot.id
     var hand = Offset.Zero
     fun holdAt(at: Offset) {
         val field = stage.field ?: return
-        val kept = CastRules.keepInside(CastBody(id, tile, ShellDimens.homeLineupBodyShare, 0), at, field)
+        val kept = CastRules.keepInside(CastBody(id, tile.value, ShellDimens.homeLineupBodyShare, 0), at, field)
         stage.motion.hold(slot, kept)
-        stage.commands.trySend(CastCommand.Hold(id, kept))
+        stage.queue(CastCommand.Hold(id, kept))
     }
     detectDragGestures(
         onDragStart = {
@@ -274,7 +327,7 @@ private fun Modifier.castDrag(slot: CastSlot, tile: Float, stage: CastStage): Mo
 
 private fun release(slot: CastSlot, stage: CastStage) {
     stage.motion.release(slot)
-    stage.commands.trySend(CastCommand.Release(slot.id))
+    stage.queue(CastCommand.Release(slot.id))
 }
 
 /** The page's guards that reach into the container, in the container's dp. */
@@ -318,6 +371,9 @@ internal fun lineupMembers(agents: List<HomeAgentRef>, registry: MascotIdentityR
 /** Busy now counts for more than any day's updates. */
 private const val BUSY_ACTIVITY = 1_000_000
 private const val MILLIS_PER_SECOND = 1_000f
+
+internal val CastSettledKey = SemanticsPropertyKey<Boolean>("CastSettled")
+internal var SemanticsPropertyReceiver.castSettled by CastSettledKey
 
 internal const val MARK_ID = "baken-mark"
 private const val MARK_PLACE = 2

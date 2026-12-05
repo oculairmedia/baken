@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -37,6 +38,8 @@ import com.letta.mobile.ui.components.LETTA_FACTS_POPOVER_TAG
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingLiveFacts
 import com.letta.mobile.ui.mascot.greetingMood
+import com.letta.mobile.ui.shell.pages.home.cast.CastBody
+import com.letta.mobile.ui.shell.pages.home.cast.CastField
 import com.letta.mobile.ui.shell.pages.home.cast.CastMotionWork
 import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
@@ -76,21 +79,13 @@ class HomeGreetingTest {
         if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) null else agent to onNodeWithTag(tag).getUnclippedBoundsInRoot()
     }
 
-    /**
-     * Waits until the cast has stopped changing: the sim settles off the main thread, so idling the
-     * UI is not enough; the drawn tiles must read the same twice in a row.
-     */
+    /** Wait for both queued placement and motion, not just temporarily unchanged bounds. */
     private fun ComposeUiTest.awaitSettled() {
-        var previous: List<Pair<HomeAgentRef, DpRect>>? = null
-        val deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            waitForIdle()
-            val now = drawnMascots()
-            if (now.isNotEmpty() && now == previous) return
-            previous = now
-            Thread.sleep(SETTLE_POLL_MS)
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            val stage = onAllNodesWithTag(HomeGreetingTags.STAGE).fetchSemanticsNodes().singleOrNull()
+            stage?.config?.getOrNull(CastSettledKey) == true
         }
-        error("the cast never settled")
+        waitForIdle()
     }
 
     /** The drawn character inside a tile's bounds. */
@@ -202,6 +197,55 @@ class HomeGreetingTest {
         assertTrue(card.isNotEmpty(), "the stats card opens")
     }
 
+    @Test
+    fun pendingPlacementCannotReportSettledOrReplaceNewerWork() {
+        val stage = CastStage()
+        val body = CastBody("a", 72f, ShellDimens.homeLineupBodyShare, 1)
+        val field = CastField(300f, 200f)
+        stage.field = field
+        stage.bodies = listOf(body)
+        stage.queue(CastCommand.Update(listOf(body), field))
+        stage.queue(CastCommand.Hold(body.id, Offset(20f, 20f)))
+        assertFalse(stage.settled)
+        stage.afterBatch(1, mapOf(body.id to Offset.Zero))
+        assertFalse(stage.settled)
+        assertTrue(stage.motion.slots.isEmpty())
+        stage.afterBatch(1, mapOf(body.id to Offset(20f, 20f)))
+        while (stage.motion.moving) stage.motion.step(1f / 60f)
+        assertTrue(stage.settled)
+        assertEquals(Offset(20f, 20f), stage.motion.slots.single().position)
+        stage.motion.hold(stage.motion.slots.single(), Offset(100f, 20f))
+        stage.place(androidx.compose.ui.geometry.Rect(0f, 0f, 150f, 200f), androidx.compose.ui.unit.Density(1f))
+        assertEquals(Offset(78f, 20f), stage.motion.slots.single().position)
+    }
+
+    @Test
+    fun removingAnActorDismissesItsStatsInsteadOfReopeningThem() = runComposeUiTest {
+        val agent = pool.first()
+        val scene = GreetingScene(seed = 1, booted = true)
+        var shown by mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    GreetingCastStage(scene, GreetingCast(if (shown) listOf(agent) else emptyList()), Modifier.requiredWidth(700.dp)) {}
+                }
+            }
+        }
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            onAllNodesWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).fetchSemanticsNodes().isNotEmpty()
+        }
+        scene.statsFor = agent.id
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        assertEquals(null, scene.statsFor)
+        shown = true
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            onAllNodesWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(onAllNodesWithTag(LETTA_FACTS_POPOVER_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
     /**
      * The perf contract: once the cast has settled, a frame costs it nothing. Over two seconds of
      * frames no motion step runs, no snapshot state is written (so nothing relayouts or redraws on
@@ -276,13 +320,14 @@ class HomeGreetingTest {
         )
         val facts = (registry.greetingLiveFacts(AgentId("a")) + fleetFacts(stat, now)).toMap()
         assertEquals("Busy with memory", facts["Mood"])
-        assertEquals("4 this session", facts["Messages"])
+        assertEquals("4 in tracked chats", facts["Messages"])
         assertEquals("9 calls", facts["Tools used"])
         assertEquals("memory", facts["Favourite"])
         assertEquals("3 done · 1 missed", facts["Runs"])
         assertEquals("7", facts["Chats"])
         assertEquals("3 days", facts["Streak"])
-        assertEquals("4 of 6 days", facts["Uptime"])
+        assertEquals("4 of 6 days", facts["Active days"])
+        assertEquals("—", fleetFacts(null, now).toMap()["Active days"])
         assertEquals("2h ago", facts["Last seen"])
         assertEquals("gpt-x", facts["Model"])
     }
@@ -324,7 +369,6 @@ class HomeGreetingTest {
         const val IDLE_FRAMES = 120
         const val RESIZE_FRAMES = 5
         const val SETTLE_TIMEOUT_MS = 10_000L
-        const val SETTLE_POLL_MS = 50L
 
         /** Dp rounding when comparing an edge. */
         const val EDGE = 0.5f

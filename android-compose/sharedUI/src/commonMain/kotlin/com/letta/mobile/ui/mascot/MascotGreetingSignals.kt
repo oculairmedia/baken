@@ -32,9 +32,8 @@ internal fun AgentPresence?.greetingMood(): GreetingMood = when {
 }
 
 /**
- * What [agent] has been up to while the app ran, as label/value rows for the greeting's stats card:
- * how it is doing, what was said to it, the tools it reached for (and its favourite, from [toolUses]),
- * and how its runs ended.
+ * What the app knows about [agent], as label/value rows for the greeting's stats card. Edge counts
+ * cover currently tracked conversations; the favourite comes from the app's tool tally.
  */
 internal fun MascotIdentityRegistry.greetingLiveFacts(agent: AgentId): List<Pair<String, String>> {
     val now = presence[agent.value]
@@ -43,7 +42,7 @@ internal fun MascotIdentityRegistry.greetingLiveFacts(agent: AgentId): List<Pair
         .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key })?.key
     return listOf(
         "Mood" to now.moodLine(),
-        "Messages" to "${edges.sent} this session",
+        "Messages" to "${edges.sent} in tracked chats",
         "Tools used" to "${edges.toolsStarted} calls",
         "Favourite" to (favourite ?: NOTHING_YET),
         "Runs" to "${edges.completed} done · ${edges.failed + edges.cancelled} missed",

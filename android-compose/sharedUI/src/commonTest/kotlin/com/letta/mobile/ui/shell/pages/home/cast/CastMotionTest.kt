@@ -65,6 +65,49 @@ class CastMotionTest {
     }
 
     @Test
+    fun retargetingWhileMovingDoesNotOvershootTheNewSpot() {
+        val motion = motion()
+        motion.retarget(mapOf("a" to Offset.Zero))
+        motion.settle()
+        motion.retarget(mapOf("a" to Offset(TRAVEL, 0f)))
+        motion.step(FRAME)
+        val target = motion.positionOf("a")!!.x + 2f
+        motion.retarget(mapOf("a" to Offset(target, 0f)))
+        while (motion.moving) {
+            motion.step(FRAME)
+            assertTrue(motion.positionOf("a")!!.x <= target + EDGE, "overshot $target")
+        }
+    }
+
+    @Test
+    fun enablingReducedMotionDuringMotionSnapsOnTheNextFrame() {
+        val motion = motion()
+        motion.retarget(mapOf("a" to Offset.Zero))
+        motion.settle()
+        motion.retarget(mapOf("a" to Offset(TRAVEL, 0f)))
+        motion.step(FRAME)
+        assertTrue(motion.slot("a").position.x < TRAVEL)
+        motion.snap = true
+        motion.step(FRAME)
+        assertEquals(Offset(TRAVEL, 0f), motion.slot("a").position)
+    }
+
+    @Test
+    fun resizingClampsCurrentAndHeldPositionsImmediately() {
+        val motion = motion()
+        val body = CastBody("a", 100f, 0.6f, 1)
+        motion.retarget(mapOf("a" to Offset(280f, 0f)))
+        motion.hold(motion.slot("a"), Offset(280f, 0f))
+        motion.step(FRAME)
+        motion.constrain(listOf(body), CastField(340f, 200f))
+        assertEquals(Offset(240f, 0f), motion.slot("a").position)
+        assertEquals(240f, motion.slot("a").x.floatValue)
+        motion.release(motion.slot("a"))
+        motion.constrain(listOf(body), CastField(200f, 200f))
+        assertEquals(Offset(100f, 0f), motion.slot("a").position)
+    }
+
+    @Test
     fun aHeldMascotFollowsTheHandExactlyAndEasesBackWhenReleased() {
         val motion = motion()
         motion.retarget(mapOf("a" to Offset(5f, 5f), "b" to Offset(100f, 5f)))

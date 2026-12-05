@@ -25,7 +25,7 @@ internal class CastMotion(private val frame: CastFrame) {
         private set
 
     /** True while some slot has somewhere to go. */
-    var moving: Boolean = false
+    var moving: Boolean by mutableStateOf(false)
         private set
 
     /** Snap instead of ease (reduced motion). */
@@ -56,6 +56,21 @@ internal class CastMotion(private val frame: CastFrame) {
         }
         slots.forEach { slot -> slot.aim(spots.getValue(slot.id)) }
         wake()
+    }
+
+    /** Clamp existing slots immediately when the available field or tile size changes. */
+    fun constrain(bodies: List<CastBody>, field: CastField) {
+        val byId = bodies.associateBy { it.id }
+        val fitting = slots.filter { slot ->
+            val body = byId[slot.id] ?: return@filter false
+            body.tile <= field.width && body.tile <= field.height
+        }
+        if (fitting.size != slots.size) slots = fitting
+        slots.forEach { slot ->
+            val body = byId.getValue(slot.id)
+            val kept = CastRules.keepInside(body, slot.position, field)
+            if (kept != slot.position) slot.place(kept)
+        }
     }
 
     /** The hand has [slot]'s tile at [topLeft]: it stands exactly there until [release]. */
