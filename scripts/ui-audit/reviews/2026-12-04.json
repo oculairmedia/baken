@@ -1,0 +1,1411 @@
+{
+  "schemaVersion": 1,
+  "manifestCommit": "ec0bdf8a67972a39e5dd652499aedd2e3e50ff7e",
+  "manifestDigest": "ea9fdcbad0dd0fdef3748ef8b30f6b4a0587631be7cc672167f7b8dd93c4835f",
+  "reviewer": "claude-opus-5-5 (in-session review; Mobbin citations from design/research/REFERENCES.md)",
+  "baseline": "design/letta-app.figcraft",
+  "screens": [
+    {
+      "screen": "agent-editor/empty@W1200",
+      "redundancy": "none",
+      "justification": "'Create' is the editor's single commit action and 'Blank agent' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/empty@W360",
+      "redundancy": "none",
+      "justification": "'Create' is the editor's single commit action and 'Blank agent Start from nothing' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/empty@W700",
+      "redundancy": "none",
+      "justification": "'Create' is the editor's single commit action and 'Blank agent Start from nothing' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "agent-editor/loaded@W1200",
+      "redundancy": "none",
+      "justification": "'Save' is the editor's single commit action and 'Model GPT-5' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Save' is the editor's single commit action and 'Model GPT-5' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Save' is the editor's single commit action and 'Model GPT-5' is a field set no other surface edits; the shell around it carries navigation only, so nothing on the page repeats."
+    },
+    {
+      "screen": "agent-editor/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "canvas/beside-chat@W1200",
+      "redundancy": "none",
+      "justification": "'Attach' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "canvas/beside-chat@W360",
+      "redundancy": "none",
+      "justification": "'Add to message' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "canvas/beside-chat@W700",
+      "redundancy": "none",
+      "justification": "'Add to message' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "canvas/beside-chat@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "canvas/empty@W1200",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/empty@W360",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/empty@W700",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "canvas/loaded@W1200",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Undo' and 'Draw' are board tools that exist only here; the toolbar shows each tool once and the shell's navigation does not offer board actions, so there is no second copy."
+    },
+    {
+      "screen": "canvas/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "channels/empty@W1200",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/empty@W360",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/empty@W700",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "channels/loaded@W1200",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Search channels' narrows the list and 'All channels' filters by status; the shell lists sections, not channels, so each control is the only way to do what it does."
+    },
+    {
+      "screen": "channels/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat-list/conversations@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat-list/conversations@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat-list/conversations@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat-list/conversations@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat-list/empty@W1200",
+      "redundancy": "none",
+      "justification": "With no agent, the only controls are shell navigation ('New chat', 'Home'); the page shows the 'No agents yet' explanation without an action of its own, so nothing is offered twice."
+    },
+    {
+      "screen": "chat-list/empty@W360",
+      "redundancy": "none",
+      "justification": "With no agent, the only controls are shell navigation ('Agents and conversations'); the page shows the 'No agents yet' explanation without an action of its own, so nothing is offered twice."
+    },
+    {
+      "screen": "chat-list/empty@W700",
+      "redundancy": "none",
+      "justification": "With no agent, the only controls are shell navigation ('Agents and conversations'); the page shows the 'No agents yet' explanation without an action of its own, so nothing is offered twice."
+    },
+    {
+      "screen": "chat-list/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat/canvas-mode@W1200",
+      "redundancy": "none",
+      "justification": "'Expand chat' brings the conversation back over the board and 'Draw' belongs to the board; chat and board each keep their own controls once, so canvas mode shows no action twice."
+    },
+    {
+      "screen": "chat/canvas-mode@W360",
+      "redundancy": "none",
+      "justification": "'Chat with Meridian' brings the conversation back over the board and 'Draw' belongs to the board; chat and board each keep their own controls once, so canvas mode shows no action twice."
+    },
+    {
+      "screen": "chat/canvas-mode@W700",
+      "redundancy": "none",
+      "justification": "'Chat with Meridian' brings the conversation back over the board and 'Draw' belongs to the board; chat and board each keep their own controls once, so canvas mode shows no action twice."
+    },
+    {
+      "screen": "chat/canvas-mode@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "chat/loaded@W1200",
+      "redundancy": "none",
+      "justification": "'Attach' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "chat/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Add to message' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "chat/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Add to message' belongs to the composer and 'Copy response' acts on one message; each appears once per object and the shell chrome offers neither, so the screen repeats nothing."
+    },
+    {
+      "screen": "chat/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/drawer-open@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/drawer-open@W360",
+      "redundancy": "none",
+      "justification": "The drawer's 'Close navigation menu' and 'Home' navigate and sit over Home only while it is open, so the drawer's lists and Home's are never read side by side; Home itself repeats nothing on this width."
+    },
+    {
+      "screen": "home/drawer-open@W700",
+      "redundancy": "none",
+      "justification": "The drawer's 'Close navigation menu' and 'Home' navigate and sit over Home only while it is open, so the drawer's lists and Home's are never read side by side; Home itself repeats nothing on this width."
+    },
+    {
+      "screen": "home/drawer-open@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/empty@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/empty@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+    },
+    {
+      "screen": "home/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+    },
+    {
+      "screen": "home/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/panel-closed@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "home/panel-closed@W360",
+      "redundancy": "none",
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+    },
+    {
+      "screen": "home/panel-closed@W700",
+      "redundancy": "none",
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+    },
+    {
+      "screen": "home/panel-closed@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/empty@W1200",
+      "redundancy": "none",
+      "justification": "'Blocks' and 'Files' switch the page between the graph and the files; with nothing loaded the page shows no agent picker or count row, so there is nothing to repeat."
+    },
+    {
+      "screen": "memory/empty@W360",
+      "redundancy": "none",
+      "justification": "'Blocks' and 'Files' switch the page between the graph and the files; with nothing loaded the page shows no agent picker or count row, so there is nothing to repeat."
+    },
+    {
+      "screen": "memory/empty@W700",
+      "redundancy": "none",
+      "justification": "'Blocks' and 'Files' switch the page between the graph and the files; with nothing loaded the page shows no agent picker or count row, so there is nothing to repeat."
+    },
+    {
+      "screen": "memory/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/files@W1200",
+      "redundancy": "none",
+      "justification": "'Filter memory files' narrows the file list and 'Blocks' switches back to the graph; the file list is the only place these files show and the page has no agent picker or count row in Files, so nothing repeats."
+    },
+    {
+      "screen": "memory/files@W360",
+      "redundancy": "none",
+      "justification": "'Filter memory files' narrows the file list and 'Blocks' switches back to the graph; the file list is the only place these files show and the page has no agent picker or count row in Files, so nothing repeats."
+    },
+    {
+      "screen": "memory/files@W700",
+      "redundancy": "none",
+      "justification": "'Filter memory files' narrows the file list and 'Blocks' switches back to the graph; the file list is the only place these files show and the page has no agent picker or count row in Files, so nothing repeats."
+    },
+    {
+      "screen": "memory/files@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/loaded@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/loaded@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "memory/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/empty@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/empty@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "plugins/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Install from file…' adds a plugin and 'Disable all plugins' is the bulk kill switch for installed ones; per-plugin Check and Remove act on one row each, so no action is offered twice."
+    },
+    {
+      "screen": "plugins/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Install from file…' adds a plugin and 'Disable all plugins' is the bulk kill switch for installed ones; per-plugin Check and Remove act on one row each, so no action is offered twice."
+    },
+    {
+      "screen": "plugins/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "projects/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "projects/empty@W360",
+      "redundancy": "none",
+      "justification": "'New project' is the page's one create action and 'Search projects' its one search; the shell has no project list, so neither repeats anything."
+    },
+    {
+      "screen": "projects/empty@W700",
+      "redundancy": "none",
+      "justification": "'New project' is the page's one create action and 'Search projects' its one search; the shell has no project list, so neither repeats anything."
+    },
+    {
+      "screen": "projects/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "projects/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "projects/loaded@W360",
+      "redundancy": "none",
+      "justification": "'New project' is the page's one create action and 'Search projects' its one search; the shell has no project list, so neither repeats anything."
+    },
+    {
+      "screen": "projects/loaded@W700",
+      "redundancy": "none",
+      "justification": "'New project' is the page's one create action and 'Search projects' its one search; the shell has no project list, so neither repeats anything."
+    },
+    {
+      "screen": "projects/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/empty@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/empty@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/loaded@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/loaded@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "providers/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "runs/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "runs/empty@W360",
+      "redundancy": "none",
+      "justification": "'Search runs' finds a run and 'Active' narrows to active ones; the shell has no run list, so each control appears once and the rows open their run."
+    },
+    {
+      "screen": "runs/empty@W700",
+      "redundancy": "none",
+      "justification": "'Search runs' finds a run and 'Active' narrows to active ones; the shell has no run list, so each control appears once and the rows open their run."
+    },
+    {
+      "screen": "runs/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "runs/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "runs/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Search runs' finds a run and 'Active' narrows to active ones; the shell has no run list, so each control appears once and the rows open their run."
+    },
+    {
+      "screen": "runs/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Search runs' finds a run and 'Active' narrows to active ones; the shell has no run list, so each control appears once and the rows open their run."
+    },
+    {
+      "screen": "runs/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "schedules/empty@W1200",
+      "redundancy": "none",
+      "justification": "'New schedule' is the single create action and 'Agenda' picks the view; the empty page shows no agent chips or runs, so nothing on it is offered twice."
+    },
+    {
+      "screen": "schedules/empty@W360",
+      "redundancy": "none",
+      "justification": "'New schedule' is the single create action and 'Agenda' picks the view; the empty page shows no agent chips or runs, so nothing on it is offered twice."
+    },
+    {
+      "screen": "schedules/empty@W700",
+      "redundancy": "none",
+      "justification": "'New schedule' is the single create action and 'Agenda' picks the view; the empty page shows no agent chips or runs, so nothing on it is offered twice."
+    },
+    {
+      "screen": "schedules/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "schedules/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "schedules/loaded@W360",
+      "redundancy": "found"
+    },
+    {
+      "screen": "schedules/loaded@W700",
+      "redundancy": "found"
+    },
+    {
+      "screen": "schedules/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "settings/about@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/about@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/about@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/about@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/appearance@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/appearance@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/appearance@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/appearance@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/backend@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/backend@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/backend@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/backend@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/chat@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/chat@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/chat@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/chat@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/danger@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/danger@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/danger@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/danger@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/developer@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/developer@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/developer@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/developer@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/empty@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/empty@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Save' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/empty@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Save' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/empty@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/loaded@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/loaded@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/notifications@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/notifications@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/notifications@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/notifications@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/pairing@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/pairing@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/pairing@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/pairing@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/providers@W1200",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/providers@W360",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/providers@W700",
+      "redundancy": "none",
+      "justification": "'Search settings' is the only settings search and 'Test connection Checks the address before you save it' acts on the backend form above it; the shell offers no settings rows of its own beside the page, so nothing on it repeats.",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "settings/providers@W760",
+      "redundancy": "found",
+      "notes": "The capture opens every Settings section deep link on Backend (identical screens), so section anchors are not exercised; tracked as a capture follow-up."
+    },
+    {
+      "screen": "skills/empty@W1200",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 0' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/empty@W360",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 0' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/empty@W700",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 0' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "skills/loaded@W1200",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/loaded@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "skills/tools@W1200",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/tools@W360",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/tools@W700",
+      "redundancy": "none",
+      "justification": "'Search skills and tools' searches both catalogues at once and 'Assigned · 1' narrows to what the agent has; the Skills / Tools chips jump within one list whose section headings carry the counts, so no action is doubled."
+    },
+    {
+      "screen": "skills/tools@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "templates/empty@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "templates/empty@W360",
+      "redundancy": "none",
+      "justification": "'Switch agent A Ada' and 'Agents and conversations' are the shell's agent switcher and menu; the page itself has no action because no template exists, so nothing can repeat (the empty state's missing create path is logged in notes)."
+    },
+    {
+      "screen": "templates/empty@W700",
+      "redundancy": "none",
+      "justification": "'Switch agent A Ada' and 'Agents and conversations' are the shell's agent switcher and menu; the page itself has no action because no template exists, so nothing can repeat (the empty state's missing create path is logged in notes)."
+    },
+    {
+      "screen": "templates/empty@W760",
+      "redundancy": "found"
+    },
+    {
+      "screen": "templates/loaded@W1200",
+      "redundancy": "found"
+    },
+    {
+      "screen": "templates/loaded@W360",
+      "redundancy": "none",
+      "justification": "'Create' is each template's one action and 'Switch agent A Ada' is shell navigation; the page has no second create path, so nothing repeats."
+    },
+    {
+      "screen": "templates/loaded@W700",
+      "redundancy": "none",
+      "justification": "'Create' is each template's one action and 'Switch agent A Ada' is shell navigation; the page has no second create path, so nothing repeats."
+    },
+    {
+      "screen": "templates/loaded@W760",
+      "redundancy": "found"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-app-pages-agent-panel",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "high",
+      "screens": [
+        "plugins/empty@W1200",
+        "plugins/loaded@W1200",
+        "projects/empty@W1200",
+        "projects/loaded@W1200",
+        "providers/empty@W1200",
+        "providers/loaded@W1200",
+        "runs/empty@W1200",
+        "runs/loaded@W1200",
+        "settings/about@W1200",
+        "settings/appearance@W1200",
+        "settings/backend@W1200",
+        "settings/chat@W1200",
+        "settings/danger@W1200",
+        "settings/developer@W1200",
+        "settings/empty@W1200",
+        "settings/loaded@W1200",
+        "settings/notifications@W1200",
+        "settings/pairing@W1200",
+        "settings/providers@W1200",
+        "templates/empty@W1200",
+        "templates/loaded@W1200"
+      ],
+      "targets": [
+        "Agent menu",
+        "New chat"
+      ],
+      "problem": "App-wide pages (Settings, Providers, Runs, Templates, Projects, Plugins) still show the focused agent's panel at 1200 dp: Ada, Agent menu, Memory, Schedules, Channels, Skills, New chat and her conversations. None of it relates to the page, and Settings and Providers then add their own nav, so the window carries rail, agent panel, page nav and content.",
+      "before": "At 1200 dp, Settings shows the agent panel (Ada, Agent menu, New chat, pinned chats, Roadmap board) as a 230 dp column between the rail and the settings section nav.",
+      "after": "From 840 dp, opening Settings, Providers, Runs, Templates, Projects or Plugins swaps the agent panel for that page's own column: a 'Back to Ada' row (returns to the agent's last page) above the page's sections (Settings: Backend to Danger zone; Providers: Accounts to Models). Pages without sections show only the Back row and give the width to content.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/abf277ec-d00a-4504-8cfa-54930315f0ab",
+          "app": "Linear",
+          "pattern": "Settings replaces the app sidebar with its own grouped section nav behind a '< Back to app' row"
+        },
+        {
+          "url": "https://mobbin.com/screens/261446da-8fcd-411f-970d-c5e97ca4db42",
+          "app": "Obvious",
+          "pattern": "Settings swaps the app sidebar for '<- Back to app' plus the settings groups; one nav column, not two"
+        }
+      ],
+      "tokens": [
+        "LettaDimens.Pane.sidebarWidth",
+        "ShellAgentPanel (replaced, not restyled)",
+        "LettaListRow for the Back row"
+      ]
+    },
+    {
+      "id": "F-shell-dead-sidebar-toggle",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "high",
+      "screens": [
+        "agent-editor/empty@W760",
+        "agent-editor/loaded@W760",
+        "canvas/beside-chat@W760",
+        "canvas/empty@W760",
+        "canvas/loaded@W760",
+        "channels/empty@W760",
+        "channels/loaded@W760",
+        "chat-list/conversations@W760",
+        "chat-list/empty@W760",
+        "chat/canvas-mode@W760",
+        "chat/loaded@W760",
+        "home/drawer-open@W760",
+        "home/empty@W760",
+        "home/loaded@W760",
+        "home/panel-closed@W760",
+        "memory/empty@W760",
+        "memory/files@W760",
+        "memory/loaded@W760",
+        "plugins/empty@W760",
+        "plugins/loaded@W760",
+        "projects/empty@W760",
+        "projects/loaded@W760",
+        "providers/empty@W760",
+        "providers/loaded@W760",
+        "runs/empty@W760",
+        "runs/loaded@W760",
+        "schedules/empty@W760",
+        "schedules/loaded@W760",
+        "settings/about@W760",
+        "settings/appearance@W760",
+        "settings/backend@W760",
+        "settings/chat@W760",
+        "settings/danger@W760",
+        "settings/developer@W760",
+        "settings/empty@W760",
+        "settings/loaded@W760",
+        "settings/notifications@W760",
+        "settings/pairing@W760",
+        "settings/providers@W760",
+        "skills/empty@W760",
+        "skills/loaded@W760",
+        "skills/tools@W760",
+        "templates/empty@W760",
+        "templates/loaded@W760"
+      ],
+      "targets": [
+        "Hide sidebar (Ctrl+B)",
+        "Show sidebar (Ctrl+B)"
+      ],
+      "problem": "Between 720 and 839 dp the agent panel is removed by the layout rule, yet the header still shows the 'Hide sidebar (Ctrl+B)' button. Pressing it changes nothing on screen, so it is a control with no effect in the most prominent corner of every page.",
+      "before": "At 760 dp every page's header starts with the sidebar toggle icon labelled 'Hide sidebar (Ctrl+B)' although no sidebar is visible; only the rail shows.",
+      "after": "The header draws the sidebar toggle only from 840 dp, where the panel can show. Between 720 and 839 dp the header starts with the page title and the rail is the only navigation; Ctrl+B does nothing there.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/e142df2a-3527-499c-8f81-1b715947ac0c",
+          "app": "Linear",
+          "pattern": "The sidebar toggle only exists while there is a sidebar to show; the frame carries no dead chrome"
+        },
+        {
+          "url": "https://mobbin.com/screens/bec6f052-125b-4ac8-a9e1-7133d0f2ee38",
+          "app": "Upwork Uma",
+          "pattern": "A narrow icon rail alone navigates at mid widths, with no second panel toggle in the title"
+        }
+      ],
+      "tokens": [
+        "ShellLayoutReducer.SIDEBAR_COLLAPSE_BREAKPOINT_DP (reuse; no new value)"
+      ]
+    },
+    {
+      "id": "F-conversations-filter-twice",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "high",
+      "screens": [
+        "chat-list/conversations@W360",
+        "chat-list/conversations@W700",
+        "chat-list/conversations@W760",
+        "chat-list/conversations@W1200"
+      ],
+      "targets": [
+        "Archived chats",
+        "Archived"
+      ],
+      "problem": "The conversations page offers archived chats twice: the 'Archived' filter chip and the 'Archived chats' text button. At 1200 dp the agent panel beside it repeats the same Active / Archived / All chips, so one filter shows three times on screen.",
+      "before": "Page header row: Active / Archived / All chips on the left, Refresh and an orange 'Archived chats' button on the right; at 1200 dp the panel shows a second Active / Archived / All row.",
+      "after": "The page keeps one Active / Archived / All segmented filter and deletes the 'Archived chats' button. While the conversations page is open at 840 dp and up, the panel hides its own filter row and lists only the agent's sections.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/5259ae2f-2bff-485f-a3d1-9aa40c51af70",
+          "app": "Lindy",
+          "pattern": "Search and filter live once, in the conversation column; the app sidebar above it carries no second filter"
+        }
+      ],
+      "tokens": [
+        "LettaSegmentedFilter (shared)",
+        "ConversationsPageTags.REFRESH kept"
+      ]
+    },
+    {
+      "id": "F-memory-two-agent-pickers",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "high",
+      "screens": [
+        "memory/loaded@W360",
+        "memory/loaded@W700",
+        "memory/loaded@W760",
+        "memory/loaded@W1200"
+      ],
+      "targets": [
+        "Choose agent PM-letta-mobile",
+        "Switch agent A Ada"
+      ],
+      "problem": "Memory has its own agent picker ('Choose agent PM-letta-mobile') while the shell already picks the agent (the 'Ada' switcher on phones, the rail and panel on wide windows). The two can disagree: the capture shows Ada in the shell and PM-letta-mobile in the page.",
+      "before": "At 360 dp the floating header shows 'Ada' and right under it the page shows a 'PM-letta-mobile' dropdown pill; at 1200 dp the panel says Ada and the page toolbar says PM-letta-mobile.",
+      "after": "Memory follows the shell's selected agent and draws no agent picker of its own; switching agent happens only in the rail, panel or phone header, and the page's first row is Blocks / Files.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/47a23594-1ef0-423e-8a98-1421ca3fd35b",
+          "app": "Discord",
+          "pattern": "The rail selection alone sets the scope of the page; the content area has no second server picker"
+        }
+      ],
+      "tokens": [
+        "MemoryPageOptions.headerControls (drop the picker slot)"
+      ]
+    },
+    {
+      "id": "F-memory-counts-twice",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "medium",
+      "screens": [
+        "memory/loaded@W360",
+        "memory/loaded@W700",
+        "memory/loaded@W760",
+        "memory/loaded@W1200"
+      ],
+      "targets": [
+        "Memory 3",
+        "Schedule 2",
+        "Blocks"
+      ],
+      "problem": "Memory states each count twice: a stats row (0 Skills, 3 Blocks, 2 Schedules, 1 Channels) and, right under it, the graph legend chips (Agent 1, Memory 3, Schedule 2, Channel 1) with the same numbers.",
+      "before": "Below Blocks / Files: the stats row '0 Skills 3 Blocks 2 Schedules 1 Channels', the context bar, then the legend chips 'Agent 1', 'Memory 3', 'Schedule 2', 'Channel 1'.",
+      "after": "The legend chips keep their counts and remain the kind filters; the stats row is deleted, and the context bar moves up to sit directly under Blocks / Files.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/520b76ec-df4e-47cc-b071-14d4c592254f",
+          "app": "Juicebox",
+          "pattern": "One row of stat tiles states each count once; nothing else on the page repeats them"
+        },
+        {
+          "url": "https://mobbin.com/screens/2d49446e-01fb-472a-937e-51fc5d84fa38",
+          "app": "Railway",
+          "pattern": "Graph nodes carry their own status; the canvas has no separate legend restating node counts"
+        }
+      ],
+      "tokens": [
+        "LettaFilterChip (shared)"
+      ]
+    },
+    {
+      "id": "F-providers-api-key-link",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "medium",
+      "screens": [
+        "providers/loaded@W360",
+        "providers/loaded@W700",
+        "providers/loaded@W760",
+        "providers/loaded@W1200",
+        "providers/empty@W360",
+        "providers/empty@W700",
+        "providers/empty@W760",
+        "providers/empty@W1200"
+      ],
+      "targets": [
+        "Have an API key instead?",
+        "API keys"
+      ],
+      "problem": "The Accounts section ends with a 'Have an API key instead?' link that opens the API keys section, which is already the next entry in the Providers section nav two rows above it.",
+      "before": "Under 'Connect an account' and its sign-in note, an orange 'Have an API key instead?' link; the section nav (tabs on phones) lists Accounts, API keys, Custom Endpoints, Models.",
+      "after": "The link is deleted. The sign-in note ends at its last sentence and the API keys entry in the section nav is the one route to API keys at every width.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/c968b3b2-82a5-4044-8e4a-0bec5683dec5",
+          "app": "Linear",
+          "pattern": "Each settings section is reached from the nav once; no inline link duplicates a nav entry"
+        }
+      ],
+      "tokens": []
+    },
+    {
+      "id": "F-home-recents-twice",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "medium",
+      "screens": [
+        "home/loaded@W1200",
+        "home/drawer-open@W1200"
+      ],
+      "targets": [
+        "Release train check-in",
+        "Memory cleanup"
+      ],
+      "problem": "On Home at 1200 dp the agent panel lists Ada's conversations (Release train check-in, Memory cleanup, Weekly report draft) and Home's RECENT list shows the same conversations again with agent names.",
+      "before": "Left: the panel's PINNED block with the three conversations and Roadmap board. Right: Home's RECENT list starting with the same Release train check-in and Memory cleanup rows.",
+      "after": "While Home is open the panel shows only its sections (Memory, Schedules, Channels, Skills, New chat) and Settings; Home's RECENT list, which spans every agent, is the one conversation list on screen.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/a97709ac-4503-4f2e-9a9c-f282432f141b",
+          "app": "Base44",
+          "pattern": "Home leads with what agents did, a hero card plus a recent strip, with no second copy of a sidebar list"
+        },
+        {
+          "url": "https://mobbin.com/screens/d72b17b4-df91-4813-8e5d-a04d20041570",
+          "app": "Claude",
+          "pattern": "Recents live in the sidebar only; the home column holds the greeting and composer, not a second list"
+        }
+      ],
+      "tokens": [
+        "ShellAgentPanelState.home (existing flag)"
+      ]
+    },
+    {
+      "id": "F-home-agent-strip",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "medium",
+      "screens": [
+        "home/loaded@W760",
+        "home/loaded@W1200",
+        "home/panel-closed@W760",
+        "home/panel-closed@W1200",
+        "home/drawer-open@W760",
+        "home/drawer-open@W1200"
+      ],
+      "targets": [
+        "Planner P",
+        "1 running · Planner"
+      ],
+      "problem": "From 720 dp Home draws a strip of 80 to 100 dp agent circles (S, P, C, A, A) that repeats the rail's agent orbs a few centimetres away; at 1200 dp the last circle is clipped by the window edge.",
+      "before": "Under 'Good morning', five large grey initial circles spread across the page width, the fifth cut off at the right edge, then the '1 running · Planner' status row.",
+      "after": "At 720 dp and up the circle strip is gone; the '1 running · Planner' row moves up under the greeting. Below 720 dp, where the rail is folded into the drawer, the strip stays at the avatar size token.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/133348ab-a9fc-47c0-9062-90be6b7dae09",
+          "app": "Gumloop",
+          "pattern": "Agents on Home are compact cards with name and activity, not oversized avatars repeating the nav"
+        },
+        {
+          "url": "https://mobbin.com/screens/a97709ac-4503-4f2e-9a9c-f282432f141b",
+          "app": "Base44",
+          "pattern": "Home leads with what agents did, a hero card plus a recent strip, with no second copy of a sidebar list"
+        }
+      ],
+      "tokens": [
+        "LettaDimens.Avatar.medium (phone strip)"
+      ]
+    },
+    {
+      "id": "F-schedules-agent-chips",
+      "kind": "redundancy",
+      "change": "consolidate",
+      "severity": "medium",
+      "screens": [
+        "schedules/loaded@W360",
+        "schedules/loaded@W700",
+        "schedules/loaded@W760",
+        "schedules/loaded@W1200"
+      ],
+      "targets": [
+        "Planner"
+      ],
+      "problem": "Schedules is opened from Ada's panel, yet the page repeats the agent choice as All / Ada / Planner chips, so the agent scope is set in two places and can contradict the panel.",
+      "before": "Under the Today / week navigator, a chip row 'All', 'Ada' (selected), 'Planner', then the time zone line.",
+      "after": "The page lists the shell's selected agent's schedules with no per-agent chips; one 'All agents' switch at the end of the navigator row widens the agenda to the fleet.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/47a23594-1ef0-423e-8a98-1421ca3fd35b",
+          "app": "Discord",
+          "pattern": "The rail selection alone sets the scope of the page; the content area has no second server picker"
+        }
+      ],
+      "tokens": [
+        "LettaSwitch (shared)"
+      ]
+    },
+    {
+      "id": "F-panel-filter-row",
+      "kind": "organisation",
+      "change": "regroup",
+      "severity": "low",
+      "screens": [
+        "agent-editor/empty@W1200",
+        "agent-editor/loaded@W1200",
+        "canvas/beside-chat@W1200",
+        "canvas/empty@W1200",
+        "canvas/loaded@W1200",
+        "channels/empty@W1200",
+        "channels/loaded@W1200",
+        "chat-list/conversations@W1200",
+        "chat-list/empty@W1200",
+        "chat/canvas-mode@W1200",
+        "chat/loaded@W1200",
+        "memory/empty@W1200",
+        "memory/files@W1200",
+        "memory/loaded@W1200",
+        "plugins/empty@W1200",
+        "plugins/loaded@W1200",
+        "projects/empty@W1200",
+        "projects/loaded@W1200",
+        "providers/empty@W1200",
+        "providers/loaded@W1200",
+        "runs/empty@W1200",
+        "runs/loaded@W1200",
+        "schedules/empty@W1200",
+        "schedules/loaded@W1200",
+        "settings/about@W1200",
+        "settings/appearance@W1200",
+        "settings/backend@W1200",
+        "settings/chat@W1200",
+        "settings/danger@W1200",
+        "settings/developer@W1200",
+        "settings/empty@W1200",
+        "settings/loaded@W1200",
+        "settings/notifications@W1200",
+        "settings/pairing@W1200",
+        "settings/providers@W1200",
+        "skills/empty@W1200",
+        "skills/loaded@W1200",
+        "skills/tools@W1200",
+        "templates/empty@W1200",
+        "templates/loaded@W1200"
+      ],
+      "targets": [
+        "Archived",
+        "PINNED"
+      ],
+      "problem": "In the agent panel the 'PINNED' label sits over the Active / Archived / All chips rather than over pinned chats, and the third chip is truncated to 'Al' at the panel's width.",
+      "before": "Panel: 'PINNED' caption, then Active / Archived / Al chips, then three unpinned conversations.",
+      "after": "The chips sit first under the section links, as one segmented control fitted to the panel width; the caption under them reads 'Pinned' only above pinned rows and 'Recent' above the rest.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/b6987953-3551-42d1-985f-d85f5ff9ca5a",
+          "app": "Devin",
+          "pattern": "Sidebar sections are labelled by what they hold (Pinned, Recent) and never sit over a filter row"
+        }
+      ],
+      "tokens": [
+        "LettaSegmentedFilter (shared)",
+        "LettaDimens.Pane.sidebarWidth"
+      ]
+    },
+    {
+      "id": "F-schedules-empty-days",
+      "kind": "organisation",
+      "change": "regroup",
+      "severity": "low",
+      "screens": [
+        "schedules/loaded@W360",
+        "schedules/loaded@W700",
+        "schedules/loaded@W760"
+      ],
+      "targets": [
+        "SATURDAY, OCT 31 · 0 RUNS"
+      ],
+      "problem": "The agenda gives every empty day a header and a 'Nothing scheduled' line, which on a phone pushes the next real run below the fold.",
+      "before": "'SATURDAY, OCT 31 · 0 RUNS / Nothing scheduled' and 'SUNDAY, NOV 1 · 0 RUNS / Nothing scheduled' each take a full header block between Friday and Monday.",
+      "after": "Consecutive empty days fold into one quiet line, 'Sat 31 to Sun 1 · nothing scheduled', at the caption text style; days with runs keep their headers.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/e235c7da-ae9a-4364-adec-997ec4218fea",
+          "app": "Motion",
+          "pattern": "The agenda column lists only dates that have items, grouped under date headers"
+        }
+      ],
+      "tokens": [
+        "LettaTypography.caption"
+      ]
+    },
+    {
+      "id": "F-schedules-switcher-place",
+      "kind": "organisation",
+      "change": "move",
+      "severity": "low",
+      "screens": [
+        "schedules/loaded@W760",
+        "schedules/loaded@W1200",
+        "schedules/empty@W760",
+        "schedules/empty@W1200"
+      ],
+      "targets": [
+        "Agenda",
+        "History"
+      ],
+      "problem": "The Agenda / Week / Month / List / History switcher is a bottom bar at 760 dp but a header row at 1200 dp, so the same pointer window moves it as it widens past 840 dp.",
+      "before": "At 760 dp the five views are a bottom tab bar; at 1200 dp they sit in the toolbar next to Refresh and New schedule.",
+      "after": "From the 720 dp wide breakpoint the switcher sits in the toolbar row as at 1200 dp; the bottom bar is used only below 720 dp, in the Touch idiom.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/8f62be10-2a47-48e0-b9ae-ad3674d27962",
+          "app": "Amie",
+          "pattern": "The view controls sit in the calendar header at every window size, above the grid"
+        }
+      ],
+      "tokens": [
+        "LettaDimens.Pane.wideBreakpoint"
+      ]
+    },
+    {
+      "id": "F-plugins-disable-all-empty",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "low",
+      "screens": [
+        "plugins/empty@W360",
+        "plugins/empty@W700",
+        "plugins/empty@W760",
+        "plugins/empty@W1200"
+      ],
+      "targets": [
+        "Disable all plugins"
+      ],
+      "problem": "With no plugin installed the page still offers 'Disable all plugins', a bulk action with nothing to act on, under the 'No plugins installed' message.",
+      "before": "Live plugin views switch, the 'No plugins installed' text, then a 'Disable all plugins' button.",
+      "after": "'Disable all plugins' draws only when at least one plugin is installed; the empty page shows the switch and the 'No plugins installed' message.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/4e796872-dce1-46c9-836a-a0199a057845",
+          "app": "Discord",
+          "pattern": "An empty inbox shows one message and no bulk actions that would act on nothing"
+        }
+      ],
+      "tokens": []
+    },
+    {
+      "id": "F-home-empty-see-all",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "low",
+      "screens": [
+        "home/empty@W360",
+        "home/empty@W700",
+        "home/empty@W1200"
+      ],
+      "targets": [
+        "See all"
+      ],
+      "problem": "Home with no agents and no conversations still shows the RECENT header's 'See all' link, which opens an empty list.",
+      "before": "Under the zeroed stat tiles, the RECENT caption with an orange 'See all' link and no rows beneath it.",
+      "after": "'See all' draws only when RECENT has more conversations than it shows; with none, the RECENT block is left out and the page ends at the stat tiles.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/4e796872-dce1-46c9-836a-a0199a057845",
+          "app": "Discord",
+          "pattern": "An empty inbox shows one message and no bulk actions that would act on nothing"
+        }
+      ],
+      "tokens": []
+    },
+    {
+      "id": "F-providers-title-twice",
+      "kind": "redundancy",
+      "change": "remove",
+      "severity": "low",
+      "screens": [
+        "providers/loaded@W1200",
+        "providers/empty@W1200"
+      ],
+      "targets": [
+        "Providers"
+      ],
+      "problem": "At 1200 dp the window header says 'Providers' and the section nav column opens with a second 'Providers' heading directly below it.",
+      "before": "Header title 'Providers'; the section nav column starts with a 'Providers' heading above Accounts.",
+      "after": "The section nav column starts with Accounts; the window header is the page's only title.",
+      "references": [
+        {
+          "url": "https://mobbin.com/screens/f2c6abf3-905c-444a-af3d-33088030cb89",
+          "app": "Dropbox Dash",
+          "pattern": "The window title names the page once; the tabs below it carry no repeated page heading"
+        }
+      ],
+      "tokens": []
+    }
+  ],
+  "topFindings": [
+    "F-app-pages-agent-panel",
+    "F-shell-dead-sidebar-toggle",
+    "F-conversations-filter-twice",
+    "F-memory-two-agent-pickers",
+    "F-memory-counts-twice",
+    "F-providers-api-key-link",
+    "F-home-recents-twice",
+    "F-home-agent-strip",
+    "F-schedules-agent-chips",
+    "F-panel-filter-row",
+    "F-schedules-empty-days",
+    "F-schedules-switcher-place",
+    "F-plugins-disable-all-empty",
+    "F-home-empty-see-all",
+    "F-providers-title-twice"
+  ]
+}
