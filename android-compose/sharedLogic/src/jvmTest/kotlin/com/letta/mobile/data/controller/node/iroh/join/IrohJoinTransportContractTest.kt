@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.join
 
+import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.IrohEndpointBinding
 import com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint
@@ -38,6 +39,9 @@ class IrohJoinTransportContractTest : JoinTransportContract() {
         val hostEndpoint = endpoint(scope, HostJoinProtocol)
         browserEndpoint.create()
         hostEndpoint.create()
+        // create() only binds; accepting incoming connections (and handing join dials to the protocol) is
+        // start()'s accept loop, so the stand-in browser must be started or the host's dial is never accepted.
+        browserEndpoint.start(FakeAppServerController())
         val listener = object : JoinListener {
             override val self = checkNotNull(JoinNodeId.parse(browserEndpoint.nodeIdHex()))
 
