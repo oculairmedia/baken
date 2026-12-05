@@ -98,7 +98,9 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
+        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog) { draft ->
+            store.check(draft, newSpeechHttpEngine())
+        }
     }
 }
 

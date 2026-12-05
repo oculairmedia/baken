@@ -321,8 +321,14 @@ private fun SettingsScope.VoiceListeningRow(access: VoiceSetupAccess, listening:
 private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: VoiceSetup) {
     if (access.hostTurns != null && access.localListening.available) {
         val options = listOf(
-            SettingsOption(VoicePipeline.CASCADE.name, stringResource(Res.string.voice_settings_pipeline_cascade), stringResource(Res.string.voice_settings_pipeline_cascade_help)),
-            SettingsOption(VoicePipeline.HOST_TRIAGE.name, stringResource(Res.string.voice_settings_pipeline_host), stringResource(Res.string.voice_settings_pipeline_host_help)),
+            SettingsOption(
+                VoicePipeline.CASCADE.name, stringResource(Res.string.voice_settings_pipeline_cascade),
+                stringResource(Res.string.voice_settings_pipeline_cascade_help),
+            ),
+            SettingsOption(
+                VoicePipeline.HOST_TRIAGE.name, stringResource(Res.string.voice_settings_pipeline_host),
+                stringResource(Res.string.voice_settings_pipeline_host_help),
+            ),
         )
         ChoiceRow(
             SettingsRow.Choice(
@@ -331,7 +337,9 @@ private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: Vo
                 options = options,
                 selected = stored.pipeline.name,
                 supporting = options.first { it.key == stored.pipeline.name }.description,
-                onSelect = { picked -> access.store.setPipelineAndWakeWord(VoicePipeline.valueOf(picked), access.store.setup.value.wakeWord) },
+                onSelect = { picked ->
+                    access.store.setPipelineAndWakeWord(VoicePipeline.valueOf(picked), access.store.setup.value.wakeWord)
+                },
             ),
         )
     }
