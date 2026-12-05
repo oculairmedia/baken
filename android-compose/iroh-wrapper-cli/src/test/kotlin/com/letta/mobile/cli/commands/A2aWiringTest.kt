@@ -1,5 +1,6 @@
 package com.letta.mobile.cli.commands
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.cli.commands.a2a.A2aDeliveryContext
 
 import com.letta.mobile.util.textOrNull
