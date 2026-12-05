@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import com.letta.mobile.ui.shell.pages.home.cast.castGuard
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
@@ -30,7 +31,9 @@ import kotlinx.datetime.toLocalDateTime
  * its age. A phone shows the latest few; a wide window everything the fleet aggregate carries.
  */
 internal fun LazyListScope.homeRecents(page: HomePageScope) {
-    item(key = "recents-header") { SeeAllHeader(RECENT_LABEL, HomeShortcut.CONVERSATIONS, page, Modifier.testTag(HomePageTags.RECENTS)) }
+    item(key = "recents-header") {
+        SeeAllHeader(RECENT_LABEL, HomeShortcut.CONVERSATIONS, page, Modifier.castGuard(GUARD_RECENTS).testTag(HomePageTags.RECENTS))
+    }
     val limit = if (page.wide) WIDE_RECENT_LIMIT else COMPACT_RECENT_LIMIT
     val groups = recentDayGroups(page.state.fleet.recent.take(limit))
     if (groups.isEmpty()) item(key = "recents-empty") { LettaEmptyHint(NO_CONVERSATIONS) }
@@ -107,3 +110,6 @@ private const val RECENT_LABEL = "Recent"
 private const val COMPACT_RECENT_LIMIT = 6
 private const val WIDE_RECENT_LIMIT = 12
 private const val DAYS_PER_WEEK = 7
+
+/** Recent's heading is guarded: the greeting's mascots never stand over it. */
+private const val GUARD_RECENTS = "home-recents"
