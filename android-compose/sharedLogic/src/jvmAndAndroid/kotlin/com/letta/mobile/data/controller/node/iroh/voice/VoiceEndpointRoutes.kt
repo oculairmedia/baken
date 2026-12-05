@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
