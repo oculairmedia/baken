@@ -8775,6 +8775,7 @@ public final class com/letta/mobile/ui/shell/pages/ShellMemorySources {
 }
 
 public final class com/letta/mobile/ui/shell/pages/ShellPageBindingKt {
+	public static final fun providersEntry (Lcom/letta/mobile/data/repository/modelcontrol/ModelControlSession;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function0;
 	public static final fun rememberShellPageDeps (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/shell/ShellPageDeps;
 	public static final fun shellPageDeps (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;)Lcom/letta/mobile/ui/shell/ShellPageDeps;
 	public static synthetic fun shellPageDeps$default (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/ShellPageDeps;

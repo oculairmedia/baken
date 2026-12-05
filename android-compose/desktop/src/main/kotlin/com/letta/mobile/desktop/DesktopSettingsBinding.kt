@@ -37,10 +37,7 @@ internal data class DesktopSettingsActions(
     val onTokenCleared: () -> Unit,
     val onIrohIdentityReset: () -> Unit,
     val onRailRecencyDaysChange: (Int) -> Unit = {},
-    /**
-     * Settings' Providers section opens the Providers destination; null while that page is not bound
-     * (see [desktopProvidersEntry]), so Settings keeps the Voice section itself.
-     */
+    /** Opens the Providers page; null while it is not bound ([providersEntry]), so Settings lists Voice. */
     val onOpenProviders: (() -> Unit)? = null,
     /** Settings' Plugins section opens the Plugins destination (letta-mobile-cdgpr.9). */
     val onOpenPlugins: () -> Unit = {},
@@ -63,13 +60,3 @@ internal val DesktopChannelsPageSlots = ChannelsPageSlots(
 
 /** The persisted default permission mode (letta-mobile-bzvro.13); Settings leaves its row out where none is provided. */
 internal val LocalDesktopPermissionModeSettings = compositionLocalOf<PermissionModeSettings?> { null }
-
-/**
- * The way into the Providers page, or null while there is none: the shell binds that page only with a
- * model-control session, so with none Settings (and the search over it) must not point at it, and
- * Settings lists the Voice setup itself instead.
- */
-internal fun desktopProvidersEntry(
-    modelControl: com.letta.mobile.data.repository.modelcontrol.ModelControlSession?,
-    open: () -> Unit,
-): (() -> Unit)? = open.takeIf { modelControl != null }
