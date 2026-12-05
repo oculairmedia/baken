@@ -49,7 +49,7 @@ class VoiceV2ConfigurationRoutesTest {
         val busy = AtomicBoolean()
         val grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence())
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, busy, conversations, settings = {
+            router, devices, busy, VoiceLiveAppServer(conversations), settings = {
                 HostVoiceV2Settings(revision = VoiceSettingsRevision("initial"))
             }, grants = grants,
         )
@@ -78,7 +78,7 @@ class VoiceV2ConfigurationRoutesTest {
         VoiceV2ConfigurationRoutes(directory).register(router)
         VoiceV2DeviceRoutes(devices).register(router)
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
             settings = { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) },
             grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence()),
         )
@@ -144,7 +144,7 @@ class VoiceV2ConfigurationRoutesTest {
         settings.register(router)
         val conversations = InMemoryVoiceConversations()
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), conversations,
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(conversations),
             settings = settings::settings, grants = grants,
         )
         val context = AdminRpcRequestContext(
@@ -169,7 +169,7 @@ class VoiceV2ConfigurationRoutesTest {
         ))
         VoiceV2ConfigurationRoutes(directory).register(router)
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
             settings = { VoiceV2ConfigurationRoutes(directory).settings() }, grants = grants,
         )
         val context = AdminRpcRequestContext(
