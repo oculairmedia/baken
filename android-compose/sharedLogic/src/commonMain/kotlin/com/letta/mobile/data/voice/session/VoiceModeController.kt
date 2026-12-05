@@ -317,12 +317,12 @@ class VoiceModeController(
 
     private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
         val running = live
-        if (kind == VoiceActivationKind.WAKE_WORD) {
-            if (running != null) return running.wake()
-            val ready = routing.gapNow(store.setup.value) == null && microphone.granted() && !routing.pending
-            if (!ready) return
-        }
-        if (running != null && running.loop.state.value.failure == null) return
+        val wake = kind == VoiceActivationKind.WAKE_WORD
+        // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
+        if (wake) running?.wake()
+        val wakeBlocked = wake &&
+            (running != null || routing.gapNow(store.setup.value) != null || !microphone.granted() || routing.pending)
+        if (wakeBlocked || running?.healthy == true) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
         val route = routing.resolve(setup)
@@ -430,6 +430,9 @@ class VoiceModeController(
     }
 
     private class LiveVoice(val loop: VoiceLoop, val set: VoiceEngineSet, val job: Job, val watchers: List<Job>) {
+        /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
+        val healthy: Boolean get() = loop.state.value.failure == null
+
         /** The wake phrase while the loop rests between turns: it listens again (a phrase over a reply is not heard: the listener is held off while the app speaks). */
         fun wake() {
             if (loop.state.value.phase == VoicePhase.IDLE) loop.activate(VoiceActivationKind.WAKE_WORD)
