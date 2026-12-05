@@ -3,7 +3,6 @@ package com.letta.mobile.data.voice.pipeline.wake
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.wake.assets.AssetProgress
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
-import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
 import com.letta.mobile.data.voice.wake.assets.FileWakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.WakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.matchesPinnedBytes
