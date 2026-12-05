@@ -25,7 +25,7 @@ python3 scripts/evidence/p3/p3s_evidence.py mic-check \
   --device SERIAL --package com.letta.mobile.dev > /tmp/p3s-mic-evidence.txt
 ```
 
-The command emits a machine-readable verdict and fails if the selected package has an active-recording marker or an allowed/foreground RECORD_AUDIO AppOp. Preserve the raw `dumpsys audio` and AppOps outputs for human attribution; Android versions differ. Repeat in receive-only, notification receipt, and Read/Listen playback intervals. Run only with explicitly selected `--device`.
+The command emits a machine-readable verdict and fails if the selected package is absent or has a recognized active-recording marker. An allowed/foreground RECORD_AUDIO AppOp is reported separately and does not mean recording is active. Android versions differ: an unrecognized output format, an unobserved interval, or a missing positive control is inconclusive, not evidence of privacy. Preserve the raw `dumpsys audio` and AppOps outputs for human attribution, and independently verify that the active-capture control is detected on each tested OS version. Repeat throughout receive-only, notification receipt, and Read/Listen playback intervals. Run only with explicitly selected `--device`.
 
 ## Speaker-verification trial report
 
@@ -41,7 +41,7 @@ Use `report` with JSON rows containing `outcome`, `reply_length`, `mic_route`, `
 
 ## Synthetic self-check
 
-The arithmetic check requires no device or build:
+The arithmetic, mic-decision and synthetic WAV checks require no device or build:
 
 ```sh
 python3 scripts/evidence/p3/p3s_evidence.py self-test

@@ -2,6 +2,7 @@
 """Evidence helpers for proactive voice reply release acceptance."""
 
 import argparse
+import io
 import json
 import math
 import re
@@ -66,8 +67,9 @@ def capture_command(args: argparse.Namespace) -> int:
     return 0 if result["pre_disconnect_energy"] and not result["post_disconnect_energy"] else 1
 
 
-def analyze_capture(path: Path, disconnect_seconds: float, settings: argparse.Namespace) -> dict:
-    with wave.open(str(path), "rb") as wav:
+def analyze_capture(path: Path | io.BytesIO, disconnect_seconds: float, settings: argparse.Namespace) -> dict:
+    source = str(path) if isinstance(path, Path) else path
+    with wave.open(source, "rb") as wav:
         if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != settings.rate:
             raise ValueError("capture must be mono S16_LE WAV at the requested sample rate")
         frames = wav.readframes(wav.getnframes())
@@ -88,6 +90,24 @@ def analyze_capture(path: Path, disconnect_seconds: float, settings: argparse.Na
     }
 
 
+def mic_verdict(audio: str, appops: str, package: str) -> dict:
+    package_seen = package in audio or package in appops
+    # Only an explicitly active package-attributed recording is a positive finding.
+    records = re.split(r"(?im)(?=^\s*(?:RecordingClient|record session|recording configuration)\b)", audio)
+    active_capture = any(
+        package in record and re.search(r"(?i)\b(?:active|started)\b", record)
+        for record in records
+    )
+    app_allowed = bool(re.search(r"(?im)android:record_audio:.*\b(?:allow|foreground)\b", appops))
+    return {
+        "package": package,
+        "package_seen": package_seen,
+        "active_capture_marker": active_capture,
+        "record_audio_allowed": app_allowed,
+        "pass": package_seen and not active_capture,
+    }
+
+
 def mic_check(args: argparse.Namespace) -> int:
     base = ["adb", "-s", args.device, "shell"]
     commands = {
@@ -103,13 +123,9 @@ def mic_check(args: argparse.Namespace) -> int:
             return result.returncode
         outputs[name] = result.stdout
         print(result.stdout)
-    combined = outputs["audio"] + "\n" + outputs["appops"]
-    package_seen = args.package in combined
-    # Preserve evidence while making the command fail closed if the target is absent or a recording session is active.
-    active_capture = bool(re.search(r"(?is)(?:recording|record session).{0,160}(?:active|started)|(?:active|started).{0,160}(?:recording|record session)", combined))
-    app_allowed = bool(re.search(r"(?im)android:record_audio:.*\b(?:allow|foreground)\b", outputs["appops"]))
-    print(json.dumps({"package": args.package, "package_seen": package_seen, "active_capture_marker": active_capture, "record_audio_allowed": app_allowed, "pass": package_seen and not active_capture and not app_allowed}, sort_keys=True))
-    return 0 if package_seen and not active_capture and not app_allowed else 1
+    verdict = mic_verdict(outputs["audio"], outputs["appops"], args.package)
+    print(json.dumps(verdict, sort_keys=True))
+    return 0 if verdict["pass"] else 1
 
 
 def report(args: argparse.Namespace) -> int:
@@ -129,7 +145,21 @@ def self_test(_: argparse.Namespace) -> int:
     interval = wilson(5, 20)
     assert interval["trials"] == 20 and interval["events"] == 5
     assert 0 < interval["lower"] < interval["upper"] < 1
-    print(json.dumps({"self_test": "ok", "sample": interval}, sort_keys=True))
+    package = "com.letta.mobile.dev"
+    allowed = f"{package}\nandroid:record_audio: allow"
+    assert mic_verdict("", allowed, package)["pass"]
+    active = f"RecordingClient\n  package={package}\n  state=active\n"
+    assert not mic_verdict(active, allowed, package)["pass"]
+    assert not mic_verdict("", "android:record_audio: allow", package)["pass"]
+    settings = argparse.Namespace(rate=1000, window_ms=100, energy_rms=500)
+    for post_sample, expected in ((0, True), (1000, False)):
+        capture = io.BytesIO()
+        with wave.open(capture, "wb") as wav:
+            wav.setparams((1, 2, settings.rate, 0, "NONE", "not compressed"))
+            wav.writeframes(struct.pack("<1000h", *([1000] * 500 + [post_sample] * 500)))
+        capture.seek(0)
+        assert analyze_capture(capture, 0.5, settings)["pass"] is expected
+    print(json.dumps({"self_test": "ok", "cases": 5, "sample": interval}, sort_keys=True))
     return 0
 
 
@@ -163,7 +193,7 @@ def main() -> int:
     rep = sub.add_parser("report", help="emit Wilson-bounded trial rows")
     rep.add_argument("--input", required=True)
     rep.set_defaults(func=report)
-    test = sub.add_parser("self-test", help="run synthetic arithmetic checks")
+    test = sub.add_parser("self-test", help="run synthetic arithmetic, mic and audio checks")
     test.set_defaults(func=self_test)
     args = parser.parse_args()
     try:
