@@ -20,7 +20,6 @@ import com.letta.mobile.data.memory.memfs.MemfsPageState
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.host.ProvideLettaHost
 import com.letta.mobile.ui.memory.MemoryGraphRenderTest
-import com.letta.mobile.ui.shell.pages.FocusMemoryWorkspacePage
 import com.letta.mobile.ui.shell.pages.memfs.MemfsPageOptions
 import com.letta.mobile.ui.theme.SharedMaterialTheme
 import java.io.File
@@ -30,8 +29,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * The Memory destination as the shell shows it (the focused agent's picker, the Blocks | Files
- * switch, the page header) in the dark theme at a phone (360dp), either side of the 720dp
+ * The Memory destination as the shell shows it (the page header and the Blocks | Files switch, with
+ * no agent picker: the shell picks the agent) in the dark theme at a phone (360dp), either side of the 720dp
  * breakpoint (700dp, 760dp) and a wide desktop (1200dp): Blocks with nothing selected, Blocks with
  * a block open, and Files. Writes PNGs to build/memory-destination-render/ for review; it asserts
  * only that each rendered.
@@ -66,7 +65,7 @@ class MemoryDestinationRenderTest {
                 SharedMaterialTheme(darkTheme = true) {
                     ProvideLettaHost(if (touch) LettaHost.Touch else LettaHost.Pointer) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                            FocusMemoryWorkspacePage(binding, onSelectAgent = {})
+                            MemoryWorkspacePage(binding)
                         }
                     }
                 }
