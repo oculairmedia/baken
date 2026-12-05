@@ -72,7 +72,7 @@ private fun ShellPageKind.routeName(): String = name.replace(Regex("([a-z])([A-Z
  * floating chrome as [com.letta.mobile.ui.shell.ShellPage] places every page but the chat.
  */
 private fun <D : ShellDestination> paged(chrome: UiAuditChrome, destination: D, page: ShellPageContent<D>): @Composable () -> Unit = {
-    UiAuditShell(chrome) { modifier ->
+    UiAuditShell(chrome.copy(page = destination)) { modifier ->
         page.Content(destination, if (destination.kind == ShellPageKind.Chat) modifier else modifier.belowFloatingChrome())
     }
 }
@@ -283,13 +283,13 @@ internal object UiAuditScreens {
     private fun providersAndRuns(): List<UiAuditScreen> = listOf(
         UiAuditScreen(
             ShellPageKind.Providers, UiAuditStates.LOADED, "Provider accounts, API keys and the models the picker shows.",
-            content = framed(UiAuditChrome("Providers")) { modifier ->
+            content = framed(UiAuditChrome("Providers", page = ShellDestination.Providers)) { modifier ->
                 ProviderSettingsPane(ModelControlUiFixtures.managementState(), F.providerActions, modifier)
             },
         ),
         UiAuditScreen(
             ShellPageKind.Providers, UiAuditStates.EMPTY, "Providers with no account connected.",
-            content = framed(UiAuditChrome("Providers")) { modifier -> ProviderSettingsPane(
+            content = framed(UiAuditChrome("Providers", page = ShellDestination.Providers)) { modifier -> ProviderSettingsPane(
                 F.providersEmpty,
                 F.providerActions,
                 modifier,
