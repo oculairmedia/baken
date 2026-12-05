@@ -13,6 +13,8 @@ import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
 import com.letta.mobile.data.voice.host.v2.WakeCatalog
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.controller.node.iroh.voice.FileVoiceSetupPersistence
+import com.letta.mobile.data.voice.host.HostVoiceGrants
 import java.nio.file.Path
 import kotlinx.serialization.SerializationException
 
@@ -24,7 +26,13 @@ internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
         catalog,
     )
 
-    internal suspend fun settings() = store.get()
+    private val grants = FileVoiceSetupPersistence(directory.resolve(VOICE_SETUP_FILE))
+
+    /**
+     * The stored settings, with consent read from the v1 grant record (the destination record the contract names),
+     * never from a second copy in the v2 file: a host whose person granted audio and text in voice setup is consented.
+     */
+    internal suspend fun settings() = store.get().copy(consent = grants.read().setup?.grants ?: HostVoiceGrants())
 
     override fun register(router: AdminRpcRouter) {
         router.registerStreamed(WakeAssetHandler(catalog)) { _, context ->
@@ -57,3 +65,6 @@ internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
         }
     }
 }
+
+/** The v1 speech setup file in the same state directory (VoiceEndpointRoutes keeps it there). */
+private const val VOICE_SETUP_FILE = "voice-setup.json"
