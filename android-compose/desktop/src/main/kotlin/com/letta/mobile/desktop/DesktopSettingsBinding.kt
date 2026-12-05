@@ -37,8 +37,8 @@ internal data class DesktopSettingsActions(
     val onTokenCleared: () -> Unit,
     val onIrohIdentityReset: () -> Unit,
     val onRailRecencyDaysChange: (Int) -> Unit = {},
-    /** Settings' Providers section opens the Providers destination. */
-    val onOpenProviders: () -> Unit = {},
+    /** Opens the Providers page; null while it is not bound ([providersEntry]), so Settings lists Voice. */
+    val onOpenProviders: (() -> Unit)? = null,
     /** Settings' Plugins section opens the Plugins destination (letta-mobile-cdgpr.9). */
     val onOpenPlugins: () -> Unit = {},
     /** Whether the host runs plugins; the Plugins section is hidden while it does not (letta-mobile-cdgpr.8). */

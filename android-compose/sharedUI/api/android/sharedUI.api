@@ -8561,6 +8561,10 @@ public final class com/letta/mobile/ui/shell/nowactive/NowActiveBarTags {
 	public static final field STOP Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/shell/pages/RenameChatOverlayKt {
+	public static final fun RenameChatOverlay (ZLjava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class com/letta/mobile/ui/shell/pages/ShellAdminBindingKt {
 	public static final fun shellProvidersPage (Lcom/letta/mobile/data/repository/modelcontrol/ModelControlSession;Lcom/letta/mobile/data/transport/api/IChannelTransport;)Lcom/letta/mobile/ui/shell/ShellPageContent;
 }
@@ -8691,6 +8695,7 @@ public final class com/letta/mobile/ui/shell/pages/ShellMemorySources {
 }
 
 public final class com/letta/mobile/ui/shell/pages/ShellPageBindingKt {
+	public static final fun providersEntry (Lcom/letta/mobile/data/repository/modelcontrol/ModelControlSession;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function0;
 	public static final fun rememberShellPageDeps (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/shell/ShellPageDeps;
 	public static final fun shellPageDeps (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;)Lcom/letta/mobile/ui/shell/ShellPageDeps;
 	public static synthetic fun shellPageDeps$default (Lcom/letta/mobile/data/session/SessionRepositoryGraph;Lcom/letta/mobile/ui/shell/pages/ShellLibraryControllers;Lcom/letta/mobile/ui/shell/pages/ShellPageHost;Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/ShellPageDeps;
