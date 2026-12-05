@@ -92,48 +92,81 @@ private fun MediaCodec.takeOutput(index: Int, info: MediaCodec.BufferInfo): Byte
 private class AndroidDecoder(private val rate: Int) : OpusDecoder {
     private val ogg = OggOpusReader()
     private var codec: MediaCodec? = null
-    private var preSkip = PreSkip(0)
+    private var path: DecodedPcmPath? = null
     private var presentationUs = 0L
+    private var finished = false
     private var closed = false
 
     override fun decode(bytes: ByteArray): ShortArray {
-        check(!closed)
+        check(!closed && !finished)
         val output = mutableListOf<ShortArray>()
         for (packet in ogg.append(bytes)) {
             val data = packet.bytes
             when {
                 data.startsWithAscii("OpusHead") -> openDecoder(data)
-                !data.startsWithAscii("OpusTags") -> decodePacket(checkNotNull(codec) { "OpusHead must precede audio" }, data, output)
+                !data.startsWithAscii("OpusTags") -> {
+                    if (packet.endOfStream) checkNotNull(path).endOfStream(packet.granulePosition)
+                    decodePacket(checkNotNull(codec) { "OpusHead must precede audio" }, data, output)
+                }
             }
         }
         return output.fold(ShortArray(0)) { all, chunk -> all + chunk }
     }
 
+    /**
+     * Ends the stream: queues end-of-stream, waits for the codec to drain and returns the remaining
+     * PCM. Must be called before [close], or the tail of the stream is lost.
+     */
+    override fun finish(): ShortArray {
+        check(!closed)
+        val decoder = codec
+        val pcm = path
+        val nothingToFlush = finished || decoder == null || pcm == null
+        finished = true
+        if (nothingToFlush) return ShortArray(0)
+        checkNotNull(decoder)
+        checkNotNull(pcm)
+        val output = mutableListOf<ShortArray>()
+        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
+        check(index >= 0) { "Opus decoder input timed out" }
+        decoder.queueInput(index, ByteArray(0), presentationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        check(drainPcm(decoder, pcm, output, true)) { "Opus decoder did not reach end of stream" }
+        output += pcm.finish()
+        return output.fold(ShortArray(0)) { all, chunk -> all + chunk }
+    }
+
     private fun openDecoder(head: ByteArray) {
         require(codec == null) { "Unsupported Opus header" }
-        preSkip = PreSkip(preSkipSamples(opusPreSkip(head), rate))
+        path = DecodedPcmPath(opusPreSkip(head), rate)
         codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
             .startOrRelease(decoderFormat(rate, head), 0)
     }
 
     private fun decodePacket(decoder: MediaCodec, data: ByteArray, output: MutableList<ShortArray>) {
-        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, decoder::dequeueInputBuffer) { drainPcm(decoder, output) }
+        val pcm = checkNotNull(path)
+        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
         check(index >= 0) { "Opus decoder input timed out" }
         decoder.queueInput(index, data, presentationUs, 0)
         presentationUs += PACKET_US
-        drainPcm(decoder, output)
+        drainPcm(decoder, pcm, output, false)
     }
 
-    private fun drainPcm(decoder: MediaCodec, output: MutableList<ShortArray>) {
+    /** Drains decoded PCM through [pcm]; returns whether the end of the stream was reached. */
+    private fun drainPcm(decoder: MediaCodec, pcm: DecodedPcmPath, output: MutableList<ShortArray>, waitForEnd: Boolean): Boolean {
         val info = MediaCodec.BufferInfo()
-        drainCodecOutput(object : CodecOutput {
+        return drainCodecOutput(object : CodecOutput {
             override fun poll(timeoutUs: Long): Int = decoder.dequeueOutputBuffer(info, timeoutUs)
-            override fun onFormatChanged() = Unit
-            override fun onBuffer(index: Int): Boolean {
-                output += preSkip.apply(pcmOf(decoder.takeOutput(index, info)))
-                return false
+            override fun onFormatChanged() {
+                // The decoder may output 48 kHz whatever rate was requested: pre-skip and resampling follow it.
+                val format = decoder.outputFormat
+                if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) pcm.onOutputRate(format.getInteger(MediaFormat.KEY_SAMPLE_RATE))
             }
-        }, waitForEnd = false)
+            override fun onBuffer(index: Int): Boolean {
+                val ended = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                output += pcm.accept(pcmOf(decoder.takeOutput(index, info)))
+                return ended
+            }
+        }, waitForEnd)
     }
 
     private fun pcmOf(bytes: ByteArray): ShortArray {
@@ -142,6 +175,7 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
         return samples
     }
 
+    /** Releases the codec; call [finish] first, as PCM still inside the codec is discarded. */
     override fun close() {
         if (!closed) {
             closed = true
@@ -186,14 +220,15 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
         val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, codec::dequeueInputBuffer) { drain(false, result) }
         check(index >= 0) { "Opus encoder input timed out" }
         codec.queueInput(index, ByteArray(0), timestamp, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-        drain(true, result)
+        check(drain(true, result)) { "Opus encoder did not reach end of stream; the stream would be truncated" }
         result.write(pager.finish())
         return result.toByteArray()
     }
 
-    private fun drain(waitForEnd: Boolean, result: ByteArrayOutputStream) {
+    /** Drains encoder output into [result]; returns whether the end of the stream was reached. */
+    private fun drain(waitForEnd: Boolean, result: ByteArrayOutputStream): Boolean {
         val info = MediaCodec.BufferInfo()
-        drainCodecOutput(object : CodecOutput {
+        return drainCodecOutput(object : CodecOutput {
             override fun poll(timeoutUs: Long): Int = codec.dequeueOutputBuffer(info, timeoutUs)
             override fun onFormatChanged() {
                 codec.outputFormat.getByteBuffer("csd-0")?.let { result.write(headersFrom(it)) }

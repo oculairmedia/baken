@@ -15,7 +15,13 @@ interface OpusCodec {
 interface OpusDecoder {
     /** Returns decoded mono PCM available after appending [bytes]. */
     fun decode(bytes: ByteArray): ShortArray
-    /** Releases native resources. */
+    /**
+     * Ends the stream: signals end-of-stream to the codec, waits for it to drain and returns the PCM
+     * still pending (including any resampler tail). Callers must call this before [close] to get a
+     * complete stream; later calls return nothing.
+     */
+    fun finish(): ShortArray
+    /** Releases native resources; PCM not collected through [decode] or [finish] is lost. */
     fun close()
 }
 
