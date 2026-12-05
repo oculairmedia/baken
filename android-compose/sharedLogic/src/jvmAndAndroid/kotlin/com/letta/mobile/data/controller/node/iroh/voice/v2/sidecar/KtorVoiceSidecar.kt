@@ -173,6 +173,8 @@ internal class KtorVoiceSidecar(
     private suspend fun <T> guarded(budget: Duration, block: suspend () -> T): T {
         val answer = try {
             withTimeoutOrNull(budget) { Held(block()) }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (expectedFailure: Exception) {
             throw refusalFor(expectedFailure)
         }
