@@ -15,6 +15,7 @@
 #      tree carries the structure baseline). API-dump mirror freshness still runs when
 #      the push changes *.api files. Each has turned full 30-minute CI runs red in
 #      seconds, so they run here first, in parallel; CI still owns the full gate set.
+#   7. Generated documentation and parity checks when their inputs change.
 #
 # Why the compile is opt-in (2026-08-05):
 #   `:app:compileRootDebugKotlin` cold-starts Gradle + Kotlin daemons and
@@ -32,10 +33,13 @@ set -euo pipefail
 ZERO_SHA="0000000000000000000000000000000000000000"
 has_content_push=0
 # Push-shape inputs for the always-on fast guardrails below: whether any pushed
-# range changes .kt or *.api files. `unknown_change_base` marks a range whose diff
+# range changes guardrail inputs. `unknown_change_base` marks a range whose diff
 # base cannot be resolved locally; the guardrails then run unconditionally.
 kt_changed=0
 api_changed=0
+parity_changed=0
+docs_index_changed=0
+protocol_reference_changed=0
 unknown_change_base=0
 # Merge base of the pushed commits with origin/main, when one exists: the base
 # package_headroom.py --changed wants (mirrors scripts/ci/quick-check.sh).
@@ -84,6 +88,10 @@ EOF
     if push_changes="$(git diff --name-only "$base" "$local_sha" 2>/dev/null)"; then
       grep -qE '\.kt$' <<<"$push_changes" && kt_changed=1 || true
       grep -qE '\.api$' <<<"$push_changes" && api_changed=1 || true
+      # Match the production modules read by kotlin_source_scan.py and its baselines.
+      grep -qE '^(android-compose/(app|feature-[^/]+|desktop|web|sharedLogic|sharedUI|core/(data|ids|runtime|schemas)|plugin-api|plugin-view|avatar/(core|renderer-rive)|drawbox)/src/[^/]+/.*\.kt|scripts/ci/(parity/|parity_gates\.py$|kotlin_source_scan\.py$))' <<<"$push_changes" && parity_changed=1 || true
+      grep -qE '^(docs/|scripts/docs/documentation-index\.py$)' <<<"$push_changes" && docs_index_changed=1 || true
+      grep -qE '^(docs/reference/current-app-server-protocol\.md$|scripts/appserver/generate-protocol-reference\.mjs$|android-compose/sharedLogic/src/jvmTest/resources/appserver/(installed-protocol-v2-inventory|iroh-admin-ownership-matrix|app-server-v2-contract-matrix)\.json$)' <<<"$push_changes" && protocol_reference_changed=1 || true
     else
       # The remote head is unknown locally (pushing over someone else's move):
       # run both guardrails rather than guessing.
@@ -116,7 +124,7 @@ fi
 # failing in seconds instead of half an hour.
 if [ "$kt_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
   guard_dir="$(mktemp -d)"
-  trap 'rm -rf "$guard_dir"' EXIT
+  trap 'rm -rf "${guard_dir:-}" "${generated_dir:-}"' EXIT
   run_guard() { # $1 key, $2 script, remaining args: forwarded. Log+status under $guard_dir.
     local key="$1" script="$2"
     shift 2
@@ -182,6 +190,53 @@ if [ "$api_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
   printf '%s\n' "[pre-push] scripts/ci/api-dump-mirror-check.sh: clean." >&2
 else
   printf '%s\n' "[pre-push] skipping scripts/ci/api-dump-mirror-check.sh (no *.api files in this push)." >&2
+fi
+
+# The earlier Kotlin guard may have allocated its own temporary directory.
+[ -z "${guard_dir:-}" ] || rm -rf "$guard_dir"
+guard_dir=""
+
+# Run the three checks concurrently: parity has hand-maintained, shrink-only
+# baselines (there is deliberately no --write mode), unlike the two generators.
+if [ "$parity_changed" -eq 1 ] || [ "$docs_index_changed" -eq 1 ] \
+    || [ "$protocol_reference_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
+  generated_dir="$(mktemp -d)"
+  trap 'rm -rf "${guard_dir:-}" "${generated_dir:-}"' EXIT
+  generated_keys=()
+  run_generated_guard() {
+    local key="$1"
+    shift
+    generated_keys+=("$key")
+    ( status=0; "$@" >"$generated_dir/$key.log" 2>&1 || status=$?
+      printf '%s\n' "$status" >"$generated_dir/$key.status" ) &
+  }
+  if [ "$parity_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
+    run_generated_guard parity python3 "$repo_root/scripts/ci/parity_gates.py"
+  fi
+  if [ "$docs_index_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
+    run_generated_guard docs-index python3 "$repo_root/scripts/docs/documentation-index.py" --check
+  fi
+  if [ "$protocol_reference_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
+    run_generated_guard protocol-reference node "$repo_root/scripts/appserver/generate-protocol-reference.mjs" --check
+  fi
+  wait || true
+  declare -A GENERATED_FIX=(
+    [parity]="Fix the reported parity violations or remove stale baseline entries by hand; parity_gates.py has no --write mode. Inspect actual entries with: python3 scripts/ci/parity_gates.py --print-actual"
+    [docs-index]="Run: python3 scripts/docs/documentation-index.py --write"
+    [protocol-reference]="Run: node scripts/appserver/generate-protocol-reference.mjs --write"
+  )
+  generated_failed=0
+  for key in "${generated_keys[@]}"; do
+    read -r status <"$generated_dir/$key.status"
+    if [ "$status" != 0 ]; then
+      generated_failed=1
+      sed 's/^/  /' "$generated_dir/$key.log" >&2
+      printf '✗ %s\n' "${GENERATED_FIX[$key]}" >&2
+    else
+      printf '[pre-push] %s: clean.\n' "$key" >&2
+    fi
+  done
+  [ "$generated_failed" -eq 0 ] || exit 1
 fi
 
 # Optional heavy compile — off by default (see header).
