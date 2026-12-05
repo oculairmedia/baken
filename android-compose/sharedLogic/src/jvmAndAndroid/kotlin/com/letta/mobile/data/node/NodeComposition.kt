@@ -145,7 +145,9 @@ class NodeComposition(
             onConnectionClosed = { listener -> endpoint.addConnectionClosedListener(listener) },
             client = connection.client,
             frames = connection.controller.observeRuntimeFrames(),
-            ensureRuntime = { agent, conversation -> connection.controller.startRuntime(agent, conversation) },
+            ensureRuntime = { agent, conversation ->
+                connection.controller.startRuntime(agent, com.letta.mobile.runtime.ConversationId(conversation.value))
+            },
         )
         ports.log.info("voice_endpoint_v2: wake catalog ${hostConfig.wakeCatalogDirectory}, sidecar ${hostConfig.sidecarUrl}")
         VoiceV2Host.routes(hostConfig, voicePorts)
