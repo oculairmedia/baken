@@ -867,6 +867,10 @@ Device selection and recovery shared by every platform: typed device identifiers
 
 The blocking line layer under the Android and desktop audio implementations: minimal microphone and speaker line interfaces that `TargetDataLine`, `AudioRecord`, `SourceDataLine` and `AudioTrack` sit behind, a capture thread that hands fixed-size frames to a bounded drop-oldest buffer and releases the line before a cancelled collection completes, and a player that decodes, resamples, paces and aborts at once on cancellation. Internal; tested with fake lines and no devices.
 
+# Package com.letta.mobile.data.voice.audio.opus
+
+Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisional MediaCodec implementation; unsupported platforms report that the codec is unavailable.
+
 # Package com.letta.mobile.data.voice.audio.pcm
 
 Pure PCM utilities for voice audio: a robust WAVE reader and writer ([WavCodec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-wav-codec/index.html)) that skips unknown chunks and tolerates streaming placeholder sizes, a clip decoder that judges audio by its bytes and refuses compressed formats instead of playing noise, a chunk-independent windowed-sinc [StreamingResampler](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-streaming-resampler/index.html), loudness levels for meters and the avatar, and the typed [VoiceAudioException](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-voice-audio-exception/index.html).
@@ -978,6 +982,10 @@ The wake-word stack. Engines implement [WakeWordEngine](https://oculairmedia.git
 # Package com.letta.mobile.data.voice.wake.assets
 
 Provisioning of wake-word engine model files, separate from the engines: assets are never bundled, are downloaded only after the person enables the wake word, are whitelisted, verified against a pinned size and SHA-256 and renamed into place atomically, and reach engines only as verified handles.
+
+# Package com.letta.mobile.data.voice.wake.openwakeword
+
+The host-provided openWakeWord model catalog and shared audio inference pipeline. Android runs the models through ONNX Runtime, with model bytes supplied through verified wake asset handles.
 
 # Package com.letta.mobile.data.workspace
 
