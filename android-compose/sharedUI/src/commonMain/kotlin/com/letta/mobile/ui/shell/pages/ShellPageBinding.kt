@@ -288,3 +288,11 @@ private fun skillsMatchFocus(skills: SkillsCatalogController, workspace: ShellWo
     val catalog = skills.state.value
     return catalog.agentId == agent.value && !catalog.isLoading
 }
+
+/**
+ * The way into the Providers page, or null while there is none: the page is bound only with a
+ * model-control session, so without one nothing (Settings, search) may point at it, and Settings lists
+ * the Voice setup itself instead.
+ */
+fun providersEntry(modelControl: ModelControlSession?, open: () -> Unit): (() -> Unit)? =
+    open.takeIf { modelControl != null }
