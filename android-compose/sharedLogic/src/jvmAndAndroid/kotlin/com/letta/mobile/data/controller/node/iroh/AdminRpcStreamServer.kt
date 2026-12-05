@@ -341,7 +341,11 @@ internal class AdminRpcStreamServer(
         // A streamed method is not observed: observation tracks conversation viewers, which no
         // streamed method changes.
         router.streamedHandler(invocation)?.let { handler ->
-            streamed(AdminRpcStreamedRequest(handler, requestId, method, params))
+            val context = invocation.context
+            streamed(AdminRpcStreamedRequest(
+                handler, requestId, method, params, context.authenticatedEndpointId?.takeIf { context.authenticated },
+                context.authorizedAgentIds, context.grantedCapabilities, context.pairedDevice,
+            ))
             return null
         }
         return dispatchObserved(method, params, invocation)
