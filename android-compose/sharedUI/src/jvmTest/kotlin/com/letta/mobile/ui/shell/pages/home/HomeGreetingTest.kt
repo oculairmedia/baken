@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -39,7 +38,8 @@ import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingLiveFacts
 import com.letta.mobile.ui.mascot.greetingMood
 import com.letta.mobile.ui.shell.pages.home.cast.CastMotionWork
-import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInWindow
+import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import kotlin.math.abs
@@ -103,18 +103,30 @@ class HomeGreetingTest {
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
 
     @Test
-    fun aWideOffscreenCastUsesUnclippedWindowBounds() = runComposeUiTest {
-        var windowBounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    fun wideOffscreenGreetingGuardsMatchUnclippedTextBounds() = runComposeUiTest {
+        val guards = CastGuards()
         setContent {
-            Box(
-                Modifier.requiredWidth(VIEWPORTS.last())
-                    .onGloballyPositioned { windowBounds = it.castBoundsInWindow() },
-            )
+            MaterialTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalCastGuards provides guards) {
+                    Box(Modifier.requiredWidth(VIEWPORTS.last())) {
+                        HomeGreeting(GreetingCast(pool, updates), HomeGreetingOptions(hour = EVENING), hydrating = false)
+                    }
+                }
+            }
         }
-        waitForIdle()
-        val bounds = checkNotNull(windowBounds)
-        assertEquals(VIEWPORTS.last().value, bounds.width, TOLERANCE.value)
-        assertTrue(bounds.left < 0f, "test must place the wide cast partly outside the window: $bounds")
+        awaitSettled()
+        val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
+        val line = onNodeWithTag(HomeGreetingTags.LINE).getUnclippedBoundsInRoot()
+        val status = onNodeWithTag(HomeGreetingTags.STATUS).getUnclippedBoundsInRoot()
+        assertTrue(stage.left < 0.dp, "test must place the stage partly outside the window: $stage")
+        assertEquals(VIEWPORTS.last().value, (stage.right - stage.left).value, TOLERANCE.value)
+        listOf("greeting-line" to line, "greeting-status" to status).forEach { (key, expected) ->
+            val actual = checkNotNull(guards.rects[key])
+            assertEquals(expected.left.value, actual.left, TOLERANCE.value, "$key left")
+            assertEquals(expected.top.value, actual.top, TOLERANCE.value, "$key top")
+            assertEquals(expected.right.value, actual.right, TOLERANCE.value, "$key right")
+            assertEquals(expected.bottom.value, actual.bottom, TOLERANCE.value, "$key bottom")
+        }
     }
 
     @Test
