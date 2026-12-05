@@ -53,10 +53,10 @@ class OpenWakeWordAssetsTest {
             val model = assertIs<OpenWakeWordCatalogResult.Ready>(assets.refreshCatalog()).catalog.entries.single()
             val ready = assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(model.asset)))
             assertContentEquals(bytes, ready.assets.handle(model.asset.id)!!.bytes())
-            assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(model.asset)))
+            val cachedReady = assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(model.asset)))
             assertEquals(1, requests)
             assertIs<OpenWakeWordCatalogResult.Ready>(assets.refreshCatalog())
-            assertIs<WakeWordAssetState.Missing>(assets.state.value)
+            assertEquals(cachedReady, assets.state.value)
             assertFalse(Files.exists(directory.resolve("model.onnx.tmp")))
             assets.remove()
             assertFalse(Files.exists(directory.resolve("model.onnx")))
@@ -108,6 +108,10 @@ class OpenWakeWordAssetsTest {
         assertNull(OpenWakeWordCatalog.parse(valid.replace("model.onnx", "../model.onnx")))
         assertNull(OpenWakeWordCatalog.parse(valid.replace("\"sizeBytes\":5", "\"sizeBytes\":999999999")))
         assertNull(OpenWakeWordCatalog.parse(valid.replace("\"sha256\":\"", "\"sha256\":\"X")))
+        val second = valid.substringAfter("[{").substringBefore("}]")
+            .replace("\"modelId\":\"model\"", "\"modelId\":\"other\"")
+            .replace("model.onnx", "MODEL.onnx")
+        assertNull(OpenWakeWordCatalog.parse(valid.replace("}]}", "},{${second}}]}")))
     }
 
     @Test
@@ -183,12 +187,15 @@ class OpenWakeWordAssetsTest {
             }
             val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
             val first = assertIs<OpenWakeWordCatalogResult.Ready>(assets.refreshCatalog()).catalog
+            val ready = assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(first.entries.single().asset)))
             mode = "down"
             assertEquals(OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DOWNLOAD_FAILED), assets.refreshCatalog())
             assertEquals(first, assets.catalog.value)
+            assertEquals(ready, assets.state.value)
             mode = "garbage"
             assertEquals(OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH), assets.refreshCatalog())
             assertEquals(first, assets.catalog.value)
+            assertEquals(ready, assets.state.value)
             assertIs<WakeWordAssetState.Ready>(assets.ensure(listOf(first.entries.single().asset)))
             assets.close()
         }

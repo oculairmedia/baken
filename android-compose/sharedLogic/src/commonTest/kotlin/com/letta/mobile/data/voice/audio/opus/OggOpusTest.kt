@@ -101,6 +101,28 @@ class OggOpusTest {
         assertEquals(listOf(false, true), packets.map { it.endOfStream })
     }
 
+    @Test
+    fun granuleAndEndFlagBelongOnlyToLastCompletedPacketOnPage() {
+        val writer = OggOpusWriter()
+        val initial = writer.page(byteArrayOf(1), 0)
+        val page = handPage(1, 2960, byteArrayOf(1, 1), byteArrayOf(8, 8)).apply {
+            this[5] = 4
+            repeat(4) { this[22 + it] = 0 }
+            var crc = 0
+            for (byte in this) {
+                crc = crc xor ((byte.toInt() and 255) shl 24)
+                repeat(8) { crc = if (crc < 0) (crc shl 1) xor 0x04c11db7 else crc shl 1 }
+            }
+            repeat(4) { this[22 + it] = (crc ushr (it * 8)).toByte() }
+        }
+        val packets = OggOpusReader().append(initial + page).drop(1)
+        assertEquals(listOf(-1L, 2960L), packets.map { it.granulePosition })
+        assertEquals(listOf(false, true), packets.map { it.endOfStream })
+        val decoded = packets.sumOf { opusPacketSamples48k(it.bytes).toLong() }
+        val error = assertFailsWith<IllegalArgumentException> { checkInitialOpusGranule(packets.last().granulePosition, decoded) }
+        assertTrue(error.message!!.contains("nonzero initial granule"))
+    }
+
     private fun handPage(sequence: Int, granule: Long, lacing: ByteArray, body: ByteArray): ByteArray {
         // Header type: beginning of stream (2) on the first page, continued packet (1) afterwards.
         val page = ByteArray(27 + lacing.size + body.size)

@@ -25,7 +25,51 @@ internal fun opusPreSkip(head: ByteArray): Int {
 }
 
 /** Pre-skip converted to samples at [rate] (decoded PCM). */
-internal fun preSkipSamples(preSkip: Int, rate: Int): Int = preSkip * rate / OGG_OPUS_RATE
+internal fun preSkipSamples(preSkip: Int, rate: Int): Int = (preSkip.toLong() * rate / OGG_OPUS_RATE).toInt()
+
+/** Extracts an OpusHead from either raw codec data or Android's length-prefixed AOPUSHDR block. */
+internal fun opusIdentificationHeader(data: ByteArray): ByteArray {
+    if (data.hasAsciiPrefix("OpusHead")) return data.also { opusPreSkip(it) }
+    require(data.hasAsciiPrefix("AOPUSHDR") && data.size >= 16) { "Unsupported Opus codec data" }
+    var length = 0L
+    repeat(4) { length = length or ((data[8 + it].toLong() and 255L) shl (8 * it)) }
+    require((12 until 16).all { data[it] == 0.toByte() }) { "Invalid Opus codec data length" }
+    require(length in OPUS_HEAD_MIN_SIZE.toLong()..(data.size - 16).toLong()) { "Invalid Opus codec data length" }
+    return data.copyOfRange(16, 16 + length.toInt()).also {
+        require(it.hasAsciiPrefix("OpusHead")) { "Missing OpusHead in codec data" }
+        opusPreSkip(it)
+    }
+}
+
+private fun ByteArray.hasAsciiPrefix(prefix: String): Boolean =
+    size >= prefix.length && prefix.indices.all { this[it] == prefix[it].code.toByte() }
+
+/** Reads an Opus packet's duration in 48 kHz samples from its TOC (RFC 6716 section 3.1). */
+internal fun opusPacketSamples48k(packet: ByteArray): Int {
+    require(packet.isNotEmpty()) { "Empty Opus packet" }
+    val toc = packet[0].toInt() and 255
+    val config = toc shr 3
+    val frame = when {
+        config < 12 -> intArrayOf(480, 960, 1920, 2880)[config and 3]
+        config < 16 -> if (config and 1 == 0) 480 else 960
+        else -> intArrayOf(120, 240, 480, 960)[config and 3]
+    }
+    val count = when (toc and 3) {
+        0 -> 1
+        1, 2 -> 2
+        else -> {
+            require(packet.size >= 2) { "Missing Opus frame count" }
+            packet[1].toInt() and 63
+        }
+    }
+    require(count > 0 && frame * count <= 5760) { "Invalid Opus packet duration" }
+    return frame * count
+}
+
+/** Rejects an absolute starting offset rather than decoding it as an end trim. */
+internal fun checkInitialOpusGranule(granule: Long, decodedSamples: Long) {
+    require(granule <= decodedSamples) { "Unsupported cropped Ogg Opus stream: nonzero initial granule" }
+}
 
 /**
  * Granule position after [packets] 20 ms packets. RFC 7845 section 4: a granule is the total number of
@@ -70,7 +114,7 @@ internal class OggOpusPager(private val writer: OggOpusWriter, private val input
     private var preSkip = 0
     private var headersWritten = false
     private var held: ByteArray? = null
-    private var packets = 0L
+    private var decodedSamples = 0L
     private var inputSamples = 0L
     private var finished = false
 
@@ -108,15 +152,17 @@ internal class OggOpusPager(private val writer: OggOpusWriter, private val input
     }
 
     private fun page(packet: ByteArray, endOfStream: Boolean): ByteArray {
-        packets++
-        val granule = if (endOfStream) endGranule(preSkip, inputSamples, inputRate, packets)
-        else granuleAfterPackets(packets)
+        val previous = decodedSamples
+        decodedSamples += opusPacketSamples48k(packet)
+        val granule = if (endOfStream) (preSkip + inputSamples * OGG_OPUS_RATE / inputRate).coerceIn(previous, decodedSamples)
+        else decodedSamples
         return writer.page(packet, granule, endOfStream)
     }
 }
 
 /** Bounded wait used only while an input buffer is genuinely needed or the stream end is awaited. */
 internal const val WAIT_US = 100_000L
+internal const val INPUT_ATTEMPTS = 5
 
 /** Consecutive idle polls tolerated, [WAIT_US] each, while waiting for the end-of-stream buffer. */
 internal const val END_IDLE_POLLS = 20
@@ -167,14 +213,14 @@ private fun react(output: CodecOutput, index: Int): DrainStep = when {
 
 /**
  * Obtains an input buffer index: tries without waiting, then drains output (which is what frees
- * buffers) and waits up to [attempts] x [timeoutUs] only while none is available. Returns -1 if none.
+ * buffers) and waits up to [INPUT_ATTEMPTS] x [WAIT_US] only while none is available. Returns -1 if none.
  */
-internal fun awaitInputBuffer(attempts: Int, timeoutUs: Long, dequeue: (timeoutUs: Long) -> Int, drain: () -> Unit): Int {
+internal fun awaitInputBuffer(dequeue: (timeoutUs: Long) -> Int, drain: () -> Unit): Int {
     var index = dequeue(0)
-    var remaining = attempts
+    var remaining = INPUT_ATTEMPTS
     while (index < 0 && remaining-- > 0) {
         drain()
-        index = dequeue(timeoutUs)
+        index = dequeue(WAIT_US)
     }
     return index
 }

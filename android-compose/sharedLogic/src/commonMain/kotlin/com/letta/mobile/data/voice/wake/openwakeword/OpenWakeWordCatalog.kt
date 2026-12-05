@@ -52,7 +52,7 @@ data class OpenWakeWordCatalog(
     private fun validate() {
         require(entries.size in 1..MAX_ENTRIES)
         require(entries.map { it.modelId }.toSet().size == entries.size)
-        require(entries.map { it.file }.toSet().size == entries.size)
+        require(entries.map { it.file.lowercase() }.toSet().size == entries.size)
         entries.forEach(::validatePhrase)
     }
 }

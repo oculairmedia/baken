@@ -32,7 +32,6 @@ object AndroidOpusCodec : OpusCodec {
     }
 }
 
-private const val INPUT_ATTEMPTS = 5
 private const val PACKET_SAMPLES = 480
 private const val BLOCK_SAMPLES = 1920
 private const val PACKET_US = 20_000L
@@ -94,6 +93,8 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
     private var codec: MediaCodec? = null
     private var path: DecodedPcmPath? = null
     private var presentationUs = 0L
+    private var initialPageSamples = 0L
+    private var initialPageChecked = false
     private var finished = false
     private var closed = false
 
@@ -105,12 +106,22 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
             when {
                 data.startsWithAscii("OpusHead") -> openDecoder(data)
                 !data.startsWithAscii("OpusTags") -> {
+                    checkInitialPage(data, packet.granulePosition)
                     if (packet.endOfStream) checkNotNull(path).endOfStream(packet.granulePosition)
                     decodePacket(checkNotNull(codec) { "OpusHead must precede audio" }, data, output)
                 }
             }
         }
         return output.fold(ShortArray(0)) { all, chunk -> all + chunk }
+    }
+
+    private fun checkInitialPage(data: ByteArray, granule: Long) {
+        if (initialPageChecked) return
+        initialPageSamples += opusPacketSamples48k(data)
+        if (granule >= 0) {
+            checkInitialOpusGranule(granule, initialPageSamples)
+            initialPageChecked = true
+        }
     }
 
     /**
@@ -127,7 +138,7 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
         checkNotNull(decoder)
         checkNotNull(pcm)
         val output = mutableListOf<ShortArray>()
-        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
+        val index = awaitInputBuffer(decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
         check(index >= 0) { "Opus decoder input timed out" }
         decoder.queueInput(index, ByteArray(0), presentationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         check(drainPcm(decoder, pcm, output, true)) { "Opus decoder did not reach end of stream" }
@@ -144,7 +155,7 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
 
     private fun decodePacket(decoder: MediaCodec, data: ByteArray, output: MutableList<ShortArray>) {
         val pcm = checkNotNull(path)
-        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
+        val index = awaitInputBuffer(decoder::dequeueInputBuffer) { drainPcm(decoder, pcm, output, false) }
         check(index >= 0) { "Opus decoder input timed out" }
         decoder.queueInput(index, data, presentationUs, 0)
         presentationUs += PACKET_US
@@ -203,7 +214,7 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
     }
 
     private fun queuePacket(pcm: ShortArray, offset: Int, result: ByteArrayOutputStream) {
-        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, codec::dequeueInputBuffer) { drain(false, result) }
+        val index = awaitInputBuffer(codec::dequeueInputBuffer) { drain(false, result) }
         check(index >= 0) { "Opus encoder input timed out" }
         val data = ByteBuffer.allocate(PACKET_SAMPLES * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in offset until offset + PACKET_SAMPLES) data.putShort(pcm[i])
@@ -217,7 +228,7 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
         if (finished) return ByteArray(0)
         finished = true
         val result = ByteArrayOutputStream()
-        val index = awaitInputBuffer(INPUT_ATTEMPTS, WAIT_US, codec::dequeueInputBuffer) { drain(false, result) }
+        val index = awaitInputBuffer(codec::dequeueInputBuffer) { drain(false, result) }
         check(index >= 0) { "Opus encoder input timed out" }
         codec.queueInput(index, ByteArray(0), timestamp, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         check(drain(true, result)) { "Opus encoder did not reach end of stream; the stream would be truncated" }
@@ -250,8 +261,7 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
 
     private fun headersFrom(header: ByteBuffer): ByteArray = headers(ByteArray(header.remaining()).also { header.get(it) })
 
-    private fun headers(data: ByteArray): ByteArray =
-        if (data.startsWithAscii("OpusHead")) pager.headers(data, opusTags()) else ByteArray(0)
+    private fun headers(data: ByteArray): ByteArray = pager.headers(opusIdentificationHeader(data), opusTags())
 
     override fun close() {
         if (!closed) {

@@ -71,7 +71,6 @@ class OpenWakeWordAssets(
      * malformed catalog is reported as [WakeAssetFailure.DIGEST_MISMATCH].
      */
     suspend fun refreshCatalog(): OpenWakeWordCatalogResult = mutex.withLock {
-        mutableState.value = WakeWordAssetState.Missing
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
         val document = try {
             download(CATALOG_FILE, MAX_CATALOG_BYTES + 1)
@@ -84,6 +83,7 @@ class OpenWakeWordAssets(
             ?: return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH)
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
         val offered = parsed.offerable(allowDevOnly)
+        if (offered != mutableCatalog.value) mutableState.value = WakeWordAssetState.Missing
         mutableCatalog.value = offered
         persistCatalog(document)
         OpenWakeWordCatalogResult.Ready(offered)

@@ -23,6 +23,30 @@ class OpusStreamMathTest {
     }
 
     @Test
+    fun maximumPreSkipDoesNotOverflow() {
+        assertEquals(65535, preSkipSamples(65535, 48000))
+    }
+
+    @Test
+    fun codecSpecificDataExtractsRawAndUnifiedOpusHeaders() {
+        val header = head(312)
+        val unified = "AOPUSHDR".encodeToByteArray() + byteArrayOf(19, 0, 0, 0, 0, 0, 0, 0) + header
+        assertContentEquals(header, opusIdentificationHeader(header))
+        assertContentEquals(header, opusIdentificationHeader(unified))
+        assertFailsWith<IllegalArgumentException> { opusIdentificationHeader(unified.copyOf(20)) }
+        assertFailsWith<IllegalArgumentException> { opusIdentificationHeader(ByteArray(19)) }
+    }
+
+    @Test
+    fun packetDurationFollowsTocAndFrameCount() {
+        assertEquals(480, opusPacketSamples48k(byteArrayOf(0)))
+        assertEquals(960, opusPacketSamples48k(byteArrayOf(8)))
+        assertEquals(1920, opusPacketSamples48k(byteArrayOf(9)))
+        assertEquals(2880, opusPacketSamples48k(byteArrayOf(11, 3)))
+        assertFailsWith<IllegalArgumentException> { opusPacketSamples48k(byteArrayOf(11, 0)) }
+    }
+
+    @Test
     fun granulesCountDecodedSamplesWithoutAddingPreSkip() {
         // RFC 7845 section 4: a non-final granule is the 48 kHz samples decoded so far, pre-skip included.
         assertEquals(960L * 3, granuleAfterPackets(3))
@@ -127,7 +151,7 @@ class OpusStreamMathTest {
         val packets = mutableListOf<OggPacket>()
         var stream = pager.headers(head(312), tags)
         assertContentEquals(ByteArray(0), pager.headers(head(312), tags))
-        repeat(5) { stream += pager.packet(byteArrayOf(it.toByte(), 1)) }
+        repeat(5) { stream += pager.packet(byteArrayOf(8, 1)) }
         pager.inputConsumed(1920) // 80 ms of real 24 kHz input = 3840 granules at 48 kHz
         stream += pager.finish()
         assertContentEquals(ByteArray(0), pager.finish())
@@ -142,6 +166,15 @@ class OpusStreamMathTest {
         // The last page carries the end-of-stream flag (bit 4 of the header type); earlier ones do not.
         val flags = pageFlags(stream)
         assertEquals(listOf(false, false, false, false, false, false, true), flags)
+    }
+
+    @Test
+    fun pagerTracksVariablePacketDurations() {
+        val pager = OggOpusPager(OggOpusWriter(), 24000)
+        val stream = pager.headers(head(0), tags) +
+            pager.packet(byteArrayOf(0)) + pager.packet(byteArrayOf(8)) +
+            pager.packet(byteArrayOf(9)) + run { pager.inputConsumed(1680); pager.finish() }
+        assertEquals(listOf(0L, 0L, 480L, 1440L, 3360L), OggOpusReader().append(stream).map { it.granulePosition })
     }
 
     @Test
@@ -195,15 +228,15 @@ class OpusStreamMathTest {
     fun inputBufferIsTakenImmediatelyAndWaitsOnlyWhenNoneIsFree() {
         var drains = 0
         val timeouts = mutableListOf<Long>()
-        assertEquals(2, awaitInputBuffer(3, 100_000, { timeouts += it; 2 }, { drains++ }))
+        assertEquals(2, awaitInputBuffer({ timeouts += it; 2 }, { drains++ }))
         assertEquals(listOf(0L), timeouts)
         assertEquals(0, drains)
         val results = ArrayDeque(listOf(-1, -1, 1))
         timeouts.clear()
-        assertEquals(1, awaitInputBuffer(3, 100_000, { timeouts += it; results.removeFirst() }, { drains++ }))
+        assertEquals(1, awaitInputBuffer({ timeouts += it; results.removeFirst() }, { drains++ }))
         assertEquals(listOf(0L, 100_000L, 100_000L), timeouts)
         assertEquals(2, drains)
-        assertEquals(-1, awaitInputBuffer(2, 1, { -1 }, {}))
+        assertEquals(-1, awaitInputBuffer({ -1 }, {}))
     }
 
     private fun pageFlags(stream: ByteArray): List<Boolean> {

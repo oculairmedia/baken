@@ -52,6 +52,7 @@ class OggOpusReader {
         val granule = readLong(page, 6)
         val last = page[5].toInt() and 4 != 0
         var offset = HEADER_SIZE + segments
+        val firstPacket = packets.size
         repeat(segments) { index ->
             val length = page[HEADER_SIZE + index].toInt() and 255
             require(partial.size + length <= MAX_OGG_PACKET_BYTES) { "Ogg packet exceeds $MAX_OGG_PACKET_BYTES bytes" }
@@ -59,9 +60,13 @@ class OggOpusReader {
             offset += length
             continued = length == 255
             if (length < 255) {
-                packets.add(OggPacket(partial, granule, last))
+                packets.add(OggPacket(partial, -1, false))
                 partial = ByteArray(0)
             }
+        }
+        if (packets.size > firstPacket) {
+            val index = packets.lastIndex
+            packets[index] = packets[index].copy(granulePosition = granule, endOfStream = last)
         }
     }
 
