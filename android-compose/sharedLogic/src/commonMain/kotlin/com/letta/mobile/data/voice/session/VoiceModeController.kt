@@ -282,7 +282,7 @@ class VoiceModeController(
 
     private suspend fun apply(command: Command) {
         when (command) {
-            is Command.Start -> if (command.kind == VoiceActivationKind.WAKE_WORD) wakeBegin(command.session) else begin(command.session)
+            is Command.Start -> begin(command.session, command.kind)
             is Command.Stop -> end(VoiceModeState.Off, command.reason)
             is Command.Retry -> retryOrBegin(command.session)
             is Command.Close -> end(VoiceModeState.Off, SHUTDOWN).also { command.done.complete(Unit) }
@@ -304,16 +304,6 @@ class VoiceModeController(
 
 
 
-    /** The wake phrase from standby: a session starts when nothing runs and the setup and microphone already allow it. */
-    private suspend fun wakeBegin(session: VoiceChatSession?) {
-        val running = live
-        // A session at rest (a single shot that finished) listens again for the phrase: the loop is activated.
-        if (running != null) return running.wake()
-        val setup = store.setup.value
-        val ready = routing.gapNow(setup) == null && microphone.granted() && !routing.pending
-        if (ready) begin(session, VoiceActivationKind.WAKE_WORD)
-    }
-
     private suspend fun retryOrBegin(session: VoiceChatSession?) {
         val current = live ?: return begin(session)
         val loop = current.loop
@@ -327,6 +317,11 @@ class VoiceModeController(
 
     private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
         val running = live
+        if (kind == VoiceActivationKind.WAKE_WORD) {
+            if (running != null) return running.wake()
+            val ready = routing.gapNow(store.setup.value) == null && microphone.granted() && !routing.pending
+            if (!ready) return
+        }
         if (running != null && running.loop.state.value.failure == null) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
