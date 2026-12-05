@@ -265,17 +265,18 @@
     },
     {
       "screen": "home/panel-closed@W1200",
-      "redundancy": "found"
+      "redundancy": "none",
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; with the panel closed no conversation list sits beside Home's, and the greeting lineup is personality, not a repeat, so nothing on the page is offered twice."
     },
     {
       "screen": "home/panel-closed@W360",
       "redundancy": "none",
-      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; with the panel closed no conversation list sits beside Home's, and the greeting lineup is personality, not a repeat, so nothing on the page is offered twice."
     },
     {
       "screen": "home/panel-closed@W700",
       "redundancy": "none",
-      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; on this screen the rail is folded away, so neither repeats the navigation."
+      "justification": "'Search agents, tools, blocks and messages' is the only fleet-wide search and 'See all' opens the full recent list; with the panel closed no conversation list sits beside Home's, and the greeting lineup is personality, not a repeat, so nothing on the page is offered twice."
     },
     {
       "screen": "home/panel-closed@W760",
@@ -1130,39 +1131,31 @@
       ]
     },
     {
-      "id": "F-home-agent-strip",
-      "kind": "redundancy",
-      "change": "remove",
+      "id": "F-home-lineup-clipped",
+      "kind": "organisation",
+      "change": "resize",
       "severity": "medium",
       "screens": [
-        "home/loaded@W760",
         "home/loaded@W1200",
-        "home/panel-closed@W760",
         "home/panel-closed@W1200",
-        "home/drawer-open@W760",
         "home/drawer-open@W1200"
       ],
       "targets": [
-        "Planner P",
-        "1 running · Planner"
+        "S",
+        "C"
       ],
-      "problem": "From 720 dp Home draws a strip of 80 to 100 dp agent circles (S, P, C, A, A) that repeats the rail's agent orbs a few centimetres away; at 1200 dp the last circle is clipped by the window edge.",
-      "before": "Under 'Good morning', five large grey initial circles spread across the page width, the fifth cut off at the right edge, then the '1 running · Planner' status row.",
-      "after": "At 720 dp and up the circle strip is gone; the '1 running · Planner' row moves up under the greeting. Below 720 dp, where the rail is folded into the drawer, the strip stays at the avatar size token.",
+      "problem": "The greeting's agent lineup is a personality element and stays, but at 1200 dp its outermost still-avatar disc is cut off by the page's right edge: still discs fill their whole tile, and the tiles overhang the stage's ends by design.",
+      "before": "Under 'Good morning', five initial discs (S, P, C, A, A) span the page; the fifth is clipped at the right edge of the window.",
+      "after": "The lineup keeps every agent at every width. A still avatar is drawn at the body's share of its tile, where the live character stands, so every disc sits fully inside the stage and the page; tile sizes, overlap and order stay as they are.",
       "references": [
-        {
-          "url": "https://mobbin.com/screens/133348ab-a9fc-47c0-9062-90be6b7dae09",
-          "app": "Gumloop",
-          "pattern": "Agents on Home are compact cards with name and activity, not oversized avatars repeating the nav"
-        },
         {
           "url": "https://mobbin.com/screens/a97709ac-4503-4f2e-9a9c-f282432f141b",
           "app": "Base44",
-          "pattern": "Home leads with what agents did, a hero card plus a recent strip, with no second copy of a sidebar list"
+          "pattern": "Home's agent characters are shown whole, the active agent's avatar inside its hero card, never cut off at the page edge"
         }
       ],
       "tokens": [
-        "LettaDimens.Avatar.medium (phone strip)"
+        "ShellDimens.homeLineupBodyShare (existing)"
       ]
     },
     {
@@ -1399,7 +1392,7 @@
     "F-memory-counts-twice",
     "F-providers-api-key-link",
     "F-home-recents-twice",
-    "F-home-agent-strip",
+    "F-home-lineup-clipped",
     "F-schedules-agent-chips",
     "F-panel-filter-row",
     "F-schedules-empty-days",
