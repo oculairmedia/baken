@@ -2,6 +2,8 @@
 # Add a family here, then delete the matching literals from module build files.
 # Do not bump versions in the same change that only relocates coordinates.
 [versions]
+onnxruntime = "1.22.0"
+okio = "3.18.1"
 dokka = "2.2.0"
 # Android SDK constants — consume via libs.versions.compileSdk/minSdk/targetSdk.
 compileSdk = "37"
@@ -109,6 +111,8 @@ compose-desktop-material3 = "1.13.0"
 compose-desktop-material-icons = "1.7.3"
 
 [libraries]
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 androidx-paging-common = { module = "androidx.paging:paging-common", version.ref = "paging" }
 androidx-paging-runtime-ktx = { module = "androidx.paging:paging-runtime-ktx", version.ref = "paging" }
