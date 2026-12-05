@@ -32,6 +32,13 @@ Open the PNG and read the screen's manifest record together.
 - placement that differs between viewports for no reason (an action top-right at W1200 but in a menu at W760);
 - wasted space at W1200, or crowding and truncation at W360 (check the action bounds for overlaps and widths under 48 dp).
 
+**Never clutter: mascots and personality.** The agents' mascots and the other personality
+elements are part of the product, never redundancy: the Home greeting's agent lineup, chat heads,
+mascot figures and their stages. Never propose removing, hiding, shrinking away or replacing them,
+even where they repeat an agent the rail also shows. Where one is clipped, overlaps a control or
+crowds the page, write an organisation finding (`move` or `resize`) that fixes that geometry and
+keeps the element.
+
 ## The contract
 
 - **Every screen gets a verdict.** Use `redundancy: "found"` when at least one remove/consolidate
