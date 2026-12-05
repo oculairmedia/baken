@@ -268,9 +268,10 @@ class LiveVoiceDriver(
             return result
         }
 
-        /** Stops what is still running and frees the codecs and the session; runs after every call, even a cancelled one. */
+        /** Settles remaining drops locally on teardown; a dead or ended peer cannot receive them. */
         suspend fun release() {
-            output?.stop()
+            output?.stop()?.let { ledger.render(it) }
+            ledger.interrupt()
             decoder?.close()
             encoder.close()
             if (!hostEnded && !transportDown) {
@@ -291,8 +292,13 @@ class LiveVoiceDriver(
                 val tail = withContext(codecDispatcher) { encoder.finish() }
                 if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
             }
-            // A disconnected transport cannot receive the final playback report.
-            if (transportDown) output?.stop() else settle(send = false)
+            // Once the host ends or the transport fails, only the local ledger can be settled.
+            if (hostEnded || transportDown) {
+                output?.stop()?.let { ledger.render(it) }
+                ledger.interrupt()
+            } else {
+                settle(send = false)
+            }
             if (!hostEnded && !transportDown) commands.trySend(LiveVoiceCommand.End)
             hostEnded = true
             commands.close()

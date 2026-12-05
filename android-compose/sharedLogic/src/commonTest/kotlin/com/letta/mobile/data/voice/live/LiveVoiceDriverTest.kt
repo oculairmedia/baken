@@ -396,14 +396,15 @@ class LiveVoiceDriverTest {
     }
 
     @Test
-    fun hostEndingCallAccountsUnrenderedAudioAsDropped() = runTest {
+    fun hostEndingCallDoesNotReportDropsAfterTerminalEvent() = runTest {
         val h = DriverHarness(this)
         h.settle()
         h.speakAndHear(ITEM, 1, 2)
         h.host.hangUp()
         h.settle()
         assertEquals(LiveVoiceOutcome.Ended(byHost = true), h.call.await())
-        assertTrue(h.host.dropped.any { it == span(0, 2) })
+        assertTrue(h.host.dropped.isEmpty())
+        assertFalse(h.player.playing)
     }
 
     @Test
