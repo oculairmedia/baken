@@ -1,6 +1,7 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.AudioLevel
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.SpeechStopReason
 import com.letta.mobile.data.voice.VoiceDecision
@@ -9,6 +10,11 @@ import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.engine.VoiceMouthEvent
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.PendingReply
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
 
 /** What the ear reports. Its failures stop the loop: without the microphone there is nothing to go on with. */
 internal object EarRules {
@@ -21,12 +27,19 @@ internal object EarRules {
 
     private fun react(model: LoopModel, event: VoiceEarEvent): Step = when (event) {
         is VoiceEarEvent.InputLevel, is VoiceEarEvent.PartialTranscript -> Step(shown(model, event))
-        VoiceEarEvent.ListeningStarted -> listening(model)
-        VoiceEarEvent.SpeechStarted -> speechStarted(model)
-        VoiceEarEvent.SpeechEnded -> speechEnded(model)
         is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn -> tentativeEvent(model, event)
         is VoiceEarEvent.EndOfTurn -> endOfTurn(model, event.utterance)
         is VoiceEarEvent.Failed -> failed(model, event)
+        else -> listeningEvent(model, event)
+    }
+
+    /** What the ear reports about listening itself: it opened, the person started or stopped speaking, the window closed. */
+    private fun listeningEvent(model: LoopModel, event: VoiceEarEvent): Step = when (event) {
+        VoiceEarEvent.ListeningStarted -> listening(model)
+        VoiceEarEvent.SpeechStarted -> speechStarted(model)
+        VoiceEarEvent.SpeechEnded -> speechEnded(model)
+        VoiceEarEvent.FollowUpClosed -> FollowUps.windowClosed(model)
+        else -> Step(model)
     }
 
     /** What the ear reports only for display: the input level and a partial transcript. */
@@ -55,7 +68,7 @@ internal object EarRules {
     private fun speechStarted(model: LoopModel): Step = when (model.phase) {
         VoicePhase.SPEAKING -> if (model.config.voiceInterrupts) Interrupts.bargeIn(model) else Step(model)
         VoicePhase.LISTENING, VoicePhase.THINKING ->
-            Step(model.withTurn { copy(userSpeaking = true) }.withView { copy(retryable = null) })
+            Step(model.copy(window = false).withTurn { copy(userSpeaking = true) }.withView { copy(retryable = null) })
         else -> Step(model)
     }
 
@@ -104,12 +117,18 @@ internal object Turns {
         val heard = model.withView { copy(transcript = utterance.text) }
         if (utterance.isEmpty) return Transitions.maybeFinish(heard)
         val key = TurnKey(heard.turn.nextKey)
-        val answered = utterance.decision != VoiceDecision.AnsweredByEar
+        val answered = utterance.decision == VoiceDecision.Respond || utterance.decision is VoiceDecision.Act
         val reply = PendingReply(key, open = answered, held = listOfNotNull(utterance.immediateReply), utterance = utterance)
-        val bounded = makeRoom(heard.withView { copy(turnFailure = null, retryUtterance = null) })
+        val bounded = makeRoom(heard.withView { copy(turnFailure = null, retryUtterance = null) }.settled(utterance))
         val queued = bounded.model.withTurn { copy(replies = replies + reply, nextKey = nextKey + 1) }
         val respond = if (answered) listOf(LoopEffect.Respond(key, utterance)) else emptyList()
         return Transitions.maybeFinish(queued).after(bounded.effects + respond)
+    }
+
+    /** The turn is answered (so no window waits on it any more) and carries what the ear decided about listening and a call. */
+    private fun LoopModel.settled(utterance: VoiceUtterance): LoopModel {
+        val call = (utterance.decision as? VoiceDecision.EscalateToCall)?.let { CallEscalation(utterance.turn, it.wantsSeedAudio) }
+        return copy(window = false, followUp = utterance.followUp, escalation = call ?: escalation)
     }
 
     /**

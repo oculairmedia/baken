@@ -10,6 +10,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toArgb
 import com.letta.mobile.data.media.MediaPlaybackCoordinator
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
+import com.letta.mobile.data.voice.pipeline.factory.HostTriageEngineFactory
+import com.letta.mobile.data.voice.pipeline.wake.WakeStandbyHolder
 import com.letta.mobile.data.voice.session.EndpointVoiceEngineFactory
 import com.letta.mobile.data.voice.session.VoiceChatSessions
 import com.letta.mobile.data.voice.session.VoiceModeController
@@ -44,8 +46,14 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
-        val engines = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine)
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
+        // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
+        val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)
+        val cascade = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, wake = wake::standby)
+        val engines = HostTriageEngineFactory(
+            cascade, audio, setup.hostTurns ?: com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess { null },
+            wake::standby, wake.takeIf { setup.wakeWords != null }, { wake.standby()?.wakeModel() },
+        )
         val controller = VoiceModeController(
             sessions,
             setup.store,

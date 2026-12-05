@@ -115,6 +115,12 @@ interface VoiceChatSession {
      */
     val agentId: String? get() = null
 
+    /**
+     * The agent of the chat that is open now, before anything was sent: where a hands-free turn goes
+     * when no wake phrase named one. Null when the session cannot say; unlike [agentId] it follows the page.
+     */
+    val focusedAgentId: String? get() = null
+
     /** Sends [text] and returns its identity. */
     suspend fun send(text: VoiceText): SentUtterance
 

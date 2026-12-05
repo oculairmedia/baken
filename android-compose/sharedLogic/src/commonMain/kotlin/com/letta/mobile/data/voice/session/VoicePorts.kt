@@ -4,6 +4,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
+import com.letta.mobile.data.voice.session.choice.WakeWordEnvironment
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,12 @@ interface VoiceAudio {
      * listens through the speech server). Creating it opens nothing.
      */
     fun localRecognizer(): LocalSpeechRecognizer? = null
+
+    /**
+     * Where wake-word models are stored and run on this platform, or null where it cannot run the wake
+     * phrase (voice mode then starts only with a press).
+     */
+    fun wakeWords(): WakeWordEnvironment? = null
 }
 
 /**
