@@ -158,7 +158,13 @@ fun ShellConversationRow(
             ),
             row = row,
             slots = RosterRowSlots(
-                leading = { ConversationLeadingIcon(model = model, hovered = row.hovered && actions.allowArchive, onArchiveToggle = actions.onArchiveToggle) },
+                leading = {
+                    ConversationLeadingIcon(
+                        model = model,
+                        hovered = row.hovered && actions.allowArchive,
+                        onArchiveToggle = actions.onArchiveToggle,
+                    )
+                },
                 end = { ConversationRowEnd(model, laneActivity) },
             ),
         )

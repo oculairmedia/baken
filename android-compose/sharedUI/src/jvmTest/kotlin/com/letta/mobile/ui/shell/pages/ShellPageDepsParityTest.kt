@@ -3,7 +3,7 @@
 package com.letta.mobile.ui.shell.pages
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.backend.SessionPlatform
@@ -361,10 +362,10 @@ class ShellPageDepsParityTest {
         try {
             setContent {
                 MaterialTheme { ProvideLettaHost(LettaHost.Pointer) {
-                    ShellPage(workspace.destination, deps, Modifier.requiredSize(720.dp, 1400.dp))
+                    ShellPage(workspace.destination, deps, Modifier.size(720.dp, 768.dp))
                 } }
             }
-            onNodeWithTag(HomePageTags.seeAll(HomeShortcut.CONVERSATIONS)).performClick()
+            onNodeWithTag(HomePageTags.seeAll(HomeShortcut.CONVERSATIONS)).performScrollTo().performClick()
             runOnIdle { assertEquals(ShellDestination.Chat(), workspace.destination) }
             onNodeWithTag(ConversationsPageTags.PAGE).assertExists()
             onNodeWithTag("waiting").assertDoesNotExist()
