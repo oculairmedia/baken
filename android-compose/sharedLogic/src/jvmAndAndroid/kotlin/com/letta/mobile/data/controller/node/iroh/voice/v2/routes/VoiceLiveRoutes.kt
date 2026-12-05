@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDev
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
@@ -71,11 +72,12 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         conversations: VoiceConversations,
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>? = { _, _ -> null },
         settings: suspend () -> HostVoiceV2Settings,
+        grants: VoiceGrantsReader,
     ) {
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
-        registerStart(router, conversations, liveSeed, settings)
+        registerStart(router, conversations, liveSeed, settings, grants)
         router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
             val peer = context.voicePeer()
             val request = voiceParams(LiveEndRequest.serializer(), params)
@@ -99,13 +101,14 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         conversations: VoiceConversations,
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>?,
         settings: suspend () -> HostVoiceV2Settings,
+        grants: VoiceGrantsReader,
     ) {
         router.registerScoped(HostVoiceV2Wire.LIVE_START) { params, context ->
             val peer = context.voicePeer()
             val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch ?: adminError("voice.v2.standby")
             val request = voiceParams(LiveStartRequest.serializer(), params)
             val configured = settings()
-            if (!configured.consent.audioForTranscription) adminError("voice.consent_required")
+            if (!grants.get().audioForTranscription) adminError("voice.consent_required")
             val seed = request.turnId?.let { liveSeed(peer, it) ?: adminError("voice.v2.unknown_turn") }
             if (seed != null && context.authorizedAgentIds?.contains(seed.first.value) == false) adminError("forbidden")
             if (request.seedAudio != null) adminError("voice.invalid_request")

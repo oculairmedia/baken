@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.PushedDeviceEvents
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -26,6 +27,7 @@ internal class VoiceV2Routes(
     private val client: AppServerClient?,
     private val live: VoiceLiveRoutes?,
     private val decision: VoiceDecisionModel?,
+    private val grants: VoiceGrantsReader,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
@@ -35,10 +37,10 @@ internal class VoiceV2Routes(
         val conversations = AppServerVoiceConversations(client)
         val turns = VoiceTurnCoordinator(
             devices, scope, conversations, AppServerVoiceTurns(client, client.events),
-            configuration::settings, arbiter, decision, true,
+            configuration::settings, grants, arbiter, decision, true,
         )
         turns.register(router)
-        live.register(router, devices, arbiter, conversations, turns::liveSeed, configuration::settings)
+        live.register(router, devices, arbiter, conversations, turns::liveSeed, configuration::settings, grants)
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY
     }
 
@@ -64,7 +66,10 @@ internal class VoiceV2Routes(
                 scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
                 JevVoiceDecisionModel(engine) { store.snapshot(ServiceId("typesafe-jev")).target }
             } else null
-            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision)
+            return VoiceV2Routes(
+                VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision,
+                VoiceGrantsReader.forHost(stateDirectory),
+            )
         }
     }
 }
