@@ -125,7 +125,8 @@ class IrohTurnRegistry() {
     private val frameOwnership = ConcurrentHashMap<String, IrohFrameOwner>()
     private val recentlyRetiredRuns = ConcurrentHashMap<String, Long>()
     private val recentlyRetiredTurns = ConcurrentHashMap<String, Long>()
-    private val retiredLocalTurns = ConcurrentHashMap<String, RetiredLocalTurn>()
+    /** Per conversation, the last retired local turn's logical id and when it retired. */
+    private val retiredLocalTurns = ConcurrentHashMap<String, Pair<String, Long>>()
     private val interruptedTurns = ConcurrentHashMap<String, RedialWhileTurnActive>()
 
     fun tryStart(request: IrohTurnRequest): IrohTryStartResult {
@@ -191,7 +192,7 @@ class IrohTurnRegistry() {
     }
 
     /**
-     * letta-mobile-ymdw7: whether an observer-stream frame for [conversationId] is the tail of the
+     * Whether an observer-stream frame for [conversationId] is the tail of the
      * local turn the engine already retired there. The observer stream carries its own copy of a local
      * turn's frames, and that copy can arrive after the engine published the terminal.
      *
@@ -201,11 +202,12 @@ class IrohTurnRegistry() {
      */
     internal fun claimRetiredLocalTurnTail(conversationId: IrohConversationId, wireTurnId: String?): Boolean {
         val retired = retiredLocalTurns[conversationId.value] ?: return false
-        if (clock() - retired.retiredAt > RETIRED_RUN_TTL_MS) {
+        val (logicalTurnId, retiredAt) = retired
+        if (clock() - retiredAt > RETIRED_RUN_TTL_MS) {
             retiredLocalTurns.remove(conversationId.value, retired)
             return false
         }
-        if (wireTurnId != null) return wireTurnId == retired.logicalTurnId
+        if (wireTurnId != null) return wireTurnId == logicalTurnId
         return retiredLocalTurns.remove(conversationId.value, retired)
     }
 
@@ -304,7 +306,7 @@ class IrohTurnRegistry() {
         if (!turn.cutOffBySessionLoss) {
             rememberRetiredRun(IrohRunId(turn.runId))
             rememberRetiredTurn(turn.token.turnId)
-            retiredLocalTurns[conversationId.value] = RetiredLocalTurn(turn.logicalRunId, clock())
+            retiredLocalTurns[conversationId.value] = turn.logicalRunId to clock()
         }
         activeTurns.remove(conversationId.value, turn)
         turn.terminalReached.complete(publication.status)
@@ -323,8 +325,6 @@ class IrohTurnRegistry() {
         recentlyRetiredTurns.entries.removeIf { now - it.value > RETIRED_RUN_TTL_MS }
         recentlyRetiredTurns[turnId.value] = now
     }
-
-    private data class RetiredLocalTurn(val logicalTurnId: String, val retiredAt: Long)
 
     sealed interface FrameOwnershipResult {
         data class Unchanged(val current: IrohFrameOwner) : FrameOwnershipResult
