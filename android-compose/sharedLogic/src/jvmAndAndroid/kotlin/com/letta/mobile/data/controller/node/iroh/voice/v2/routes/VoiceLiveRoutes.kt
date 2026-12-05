@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDev
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
