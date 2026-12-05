@@ -8,17 +8,16 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
-import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 actual fun pasteImageFromClipboard(
     onLoaded: (bytes: ByteArray, intrinsicSize: Size) -> Unit,
 ) {
-    // Re-encode runs off the EDT — a large clipboard bitmap can take 100+ ms
-    // through ImageIO, and the host fires this from a key handler on the UI
-    // thread. Spawn a thread, marshal the result back via SwingUtilities so
-    // the SDK's `insertImage` dispatches on the EDT (where Compose Desktop
-    // expects state writes).
+    // Re-encoding a large clipboard bitmap can take 100+ ms through ImageIO.
+    // Keep it off the UI thread, then deliver the result on Compose's main dispatcher.
     thread(name = "drawbox-clipboard-paste", isDaemon = true) {
         val clip = Toolkit.getDefaultToolkit().systemClipboard
 
@@ -82,7 +81,7 @@ actual fun pasteImageFromClipboard(
             out.toByteArray()
         }
         val size = Size(normalized.width.toFloat(), normalized.height.toFloat())
-        SwingUtilities.invokeLater { onLoaded(bytes, size) }
+        CoroutineScope(Dispatchers.Main).launch { onLoaded(bytes, size) }
     }
 }
 
