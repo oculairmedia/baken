@@ -151,6 +151,10 @@ class LiveVoiceDriver(
         data object CancelAutoEnd : Input
 
         data object End : Input
+
+        data object CommitAudio : Input
+
+        data object ClearAudio : Input
     }
 
     // overflow: events, device ticks and presses are tiny and must never block their producer; the
@@ -175,6 +179,16 @@ class LiveVoiceDriver(
     /** Ends the call; [run] returns [LiveVoiceOutcome.Ended]. Safe from any thread. */
     fun end() {
         inbox.trySend(Input.End)
+    }
+
+    /** Ends the current manual microphone turn. */
+    fun commitAudio() {
+        inbox.trySend(Input.CommitAudio)
+    }
+
+    /** Discards the current uncommitted microphone turn. */
+    fun clearAudio() {
+        inbox.trySend(Input.ClearAudio)
     }
 
     /**
@@ -215,9 +229,10 @@ class LiveVoiceDriver(
         private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
         private val ledger = PlaybackLedger()
         private val format = PcmFormat(config.sampleRateHz, 1)
-        private val encoder: OpusEncoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
+        private var encoder: OpusEncoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
         private var decoder: OpusDecoder? = null
         private var decoderItem: LiveVoiceItemId? = null
+        private val completedAudio = mutableSetOf<LiveVoiceItemId>()
         private var output: LiveOutput? = null
         private var ready = false
         private var userSpeaking = false
@@ -267,6 +282,11 @@ class LiveVoiceDriver(
         /** A normal or failed end tells the host and lets the commands already queued reach it first. */
         private suspend fun wrapUp(result: LiveVoiceOutcome) {
             microphone?.cancelAndJoin()
+            val activeItem = decoderItem
+            if (activeItem != null && !hostEnded && !transportDown) {
+                silenced = silenced + activeItem
+                finishDecoder()
+            }
             if (!hostEnded && !transportDown && ready && result is LiveVoiceOutcome.Ended) {
                 val tail = withContext(codecDispatcher) { encoder.finish() }
                 if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
@@ -315,6 +335,8 @@ class LiveVoiceDriver(
                     mutableState.update { it.copy(autoEndProposed = false) }
                 }
                 Input.End -> outcome = LiveVoiceOutcome.Ended(byHost = false)
+                Input.CommitAudio -> commitAudio(scope)
+                Input.ClearAudio -> clearAudio(scope)
             }
             if (outcome == null) publishPhase()
         }
@@ -333,16 +355,9 @@ class LiveVoiceDriver(
                     thinking = true
                 }
                 is LiveVoiceEvent.AudioDelta -> onAudio(event)
+                is LiveVoiceEvent.AudioDone -> onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 LiveVoiceEvent.ResponseDone -> {
-                    try {
-                        finishDecoder()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (expectedFailure: Exception) {
-                        outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
-                        return
-                    }
                     cancelledResponse = false
                     responseActive = false
                     thinking = false
@@ -382,13 +397,49 @@ class LiveVoiceDriver(
             }
         }
 
+        private suspend fun commitAudio(scope: CoroutineScope) {
+            if (!ready) return
+            microphone?.cancelAndJoin()
+            val tail = withContext(codecDispatcher) { encoder.finish() }
+            if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
+            commands.trySend(LiveVoiceCommand.CommitAudio)
+            encoder.close()
+            encoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
+            startMicrophone(scope)
+        }
+
+        private suspend fun clearAudio(scope: CoroutineScope) {
+            if (!ready) return
+            microphone?.cancelAndJoin()
+            encoder.close()
+            commands.trySend(LiveVoiceCommand.ClearAudio)
+            encoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
+            startMicrophone(scope)
+        }
+
+        private suspend fun onAudioDone(item: LiveVoiceItemId) {
+            if (!completedAudio.add(item)) return
+            if (decoderItem != item) return
+            try {
+                finishDecoder()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (expectedFailure: Exception) {
+                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+            }
+        }
+
         private suspend fun onAudio(event: LiveVoiceEvent.AudioDelta) {
             if (!ready) {
                 outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
                 return
             }
+            if (event.itemId in completedAudio) return
             val pcm = try {
-                if (decoderItem != event.itemId) finishDecoder()
+                if (decoderItem != null && decoderItem != event.itemId) {
+                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                    return
+                }
                 withContext(codecDispatcher) { decoderFor(event.itemId).decode(event.audio) }
             } catch (cancelled: CancellationException) {
                 throw cancelled

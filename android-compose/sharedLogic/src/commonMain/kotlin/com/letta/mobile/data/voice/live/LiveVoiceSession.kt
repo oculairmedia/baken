@@ -27,6 +27,8 @@ sealed interface LiveVoiceCommand {
     class AppendAudio(/** Encoded audio; never log it. */ val audio: ByteArray) : LiveVoiceCommand
     /** `input_audio_buffer.commit`: commit the current input buffer. */
     data object CommitAudio : LiveVoiceCommand
+    /** `input_audio_buffer.clear`: discard uncommitted audio. */
+    data object ClearAudio : LiveVoiceCommand
     /** `conversation.item.truncate`: retain the item through this played sample position. */
     data class Truncate(/** Output item. */ val itemId: LiveVoiceItemId, /** Last played sample boundary. */ val position: SamplePosition) : LiveVoiceCommand
     /** `response.cancel`: cancel the current response. */
@@ -49,6 +51,8 @@ sealed interface LiveVoiceEvent {
     data object SpeechStopped : LiveVoiceEvent
     /** `response.audio.delta`: encoded output audio. */
     class AudioDelta(/** Output item. */ val itemId: LiveVoiceItemId, /** Encoded audio; never log it. */ val audio: ByteArray) : LiveVoiceEvent
+    /** `response.audio.done`: this item's encoded audio stream is complete. */
+    data class AudioDone(/** Completed output item. */ val itemId: LiveVoiceItemId) : LiveVoiceEvent
     /** `response.text.delta`: display-only text. */
     class TextDelta(/** Output item. */ val itemId: LiveVoiceItemId, /** Text; never log it. */ val text: String) : LiveVoiceEvent
     /** `response.done`. */

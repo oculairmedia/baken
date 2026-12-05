@@ -83,15 +83,61 @@ class LiveVoiceDriverTest {
     }
 
     @Test
-    fun responseDonePlaysDecoderTailBeforeClosingDecoder() = runTest {
+    fun audioDonePlaysDecoderTailAndIgnoresLaterDeltas() = runTest {
         val h = DriverHarness(this)
         h.codec.decoderTail = shortArrayOf(7, 8)
         h.settle()
         h.speakAndHear(ITEM, 1, 2)
         h.host.finishResponse()
         h.settle()
+        assertEquals(0, h.codec.decoderFinishes)
+        h.host.finishAudio(ITEM)
+        h.settle()
         h.player.awaitSubmitted(4)
         assertEquals(1, h.codec.decoderFinishes)
+        h.host.inFlight(ITEM, 2)
+        h.settle()
+        assertEquals(1, h.codec.decoders)
+        h.finish()
+    }
+
+    @Test
+    fun bargeInDropsDecoderTailAtAudioDone() = runTest {
+        val h = DriverHarness(this, deferCancelAck = true)
+        h.codec.decoderTail = shortArrayOf(7, 8)
+        h.settle()
+        h.speakAndHear(ITEM, 1, 2)
+        h.driver.interrupt()
+        h.settle()
+        h.host.finishAudio(ITEM)
+        h.settle()
+        assertTrue(h.host.dropped.any { it.start.value == 2L && it.end.value == 4L })
+        h.finish()
+    }
+
+    @Test
+    fun manualTurnEndSendsEncoderTailBeforeCommit() = runTest {
+        val h = DriverHarness(this)
+        h.codec.encoderTail = byteArrayOf(4, 5)
+        h.settle()
+        h.driver.commitAudio()
+        h.settle()
+        val tail = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(byteArrayOf(4, 5), tail.audio)
+        assertTrue(h.host.sent.indexOf(tail) < h.host.sent.indexOf(LiveVoiceCommand.CommitAudio))
+        h.finish()
+    }
+
+    @Test
+    fun clearingMicrophoneTurnDiscardsEncoderTail() = runTest {
+        val h = DriverHarness(this)
+        h.codec.encoderTail = byteArrayOf(4, 5)
+        h.settle()
+        h.driver.clearAudio()
+        h.settle()
+        assertTrue(h.host.sent.any { it == LiveVoiceCommand.ClearAudio })
+        assertTrue(h.host.sent.none { it is LiveVoiceCommand.AppendAudio })
+        assertEquals(0, h.codec.encoderFinishes)
         h.finish()
     }
     @Test

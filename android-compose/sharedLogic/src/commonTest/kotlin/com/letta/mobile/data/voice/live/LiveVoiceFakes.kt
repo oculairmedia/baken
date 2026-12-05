@@ -265,6 +265,9 @@ internal class FakeLiveVoiceSession(
     /** Ends the response being produced. */
     fun finishResponse() = emit(LiveVoiceEvent.ResponseDone)
 
+    /** Ends one audio item's stream independently of the response. */
+    fun finishAudio(item: LiveVoiceItemId) = emit(LiveVoiceEvent.AudioDone(item))
+
     override suspend fun send(command: LiveVoiceCommand) {
         check(!closed) { "session closed" }
         sent += command
@@ -283,6 +286,7 @@ internal class FakeLiveVoiceSession(
             LiveVoiceCommand.CancelAutoEnd -> autoEndPending = false
             LiveVoiceCommand.End -> emit(LiveVoiceEvent.Ended)
             LiveVoiceCommand.CommitAudio -> Unit
+            LiveVoiceCommand.ClearAudio -> Unit
         }
     }
 
