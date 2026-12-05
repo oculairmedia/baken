@@ -7,6 +7,8 @@ import com.letta.mobile.sharedui.resources.voice_error_generic
 import com.letta.mobile.sharedui.resources.voice_error_insecure
 import com.letta.mobile.sharedui.resources.voice_error_invalid
 import com.letta.mobile.sharedui.resources.voice_error_not_delivered
+import com.letta.mobile.sharedui.resources.voice_error_busy
+import com.letta.mobile.sharedui.resources.voice_error_permission_required
 import com.letta.mobile.sharedui.resources.voice_error_rejected
 import com.letta.mobile.sharedui.resources.voice_error_run_failed
 import com.letta.mobile.sharedui.resources.voice_error_timed_out
@@ -25,6 +27,8 @@ private val audioFailures = setOf(
 )
 
 private val errorTexts = mapOf(
+    VoiceErrorCode.PERMISSION_REQUIRED to Res.string.voice_error_permission_required,
+    VoiceErrorCode.BUSY to Res.string.voice_error_busy,
     VoiceErrorCode.UNREACHABLE to Res.string.voice_error_unreachable,
     VoiceErrorCode.UNRESOLVED to Res.string.voice_error_unresolved,
     VoiceErrorCode.TIMED_OUT to Res.string.voice_error_timed_out,
