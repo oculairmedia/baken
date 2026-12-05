@@ -31,7 +31,7 @@ import com.letta.mobile.ui.shell.ShellPageDeps
 import com.letta.mobile.ui.shell.pages.channels.ChannelsPageOptions
 import com.letta.mobile.ui.shell.pages.channels.ChannelsPageSlots
 import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceBinding
-import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView
+import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspacePage
 import com.letta.mobile.ui.chat.surface.timeline.rows.LocalMemoryPreview
 import com.letta.mobile.ui.shell.pages.memory.rememberMemoryWorkspaceView
 import com.letta.mobile.ui.shell.pages.skills.SkillsPageActions
@@ -168,7 +168,7 @@ private fun ProvideShellMemoryPreview(
             filesActions = guardedMemfsActions(controllers, workspace),
             selectFilesAgent = { agent ->
                 if (agent == null) controllers.memfs.selectAgent(null)
-                else requestMemoryAgent(controllers, workspace, agent) {}
+                else requestMemoryAgent(controllers, workspace, agent)
             },
         )
         ShellMemoryPreview(sources) { workspace.currentFocus.agentId }
@@ -176,41 +176,35 @@ private fun ProvideShellMemoryPreview(
     CompositionLocalProvider(LocalMemoryPreview provides preview, content = content)
 }
 
-/** The shared Memory page over the memory graph and MemFS controllers. */
+/**
+ * The shared Memory page over the memory graph and MemFS controllers, for the agent the shell's
+ * destination names (the focused agent when it names none). The shell's rail, panel or phone header
+ * switches the agent; the page has no picker of its own.
+ */
 private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost) =
-    ShellPageContent<ShellDestination.Memory> { _, modifier ->
+    ShellPageContent<ShellDestination.Memory> { destination, modifier ->
         val memory by controllers.memory.state.collectAsState()
         val files by controllers.memfs.state.collectAsState()
         var view by rememberMemoryWorkspaceView()
         val workspace = host.navigator.state
-        val filesActions = guardedMemfsActions(controllers, workspace)
+        val agent = destination.agentId?.takeIf { it.isNotBlank() }?.let(::AgentId) ?: workspace.currentFocus.agentId
         val binding = MemoryWorkspaceBinding(
-            memory = memoryForFocus(memory, workspace.currentFocus.agentId),
+            memory = memoryForFocus(memory, agent),
             memoryActions = controllers.memory,
             files = files,
-            filesActions = filesActions,
-            onFilesAgentChange = { controllers.memfs.selectAgent(workspace.currentFocus.agentId?.value) },
+            filesActions = guardedMemfsActions(controllers, workspace),
+            onFilesAgentChange = { controllers.memfs.selectAgent(agent?.value) },
             view = view,
             onViewChange = { view = it },
         )
-        FocusMemoryWorkspacePage(binding, onSelectAgent = { agent ->
-            requestMemoryAgent(controllers, workspace, agent) { view = MemoryWorkspaceView.Files }
-        }, modifier = modifier)
+        MemoryWorkspacePage(binding, modifier)
     }
 
-private fun requestMemoryAgent(
-    controllers: ShellLibraryControllers,
-    workspace: ShellWorkspaceState,
-    agent: AgentId,
-    onHeld: () -> Unit,
-) {
+private fun requestMemoryAgent(controllers: ShellLibraryControllers, workspace: ShellWorkspaceState, agent: AgentId) {
     val files = controllers.memfs.state.value
-    if (files.agentId != agent.value && files.editor?.dirty == true) {
-        controllers.memfs.selectAgent(agent.value)
-        onHeld()
-    } else if (selectPageAgent(workspace, agent)) {
-        controllers.memfs.selectAgent(agent.value)
-    }
+    // An unsaved file holds the switch: the files controller asks first, then confirmDiscard moves the focus.
+    val held = files.agentId != agent.value && files.editor?.dirty == true
+    if (held || selectPageAgent(workspace, agent)) controllers.memfs.selectAgent(agent.value)
 }
 
 private fun guardedMemfsActions(controllers: ShellLibraryControllers, workspace: ShellWorkspaceState): MemfsPageActions =
