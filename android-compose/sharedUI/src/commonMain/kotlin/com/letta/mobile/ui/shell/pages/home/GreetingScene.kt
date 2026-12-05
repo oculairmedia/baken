@@ -30,6 +30,9 @@ internal class GreetingScene(seed: Int, booted: Boolean) {
     var state: GreetingState by mutableStateOf(GreetingState(booted = booted))
         private set
 
+    /** The agent whose stats card is open (a tapped mascot), or null. */
+    var statsFor: String? by mutableStateOf(null)
+
     /** Window bounds of every actor drawn: the mascots and the mark. */
     val rects = mutableStateMapOf<GreetingTarget, Rect>()
 

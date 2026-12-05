@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import com.letta.mobile.ui.shell.pages.home.cast.castGuard
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +120,7 @@ private fun NowStrip(running: List<FleetAgentStat>, page: HomePageScope) {
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = Modifier.fillMaxWidth().testTag(HomePageTags.NOW_STRIP),
+        modifier = Modifier.fillMaxWidth().castGuard(GUARD_NOW_STRIP).testTag(HomePageTags.NOW_STRIP),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm),
@@ -347,3 +348,5 @@ private const val TREND_LABEL = "Trend"
 private const val MORE_LABEL = "More"
 private const val CUSTOMIZE_LABEL = "Customize Home"
 
+/** The running row is guarded: the greeting's mascots never stand over it. */
+private const val GUARD_NOW_STRIP = "home-now-strip"

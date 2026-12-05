@@ -1,31 +1,23 @@
 package com.letta.mobile.ui.shell.pages.home
 
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -34,9 +26,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.zIndex
-import com.letta.mobile.data.home.HomeAgentRef
-import com.letta.mobile.data.home.greeting.GreetingCastMember
 import com.letta.mobile.data.home.greeting.GreetingInput
 import com.letta.mobile.data.home.greeting.GreetingRunTally
 import com.letta.mobile.data.home.greeting.GreetingStatusAgent
@@ -50,6 +39,9 @@ import com.letta.mobile.ui.mascot.LocalMascotRegistry
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingMood
 import com.letta.mobile.ui.mascot.greetingRunTally
+import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.castGuard
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
@@ -60,9 +52,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Home's hello: two lines ("Good evening", then what the agents are up to) over a tight, organic
- * lineup of the user's agents, standing nearly shoulder to shoulder at their own sizes, heights and
- * tilts ([greetingLineup]). Nothing is scripted: presence, pointer, taps, typing and the connection go
+ * Home's hello: two lines ("Good evening", then what the agents are up to) and the user's agents as a
+ * living cast around them ([GreetingCastStage]): a physics sim settles the mascots toward the
+ * container's corner, the busiest nearest, never over the lines or the page's other guarded rows;
+ * they can be dragged about and tapped for their stats. Nothing is scripted: presence, pointer, taps, typing and the connection go
  * into the greeting's reducer ([com.letta.mobile.data.home.greeting.GreetingPlay]) and each actor plays
  * the intent it gives back. The Baken mark joins the row only once the host can draw the real one.
  */
@@ -71,12 +64,12 @@ internal fun HomeGreeting(cast: GreetingCast, options: HomeGreetingOptions, hydr
     val scene = rememberGreetingScene()
     GreetingInputs(scene, options, hydrating)
     GreetingClock(scene)
-    Column(
-        modifier = modifier.fillMaxWidth().testTag(HomeGreetingTags.GREETING),
-        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-    ) {
-        GreetingText(cast, options)
-        GreetingStage(scene, cast.agents)
+    // Home provides the page's guards; a greeting drawn on its own still guards its own lines.
+    val guards = LocalCastGuards.current ?: remember { CastGuards() }
+    CompositionLocalProvider(LocalCastGuards provides guards) {
+        GreetingCastStage(scene, cast, modifier.fillMaxWidth().testTag(HomeGreetingTags.GREETING)) {
+            GreetingText(cast, options)
+        }
     }
 }
 
@@ -97,7 +90,7 @@ private fun GreetingInputs(scene: GreetingScene, options: HomeGreetingOptions, h
 
 /** A run of [agent]'s that ends while Home shows is a moment its neighbours react to. */
 @Composable
-private fun RunEndings(scene: GreetingScene, registry: MascotIdentityRegistry, agent: AgentId) {
+internal fun RunEndings(scene: GreetingScene, registry: MascotIdentityRegistry, agent: AgentId) {
     val tally = registry.greetingRunTally(agent)
     val seen = remember(agent) { arrayOfNulls<GreetingRunTally>(1) }
     LaunchedEffect(scene, tally) {
@@ -145,64 +138,20 @@ private fun GreetingText(cast: GreetingCast, options: HomeGreetingOptions) {
         Text(
             greetingLine(hour),
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }.testTag(HomeGreetingTags.LINE),
+            modifier = Modifier.semantics { heading() }.castGuard(GUARD_LINE).testTag(HomeGreetingTags.LINE),
         )
         Text(
             status,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(HomeGreetingTags.STATUS),
+            modifier = Modifier.castGuard(GUARD_STATUS).testTag(HomeGreetingTags.STATUS),
         )
     }
 }
 
-/**
- * The lineup: as many agents as fit the stage's width, the mark among them once it can draw. Only the
- * agents that fit are the reducer's cast, so its neighbours are the ones the user sees side by side.
- */
-@Composable
-private fun GreetingStage(scene: GreetingScene, agents: List<HomeAgentRef>) {
-    if (agents.isEmpty()) return
-    val registry = LocalMascotRegistry.current
-    val markHost = LocalBrandMarkHost.current
-    val reduced = LocalReducedMotion.current
-    val huddled by remember(scene) { derivedStateOf { scene.state.connection.unsettled && !scene.state.reducedMotion } }
-    val members = lineupMembers(agents, registry, markHost.available)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(GreetingStageHeight).testTag(HomeGreetingTags.STAGE)) {
-        val spots = greetingLineup(members, maxWidth, huddled)
-        val onStage = spots.filterNot { it.mark }.map { GreetingCastMember(it.id, registry.greetingMood(AgentId(it.id))) }
-        LaunchedEffect(scene, onStage) { scene.send(GreetingInput.Cast(onStage)) }
-        val spec: AnimationSpec<Dp> = if (reduced) snap() else spring()
-        spots.forEach { spot ->
-            key(spot.id) {
-                val x by animateDpAsState(spot.x, spec, label = "lineup-x")
-                val place = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(x = x, y = spot.lift - ShellDimens.homeLineupLift)
-                    .zIndex(if (spot.front) 1f else 0f)
-                    .rotate(spot.tilt)
-                if (spot.mark) {
-                    GreetingMark(scene, spot.size, place)
-                } else {
-                    val agent = agents.first { it.id == spot.id }
-                    RunEndings(scene, registry, AgentId(agent.id))
-                    GreetingMascot(agent, scene, spot.size, place)
-                }
-            }
-        }
-    }
-}
-
-private fun lineupMembers(agents: List<HomeAgentRef>, registry: MascotIdentityRegistry, withMark: Boolean): List<LineupMember> {
-    val crew = agents.map { LineupMember(it.id, busy = registry.greetingMood(AgentId(it.id)).busy) }
-    if (!withMark) return crew
-    // The mark stands among the crew, a couple of places in, never at the end where it would look apart.
-    return crew.toMutableList().apply { add(minOf(MARK_PLACE, size), LineupMember(MARK_ID, mark = true)) }
-}
-
 /** The Baken mark as the lineup's smallest member: an actor the cast looks at, answering hover and taps. */
 @Composable
-private fun GreetingMark(scene: GreetingScene, size: Dp, modifier: Modifier) {
+internal fun GreetingMark(scene: GreetingScene, size: Dp, modifier: Modifier) {
     val mark by remember(scene) { derivedStateOf { scene.state.markIntent } }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
@@ -228,8 +177,8 @@ private fun GreetingMark(scene: GreetingScene, size: Dp, modifier: Modifier) {
     }
 }
 
-private const val MARK_ID = "baken-mark"
-private const val MARK_PLACE = 2
 private const val MARK_LABEL = "Baken"
+private const val GUARD_LINE = "greeting-line"
+private const val GUARD_STATUS = "greeting-status"
 private val TYPING_POLL = 250.milliseconds
 private val TYPING_QUIET = 1_500.milliseconds

@@ -349,6 +349,10 @@ The shared page requests fresh backend figures when entered, without repeating o
 
 The page can lead with a greeting (a short line, the Baken mark through [BrandMarkHost](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.shell.pages.home/-brand-mark-host/index.html) and a few agent mascots). Its behaviour is the shared greeting reducer's intents played through each mascot's director; no scripted sequences live here.
 
+# Package com.letta.mobile.ui.shell.pages.home.cast
+
+The greeting's mascot cast: the placement sim behind its own port (guards, corner attractor, held mascots), and the frame-driven motion that eases each mascot to its spot and stops once settled. Internal to Home.
+
 # Package com.letta.mobile.ui.shell.pages.memfs
 
 MemFS file browser, editor and history/diff views. Supply MemFS editor/list/history state and actions; file I/O and conflict resolution authority stay in the shared controller/backend layer.

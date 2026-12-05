@@ -83,7 +83,10 @@ internal fun GreetingMascot(agent: HomeAgentRef, scene: GreetingScene, size: Dp,
 /** One agent as an actor of the greeting: its target, and what its taps and hovers tell the scene. */
 private class GreetingActorHandle(val agent: HomeAgentRef, val scene: GreetingScene) {
     val self = GreetingTarget.Actor(agent.id)
-    val onTap: () -> Unit = { scene.send(GreetingInput.Tapped(self)) }
+    val onTap: () -> Unit = {
+        scene.send(GreetingInput.Tapped(self))
+        scene.statsFor = agent.id
+    }
 
     /** The pointer on the body is this actor; leaving it clears the pointer only if it was still here. */
     val onHover: (Boolean) -> Unit = { hovered ->

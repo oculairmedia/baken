@@ -5,163 +5,347 @@ package com.letta.mobile.ui.shell.pages.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
+import com.letta.mobile.data.home.FleetAgentStat
 import com.letta.mobile.data.home.HomeAgentRef
 import com.letta.mobile.data.home.greeting.GreetingMood
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.presence.AgentActivityKind
 import com.letta.mobile.data.presence.AgentPresence
+import com.letta.mobile.data.presence.RunEdges
+import com.letta.mobile.ui.components.LETTA_FACTS_POPOVER_TAG
+import com.letta.mobile.ui.mascot.MascotIdentityRegistry
+import com.letta.mobile.ui.mascot.greetingLiveFacts
 import com.letta.mobile.ui.mascot.greetingMood
+import com.letta.mobile.ui.shell.pages.home.cast.CastBody
+import com.letta.mobile.ui.shell.pages.home.cast.CastField
+import com.letta.mobile.ui.shell.pages.home.cast.CastMotionWork
+import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /**
- * Home's greeting at every viewport: two lines over an organic lineup that spans the stage. The
- * leftover width is shared evenly between the members, bodies never overlap past a set share, never
- * leave the stage, and stand the same way every time for the same agents.
+ * Home's greeting at every viewport: two lines and a living cast that fills the container the page
+ * leaves it. Mascots never leave the container or cover the lines; the busiest stands nearest the
+ * bottom-left corner; a dragged mascot goes back to the sim when let go; a tap shows its stats.
  */
 class HomeGreetingTest {
     private val pool = (1..GREETING_POOL).map { HomeAgentRef("agent-$it", "Agent $it") }
-    private val members = pool.map { LineupMember(it.id) }
+    private val updates = pool.withIndex().associate { (index, agent) -> agent.id to (index * UPDATE_SPREAD) % GREETING_POOL }
 
-    private fun body(spot: LineupSpot): Pair<Dp, Dp> {
-        val width = spot.size * ShellDimens.homeLineupBodyShare
-        val left = spot.x + (spot.size - width) / 2
-        return left to left + width
-    }
-
-    @Test
-    fun theLineupIsEvenAtEveryViewport() {
-        VIEWPORTS.forEach { width ->
-            listOf(false, true).forEach { huddled ->
-                val spots = greetingLineup(members, width, huddled)
-                val gaps = spots.map(::body).zipWithNext { a, b -> b.first - a.second }
-                // The leftover width is shared evenly, so the gaps differ only by each member's own step.
-                assertTrue((gaps.max() - gaps.min()).value <= (ShellDimens.homeLineupNudge * 2).value + EDGE, "uneven gaps $gaps at $width")
-                spots.map(::body).zipWithNext().forEach { (a, b) ->
-                    val gap = b.first - a.second
-                    val smaller = min(a.second - a.first, b.second - b.first)
-                    assertTrue(-gap <= smaller * MAX_OVERLAP_SHARE, "overlap ${-gap} at $width")
-                }
-                spots.map(::body).forEach { (left, right) -> assertTrue(left >= 0.dp && right <= width, "clipped at $width") }
-            }
-        }
-    }
-
-    @Test
-    fun threeMembersOnAWideStageSpanItFromStartToEnd() {
-        val spots = greetingLineup(members.take(3), VIEWPORTS.last())
-        assertEquals(3, spots.size)
-        assertEquals(0f, body(spots.first()).first.value, EDGE, "the first body stands at the start edge")
-        assertEquals(VIEWPORTS.last().value, body(spots.last()).second.value, EDGE, "the last body stands at the end edge")
-        // The leftover width is shared out evenly: the gaps differ only by their own step of character.
-        val gaps = spots.map(::body).zipWithNext { a, b -> b.first - a.second }
-        assertTrue((gaps.max() - gaps.min()).value <= (ShellDimens.homeLineupNudge * 2).value + EDGE, "even gaps $gaps")
-    }
-
-    @Test
-    fun aLoneMemberStaysAtTheStart() {
-        val spot = greetingLineup(members.take(1), VIEWPORTS.last()).single()
-        assertEquals(0f, body(spot).first.value, EDGE)
-    }
-
-    @Test
-    fun anOverflowingCrewIsStillCutOffAndSpansTheStage() {
-        val width = VIEWPORTS.first()
-        val spots = greetingLineup(members, width)
-        assertTrue(spots.size < members.size, "the crew is cut off at $width")
-        assertEquals(members.take(spots.size).map { it.id }, spots.map { it.id }, "the ones that fit, in order")
-        assertEquals(0f, body(spots.first()).first.value, EDGE)
-        assertEquals(width.value, body(spots.last()).second.value, EDGE)
-    }
-
-    @Test
-    fun aHuddleDrawsTheRowTogetherInsideTheStage() {
-        val width = VIEWPORTS.last()
-        val settled = greetingLineup(members.take(3), width).map(::body)
-        val huddled = greetingLineup(members.take(3), width, huddled = true).map(::body)
-        settled.zipWithNext().zip(huddled.zipWithNext()).forEach { (s, h) ->
-            val closed = (s.second.first - s.first.second) - (h.second.first - h.first.second)
-            assertEquals((ShellDimens.homeLineupNudge * 2).value, closed.value, EDGE, "each gap closes by two steps")
-        }
-        assertTrue(huddled.first().first > 0.dp && huddled.last().second < width, "the huddle stays inside the stage")
-    }
-
-    @Test
-    fun aWiderStageFitsMoreOfTheCrew() {
-        val counts = VIEWPORTS.map { greetingLineup(members, it).size }
-        assertTrue(counts.first() in PHONE_CAST, "phone cast ${counts.first()}")
-        assertEquals(counts.sorted(), counts)
-        assertTrue(counts.last() > counts.first())
-    }
-
-    @Test
-    fun theCrewStandsTheSameWayEveryVisitAndVaries() {
-        val once = greetingLineup(members, VIEWPORTS.last())
-        assertEquals(once, greetingLineup(members, VIEWPORTS.last()))
-        assertTrue(once.map { it.size }.distinct().size > 1, "sizes vary")
-        assertTrue(once.map { it.lift }.distinct().size > 1, "heights vary")
-        assertTrue(once.map { it.tilt }.distinct().size > 1, "tilts vary")
-        once.forEach { assertTrue(it.lift in -ShellDimens.homeLineupLift..ShellDimens.homeLineupLift) }
-    }
-
-    @Test
-    fun aBusyAgentStandsBiggerLowerAndInFront() {
-        members.forEach { member ->
-            val idle = greetingLineup(listOf(member), VIEWPORTS.last()).single()
-            val busy = greetingLineup(listOf(member.copy(busy = true)), VIEWPORTS.last()).single()
-            assertTrue(busy.size >= idle.size && busy.lift >= idle.lift && busy.front && !idle.front)
-        }
-    }
-
-    @Test
-    fun layoutAtEveryViewport() = runComposeUiTest {
-        var width by mutableStateOf(VIEWPORTS.first())
+    private fun ComposeUiTest.showGreeting(reduced: Boolean = true, width: () -> Dp) {
         setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalReducedMotion provides true) {
-                    Box(Modifier.requiredWidth(width)) {
-                        HomeGreeting(GreetingCast(pool), HomeGreetingOptions(hour = EVENING), hydrating = false)
+                CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                    Box(Modifier.requiredWidth(width())) {
+                        HomeGreeting(GreetingCast(pool, updates), HomeGreetingOptions(hour = EVENING), hydrating = false)
                     }
                 }
             }
         }
-        VIEWPORTS.forEach { viewport ->
+    }
+
+    private fun ComposeUiTest.drawnMascots(): List<Pair<HomeAgentRef, DpRect>> = pool.mapNotNull { agent ->
+        val tag = HomeGreetingTags.mascot(AgentId(agent.id))
+        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) null else agent to onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    }
+
+    /** Wait for both queued placement and motion, not just temporarily unchanged bounds. */
+    private fun ComposeUiTest.awaitSettled() {
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            val stage = onAllNodesWithTag(HomeGreetingTags.STAGE).fetchSemanticsNodes().singleOrNull()
+            stage?.config?.getOrNull(CastSettledKey) == true
+        }
+        waitForIdle()
+    }
+
+    /** The drawn character inside a tile's bounds. */
+    private fun body(tile: DpRect): DpRect {
+        val inset = (tile.right - tile.left) * (1f - ShellDimens.homeLineupBodyShare) / 2
+        return DpRect(tile.left + inset, tile.top + inset, tile.right - inset, tile.bottom - inset)
+    }
+
+    private fun DpRect.overlaps(other: DpRect): Boolean =
+        left < other.right && other.left < right && top < other.bottom && other.top < bottom
+
+    @Test
+    fun wideOffscreenGreetingGuardsMatchUnclippedTextBounds() = runComposeUiTest {
+        val guards = CastGuards()
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true, LocalCastGuards provides guards) {
+                    Box(Modifier.requiredWidth(VIEWPORTS.last())) {
+                        HomeGreeting(GreetingCast(pool, updates), HomeGreetingOptions(hour = EVENING), hydrating = false)
+                    }
+                }
+            }
+        }
+        awaitSettled()
+        val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
+        val line = onNodeWithTag(HomeGreetingTags.LINE).getUnclippedBoundsInRoot()
+        val status = onNodeWithTag(HomeGreetingTags.STATUS).getUnclippedBoundsInRoot()
+        assertTrue(stage.left < 0.dp, "test must place the stage partly outside the window: $stage")
+        assertEquals(VIEWPORTS.last().value, (stage.right - stage.left).value, TOLERANCE.value)
+        listOf("greeting-line" to line, "greeting-status" to status).forEach { (key, expected) ->
+            val actual = checkNotNull(guards.rects[key])
+            assertEquals(expected.left.value, actual.left, TOLERANCE.value, "$key left")
+            assertEquals(expected.top.value, actual.top, TOLERANCE.value, "$key top")
+            assertEquals(expected.right.value, actual.right, TOLERANCE.value, "$key right")
+            assertEquals(expected.bottom.value, actual.bottom, TOLERANCE.value, "$key bottom")
+        }
+    }
+
+    @Test
+    fun theCastFillsTheContainerAndNeverCoversTheLines() = runComposeUiTest {
+        var width by mutableStateOf(VIEWPORTS.first())
+        showGreeting { width }
+        val counts = VIEWPORTS.map { viewport ->
             width = viewport
-            waitForIdle()
+            awaitSettled()
             val line = onNodeWithTag(HomeGreetingTags.LINE).getUnclippedBoundsInRoot()
             val status = onNodeWithTag(HomeGreetingTags.STATUS).getUnclippedBoundsInRoot()
             val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
-            assertTrue(status.top >= line.bottom && stage.top >= status.bottom, "two lines over the stage at $viewport")
-            assertEquals(GreetingStageHeight.value, (stage.bottom - stage.top).value, 0.5f, "stage height at $viewport")
+            val mascots = drawnMascots()
+            assertTrue(mascots.isNotEmpty(), "someone on stage at $viewport")
+            mascots.forEach { (agent, tile) ->
+                val inside = tile.left >= stage.left - TOLERANCE && tile.right <= stage.right + TOLERANCE &&
+                    tile.top >= stage.top - TOLERANCE && tile.bottom <= stage.bottom + TOLERANCE
+                assertTrue(inside, "${agent.id} clipped at $viewport: $tile in $stage")
+                assertFalse(body(tile).overlaps(line), "${agent.id} covers the line at $viewport")
+                assertFalse(body(tile).overlaps(status), "${agent.id} covers the status at $viewport")
+            }
             // The placeholder mark is not drawn: it would read as broken.
             assertEquals(0, onAllNodesWithTag(HomeGreetingTags.MARK).fetchSemanticsNodes().size)
-            val expected = greetingLineup(members, viewport).size
-            val tiles = pool.take(expected).map { onNodeWithTag(HomeGreetingTags.mascot(AgentId(it.id))).getUnclippedBoundsInRoot() }
-            tiles.forEach { tile ->
-                val inset = (tile.right - tile.left) * (1f - ShellDimens.homeLineupBodyShare) / 2
-                val inside = tile.left + inset >= stage.left - TOLERANCE && tile.right - inset <= stage.right + TOLERANCE
-                assertTrue(inside, "clipped at $viewport")
+            mascots.size
+        }
+        assertTrue(counts.last() > counts.first(), "a wider page fits more of the crew: $counts")
+    }
+
+    @Test
+    fun theBusiestStandsNearestTheCorner() = runComposeUiTest {
+        showGreeting { VIEWPORTS.last() }
+        awaitSettled()
+        val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
+        val corner = Offset(stage.left.value, stage.bottom.value)
+        val busiest = pool.maxBy { updates.getValue(it.id) }
+        val nearest = drawnMascots().minBy { (_, tile) ->
+            val box = body(tile)
+            (Offset((box.left.value + box.right.value) / 2f, (box.top.value + box.bottom.value) / 2f) - corner).getDistance()
+        }
+        assertEquals(busiest.id, nearest.first.id)
+    }
+
+    @Test
+    fun aDraggedMascotGoesBackToTheSimWhenLetGo() = runComposeUiTest {
+        showGreeting { VIEWPORTS.last() }
+        awaitSettled()
+        val (agent, before) = drawnMascots().first()
+        onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).performTouchInput {
+            down(center)
+            moveBy(Offset(DRAG_PX, -DRAG_PX / 2f))
+            moveBy(Offset(DRAG_PX, 0f))
+            up()
+        }
+        val node = onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id)))
+        // The sim settles the release off the main thread; wait for the mascot to land back.
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            val now = node.getUnclippedBoundsInRoot()
+            abs(now.left.value - before.left.value) < EDGE && abs(now.top.value - before.top.value) < EDGE
+        }
+        val after = node.getUnclippedBoundsInRoot()
+        assertEquals(before.left.value, after.left.value, EDGE, "back at its spot")
+        assertEquals(before.top.value, after.top.value, EDGE, "back at its spot")
+    }
+
+    @Test
+    fun tappingAMascotShowsItsStats() = runComposeUiTest {
+        showGreeting { VIEWPORTS.last() }
+        awaitSettled()
+        val (agent, _) = drawnMascots().first()
+        onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).performClick()
+        waitForIdle()
+        val card = onAllNodesWithTag(LETTA_FACTS_POPOVER_TAG, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(card.isNotEmpty(), "the stats card opens")
+    }
+
+    @Test
+    fun pendingPlacementCannotReportSettledOrReplaceNewerWork() {
+        val stage = CastStage()
+        val body = CastBody("a", 72f, ShellDimens.homeLineupBodyShare, 1)
+        val field = CastField(300f, 200f)
+        stage.field = field
+        stage.bodies = listOf(body)
+        stage.queue(CastCommand.Update(listOf(body), field))
+        stage.queue(CastCommand.Hold(body.id, Offset(20f, 20f)))
+        assertFalse(stage.settled)
+        stage.afterBatch(1, mapOf(body.id to Offset.Zero))
+        assertFalse(stage.settled)
+        assertTrue(stage.motion.slots.isEmpty())
+        stage.afterBatch(1, mapOf(body.id to Offset(20f, 20f)))
+        while (stage.motion.moving) stage.motion.step(1f / 60f)
+        assertTrue(stage.settled)
+        assertEquals(Offset(20f, 20f), stage.motion.slots.single().position)
+        stage.motion.hold(stage.motion.slots.single(), Offset(100f, 20f))
+        stage.place(androidx.compose.ui.geometry.Rect(0f, 0f, 150f, 200f), androidx.compose.ui.unit.Density(1f))
+        assertEquals(Offset(78f, 20f), stage.motion.slots.single().position)
+    }
+
+    @Test
+    fun removingAnActorDismissesItsStatsInsteadOfReopeningThem() = runComposeUiTest {
+        val agent = pool.first()
+        val scene = GreetingScene(seed = 1, booted = true)
+        var shown by mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    GreetingCastStage(scene, GreetingCast(if (shown) listOf(agent) else emptyList()), Modifier.requiredWidth(700.dp)) {}
+                }
             }
-            // Whoever does not fit is not drawn at all, rather than squeezed or cut off.
-            if (expected < pool.size) {
-                assertEquals(0, onAllNodesWithTag(HomeGreetingTags.mascot(AgentId(pool[expected].id))).fetchSemanticsNodes().size)
-            }
+        }
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            onAllNodesWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).fetchSemanticsNodes().isNotEmpty()
+        }
+        scene.statsFor = agent.id
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        assertEquals(null, scene.statsFor)
+        shown = true
+        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
+            onAllNodesWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(onAllNodesWithTag(LETTA_FACTS_POPOVER_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * The perf contract: once the cast has settled, a frame costs it nothing. Over two seconds of
+     * frames no motion step runs, no snapshot state is written (so nothing relayouts or redraws on
+     * its account) and no composable recomposes. The recomposition counter is checked to see
+     * recompositions at all, so a zero cannot come from a tracer that never fires.
+     */
+    @OptIn(InternalComposeTracingApi::class)
+    @Test
+    fun aSettledCastDoesNoWorkAndRecomposesNothingPerFrame() = runComposeUiTest {
+        var width by mutableStateOf(VIEWPORTS.last())
+        showGreeting(reduced = false) { width }
+        awaitSettled()
+        mainClock.autoAdvance = false
+        var composed = 0
+        var writes = 0
+        Composer.setTracer(
+            object : CompositionTracer {
+                override fun isTraceInProgress(): Boolean = true
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                    composed++
+                }
+                override fun traceEventEnd() = Unit
+            },
+        )
+        val observer = Snapshot.registerApplyObserver { changed, _ -> writes += changed.size }
+        try {
+            val steps = CastMotionWork.steps
+            repeat(IDLE_FRAMES) { mainClock.advanceTimeByFrame() }
+            assertEquals(steps, CastMotionWork.steps, "no motion step while settled")
+            assertEquals(0, writes, "no state written while settled")
+            assertEquals(0, composed, "nothing recomposed while settled")
+            // The counter does see recompositions: a resize recomposes the greeting.
+            width = VIEWPORTS.first()
+            repeat(RESIZE_FRAMES) { mainClock.advanceTimeByFrame() }
+            assertTrue(composed > 0, "the tracer counts recompositions")
+        } finally {
+            observer.dispose()
+            Composer.setTracer(
+                object : CompositionTracer {
+                    override fun isTraceInProgress(): Boolean = false
+                    override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) = Unit
+                    override fun traceEventEnd() = Unit
+                },
+            )
+        }
+    }
+
+    @Test
+    fun theStatsCardReadsWhatTheAppKnows() {
+        val now = Instant.fromEpochSeconds(NOW_SECONDS)
+        val stat = FleetAgentStat(
+            agentId = "a",
+            name = "Planner",
+            model = "openai/gpt-x",
+            conversationCount = 7,
+            lastActivity = now - 2.hours,
+            running = true,
+            activityByDay = listOf(0, 3, 0, 1, 2, 5),
+        )
+        val registry = MascotIdentityRegistry()
+        // Presence names a tool each time the agent reaches for one: memory twice, web_search once.
+        listOf("memory", "web_search", "memory").forEach { tool ->
+            registry.setPresence("a", AgentPresence(AgentActivityKind.WORKING, toolName = tool))
+        }
+        registry.setPresence(
+            "a",
+            AgentPresence(
+                activity = AgentActivityKind.WORKING,
+                toolName = "memory",
+                edges = RunEdges(sent = 4, toolsStarted = 9, completed = 3, failed = 1),
+            ),
+        )
+        val facts = (registry.greetingLiveFacts(AgentId("a")) + fleetFacts(stat, now)).toMap()
+        assertEquals("Busy with memory", facts["Mood"])
+        assertEquals("4 in tracked chats", facts["Messages"])
+        assertEquals("9 calls", facts["Tools used"])
+        assertEquals("memory", facts["Favourite"])
+        assertEquals("3 done · 1 missed", facts["Runs"])
+        assertEquals("7", facts["Chats"])
+        assertEquals("3 days", facts["Streak"])
+        assertEquals("4 of 6 days", facts["Active days"])
+        assertEquals("—", fleetFacts(null, now).toMap()["Active days"])
+        assertEquals("2h ago", facts["Last seen"])
+        assertEquals("gpt-x", facts["Model"])
+    }
+
+    @Test
+    fun theCrewLooksTheSameEveryVisitAndVaries() {
+        val traits = pool.map { LineupTrait.of(LineupMember(it.id)) }
+        assertEquals(traits.map { it.size to it.tilt }, pool.map { LineupTrait.of(LineupMember(it.id)) }.map { it.size to it.tilt })
+        assertTrue(traits.map { it.size }.distinct().size > 1, "sizes vary")
+        assertTrue(traits.map { it.tilt }.distinct().size > 1, "tilts vary")
+    }
+
+    @Test
+    fun aBusyAgentStandsBigger() {
+        pool.forEach { agent ->
+            val idle = LineupTrait.of(LineupMember(agent.id))
+            val busy = LineupTrait.of(LineupMember(agent.id, busy = true))
+            assertTrue(busy.size >= idle.size)
         }
     }
 
@@ -178,12 +362,18 @@ class HomeGreetingTest {
     private companion object {
         val VIEWPORTS: List<Dp> = listOf(360.dp, 700.dp, 760.dp, 1200.dp)
         const val GREETING_POOL = 12
+        const val UPDATE_SPREAD = 5
         const val EVENING = 19
-        const val MAX_OVERLAP_SHARE = 0.15f
+        const val DRAG_PX = 80f
+        const val NOW_SECONDS = 1_800_000_000L
+        const val IDLE_FRAMES = 120
+        const val RESIZE_FRAMES = 5
+        const val SETTLE_TIMEOUT_MS = 10_000L
+
         /** Dp rounding when comparing an edge. */
-        const val EDGE = 0.01f
-        val PHONE_CAST = 4..7
+        const val EDGE = 0.5f
+
         /** A tilted tile's bounds grow by about this much; the body inside it does not. */
-        val TOLERANCE = 2.dp
+        val TOLERANCE = 3.dp
     }
 }
