@@ -6,7 +6,10 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
+import com.letta.mobile.data.voice.audio.AudioFrameFormat
+import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.vad.ear.ScriptedSource
 import com.letta.mobile.data.voice.consent.EndpointOrigin
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.host.HostVoiceWire
@@ -132,8 +135,7 @@ private class EscalationHarness(
 
 /** Devices that open and say nothing: a microphone with no frames and a speaker that renders nothing. */
 private class SilentAudio : VoiceAudio {
-    override fun microphone(format: com.letta.mobile.data.voice.audio.AudioFrameFormat): com.letta.mobile.data.voice.audio.AudioFrameSource =
-        com.letta.mobile.data.voice.vad.ear.ScriptedSource(emptyList())
+    override fun microphone(format: AudioFrameFormat): AudioFrameSource = ScriptedSource(emptyList())
 
     override fun deviceChanges(): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow()
 
