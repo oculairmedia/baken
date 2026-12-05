@@ -79,6 +79,7 @@ private class EscalationHarness(
     link: FakeHostVoiceLink = hostLink(),
     private val listensOnServer: Boolean = true,
     private val failCalls: Boolean = false,
+    private val transportCall: LiveVoiceCalls? = null,
 ) {
     val log = EngineLog()
     val ear = FakeEar(log)
@@ -103,7 +104,7 @@ private class EscalationHarness(
 
             override fun listensOnServer(setup: VoiceSetup): Boolean = listensOnServer
 
-            override val liveCalls: LiveVoiceCalls? = if (offerCalls) LiveVoiceCalls { request ->
+            override val liveCalls: LiveVoiceCalls? = transportCall ?: if (offerCalls) LiveVoiceCalls { request ->
                 requests += request
                 check(!failCalls) { "the call could not be prepared" }
                 CallFakes(test, request).also { calls += it }.driver
@@ -134,6 +135,39 @@ private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWir
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeEscalationTest {
+    @Test
+    fun escalationOpensAdminThenLiveStreamAndMovesFramesInBothDirections() = runTest {
+        val transport = RecordingLiveTransport()
+        val capture = FakeCapture()
+        val player = FakeTrackingPlayer()
+        val calls = LiveVoiceCalls { request ->
+            LiveVoiceDriver(
+                com.letta.mobile.data.voice.live.call.HostLiveVoiceSession(
+                    transport, com.letta.mobile.data.voice.host.v2.live.LiveStartRequest(),
+                ),
+                capture, request.speaker(player), FakeOpusCodec(),
+                codecDispatcher = StandardTestDispatcher(testScheduler),
+            )
+        }
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertEquals(listOf("voice.v2.live.start", "/letta/voice-live/1"), transport.opens)
+        assertEquals(VoiceModeState.Connecting, h.state)
+        transport.receive("""{"type":"session.created"}""")
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        capture.feed(ByteArray(3840))
+        transport.receive("""{"type":"response.audio.delta","item_id":"reply","delta":"AAA="}""")
+        h.settle()
+        assertTrue(transport.sent.any { "input_audio_buffer.append" in it })
+        assertTrue(player.submitted > 0)
+        h.controller.stop()
+        h.settle()
+        assertTrue("voice.v2.live.end" in transport.opens)
+    }
+
     @Test
     fun escalationDoesNotStartWithoutThisDevicesHostAudioAcknowledgement() = runTest {
         val h = EscalationHarness(this, acknowledgeAudio = false)

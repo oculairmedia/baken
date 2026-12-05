@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import com.letta.mobile.sharedui.resources.voice_mode_state_connecting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -230,6 +231,7 @@ private fun buttonLook(state: VoiceModeState): ButtonLook {
     val on = { icon: ImageVector, text: StringResource -> ButtonLook(icon, scheme.primaryContainer, scheme.onPrimaryContainer, text) }
     val off = { icon: ImageVector, tint: Color, text: StringResource -> ButtonLook(icon, Color.Transparent, tint, text) }
     return when (state) {
+        VoiceModeState.Connecting -> on(Lucide.AudioLines, Res.string.voice_mode_state_connecting)
         VoiceModeState.Listening -> on(Lucide.AudioLines, Res.string.voice_mode_state_listening)
         VoiceModeState.Hearing -> on(Lucide.AudioLines, Res.string.voice_mode_state_hearing)
         VoiceModeState.WaitingForReply -> on(Lucide.AudioLines, Res.string.voice_mode_state_thinking)
