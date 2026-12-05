@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -64,6 +65,7 @@ class ConcurrentSpeechTest {
     )
     private val lock = SynchronizedObject()
     private val requestBodies = mutableListOf<String>()
+    private val enteredRequests = mutableListOf<String>()
     private val paths = mutableListOf<String>()
 
     // overflow: test-only; each speech request's text and the body the test will write.
@@ -84,6 +86,7 @@ class ConcurrentSpeechTest {
     private val client = SpeechEndpointClient(
         MockEngine { request ->
             val text = (request.body as? TextContent)?.text.orEmpty()
+            if (text.isNotEmpty()) synchronized(lock) { enteredRequests += text }
             if ("Sentence 3." in text) {
                 lateRequestHold?.let {
                     lateRequestEntered.complete(Unit)
@@ -147,6 +150,8 @@ class ConcurrentSpeechTest {
 
     private fun speechRequests(): Int = synchronized(lock) { requestBodies.size }
 
+    private fun enteredSpeechRequests(): List<String> = synchronized(lock) { enteredRequests.toList() }
+
     private suspend fun ByteChannel.answer(samples: ShortArray) {
         writeFully(streamedHeader() + bytesOf(samples))
         close()
@@ -182,7 +187,11 @@ class ConcurrentSpeechTest {
         first.answer(samplesOf(1))
         assertContentEquals(samplesOf(1), player.nextStream())
         mouth.stop()
+        val enteredAtStop = enteredSpeechRequests()
         assertTrue(player.cancelled.isCompleted, "playback was cut, not left to finish")
+        // Join every mouth worker before comparing engine-entry snapshots.
+        scope.coroutineContext.job.cancelAndJoin()
+        assertEquals(enteredAtStop, enteredSpeechRequests(), "no request enters the engine after stop")
         awaitCancelled(second)
         assertTrue(second.isClosedForWrite, "the request in flight was closed, not left open")
     }
@@ -200,11 +209,14 @@ class ConcurrentSpeechTest {
             assertContentEquals(samplesOf(1), player.nextStream())
             lateRequestEntered.await()
             mouth.stop()
+            val enteredAtStop = enteredSpeechRequests()
+            assertEquals(3, enteredAtStop.size, "all three requests entered before stop returned")
             val atStop = speechRequests()
             assertEquals(2, atStop, "the third request is already in the engine but not yet counted")
             hold.complete(Unit)
             lateRequestCounted.await()
             assertEquals(3, speechRequests(), "the already-started third request is counted after stop")
+            assertEquals(enteredAtStop, enteredSpeechRequests(), "no request enters the engine after stop")
         } finally {
             hold.complete(Unit)
         }
