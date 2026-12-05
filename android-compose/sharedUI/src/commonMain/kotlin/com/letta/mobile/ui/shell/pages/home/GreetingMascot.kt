@@ -3,6 +3,7 @@ package com.letta.mobile.ui.shell.pages.home
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -11,6 +12,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +39,7 @@ import com.letta.mobile.ui.mascot.LocalMascotRegistry
 import com.letta.mobile.ui.mascot.LocalMascotWake
 import com.letta.mobile.ui.mascot.MascotLive
 import com.letta.mobile.ui.mascot.toGazeRect
+import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
@@ -110,13 +113,20 @@ private fun DriveLive(actor: GreetingActorHandle, identity: MascotIdentity, inte
     DriveDirector(drive, intent, onWake)
 }
 
-/** The live character when there is an [identity] to draw, the agent's still avatar otherwise. */
+/**
+ * The live character when there is an [identity] to draw, the agent's still avatar otherwise. The
+ * still is a full disc, so it is drawn at the body's share of the tile, where the live character
+ * stands: tiles overlap and overhang the stage's ends by design, and a full-tile disc would be
+ * cut off at the page's edge.
+ */
 @Composable
 private fun GreetingMascotFace(agent: HomeAgentRef, identity: MascotIdentity?, size: Dp, onTap: () -> Unit) {
     if (identity != null) {
         MascotLive(agent.id, identity, size, onClick = onTap)
     } else {
-        AgentAvatar(agent.id, agent.name, size, live = false, onClick = onTap)
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            AgentAvatar(agent.id, agent.name, size * ShellDimens.homeLineupBodyShare, live = false, onClick = onTap)
+        }
     }
 }
 
