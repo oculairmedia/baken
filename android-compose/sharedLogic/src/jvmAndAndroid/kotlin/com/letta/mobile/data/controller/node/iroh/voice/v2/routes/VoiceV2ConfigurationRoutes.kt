@@ -1,6 +1,5 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
-import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
@@ -8,6 +7,7 @@ import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.settings.DirectoryWakeCatalog
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
 import com.letta.mobile.data.controller.node.iroh.voice.v2.settings.VoiceV2SettingsStore
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
@@ -28,11 +28,11 @@ internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
 
     override fun register(router: AdminRpcRouter) {
         router.registerStreamed(WakeAssetHandler(catalog)) { _, context ->
-            context.requireVoiceCapability(IrohPeerCapabilities.CHAT_READ)
+            context.voicePeer(IrohPeerCapabilities.CHAT_READ)
             adminError("voice.invalid_request")
         }
         router.registerScoped(HostVoiceV2Wire.SETTINGS_GET) { _, context ->
-            context.requireVoiceCapability(IrohPeerCapabilities.CHAT_READ)
+            context.voicePeer(IrohPeerCapabilities.CHAT_READ)
             val settings = store.get()
             val agents = context.authorizedAgentIds
             val visible = if (agents == null) settings else settings.copy(
@@ -42,7 +42,7 @@ internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
             voiceWire(HostVoiceV2Settings.serializer(), visible)
         }
         router.registerScoped(HostVoiceV2Wire.SETTINGS_SET) { params, context ->
-            context.requireVoiceCapability(IrohPeerCapabilities.ADMIN_FULL)
+            context.voicePeer(IrohPeerCapabilities.ADMIN_FULL)
             if (context.authorizedAgentIds != null) adminError("forbidden")
             val request = try {
                 LettaJson.wire.decodeFromJsonElement(HostVoiceV2SettingsWrite.serializer(), params ?: adminError("voice.invalid_request"))
@@ -52,12 +52,8 @@ internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
             voiceWire(HostVoiceV2Settings.serializer(), store.set(request))
         }
         router.registerScoped(HostVoiceV2Wire.WAKE_CATALOG) { _, context ->
-            context.requireVoiceCapability(IrohPeerCapabilities.CHAT_READ)
+            context.voicePeer(IrohPeerCapabilities.CHAT_READ)
             voiceWire(WakeCatalog.serializer(), store.catalog())
         }
-    }
-
-    private fun AdminRpcRequestContext.requireVoiceCapability(capability: String) {
-        if (!authenticated || capability !in grantedCapabilities) adminError("forbidden")
     }
 }
