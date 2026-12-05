@@ -1,4 +1,4 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext

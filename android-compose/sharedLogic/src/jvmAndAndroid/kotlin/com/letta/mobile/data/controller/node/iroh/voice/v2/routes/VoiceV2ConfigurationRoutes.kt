@@ -1,4 +1,4 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
@@ -6,6 +6,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.settings.DirectoryWakeCatalog
+import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
 import com.letta.mobile.data.controller.node.iroh.voice.v2.settings.VoiceV2SettingsStore
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
@@ -15,7 +16,7 @@ import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import java.nio.file.Path
 import kotlinx.serialization.SerializationException
 
-/** The configuration subset of H1; registration does not advertise the complete endpoint. */
+/** `voice.v2.settings.get`, `voice.v2.settings.set` and `voice.v2.wake.catalog` over the host's settings file and wake directory. */
 internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
     private val store = VoiceV2SettingsStore(
         directory.resolve("voice-v2-settings.json"),
