@@ -74507,7 +74507,7 @@ final class com.letta.mobile.data.voice.wake.assets/WakeWordAsset { // com.letta
 }
 
 final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets : com.letta.mobile.data.voice.wake.assets/WakeWordAssets { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets|null[0]
-    constructor <init>(kotlin/String, io.ktor.client.engine/HttpClientEngine, okio/FileSystem, okio/Path, kotlin/Long = ..., kotlin/Function0<kotlin/Boolean>) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.<init>|<init>(kotlin.String;io.ktor.client.engine.HttpClientEngine;okio.FileSystem;okio.Path;kotlin.Long;kotlin.Function0<kotlin.Boolean>){}[0]
+    constructor <init>(kotlin/String, io.ktor.client.engine/HttpClientEngine, okio/FileSystem, okio/Path, kotlin/Long = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Boolean>) // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.<init>|<init>(kotlin.String;io.ktor.client.engine.HttpClientEngine;okio.FileSystem;okio.Path;kotlin.Long;kotlin.Boolean;kotlin.Function0<kotlin.Boolean>){}[0]
 
     final val catalog // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.catalog|{}catalog[0]
         final fun <get-catalog>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog?> // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordAssets.catalog.<get-catalog>|<get-catalog>(){}[0]
@@ -74530,6 +74530,7 @@ final class com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog { 
     final fun copy(kotlin.collections/List<com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordPhrase> = ...): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.copy|copy(kotlin.collections.List<com.letta.mobile.data.voice.wake.openwakeword.OpenWakeWordPhrase>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.hashCode|hashCode(){}[0]
+    final fun offerable(kotlin/Boolean): com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.offerable|offerable(kotlin.Boolean){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.toString|toString(){}[0]
 
     final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog> { // com.letta.mobile.data.voice.wake.openwakeword/OpenWakeWordCatalog.$serializer|null[0]

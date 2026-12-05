@@ -79718,8 +79718,8 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/AndroidOpenWake
 }
 
 public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordAssets : com/letta/mobile/data/voice/wake/assets/WakeWordAssets {
-	public fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JLkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/ktor/client/engine/HttpClientEngine;Lokio/FileSystem;Lokio/Path;JZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close ()V
 	public fun ensure (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getCatalog ()Lkotlinx/coroutines/flow/StateFlow;
@@ -79737,6 +79737,7 @@ public final class com/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordCat
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEntries ()Ljava/util/List;
 	public fun hashCode ()I
+	public final fun offerable (Z)Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordCatalog;
 	public fun toString ()Ljava/lang/String;
 }
 

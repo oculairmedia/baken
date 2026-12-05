@@ -33,6 +33,13 @@ data class OpenWakeWordPhrase(
 data class OpenWakeWordCatalog(
     /** Available model entries. */ val entries: List<OpenWakeWordPhrase>,
 ) {
+    /**
+     * The entries that may be offered: dev-only (non-commercial) models only when [allowDevOnly], which
+     * only debuggable builds pass. This is the one enforcement point for the licence flag.
+     */
+    fun offerable(allowDevOnly: Boolean): OpenWakeWordCatalog =
+        if (allowDevOnly) this else OpenWakeWordCatalog(entries.filterNot { it.devOnly })
+
     /** Parsing and validation. */
     companion object {
         /** Parses JSON (unknown keys ignored, so a newer host stays compatible) and rejects duplicate or unsafe model entries. */
