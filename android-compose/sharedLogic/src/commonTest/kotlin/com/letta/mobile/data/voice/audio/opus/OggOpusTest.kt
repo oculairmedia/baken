@@ -71,6 +71,36 @@ class OggOpusTest {
         assertEquals(6, page[5].toInt())
     }
 
+    @Test
+    fun rejectsAPacketPastTheMaximumSizeBeforeBufferingIt() {
+        // Each page holds 255 full lacing values (65025 bytes) and never ends the packet.
+        val pageBytes = 255 * 255
+        val body = ByteArray(pageBytes)
+        val lacing = ByteArray(255) { 255.toByte() }
+        val reader = OggOpusReader()
+        assertTrue(MAX_OGG_PACKET_BYTES in pageBytes until 2 * pageBytes)
+        assertTrue(reader.append(handPage(0, -1, lacing, body)).isEmpty()) // 65025 <= limit: accepted
+        val error = assertFailsWith<IllegalArgumentException> { reader.append(handPage(1, -1, lacing, body)) }
+        assertTrue(error.message!!.contains("exceeds"))
+    }
+
+    @Test
+    fun acceptsAPacketExactlyAtTheMaximumSize() {
+        val first = ByteArray(255 * 255)
+        val tail = ByteArray(MAX_OGG_PACKET_BYTES - first.size) // 511 bytes: 255 + 255 + 1
+        val reader = OggOpusReader()
+        reader.append(handPage(0, -1, ByteArray(255) { 255.toByte() }, first))
+        val packet = reader.append(handPage(1, 0, byteArrayOf(255.toByte(), 255.toByte(), 1), tail)).single()
+        assertEquals(MAX_OGG_PACKET_BYTES, packet.bytes.size)
+    }
+
+    @Test
+    fun flagsPacketsOnTheEndOfStreamPage() {
+        val writer = OggOpusWriter()
+        val packets = OggOpusReader().append(writer.page(byteArrayOf(1), 0) + writer.page(byteArrayOf(2), 960, endOfStream = true))
+        assertEquals(listOf(false, true), packets.map { it.endOfStream })
+    }
+
     private fun handPage(sequence: Int, granule: Long, lacing: ByteArray, body: ByteArray): ByteArray {
         // Header type: beginning of stream (2) on the first page, continued packet (1) afterwards.
         val page = ByteArray(27 + lacing.size + body.size)

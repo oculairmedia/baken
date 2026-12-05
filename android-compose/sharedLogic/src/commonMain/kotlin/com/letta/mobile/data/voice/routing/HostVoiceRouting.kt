@@ -28,7 +28,8 @@ import kotlinx.serialization.json.put
  * [VoiceRoutingSettings] over the host's voice-endpoint v2 settings: the primary agent and the per-agent wake phrases are
  * read with `voice.v2.settings.get` and written with `voice.v2.settings.set` (whole assignment list, against the revision
  * read), the catalog with `voice.v2.wake.catalog`; [agents] lists the agents to choose from (the session's roster). The
- * per-model sensitivity stays on this device, in [settings]. Published state is always what the host confirmed; a failed
+ * per-model sensitivity stays on this device, in [settings]. Dev-only (non-commercial) models are listed only when
+ * [allowDevOnly]. Published state is always what the host confirmed; a failed
  * read or write leaves the last confirmed state. Reads the contract's JSON directly, like the turn link, so the voice
  * packages stay out of the app's import cycle.
  */
@@ -37,6 +38,8 @@ class HostVoiceRouting(
     private val agents: Flow<List<VoiceRoutingAgent>>,
     private val settings: SecureSettingsStore?,
     scope: CoroutineScope,
+    /** Whether non-commercial (dev-only) wake models may be offered: a debuggable build only. */
+    private val allowDevOnly: Boolean = false,
 ) : VoiceRoutingSettings {
     private val mutable = MutableStateFlow(VoiceRoutingState(sensitivities = storedSensitivities()))
     private val lock = Mutex()
@@ -111,6 +114,8 @@ class HostVoiceRouting(
         val row = element as? JsonObject ?: return@mapNotNull null
         // The shared openWakeWord front end (mel, embedding) is served by the catalog too, but it is not a phrase.
         if (row.text("model_id") in FRONT_END_MODELS) return@mapNotNull null
+        // Non-commercial models are offered only where the build allows them, like the wake engine arms them.
+        if ((row["dev_only"] as? JsonPrimitive)?.booleanOrNull == true && !allowDevOnly) return@mapNotNull null
         runCatching {
             WakeCatalogEntry(
                 modelId = WakeModelId(row.text("model_id") ?: return@mapNotNull null),

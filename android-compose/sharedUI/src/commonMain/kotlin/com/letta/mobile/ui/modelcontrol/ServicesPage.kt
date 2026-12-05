@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,6 +27,8 @@ import com.letta.mobile.data.servicecredentials.ServiceId
 import com.letta.mobile.data.servicecredentials.ServiceTestState
 import com.letta.mobile.ui.components.foundation.LettaStatusLabel
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.providers.icons.ProviderIcon
+import com.letta.mobile.ui.providers.icons.ProviderIdentity
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaStatusTone
 
@@ -98,8 +102,15 @@ private fun ServiceCard(service: ServiceCredentialStatus, binding: ServiceCreden
     val editing = state.editing == service.serviceId
     LettaCard(modifier = Modifier.fillMaxWidth().testTag("${ServiceCredentialTags.CARD_PREFIX}${service.serviceId.value}")) {
         Column(modifier = Modifier.padding(LettaDimens.Space.md), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Text(service.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ServiceStatusLabels(service)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+                // The same tile as a provider card: the service's brand, else its initial.
+                val identity = ProviderIdentity(service.serviceId.value, service.displayName, listOf(service.displayName))
+                ProviderIcon(identity, connected = service.hasSecret)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                    Text(service.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ServiceStatusLabels(service)
+                }
+            }
             if (service.summary.isNotBlank()) ServiceHint(service.summary)
             if (state.canManage && !editing) CardActions(service, binding)
             if (!editing && state.failedService == service.serviceId) state.error?.let { ServiceErrorLine(it) }

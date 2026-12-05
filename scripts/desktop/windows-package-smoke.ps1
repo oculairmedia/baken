@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Process.MainWindowHandle is a .NET heuristic. Keep the raw Win32 facts in the
-# failure artifact so an AWT HWND can be distinguished from an actual frame.
+# failure artifact so a helper HWND can be distinguished from an actual frame.
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -148,8 +148,14 @@ function Test-VisibleTopLevelFrame($Window) {
   return $Window.Root -eq $Window.Handle
 }
 
+# Nucleus 3 draws every window through its tao runtime (nucleus.window-runtime), not AWT: the app
+# frame is tao's top-level window class. The AWT helpers the JVM still creates (SunAwtToolkit,
+# NucleusTrayWindow, NucleusMediaControlBridge) and tao's 16x16 'Tao Thread Event Target' are
+# not frames: they have other classes and no caption.
+$AppFrameClass = 'Window Class'
+
 function Test-NormalFrameStyle($Window) {
-  if ($Window.Class -ne 'SunAwtFrame') { return $false }
+  if ($Window.Class -ne $AppFrameClass) { return $false }
   if (($Window.Style -band 0x40000000) -ne 0) { return $false } # WS_CHILD
   if (($Window.Style -band 0x00C00000) -ne 0x00C00000) { return $false } # WS_CAPTION
   if (($Window.Style -band 0x00080000) -eq 0) { return $false } # WS_SYSMENU

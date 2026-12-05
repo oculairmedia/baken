@@ -181,6 +181,8 @@ kotlin {
                 // letta-mobile-bglj6.1: Compose UI tests for the shared chat page (runComposeUiTest).
                 implementation(libs.compose.desktop.ui.test)
                 implementation(kotlin("test"))
+                // Property tests that drive generated touch gestures through the shared UI.
+                implementation(libs.kotest.property)
                 // The phone fixtures (conversation, ports, stand-in mascot) the desktop phone playground shows too.
                 implementation(project(":sharedUI-devfixtures"))
             }

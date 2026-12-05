@@ -98,14 +98,16 @@ fun rememberVoiceSetupAccess(
         val shared = hostLink?.let(::SharedVoiceSetup)
         val hostTurns = hostLink?.turnAccess()
         // The wake phrase is offered only where this platform can run it and a host assigns the phrases.
+        val wakeEnvironment = audio?.wakeWords()
         val wakeWords = hostLink?.let { link ->
-            audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
+            wakeEnvironment?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
         }
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        // The host-owned routing (primary agent, per-agent phrase) over voice.v2.settings.*, where a host serves it.
-        val routing = hostLink?.let { link -> HostVoiceRouting(link, agents, settings, scope) }
+        // The host-owned routing (primary agent, per-agent phrase) over voice.v2.settings.*, where a host serves it; the
+        // phrase picker offers non-commercial models only where the wake engine may run them (a debuggable build).
+        val routing = hostLink?.let { link -> HostVoiceRouting(link, agents, settings, scope, allowDevOnly = wakeEnvironment?.allowDevOnly == true) }
         VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog, routing) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
