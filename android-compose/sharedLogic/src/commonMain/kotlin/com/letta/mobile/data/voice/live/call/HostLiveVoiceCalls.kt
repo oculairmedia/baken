@@ -6,6 +6,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.device.FrameAudioCapture
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
@@ -135,7 +136,8 @@ private val fixedClientEvents: Map<LiveVoiceCommand, LiveEvent> = mapOf(
     LiveVoiceCommand.End to LiveEvent(LiveEventType.END, reason = "user"),
 )
 
-private fun liveError(code: String?): VoiceErrorCode = when (code) {
+internal fun liveError(code: String?): VoiceErrorCode = when (code) {
+    HostVoiceErrorCode.NOT_AUTHORIZED.wire -> HostVoiceErrorCode.NOT_AUTHORIZED.voiceCode
     "voice.busy" -> VoiceErrorCode.BUSY
     else -> HostVoiceV2ErrorCode.fromWire(code)?.voiceCode ?: VoiceErrorCode.REJECTED
 }

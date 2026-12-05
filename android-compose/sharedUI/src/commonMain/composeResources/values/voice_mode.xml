@@ -55,6 +55,7 @@
     <string name="voice_error_unauthorized">The speech server refused the API key.</string>
     <string name="voice_error_insecure">An API key is only sent over https, or to a loopback address on this device (such as localhost or 127.0.0.1).</string>
     <string name="voice_error_invalid">Use a plain http or https address, without a query or a login.</string>
+    <string name="voice_error_permission_required">You do not have permission to use this voice feature.</string>
     <string name="voice_error_rejected">The speech server refused the request.</string>
     <string name="voice_error_no_conversation">Open a conversation to talk in it.</string>
     <string name="voice_error_not_delivered">Your message didn't reach the agent.</string>
