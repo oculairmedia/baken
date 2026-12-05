@@ -30,12 +30,29 @@ class IrohJoinChannel(
     private val sending = Mutex()
     private val receiving = Mutex()
 
+    // One decoder for the stream's life: a read can carry several frames, and the ones after the first
+    // are kept for the next [receive] rather than dropped with a per-call decoder.
+    private val decoder = IrohFrameCodec.Decoder(JOIN_MAX_FRAME_BYTES)
+    private val decoded = ArrayDeque<String>()
+
     override suspend fun send(frame: String) = sending.withLock {
         IrohFrameCodec.write(stream.send(), frame, JOIN_MAX_FRAME_BYTES)
     }
 
     override suspend fun receive(): String? = receiving.withLock {
-        runCatching { IrohFrameCodec.readOne(stream.recv(), JOIN_MAX_FRAME_BYTES) }.getOrNull()
+        runCatching { nextFrame() }.getOrNull()
+    }
+
+    private suspend fun nextFrame(): String? {
+        while (decoded.isEmpty()) {
+            val chunk = stream.recv().read(READ_CHUNK_BYTES.toUInt())
+            if (chunk.isEmpty()) {
+                decoder.finish()
+                return null
+            }
+            decoded.addAll(decoder.feed(chunk))
+        }
+        return decoded.removeFirst()
     }
 
     override suspend fun close() {
@@ -45,6 +62,7 @@ class IrohJoinChannel(
 
     companion object {
         private val CLOSE_REASON = "join closed".encodeToByteArray()
+        private const val READ_CHUNK_BYTES = 8192
 
         /** The channel for an accepted [connection]: waits for the dialler's stream, takes its proven id. */
         suspend fun accepted(connection: Connection): IrohJoinChannel {
