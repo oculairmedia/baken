@@ -216,9 +216,11 @@ class HostTurns(
             if (item.text.isBlank) return
             synchronized(gate) { sentences += Sentence(item.segment, item.text) }
             val waiting = synchronized(gate) { pending }
-            // An escalation's only spoken part is its acknowledgement: it goes with the decision, not the reply.
+            // An escalation's only spoken part is its acknowledgement: it goes with the decision (the ear speaks it at once)
+            // and is the turn's whole text too, for a responder that follows the turn instead.
             if (waiting != null && waiting.route == TriageRoute.ESCALATE) {
                 settle { it.copy(ack = item.text) }
+                text.trySend(TurnText.Sentence(item.kind, item.text))
                 return
             }
             settle { it }

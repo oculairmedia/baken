@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.session
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.consent.EndpointOrigin
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
@@ -80,7 +81,10 @@ private class EscalationHarness(private val test: TestScope, microphoneAllowed: 
     var permissionAsks = 0
     val calls = mutableListOf<CallFakes>()
     val requests = mutableListOf<LiveVoiceCallRequest>()
-    val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
+    // This device acknowledged sending its audio to the shared server (the fixture's origin), as a person does once.
+    val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore()).apply {
+        acknowledgeHostAudio(EndpointOrigin("https://speech.example.invalid:443"))
+    }
     val controller = VoiceModeController(
         sessions = VoiceChatSessions { chat },
         store = store,
