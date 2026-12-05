@@ -6,6 +6,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.audio.PcmChunk
+import com.letta.mobile.data.voice.audio.PlaybackProgress
 import com.letta.mobile.data.voice.engine.VoiceEar
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import kotlinx.coroutines.CoroutineStart
@@ -26,6 +27,19 @@ internal class MutedSpeaker(private val player: AudioPlayer, private val muted: 
         val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
         try {
             player.play(chunks, onLevel)
+        } finally {
+            follower.cancel()
+        }
+    }
+
+    override suspend fun playTracked(
+        chunks: Flow<PcmChunk>,
+        onLevel: (AudioLevel) -> Unit,
+        onPlayed: (PlaybackProgress) -> Unit,
+    ) = coroutineScope {
+        val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
+        try {
+            player.playTracked(chunks, onLevel, onPlayed)
         } finally {
             follower.cancel()
         }

@@ -83,6 +83,11 @@ internal class HeldOutputDevice(
             line.abort()
         }
 
+        override fun abortAndPlayed(): Long {
+            aborted = true
+            return (line.abortAndPlayed() - baseline).coerceAtLeast(0)
+        }
+
         override fun release() {
             if (released) return
             released = true
