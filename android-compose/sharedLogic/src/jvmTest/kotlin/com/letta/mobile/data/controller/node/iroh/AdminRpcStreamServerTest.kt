@@ -1,5 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamOutcome
+import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedCall
+import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedHandler
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +31,34 @@ import kotlin.time.Duration.Companion.seconds
 
 class AdminRpcStreamServerTest {
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun streamedHandlerReceivesTransportPeerNotRequestPeer() = runTest {
+        val router = AdminRpcRouter().apply {
+            registerStreamed(object : AdminRpcStreamedHandler {
+                override val method = "test.stream"
+                override val cancelledError = "voice.cancelled"
+
+                override suspend fun serve(call: AdminRpcStreamedCall): AdminRpcStreamOutcome =
+                    AdminRpcStreamOutcome.Success(JsonPrimitive(call.authenticatedEndpointId))
+            }) { _, _ -> adminError("voice.invalid_request") }
+        }
+        val server = AdminRpcStreamServer(
+            router = router,
+            authenticated = AtomicBoolean(true),
+            requestContextProvider = {
+                AdminRpcRequestContext(authenticated = true, authenticatedEndpointId = "paired-peer")
+            },
+        )
+        val stream = FakeBiStream()
+        val job = launchTracked(server, stream)
+        stream.sendFrame(
+            """{"type":"admin_rpc","request_id":"r","method":"test.stream","params":{"authenticated_endpoint_id":"spoofed"}}""",
+        )
+        assertEquals("paired-peer", stream.awaitFrame()["result"]?.jsonPrimitive?.content)
+        stream.closeRecv()
+        job.join()
+    }
 
     @Test
     fun cancelledAdminStreamDoesNotCancelAcceptLoopOrSiblingStreams() = runTest {
