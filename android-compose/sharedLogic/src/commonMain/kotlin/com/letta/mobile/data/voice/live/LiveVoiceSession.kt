@@ -30,11 +30,17 @@ sealed interface LiveVoiceCommand {
     /** `input_audio_buffer.clear`: discard uncommitted audio. */
     data object ClearAudio : LiveVoiceCommand
     /** `conversation.item.truncate`: retain the item through this played sample position. */
-    data class Truncate(/** Output item. */ val itemId: LiveVoiceItemId, /** Last played sample boundary. */ val position: SamplePosition) : LiveVoiceCommand
+    data class Truncate(
+        /** Output item. */ val itemId: LiveVoiceItemId,
+        /** Last played sample boundary. */ val position: SamplePosition,
+    ) : LiveVoiceCommand
     /** `response.cancel`: cancel the current response. */
     data object CancelResponse : LiveVoiceCommand
     /** Report output actually played and output discarded since the previous report. */
-    data class Playback(/** Played ranges. */ val played: List<LiveVoiceSampleRange>, /** Dropped ranges. */ val dropped: List<LiveVoiceSampleRange>) : LiveVoiceCommand
+    data class Playback(
+        /** Played ranges. */ val played: List<LiveVoiceSampleRange>,
+        /** Dropped ranges. */ val dropped: List<LiveVoiceSampleRange>,
+    ) : LiveVoiceCommand
     /** Cancel the host's outstanding automatic end proposal. */
     data object CancelAutoEnd : LiveVoiceCommand
     /** End the call. */
@@ -50,7 +56,10 @@ sealed interface LiveVoiceEvent {
     /** `input_audio_buffer.speech_stopped`. */
     data object SpeechStopped : LiveVoiceEvent
     /** `response.audio.delta`: encoded output audio. */
-    class AudioDelta(/** Output item. */ val itemId: LiveVoiceItemId, /** Encoded audio; never log it. */ val audio: ByteArray) : LiveVoiceEvent
+    class AudioDelta(
+        /** Output item. */ val itemId: LiveVoiceItemId,
+        /** Encoded audio; never log it. */ val audio: ByteArray,
+    ) : LiveVoiceEvent
     /** `response.audio.done`: this item's encoded audio stream is complete. */
     data class AudioDone(/** Completed output item. */ val itemId: LiveVoiceItemId) : LiveVoiceEvent
     /** `response.text.delta`: display-only text. */

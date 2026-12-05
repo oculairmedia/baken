@@ -38,9 +38,8 @@ class LiveVoiceCallRequest(
 }
 
 /**
- * Builds live calls for [VoiceModeController.escalate]. The one narrow seam between the controller
- * and whoever owns the host session, the microphone, the speaker and the Opus codec: creating a call
- * opens nothing (the driver does that when it runs).
+ * Builds live calls for voice-mode escalation. An engine factory can also implement this interface
+ * to provide live calls. Creating a call opens nothing; the driver does that when it runs.
  */
 fun interface LiveVoiceCalls {
     /** A driver for the call, or null when this device or host cannot hold one now. */

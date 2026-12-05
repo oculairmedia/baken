@@ -70,7 +70,12 @@ private class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
 
 /** The controller over a host-shared setup, scripted loop engines and a factory of fake live calls. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class EscalationHarness(private val test: TestScope, microphoneAllowed: Boolean = true, offerCalls: Boolean = true, link: FakeHostVoiceLink = hostLink()) {
+private class EscalationHarness(
+    private val test: TestScope,
+    microphoneAllowed: Boolean = true,
+    offerCalls: Boolean = true,
+    link: FakeHostVoiceLink = hostLink(),
+) {
     val log = EngineLog()
     val ear = FakeEar(log)
     val chat = EscalationChat()
@@ -84,9 +89,17 @@ private class EscalationHarness(private val test: TestScope, microphoneAllowed: 
     val controller = VoiceModeController(
         sessions = VoiceChatSessions { chat },
         store = store,
-        engines = VoiceEngineFactory {
-            loops++
-            VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
+        engines = object : VoiceEngineFactory, LiveVoiceCalls {
+            override fun create(request: VoiceEngineRequest): VoiceEngineSet {
+                loops++
+                return VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
+            }
+
+            override fun create(request: LiveVoiceCallRequest): LiveVoiceDriver? {
+                if (!offerCalls) return null
+                requests += request
+                return CallFakes(test, request).also { calls += it }.driver
+            }
         },
         microphone = object : MicrophoneAccess {
             override fun granted(): Boolean = allowed
@@ -97,14 +110,6 @@ private class EscalationHarness(private val test: TestScope, microphoneAllowed: 
         },
         runtime = VoiceLoopRuntime(test.backgroundScope, StandardTestDispatcher(test.testScheduler)),
         shared = SharedVoiceSetup(link),
-        liveCalls = if (offerCalls) {
-            LiveVoiceCalls { request ->
-                requests += request
-                CallFakes(test, request).also { calls += it }.driver
-            }
-        } else {
-            null
-        },
     )
     val state: VoiceModeState get() = controller.state.value
 

@@ -69,10 +69,15 @@ class PlaybackLedgerTest {
             val acceptedStream = HashSet<Long>()
             script.map(::step).forEach { s ->
                 when (s) {
-                    is Step.Accept -> { val r = ledger.accept(s.item, s.count); for (i in r.start.value until r.end.value) acceptedStream += i }
+                    is Step.Accept -> {
+                        val r = ledger.accept(s.item, s.count)
+                        for (i in r.start.value until r.end.value) acceptedStream += i
+                    }
                     is Step.Skip -> { val r = ledger.skip(s.item, s.count); for (i in r.start.value until r.end.value) dropped += i }
                     is Step.Render -> ledger.render(s.total)
-                    Step.Report -> ledger.takePlayed().forEach { r -> for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" } }
+                    Step.Report -> ledger.takePlayed().forEach { r ->
+                        for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" }
+                    }
                     is Step.Interrupt -> {
                         val out = ledger.interrupt(s.current)
                         out.played.forEach { r -> for (i in r.start.value until r.end.value) check(played.add(i)) { "played twice" } }

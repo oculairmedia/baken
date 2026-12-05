@@ -113,10 +113,10 @@ class VoiceModeController(
     timeSource: TimeSource = TimeSource.Monotonic,
     telemetrySink: VoiceTelemetrySink = VoiceTelemetrySink.None,
     private val shared: SharedVoiceSetup? = null,
-    private val liveCalls: LiveVoiceCalls? = null,
 ) {
     private val telemetry = VoiceTelemetry(timeSource, telemetrySink)
     private val routing = SessionRouting(store, engines, shared)
+    private val callSupport = CallSupport()
 
     /**
      * The voice card's controls and what voice mode is saying: the current reply's spoken
@@ -233,16 +233,17 @@ class VoiceModeController(
      * the call starts if granted) and a missing conversation settle in their usual states, and the
      * loop, if one is running, is left alone then. When the call ends the loop comes back if one was
      * running; a conversation change, [stop] and [shutdown] end the call like they end a loop. Does
-     * nothing while a call is already running or when no [LiveVoiceCalls] was given. Call from the
+     * nothing while a call is already running or when [engines] does not implement [LiveVoiceCalls]. Call from the
      * thread that presses, like [start].
      */
     fun escalate(seed: LiveVoiceSeed = LiveVoiceSeed()) {
-        if (closing.value || liveCalls == null) return
+        if (closing.value || (engines as? LiveVoiceCalls) == null) return
         // A running session keeps its own chat session; only a cold start opens one (UI thread).
         val opened = if (mutableState.value.active) null else sessions.open()
-        if (mutableState.value.active || microphone.granted()) return offer(Command.Live { escalateNow(seed, opened) })
+        if (mutableState.value.active || microphone.granted()) return offer(Command.Live { callSupport.escalateNow(seed, opened) })
         microphone.request { allowed ->
-            if (allowed) offer(Command.Live { escalateNow(seed, opened) }) else offer(Command.Idle(VoiceModeState.NeedsMicPermission))
+            if (allowed) offer(Command.Live { callSupport.escalateNow(seed, opened) })
+            else offer(Command.Idle(VoiceModeState.NeedsMicPermission))
         }
     }
 
@@ -298,7 +299,9 @@ class VoiceModeController(
                 call?.driver?.interrupt()
             }
             // A prompt for a setup that is now complete clears, unless a session started meanwhile.
-            Command.SetupChanged -> if (live == null && call == null && routing.completes(mutableState.value)) mutableState.value = VoiceModeState.Off
+            Command.SetupChanged -> if (live == null && call == null && routing.completes(mutableState.value)) {
+                mutableState.value = VoiceModeState.Off
+            }
             // Shows why nothing started, unless a session started meanwhile.
             is Command.Idle -> if (live == null && call == null) mutableState.value = command.state
             else -> Unit
@@ -335,17 +338,7 @@ class VoiceModeController(
             mutableState.value = VoiceModeState.NeedsConversation
             return
         }
-        startLoop(session, setup, route)
-    }
-
-    /** Builds and starts a loop on [session]; its failure to build is the state. */
-    private suspend fun startLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute) {
-        val started = launchLoop(session, setup, route) ?: return
-        live = started
-        mutableBargeInByVoice.value = started.set.bargeInByVoice
-        telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
-        mutableState.value = VoiceModeState.Listening
-        started.loop.activate(VoiceActivationKind.TAP)
+        callSupport.startLoop(session, setup, route)
     }
 
     private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute): LiveVoice? {
@@ -412,8 +405,8 @@ class VoiceModeController(
         call = null
         callSession = null
         if (current != null || running != null) telemetry.stopped(reason)
-        current?.let { releaseLoop(it) }
-        running?.let { releaseCall(it) }
+        current?.let { callSupport.releaseLoop(it) }
+        running?.let { callSupport.release(it) }
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
         mutablePartialTranscript.value = null
@@ -422,123 +415,136 @@ class VoiceModeController(
         mutableState.value = next
     }
 
-    /** Stops [current]'s loop and releases its engines; the microphone and speaker are free when this returns. */
-    private suspend fun releaseLoop(current: LiveVoice) {
-        current.watchers.forEach { it.cancel() }
-        current.loop.shutdown()
-        current.set.release()
-        current.job.cancelAndJoin()
-    }
-
-    /** Ends [running]: the driver releases the session, microphone, speaker and codecs before this returns. */
-    private suspend fun releaseCall(running: LiveVoiceCallHandle) {
-        running.watchers.forEach { it.cancel() }
-        running.job.cancelAndJoin()
-    }
-
-    /**
-     * Swaps the loop (if any) for a live call on the same chat session, under the same rules as a
-     * start: the setup, the host route and the conversation. Anything missing leaves the loop running.
-     */
-    private suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?) {
-        val factory = liveCalls
-        val running = live
-        if (call != null || factory == null) return
-        val setup = store.setup.value
-        val route = routing.resolve(setup)
-        val session = running?.session ?: opened?.let(::BoundVoiceChatSession)
-        val problem = when {
-            route !is VoiceRoute.Host -> VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
-            else -> routing.gap(setup, route)?.let { VoiceModeState.NeedsSetup(it) }
-                ?: VoiceModeState.NeedsConversation.takeIf { session == null }
+    private inner class CallSupport {
+        /** Builds and starts a loop on [session]; its failure to build is the state. */
+        suspend fun startLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute) {
+            val started = launchLoop(session, setup, route) ?: return
+            live = started
+            mutableBargeInByVoice.value = started.set.bargeInByVoice
+            telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
+            mutableState.value = VoiceModeState.Listening
+            started.loop.activate(VoiceActivationKind.TAP)
         }
-        if (problem != null || route !is VoiceRoute.Host || session == null) {
-            if (running == null) mutableState.value = problem ?: VoiceModeState.NeedsConversation
-            telemetry.event("live.refused", "reason" attr (problem?.let { it::class.simpleName } ?: "NoSession"))
-            return
-        }
-        val request = LiveVoiceCallRequest(
-            seed, route, session.state.value.conversation, session.agentId, controls.microphoneMuted, controls::speaker,
-        )
-        val driver = factory.create(request)
-        if (driver == null) {
-            if (running == null) mutableState.value = VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
-            telemetry.event("live.refused", "reason" attr "NoDriver")
-            return
-        }
-        // The loop gives up the microphone and the speaker before the call opens them.
-        live = null
-        running?.let { releaseLoop(it) }
-        if (running == null) telemetry.started()
-        mutableMicrophoneLevel.value = 0f
-        mutablePlaybackLevel.value = 0f
-        mutablePartialTranscript.value = null
-        callSession = session
-        call = launchCall(driver, session, resumeLoop = running != null)
-        telemetry.event("live.started", "fromLoop" attr (running != null))
-        mutableState.value = VoiceModeState.Listening
-    }
 
-    private fun launchCall(driver: LiveVoiceDriver, session: BoundVoiceChatSession, resumeLoop: Boolean): LiveVoiceCallHandle {
-        val job = SupervisorJob(runtime.scope.coroutineContext[Job])
-        val scope = runtime.scope + job + runtime.dispatcher
-        val handle = LiveVoiceCallHandle(driver, job, resumeLoop)
-        val states = driver.state
-        handle.watchers += scope.launch {
-            states.map { it.phase }.distinctUntilChanged().collect { phase ->
-                telemetry.event("live.state", "phase" attr phase.name)
-                project(phase)?.let { mutableState.value = it }
+        /** Stops [current]'s loop and releases its engines; the microphone and speaker are free when this returns. */
+        suspend fun releaseLoop(current: LiveVoice) {
+            current.watchers.forEach { it.cancel() }
+            current.loop.shutdown()
+            current.set.release()
+            current.job.cancelAndJoin()
+        }
+
+        /**
+         * Swaps the loop (if any) for a live call on the same chat session, under the same rules as a
+         * start: the setup, the host route and the conversation. Anything missing leaves the loop running.
+         */
+        suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?) {
+            val factory = engines as? LiveVoiceCalls
+            val running = live
+            if (call != null || factory == null) return
+            val setup = store.setup.value
+            val route = routing.resolve(setup)
+            val session = running?.session ?: opened?.let(::BoundVoiceChatSession)
+            val problem = when {
+                route !is VoiceRoute.Host -> VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
+                else -> routing.gap(setup, route)?.let { VoiceModeState.NeedsSetup(it) }
+                    ?: VoiceModeState.NeedsConversation.takeIf { session == null }
             }
+            if (problem != null || route !is VoiceRoute.Host || session == null) {
+                if (running == null) mutableState.value = problem ?: VoiceModeState.NeedsConversation
+                telemetry.event("live.refused", "reason" attr (problem?.let { it::class.simpleName } ?: "NoSession"))
+                return
+            }
+            val request = LiveVoiceCallRequest(
+                seed, route, session.state.value.conversation, session.agentId, controls.microphoneMuted, controls::speaker,
+            )
+            val driver = factory.create(request)
+            if (driver == null) {
+                if (running == null) mutableState.value = VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
+                telemetry.event("live.refused", "reason" attr "NoDriver")
+                return
+            }
+            // The loop gives up the microphone and the speaker before the call opens them.
+            live = null
+            running?.let { releaseLoop(it) }
+            if (running == null) telemetry.started()
+            mutableMicrophoneLevel.value = 0f
+            mutablePlaybackLevel.value = 0f
+            mutablePartialTranscript.value = null
+            callSession = session
+            call = callSupport.launchCall(driver, session, resumeLoop = running != null)
+            telemetry.event("live.started", "fromLoop" attr (running != null))
+            mutableState.value = VoiceModeState.Listening
         }
-        handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }
-        handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
-        handle.watchers += scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
-        scope.launch {
-            val outcome = driver.run()
-            commands.trySend(Command.Live { liveEnded(handle, outcome) })
-        }
-        return handle
-    }
 
-    /** The chat bar's state for a call phase; the ended phase is settled by [liveEnded] instead. */
-    private fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
-        LiveVoicePhase.CONNECTING, LiveVoicePhase.LISTENING -> VoiceModeState.Listening
-        LiveVoicePhase.HEARING -> VoiceModeState.Hearing
-        LiveVoicePhase.THINKING -> VoiceModeState.WaitingForReply
-        LiveVoicePhase.SPEAKING -> VoiceModeState.Speaking
-        LiveVoicePhase.ENDED -> null
-    }
-
-    /**
-     * The call [ended] with [outcome] by itself (the person's stop and a conversation change end it
-     * through [end] instead). The loop comes back when one was running, except after a failure, which
-     * stops voice mode with the call's code.
-     */
-    private suspend fun liveEnded(ended: LiveVoiceCallHandle, outcome: LiveVoiceOutcome) {
-        if (call !== ended) return
-        call = null
-        val session = callSession
-        callSession = null
-        ended.watchers.forEach { it.cancel() }
-        ended.job.cancelAndJoin()
-        telemetry.event("live.ended", "outcome" attr outcome::class.simpleName)
-        mutableMicrophoneLevel.value = 0f
-        mutablePlaybackLevel.value = 0f
-        if (outcome is LiveVoiceOutcome.Failed) {
-            telemetry.stopped("liveFailed")
+        /**
+         * The call [ended] with [outcome] by itself (the person's stop and a conversation change end it
+         * through [end] instead). The loop comes back when one was running, except after a failure, which
+         * stops voice mode with the call's code.
+         */
+        suspend fun liveEnded(ended: LiveVoiceCallHandle, outcome: LiveVoiceOutcome) {
+            if (call !== ended) return
+            call = null
+            val session = callSession
+            callSession = null
+            ended.watchers.forEach { it.cancel() }
+            ended.job.cancelAndJoin()
+            telemetry.event("live.ended", "outcome" attr outcome::class.simpleName)
+            mutableMicrophoneLevel.value = 0f
+            mutablePlaybackLevel.value = 0f
+            if (outcome is LiveVoiceOutcome.Failed) {
+                telemetry.stopped("liveFailed")
+                controls.endSession()
+                mutableState.value = VoiceModeState.Error(outcome.code)
+                return
+            }
+            val setup = store.setup.value
+            val route = routing.resolve(setup)
+            if (ended.resumeLoop && session != null && !closing.value && routing.gap(setup, route) == null) {
+                startLoop(session, setup, route)
+                return
+            }
+            telemetry.stopped("liveEnded")
             controls.endSession()
-            mutableState.value = VoiceModeState.Error(outcome.code)
-            return
+            mutableState.value = VoiceModeState.Off
         }
-        val setup = store.setup.value
-        val route = routing.resolve(setup)
-        if (ended.resumeLoop && session != null && !closing.value && routing.gap(setup, route) == null) {
-            startLoop(session, setup, route)
-            return
+
+        /** Ends [running]: the driver releases the session, microphone, speaker and codecs before this returns. */
+        suspend fun release(running: LiveVoiceCallHandle) {
+            running.watchers.forEach { it.cancel() }
+            running.job.cancelAndJoin()
         }
-        telemetry.stopped("liveEnded")
-        controls.endSession()
-        mutableState.value = VoiceModeState.Off
+
+        fun launchCall(driver: LiveVoiceDriver, session: BoundVoiceChatSession, resumeLoop: Boolean): LiveVoiceCallHandle {
+            val job = SupervisorJob(runtime.scope.coroutineContext[Job])
+            val scope = runtime.scope + job + runtime.dispatcher
+            val handle = LiveVoiceCallHandle(driver, job, resumeLoop)
+            val states = driver.state
+            handle.watchers += scope.launch {
+                states.map { it.phase }.distinctUntilChanged().collect { phase ->
+                    telemetry.event("live.state", "phase" attr phase.name)
+                    project(phase)?.let { mutableState.value = it }
+                }
+            }
+            handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }
+            handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
+            handle.watchers += scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
+            scope.launch {
+                val outcome = driver.run()
+                commands.trySend(Command.Live { liveEnded(handle, outcome) })
+            }
+            return handle
+        }
+
+        /** The chat bar's state for a call phase; the ended phase is settled by [liveEnded] instead. */
+        private fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
+            LiveVoicePhase.CONNECTING, LiveVoicePhase.LISTENING -> VoiceModeState.Listening
+            LiveVoicePhase.HEARING -> VoiceModeState.Hearing
+            LiveVoicePhase.THINKING -> VoiceModeState.WaitingForReply
+            LiveVoicePhase.SPEAKING -> VoiceModeState.Speaking
+            LiveVoicePhase.ENDED -> null
+        }
+
     }
 
     private companion object {

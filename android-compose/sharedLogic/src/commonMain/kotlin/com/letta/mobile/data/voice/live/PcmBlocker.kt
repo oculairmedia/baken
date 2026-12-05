@@ -46,22 +46,22 @@ internal class PcmBlocker(private val blockSamples: Int) {
 }
 
 /**
- * Captures the microphone in [format], encodes it in blocks of [blockSamples] on [dispatcher] (a
+ * Captures the microphone using [config], encodes blocks on [dispatcher] (a
  * codec may block) and hands each non-empty encoded run to [send]; reports each block's loudness to
- * [onLevel]; while [muted] returns true the audio is replaced by silence. Runs until cancelled or the capture fails; a capture that ends is reported by returning.
+ * [onLevel]; while [muted] returns true the audio is replaced by silence. Runs until cancelled,
+ * capture fails, or capture ends.
  */
 internal suspend fun streamMicrophone(
     capture: AudioCapture,
     encoder: OpusEncoder,
-    format: PcmFormat,
-    blockSamples: Int,
+    config: LiveVoiceConfig,
     dispatcher: CoroutineDispatcher,
     muted: () -> Boolean,
     onLevel: (Float) -> Unit,
     send: (ByteArray) -> Unit,
 ) {
-    val blocker = PcmBlocker(blockSamples)
-    capture.capture(format).collect { chunk ->
+    val blocker = PcmBlocker(config.blockSamples)
+    capture.capture(PcmFormat(config.sampleRateHz, 1)).collect { chunk ->
         blocker.append(chunk.bytes) { block ->
             // Muted, silence still goes out so the host's input clock keeps running.
             val samples = if (muted()) ShortArray(block.size) else block

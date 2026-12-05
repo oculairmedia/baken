@@ -84,7 +84,12 @@ internal class LinePcmPlayer(
         }
     }
 
-    private suspend fun playOn(first: PcmChunk, source: ReceiveChannel<PcmChunk>, onLevel: (AudioLevel) -> Unit, onPlayed: ((PlaybackProgress) -> Unit)?) {
+    private suspend fun playOn(
+        first: PcmChunk,
+        source: ReceiveChannel<PcmChunk>,
+        onLevel: (AudioLevel) -> Unit,
+        onPlayed: ((PlaybackProgress) -> Unit)?,
+    ) {
         val line = acquire(options.dispatcher) { device.open(PcmFormat(first.format.sampleRateHz)) }
         try {
             coroutineScope {

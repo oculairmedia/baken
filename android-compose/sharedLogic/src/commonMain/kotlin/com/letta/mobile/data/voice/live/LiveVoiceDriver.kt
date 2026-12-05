@@ -228,6 +228,7 @@ class LiveVoiceDriver(
     private inner class Call {
         private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
         private val ledger = PlaybackLedger()
+        private val playback = PlaybackSide()
         private val format = PcmFormat(config.sampleRateHz, 1)
         private var encoder: OpusEncoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
         private var decoder: OpusDecoder? = null
@@ -286,7 +287,7 @@ class LiveVoiceDriver(
             val activeItem = decoderItem
             if (activeItem != null && !hostEnded && !transportDown) {
                 silenced = silenced + activeItem
-                finishDecoder()
+                playback.finishDecoder()
             }
             if (!hostEnded && !transportDown && ready && result is LiveVoiceOutcome.Ended) {
                 val tail = withContext(codecDispatcher) { encoder.finish() }
@@ -330,7 +331,9 @@ class LiveVoiceDriver(
             when (input) {
                 is Input.Host -> onHost(input.event, scope)
                 is Input.Rendered -> if (input.epoch == output?.current?.epoch) onRendered()
-                is Input.PlayerFailed -> if (input.epoch == output?.current?.epoch) outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
+                is Input.PlayerFailed -> if (input.epoch == output?.current?.epoch) {
+                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
+                }
                 is Input.Failed -> {
                     transportDown = input.transportDown
                     outcome = LiveVoiceOutcome.Failed(input.code)
@@ -360,11 +363,11 @@ class LiveVoiceDriver(
                     cancelledResponse = false
                     thinking = true
                 }
-                is LiveVoiceEvent.AudioDelta -> onAudio(event)
-                is LiveVoiceEvent.AudioDone -> onAudioDone(event.itemId)
+                is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
+                is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 LiveVoiceEvent.ResponseDone -> {
-                    decoderItem?.let { onAudioDone(it) }
+                    decoderItem?.let { playback.onAudioDone(it) }
                     if (outcome != null) return
                     cancelledResponse = false
                     responseActive = false
@@ -392,7 +395,7 @@ class LiveVoiceDriver(
             microphone = scope.launch {
                 try {
                     streamMicrophone(
-                        capture, encoder, format, config.blockSamples, codecDispatcher, { microphoneMuted.value },
+                        capture, encoder, config, codecDispatcher, { microphoneMuted.value },
                         onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                         send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
                     )
@@ -423,70 +426,6 @@ class LiveVoiceDriver(
             commands.trySend(LiveVoiceCommand.ClearAudio)
             encoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
             startMicrophone(scope)
-        }
-
-        private suspend fun onAudioDone(item: LiveVoiceItemId) {
-            if (!completedAudio.add(item)) return
-            if (decoderItem != item) return
-            try {
-                finishDecoder()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (expectedFailure: Exception) {
-                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
-            }
-        }
-
-        private suspend fun onAudio(event: LiveVoiceEvent.AudioDelta) {
-            if (!ready) {
-                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
-                return
-            }
-            if (event.itemId in completedAudio) return
-            val pcm = try {
-                if (decoderItem != null && decoderItem != event.itemId) {
-                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
-                    return
-                }
-                withContext(codecDispatcher) { decoderFor(event.itemId).decode(event.audio) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (expectedFailure: Exception) {
-                outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
-                return
-            }
-            acceptPcm(event.itemId, pcm)
-        }
-
-        private fun acceptPcm(item: LiveVoiceItemId, pcm: ShortArray) {
-            if (pcm.isEmpty()) return
-            // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
-            val refused = if (cancelledResponse || item in silenced) pcm.size else minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
-            if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(item, refused))))
-            if (refused == pcm.size) return
-            thinking = false
-            responseActive = true
-            currentItem = item
-            val kept = if (refused == 0) pcm else pcm.copyOfRange(refused, pcm.size)
-            ledger.accept(item, kept.size)
-            output?.write(kept)
-        }
-
-        private suspend fun finishDecoder() {
-            val active = decoder ?: return
-            val item = checkNotNull(decoderItem)
-            val tail = withContext(codecDispatcher) { active.finish() }
-            active.close()
-            decoder = null
-            decoderItem = null
-            acceptPcm(item, tail)
-        }
-
-        /** Each item is its own Ogg/Opus stream, so a new item gets a new decoder. */
-        private fun decoderFor(item: LiveVoiceItemId): OpusDecoder {
-            decoder?.takeIf { decoderItem == item }?.let { return it }
-            decoderItem = item
-            return codec.newDecoder(config.sampleRateHz).also { decoder = it }
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
@@ -530,6 +469,75 @@ class LiveVoiceDriver(
                 cancelledResponse = true
             }
             mutableState.update { it.copy(outputLevel = 0f) }
+        }
+
+        private inner class PlaybackSide {
+            suspend fun onAudioDone(item: LiveVoiceItemId) {
+                if (!completedAudio.add(item)) return
+                if (decoderItem != item) return
+                try {
+                    finishDecoder()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (expectedFailure: Exception) {
+                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                }
+            }
+
+            suspend fun onAudio(event: LiveVoiceEvent.AudioDelta) {
+                if (!ready) {
+                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                    return
+                }
+                if (event.itemId in completedAudio) return
+                val pcm = try {
+                    if (decoderItem != null && decoderItem != event.itemId) {
+                        outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                        return
+                    }
+                    withContext(codecDispatcher) { decoderFor(event.itemId).decode(event.audio) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (expectedFailure: Exception) {
+                    outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
+                    return
+                }
+                acceptPcm(event.itemId, pcm)
+            }
+
+            private fun acceptPcm(item: LiveVoiceItemId, pcm: ShortArray) {
+                if (pcm.isEmpty()) return
+                // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
+                val refused = if (cancelledResponse || item in silenced) pcm.size else {
+                    minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
+                }
+                if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(item, refused))))
+                if (refused == pcm.size) return
+                thinking = false
+                responseActive = true
+                currentItem = item
+                val kept = if (refused == 0) pcm else pcm.copyOfRange(refused, pcm.size)
+                ledger.accept(item, kept.size)
+                output?.write(kept)
+            }
+
+            suspend fun finishDecoder() {
+                val active = decoder ?: return
+                val item = checkNotNull(decoderItem)
+                val tail = withContext(codecDispatcher) { active.finish() }
+                active.close()
+                decoder = null
+                decoderItem = null
+                acceptPcm(item, tail)
+            }
+
+            /** Each item is its own Ogg/Opus stream, so a new item gets a new decoder. */
+            private fun decoderFor(item: LiveVoiceItemId): OpusDecoder {
+                decoder?.takeIf { decoderItem == item }?.let { return it }
+                decoderItem = item
+                return codec.newDecoder(config.sampleRateHz).also { decoder = it }
+            }
+
         }
 
         private fun publishPhase() {
