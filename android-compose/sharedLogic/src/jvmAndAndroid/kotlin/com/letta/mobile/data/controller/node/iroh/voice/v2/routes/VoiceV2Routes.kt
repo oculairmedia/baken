@@ -9,6 +9,12 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceCo
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCredentialRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.JevVoiceDecisionModel
+import com.letta.mobile.data.servicecredentials.ServiceId
+import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
+import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.Job
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +25,7 @@ internal class VoiceV2Routes(
     private val scope: CoroutineScope,
     private val client: AppServerClient?,
     private val live: VoiceLiveRoutes?,
+    private val decision: VoiceDecisionModel?,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
@@ -26,9 +33,12 @@ internal class VoiceV2Routes(
         if (client == null || live == null) return
         val arbiter = AtomicBoolean()
         val conversations = AppServerVoiceConversations(client)
-        VoiceTurnCoordinator(devices, scope, conversations, AppServerVoiceTurns(client, client.events), configuration::settings, arbiter)
-            .register(router)
-        live.register(router, devices, arbiter, conversations, configuration::settings)
+        val turns = VoiceTurnCoordinator(
+            devices, scope, conversations, AppServerVoiceTurns(client, client.events),
+            configuration::settings, arbiter, decision, true,
+        )
+        turns.register(router)
+        live.register(router, devices, arbiter, conversations, turns::liveSeed, configuration::settings)
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY
     }
 
@@ -48,7 +58,13 @@ internal class VoiceV2Routes(
         ): AdminRpcRoutes {
             val devices = ActiveVoiceDevices(PushedDeviceEvents(scope, push))
             onConnectionClosed(devices::connectionClosed)
-            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live)
+            val decision = if (client != null && live != null) {
+                val store = ServiceCredentialRoutes.storeForHost(stateDirectory)
+                val engine = CIO.create()
+                scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
+                JevVoiceDecisionModel(engine) { store.snapshot(ServiceId("typesafe-jev")).target }
+            } else null
+            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision)
         }
     }
 }
