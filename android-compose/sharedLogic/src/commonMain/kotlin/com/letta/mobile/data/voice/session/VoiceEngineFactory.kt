@@ -18,7 +18,9 @@ import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
 import com.letta.mobile.data.voice.host.client.HostSpeechSynthesizer
 import com.letta.mobile.data.voice.host.client.HostSpeechTranscriber
 import com.letta.mobile.data.voice.host.client.VoiceRoute
+import com.letta.mobile.data.voice.loop.MicrophoneHandoff
 import com.letta.mobile.data.voice.loop.VoiceEngines
+import com.letta.mobile.data.voice.session.choice.SharedEarMicrophone
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatResponder
 import com.letta.mobile.data.voice.responder.VoiceChatSession
@@ -138,6 +140,9 @@ fun interface VoiceEngineFactory {
      * own recogniser; the default assumes it does.
      */
     fun listensOnServer(setup: VoiceSetup): Boolean = true
+
+    /** The optional foreground wake listener associated with this factory. */
+    val wakeActivations: com.letta.mobile.data.voice.session.choice.WakeActivations? get() = null
 }
 
 /**
@@ -175,8 +180,15 @@ class EndpointVoiceEngineFactory(
     private val audio: VoiceAudio,
     private val httpEngine: () -> HttpClientEngine,
     private val format: AudioFrameFormat = AudioFrameFormat(),
+    /**
+     * The wake-word standby, when the person opted in: a voice-activity ear then reads its shared
+     * microphone, from the wake hit's position on, so the words said right after the phrase are heard.
+     */
+    private val wake: () -> SharedEarMicrophone? = { null },
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
+        // Each session says for itself whether its ear reads the shared microphone; a stale answer from the last one never holds the device.
+        wake()?.earShares(false)
         val speech = speechFor(request)
         val throughHost = request.route is VoiceRoute.Host
         val telemetry = request.telemetry
@@ -191,7 +203,7 @@ class EndpointVoiceEngineFactory(
         val mouth = TelemetryMouth(EndpointVoiceMouth(synthesizer, speaker, request.scope, options), telemetry)
         val session = TelemetryVoiceChatSession(request.session, telemetry)
         val responder = TelemetryResponder(VoiceChatResponder(session), telemetry, session)
-        val engines = VoiceEngines(ear = hearing.ear, responder = responder, mouth = mouth)
+        val engines = VoiceEngines(ear = hearing.ear, responder = responder, mouth = mouth, handoff = wake() ?: MicrophoneHandoff.None)
         return VoiceEngineSet(engines, hearing.echoCancelled, hearing.bargeInByVoice, hearing.handover) {
             hearing.close()
             speech.close()
@@ -277,9 +289,17 @@ class EndpointVoiceEngineFactory(
         return Hearing(ear, echoCancelled, echoCancelled, ear.handover)
     }
 
-    /** The microphone, reopened when a device goes away and silent while muted. */
-    private fun microphone(request: VoiceEngineRequest): RecoveringFrameSource =
-        RecoveringFrameSource(request.controls.microphone(audio.microphone(format)), deviceChanges = audio.deviceChanges())
+    /**
+     * The microphone, reopened when a device goes away and silent while muted: the wake standby's shared
+     * one (in its own frame format) when the wake phrase is on, else the platform's.
+     */
+    private fun microphone(request: VoiceEngineRequest): RecoveringFrameSource {
+        val standby = wake()
+        val shared = standby?.takeIf { it.format == format }
+        standby?.earShares(shared != null)
+        val source = shared?.earSource() ?: audio.microphone(format)
+        return RecoveringFrameSource(request.controls.microphone(source), deviceChanges = audio.deviceChanges())
+    }
 
     private fun serverEar(
         request: VoiceEngineRequest,

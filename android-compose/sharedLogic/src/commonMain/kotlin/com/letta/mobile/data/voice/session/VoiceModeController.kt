@@ -1,10 +1,12 @@
 package com.letta.mobile.data.voice.session
 
 import com.letta.mobile.data.flow.DerivedStateFlow
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceLoopConfig
 import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.activation.VoiceActivationEvent
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrantSource
@@ -29,8 +31,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -90,6 +95,12 @@ enum class VoicePress {
  * has no setup, or the person chose this device's own server. A failed read of the shared setup keeps
  * the last one known, so a host setup in force never silently gives way to this device's own.
  *
+ * The wake phrase ([VoiceEngineFactory.wakeActivations], opt-in through the stored setup and only where one is supplied) starts voice
+ * mode from standby: while no session runs it listens, and an accepted hit presses to start (the
+ * setup and the microphone permission are checked as for a press, without ever opening anything
+ * to ask); while a session runs the wake listener has handed the microphone to the loop's ear and
+ * hears nothing. The loop returns it when the session ends.
+ *
  * Commands are applied in order by one coroutine in [runtime]'s scope and dispatcher; [sessions] is
  * opened on the thread that presses (the UI thread), so a host may read its own UI state there.
  * Nothing here logs audio, transcripts, addresses or keys; every `VoiceMode` event is timed on
@@ -133,6 +144,15 @@ class VoiceModeController(
 
     /** What the chat bar shows. */
     val state: StateFlow<VoiceModeState> = mutableState.asStateFlow()
+
+    private val mutableCalls = MutableSharedFlow<CallEscalation>(extraBufferCapacity = CALL_BUFFER)
+
+    /**
+     * Calls the host asked for in the current session (an escalation to a call), each once the answer was
+     * spoken and nothing is pending. The controller only hands them out; running the call is the call
+     * session's. Hot: a collector that is not there when one is emitted misses it.
+     */
+    val calls: SharedFlow<CallEscalation> = mutableCalls.asSharedFlow()
 
     private val mutableBargeInByVoice = MutableStateFlow(false)
 
@@ -179,6 +199,18 @@ class VoiceModeController(
     val handover: StateFlow<LocalHandoverReason?> = mutableHandover.asStateFlow()
 
     init {
+        engines.wakeActivations?.let { standby ->
+            runtime.scope.launch(runtime.dispatcher) {
+                store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
+            }
+            runtime.scope.launch(runtime.dispatcher) {
+                standby.activations.collect { event ->
+                    if (!closing.value && event is VoiceActivationEvent.Activated) {
+                        offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
+                    }
+                }
+            }
+        }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
             runtime.scope.launch(runtime.dispatcher) { host.state.collect { offer(Command.SetupChanged) } }
@@ -250,7 +282,7 @@ class VoiceModeController(
 
     private suspend fun apply(command: Command) {
         when (command) {
-            is Command.Start -> begin(command.session)
+            is Command.Start -> begin(command.session, command.kind)
             is Command.Stop -> end(VoiceModeState.Off, command.reason)
             is Command.Retry -> retryOrBegin(command.session)
             is Command.Close -> end(VoiceModeState.Off, SHUTDOWN).also { command.done.complete(Unit) }
@@ -283,9 +315,13 @@ class VoiceModeController(
         }
     }
 
-    private suspend fun begin(opened: VoiceChatSession?) {
+    private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
         val running = live
-        if (running != null && running.loop.state.value.failure == null) return
+        val wake = kind == VoiceActivationKind.WAKE_WORD
+        // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
+        if (wake) running?.wake()
+        val wakeBlocked = wake && !routing.admitsWake(idle = running == null, microphone::granted)
+        if (wakeBlocked || running?.healthy == true) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
         val route = routing.resolve(setup)
@@ -303,7 +339,7 @@ class VoiceModeController(
         mutableBargeInByVoice.value = started.set.bargeInByVoice
         telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
         mutableState.value = VoiceModeState.Listening
-        started.loop.activate(VoiceActivationKind.TAP)
+        started.loop.activate(kind)
     }
 
     private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute): LiveVoice? {
@@ -344,7 +380,8 @@ class VoiceModeController(
         }
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
-        return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled))
+        val called = scope.launch { loop.escalations.collect { mutableCalls.emit(it) } }
+        return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called))
     }
 
     /**
@@ -373,6 +410,8 @@ class VoiceModeController(
             current.set.release()
             current.job.cancelAndJoin()
         }
+        // The loop already gave the microphone back when it went to rest; this covers a session that never got that far.
+        engines.wakeActivations?.reclaim()
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
         mutablePartialTranscript.value = null
@@ -386,9 +425,18 @@ class VoiceModeController(
         const val CONVERSATION_CHANGED = "conversationChanged"
         const val RESTARTED = "restarted"
         const val SHUTDOWN = "shutdown"
+        const val CALL_BUFFER = 8
     }
 
     private class LiveVoice(val loop: VoiceLoop, val set: VoiceEngineSet, val job: Job, val watchers: List<Job>) {
+        /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
+        val healthy: Boolean get() = loop.state.value.failure == null
+
+        /** The wake phrase while the loop rests between turns: it listens again (a phrase over a reply is not heard: the listener is held off while the app speaks). */
+        fun wake() {
+            if (loop.state.value.phase == VoicePhase.IDLE) loop.activate(VoiceActivationKind.WAKE_WORD)
+        }
+
         /** A tap while speaking: the loop stops playback, drops what was pending and listens. */
         fun interruptSpeech() {
             if (loop.state.value.phase == VoicePhase.SPEAKING) loop.activate(VoiceActivationKind.TAP)
@@ -396,7 +444,7 @@ class VoiceModeController(
     }
 
     private sealed interface Command {
-        class Start(val session: VoiceChatSession?) : Command
+        class Start(val session: VoiceChatSession?, val kind: VoiceActivationKind = VoiceActivationKind.TAP) : Command
 
         data class Stop(val reason: String) : Command
 
@@ -452,6 +500,13 @@ private class SessionRouting(
 
     /** What a session started now would still lack. */
     fun gapNow(setup: VoiceSetup): VoiceSetupGap? = gap(setup, now(setup))
+
+    /**
+     * Whether a wake hit may start a session: none runs ([idle]), and the setup, the microphone grant and
+     * the route are ready. Checked in that order; [granted] is asked only when the setup is complete.
+     */
+    fun admitsWake(idle: Boolean, granted: () -> Boolean): Boolean =
+        idle && gapNow(store.setup.value) == null && granted() && !pending
 
     /** Whether [state] asks for a setup that the stored and shared setup now complete. */
     fun completes(state: VoiceModeState): Boolean = state is VoiceModeState.NeedsSetup && gapNow(store.setup.value) == null

@@ -4,6 +4,7 @@ import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.audio.PcmChunk
+import com.letta.mobile.data.voice.engine.SpeechSegment
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.endpoint.SpeechEndpointException
 import com.letta.mobile.data.voice.endpoint.SpeechSpeed
@@ -33,12 +34,19 @@ internal class TelemetrySynthesizer(
     override fun stream(text: VoiceText, speed: SpeechSpeed): Flow<PcmChunk> = stream(text, speed, null)
 
     /** As [stream], passing [tone] on to [delegate] so its `instructions` reach the speech server. */
-    override fun stream(text: VoiceText, speed: SpeechSpeed, tone: ToneCue?): Flow<PcmChunk> = flow {
+    override fun stream(text: VoiceText, speed: SpeechSpeed, tone: ToneCue?): Flow<PcmChunk> =
+        observed(text) { delegate.stream(text, speed, tone) }
+
+    /** As [stream], passing the whole [segment] on so a delegate that reads its turn can. */
+    override fun stream(segment: SpeechSegment, speed: SpeechSpeed): Flow<PcmChunk> =
+        observed(segment.text) { delegate.stream(segment, speed) }
+
+    private fun observed(text: VoiceText, source: () -> Flow<PcmChunk>): Flow<PcmChunk> = flow {
         val request = ++requests
         telemetry.event("speech.request.opened", "request" attr request, "characters" attr text.value.length)
         var frames = 0
         try {
-            delegate.stream(text, speed, tone).collect { chunk ->
+            source().collect { chunk ->
                 if (frames == 0) firstFrame(request, chunk)
                 frames++
                 emit(chunk)
