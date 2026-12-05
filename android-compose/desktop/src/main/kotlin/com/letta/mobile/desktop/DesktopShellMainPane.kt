@@ -37,6 +37,7 @@ import com.letta.mobile.ui.shell.pages.ShellPageFocus
 import com.letta.mobile.ui.shell.pages.ShellPageHost
 import com.letta.mobile.ui.shell.pages.rememberShellPageDeps
 import com.letta.mobile.ui.shell.sidebar.ShellRenameChatDialog
+import com.letta.mobile.ui.shell.pages.providersEntry
 
 /** What the shared chat page takes from the shell: the composer's commands and context reading, and the canvas. */
 private data class DesktopShellChatHost(
@@ -220,7 +221,9 @@ private fun desktopSettingsActions(context: DesktopShellContext): DesktopSetting
     val bootstrap = core.bootstrap
     return DesktopSettingsActions(
         onRailRecencyDaysChange = core.railPrefs::updateRecencyDays,
-        onOpenProviders = { context.navigator.navigate(ShellDestination.Providers) },
+        onOpenProviders = providersEntry(bootstrap.dataBindings.modelControl) {
+            context.navigator.navigate(ShellDestination.Providers)
+        },
         onOpenPlugins = { context.navigator.navigate(ShellDestination.Plugins) },
         pluginViews = bootstrap.dataBindings.pluginViews,
         onConfigSaved = { bootstrap.applyConfig(it) },

@@ -5,6 +5,7 @@ package com.letta.mobile.ui.settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +27,7 @@ import com.letta.mobile.data.model.BackendConnectionStatus
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.settings.AppearanceSettings
 import com.letta.mobile.data.settings.BackendConnectionTester
+import com.letta.mobile.data.settings.ChatSettings
 import com.letta.mobile.data.settings.SettingValue
 import com.letta.mobile.data.settings.SettingsConfirmText
 import com.letta.mobile.data.settings.SettingsContribution
@@ -35,6 +37,10 @@ import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
 import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
+import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.data.voice.session.VoiceSetupStore
+import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
+import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.host.LettaPaneTags
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -292,7 +298,41 @@ class SettingsQualityPassTest {
         onNodeWithTag(SettingsPageTags.SEARCH_EMPTY).assertExists()
     }
 
+    // --- voice setup stays reachable (letta-mobile-aq13k) ----------------------------------------
+
+    @Test
+    fun voiceIsListedInChatWhenNoProvidersPageIsBound() = runComposeUiTest {
+        voicePage(providers = false)
+
+        onNodeWithTag(SettingsSectionTags.SECTION_PREFIX + VoiceSettingsKeys.SECTION).assertExists()
+        onNodeWithTag(SettingsPageTags.GROUP_PREFIX + SettingsGroup.Providers.name).assertDoesNotExist()
+    }
+
+    @Test
+    fun voiceLivesOnTheProvidersPageWhenOneIsBound() = runComposeUiTest {
+        voicePage(providers = true)
+
+        onNodeWithTag(SettingsSectionTags.SECTION_PREFIX + VoiceSettingsKeys.SECTION).assertDoesNotExist()
+        onNodeWithTag(SettingsPageTags.GROUP_PREFIX + SettingsGroup.Providers.name).assertExists()
+    }
+
     // --- helpers ---------------------------------------------------------------------------------
+
+    /** The page with voice setup provided and a Chat section to hold it, with or without a Providers entry. */
+    private fun ComposeUiTest.voicePage(providers: Boolean) {
+        val services = SettingsPageServices(
+            BackendSettingsActions(onConfigSaved = {}),
+            chat = ChatSettings(openChatsOnCanvas = SettingValue(MutableStateFlow(false)) {}),
+            onOpenProviders = if (providers) ({}) else null,
+        )
+        val access = VoiceSetupAccess(VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())) { null }
+        setContent {
+            CompositionLocalProvider(LocalVoiceSetup provides access) {
+                Frame { Box(Modifier.width(840.dp).height(4000.dp)) { SettingsPage(SettingsPageState(remote), services) } }
+            }
+        }
+        waitForIdle()
+    }
 
     private fun ComposeUiTest.page(
         connection: BackendConnectionStatus?,

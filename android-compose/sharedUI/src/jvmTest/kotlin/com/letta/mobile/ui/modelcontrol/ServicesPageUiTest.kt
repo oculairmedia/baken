@@ -144,7 +144,8 @@ class ServicesPageUiTest {
     @Test
     fun theServiceMarkFitsItsCardAtEveryViewport() {
         listOf(360, 700, 760, 1200).forEach { width ->
-            runDesktopComposeUiTest {
+            // The surface itself is `width` wide (density 1), so each viewport really lays out at its width.
+            runDesktopComposeUiTest(width = width, height = SURFACE_HEIGHT) {
                 setContent {
                     MaterialTheme {
                         Box(Modifier.width(width.dp)) {
@@ -159,5 +160,9 @@ class ServicesPageUiTest {
                 assertTrue(mark.left >= card.left && mark.right <= card.right, "mark outside its card at ${width}dp")
             }
         }
+    }
+
+    private companion object {
+        const val SURFACE_HEIGHT = 1400
     }
 }

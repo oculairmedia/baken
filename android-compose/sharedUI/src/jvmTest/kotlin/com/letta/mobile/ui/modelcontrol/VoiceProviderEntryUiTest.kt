@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.repository.modelcontrol.ProviderManagementState
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
@@ -91,7 +92,8 @@ class VoiceProviderEntryUiTest {
     @Test
     fun theVoiceCardAndItsMarkFitAtEveryViewport() {
         VIEWPORTS.forEach { width ->
-            runComposeUiTest {
+            // The surface itself is `width` wide (density 1), so each viewport really lays out at its width.
+            runDesktopComposeUiTest(width = width, height = PANE_HEIGHT) {
                 showAccounts(width)
                 val cardBounds = onNodeWithTag(card).assertIsDisplayed().getUnclippedBoundsInRoot()
                 assertTrue(cardBounds.left >= 0.dp && cardBounds.right <= width.dp, "card overflows at ${width}dp: $cardBounds")
