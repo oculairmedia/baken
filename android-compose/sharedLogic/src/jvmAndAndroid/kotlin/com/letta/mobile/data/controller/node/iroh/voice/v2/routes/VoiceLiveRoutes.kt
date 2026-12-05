@@ -74,6 +74,31 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
+        registerStart(router, conversations, liveSeed, settings)
+        router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
+            val peer = context.voicePeer()
+            val request = voiceParams(LiveEndRequest.serializer(), params)
+            current.get()?.takeIf { it.peer == peer && it.id == request.callId }?.let(::end)
+            JsonObject(emptyMap())
+        }
+        router.registerScoped(HostVoiceV2Wire.LIVE_STATE) { _, context ->
+            val peer = context.voicePeer(IrohPeerCapabilities.CHAT_READ)
+            val call = current.get()?.takeIf { it.peer == peer }
+            val state = when {
+                call == null -> CallStateKind.NONE
+                call.attached.get() -> CallStateKind.LIVE
+                else -> CallStateKind.CONNECTING
+            }
+            voiceWire(LiveStateResult.serializer(), LiveStateResult(call?.id, state))
+        }
+    }
+
+    private fun registerStart(
+        router: AdminRpcRouter,
+        conversations: VoiceConversations,
+        liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>?,
+        settings: suspend () -> HostVoiceV2Settings,
+    ) {
         router.registerScoped(HostVoiceV2Wire.LIVE_START) { params, context ->
             val peer = context.voicePeer()
             val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch ?: adminError("voice.v2.standby")
@@ -102,22 +127,6 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             } finally {
                 if (!started) end(call)
             }
-        }
-        router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
-            val peer = context.voicePeer()
-            val request = voiceParams(LiveEndRequest.serializer(), params)
-            current.get()?.takeIf { it.peer == peer && it.id == request.callId }?.let(::end)
-            JsonObject(emptyMap())
-        }
-        router.registerScoped(HostVoiceV2Wire.LIVE_STATE) { _, context ->
-            val peer = context.voicePeer(IrohPeerCapabilities.CHAT_READ)
-            val call = current.get()?.takeIf { it.peer == peer }
-            val state = when {
-                call == null -> CallStateKind.NONE
-                call.attached.get() -> CallStateKind.LIVE
-                else -> CallStateKind.CONNECTING
-            }
-            voiceWire(LiveStateResult.serializer(), LiveStateResult(call?.id, state))
         }
     }
 
