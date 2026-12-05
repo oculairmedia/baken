@@ -24,10 +24,12 @@ import com.letta.mobile.data.skills.SkillsCatalogController
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.ui.shell.EmptyShellPage
 import com.letta.mobile.ui.chat.tools.ProvideToolStepExpansions
+import com.letta.mobile.ui.chat.voice.LocalOpenVoiceSettings
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
 import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.chat.voice.rememberVoiceSetupAccess
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsPage
 import com.letta.mobile.ui.settings.VoiceSetupPane
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.ShellPageDeps
@@ -92,7 +94,9 @@ fun rememberShellPageDeps(
     ShellLibraryFocusEffects(controllers, host.navigator.state.page.kind, host.navigator.state.currentFocus.agentId)
     // Voice goes through the host the session is connected to: its shared speech setup, over Iroh.
     val voiceLink = remember(graph.channelTransport) { channelVoiceLink(graph.channelTransport) }
-    return shellPageDeps(graph, controllers, host, rememberVoiceSetupAccess(host.settings, voiceLink))
+    val voice = rememberVoiceSetupAccess(host.settings, voiceLink)
+    val voiceDestination = remember(host.navigator) { VoiceProviderDestination(host.navigator) }
+    return shellPageDeps(graph, controllers, host, voice, voiceDestination)
 }
 
 /**
@@ -105,13 +109,22 @@ fun shellPageDeps(
     controllers: ShellLibraryControllers,
     host: ShellPageHost,
     voice: VoiceSetupAccess? = null,
+): ShellPageDeps = shellPageDeps(graph, controllers, host, voice, VoiceProviderDestination(host.navigator))
+
+private fun shellPageDeps(
+    graph: SessionRepositoryGraph,
+    controllers: ShellLibraryControllers,
+    host: ShellPageHost,
+    voice: VoiceSetupAccess?,
+    voiceDestination: VoiceProviderDestination,
 ): ShellPageDeps {
+    val openVoice = voiceDestination::open.takeIf { host.modelControl != null && voice != null }
     // The chat remembers which tool steps the person opened, across reloads, in the device's settings,
     // and its memory steps open the shell's own Memory view.
     val chat = host.pages.chat?.let { page ->
         ShellPageContent<ShellDestination.Chat> { destination, modifier ->
             ProvideToolStepExpansions(host.settings) {
-                ProvideVoiceSetup(voice) {
+                ProvideVoiceSetup(voice, openVoice) {
                     ProvideShellMemoryPreview(controllers, host.navigator.state) { page.Content(destination, modifier) }
                 }
             }
@@ -135,7 +148,7 @@ fun shellPageDeps(
         agentEditor = shellAgentEditorBinding(graph, host),
         // The speech server is listed with the providers, so the Providers page reads the same voice setup.
         providers = host.modelControl?.let { session ->
-            val page = shellProvidersPage(session, graph.channelTransport)
+            val page = shellProvidersPage(session, graph.channelTransport, voiceDestination::takeInitialPage)
             ShellPageContent<ShellDestination.Providers> { destination, modifier ->
                 ProvideVoiceSetup(voice) { page.Content(destination, modifier) }
             }
@@ -147,10 +160,32 @@ fun shellPageDeps(
 
 /** [content] with voice mode's setup, and the Voice settings pane a chat press opens when it is incomplete. */
 @Composable
-private fun ProvideVoiceSetup(voice: VoiceSetupAccess?, content: @Composable () -> Unit) {
+private fun ProvideVoiceSetup(voice: VoiceSetupAccess?, openVoice: (() -> Unit)? = null, content: @Composable () -> Unit) {
     if (voice == null) return content()
     val pane = remember(voice) { voiceSetupPane(voice) }
-    CompositionLocalProvider(LocalVoiceSetup provides voice, LocalVoiceSetupPane provides pane, content = content)
+    CompositionLocalProvider(
+        LocalVoiceSetup provides voice,
+        LocalVoiceSetupPane provides pane,
+        LocalOpenVoiceSettings provides openVoice,
+        content = content,
+    )
+}
+
+/** One-shot subpage request alongside the shell's normal Providers navigation. */
+internal class VoiceProviderDestination(private val navigator: ShellWorkspaceNavigator) {
+    private var pending = false
+
+    fun open() {
+        pending = true
+        navigator.navigate(ShellDestination.Providers)
+        if (navigator.state.page != ShellDestination.Providers) pending = false
+    }
+
+    fun takeInitialPage(): ProviderSettingsPage {
+        val initial = if (pending) ProviderSettingsPage.VOICE else ProviderSettingsPage.ACCOUNTS
+        pending = false
+        return initial
+    }
 }
 
 private fun voiceSetupPane(voice: VoiceSetupAccess): @Composable (onDone: (Boolean) -> Unit) -> Unit =

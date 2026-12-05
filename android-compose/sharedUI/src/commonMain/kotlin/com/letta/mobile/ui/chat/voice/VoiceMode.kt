@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.chat.voice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,9 @@ val LocalVoiceSetup = staticCompositionLocalOf<VoiceSetupAccess?> { null }
  * whether they saved a complete setup. Provided by the shell, which owns the Settings sections.
  */
 val LocalVoiceSetupPane = staticCompositionLocalOf<(@Composable (onDone: (saved: Boolean) -> Unit) -> Unit)?> { null }
+
+/** Navigates to Providers' voice page when the shell can offer it, otherwise the modal is used. */
+internal val LocalOpenVoiceSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The chat page's voice mode, or null where it is not offered; read by the chat bar. */
 val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
@@ -144,6 +148,14 @@ class VoiceModeHandle internal constructor(
 @Composable
 fun VoiceSetupPaneHost(handle: VoiceModeHandle?) {
     if (handle == null || !handle.setupOpen) return
+    val navigate = LocalOpenVoiceSettings.current
+    if (navigate != null) {
+        LaunchedEffect(handle, navigate) {
+            handle.setupOpen = false
+            navigate()
+        }
+        return
+    }
     val pane = LocalVoiceSetupPane.current ?: return
     pane { saved ->
         handle.setupOpen = false

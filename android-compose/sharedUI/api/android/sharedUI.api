@@ -5686,6 +5686,7 @@ public final class com/letta/mobile/ui/modelcontrol/ProviderSettingsPage : java/
 	public static final field ENDPOINTS Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsPage;
 	public static final field MODELS Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsPage;
 	public static final field SERVICES Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsPage;
+	public static final field VOICE Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsPage;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getLabel ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsPage;

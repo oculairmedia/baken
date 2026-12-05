@@ -1,6 +1,14 @@
 package com.letta.mobile.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -61,6 +69,7 @@ import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.chat.voice.voiceErrorText
 import com.letta.mobile.ui.host.LettaPane
 import com.letta.mobile.ui.host.LettaPaneKind
+import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -142,6 +151,22 @@ private class VoiceForm(
  */
 @Composable
 fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier, onSaved: ((ready: Boolean) -> Unit)? = null) {
+    VoiceSettingsContent(access, modifier, onSaved, providerPage = false)
+}
+
+/** The same voice editor in the Providers page's scrolling layout. */
+@Composable
+internal fun VoiceProviderPage(access: VoiceSetupAccess, modifier: Modifier = Modifier) {
+    VoiceSettingsContent(access, modifier, onSaved = null, providerPage = true)
+}
+
+@Composable
+private fun VoiceSettingsContent(
+    access: VoiceSetupAccess,
+    modifier: Modifier,
+    onSaved: ((ready: Boolean) -> Unit)?,
+    providerPage: Boolean,
+) {
     val stored by access.store.setup.collectAsState()
     val shared = access.shared
     val noHost = remember { MutableStateFlow(HostVoiceState()) }
@@ -160,7 +185,7 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
         stringResource(Res.string.voice_settings_title),
         stringResource(Res.string.voice_settings_supporting),
     )
-    SettingsSection(header, modifier) {
+    VoiceSettingsLayout(header, modifier, providerPage) {
         val mode = voiceSettingsMode(stored, host)
         when (mode) {
             VoiceSettingsMode.SHARED -> SharedVoiceRows(access, host, stored, onSaved)
@@ -179,6 +204,31 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
             VoiceActionRow(form, keySaved, onSaved)
             form.outcome?.let { NoteRow(SettingsRow.Note(VoiceSettingsKeys.STATUS, SettingsStatus(stringResource(it.message), it.tone))) }
             VoiceShareRows(access, host, stored)
+        }
+    }
+}
+
+@Composable
+private fun VoiceSettingsLayout(
+    header: SettingsHeader,
+    modifier: Modifier,
+    providerPage: Boolean,
+    content: @Composable SettingsScope.() -> Unit,
+) {
+    if (!providerPage) {
+        SettingsSection(header, modifier, content)
+        return
+    }
+    CompositionLocalProvider(LocalProviderSettingsRows provides true) {
+        Column(
+            modifier = modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md),
+            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        ) {
+            header.supporting?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SettingsScope.content()
         }
     }
 }
