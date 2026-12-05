@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.join
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.IrohEndpointBinding
@@ -72,9 +73,9 @@ class IrohJoinTransportContractTest : JoinTransportContract() {
     private class BrowserJoinProtocol(private val accepted: Channel<JoinChannel>) : IrohNodeProtocolHandler {
         override val alpn: ByteArray = JOIN_ALPN
 
-        override fun authorize(remoteEndpointId: String): Boolean = true
+        override fun authorize(remoteEndpointId: TransportPeerId): Boolean = true
 
-        override suspend fun accept(connection: Connection, remoteEndpointId: String) {
+        override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
             val done = CompletableDeferred<Unit>()
             val channel = IrohJoinChannel.accepted(connection)
             accepted.send(

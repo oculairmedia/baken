@@ -89,6 +89,14 @@ class JoinAdminHandlersTest {
     }
 
     @Test
+    fun opaqueProvenIdentityRemainsValidAtTheJoinBoundary() = runTest {
+        val fixture = Fixture(this)
+        val context = approver.copy(authenticatedEndpointId = "opaque-device")
+        val response = fixture.router.call(JoinAdminWire.CANCEL, context, buildJsonObject { put(JoinAdminWire.PENDING_ID, "nope") })
+        assertFalse(response.getValue("result").jsonObject.getValue(JoinAdminWire.CANCELLED).jsonPrimitive.boolean)
+    }
+
+    @Test
     fun cancelAnswersWhetherItEndedAWaitingSignIn() = runTest {
         val fixture = Fixture(this)
         val response = fixture.router.call(JoinAdminWire.CANCEL, approver, buildJsonObject { put(JoinAdminWire.PENDING_ID, "nope") })

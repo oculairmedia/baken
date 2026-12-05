@@ -22363,8 +22363,8 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohNodeIdentity {
 }
 
 public abstract interface class com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler {
-	public abstract fun accept (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun authorize (Ljava/lang/String;)Z
+	public abstract fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public abstract fun getAlpn ()[B
 }
 
@@ -22377,7 +22377,7 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohPairingService
 	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/PairedPeerStore;Lcom/letta/mobile/data/controller/node/iroh/PairingInviteStore;Lkotlin/jvm/functions/Function0;Ljava/security/SecureRandom;Z)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/PairedPeerStore;Lcom/letta/mobile/data/controller/node/iroh/PairingInviteStore;Lkotlin/jvm/functions/Function0;Ljava/security/SecureRandom;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun addRevocationListener (Lkotlin/jvm/functions/Function1;)V
-	public final fun admit (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;)Lcom/letta/mobile/data/controller/node/iroh/PairedPeer;
+	public final fun admit-wRhFYSs (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;)Lcom/letta/mobile/data/controller/node/iroh/PairedPeer;
 	public final fun createInvite (Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService$InviteRequest;)Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService$PairingInvite;
 	public final fun createInvite (Ljava/lang/String;J)Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService$PairingInvite;
 	public static synthetic fun createInvite$default (Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Ljava/lang/String;JILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService$PairingInvite;
@@ -23415,8 +23415,8 @@ public final class com/letta/mobile/data/controller/node/iroh/feed/JournalKey$Co
 
 public final class com/letta/mobile/data/controller/node/iroh/join/HostJoinProtocol : com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler {
 	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/join/HostJoinProtocol;
-	public fun accept (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun authorize (Ljava/lang/String;)Z
+	public fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public fun getAlpn ()[B
 }
 
@@ -23459,22 +23459,22 @@ public final class com/letta/mobile/data/controller/node/iroh/join/PendingJoins 
 	public fun <init> (Lcom/letta/mobile/data/pairing/join/JoinDialer;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lkotlin/jvm/functions/Function0;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/security/SecureRandom;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/pairing/join/JoinDialer;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lkotlin/jvm/functions/Function0;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/security/SecureRandom;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun admit (Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun cancel (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun confirm (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun cancel-AZaBCrc (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirm-hwKfeeY (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getWaiting ()I
 }
 
 public final class com/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver {
-	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;)V
-	public final fun component1 ()Ljava/lang/String;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-q_ivACk ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/Set;
 	public final fun component3 ()Ljava/util/Set;
-	public final fun copy (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;
+	public final fun copy-__rHpzM (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;
+	public static synthetic fun copy-__rHpzM$default (Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Approver;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentIds ()Ljava/util/Set;
 	public final fun getCapabilities ()Ljava/util/Set;
-	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getNodeId-q_ivACk ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -23484,16 +23484,16 @@ public final class com/letta/mobile/data/controller/node/iroh/join/PendingJoins$
 
 public final class com/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinRequest;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
+	public final fun component1-OqatqA4 ()Ljava/lang/String;
 	public final fun component2-dObL95I ()Ljava/lang/String;
 	public final fun component3-Dz_0OEE ()Ljava/lang/String;
 	public final fun component4 ()Lcom/letta/mobile/data/pairing/join/JoinRequest;
-	public final fun copy-_96rRno (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinRequest;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;
-	public static synthetic fun copy-_96rRno$default (Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinRequest;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;
+	public final fun copy-GclRjSw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinRequest;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;
+	public static synthetic fun copy-GclRjSw$default (Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinRequest;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/join/PendingJoins$Started;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHost-dObL95I ()Ljava/lang/String;
 	public final fun getHostNonce-Dz_0OEE ()Ljava/lang/String;
-	public final fun getPendingId ()Ljava/lang/String;
+	public final fun getPendingId-OqatqA4 ()Ljava/lang/String;
 	public final fun getRequest ()Lcom/letta/mobile/data/pairing/join/JoinRequest;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -42638,6 +42638,20 @@ public final class com/letta/mobile/data/pairing/join/ParsedJoin$Valid : com/let
 	public final fun getRequest ()Lcom/letta/mobile/data/pairing/join/JoinRequest;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/join/PendingJoinId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/join/PendingJoinId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/pairing/join/machine/ApproveFailure : java/lang/Enum {
@@ -74933,6 +74947,20 @@ public final class com/letta/mobile/data/transport/appserver/WorkspaceRelayMetho
 	public final fun getMethods ()Ljava/util/Set;
 }
 
+public final class com/letta/mobile/data/transport/identity/TransportPeerId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/transport/identity/TransportPeerId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public abstract interface class com/letta/mobile/data/transport/iroh/AddressResolution {
 }
 
@@ -75018,8 +75046,8 @@ public final class com/letta/mobile/data/transport/iroh/AgentSendResult$Unaddres
 
 public final class com/letta/mobile/data/transport/iroh/AutomergeIrohRepoProtocol : com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler, java/lang/AutoCloseable {
 	public fun <init> (Lorg/automerge/repo/Repo;Ljava/util/Set;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function3;)V
-	public fun accept (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun authorize (Ljava/lang/String;)Z
+	public fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public fun close ()V
 	public final fun dial (Lcomputer/iroh/EndpointAddr;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getAlpn ()[B
@@ -75341,8 +75369,8 @@ public final class com/letta/mobile/data/transport/iroh/IrohAgentMessageAck$Comp
 public final class com/letta/mobile/data/transport/iroh/IrohAgentMessageReceiver : com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler {
 	public fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun accept (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun authorize (Ljava/lang/String;)Z
+	public fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public fun getAlpn ()[B
 	public final fun markPersisted-XIguQNE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun respond (Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -76102,8 +76130,8 @@ public final class com/letta/mobile/data/transport/iroh/LiveInviteAuthenticator 
 public final class com/letta/mobile/data/transport/iroh/NotebookEndpointSession : com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler, java/lang/AutoCloseable {
 	public fun <init> (Lcom/letta/mobile/data/canvas/NotebookLocalStore;Lcomputer/iroh/Endpoint;Ljava/util/Set;Lkotlinx/coroutines/CoroutineScope;)V
 	public fun <init> (Ljava/nio/file/Path;Lcomputer/iroh/Endpoint;Ljava/util/Set;Lkotlinx/coroutines/CoroutineScope;)V
-	public fun accept (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun authorize (Ljava/lang/String;)Z
+	public fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public fun close ()V
 	public final fun documents ()Lcom/letta/mobile/data/canvas/NotebookLocalStore;
 	public fun getAlpn ()[B
@@ -79534,10 +79562,10 @@ public final class com/letta/mobile/data/voice/host/v2/live/LiveClientEvents {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/v2/live/LiveClientEvents;
 	public final fun append (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
 	public final fun cancelEnd-XBswnqo (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
-	public final fun cancelResponse (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
-	public static synthetic fun cancelResponse$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveClientEvents;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
-	public final fun progress-QOAN8NM (Ljava/lang/String;JLjava/util/List;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
-	public final fun truncate-Tst0kCI (Ljava/lang/String;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun cancelResponse-PRWzrRM (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public static synthetic fun cancelResponse-PRWzrRM$default (Lcom/letta/mobile/data/voice/host/v2/live/LiveClientEvents;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun progress-iOVTUfw (Ljava/lang/String;JLjava/util/List;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
+	public final fun truncate-kHMcJ6g (Ljava/lang/String;J)Lcom/letta/mobile/data/voice/host/v2/live/LiveEvent;
 }
 
 public final class com/letta/mobile/data/voice/host/v2/live/LiveDrop {
@@ -79780,6 +79808,20 @@ public final class com/letta/mobile/data/voice/host/v2/live/LiveItem$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/voice/host/v2/live/LiveItemId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveItemId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/host/v2/live/LiveResponse {
 	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveResponse$Companion;
 	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/live/ResponseStatus;)V
@@ -79808,6 +79850,20 @@ public final synthetic class com/letta/mobile/data/voice/host/v2/live/LiveRespon
 
 public final class com/letta/mobile/data/voice/host/v2/live/LiveResponse$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/voice/host/v2/live/LiveResponseId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveResponseId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/voice/host/v2/live/LiveSession {
