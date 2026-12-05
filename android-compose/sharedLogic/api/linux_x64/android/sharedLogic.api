@@ -76212,6 +76212,21 @@ public final class com/letta/mobile/data/voice/AudioLevel$Companion {
 	public final fun getSilent-cl3m8eg ()F
 }
 
+public final class com/letta/mobile/data/voice/CallEscalation {
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-Zrj3lPE ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy-k6rfBPQ (Ljava/lang/String;Z)Lcom/letta/mobile/data/voice/CallEscalation;
+	public static synthetic fun copy-k6rfBPQ$default (Lcom/letta/mobile/data/voice/CallEscalation;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/CallEscalation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTurn-Zrj3lPE ()Ljava/lang/String;
+	public final fun getWantsSeedAudio ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/CapturedAudioHandle {
 	public static final synthetic fun box-impl (J)Lcom/letta/mobile/data/voice/CapturedAudioHandle;
 	public static fun constructor-impl (J)J
@@ -76224,6 +76239,15 @@ public final class com/letta/mobile/data/voice/CapturedAudioHandle {
 	public fun toString ()Ljava/lang/String;
 	public static fun toString-impl (J)Ljava/lang/String;
 	public final synthetic fun unbox-impl ()J
+}
+
+public final class com/letta/mobile/data/voice/FollowUp : java/lang/Enum {
+	public static final field END Lcom/letta/mobile/data/voice/FollowUp;
+	public static final field LOOP_MODE Lcom/letta/mobile/data/voice/FollowUp;
+	public static final field WINDOW Lcom/letta/mobile/data/voice/FollowUp;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/FollowUp;
+	public static fun values ()[Lcom/letta/mobile/data/voice/FollowUp;
 }
 
 public final class com/letta/mobile/data/voice/InterruptStatus : java/lang/Enum {
@@ -76376,6 +76400,19 @@ public final class com/letta/mobile/data/voice/VoiceDecision$Act : com/letta/mob
 public final class com/letta/mobile/data/voice/VoiceDecision$AnsweredByEar : com/letta/mobile/data/voice/VoiceDecision {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/VoiceDecision$AnsweredByEar;
 	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/VoiceDecision$EscalateToCall : com/letta/mobile/data/voice/VoiceDecision {
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lcom/letta/mobile/data/voice/VoiceDecision$EscalateToCall;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/VoiceDecision$EscalateToCall;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/VoiceDecision$EscalateToCall;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getWantsSeedAudio ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -76583,6 +76620,20 @@ public final class com/letta/mobile/data/voice/VoiceText$Companion {
 	public final fun getEmpty-WHRWuv8 ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/VoiceTurnRef {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/VoiceTurnRef;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/VoiceUserAction : java/lang/Enum {
 	public static final field NONE Lcom/letta/mobile/data/voice/VoiceUserAction;
 	public static final field OPEN_SETTINGS Lcom/letta/mobile/data/voice/VoiceUserAction;
@@ -76593,19 +76644,23 @@ public final class com/letta/mobile/data/voice/VoiceUserAction : java/lang/Enum 
 }
 
 public final class com/letta/mobile/data/voice/VoiceUtterance {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Lcom/letta/mobile/data/voice/FollowUp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Lcom/letta/mobile/data/voice/FollowUp;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-WHRWuv8 ()Ljava/lang/String;
 	public final fun component2-r0nVoFo ()Ljava/lang/String;
 	public final fun component3 ()Lcom/letta/mobile/data/voice/VoiceDecision;
 	public final fun component4-YTo8GjY ()Lcom/letta/mobile/data/voice/CapturedAudioHandle;
-	public final fun copy-yffy-bc (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;)Lcom/letta/mobile/data/voice/VoiceUtterance;
-	public static synthetic fun copy-yffy-bc$default (Lcom/letta/mobile/data/voice/VoiceUtterance;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/VoiceUtterance;
+	public final fun component5-Zrj3lPE ()Ljava/lang/String;
+	public final fun component6 ()Lcom/letta/mobile/data/voice/FollowUp;
+	public final fun copy-IszCCUg (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Lcom/letta/mobile/data/voice/FollowUp;)Lcom/letta/mobile/data/voice/VoiceUtterance;
+	public static synthetic fun copy-IszCCUg$default (Lcom/letta/mobile/data/voice/VoiceUtterance;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceDecision;Lcom/letta/mobile/data/voice/CapturedAudioHandle;Ljava/lang/String;Lcom/letta/mobile/data/voice/FollowUp;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/VoiceUtterance;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapture-YTo8GjY ()Lcom/letta/mobile/data/voice/CapturedAudioHandle;
 	public final fun getDecision ()Lcom/letta/mobile/data/voice/VoiceDecision;
+	public final fun getFollowUp ()Lcom/letta/mobile/data/voice/FollowUp;
 	public final fun getImmediateReply-r0nVoFo ()Ljava/lang/String;
 	public final fun getText-WHRWuv8 ()Ljava/lang/String;
+	public final fun getTurn-Zrj3lPE ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun isEmpty ()Z
 	public fun toString ()Ljava/lang/String;
@@ -76922,7 +76977,8 @@ public abstract interface class com/letta/mobile/data/voice/activation/VoiceActi
 }
 
 public final class com/letta/mobile/data/voice/activation/WakeWordActivationSource : com/letta/mobile/data/voice/activation/VoiceActivationSource {
-	public fun <init> (Lcom/letta/mobile/data/voice/wake/WakeWordListener;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/wake/WakeWordListener;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/wake/WakeWordListener;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -77083,12 +77139,14 @@ public final class com/letta/mobile/data/voice/audio/android/AndroidFrameSource 
 }
 
 public final class com/letta/mobile/data/voice/audio/android/AndroidVoiceAudio : com/letta/mobile/data/voice/session/VoiceAudio {
-	public fun <init> (Landroid/content/Context;)V
+	public fun <init> (Landroid/content/Context;Z)V
+	public synthetic fun <init> (Landroid/content/Context;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
 	public fun localRecognizer ()Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
 	public fun microphone (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
 	public fun speaker ()Lcom/letta/mobile/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public fun wakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
 }
 
 public final class com/letta/mobile/data/voice/audio/android/CaptureEffects {
@@ -77462,6 +77520,7 @@ public final class com/letta/mobile/data/voice/endpoint/EndpointSpeechCatalog$Co
 public final class com/letta/mobile/data/voice/endpoint/EndpointSpeechSynthesizer : com/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer {
 	public fun <init> (Lcom/letta/mobile/data/voice/endpoint/SpeechEndpointClient;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrantSource;Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/audio/AudioEncoding;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/endpoint/SpeechEndpointClient;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrantSource;Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/audio/AudioEncoding;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun stream-NBCv0N8 (Lcom/letta/mobile/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
 	public fun stream-ZkLOLLg (Ljava/lang/String;F)Lkotlinx/coroutines/flow/Flow;
 	public fun stream-lLqmRqw (Ljava/lang/String;FLcom/letta/mobile/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
 	public final fun synthesize-iyX4eW4 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -77652,6 +77711,7 @@ public final class com/letta/mobile/data/voice/endpoint/SpeechTranscript {
 }
 
 public abstract interface class com/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer {
+	public fun stream-NBCv0N8 (Lcom/letta/mobile/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun stream-ZkLOLLg (Ljava/lang/String;F)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun stream-ZkLOLLg$default (Lcom/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer;Ljava/lang/String;FILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public fun stream-lLqmRqw (Ljava/lang/String;FLcom/letta/mobile/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
@@ -77659,6 +77719,7 @@ public abstract interface class com/letta/mobile/data/voice/endpoint/StreamingSp
 }
 
 public final class com/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer$DefaultImpls {
+	public static fun stream-NBCv0N8 (Lcom/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer;Lcom/letta/mobile/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun stream-ZkLOLLg$default (Lcom/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer;Ljava/lang/String;FILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public static fun stream-lLqmRqw (Lcom/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer;Ljava/lang/String;FLcom/letta/mobile/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
 	public static fun warm (Lcom/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -77706,17 +77767,19 @@ public final class com/letta/mobile/data/voice/engine/SpeechAudioMeter$Companion
 }
 
 public final class com/letta/mobile/data/voice/engine/SpeechSegment {
-	public synthetic fun <init> (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-N_zLtOA ()J
 	public final fun component2-WHRWuv8 ()Ljava/lang/String;
 	public final fun component3-rC5dE0I ()Lcom/letta/mobile/data/voice/tone/ToneModule;
-	public final fun copy-prqeXFc (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;)Lcom/letta/mobile/data/voice/engine/SpeechSegment;
-	public static synthetic fun copy-prqeXFc$default (Lcom/letta/mobile/data/voice/engine/SpeechSegment;JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/engine/SpeechSegment;
+	public final fun component4-Zrj3lPE ()Ljava/lang/String;
+	public final fun copy--zF0u8g (JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;)Lcom/letta/mobile/data/voice/engine/SpeechSegment;
+	public static synthetic fun copy--zF0u8g$default (Lcom/letta/mobile/data/voice/engine/SpeechSegment;JLjava/lang/String;Lcom/letta/mobile/data/voice/tone/ToneModule;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/engine/SpeechSegment;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getId-N_zLtOA ()J
 	public final fun getText-WHRWuv8 ()Ljava/lang/String;
 	public final fun getTone-rC5dE0I ()Lcom/letta/mobile/data/voice/tone/ToneModule;
+	public final fun getTurn-Zrj3lPE ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -77747,11 +77810,13 @@ public final class com/letta/mobile/data/voice/engine/VoiceCancelOutcome : java/
 public abstract interface class com/letta/mobile/data/voice/engine/VoiceEar {
 	public abstract fun commitTurn ()V
 	public abstract fun listen ()Lkotlinx/coroutines/flow/Flow;
+	public fun openFollowUpWindow ()Z
 	public fun retry--NuGPmU (J)Z
 	public fun setOutputActive (Z)V
 }
 
 public final class com/letta/mobile/data/voice/engine/VoiceEar$DefaultImpls {
+	public static fun openFollowUpWindow (Lcom/letta/mobile/data/voice/engine/VoiceEar;)Z
 	public static fun retry--NuGPmU (Lcom/letta/mobile/data/voice/engine/VoiceEar;J)Z
 	public static fun setOutputActive (Lcom/letta/mobile/data/voice/engine/VoiceEar;Z)V
 }
@@ -77780,6 +77845,13 @@ public final class com/letta/mobile/data/voice/engine/VoiceEarEvent$Failed : com
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getError ()Lcom/letta/mobile/data/voice/VoiceError;
 	public final fun getRetry-YTo8GjY ()Lcom/letta/mobile/data/voice/CapturedAudioHandle;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/engine/VoiceEarEvent$FollowUpClosed : com/letta/mobile/data/voice/engine/VoiceEarEvent {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/engine/VoiceEarEvent$FollowUpClosed;
+	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -77923,6 +77995,17 @@ public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$Completed 
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$EscalateToCall : com/letta/mobile/data/voice/engine/VoiceReplyEvent {
+	public fun <init> (Lcom/letta/mobile/data/voice/CallEscalation;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/CallEscalation;
+	public final fun copy (Lcom/letta/mobile/data/voice/CallEscalation;)Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$EscalateToCall;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$EscalateToCall;Lcom/letta/mobile/data/voice/CallEscalation;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$EscalateToCall;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEscalation ()Lcom/letta/mobile/data/voice/CallEscalation;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$Failed : com/letta/mobile/data/voice/engine/VoiceReplyEvent {
 	public fun <init> (Lcom/letta/mobile/data/voice/VoiceError;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/VoiceError;
@@ -77937,6 +78020,17 @@ public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$Failed : c
 public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$PartEnded : com/letta/mobile/data/voice/engine/VoiceReplyEvent {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$PartEnded;
 	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$Segment : com/letta/mobile/data/voice/engine/VoiceReplyEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-WHRWuv8 ()Ljava/lang/String;
+	public final fun copy-8iZQIHs (Ljava/lang/String;)Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$Segment;
+	public static synthetic fun copy-8iZQIHs$default (Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$Segment;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/engine/VoiceReplyEvent$Segment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText-WHRWuv8 ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -78469,6 +78563,7 @@ public final class com/letta/mobile/data/voice/host/client/HostSpeechCatalog : c
 public final class com/letta/mobile/data/voice/host/client/HostSpeechSynthesizer : com/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer {
 	public fun <init> (Lcom/letta/mobile/data/voice/host/HostVoiceEndpoint;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/HostVoiceEndpoint;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun stream-NBCv0N8 (Lcom/letta/mobile/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
 	public fun stream-ZkLOLLg (Ljava/lang/String;F)Lkotlinx/coroutines/flow/Flow;
 	public fun stream-lLqmRqw (Ljava/lang/String;FLcom/letta/mobile/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
 	public fun warm (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -78562,6 +78657,255 @@ public final class com/letta/mobile/data/voice/host/client/VoiceRoute$Host : com
 	public final fun getOrigin-ESyFULw ()Ljava/lang/String;
 	public final fun getStatus ()Lcom/letta/mobile/data/voice/host/HostVoiceSetupStatus;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostAgentRef {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostAgentRef;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostConversationRef {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostConversationRef;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnException : java/lang/Exception {
+	public fun <init> (Lcom/letta/mobile/data/voice/VoiceErrorCode;)V
+	public final fun getCode ()Lcom/letta/mobile/data/voice/VoiceErrorCode;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$Accepted : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-vm614TI ()Ljava/lang/String;
+	public final fun component2-Iws9YdU ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun copy-3SBMu6E (Ljava/lang/String;Ljava/lang/String;Z)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Accepted;
+	public static synthetic fun copy-3SBMu6E$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Accepted;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Accepted;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-vm614TI ()Ljava/lang/String;
+	public final fun getConversation-Iws9YdU ()Ljava/lang/String;
+	public final fun getDuplicate ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$Decision : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public final fun component2 ()Z
+	public final fun copy (Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;Z)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Decision;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Decision;Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Decision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRoute ()Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public final fun getWantsSeedAudio ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$Done : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public final fun copy (Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Done;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Done;Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Done;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$QuickAction : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public fun <init> (Lcom/letta/mobile/data/voice/VoiceActionDecision;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/VoiceActionDecision;
+	public final fun copy (Lcom/letta/mobile/data/voice/VoiceActionDecision;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$QuickAction;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$QuickAction;Lcom/letta/mobile/data/voice/VoiceActionDecision;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$QuickAction;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Lcom/letta/mobile/data/voice/VoiceActionDecision;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$ReplyText : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public final fun component2 ()I
+	public final fun component3-WHRWuv8 ()Ljava/lang/String;
+	public final fun copy-W_cGgV4 (Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$ReplyText;
+	public static synthetic fun copy-W_cGgV4$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$ReplyText;Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$ReplyText;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public final fun getSegment ()I
+	public final fun getText-WHRWuv8 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$Speech : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public fun <init> (ILcom/letta/mobile/data/voice/audio/PcmChunk;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcom/letta/mobile/data/voice/audio/PcmChunk;
+	public final fun copy (ILcom/letta/mobile/data/voice/audio/PcmChunk;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Speech;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Speech;ILcom/letta/mobile/data/voice/audio/PcmChunk;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Speech;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Lcom/letta/mobile/data/voice/audio/PcmChunk;
+	public final fun getSegment ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$SpeechGap : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$SpeechGap;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$SpeechGap;IILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$SpeechGap;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSegment ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnItem$Transcript : com/letta/mobile/data/voice/host/client/turn/HostTurnItem {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-WHRWuv8 ()Ljava/lang/String;
+	public final fun copy-8iZQIHs (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Transcript;
+	public static synthetic fun copy-8iZQIHs$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Transcript;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnItem$Transcript;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText-WHRWuv8 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/client/turn/HostTurnLink {
+	public abstract fun cancelTurn-ZJsSNJ0 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startTurn (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;Ljava/lang/String;Lcom/letta/mobile/data/voice/audio/AudioClip;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;Ljava/lang/String;Lcom/letta/mobile/data/voice/audio/AudioClip;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-irD9MkY ()Ljava/lang/String;
+	public final fun component2-WHRWuv8 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;
+	public final fun component4-Zrj3lPE ()Ljava/lang/String;
+	public final fun component5 ()Lcom/letta/mobile/data/voice/audio/AudioClip;
+	public final fun copy-diuhhmg (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;Ljava/lang/String;Lcom/letta/mobile/data/voice/audio/AudioClip;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;
+	public static synthetic fun copy-diuhhmg$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;Ljava/lang/String;Lcom/letta/mobile/data/voice/audio/AudioClip;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Lcom/letta/mobile/data/voice/audio/AudioClip;
+	public final fun getFollowUpOf-Zrj3lPE ()Ljava/lang/String;
+	public final fun getTarget ()Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget;
+	public final fun getText-WHRWuv8 ()Ljava/lang/String;
+	public final fun getTurn-irD9MkY ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/client/turn/HostTurnTarget {
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Agent : com/letta/mobile/data/voice/host/client/turn/HostTurnTarget {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-vm614TI ()Ljava/lang/String;
+	public final fun component2-Uggru4g ()Ljava/lang/String;
+	public final fun copy-Euf26_Y (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Agent;
+	public static synthetic fun copy-Euf26_Y$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Agent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Agent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-vm614TI ()Ljava/lang/String;
+	public final fun getConversation-Uggru4g ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Primary : com/letta/mobile/data/voice/host/client/turn/HostTurnTarget {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Primary;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Wake : com/letta/mobile/data/voice/host/client/turn/HostTurnTarget {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-dvGwt6k ()Ljava/lang/String;
+	public final fun copy-QsSW41Q (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Wake;
+	public static synthetic fun copy-QsSW41Q$default (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Wake;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnTarget$Wake;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getModel-dvGwt6k ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/ReplyKind : java/lang/Enum {
+	public static final field ACK Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public static final field ANSWER Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public static final field CONFIRMATION Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/client/turn/ReplyKind;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/TriageRoute : java/lang/Enum {
+	public static final field ANSWER Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static final field ESCALATE Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static final field IGNORE Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static final field LOOKUP Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static final field QUICK_ACTION Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/TurnEnd : java/lang/Enum {
+	public static final field AGENT_UNAVAILABLE Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static final field ANSWERED Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static final field ESCALATED Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static final field IGNORED Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static final field QUICK_ACTION Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+	public static fun values ()[Lcom/letta/mobile/data/voice/host/client/turn/TurnEnd;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/V2HostTurnLink : com/letta/mobile/data/voice/host/client/turn/HostTurnLink {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;)V
+	public fun cancelTurn-ZJsSNJ0 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun startTurn (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/letta/mobile/data/voice/host/client/turn/WakeModelRef {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/client/turn/WakeModelRef;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/voice/host/v2/DeviceChangeReason : java/lang/Enum {
@@ -80929,6 +81273,7 @@ public final class com/letta/mobile/data/voice/local/LocalVoiceEar : com/letta/m
 	public fun commitTurn ()V
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun listen ()Lkotlinx/coroutines/flow/Flow;
+	public fun openFollowUpWindow ()Z
 	public fun retry--NuGPmU (J)Z
 	public fun setOutputActive (Z)V
 }
@@ -80946,6 +81291,16 @@ public final class com/letta/mobile/data/voice/local/nucleus/NucleusLocalSpeechR
 
 public final class com/letta/mobile/data/voice/local/nucleus/NucleusLocalSpeechRecognizer_androidKt {
 	public static final fun androidLocalSpeechRecognizer (Landroid/content/Context;)Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
+}
+
+public abstract interface class com/letta/mobile/data/voice/loop/MicrophoneHandoff {
+	public static final field Companion Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff$Companion;
+	public abstract fun reclaim ()V
+	public abstract fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/loop/MicrophoneHandoff$Companion {
+	public final fun getNone ()Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;
 }
 
 public final class com/letta/mobile/data/voice/loop/ReplySegmentation {
@@ -80968,14 +81323,17 @@ public final class com/letta/mobile/data/voice/loop/ReplySegmentation {
 }
 
 public final class com/letta/mobile/data/voice/loop/VoiceEngines {
-	public fun <init> (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/engine/VoiceEar;
 	public final fun component2 ()Lcom/letta/mobile/data/voice/engine/VoiceResponder;
 	public final fun component3 ()Lcom/letta/mobile/data/voice/engine/VoiceMouth;
-	public final fun copy (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;)Lcom/letta/mobile/data/voice/loop/VoiceEngines;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/loop/VoiceEngines;Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/loop/VoiceEngines;
+	public final fun component4 ()Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;
+	public final fun copy (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;)Lcom/letta/mobile/data/voice/loop/VoiceEngines;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/loop/VoiceEngines;Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/engine/VoiceResponder;Lcom/letta/mobile/data/voice/engine/VoiceMouth;Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/loop/VoiceEngines;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEar ()Lcom/letta/mobile/data/voice/engine/VoiceEar;
+	public final fun getHandoff ()Lcom/letta/mobile/data/voice/loop/MicrophoneHandoff;
 	public final fun getMouth ()Lcom/letta/mobile/data/voice/engine/VoiceMouth;
 	public final fun getResponder ()Lcom/letta/mobile/data/voice/engine/VoiceResponder;
 	public fun hashCode ()I
@@ -80989,6 +81347,7 @@ public final class com/letta/mobile/data/voice/loop/VoiceLoop {
 	public final fun close ()V
 	public final fun conversationChanged ()V
 	public final fun endTurn ()V
+	public final fun getEscalations ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun onKey (Lcom/letta/mobile/data/voice/activation/KeyDecision;Lcom/letta/mobile/data/voice/activation/VoiceActivationKind;)V
 	public final fun retryCapture ()V
@@ -81134,6 +81493,183 @@ public final class com/letta/mobile/data/voice/output/VoiceTurnClock {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/pipeline/HostTurnSpeech : com/letta/mobile/data/voice/endpoint/StreamingSpeechSynthesizer {
+	public fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;)V
+	public fun stream-NBCv0N8 (Lcom/letta/mobile/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
+	public fun stream-ZkLOLLg (Ljava/lang/String;F)Lkotlinx/coroutines/flow/Flow;
+	public fun stream-lLqmRqw (Ljava/lang/String;FLcom/letta/mobile/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
+	public fun warm (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/HostTurns {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnLink;Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun cancel-ZJsSNJ0 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun forget-5K_7jyg (Ljava/lang/String;)V
+	public final fun open (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun speech-Yjzea5U (Ljava/lang/String;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/ServerTriageEar : com/letta/mobile/data/voice/engine/VoiceEar {
+	public fun <init> (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/engine/VoiceEar;Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun commitTurn ()V
+	public fun listen ()Lkotlinx/coroutines/flow/Flow;
+	public fun openFollowUpWindow ()Z
+	public fun retry--NuGPmU (J)Z
+	public fun setOutputActive (Z)V
+}
+
+public abstract interface class com/letta/mobile/data/voice/pipeline/TriageContext {
+	public static final field Companion Lcom/letta/mobile/data/voice/pipeline/TriageContext$Companion;
+	public abstract fun forTurn-GEFShFE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/voice/audio/AudioClip;)Lcom/letta/mobile/data/voice/host/client/turn/HostTurnRequest;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TriageContext$Companion {
+	public final fun getPrimary ()Lcom/letta/mobile/data/voice/pipeline/TriageContext;
+	public final fun of (Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/data/voice/pipeline/TriageContext;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TriageResponder : com/letta/mobile/data/voice/engine/VoiceResponder {
+	public fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun respond (Lcom/letta/mobile/data/voice/VoiceUtterance;)Lcom/letta/mobile/data/voice/engine/VoiceReply;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TurnBinding {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-vm614TI ()Ljava/lang/String;
+	public final fun component2-Iws9YdU ()Ljava/lang/String;
+	public final fun copy-7bcHuso (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/pipeline/TurnBinding;
+	public static synthetic fun copy-7bcHuso$default (Lcom/letta/mobile/data/voice/pipeline/TurnBinding;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/pipeline/TurnBinding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-vm614TI ()Ljava/lang/String;
+	public final fun getConversation-Iws9YdU ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/pipeline/TurnIds {
+	public static final field Companion Lcom/letta/mobile/data/voice/pipeline/TurnIds$Companion;
+	public abstract fun next-irD9MkY ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TurnIds$Companion {
+	public final fun getRandom ()Lcom/letta/mobile/data/voice/pipeline/TurnIds;
+}
+
+public abstract interface class com/letta/mobile/data/voice/pipeline/TurnTriage {
+	public abstract fun getTurn-irD9MkY ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TurnTriage$Decided : com/letta/mobile/data/voice/pipeline/TurnTriage {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZLcom/letta/mobile/data/voice/VoiceActionDecision;Ljava/lang/String;Lcom/letta/mobile/data/voice/pipeline/TurnBinding;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZLcom/letta/mobile/data/voice/VoiceActionDecision;Ljava/lang/String;Lcom/letta/mobile/data/voice/pipeline/TurnBinding;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-irD9MkY ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public final fun component3 ()Z
+	public final fun component4 ()Lcom/letta/mobile/data/voice/VoiceActionDecision;
+	public final fun component5-r0nVoFo ()Ljava/lang/String;
+	public final fun component6 ()Lcom/letta/mobile/data/voice/pipeline/TurnBinding;
+	public final fun copy-XSGqNps (Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZLcom/letta/mobile/data/voice/VoiceActionDecision;Ljava/lang/String;Lcom/letta/mobile/data/voice/pipeline/TurnBinding;)Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Decided;
+	public static synthetic fun copy-XSGqNps$default (Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Decided;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;ZLcom/letta/mobile/data/voice/VoiceActionDecision;Ljava/lang/String;Lcom/letta/mobile/data/voice/pipeline/TurnBinding;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Decided;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAck-r0nVoFo ()Ljava/lang/String;
+	public final fun getAction ()Lcom/letta/mobile/data/voice/VoiceActionDecision;
+	public final fun getBinding ()Lcom/letta/mobile/data/voice/pipeline/TurnBinding;
+	public final fun getRoute ()Lcom/letta/mobile/data/voice/host/client/turn/TriageRoute;
+	public fun getTurn-irD9MkY ()Ljava/lang/String;
+	public final fun getWantsSeedAudio ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/TurnTriage$Failed : com/letta/mobile/data/voice/pipeline/TurnTriage {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceErrorCode;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-irD9MkY ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/voice/VoiceErrorCode;
+	public final fun copy-ZJsSNJ0 (Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceErrorCode;)Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Failed;
+	public static synthetic fun copy-ZJsSNJ0$default (Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Failed;Ljava/lang/String;Lcom/letta/mobile/data/voice/VoiceErrorCode;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/pipeline/TurnTriage$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Lcom/letta/mobile/data/voice/VoiceErrorCode;
+	public fun getTurn-irD9MkY ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/VoiceHostMouth : com/letta/mobile/data/voice/engine/VoiceMouth {
+	public fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/voice/endpoint/MouthOptions;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/voice/endpoint/MouthOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun flush ()V
+	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
+	public fun speak (Lcom/letta/mobile/data/voice/engine/SpeechSegment;)V
+	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/factory/HostTriageEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
+	public fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
+	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
+	public fun listensOnServer (Lcom/letta/mobile/data/voice/session/VoiceSetup;)Z
+}
+
+public abstract interface class com/letta/mobile/data/voice/pipeline/factory/HostTurnAccess {
+	public abstract fun link ()Lcom/letta/mobile/data/voice/host/client/turn/HostTurnLink;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/factory/HostTurnAccessOverKt {
+	public static final fun asAccess (Lcom/letta/mobile/data/voice/host/client/turn/HostTurnLink;)Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;
+	public static final fun turnAccess (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;)Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/HostWakeAssets : com/letta/mobile/data/voice/wake/assets/WakeWordAssets {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lokio/FileSystem;Lokio/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public fun ensure (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun remove (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/HostWakeWords : com/letta/mobile/data/voice/session/choice/WakeWordProvider {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/SharedMicrophone {
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/audio/AudioFrameSource;Lkotlinx/coroutines/CoroutineScope;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/audio/AudioFrameSource;Lkotlinx/coroutines/CoroutineScope;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun earSource (Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+	public final fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
+	public final fun getListenerSource ()Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+	public final fun hold ()V
+	public final fun unhold ()V
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandby : com/letta/mobile/data/voice/session/choice/SharedEarMicrophone, com/letta/mobile/data/voice/session/choice/WakeActivations {
+	public fun <init> (Lcom/letta/mobile/data/voice/session/choice/WakeWordKit;Lcom/letta/mobile/data/voice/pipeline/wake/SharedMicrophone;)V
+	public final fun appSpeaking (Z)V
+	public fun earShares (Z)V
+	public fun earSource ()Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+	public fun getActivations ()Lkotlinx/coroutines/flow/Flow;
+	public fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
+	public fun listening (Z)V
+	public fun reclaim ()V
+	public fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun wakeModel-Z05mLJ4 ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandbyHolder : com/letta/mobile/data/voice/session/choice/WakeActivations {
+	public fun <init> (Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)V
+	public fun getActivations ()Lkotlinx/coroutines/flow/Flow;
+	public fun listening (Z)V
+	public fun reclaim ()V
+	public final fun standby ()Lcom/letta/mobile/data/voice/pipeline/wake/WakeStandby;
+}
+
+public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandbyKt {
+	public static final fun earMicrophone (Lcom/letta/mobile/data/voice/pipeline/wake/WakeStandby;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+}
+
 public final class com/letta/mobile/data/voice/responder/ChatReplyPolicy {
 	public fun <init> ()V
 	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -81202,6 +81738,7 @@ public final class com/letta/mobile/data/voice/responder/VoiceChatRow {
 
 public abstract interface class com/letta/mobile/data/voice/responder/VoiceChatSession {
 	public fun getAgentId ()Ljava/lang/String;
+	public fun getFocusedAgentId ()Ljava/lang/String;
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun send-iyX4eW4 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stopRun ()V
@@ -81209,6 +81746,7 @@ public abstract interface class com/letta/mobile/data/voice/responder/VoiceChatS
 
 public final class com/letta/mobile/data/voice/responder/VoiceChatSession$DefaultImpls {
 	public static fun getAgentId (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;)Ljava/lang/String;
+	public static fun getFocusedAgentId (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/voice/responder/VoiceChatState {
@@ -81294,6 +81832,7 @@ public final class com/letta/mobile/data/voice/responder/chat/ChatVoiceChatSessi
 	public fun <init> (Lcom/letta/mobile/ui/chat/session/ChatSessionPort;Lcom/letta/mobile/data/chat/sentruns/IdentifiedChatSend;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;)V
 	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/session/ChatSessionPort;Lcom/letta/mobile/data/chat/sentruns/IdentifiedChatSend;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getAgentId ()Ljava/lang/String;
+	public fun getFocusedAgentId ()Ljava/lang/String;
 	public fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun send-iyX4eW4 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stopRun ()V
@@ -81385,9 +81924,10 @@ public final class com/letta/mobile/data/voice/routing/WakeCatalogEntry {
 }
 
 public final class com/letta/mobile/data/voice/session/EndpointVoiceEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
+	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lcom/letta/mobile/data/voice/session/VoiceSetup;)Z
 }
 
@@ -81421,11 +81961,13 @@ public abstract interface class com/letta/mobile/data/voice/session/VoiceAudio {
 	public abstract fun microphone (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
 	public abstract fun speaker ()Lcom/letta/mobile/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public fun wakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceAudio$DefaultImpls {
 	public static fun localRecognizer (Lcom/letta/mobile/data/voice/session/VoiceAudio;)Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
 	public static fun speaker (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public static fun wakeWords (Lcom/letta/mobile/data/voice/session/VoiceAudio;)Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
 }
 
 public abstract interface class com/letta/mobile/data/voice/session/VoiceChatSessions {
@@ -81439,10 +81981,12 @@ public final class com/letta/mobile/data/voice/session/VoiceEndpointRules {
 
 public abstract interface class com/letta/mobile/data/voice/session/VoiceEngineFactory {
 	public abstract fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
+	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lcom/letta/mobile/data/voice/session/VoiceSetup;)Z
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceEngineFactory$DefaultImpls {
+	public static fun getWakeActivations (Lcom/letta/mobile/data/voice/session/VoiceEngineFactory;)Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
 	public static fun listensOnServer (Lcom/letta/mobile/data/voice/session/VoiceEngineFactory;Lcom/letta/mobile/data/voice/session/VoiceSetup;)Z
 }
 
@@ -81480,6 +82024,7 @@ public final class com/letta/mobile/data/voice/session/VoiceModeController {
 	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceChatSessions;Lcom/letta/mobile/data/voice/session/VoiceSetupStore;Lcom/letta/mobile/data/voice/session/VoiceEngineFactory;Lcom/letta/mobile/data/voice/session/MicrophoneAccess;Lcom/letta/mobile/data/voice/loop/VoiceLoopRuntime;Lcom/letta/mobile/data/voice/VoiceLoopConfig;Lkotlin/time/TimeSource;Lcom/letta/mobile/data/voice/session/telemetry/VoiceTelemetrySink;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceChatSessions;Lcom/letta/mobile/data/voice/session/VoiceSetupStore;Lcom/letta/mobile/data/voice/session/VoiceEngineFactory;Lcom/letta/mobile/data/voice/session/MicrophoneAccess;Lcom/letta/mobile/data/voice/loop/VoiceLoopRuntime;Lcom/letta/mobile/data/voice/VoiceLoopConfig;Lkotlin/time/TimeSource;Lcom/letta/mobile/data/voice/session/telemetry/VoiceTelemetrySink;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBargeInByVoice ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getCalls ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getControls ()Lcom/letta/mobile/data/voice/output/VoiceSessionControls;
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMicrophoneLevel ()Lkotlinx/coroutines/flow/StateFlow;
@@ -81613,10 +82158,11 @@ public final class com/letta/mobile/data/voice/session/VoicePress : java/lang/En
 
 public final class com/letta/mobile/data/voice/session/VoiceSetup {
 	public fun <init> ()V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun bargeInByVoice (Z)Z
 	public final fun component1 ()Lcom/letta/mobile/data/voice/VoiceEndpointSettings;
+	public final fun component10 ()Z
 	public final fun component2 ()Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;
 	public final fun component3 ()Z
 	public final fun component4 ()Z
@@ -81624,8 +82170,9 @@ public final class com/letta/mobile/data/voice/session/VoiceSetup {
 	public final fun component6 ()Lcom/letta/mobile/data/voice/session/VoiceTuning;
 	public final fun component7 ()Z
 	public final fun component8-ESyFULw ()Ljava/lang/String;
-	public final fun copy-WTg1Aig (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;)Lcom/letta/mobile/data/voice/session/VoiceSetup;
-	public static synthetic fun copy-WTg1Aig$default (Lcom/letta/mobile/data/voice/session/VoiceSetup;Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/session/VoiceSetup;
+	public final fun component9 ()Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
+	public final fun copy-Braj6lI (Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;Z)Lcom/letta/mobile/data/voice/session/VoiceSetup;
+	public static synthetic fun copy-Braj6lI$default (Lcom/letta/mobile/data/voice/session/VoiceSetup;Lcom/letta/mobile/data/voice/VoiceEndpointSettings;Lcom/letta/mobile/data/voice/consent/VoiceEndpointGrants;ZZLcom/letta/mobile/data/voice/session/VoiceListening;Lcom/letta/mobile/data/voice/session/VoiceTuning;ZLjava/lang/String;Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/session/VoiceSetup;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun gapFor (Lcom/letta/mobile/data/voice/host/client/VoiceRoute;Z)Lcom/letta/mobile/data/voice/session/VoiceSetupGap;
 	public final fun getConsented ()Z
@@ -81639,8 +82186,10 @@ public final class com/letta/mobile/data/voice/session/VoiceSetup {
 	public final fun getInterruptBySpeaking ()Z
 	public final fun getListening ()Lcom/letta/mobile/data/voice/session/VoiceListening;
 	public final fun getLivePartials ()Z
+	public final fun getPipeline ()Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
 	public final fun getPrefersDevice ()Z
 	public final fun getTuning ()Lcom/letta/mobile/data/voice/session/VoiceTuning;
+	public final fun getWakeWord ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -81680,10 +82229,12 @@ public final class com/letta/mobile/data/voice/session/VoiceSetupStore {
 	public static final field KEY_INTERRUPT_BY_SPEAKING Ljava/lang/String;
 	public static final field KEY_LISTENING Ljava/lang/String;
 	public static final field KEY_LIVE_PARTIALS Ljava/lang/String;
+	public static final field KEY_PIPELINE Ljava/lang/String;
 	public static final field KEY_SPEECH_MODEL Ljava/lang/String;
 	public static final field KEY_SPEECH_SPEED Ljava/lang/String;
 	public static final field KEY_TRANSCRIPTION_MODEL Ljava/lang/String;
 	public static final field KEY_VOICE Ljava/lang/String;
+	public static final field KEY_WAKE_WORD Ljava/lang/String;
 	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
 	public final fun acknowledgeHostAudio-tOAuN5g (Ljava/lang/String;)V
 	public final fun apiKey ()Lcom/letta/mobile/data/voice/endpoint/SpeechApiKey;
@@ -81701,6 +82252,7 @@ public final class com/letta/mobile/data/voice/session/VoiceSetupStore {
 	public final fun setInterruptBySpeaking (Z)V
 	public final fun setListening (Lcom/letta/mobile/data/voice/session/VoiceListening;)V
 	public final fun setLivePartials (Ljava/lang/Boolean;)V
+	public final fun setPipelineAndWakeWord (Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;Z)V
 	public final fun setSpeechSpeed-gQWBY28 (F)V
 }
 
@@ -81724,6 +82276,47 @@ public final class com/letta/mobile/data/voice/session/VoiceTuning {
 	public final fun getSpeechSpeed-DPQ_umU ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/session/choice/SharedEarMicrophone : com/letta/mobile/data/voice/loop/MicrophoneHandoff {
+	public abstract fun earShares (Z)V
+	public abstract fun earSource ()Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+	public abstract fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
+}
+
+public final class com/letta/mobile/data/voice/session/choice/VoicePipeline : java/lang/Enum {
+	public static final field CASCADE Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
+	public static final field HOST_TRIAGE Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
+	public static fun values ()[Lcom/letta/mobile/data/voice/session/choice/VoicePipeline;
+}
+
+public abstract interface class com/letta/mobile/data/voice/session/choice/WakeActivations {
+	public abstract fun getActivations ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun listening (Z)V
+	public abstract fun reclaim ()V
+}
+
+public final class com/letta/mobile/data/voice/session/choice/WakeWordEnvironment {
+	public fun <init> (Lokio/FileSystem;Lokio/Path;Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory;Z)V
+	public final fun getAllowDevOnly ()Z
+	public final fun getDirectory ()Lokio/Path;
+	public final fun getFileSystem ()Lokio/FileSystem;
+	public final fun getInference ()Lcom/letta/mobile/data/voice/wake/openwakeword/OpenWakeWordInferenceFactory;
+}
+
+public final class com/letta/mobile/data/voice/session/choice/WakeWordKit {
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/wake/WakeWordEngines;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/wake/WakeWordEngines;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEngines ()Lcom/letta/mobile/data/voice/wake/WakeWordEngines;
+	public final fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
+	public final fun getPhrases ()Ljava/util/List;
+	public final fun getPreferredEngine-3zlmQBM ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/session/choice/WakeWordProvider {
+	public abstract fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/voice/session/migration/VoiceSetupMigration {
@@ -82307,6 +82900,7 @@ public final class com/letta/mobile/data/voice/vad/ear/VadVoiceEar : com/letta/m
 	public fun close ()V
 	public fun commitTurn ()V
 	public fun listen ()Lkotlinx/coroutines/flow/Flow;
+	public fun openFollowUpWindow ()Z
 	public fun retry--NuGPmU (J)Z
 	public fun setOutputActive (Z)V
 }
