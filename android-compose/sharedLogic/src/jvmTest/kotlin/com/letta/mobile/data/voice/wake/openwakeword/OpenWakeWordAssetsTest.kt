@@ -6,11 +6,6 @@ import com.letta.mobile.data.voice.wake.assets.WakeWordAssetState
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import okio.ByteString.Companion.toByteString
-import okio.FileSystem
-import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -21,6 +16,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okio.ByteString.Companion.toByteString
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 
 class OpenWakeWordAssetsTest {
     @Test
@@ -123,6 +127,43 @@ class OpenWakeWordAssetsTest {
             val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
             assertEquals(OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH), assets.refreshCatalog())
             assertNull(assets.catalog.value)
+            assets.close()
+        }
+    }
+
+    @Test
+    fun devOnlyModelsAreNotOfferedUnlessAllowed() = runBlocking {
+        withDirectory { directory ->
+            val bytes = "model bytes".encodeToByteArray()
+            val devOnly = catalog(bytes).replace("\"devOnly\":false", "\"devOnly\":true")
+            val engine = MockEngine { respond(devOnly) }
+            val release = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
+            val offered = assertIs<OpenWakeWordCatalogResult.Ready>(release.refreshCatalog()).catalog
+            assertEquals(emptyList(), offered.entries)
+            release.close()
+            val debug = OpenWakeWordAssets(
+                "https://voice.example", MockEngine { respond(devOnly) }, FileSystem.SYSTEM, directory.toOkioPath(),
+                allowDevOnly = true,
+            ) { true }
+            val all = assertIs<OpenWakeWordCatalogResult.Ready>(debug.refreshCatalog()).catalog
+            assertEquals(listOf("model"), all.entries.map { it.modelId.value })
+            debug.close()
+        }
+    }
+
+    @Test
+    fun cancelledEnsureDoesNotLeaveStateDownloading() = runBlocking {
+        withDirectory { directory ->
+            val bytes = "model bytes".encodeToByteArray()
+            val engine = MockEngine { request ->
+                if (request.url.encodedPath.endsWith("model.onnx")) { delay(30_000); respond(bytes) } else respond(catalog(bytes))
+            }
+            val assets = OpenWakeWordAssets("https://voice.example", engine, FileSystem.SYSTEM, directory.toOkioPath()) { true }
+            val entry = assertIs<OpenWakeWordCatalogResult.Ready>(assets.refreshCatalog()).catalog.entries.single()
+            val job = launch { assets.ensure(listOf(entry.asset)) }
+            withTimeout(5_000) { assets.state.first { it is WakeWordAssetState.Downloading } }
+            job.cancelAndJoin()
+            assertEquals(WakeWordAssetState.Missing, assets.state.value)
             assets.close()
         }
     }

@@ -43,6 +43,8 @@ class OpenWakeWordAssets(
     private val fileSystem: FileSystem,
     private val directory: Path,
     requestTimeoutMillis: Long = DEFAULT_REQUEST_TIMEOUT_MILLIS,
+    /** Whether dev-only (non-commercial) models may be offered; only debuggable builds pass true. */
+    private val allowDevOnly: Boolean = false,
     private val isEnabled: () -> Boolean,
 ) : WakeWordAssets {
     private val base = validateOrigin(origin)
@@ -58,7 +60,7 @@ class OpenWakeWordAssets(
     }
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<WakeWordAssetState>(WakeWordAssetState.Missing)
-    private val mutableCatalog = MutableStateFlow(loadPersistedCatalog())
+    private val mutableCatalog = MutableStateFlow(loadPersistedCatalog()?.offerable(allowDevOnly))
 
     /** Last verified host catalog: persisted from an earlier refresh, or fetched by [refreshCatalog]. */
     val catalog: StateFlow<OpenWakeWordCatalog?> = mutableCatalog
@@ -81,9 +83,10 @@ class OpenWakeWordAssets(
         val parsed = decodeCatalog(document)
             ?: return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.DIGEST_MISMATCH)
         if (!isEnabled()) return@withLock OpenWakeWordCatalogResult.Failed(WakeAssetFailure.NOT_ENABLED)
-        mutableCatalog.value = parsed
+        val offered = parsed.offerable(allowDevOnly)
+        mutableCatalog.value = offered
         persistCatalog(document)
-        OpenWakeWordCatalogResult.Ready(parsed)
+        OpenWakeWordCatalogResult.Ready(offered)
     }
 
     private fun loadPersistedCatalog(): OpenWakeWordCatalog? = try {
@@ -112,7 +115,12 @@ class OpenWakeWordAssets(
         if (!isEnabled()) return@withLock fail(WakeAssetFailure.NOT_ENABLED)
         val allowed = whitelist()
         if (required.any { allowed[it.id] != it }) return@withLock fail(WakeAssetFailure.NOT_WHITELISTED)
-        val failure = provision(required.distinctBy { it.id }, required.size)
+        val failure = try {
+            provision(required.distinctBy { it.id }, required.size)
+        } catch (cancelled: CancellationException) {
+            mutableState.value = WakeWordAssetState.Missing
+            throw cancelled
+        }
         if (failure != null) return@withLock fail(failure)
         val handles = required.associate { it.id to FileWakeAssetHandle(it, fileSystem, directory / it.id.value) }
         WakeWordAssetState.Ready(ReadyWakeWordAssets(handles)).also { mutableState.value = it }
