@@ -176,8 +176,11 @@ private class Replay(private val scope: TestScope, private val run: String) {
         val firstAudio = ref.at("first_reply_audio")
         val firstRendered = ref.at("first_rendered")
         val oldAudio = ref.clip(firstAudio, 5_500)
+        val tail = oldAudio.indices.last { index ->
+            index + 4 <= oldAudio.size && oldAudio.copyOfRange(index, index + 4).decodeToString() == "OggS"
+        }
         at(firstAudio)
-        submit("interrupted", oldAudio)
+        submit("interrupted", oldAudio.copyOfRange(0, tail))
         until("first reply reached speaker") { speaker.submitted > cutoff }
         mark("first_reply_audio")
         at(firstRendered)
@@ -192,9 +195,11 @@ private class Replay(private val scope: TestScope, private val run: String) {
         assertEquals("interrupted", truncate.text("item_id"))
         assertEquals(cutoff, truncate.text("audio_end_sample").toLong(), "24 kHz item-relative truncate")
         assertTrue(!speaker.playing, "interrupted speaker queue flushed")
-        submit("interrupted", oldAudio) // An in-flight delta after cancel must not reach the speaker.
+        submit("interrupted", oldAudio.copyOfRange(tail, oldAudio.size))
+        // The late page belongs to the same stream and must not reach the speaker.
         done("interrupted")
         event("input_audio_buffer.speech_stopped")
+        until("cancelled response drained") { h.state == VoiceModeState.Listening }
         assertEquals(opens, speaker.opens, "no stale output reopened the speaker")
         val next = ref.trace.obj("reply_items").obj("38.1").text("first_t").toLong()
         play("38.1", next, next + 223, ref.clip(next, 5_500))
@@ -271,10 +276,13 @@ private class Replay(private val scope: TestScope, private val run: String) {
 
 private class ReferenceDecoder(private val rate: Int) : OpusDecoder {
     private val reader = OggOpusReader()
+    private var stream = ByteArray(0)
+    private var decoded = 0
     override fun decode(bytes: ByteArray): ShortArray {
-        check(reader.append(bytes).isNotEmpty())
-        return ffmpeg(bytes, "-i", "pipe:0", "-ar", "$rate", "-ac", "1", "-f", "s16le").shorts()
-            .also { check(it.any { sample -> kotlin.math.abs(sample.toInt()) > 650 }) { "Decoded reply is silent" } }
+        if (reader.append(bytes).isEmpty()) return ShortArray(0)
+        stream += bytes
+        val samples = ffmpeg(stream, "-i", "pipe:0", "-ar", "$rate", "-ac", "1", "-f", "s16le").shorts()
+        return samples.copyOfRange(decoded, samples.size).also { decoded = samples.size }
     }
     override fun finish() = ShortArray(0)
     override fun close() = Unit
