@@ -74,7 +74,7 @@ internal fun shellPanelSections(
     canvasHeaderEnd: (@Composable () -> Unit)? = null,
     onJump: ((line: Int) -> Unit)? = null,
 ): List<RosterSection<ShellPanelItem>> {
-    val canvases = RosterSection(
+    val canvases = RosterSection<ShellPanelItem>(
         key = CANVASES_SECTION,
         items = state.canvases.map(ShellPanelItem::Canvas),
         title = "Canvases",
