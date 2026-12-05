@@ -81,7 +81,8 @@ internal class ServerTriageEarHarness : TriageEarHarness {
     }
 
     override suspend fun say(words: String) {
-        until { it.any { event -> event == VoiceEarEvent.ListeningStarted } && recognizer.recognitions.isNotEmpty() }
+        // The recogniser announces it is listening with Ready, which this sends: wait for its recognition to be collected.
+        withTimeout(WAIT_MS) { while (recognizer.recognitions.lastOrNull()?.collecting != true) delay(POLL_MS) }
         val before = recognizer.recognitions.size
         recognizer.current.send(
             LocalRecognitionEvent.Ready,

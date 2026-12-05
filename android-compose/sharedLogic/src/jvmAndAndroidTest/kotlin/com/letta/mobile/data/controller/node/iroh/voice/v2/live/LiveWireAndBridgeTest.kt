@@ -57,7 +57,15 @@ internal class LiveVoiceWireTest : FunSpec({
     )
     events.forEach { event ->
         test("event ${event::class.simpleName} round-trips") {
-            LiveVoiceWire.decodeEvent(LiveVoiceWire.encode(event)) shouldBe event
+            val decoded = LiveVoiceWire.decodeEvent(LiveVoiceWire.encode(event))
+            if (event is LiveVoiceEvent.TextDelta) {
+                // A plain class (it carries words, so no generated toString): compare its fields.
+                val delta = decoded.shouldBeInstanceOf<LiveVoiceEvent.TextDelta>()
+                delta.itemId shouldBe event.itemId
+                delta.text shouldBe event.text
+            } else {
+                decoded shouldBe event
+            }
         }
     }
     test("audio delta round-trips with its item and bytes") {

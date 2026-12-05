@@ -18,7 +18,8 @@ import io.kotest.property.checkAll
  * any probabilities; and every outcome that the loop can act on maps to a loop decision.
  */
 abstract class VoiceTriagePolicyContract(newPolicy: () -> VoiceTriagePolicy, scoreIds: List<String>) : FunSpec({
-    val probability = Arb.double(0.0..1.0).map { VoiceProbability(it) }
+    // Finite values only: Arb.double edge cases include NaN, which is not a probability.
+    val probability = Arb.double(0.0..1.0, includeNaNs = false).map { VoiceProbability(it) }
 
     fun answered(values: List<VoiceProbability>) = VoiceJudgement.Answered(scoreIds.zip(values).toMap())
 

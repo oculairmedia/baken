@@ -7,6 +7,7 @@ import com.letta.mobile.data.voice.host.v2.base.WakeModelId
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.Codepoint
 import io.kotest.property.arbitrary.alphanumeric
+import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.string
@@ -40,4 +41,4 @@ internal object VoiceContractArbs {
 
 /** A list of exactly [size] values of [element]. */
 internal fun <T> Arb.Companion.list3(element: Arb<T>, size: Int): Arb<List<T>> =
-    io.kotest.property.arbitrary.list(element, size..size)
+    Arb.list(element, size..size)

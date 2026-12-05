@@ -2,6 +2,7 @@ package com.letta.mobile.data.voice.pipeline.wake
 
 import com.letta.mobile.data.voice.pipeline.SeenEvents
 import com.letta.mobile.data.voice.WakeLanguage
+import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakePhrase
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.WakeWordEngineId
@@ -91,7 +92,7 @@ private class HearsAt(private val at: Long, private val model: String) : WakeWor
 
             override fun process(frame: AudioFrame): WakeWordHit? {
                 if (frame.start.value / FORMAT.frameSamples != at) return null
-                val phrase = armed.firstOrNull { it.modelId == model } ?: return null
+                val phrase = armed.firstOrNull { it.modelId?.value == model } ?: return null
                 return WakeWordHit(phrase, DetectionConfidence(0.9f), SamplePosition(frame.start.value + FORMAT.frameSamples))
             }
 
@@ -118,7 +119,7 @@ private suspend fun waitFor(what: () -> Boolean) = withTimeout(5_000) { while (!
  * ear is given the audio from the hit's position on.
  */
 class WakeStandbySpec : FunSpec({
-    val phrase = WakePhrase("hey letta", sensitivity = WakeSensitivity(0.5f), modelId = "wake_a")
+    val phrase = WakePhrase("hey letta", sensitivity = WakeSensitivity(0.5f), modelId = WakeModelId("wake_a"))
     fun kit() = WakeWordKit(WakeWordEngines().apply { register(WakeWordBinding(HearsAt(at = 2, model = "wake_a"), NoAssets)) }, FORMAT, listOf(phrase))
 
     suspend fun activations(standby: WakeStandby, scope: CoroutineScope, into: SeenEvents<VoiceActivationEvent>): Job =

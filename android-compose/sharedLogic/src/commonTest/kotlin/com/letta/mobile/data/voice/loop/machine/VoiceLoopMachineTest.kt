@@ -75,7 +75,8 @@ class VoiceLoopMachineTest {
     @Test
     fun endTurnOutsideListeningDoesNothing() {
         assertTrue(idle.then(LoopInput.EndTurn).effects.isEmpty())
-        assertEquals(listOf<LoopEffect>(LoopEffect.CommitTurn), idle.then(activate, LoopInput.EndTurn).effects)
+        // Activating leaves rest, so the session claims the microphone first (the pipeline's handoff law), then the commit.
+        assertEquals(listOf(LoopEffect.ClaimMicrophone, LoopEffect.CommitTurn), idle.then(activate, LoopInput.EndTurn).effects)
     }
 
     @Test
