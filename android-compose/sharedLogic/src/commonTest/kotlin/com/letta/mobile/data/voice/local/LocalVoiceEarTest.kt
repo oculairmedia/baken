@@ -49,7 +49,7 @@ class LocalVoiceEarTest {
         recognizer.current.send(LocalRecognitionEvent.Ready)
         runCurrent()
 
-        assertEquals(listOf(VoiceEarEvent.ListeningStarted), heard.events)
+        assertEquals(listOf<VoiceEarEvent>(VoiceEarEvent.ListeningStarted), heard.events)
     }
 
     @Test
