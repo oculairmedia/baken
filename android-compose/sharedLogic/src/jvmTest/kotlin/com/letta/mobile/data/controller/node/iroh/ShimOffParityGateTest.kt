@@ -3,7 +3,13 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.CanonicalRuntime
+import com.letta.mobile.data.controller.node.iroh.join.JoinAdminHandlers
+import com.letta.mobile.data.controller.node.iroh.join.PendingJoins
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.pairing.join.InMemoryJoinNetwork
+import com.letta.mobile.data.pairing.join.JoinAdminWire
+import com.letta.mobile.data.pairing.join.JoinFixtures
+import com.letta.mobile.data.pairing.join.JoinRequestCodec
 import com.letta.mobile.data.plugin.catalog.PluginAdminRpc
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -25,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.TestScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -342,7 +349,7 @@ class ShimOffParityGateTest {
         save(PairedPeer(nodeId = PEER_NODE_ID, name = "gate-peer", pairedAtMs = 1))
     }
 
-    private fun productionRouter(
+    private fun TestScope.productionRouter(
         controller: AppServerController? = GateController(),
         localBackendDir: String? = null,
         pluginRoutes: AdminRpcRoutes? = null,
@@ -370,7 +377,17 @@ class ShimOffParityGateTest {
                 // store-injected run is a separate, explicit expectation.
                 localBackendDir = localBackendDir,
             ),
-        )
+        ).also { router ->
+            val network = InMemoryJoinNetwork()
+            network.listen(JoinFixtures.browser)
+            val pairing = IrohPairingService(pairedPeerStore(), nowMs = { JoinFixtures.NOW_SEC * 1_000 })
+            val joins = PendingJoins(
+                network.dialer(JoinFixtures.host), pairing, { JoinFixtures.host }, backgroundScope,
+                { JoinFixtures.NOW_SEC * 1_000 },
+            )
+            // NodeComposition installs endpoint-dependent routes after building the registry router.
+            JoinAdminHandlers.register(router, joins)
+        }
 
     /**
      * The host-enumerated catalog the wrapper hydrates in production. Hydrated
@@ -513,7 +530,8 @@ class ShimOffParityGateTest {
         nativeOk.forEach { method ->
             // A fresh router per method: destructive rows (pair.peer.revoke) must not
             // make the outcome depend on iteration order.
-            val obj = dispatch(productionRouter(), method)
+            val router = productionRouter()
+            val obj = if (method in JoinAdminWire.METHODS) dispatchJoin(router, method) else dispatch(router, method)
             if (obj["success"]?.jsonPrimitive?.content != "true") {
                 failures += "$method -> $obj"
             } else if (!obj["error"]?.jsonPrimitive?.content.isNullOrBlank()) {
@@ -705,4 +723,23 @@ class ShimOffParityGateTest {
     private suspend fun dispatch(router: AdminRpcRouter, method: String) = Json.parseToJsonElement(
         router.dispatch(AdminRpcInvocation("g", method, params(method), AdminRpcRequestContext.Authenticated)),
     ).jsonObject
+
+    private suspend fun dispatchJoin(router: AdminRpcRouter, method: String): JsonObject {
+        val context = AdminRpcRequestContext(
+            authenticated = true,
+            authenticatedEndpointId = "aa".repeat(32),
+            pairedDevice = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
+        )
+        suspend fun call(name: String, arguments: JsonObject): JsonObject = Json.parseToJsonElement(
+            router.dispatch(AdminRpcInvocation("g", name, arguments, context)),
+        ).jsonObject
+        val admitted = call(
+            JoinAdminWire.ADMIT,
+            buildJsonObject { put(JoinAdminWire.LINK, JoinRequestCodec.encode(JoinFixtures.request)) },
+        )
+        if (method == JoinAdminWire.ADMIT || admitted["success"]?.jsonPrimitive?.content != "true") return admitted
+        val pendingId = admitted.getValue("result").jsonObject.getValue(JoinAdminWire.PENDING_ID).jsonPrimitive.content
+        return call(method, buildJsonObject { put(JoinAdminWire.PENDING_ID, pendingId) })
+    }
 }
