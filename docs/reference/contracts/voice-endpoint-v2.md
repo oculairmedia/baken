@@ -373,6 +373,38 @@ the call then ends when the user ends it. (Revisit: a host-side Jev check on rel
 **Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
 Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.
 
+### Delegating work to the originating chat
+
+On the host–adapter WebSocket only, the adapter may complete a function call with
+`response.function_call_arguments.done`, `name: "delegate_to_chat"`, a `call_id`, and
+`arguments` (a JSON-encoded string containing `{ "request": "…" }`). `call_id` is unique
+for this WebSocket, is 1–64 ASCII letters/digits/underscores/hyphens, and is not the live
+call's ID. The request must be nonblank and at most 8,192 UTF-16 code units. Only the
+adapter may initiate this exchange; the host does not forward executable events from the client.
+
+The host submits a regular App Server user turn to the agent and conversation resolved
+at `live.start` (including a seeded call's target). Adapter arguments never select a target.
+The originating chat shows the normal turn; the call UI receives a `function_call` item
+named `delegate_to_chat`, with `checking` on creation and `ready` or `failed` on completion.
+The status item does not contain request or reply text.
+
+The host collects assistant text in order and sends one `conversation.item.create` with
+`item.type: "function_call_output"`, the same `call_id`, and `output` (a JSON-encoded string).
+Success is `{ "text": "…" }`, capped at 16,384 UTF-16 code units; errors are
+`{ "error": "<code>" }`. The adapter consumes the output and continues the conversation;
+no separate `response.create` is required. Neither the delegation nor a refusal stops audio.
+
+Only one delegation may run at a time. A second distinct ID gets `voice.busy`; retries
+with a previously seen ID are ignored, so they cannot create more turns. A call allows
+up to 256 distinct IDs, after which new requests receive `voice.busy`. Invalid arguments
+get `voice.invalid_request`; events without a valid ID are dropped. The turn has 60 seconds
+from acceptance into the delegation slot, then returns `voice.delegation_timeout`.
+App Server refusals are `voice.busy` or `voice.upstream_unreachable`; a failed run returns
+`voice.delegation_failed`. On call end or transport loss, cancel the running turn via the
+App Server and stop returning results on that connection; completed chat history remains.
+
+See [the shared exchange fixture](fixtures/live-voice-delegation.json).
+
 ### Adapter notes: Realtime event <-> current duplex server frame
 
 Not our contract; for the host's first adapter, the PersonaPlex/Moshi duplex server (its WebSocket frames are a first byte kind,

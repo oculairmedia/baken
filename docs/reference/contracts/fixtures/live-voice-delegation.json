@@ -1,0 +1,38 @@
+{
+  "request": {
+    "type": "response.function_call_arguments.done",
+    "name": "delegate_to_chat",
+    "call_id": "delegate_1",
+    "arguments": "{\"request\":\"Summarize our next steps.\"}"
+  },
+  "concurrent": {
+    "type": "response.function_call_arguments.done",
+    "name": "delegate_to_chat",
+    "call_id": "delegate_2",
+    "arguments": "{\"request\":\"Summarize our next steps.\"}"
+  },
+  "reply": {
+    "type": "conversation.item.create",
+    "item": {
+      "type": "function_call_output",
+      "call_id": "delegate_1",
+      "output": "{\"text\":\"Here are the next steps.\"}"
+    }
+  },
+  "busy": {
+    "type": "conversation.item.create",
+    "item": {
+      "type": "function_call_output",
+      "call_id": "delegate_2",
+      "output": "{\"error\":\"voice.busy\"}"
+    }
+  },
+  "timeout": {
+    "type": "conversation.item.create",
+    "item": {
+      "type": "function_call_output",
+      "call_id": "delegate_1",
+      "output": "{\"error\":\"voice.delegation_timeout\"}"
+    }
+  }
+}
