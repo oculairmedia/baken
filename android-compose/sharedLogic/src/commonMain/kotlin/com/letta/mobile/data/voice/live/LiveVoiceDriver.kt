@@ -291,8 +291,8 @@ class LiveVoiceDriver(
                 val tail = withContext(codecDispatcher) { encoder.finish() }
                 if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
             }
-            // A host that ended the call, or a link that is gone, has no use for the books.
-            if (hostEnded || transportDown) output?.stop() else settle(send = false)
+            // A disconnected transport cannot receive the final playback report.
+            if (transportDown) output?.stop() else settle(send = false)
             if (!hostEnded && !transportDown) commands.trySend(LiveVoiceCommand.End)
             hostEnded = true
             commands.close()
@@ -358,6 +358,8 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDone -> onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 LiveVoiceEvent.ResponseDone -> {
+                    decoderItem?.let { onAudioDone(it) }
+                    if (outcome != null) return
                     cancelledResponse = false
                     responseActive = false
                     thinking = false

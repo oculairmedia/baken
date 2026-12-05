@@ -88,9 +88,6 @@ class LiveVoiceDriverTest {
         h.codec.decoderTail = shortArrayOf(7, 8)
         h.settle()
         h.speakAndHear(ITEM, 1, 2)
-        h.host.finishResponse()
-        h.settle()
-        assertEquals(0, h.codec.decoderFinishes)
         h.host.finishAudio(ITEM)
         h.settle()
         h.player.awaitSubmitted(4)
@@ -99,6 +96,33 @@ class LiveVoiceDriverTest {
         h.settle()
         assertEquals(1, h.codec.decoders)
         h.finish()
+    }
+
+    @Test
+    fun responseDoneFallsBackWhenAudioDoneIsMissing() = runTest {
+        val h = DriverHarness(this)
+        h.codec.decoderTail = shortArrayOf(7, 8)
+        h.settle()
+        h.speakAndHear(ITEM, 1, 2)
+        h.host.finishResponse()
+        h.settle()
+        h.player.awaitSubmitted(4)
+        assertEquals(1, h.codec.decoderFinishes)
+        h.host.finishAudio(ITEM)
+        h.settle()
+        assertEquals(1, h.codec.decoderFinishes)
+        h.finish()
+    }
+
+    @Test
+    fun endingCallCountsUnrenderedSamplesAndDecoderTailAsDropped() = runTest {
+        val h = DriverHarness(this)
+        h.codec.decoderTail = shortArrayOf(7, 8)
+        h.settle()
+        h.speakAndHear(ITEM, 1, 2)
+        h.finish()
+        assertTrue(h.host.dropped.any { it == span(0, 2) })
+        assertTrue(h.host.dropped.any { it == span(2, 4) })
     }
 
     @Test
@@ -369,6 +393,17 @@ class LiveVoiceDriverTest {
         assertTrue(h.host.sent.none { it === LiveVoiceCommand.End })
         assertFalse(h.capture.active)
         assertTrue(h.host.closed)
+    }
+
+    @Test
+    fun hostEndingCallAccountsUnrenderedAudioAsDropped() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.speakAndHear(ITEM, 1, 2)
+        h.host.hangUp()
+        h.settle()
+        assertEquals(LiveVoiceOutcome.Ended(byHost = true), h.call.await())
+        assertTrue(h.host.dropped.any { it == span(0, 2) })
     }
 
     @Test
