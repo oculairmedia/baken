@@ -584,6 +584,12 @@ class AppServerServeIrohCommand : CliktCommand(
         identity = NodeIdentityConfig(
             appVersion = AppServerServeIrohCommand::class.java.`package`?.implementationVersion ?: NodeInfoWire.UNKNOWN,
         ),
+        // Hands-free voice (voice endpoint v2): the wake catalog beside the host state unless the environment names one.
+        voice = com.letta.mobile.data.node.NodeVoiceConfig(
+            wakeCatalogDir = System.getenv("LETTA_VOICE_WAKE_CATALOG_DIR")?.takeIf { it.isNotBlank() },
+            sidecarUrl = System.getenv("LETTA_VOICE_SIDECAR_URL")?.takeIf { it.isNotBlank() }
+                ?: com.letta.mobile.data.node.NodeVoiceConfig.DEFAULT_SIDECAR_URL,
+        ),
     )
 
     /**

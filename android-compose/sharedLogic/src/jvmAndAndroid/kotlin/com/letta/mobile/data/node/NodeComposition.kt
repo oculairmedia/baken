@@ -21,6 +21,9 @@ import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCred
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStatePublisher
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStateRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.v2.host.VoiceV2Host
+import com.letta.mobile.data.controller.node.iroh.voice.v2.host.VoiceV2HostConfig
+import com.letta.mobile.data.controller.node.iroh.voice.v2.host.VoiceV2HostPorts
 import com.letta.mobile.data.node.carrier.InProcessNodeCarrier
 import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
@@ -105,6 +108,7 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
+        voiceV2Routes(endpoint, connection)?.register(router)
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)
         endpoint.adminRpcRouter.copyHandlersFrom(router)
@@ -120,6 +124,31 @@ class NodeComposition(
                 "subagent_registry_v1: ${AdminRpcRegistry.subagentMethods.all { it in router.registeredMethods }})",
         )
         ports.log.info("local_backend_store: " + (config.admin.localBackendDir ?: "UNSET (block.list/agent.context fail closed)"))
+    }
+
+    /**
+     * The hands-free voice host (voice endpoint v2): settings and wake catalog beside the node's state, the active device
+     * fed by [endpoint]'s connection ends and pushed to its peers, turns through [connection]'s App Server. Null when off.
+     * The live call lane is not served.
+     */
+    private fun voiceV2Routes(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection) = config.voice.takeIf { it.enabled }?.let { voice ->
+        val stateDir = config.hostStateDirectory.toPath()
+        val hostConfig = VoiceV2HostConfig(
+            stateDirectory = stateDir,
+            wakeCatalogDirectory = voice.wakeCatalogDir?.let { java.nio.file.Path.of(it) } ?: stateDir.resolve("voice").resolve("wakeword"),
+            sidecarUrl = voice.sidecarUrl,
+            sidecarTokenFile = voice.sidecarTokenFile?.let { java.nio.file.Path.of(it) },
+        )
+        val voicePorts = VoiceV2HostPorts(
+            scope = scope,
+            pushToPeer = endpoint::pushToPeer,
+            onConnectionClosed = { listener -> endpoint.addConnectionClosedListener(listener) },
+            client = connection.client,
+            frames = connection.controller.observeRuntimeFrames(),
+            ensureRuntime = { agent, conversation -> connection.controller.startRuntime(agent, conversation) },
+        )
+        ports.log.info("voice_endpoint_v2: wake catalog ${hostConfig.wakeCatalogDirectory}, sidecar ${hostConfig.sidecarUrl}")
+        VoiceV2Host.routes(hostConfig, voicePorts)
     }
 
     /** Starts the host's tools socket over [connection]'s client, then accepts peers on [endpoint]. */

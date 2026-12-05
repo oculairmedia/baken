@@ -324,6 +324,9 @@ object IrohPeerCapabilities {
         // models, read like provider.list. Its writes (voice.setup.set / clear / test) stay admin.full
         // via the else branch, like provider.connect.
         "voice.setup.get", "voice.models.list",
+        // Voice endpoint v2: the host-owned voice settings, the wake catalog and its model bytes, this device's
+        // standing and its current call. Its settings write (voice.v2.settings.set) stays admin.full via the else branch.
+        "voice.v2.settings.get", "voice.v2.wake.catalog", "voice.v2.wake.asset", "voice.v2.device.state", "voice.v2.live.state",
         // Pinned agents v1: the shared pinned-agents list, read like agent.list.
         "pins.get",
         // Shell state v1: the host's shared shell and user state document, read like pins.get.
@@ -337,7 +340,12 @@ object IrohPeerCapabilities {
     )
 
     // Voice endpoint v1: speaking and listening through the host act for the device like a chat send.
-    private val CHAT_SEND_METHODS = setOf("approval.submit", "voice.transcribe", "voice.speech")
+    private val CHAT_SEND_METHODS = setOf(
+        "approval.submit", "voice.transcribe", "voice.speech",
+        // Voice endpoint v2: everything that makes the agent act for the person, like a chat send.
+        "voice.v2.device.select", "voice.v2.device.release", "voice.v2.turn.start", "voice.v2.turn.cancel",
+        "voice.v2.turn.rejoin", "voice.v2.live.start", "voice.v2.live.end",
+    )
 
     private val CONVERSATION_MANAGE_METHODS = setOf(
         "subagent.dismiss",

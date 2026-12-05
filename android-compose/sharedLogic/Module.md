@@ -1087,7 +1087,11 @@ The voice host's stateless engines behind one interface. `VoiceSidecar` triages 
 
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
 
-Turn creation for a voice utterance, through the App Server like any client's input, so the turn is the conversation's own. `VoiceConversations` chooses where it goes: the conversation the person already has with that agent when the client names it as focused and it is that agent's, otherwise one dedicated voice conversation per agent (found by its tag, created once). `VoiceTurns` sends the text as the next user message and streams the agent's reply back as it arrives, so it can be spoken; the conversation, its journal and its viewers are the existing ones.
+Turn creation for a voice utterance, through the App Server like any client's input, so the turn is the conversation's own. `VoiceConversations` chooses where it goes: the conversation the person already has with that agent when the client names it as focused and it is that agent's, otherwise one dedicated voice conversation per agent (found by its tag, created once). `VoiceTurns` sends the text as the next user message and streams the agent's reply back as it arrives, so it can be spoken; only the run the App Server binds to the turn's client message id is followed, so a person typing into the same conversation is never spoken; the conversation, its journal and its viewers are the existing ones.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.host
+
+The voice endpoint v2 routes a host serves and their composition. `VoiceV2Routes` registers every `voice.v2.*` method on the admin router and advertises `voice_endpoint_v2`: the host-owned settings, the wake catalog and its streamed model bytes, the active device keyed by the authenticated peer, and the streamed hands-free turn; live calls are not served yet (`live.available` is false). `VoiceTurnService` runs one turn: it resolves the agent (the phrase's, the named one, else the primary agent), binds the conversation, triages the words with the decision model, sends them to the agent and streams its reply back sentence by sentence with the sidecar's speech. `VoiceV2Host` builds it all from the host's state directory, the wake catalog directory and the sidecar address.
 
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.live
 

@@ -21,6 +21,7 @@ import java.io.File
  * @property endpoint where the node's Iroh endpoint binds and which identity it uses.
  * @property admin the admin_rpc router's host services.
  * @property identity what the node reports about itself in `node.info`.
+ * @property voice the hands-free voice host (voice endpoint v2): its wake catalog and voice sidecar.
  */
 data class NodeConfig(
     val modelExposureFile: String,
@@ -28,9 +29,35 @@ data class NodeConfig(
     val endpoint: NodeEndpointConfig,
     val admin: NodeAdminConfig = NodeAdminConfig(),
     val identity: NodeIdentityConfig = NodeIdentityConfig(),
+    val voice: NodeVoiceConfig = NodeVoiceConfig(),
 ) {
     /** The directory that holds the node's host-held state. */
     val hostStateDirectory: File get() = File(modelExposureFile).absoluteFile.parentFile
+}
+
+/**
+ * The hands-free voice host (voice endpoint v2).
+ *
+ * @property wakeCatalogDir the wake catalog directory (`catalog.json` plus the model files); null is
+ *   `<host state dir>/voice/wakeword`.
+ * @property sidecarUrl the voice sidecar's base URL (speech synthesis, lookups).
+ * @property sidecarTokenFile the sidecar's internal token file; unreadable leaves lookups unconfigured.
+ * @property enabled false registers no v2 voice routes and advertises no `voice_endpoint_v2`.
+ */
+data class NodeVoiceConfig(
+    val wakeCatalogDir: String? = null,
+    val sidecarUrl: String = DEFAULT_SIDECAR_URL,
+    val sidecarTokenFile: String? = DEFAULT_SIDECAR_TOKEN_FILE,
+    val enabled: Boolean = true,
+) {
+    /** Defaults. */
+    companion object {
+        /** The voice sidecar on this host. */
+        const val DEFAULT_SIDECAR_URL: String = "http://127.0.0.1:18990"
+
+        /** The voice sidecar's internal token on this host. */
+        const val DEFAULT_SIDECAR_TOKEN_FILE: String = "/etc/alba/internal.token"
+    }
 }
 
 /**

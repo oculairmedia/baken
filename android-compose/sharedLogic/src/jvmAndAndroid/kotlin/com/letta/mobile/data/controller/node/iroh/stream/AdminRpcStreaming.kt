@@ -29,6 +29,9 @@ internal interface AdminRpcStreamedCall {
     /** The request params. */
     val params: JsonObject?
 
+    /** Who is asking: the serving connection's request context; null where the caller supplies none (tests). */
+    val context: com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext? get() = null
+
     /**
      * Writes one `admin_rpc_stream` frame now: `type`, `request_id` and the next `seq` (from 0, no gaps),
      * then [event]'s fields. A failed write throws [AdminRpcStreamWriteFailed], which cancels the call.
@@ -83,6 +86,7 @@ internal class AdminRpcStreamedRequest(
     val requestId: String,
     val method: String,
     val params: JsonObject?,
+    val context: com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext? = null,
 )
 
 /**
@@ -183,6 +187,7 @@ internal class AdminRpcStreamedExchange(
 
         override val requestId: String get() = request.requestId
         override val params: JsonObject? get() = request.params
+        override val context: com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext? get() = request.context
 
         override suspend fun emit(event: JsonObject) {
             lock.withLock {
