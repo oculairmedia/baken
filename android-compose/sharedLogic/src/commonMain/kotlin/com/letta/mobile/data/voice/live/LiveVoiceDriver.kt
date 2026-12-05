@@ -288,7 +288,7 @@ class LiveVoiceDriver(
          * is sent here, before the session closes.
          */
         suspend fun release() {
-            settleLocally()
+            playback.settleLocally()
             decoder?.close()
             microphone.close()
             if (hostReachable && !endSent) {
@@ -304,7 +304,7 @@ class LiveVoiceDriver(
         private suspend fun wrapUp(result: LiveVoiceOutcome): LiveVoiceOutcome {
             microphone.stop()
             // Once the host ends or the transport fails, only the local ledger can be settled.
-            val final = if (hostReachable) endWithHost(result) else result.also { settleLocally() }
+            val final = if (hostReachable) endWithHost(result) else result.also { playback.settleLocally() }
             commands.close()
             if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
             return final
@@ -325,11 +325,6 @@ class LiveVoiceDriver(
             settle(send = false)
             commands.trySend(LiveVoiceCommand.End)
             return final
-        }
-
-        private suspend fun settleLocally() {
-            output?.stop()?.let { ledger.render(it) }
-            ledger.interrupt()
         }
 
         private suspend fun send() {
@@ -477,6 +472,12 @@ class LiveVoiceDriver(
         }
 
         private inner class PlaybackSide {
+            /** Stops playback and settles the books locally only: the host cannot receive the report. */
+            suspend fun settleLocally() {
+                output?.stop()?.let { ledger.render(it) }
+                ledger.interrupt()
+            }
+
             suspend fun onRendered() {
                 output?.current?.let { ledger.render(it.rendered) }
                 if (ledger.unreported >= config.reportEverySamples || (ledger.unrendered == 0L && ledger.unreported > 0)) {
