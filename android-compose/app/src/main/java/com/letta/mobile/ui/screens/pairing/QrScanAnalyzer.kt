@@ -1,5 +1,14 @@
 package com.letta.mobile.ui.screens.pairing
 
+import android.content.Context
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import java.util.concurrent.Executor
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.zxing.BinaryBitmap
@@ -34,6 +43,27 @@ class QrScanAnalyzer(
     // calls, but ImageAnalysis with STRATEGY_KEEP_ONLY_LATEST invokes analyze()
     // serially on its executor, so a single shared instance is safe here.
     private val reader = QRCodeReader()
+
+    /** Attach preview and analysis on the main thread when CameraX is ready. */
+    fun bind(context: Context, owner: LifecycleOwner, executor: Executor, onBound: (Camera) -> Unit): PreviewView {
+        val view = PreviewView(context)
+        val main = ContextCompat.getMainExecutor(context)
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            val provider = future.get()
+            val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+            val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build().also { it.setAnalyzer(executor, this) }
+            try {
+                provider.unbindAll()
+                onBound(provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis))
+            } catch (_: Exception) {
+                // The lifecycle may have ended while the provider was starting.
+            }
+        }, main)
+        return view
+    }
+
 
     override fun analyze(image: ImageProxy) {
         try {

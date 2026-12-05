@@ -8,13 +8,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import com.letta.mobile.data.model.isIrohBackendUrl
 import com.letta.mobile.data.shell.SessionShellChatPort
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceNavigator
+import com.letta.mobile.ui.pairing.browser.BrowserSignInGate
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.host.ProvideLettaHost
 import com.letta.mobile.ui.host.rememberPrimaryPointer
@@ -55,9 +54,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     LaunchedEffect(config.serverUrl, config.accessToken, config.mode, backend.rosterRequest.intValue) {
         backend.loadRoster(app.gateway, workspace)
     }
-    // letta-mobile-ckmub.17.9: boards sync through the live session's host, as on desktop.
     LaunchedEffect(config.serverUrl) { app.storage.followCanvasHost(app.gateway.canvasRelay, isIrohBackendUrl(config.serverUrl)) }
-    // The URL fragment follows the workspace's route, and back/forward follow the URL.
     val browserRoute = remember(workspace) { BrowserRouteBinding(workspace) }
     DisposableEffect(browserRoute) { onDispose(browserRoute.start()) }
     LaunchedEffect(browserRoute, workspace.route) { browserRoute.publish(workspace.route) }
@@ -71,9 +68,6 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val onRosterChanged: () -> Unit = { scope.launch { backend.reloadRoster(graph, workspace) } }
     val hosts = remember(backend) { WebPairedHostStore(backend.config, app.settingsStore) }
     val pairing = remember(backend, workspace, scope) { WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope) }
-    // A browser with no paired host signs in by QR first; "use a pairing link" leaves for the workspace's Settings.
-    var pairingByLink by remember { mutableStateOf(false) }
-    val signingIn = !isIrohBackendUrl(config.serverUrl) && !pairingByLink
     val settings = webSettingsServices(backend.config, app.settingsStore, app.gateway, pairing)
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
@@ -86,9 +80,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                 // letta-mobile-ckmub.17.6: Rive mascots through the shared frame pipeline.
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
-                    if (signingIn) {
-                        WebSignInPage(hosts, onUseLink = { pairingByLink = true })
-                    } else {
+                    BrowserSignInGate(config.serverUrl, hosts, WebSignInBinding) {
                         LettaShellWorkspace(shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()), host)
                     }
                 }

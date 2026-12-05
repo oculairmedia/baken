@@ -277,6 +277,10 @@ Install/pair, invite, scanner and paired-device components. [PairDeviceBinding](
 
 Builds the install-and-pair card's bindings the same way on every client. A platform implements the pairing ports and [PairingShellPorts](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.pairing.composition/-pairing-shell-ports/index.html) (roster, pending deep link, chat navigation, share target) and calls [installAndPairBindings](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.pairing.composition/install-and-pair-bindings.html); it never constructs the card's flow or bindings itself.
 
+# Package com.letta.mobile.ui.pairing.browser
+
+Shared browser sign-in composition. Hosts bind their persistent identity, random bytes and join transport; the page renders the QR sign-in and pairing-link fallback.
+
 # Package com.letta.mobile.ui.providers.icons
 
 Provider-brand renderers and icon lookup. Consume [ProviderIcon](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.providers.icons/-provider-icon.html) and its lookup catalog directly; authentication and provider capability discovery stay outside brand artwork.

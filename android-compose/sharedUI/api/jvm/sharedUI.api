@@ -6473,6 +6473,17 @@ public final class com/letta/mobile/ui/pairing/TorchControl {
 	public final fun getOnToggle ()Lkotlin/jvm/functions/Function0;
 }
 
+public abstract interface class com/letta/mobile/ui/pairing/browser/BrowserSignInBinding {
+	public abstract fun getUserAgent ()Ljava/lang/String;
+	public abstract fun listen (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun randomBytes (I)[B
+}
+
+public final class com/letta/mobile/ui/pairing/browser/BrowserSignInBindingKt {
+	public static final fun BrowserSignInGate (Ljava/lang/String;Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/ui/pairing/browser/BrowserSignInBinding;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun BrowserSignInPage (Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/ui/pairing/browser/BrowserSignInBinding;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
+}
+
 public abstract interface class com/letta/mobile/ui/pairing/composition/PairingShellPorts {
 	public abstract fun consumePendingLink ()V
 	public abstract fun getAgents ()Ljava/util/List;

@@ -42307,6 +42307,28 @@ public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork
 public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork$Companion {
 }
 
+public final class com/letta/mobile/data/pairing/join/BrowserIdentityUnavailable : java/lang/IllegalStateException {
+	public fun <init> ()V
+}
+
+public abstract interface class com/letta/mobile/data/pairing/join/BrowserJoinTransport {
+	public abstract fun accept (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun closeChannel (Ljava/lang/Object;)V
+	public abstract fun closeListener (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun connected (Ljava/lang/Object;)Z
+	public abstract fun errorMessage (Ljava/lang/Throwable;Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun listen (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun nodeId (Ljava/lang/Object;)Ljava/lang/String;
+	public abstract fun poll (Ljava/lang/Object;)Ljava/lang/String;
+	public abstract fun remote (Ljava/lang/Object;)Ljava/lang/String;
+	public abstract fun send (Ljava/lang/Object;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/pairing/join/BrowserJoinTransportKt {
+	public static final fun bindBrowserJoin (Lcom/letta/mobile/data/pairing/join/BrowserJoinTransport;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun browserDisplayName (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/pairing/join/ComparisonCode {
 	public static final field Companion Lcom/letta/mobile/data/pairing/join/ComparisonCode$Companion;
 	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/join/ComparisonCode;

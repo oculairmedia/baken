@@ -6266,6 +6266,19 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> com.letta
     abstract suspend fun archived(#A): kotlin.collections/List<com.letta.mobile.data.document/ArchivedHistory<#B, #C>> // com.letta.mobile.data.document/OpArchive.archived|archived(1:0){}[0]
 }
 
+abstract interface <#A: kotlin/Any?, #B: kotlin/Any?> com.letta.mobile.data.pairing.join/BrowserJoinTransport { // com.letta.mobile.data.pairing.join/BrowserJoinTransport|null[0]
+    abstract fun closeChannel(#B) // com.letta.mobile.data.pairing.join/BrowserJoinTransport.closeChannel|closeChannel(1:1){}[0]
+    abstract fun connected(#B): kotlin/Boolean // com.letta.mobile.data.pairing.join/BrowserJoinTransport.connected|connected(1:1){}[0]
+    abstract fun errorMessage(kotlin/Throwable, kotlin/String): kotlin/String // com.letta.mobile.data.pairing.join/BrowserJoinTransport.errorMessage|errorMessage(kotlin.Throwable;kotlin.String){}[0]
+    abstract fun nodeId(#A): kotlin/String? // com.letta.mobile.data.pairing.join/BrowserJoinTransport.nodeId|nodeId(1:0){}[0]
+    abstract fun poll(#B): kotlin/String? // com.letta.mobile.data.pairing.join/BrowserJoinTransport.poll|poll(1:1){}[0]
+    abstract fun remote(#B): kotlin/String? // com.letta.mobile.data.pairing.join/BrowserJoinTransport.remote|remote(1:1){}[0]
+    abstract suspend fun accept(#A): #B // com.letta.mobile.data.pairing.join/BrowserJoinTransport.accept|accept(1:0){}[0]
+    abstract suspend fun closeListener(#A) // com.letta.mobile.data.pairing.join/BrowserJoinTransport.closeListener|closeListener(1:0){}[0]
+    abstract suspend fun listen(): #A // com.letta.mobile.data.pairing.join/BrowserJoinTransport.listen|listen(){}[0]
+    abstract suspend fun send(#B, kotlin/String) // com.letta.mobile.data.pairing.join/BrowserJoinTransport.send|send(1:1;kotlin.String){}[0]
+}
+
 abstract interface <#A: kotlin/Any?> com.letta.mobile.data.document/DocumentBacking { // com.letta.mobile.data.document/DocumentBacking|null[0]
     abstract suspend fun loadAll(): kotlin.collections/List<#A> // com.letta.mobile.data.document/DocumentBacking.loadAll|loadAll(){}[0]
     abstract suspend fun write(#A) // com.letta.mobile.data.document/DocumentBacking.write|write(1:0){}[0]
@@ -57488,6 +57501,10 @@ final class com.letta.mobile.data.pairing.join.machine/JoinApproval { // com.let
     }
 }
 
+final class com.letta.mobile.data.pairing.join/BrowserIdentityUnavailable : kotlin/IllegalStateException { // com.letta.mobile.data.pairing.join/BrowserIdentityUnavailable|null[0]
+    constructor <init>() // com.letta.mobile.data.pairing.join/BrowserIdentityUnavailable.<init>|<init>(){}[0]
+}
+
 final class com.letta.mobile.data.pairing.join/JoinRequest { // com.letta.mobile.data.pairing.join/JoinRequest|null[0]
     constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/String, com.letta.mobile.data.pairing.join/JoinNonce, kotlin/Long) // com.letta.mobile.data.pairing.join/JoinRequest.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinNonce;kotlin.Long){}[0]
 
@@ -88646,6 +88663,7 @@ final fun com.letta.mobile.data.model/lettaJson(kotlin/Function1<kotlinx.seriali
 final fun com.letta.mobile.data.model/parseAgentTodos(kotlin/String, kotlin/String): kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>? // com.letta.mobile.data.model/parseAgentTodos|parseAgentTodos(kotlin.String;kotlin.String){}[0]
 final fun com.letta.mobile.data.model/parseSkillEnvelope(kotlin/String?): com.letta.mobile.data.model/SkillEnvelopeInfo? // com.letta.mobile.data.model/parseSkillEnvelope|parseSkillEnvelope(kotlin.String?){}[0]
 final fun com.letta.mobile.data.model/themePresetNamed(kotlin/String?): com.letta.mobile.data.model/ThemePreset // com.letta.mobile.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
+final fun com.letta.mobile.data.pairing.join/browserDisplayName(kotlin/String): kotlin/String // com.letta.mobile.data.pairing.join/browserDisplayName|browserDisplayName(kotlin.String){}[0]
 final fun com.letta.mobile.data.pairing/isBrowserJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing/isBrowserJoinCode|isBrowserJoinCode(kotlin.String){}[0]
 final fun com.letta.mobile.data.pins.shared/channelAgentPinsLink(com.letta.mobile.data.transport.api/IChannelTransport): com.letta.mobile.data.pins.shared/AgentPinsLink // com.letta.mobile.data.pins.shared/channelAgentPinsLink|channelAgentPinsLink(com.letta.mobile.data.transport.api.IChannelTransport){}[0]
 final fun com.letta.mobile.data.plugin.catalog/inMemoryLiveViewsSetting(kotlin/Boolean = ...): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean> // com.letta.mobile.data.plugin.catalog/inMemoryLiveViewsSetting|inMemoryLiveViewsSetting(kotlin.Boolean){}[0]
@@ -88767,6 +88785,7 @@ final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).co
 final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.transport.appserver/stopBackgroundProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, kotlin.collections/Map<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.transport.appserver/AppServerReceivedFrame>, kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>?) // com.letta.mobile.data.transport.appserver/stopBackgroundProcess|stopBackgroundProcess@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.process.ProcessId;kotlin.collections.Map<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
 final suspend fun (com.letta.mobile.data.transport.appserver/AppServerClient).com.letta.mobile.data.transport.appserver/stopSubagentProcess(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.transport.appserver/stopSubagentProcess|stopSubagentProcess@com.letta.mobile.data.transport.appserver.AppServerClient(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;com.letta.mobile.data.model.AgentId){}[0]
 final suspend fun (com.letta.mobile.data.voice.audio/AudioPlayer).com.letta.mobile.data.voice.audio.pcm/play(com.letta.mobile.data.voice.audio/AudioClip, kotlin/Function1<com.letta.mobile.data.voice/AudioLevel, kotlin/Unit>) // com.letta.mobile.data.voice.audio.pcm/play|play@com.letta.mobile.data.voice.audio.AudioPlayer(com.letta.mobile.data.voice.audio.AudioClip;kotlin.Function1<com.letta.mobile.data.voice.AudioLevel,kotlin.Unit>){}[0]
+final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> com.letta.mobile.data.pairing.join/bindBrowserJoin(com.letta.mobile.data.pairing.join/BrowserJoinTransport<#A, #B>): com.letta.mobile.data.pairing.join/JoinListener // com.letta.mobile.data.pairing.join/bindBrowserJoin|bindBrowserJoin(com.letta.mobile.data.pairing.join.BrowserJoinTransport<0:0,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> com.letta.mobile.data.repository/exhaustCursorPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/String?, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<#A> // com.letta.mobile.data.repository/exhaustCursorPages|exhaustCursorPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.String?,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> com.letta.mobile.data.repository/exhaustCursorPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/String?, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<#A, kotlin/Any>): kotlin.collections/List<#A> // com.letta.mobile.data.repository/exhaustCursorPages|exhaustCursorPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.String?,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.String>;kotlin.Function1<0:0,kotlin.Any>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> com.letta.mobile.data.repository/exhaustPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/Int, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/Any>): kotlin.collections/List<#A> // com.letta.mobile.data.repository/exhaustPages|exhaustPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.Int,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.Any>){0§<kotlin.Any?>}[0]
