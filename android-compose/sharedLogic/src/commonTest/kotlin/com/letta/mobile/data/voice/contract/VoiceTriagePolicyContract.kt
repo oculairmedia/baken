@@ -8,7 +8,7 @@ import com.letta.mobile.data.voice.host.v2.turn.toVoiceDecision
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
-import io.kotest.property.arbitrary.double
+import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.map
 import io.kotest.property.checkAll
 
@@ -18,7 +18,7 @@ import io.kotest.property.checkAll
  * any probabilities; and every outcome that the loop can act on maps to a loop decision.
  */
 abstract class VoiceTriagePolicyContract(newPolicy: () -> VoiceTriagePolicy, scoreIds: List<String>) : FunSpec({
-    val probability = Arb.double(0.0..1.0).map { VoiceProbability(it) }
+    val probability = Arb.int(0..PROBABILITY_STEPS).map { VoiceProbability(it.toDouble() / PROBABILITY_STEPS) }
 
     fun answered(values: List<VoiceProbability>) = VoiceJudgement.Answered(scoreIds.zip(values).toMap())
 
@@ -42,3 +42,6 @@ abstract class VoiceTriagePolicyContract(newPolicy: () -> VoiceTriagePolicy, sco
         }
     }
 })
+
+/** Probabilities are generated in this many even steps over 0..1, so every value is finite and in range. */
+private const val PROBABILITY_STEPS = 1_000

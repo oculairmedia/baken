@@ -7,6 +7,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
+import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
@@ -18,7 +19,7 @@ class LiveAudioLedgerSpec : FunSpec({
     data class Step(val deliver: Int, val playedTo: Long)
 
     val steps = Arb.list(
-        Arb.int(0..1_920).let { d -> io.kotest.property.arbitrary.bind(d, Arb.long(0L..2_000_000L)) { a, b -> Step(a, b) } },
+        Arb.bind(Arb.int(0..1_920), Arb.long(0L..2_000_000L)) { deliver, playedTo -> Step(deliver, playedTo) },
         0..60,
     )
 
