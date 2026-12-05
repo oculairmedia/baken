@@ -47,21 +47,10 @@ class OpusStreamMathTest {
     }
 
     @Test
-    fun granulesCountDecodedSamplesWithoutAddingPreSkip() {
-        // RFC 7845 section 4: a non-final granule is the 48 kHz samples decoded so far, pre-skip included.
-        assertEquals(960L * 3, granuleAfterPackets(3))
-        // Real input shorter than the packets carry: pre-skip 3840 + 100 ms of 24 kHz (4800 granules).
-        assertEquals(3840L + 4800, endGranule(3840, 2400, 24000, 10))
-        // Never beyond what the packets carry, never before the previous page.
-        assertEquals(granuleAfterPackets(2), endGranule(3840, 999_999, 24000, 2))
-        assertEquals(granuleAfterPackets(1), endGranule(312, 0, 24000, 2))
-    }
-
-    @Test
     fun aConformingDecoderKeepsExactlyTheInputLength() {
         // Pre-skip 312, 80 ms of 24 kHz input (1920 samples = 3840 at 48 kHz), five 20 ms packets.
         val preSkip = 312
-        val final = endGranule(preSkip, 1920, 24000, 5)
+        val final = 312L + 3840
         assertEquals(312L + 3840, final)
         // Decoder arithmetic: total decoded = 5 * 960 = 4800; drop the pre-skip at the start and trim
         // the end padding to the final granule.
@@ -112,9 +101,19 @@ class OpusStreamMathTest {
         // Pre-skip 312, 3840 real 48 kHz samples; the codec emits 5 * 960 = 4800 samples at 48 kHz.
         val path = DecodedPcmPath(preSkip48k = 312, requestedRate = 48000)
         path.onOutputRate(48000)
-        path.endOfStream(endGranule(312, 1920, 24000, 5))
+        path.endOfStream(312L + 3840)
         val chunks = List(5) { path.accept(ShortArray(960) { 1 }) }
         assertEquals(3840, chunks.sumOf { it.size } + path.finish().size)
+    }
+
+    @Test
+    fun finalPageTrimsImmediateDecoderOutputBeforeLastPacket() {
+        val path = DecodedPcmPath(preSkip48k = 0, requestedRate = 48000)
+        path.onOutputRate(48000)
+        val prior = path.accept(ShortArray(960))
+        val packets = listOf(OggPacket(byteArrayOf(8), -1), OggPacket(byteArrayOf(8), 1000, true))
+        val finalPage = decodeOggBatch(packets, path::endOfStream) { path.accept(ShortArray(960)) }
+        assertEquals(1000, prior.size + finalPage.size + path.finish().size)
     }
 
     @Test

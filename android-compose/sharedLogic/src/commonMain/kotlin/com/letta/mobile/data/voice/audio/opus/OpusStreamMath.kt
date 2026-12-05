@@ -16,7 +16,6 @@ private const val OPUS_HEAD_MIN_SIZE = 19
 private const val OPUS_HEAD_CHANNELS_OFFSET = 9
 private const val OPUS_HEAD_PRE_SKIP_OFFSET = 10
 private const val OGG_OPUS_RATE = 48_000
-private const val PACKET_GRANULES = 960L
 
 /** Reads the pre-skip (in 48 kHz samples) from an `OpusHead` packet. */
 internal fun opusPreSkip(head: ByteArray): Int {
@@ -69,24 +68,6 @@ internal fun opusPacketSamples48k(packet: ByteArray): Int {
 /** Rejects an absolute starting offset rather than decoding it as an end trim. */
 internal fun checkInitialOpusGranule(granule: Long, decodedSamples: Long) {
     require(granule <= decodedSamples) { "Unsupported cropped Ogg Opus stream: nonzero initial granule" }
-}
-
-/**
- * Granule position after [packets] 20 ms packets. RFC 7845 section 4: a granule is the total number of
- * 48 kHz samples the decoder has produced since the start of the stream, pre-skip samples included
- * (the decoder discards them afterwards: PCM position = granule - pre-skip). So it is just the packets
- * decoded so far; the pre-skip is not added on top.
- */
-internal fun granuleAfterPackets(packets: Long): Long = packets * PACKET_GRANULES
-
-/**
- * Granule of the final page (RFC 7845 section 4.4 end trimming): the pre-skip plus the real input
- * length at 48 kHz, so the decoder keeps exactly the input length once it drops the pre-skip. It never
- * exceeds what the emitted [packets] decode to and never falls before the previous page.
- */
-internal fun endGranule(preSkip: Int, inputSamples: Long, inputRate: Int, packets: Long): Long {
-    val real = preSkip + inputSamples * OGG_OPUS_RATE / inputRate
-    return real.coerceIn(granuleAfterPackets((packets - 1).coerceAtLeast(0)), granuleAfterPackets(packets))
 }
 
 /** Samples a decoder keeps at 48 kHz for a stream whose final page has [finalGranule]. */

@@ -5,6 +5,19 @@ import com.letta.mobile.data.voice.audio.pcm.StreamingResampler
 
 private const val UNKNOWN_RATE = 0
 
+internal fun decodeOggBatch(
+    packets: List<OggPacket>,
+    onFinalGranule: (Long) -> Unit,
+    decodePacket: (OggPacket) -> ShortArray,
+): ShortArray {
+    val decoded = mutableListOf<ShortArray>()
+    packets.lastOrNull { it.endOfStream }?.let { onFinalGranule(it.granulePosition) }
+    for (packet in packets) {
+        decoded += decodePacket(packet)
+    }
+    return decoded.fold(ShortArray(0)) { result, chunk -> result + chunk }
+}
+
 /**
  * What happens to raw decoder PCM before the caller sees it, kept platform-independent so it is
  * unit-tested on the JVM. The codec may decode at a rate other than the requested one (Android's Opus

@@ -101,18 +101,19 @@ private class AndroidDecoder(private val rate: Int) : OpusDecoder {
     override fun decode(bytes: ByteArray): ShortArray {
         check(!closed && !finished)
         val output = mutableListOf<ShortArray>()
-        for (packet in ogg.append(bytes)) {
+        var finalGranule: Long? = null
+        return decodeOggBatch(ogg.append(bytes), { finalGranule = it }) { packet ->
             val data = packet.bytes
             when {
                 data.startsWithAscii("OpusHead") -> openDecoder(data)
                 !data.startsWithAscii("OpusTags") -> {
                     checkInitialPage(data, packet.granulePosition)
-                    if (packet.endOfStream) checkNotNull(path).endOfStream(packet.granulePosition)
+                    finalGranule?.let { checkNotNull(path).endOfStream(it) }
                     decodePacket(checkNotNull(codec) { "OpusHead must precede audio" }, data, output)
                 }
             }
+            output.fold(ShortArray(0)) { all, chunk -> all + chunk }.also { output.clear() }
         }
-        return output.fold(ShortArray(0)) { all, chunk -> all + chunk }
     }
 
     private fun checkInitialPage(data: ByteArray, granule: Long) {
@@ -256,6 +257,7 @@ private class AndroidEncoder(private val rate: Int) : OpusEncoder {
         return flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
     }
 
+    /** Assumes MediaCodec's default one access unit per output buffer; multi-frame output is not enabled. */
     private fun pageFor(data: ByteArray, flags: Int): ByteArray =
         if (flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) headers(data) else pager.packet(data)
 
