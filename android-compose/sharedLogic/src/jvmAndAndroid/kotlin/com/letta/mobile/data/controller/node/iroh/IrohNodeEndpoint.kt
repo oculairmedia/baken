@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
+
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 
@@ -572,12 +574,13 @@ class IrohNodeEndpoint(
         connection: Connection,
         remoteId: String,
     ) {
-        if (!handler.authorize(remoteId)) {
+        val peer = TransportPeerId(remoteId)
+        if (!handler.authorize(peer)) {
             Telemetry.event("IrohNode", "protocol.rejected", "remoteEndpointId" attr remoteId)
             connection.close(4403L, "protocol_not_authorized".encodeToByteArray())
             return
         }
-        handler.accept(connection, remoteId)
+        handler.accept(connection, peer)
     }
 
     /** Serves an admitted App Server connection as a carrier link ([appServerLinks]), then releases its handle. */
@@ -745,6 +748,6 @@ class IrohNodeEndpoint(
 interface IrohNodeProtocolHandler {
     val alpn: ByteArray
     /** Opt in each remote peer explicitly; an App Server login does not grant notebook access. */
-    fun authorize(remoteEndpointId: String): Boolean
-    suspend fun accept(connection: Connection, remoteEndpointId: String)
+    fun authorize(remoteEndpointId: TransportPeerId): Boolean
+    suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId)
 }
