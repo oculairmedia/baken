@@ -1,6 +1,6 @@
 package com.letta.mobile.data.repository.modelcontrol
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import kotlin.io.encoding.Base64
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid

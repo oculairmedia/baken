@@ -1,6 +1,6 @@
 package com.letta.mobile.data.canvas
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.data.storage.AssetRef
 import com.letta.mobile.data.storage.AssetRefs
 import kotlinx.coroutines.CompletableDeferred

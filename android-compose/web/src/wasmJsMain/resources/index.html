@@ -50,7 +50,7 @@
         }
     </style>
     <script type="module">
-        import init, { IrohAppServerSession, identityNodeId } from './iroh/letta_iroh_wasm.js';
+        import init, { IrohAppServerSession, IrohJoinListener, identityNodeId } from './iroh/letta_iroh_wasm.js';
         import { fromHex, loadOrCreateIdentity, toHex } from './iroh-identity.js';
 
         const sessions = new Map();
@@ -203,6 +203,64 @@
             await Promise.allSettled(relay.drains);
             relay.native.free();
         };
+
+        // Browser QR sign-in: while the page shows its sign-in QR it listens, with its persistent
+        // identity, for the host to dial in on the join ALPN. Close it before irohConnect: the relay
+        // keeps one connection per NodeId.
+        const joinListeners = new Map();
+        const joinChannels = new Map();
+        const maxQueuedJoinFrames = 64;
+        let nextJoinId = 1;
+
+        window.irohJoinListen = async () => {
+            await initialize();
+            const secret = await browserIdentity();
+            if (!secret) throw new Error('no-identity');
+            const native = await IrohJoinListener.bind(secret);
+            const id = nextJoinId++;
+            joinListeners.set(id, { native, channels: new Set() });
+            return id;
+        };
+        window.irohJoinNodeId = (id) => joinListeners.get(id)?.native.node_id() ?? null;
+        window.irohJoinAccept = async (id) => {
+            const listener = joinListeners.get(id);
+            if (!listener) throw new Error('join listener closed');
+            const native = await listener.native.accept();
+            const channelId = nextJoinId++;
+            const channel = { native, state: 'connected', error: null, frames: [], drains: [] };
+            joinChannels.set(channelId, channel);
+            listener.channels.add(channelId);
+            channel.drains = [drain(channel, native.take_events(), channel.frames, maxQueuedJoinFrames)];
+            return channelId;
+        };
+        window.irohJoinRemote = (id) => joinChannels.get(id)?.native.remote_node_id() ?? null;
+        window.irohJoinSend = (id, payload) => {
+            const channel = joinChannels.get(id);
+            if (!channel || channel.state !== 'connected') throw new Error('join channel is not connected');
+            return channel.native.send(payload);
+        };
+        window.irohJoinPoll = (id) => joinChannels.get(id)?.frames.shift() ?? null;
+        window.irohJoinState = (id) => joinChannels.get(id)?.state ?? 'closed';
+        window.irohJoinCloseChannel = (id) => {
+            const channel = joinChannels.get(id);
+            if (!channel) return;
+            channel.state = 'closed';
+            joinChannels.delete(id);
+            try {
+                channel.native.close();
+            } catch (error) {
+                console.warn('Join channel close deferred to its listener', error);
+            }
+        };
+        window.irohJoinClose = async (id) => {
+            const listener = joinListeners.get(id);
+            if (!listener) return;
+            joinListeners.delete(id);
+            [...listener.channels].forEach((channelId) => window.irohJoinCloseChannel(channelId));
+            await listener.native.close();
+        };
+        /** Random bytes as hex from WebCrypto, for the sign-in QR's one-time nonce. */
+        window.irohRandomHex = (count) => toHex(crypto.getRandomValues(new Uint8Array(count)));
     </script>
     <!-- Deferred: fetched in parallel with the head, run after the document parses and after the
          module above has defined window.iroh*; ComposeViewport(document.body) needs the body. -->

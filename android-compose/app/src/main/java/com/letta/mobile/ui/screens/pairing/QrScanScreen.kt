@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.letta.mobile.ui.pairing.CameraAccess
+import com.letta.mobile.ui.pairing.ApprovingScan
 import com.letta.mobile.ui.pairing.PairingScan
 import com.letta.mobile.ui.pairing.PairingScanScreen
 import com.letta.mobile.ui.pairing.ScanCamera
@@ -54,8 +55,11 @@ fun QrScanScreen(
     // A link opened from outside the app (deep link) is consumed once, from memory, and stops at the trust prompt.
     LaunchedEffect(Unit) { PendingPairLink.take()?.let(viewModel::submit) }
     val actions = remember(viewModel) { viewModel.actions(onOpenChat = onPaired) }
+    val approving by viewModel.approving.collectAsStateWithLifecycle()
+    val approveActions = remember(viewModel) { viewModel.approveActions() }
+    val approval = approving?.let { current -> approveActions?.let { ApprovingScan(current, it) } }
     PairingScanScreen(
-        scan = PairingScan(state, rememberAndroidScanCamera(), actions),
+        scan = PairingScan(state, rememberAndroidScanCamera(), actions, approval),
         clock = System::currentTimeMillis,
         onNavigateBack = onNavigateBack,
     )

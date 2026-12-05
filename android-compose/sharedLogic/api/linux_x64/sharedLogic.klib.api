@@ -2282,6 +2282,102 @@ final enum class com.letta.mobile.data.onboarding/OnboardingTaskKind : kotlin/En
     final fun values(): kotlin/Array<com.letta.mobile.data.onboarding/OnboardingTaskKind> // com.letta.mobile.data.onboarding/OnboardingTaskKind.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.pairing.join.machine/ApproveFailure : kotlin/Enum<com.letta.mobile.data.pairing.join.machine/ApproveFailure> { // com.letta.mobile.data.pairing.join.machine/ApproveFailure|null[0]
+    enum entry BROWSER_UNREACHABLE // com.letta.mobile.data.pairing.join.machine/ApproveFailure.BROWSER_UNREACHABLE|null[0]
+    enum entry CANCELLED // com.letta.mobile.data.pairing.join.machine/ApproveFailure.CANCELLED|null[0]
+    enum entry CLOCK_WRONG // com.letta.mobile.data.pairing.join.machine/ApproveFailure.CLOCK_WRONG|null[0]
+    enum entry EXPIRED // com.letta.mobile.data.pairing.join.machine/ApproveFailure.EXPIRED|null[0]
+    enum entry HOST_ERROR // com.letta.mobile.data.pairing.join.machine/ApproveFailure.HOST_ERROR|null[0]
+    enum entry NOT_ALLOWED // com.letta.mobile.data.pairing.join.machine/ApproveFailure.NOT_ALLOWED|null[0]
+    enum entry NOT_A_JOIN_CODE // com.letta.mobile.data.pairing.join.machine/ApproveFailure.NOT_A_JOIN_CODE|null[0]
+    enum entry REFUSED_BY_BROWSER // com.letta.mobile.data.pairing.join.machine/ApproveFailure.REFUSED_BY_BROWSER|null[0]
+
+    final val entries // com.letta.mobile.data.pairing.join.machine/ApproveFailure.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join.machine/ApproveFailure> // com.letta.mobile.data.pairing.join.machine/ApproveFailure.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/ApproveFailure.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join.machine/ApproveFailure> // com.letta.mobile.data.pairing.join.machine/ApproveFailure.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.pairing.join.machine/JoinRefusal : kotlin/Enum<com.letta.mobile.data.pairing.join.machine/JoinRefusal> { // com.letta.mobile.data.pairing.join.machine/JoinRefusal|null[0]
+    enum entry CODE_MISMATCH // com.letta.mobile.data.pairing.join.machine/JoinRefusal.CODE_MISMATCH|null[0]
+    enum entry HOST_REFUSED // com.letta.mobile.data.pairing.join.machine/JoinRefusal.HOST_REFUSED|null[0]
+
+    final val entries // com.letta.mobile.data.pairing.join.machine/JoinRefusal.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join.machine/JoinRefusal> // com.letta.mobile.data.pairing.join.machine/JoinRefusal.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join.machine/JoinRefusal // com.letta.mobile.data.pairing.join.machine/JoinRefusal.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join.machine/JoinRefusal> // com.letta.mobile.data.pairing.join.machine/JoinRefusal.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.pairing.join/JoinAccess : kotlin/Enum<com.letta.mobile.data.pairing.join/JoinAccess> { // com.letta.mobile.data.pairing.join/JoinAccess|null[0]
+    enum entry CHAT // com.letta.mobile.data.pairing.join/JoinAccess.CHAT|null[0]
+    enum entry DESKTOP // com.letta.mobile.data.pairing.join/JoinAccess.DESKTOP|null[0]
+
+    final val entries // com.letta.mobile.data.pairing.join/JoinAccess.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join/JoinAccess> // com.letta.mobile.data.pairing.join/JoinAccess.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val wire // com.letta.mobile.data.pairing.join/JoinAccess.wire|{}wire[0]
+        final fun <get-wire>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAccess.wire.<get-wire>|<get-wire>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join/JoinAccess // com.letta.mobile.data.pairing.join/JoinAccess.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join/JoinAccess> // com.letta.mobile.data.pairing.join/JoinAccess.values|values#static(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/JoinAccess.Companion|null[0]
+        final fun of(kotlin/String?): com.letta.mobile.data.pairing.join/JoinAccess? // com.letta.mobile.data.pairing.join/JoinAccess.Companion.of|of(kotlin.String?){}[0]
+    }
+}
+
+final enum class com.letta.mobile.data.pairing.join/JoinFormatError : kotlin/Enum<com.letta.mobile.data.pairing.join/JoinFormatError> { // com.letta.mobile.data.pairing.join/JoinFormatError|null[0]
+    enum entry MALFORMED // com.letta.mobile.data.pairing.join/JoinFormatError.MALFORMED|null[0]
+    enum entry NOT_A_JOIN_CODE // com.letta.mobile.data.pairing.join/JoinFormatError.NOT_A_JOIN_CODE|null[0]
+
+    final val entries // com.letta.mobile.data.pairing.join/JoinFormatError.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join/JoinFormatError> // com.letta.mobile.data.pairing.join/JoinFormatError.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join/JoinFormatError // com.letta.mobile.data.pairing.join/JoinFormatError.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join/JoinFormatError> // com.letta.mobile.data.pairing.join/JoinFormatError.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.pairing.join/JoinFreshness : kotlin/Enum<com.letta.mobile.data.pairing.join/JoinFreshness> { // com.letta.mobile.data.pairing.join/JoinFreshness|null[0]
+    enum entry EXPIRED // com.letta.mobile.data.pairing.join/JoinFreshness.EXPIRED|null[0]
+    enum entry FRESH // com.letta.mobile.data.pairing.join/JoinFreshness.FRESH|null[0]
+    enum entry FROM_THE_FUTURE // com.letta.mobile.data.pairing.join/JoinFreshness.FROM_THE_FUTURE|null[0]
+
+    final val entries // com.letta.mobile.data.pairing.join/JoinFreshness.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join/JoinFreshness> // com.letta.mobile.data.pairing.join/JoinFreshness.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join/JoinFreshness // com.letta.mobile.data.pairing.join/JoinFreshness.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join/JoinFreshness> // com.letta.mobile.data.pairing.join/JoinFreshness.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.pairing.join/JoinRefusalCode : kotlin/Enum<com.letta.mobile.data.pairing.join/JoinRefusalCode> { // com.letta.mobile.data.pairing.join/JoinRefusalCode|null[0]
+    enum entry BUSY // com.letta.mobile.data.pairing.join/JoinRefusalCode.BUSY|null[0]
+    enum entry CLOCK_WRONG // com.letta.mobile.data.pairing.join/JoinRefusalCode.CLOCK_WRONG|null[0]
+    enum entry EXPIRED // com.letta.mobile.data.pairing.join/JoinRefusalCode.EXPIRED|null[0]
+    enum entry NOT_ALLOWED // com.letta.mobile.data.pairing.join/JoinRefusalCode.NOT_ALLOWED|null[0]
+    enum entry NOT_A_JOIN_CODE // com.letta.mobile.data.pairing.join/JoinRefusalCode.NOT_A_JOIN_CODE|null[0]
+    enum entry NOT_FOUND // com.letta.mobile.data.pairing.join/JoinRefusalCode.NOT_FOUND|null[0]
+    enum entry REFUSED_BY_BROWSER // com.letta.mobile.data.pairing.join/JoinRefusalCode.REFUSED_BY_BROWSER|null[0]
+    enum entry REPLAYED // com.letta.mobile.data.pairing.join/JoinRefusalCode.REPLAYED|null[0]
+    enum entry UNREACHABLE // com.letta.mobile.data.pairing.join/JoinRefusalCode.UNREACHABLE|null[0]
+
+    final val code // com.letta.mobile.data.pairing.join/JoinRefusalCode.code|{}code[0]
+        final fun <get-code>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRefusalCode.code.<get-code>|<get-code>(){}[0]
+    final val entries // com.letta.mobile.data.pairing.join/JoinRefusalCode.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.join/JoinRefusalCode> // com.letta.mobile.data.pairing.join/JoinRefusalCode.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val message // com.letta.mobile.data.pairing.join/JoinRefusalCode.message|{}message[0]
+        final fun <get-message>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRefusalCode.message.<get-message>|<get-message>(){}[0]
+    final val text // com.letta.mobile.data.pairing.join/JoinRefusalCode.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRefusalCode.text.<get-text>|<get-text>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.join/JoinRefusalCode // com.letta.mobile.data.pairing.join/JoinRefusalCode.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.pairing.join/JoinRefusalCode> // com.letta.mobile.data.pairing.join/JoinRefusalCode.values|values#static(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/JoinRefusalCode.Companion|null[0]
+        final fun of(kotlin/String?): com.letta.mobile.data.pairing.join/JoinRefusalCode? // com.letta.mobile.data.pairing.join/JoinRefusalCode.Companion.of|of(kotlin.String?){}[0]
+    }
+}
+
 final enum class com.letta.mobile.data.pairing/DeviceAccess : kotlin/Enum<com.letta.mobile.data.pairing/DeviceAccess> { // com.letta.mobile.data.pairing/DeviceAccess|null[0]
     enum entry CHAT_AND_SETTINGS // com.letta.mobile.data.pairing/DeviceAccess.CHAT_AND_SETTINGS|null[0]
     enum entry CHAT_ONLY // com.letta.mobile.data.pairing/DeviceAccess.CHAT_ONLY|null[0]
@@ -5409,6 +5505,10 @@ abstract fun interface com.letta.mobile.data.notify/AttentionFocus { // com.lett
     abstract fun isAttending(kotlin/String): kotlin/Boolean // com.letta.mobile.data.notify/AttentionFocus.isAttending|isAttending(kotlin.String){}[0]
 }
 
+abstract fun interface com.letta.mobile.data.pairing.join/JoinDialer { // com.letta.mobile.data.pairing.join/JoinDialer|null[0]
+    abstract suspend fun dial(com.letta.mobile.data.pairing.join/JoinNodeId): com.letta.mobile.data.pairing.join/JoinChannel // com.letta.mobile.data.pairing.join/JoinDialer.dial|dial(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/PairedHostStore|null[0]
     abstract suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/PairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
 }
@@ -6620,6 +6720,23 @@ abstract interface com.letta.mobile.data.pairing.composition/PairingPorts { // c
 
     abstract fun nowMs(): kotlin/Long // com.letta.mobile.data.pairing.composition/PairingPorts.nowMs|nowMs(){}[0]
     abstract suspend fun loadIdentityKey(): kotlin/ByteArray // com.letta.mobile.data.pairing.composition/PairingPorts.loadIdentityKey|loadIdentityKey(){}[0]
+}
+
+abstract interface com.letta.mobile.data.pairing.join/JoinChannel { // com.letta.mobile.data.pairing.join/JoinChannel|null[0]
+    abstract val remote // com.letta.mobile.data.pairing.join/JoinChannel.remote|{}remote[0]
+        abstract fun <get-remote>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join/JoinChannel.remote.<get-remote>|<get-remote>(){}[0]
+
+    abstract suspend fun close() // com.letta.mobile.data.pairing.join/JoinChannel.close|close(){}[0]
+    abstract suspend fun receive(): kotlin/String? // com.letta.mobile.data.pairing.join/JoinChannel.receive|receive(){}[0]
+    abstract suspend fun send(kotlin/String) // com.letta.mobile.data.pairing.join/JoinChannel.send|send(kotlin.String){}[0]
+}
+
+abstract interface com.letta.mobile.data.pairing.join/JoinListener { // com.letta.mobile.data.pairing.join/JoinListener|null[0]
+    abstract val self // com.letta.mobile.data.pairing.join/JoinListener.self|{}self[0]
+        abstract fun <get-self>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join/JoinListener.self.<get-self>|<get-self>(){}[0]
+
+    abstract suspend fun accept(): com.letta.mobile.data.pairing.join/JoinChannel // com.letta.mobile.data.pairing.join/JoinListener.accept|accept(){}[0]
+    abstract suspend fun close() // com.letta.mobile.data.pairing.join/JoinListener.close|close(){}[0]
 }
 
 abstract interface com.letta.mobile.data.pairing/BackendConfigSink { // com.letta.mobile.data.pairing/BackendConfigSink|null[0]
@@ -14533,6 +14650,394 @@ sealed interface com.letta.mobile.data.objectverbs/VerbOutcome { // com.letta.mo
     final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.letta.mobile.data.objectverbs/VerbOutcome.Companion|null[0]
         final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.objectverbs/VerbOutcome> // com.letta.mobile.data.objectverbs/VerbOutcome.Companion.serializer|serializer(){}[0]
         final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.letta.mobile.data.objectverbs/VerbOutcome.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent|null[0]
+    final class AdmittedBy : com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.AdmittedBy.toString|toString(){}[0]
+    }
+
+    final class RefusedBy : com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.RefusedBy.toString|toString(){}[0]
+    }
+
+    final class Tick : com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick|null[0]
+        constructor <init>(kotlin/Long) // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.<init>|<init>(kotlin.Long){}[0]
+
+        final val nowSec // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.nowSec|{}nowSec[0]
+            final fun <get-nowSec>(): kotlin/Long // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.nowSec.<get-nowSec>|<get-nowSec>(){}[0]
+
+        final fun component1(): kotlin/Long // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Tick.toString|toString(){}[0]
+    }
+
+    final class Welcome : com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/JoinNonce, com.letta.mobile.data.pairing.join/HostNonce) // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.JoinNonce;com.letta.mobile.data.pairing.join.HostNonce){}[0]
+
+        final val echoedNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.echoedNonce|{}echoedNonce[0]
+            final fun <get-echoedNonce>(): com.letta.mobile.data.pairing.join/JoinNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.echoedNonce.<get-echoedNonce>|<get-echoedNonce>(){}[0]
+        final val host // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.host.<get-host>|<get-host>(){}[0]
+        final val hostNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.hostNonce|{}hostNonce[0]
+            final fun <get-hostNonce>(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.hostNonce.<get-hostNonce>|<get-hostNonce>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.component2|component2(){}[0]
+        final fun component3(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.component3|component3(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.join/JoinNonce = ..., com.letta.mobile.data.pairing.join/HostNonce = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.JoinNonce;com.letta.mobile.data.pairing.join.HostNonce){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.Welcome.toString|toString(){}[0]
+    }
+
+    final object CodeMismatch : com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent { // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.CodeMismatch|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.CodeMismatch.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.CodeMismatch.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent.CodeMismatch.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState|null[0]
+    abstract val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.request|{}request[0]
+        abstract fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.request.<get-request>|<get-request>(){}[0]
+
+    final class Admitted : com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.host.<get-host>|<get-host>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.component2|component2(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Admitted.toString|toString(){}[0]
+    }
+
+    final class Expired : com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest) // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+
+        final val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Expired.toString|toString(){}[0]
+    }
+
+    final class Refused : com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join.machine/JoinRefusal) // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.machine.JoinRefusal){}[0]
+
+        final val reason // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.reason|{}reason[0]
+            final fun <get-reason>(): com.letta.mobile.data.pairing.join.machine/JoinRefusal // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.reason.<get-reason>|<get-reason>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join.machine/JoinRefusal // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.component2|component2(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join.machine/JoinRefusal = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.machine.JoinRefusal){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Refused.toString|toString(){}[0]
+    }
+
+    final class ShowingCode : com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest) // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+
+        final val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.ShowingCode.toString|toString(){}[0]
+    }
+
+    final class Waiting : com.letta.mobile.data.pairing.join.machine/BrowserJoinState { // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/ComparisonCode) // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode){}[0]
+
+        final val code // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.code|{}code[0]
+            final fun <get-code>(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.code.<get-code>|<get-code>(){}[0]
+        final val host // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.host.<get-host>|<get-host>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.component2|component2(){}[0]
+        final fun component3(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.component3|component3(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.join/ComparisonCode = ...): com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/BrowserJoinState.Waiting.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent|null[0]
+    final class HostFailed : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join.machine/ApproveFailure) // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.<init>|<init>(com.letta.mobile.data.pairing.join.machine.ApproveFailure){}[0]
+
+        final val reason // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.reason|{}reason[0]
+            final fun <get-reason>(): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join.machine/ApproveFailure = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.copy|copy(com.letta.mobile.data.pairing.join.machine.ApproveFailure){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostFailed.toString|toString(){}[0]
+    }
+
+    final class HostPending : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/HostNonce, kotlin/String) // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.HostNonce;kotlin.String){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.host.<get-host>|<get-host>(){}[0]
+        final val hostNonce // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.hostNonce|{}hostNonce[0]
+            final fun <get-hostNonce>(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.hostNonce.<get-hostNonce>|<get-hostNonce>(){}[0]
+        final val pendingId // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.pendingId|{}pendingId[0]
+            final fun <get-pendingId>(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.pendingId.<get-pendingId>|<get-pendingId>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.component2|component2(){}[0]
+        final fun component3(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.component3|component3(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.join/HostNonce = ..., kotlin/String = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.HostNonce;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostPending.toString|toString(){}[0]
+    }
+
+    final class Tick : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick|null[0]
+        constructor <init>(kotlin/Long) // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.<init>|<init>(kotlin.Long){}[0]
+
+        final val nowSec // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.nowSec|{}nowSec[0]
+            final fun <get-nowSec>(): kotlin/Long // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.nowSec.<get-nowSec>|<get-nowSec>(){}[0]
+
+        final fun component1(): kotlin/Long // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Tick.toString|toString(){}[0]
+    }
+
+    final object Approve : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Approve|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Approve.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Approve.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Approve.toString|toString(){}[0]
+    }
+
+    final object Cancel : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Cancel|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Cancel.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Cancel.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.Cancel.toString|toString(){}[0]
+    }
+
+    final object HostAdmitted : com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent { // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostAdmitted|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostAdmitted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostAdmitted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent.HostAdmitted.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState|null[0]
+    final class Admitting : com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/String) // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.host.<get-host>|<get-host>(){}[0]
+        final val pendingId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.pendingId|{}pendingId[0]
+            final fun <get-pendingId>(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.pendingId.<get-pendingId>|<get-pendingId>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.component2|component2(){}[0]
+        final fun component3(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.component3|component3(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ..., kotlin/String = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Admitting.toString|toString(){}[0]
+    }
+
+    final class Confirming : com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/ComparisonCode, kotlin/String) // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode;kotlin.String){}[0]
+
+        final val code // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.code|{}code[0]
+            final fun <get-code>(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.code.<get-code>|<get-code>(){}[0]
+        final val host // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.host.<get-host>|<get-host>(){}[0]
+        final val pendingId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.pendingId|{}pendingId[0]
+            final fun <get-pendingId>(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.pendingId.<get-pendingId>|<get-pendingId>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.component2|component2(){}[0]
+        final fun component3(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.component3|component3(){}[0]
+        final fun component4(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.component4|component4(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.join/ComparisonCode = ..., kotlin/String = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Confirming.toString|toString(){}[0]
+    }
+
+    final class Done : com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.host.<get-host>|<get-host>(){}[0]
+        final val request // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.component2|component2(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Done.toString|toString(){}[0]
+    }
+
+    final class Failed : com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join.machine/ApproveFailure) // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.<init>|<init>(com.letta.mobile.data.pairing.join.machine.ApproveFailure){}[0]
+
+        final val reason // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.reason|{}reason[0]
+            final fun <get-reason>(): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join.machine/ApproveFailure = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.copy|copy(com.letta.mobile.data.pairing.join.machine.ApproveFailure){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Failed.toString|toString(){}[0]
+    }
+
+    final class Scanned : com.letta.mobile.data.pairing.join.machine/PhoneApproveState { // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest) // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+
+        final val request // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ...): com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join.machine/PhoneApproveState.Scanned.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join/JoinFrame { // com.letta.mobile.data.pairing.join/JoinFrame|null[0]
+    final class Welcome : com.letta.mobile.data.pairing.join/JoinFrame { // com.letta.mobile.data.pairing.join/JoinFrame.Welcome|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val hostNonce // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.hostNonce|{}hostNonce[0]
+            final fun <get-hostNonce>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.hostNonce.<get-hostNonce>|<get-hostNonce>(){}[0]
+        final val nonce // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.nonce|{}nonce[0]
+            final fun <get-nonce>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.nonce.<get-nonce>|<get-nonce>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.component1|component1(){}[0]
+        final fun component2(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.pairing.join/JoinFrame.Welcome // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.copy|copy(kotlin.String;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.pairing.join/JoinFrame.Welcome> { // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer|null[0]
+            final val descriptor // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.pairing.join/JoinFrame.Welcome // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.pairing.join/JoinFrame.Welcome) // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.pairing.join.JoinFrame.Welcome){}[0]
+        }
+
+        final object Companion { // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.pairing.join/JoinFrame.Welcome> // com.letta.mobile.data.pairing.join/JoinFrame.Welcome.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final object Admitted : com.letta.mobile.data.pairing.join/JoinFrame, kotlinx.serialization.internal/SerializerFactory { // com.letta.mobile.data.pairing.join/JoinFrame.Admitted|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinFrame.Admitted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinFrame.Admitted.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.pairing.join/JoinFrame.Admitted> // com.letta.mobile.data.pairing.join/JoinFrame.Admitted.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.letta.mobile.data.pairing.join/JoinFrame.Admitted.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Admitted.toString|toString(){}[0]
+    }
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.letta.mobile.data.pairing.join/JoinFrame.Companion|null[0]
+        final fun decode(kotlin/String): com.letta.mobile.data.pairing.join/JoinFrame? // com.letta.mobile.data.pairing.join/JoinFrame.Companion.decode|decode(kotlin.String){}[0]
+        final fun encode(com.letta.mobile.data.pairing.join/JoinFrame): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Companion.encode|encode(com.letta.mobile.data.pairing.join.JoinFrame){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.pairing.join/JoinFrame> // com.letta.mobile.data.pairing.join/JoinFrame.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.letta.mobile.data.pairing.join/JoinFrame.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+
+    final object Mismatch : com.letta.mobile.data.pairing.join/JoinFrame, kotlinx.serialization.internal/SerializerFactory { // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.pairing.join/JoinFrame.Mismatch> // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Mismatch.toString|toString(){}[0]
+    }
+
+    final object Refused : com.letta.mobile.data.pairing.join/JoinFrame, kotlinx.serialization.internal/SerializerFactory { // com.letta.mobile.data.pairing.join/JoinFrame.Refused|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinFrame.Refused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinFrame.Refused.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.pairing.join/JoinFrame.Refused> // com.letta.mobile.data.pairing.join/JoinFrame.Refused.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.letta.mobile.data.pairing.join/JoinFrame.Refused.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinFrame.Refused.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.join/ParsedJoin { // com.letta.mobile.data.pairing.join/ParsedJoin|null[0]
+    final class Invalid : com.letta.mobile.data.pairing.join/ParsedJoin { // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinFormatError) // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.<init>|<init>(com.letta.mobile.data.pairing.join.JoinFormatError){}[0]
+
+        final val error // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.error|{}error[0]
+            final fun <get-error>(): com.letta.mobile.data.pairing.join/JoinFormatError // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.error.<get-error>|<get-error>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinFormatError // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinFormatError = ...): com.letta.mobile.data.pairing.join/ParsedJoin.Invalid // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.copy|copy(com.letta.mobile.data.pairing.join.JoinFormatError){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/ParsedJoin.Invalid.toString|toString(){}[0]
+    }
+
+    final class Valid : com.letta.mobile.data.pairing.join/ParsedJoin { // com.letta.mobile.data.pairing.join/ParsedJoin.Valid|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinRequest) // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.<init>|<init>(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+
+        final val request // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.request|{}request[0]
+            final fun <get-request>(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.request.<get-request>|<get-request>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinRequest = ...): com.letta.mobile.data.pairing.join/ParsedJoin.Valid // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.copy|copy(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.toString|toString(){}[0]
     }
 }
 
@@ -56277,6 +56782,7 @@ final class com.letta.mobile.data.pairing.composition/PairingComposition { // co
         final fun <get-qrEncoder>(): com.letta.mobile.data.pairing/QrEncoder // com.letta.mobile.data.pairing.composition/PairingComposition.qrEncoder.<get-qrEncoder>|<get-qrEncoder>(){}[0]
 
     final fun inviteSession(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker, kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.pairing/PairInviteSession // com.letta.mobile.data.pairing.composition/PairingComposition.inviteSession|inviteSession(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker;kotlinx.coroutines.CoroutineScope){}[0]
+    final fun joinApproval(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker): com.letta.mobile.data.pairing.join.machine/JoinApproval // com.letta.mobile.data.pairing.composition/PairingComposition.joinApproval|joinApproval(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker){}[0]
     final fun joinFlow(): com.letta.mobile.data.pairing/PairingFlow // com.letta.mobile.data.pairing.composition/PairingComposition.joinFlow|joinFlow(){}[0]
     final fun nowMs(): kotlin/Long // com.letta.mobile.data.pairing.composition/PairingComposition.nowMs|nowMs(){}[0]
     final suspend fun selfNodeId(): kotlin/String? // com.letta.mobile.data.pairing.composition/PairingComposition.selfNodeId|selfNodeId(){}[0]
@@ -56292,6 +56798,58 @@ final class com.letta.mobile.data.pairing.composition/RelayPairingNetwork : com.
         final const val DEFAULT_TIMEOUT_MS // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS|{}DEFAULT_TIMEOUT_MS[0]
             final fun <get-DEFAULT_TIMEOUT_MS>(): kotlin/Long // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS.<get-DEFAULT_TIMEOUT_MS>|<get-DEFAULT_TIMEOUT_MS>(){}[0]
     }
+}
+
+final class com.letta.mobile.data.pairing.join.machine/BrowserJoin { // com.letta.mobile.data.pairing.join.machine/BrowserJoin|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.pairing.join/JoinListener>, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/Unit>, kotlin/String, kotlin/Function1<kotlin/Int, kotlin/ByteArray>, kotlin/Function0<kotlin/Long>) // com.letta.mobile.data.pairing.join.machine/BrowserJoin.<init>|<init>(kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.pairing.join.JoinListener>;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.pairing.join.JoinNodeId,kotlin.Unit>;kotlin.String;kotlin.Function1<kotlin.Int,kotlin.ByteArray>;kotlin.Function0<kotlin.Long>){}[0]
+
+    final val link // com.letta.mobile.data.pairing.join.machine/BrowserJoin.link|{}link[0]
+        final fun <get-link>(): kotlin/String? // com.letta.mobile.data.pairing.join.machine/BrowserJoin.link.<get-link>|<get-link>(){}[0]
+    final val state // com.letta.mobile.data.pairing.join.machine/BrowserJoin.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing.join.machine/BrowserJoinState?> // com.letta.mobile.data.pairing.join.machine/BrowserJoin.state.<get-state>|<get-state>(){}[0]
+
+    final suspend fun codesDiffer() // com.letta.mobile.data.pairing.join.machine/BrowserJoin.codesDiffer|codesDiffer(){}[0]
+    final suspend fun run() // com.letta.mobile.data.pairing.join.machine/BrowserJoin.run|run(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.join.machine/JoinApproval { // com.letta.mobile.data.pairing.join.machine/JoinApproval|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction2<kotlin/String, kotlinx.serialization.json/JsonObject, kotlinx.serialization.json/JsonElement?>, kotlin/Function0<kotlin/Long>) // com.letta.mobile.data.pairing.join.machine/JoinApproval.<init>|<init>(kotlin.coroutines.SuspendFunction2<kotlin.String,kotlinx.serialization.json.JsonObject,kotlinx.serialization.json.JsonElement?>;kotlin.Function0<kotlin.Long>){}[0]
+
+    final val state // com.letta.mobile.data.pairing.join.machine/JoinApproval.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing.join.machine/PhoneApproveState?> // com.letta.mobile.data.pairing.join.machine/JoinApproval.state.<get-state>|<get-state>(){}[0]
+
+    final fun reset() // com.letta.mobile.data.pairing.join.machine/JoinApproval.reset|reset(){}[0]
+    final fun tick() // com.letta.mobile.data.pairing.join.machine/JoinApproval.tick|tick(){}[0]
+    final suspend fun approve(com.letta.mobile.data.pairing.join/JoinAccess) // com.letta.mobile.data.pairing.join.machine/JoinApproval.approve|approve(com.letta.mobile.data.pairing.join.JoinAccess){}[0]
+    final suspend fun cancel() // com.letta.mobile.data.pairing.join.machine/JoinApproval.cancel|cancel(){}[0]
+    final suspend fun submit(kotlin/String) // com.letta.mobile.data.pairing.join.machine/JoinApproval.submit|submit(kotlin.String){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join.machine/JoinApproval.Companion|null[0]
+        final fun failureOf(kotlin/Throwable): com.letta.mobile.data.pairing.join.machine/ApproveFailure // com.letta.mobile.data.pairing.join.machine/JoinApproval.Companion.failureOf|failureOf(kotlin.Throwable){}[0]
+        final fun isJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing.join.machine/JoinApproval.Companion.isJoinCode|isJoinCode(kotlin.String){}[0]
+    }
+}
+
+final class com.letta.mobile.data.pairing.join/JoinRequest { // com.letta.mobile.data.pairing.join/JoinRequest|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/String, com.letta.mobile.data.pairing.join/JoinNonce, kotlin/Long) // com.letta.mobile.data.pairing.join/JoinRequest.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinNonce;kotlin.Long){}[0]
+
+    final val browser // com.letta.mobile.data.pairing.join/JoinRequest.browser|{}browser[0]
+        final fun <get-browser>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join/JoinRequest.browser.<get-browser>|<get-browser>(){}[0]
+    final val createdAtSec // com.letta.mobile.data.pairing.join/JoinRequest.createdAtSec|{}createdAtSec[0]
+        final fun <get-createdAtSec>(): kotlin/Long // com.letta.mobile.data.pairing.join/JoinRequest.createdAtSec.<get-createdAtSec>|<get-createdAtSec>(){}[0]
+    final val displayName // com.letta.mobile.data.pairing.join/JoinRequest.displayName|{}displayName[0]
+        final fun <get-displayName>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequest.displayName.<get-displayName>|<get-displayName>(){}[0]
+    final val nonce // com.letta.mobile.data.pairing.join/JoinRequest.nonce|{}nonce[0]
+        final fun <get-nonce>(): com.letta.mobile.data.pairing.join/JoinNonce // com.letta.mobile.data.pairing.join/JoinRequest.nonce.<get-nonce>|<get-nonce>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.join/JoinRequest.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequest.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.data.pairing.join/JoinNonce // com.letta.mobile.data.pairing.join/JoinRequest.component3|component3(){}[0]
+    final fun component4(): kotlin/Long // com.letta.mobile.data.pairing.join/JoinRequest.component4|component4(){}[0]
+    final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ..., kotlin/String = ..., com.letta.mobile.data.pairing.join/JoinNonce = ..., kotlin/Long = ...): com.letta.mobile.data.pairing.join/JoinRequest // com.letta.mobile.data.pairing.join/JoinRequest.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinNonce;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequest.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.pairing/MintedPairInvite { // com.letta.mobile.data.pairing/MintedPairInvite|null[0]
@@ -77371,6 +77929,66 @@ final value class com.letta.mobile.data.node.carrier/NodePeerIdentity { // com.l
     }
 }
 
+final value class com.letta.mobile.data.pairing.join/ComparisonCode { // com.letta.mobile.data.pairing.join/ComparisonCode|null[0]
+    final val digits // com.letta.mobile.data.pairing.join/ComparisonCode.digits|{}digits[0]
+        final fun <get-digits>(): kotlin/String // com.letta.mobile.data.pairing.join/ComparisonCode.digits.<get-digits>|<get-digits>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/ComparisonCode.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/ComparisonCode.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/ComparisonCode.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/ComparisonCode.Companion|null[0]
+        final fun of(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/JoinRequest, com.letta.mobile.data.pairing.join/HostNonce): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.join/ComparisonCode.Companion.of|of(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.JoinRequest;com.letta.mobile.data.pairing.join.HostNonce){}[0]
+    }
+}
+
+final value class com.letta.mobile.data.pairing.join/HostNonce { // com.letta.mobile.data.pairing.join/HostNonce|null[0]
+    final val text // com.letta.mobile.data.pairing.join/HostNonce.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.letta.mobile.data.pairing.join/HostNonce.text.<get-text>|<get-text>(){}[0]
+
+    final fun bytes(): kotlin/ByteArray // com.letta.mobile.data.pairing.join/HostNonce.bytes|bytes(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/HostNonce.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/HostNonce.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/HostNonce.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/HostNonce.Companion|null[0]
+        final fun of(kotlin/ByteArray): com.letta.mobile.data.pairing.join/HostNonce? // com.letta.mobile.data.pairing.join/HostNonce.Companion.of|of(kotlin.ByteArray){}[0]
+        final fun parse(kotlin/String): com.letta.mobile.data.pairing.join/HostNonce? // com.letta.mobile.data.pairing.join/HostNonce.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
+final value class com.letta.mobile.data.pairing.join/JoinNodeId { // com.letta.mobile.data.pairing.join/JoinNodeId|null[0]
+    final val hex // com.letta.mobile.data.pairing.join/JoinNodeId.hex|{}hex[0]
+        final fun <get-hex>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinNodeId.hex.<get-hex>|<get-hex>(){}[0]
+
+    final fun bytes(): kotlin/ByteArray // com.letta.mobile.data.pairing.join/JoinNodeId.bytes|bytes(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinNodeId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinNodeId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinNodeId.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/JoinNodeId.Companion|null[0]
+        final const val BYTES // com.letta.mobile.data.pairing.join/JoinNodeId.Companion.BYTES|{}BYTES[0]
+            final fun <get-BYTES>(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinNodeId.Companion.BYTES.<get-BYTES>|<get-BYTES>(){}[0]
+
+        final fun parse(kotlin/String): com.letta.mobile.data.pairing.join/JoinNodeId? // com.letta.mobile.data.pairing.join/JoinNodeId.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
+final value class com.letta.mobile.data.pairing.join/JoinNonce { // com.letta.mobile.data.pairing.join/JoinNonce|null[0]
+    final val text // com.letta.mobile.data.pairing.join/JoinNonce.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinNonce.text.<get-text>|<get-text>(){}[0]
+
+    final fun bytes(): kotlin/ByteArray // com.letta.mobile.data.pairing.join/JoinNonce.bytes|bytes(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinNonce.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinNonce.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinNonce.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.join/JoinNonce.Companion|null[0]
+        final fun of(kotlin/ByteArray): com.letta.mobile.data.pairing.join/JoinNonce? // com.letta.mobile.data.pairing.join/JoinNonce.Companion.of|of(kotlin.ByteArray){}[0]
+        final fun parse(kotlin/String): com.letta.mobile.data.pairing.join/JoinNonce? // com.letta.mobile.data.pairing.join/JoinNonce.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
 final value class com.letta.mobile.data.projects/ProjectKey { // com.letta.mobile.data.projects/ProjectKey|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.projects/ProjectKey.<init>|<init>(kotlin.String){}[0]
 
@@ -82708,6 +83326,91 @@ final object com.letta.mobile.data.onboarding/AgentOnboarding { // com.letta.mob
     final fun tasks(kotlin/String?): kotlin.collections/List<com.letta.mobile.data.onboarding/OnboardingTask> // com.letta.mobile.data.onboarding/AgentOnboarding.tasks|tasks(kotlin.String?){}[0]
 }
 
+final object com.letta.mobile.data.pairing.join.machine/BrowserJoinMachine { // com.letta.mobile.data.pairing.join.machine/BrowserJoinMachine|null[0]
+    final fun next(com.letta.mobile.data.pairing.join.machine/BrowserJoinState, com.letta.mobile.data.pairing.join.machine/BrowserJoinEvent): com.letta.mobile.data.pairing.join.machine/BrowserJoinState // com.letta.mobile.data.pairing.join.machine/BrowserJoinMachine.next|next(com.letta.mobile.data.pairing.join.machine.BrowserJoinState;com.letta.mobile.data.pairing.join.machine.BrowserJoinEvent){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join.machine/PhoneApproveMachine { // com.letta.mobile.data.pairing.join.machine/PhoneApproveMachine|null[0]
+    final fun next(com.letta.mobile.data.pairing.join.machine/PhoneApproveState, com.letta.mobile.data.pairing.join.machine/PhoneApproveEvent): com.letta.mobile.data.pairing.join.machine/PhoneApproveState // com.letta.mobile.data.pairing.join.machine/PhoneApproveMachine.next|next(com.letta.mobile.data.pairing.join.machine.PhoneApproveState;com.letta.mobile.data.pairing.join.machine.PhoneApproveEvent){}[0]
+    final fun start(kotlin/String, kotlin/Long): com.letta.mobile.data.pairing.join.machine/PhoneApproveState // com.letta.mobile.data.pairing.join.machine/PhoneApproveMachine.start|start(kotlin.String;kotlin.Long){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/JoinAdminWire { // com.letta.mobile.data.pairing.join/JoinAdminWire|null[0]
+    final const val ACCESS // com.letta.mobile.data.pairing.join/JoinAdminWire.ACCESS|{}ACCESS[0]
+        final fun <get-ACCESS>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.ACCESS.<get-ACCESS>|<get-ACCESS>(){}[0]
+    final const val ADMIT // com.letta.mobile.data.pairing.join/JoinAdminWire.ADMIT|{}ADMIT[0]
+        final fun <get-ADMIT>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.ADMIT.<get-ADMIT>|<get-ADMIT>(){}[0]
+    final const val APPROVE_CAPABILITY // com.letta.mobile.data.pairing.join/JoinAdminWire.APPROVE_CAPABILITY|{}APPROVE_CAPABILITY[0]
+        final fun <get-APPROVE_CAPABILITY>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.APPROVE_CAPABILITY.<get-APPROVE_CAPABILITY>|<get-APPROVE_CAPABILITY>(){}[0]
+    final const val BROWSER_NODE_ID // com.letta.mobile.data.pairing.join/JoinAdminWire.BROWSER_NODE_ID|{}BROWSER_NODE_ID[0]
+        final fun <get-BROWSER_NODE_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.BROWSER_NODE_ID.<get-BROWSER_NODE_ID>|<get-BROWSER_NODE_ID>(){}[0]
+    final const val CANCEL // com.letta.mobile.data.pairing.join/JoinAdminWire.CANCEL|{}CANCEL[0]
+        final fun <get-CANCEL>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.CANCEL.<get-CANCEL>|<get-CANCEL>(){}[0]
+    final const val CANCELLED // com.letta.mobile.data.pairing.join/JoinAdminWire.CANCELLED|{}CANCELLED[0]
+        final fun <get-CANCELLED>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.CANCELLED.<get-CANCELLED>|<get-CANCELLED>(){}[0]
+    final const val CAPABILITIES // com.letta.mobile.data.pairing.join/JoinAdminWire.CAPABILITIES|{}CAPABILITIES[0]
+        final fun <get-CAPABILITIES>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.CAPABILITIES.<get-CAPABILITIES>|<get-CAPABILITIES>(){}[0]
+    final const val CONFIRM // com.letta.mobile.data.pairing.join/JoinAdminWire.CONFIRM|{}CONFIRM[0]
+        final fun <get-CONFIRM>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.CONFIRM.<get-CONFIRM>|<get-CONFIRM>(){}[0]
+    final const val HOST_NODE_ID // com.letta.mobile.data.pairing.join/JoinAdminWire.HOST_NODE_ID|{}HOST_NODE_ID[0]
+        final fun <get-HOST_NODE_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.HOST_NODE_ID.<get-HOST_NODE_ID>|<get-HOST_NODE_ID>(){}[0]
+    final const val HOST_NONCE // com.letta.mobile.data.pairing.join/JoinAdminWire.HOST_NONCE|{}HOST_NONCE[0]
+        final fun <get-HOST_NONCE>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.HOST_NONCE.<get-HOST_NONCE>|<get-HOST_NONCE>(){}[0]
+    final const val LINK // com.letta.mobile.data.pairing.join/JoinAdminWire.LINK|{}LINK[0]
+        final fun <get-LINK>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.LINK.<get-LINK>|<get-LINK>(){}[0]
+    final const val NAME // com.letta.mobile.data.pairing.join/JoinAdminWire.NAME|{}NAME[0]
+        final fun <get-NAME>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.NAME.<get-NAME>|<get-NAME>(){}[0]
+    final const val NODE_ID // com.letta.mobile.data.pairing.join/JoinAdminWire.NODE_ID|{}NODE_ID[0]
+        final fun <get-NODE_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.NODE_ID.<get-NODE_ID>|<get-NODE_ID>(){}[0]
+    final const val PENDING_ID // com.letta.mobile.data.pairing.join/JoinAdminWire.PENDING_ID|{}PENDING_ID[0]
+        final fun <get-PENDING_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinAdminWire.PENDING_ID.<get-PENDING_ID>|<get-PENDING_ID>(){}[0]
+
+    final val METHODS // com.letta.mobile.data.pairing.join/JoinAdminWire.METHODS|{}METHODS[0]
+        final fun <get-METHODS>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.pairing.join/JoinAdminWire.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/JoinDisplayName { // com.letta.mobile.data.pairing.join/JoinDisplayName|null[0]
+    final const val FALLBACK // com.letta.mobile.data.pairing.join/JoinDisplayName.FALLBACK|{}FALLBACK[0]
+        final fun <get-FALLBACK>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinDisplayName.FALLBACK.<get-FALLBACK>|<get-FALLBACK>(){}[0]
+
+    final fun clean(kotlin/String): kotlin/String // com.letta.mobile.data.pairing.join/JoinDisplayName.clean|clean(kotlin.String){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/JoinPolicy { // com.letta.mobile.data.pairing.join/JoinPolicy|null[0]
+    final const val CLOCK_SKEW_SEC // com.letta.mobile.data.pairing.join/JoinPolicy.CLOCK_SKEW_SEC|{}CLOCK_SKEW_SEC[0]
+        final fun <get-CLOCK_SKEW_SEC>(): kotlin/Long // com.letta.mobile.data.pairing.join/JoinPolicy.CLOCK_SKEW_SEC.<get-CLOCK_SKEW_SEC>|<get-CLOCK_SKEW_SEC>(){}[0]
+    final const val PENDING_TTL_SEC // com.letta.mobile.data.pairing.join/JoinPolicy.PENDING_TTL_SEC|{}PENDING_TTL_SEC[0]
+        final fun <get-PENDING_TTL_SEC>(): kotlin/Long // com.letta.mobile.data.pairing.join/JoinPolicy.PENDING_TTL_SEC.<get-PENDING_TTL_SEC>|<get-PENDING_TTL_SEC>(){}[0]
+    final const val QR_TTL_SEC // com.letta.mobile.data.pairing.join/JoinPolicy.QR_TTL_SEC|{}QR_TTL_SEC[0]
+        final fun <get-QR_TTL_SEC>(): kotlin/Long // com.letta.mobile.data.pairing.join/JoinPolicy.QR_TTL_SEC.<get-QR_TTL_SEC>|<get-QR_TTL_SEC>(){}[0]
+
+    final fun browserDeadlineSec(com.letta.mobile.data.pairing.join/JoinRequest): kotlin/Long // com.letta.mobile.data.pairing.join/JoinPolicy.browserDeadlineSec|browserDeadlineSec(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+    final fun check(com.letta.mobile.data.pairing.join/JoinRequest, kotlin/Long): com.letta.mobile.data.pairing.join/JoinFreshness // com.letta.mobile.data.pairing.join/JoinPolicy.check|check(com.letta.mobile.data.pairing.join.JoinRequest;kotlin.Long){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/JoinRandom { // com.letta.mobile.data.pairing.join/JoinRandom|null[0]
+    final const val BYTES // com.letta.mobile.data.pairing.join/JoinRandom.BYTES|{}BYTES[0]
+        final fun <get-BYTES>(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinRandom.BYTES.<get-BYTES>|<get-BYTES>(){}[0]
+
+    final fun decode(kotlin/String): kotlin/ByteArray? // com.letta.mobile.data.pairing.join/JoinRandom.decode|decode(kotlin.String){}[0]
+    final fun encode(kotlin/ByteArray): kotlin/String? // com.letta.mobile.data.pairing.join/JoinRandom.encode|encode(kotlin.ByteArray){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/JoinRequestCodec { // com.letta.mobile.data.pairing.join/JoinRequestCodec|null[0]
+    final const val LINK_PREFIX // com.letta.mobile.data.pairing.join/JoinRequestCodec.LINK_PREFIX|{}LINK_PREFIX[0]
+        final fun <get-LINK_PREFIX>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequestCodec.LINK_PREFIX.<get-LINK_PREFIX>|<get-LINK_PREFIX>(){}[0]
+    final const val MAX_LINK_CHARS // com.letta.mobile.data.pairing.join/JoinRequestCodec.MAX_LINK_CHARS|{}MAX_LINK_CHARS[0]
+        final fun <get-MAX_LINK_CHARS>(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinRequestCodec.MAX_LINK_CHARS.<get-MAX_LINK_CHARS>|<get-MAX_LINK_CHARS>(){}[0]
+    final const val MAX_NAME_BYTES // com.letta.mobile.data.pairing.join/JoinRequestCodec.MAX_NAME_BYTES|{}MAX_NAME_BYTES[0]
+        final fun <get-MAX_NAME_BYTES>(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinRequestCodec.MAX_NAME_BYTES.<get-MAX_NAME_BYTES>|<get-MAX_NAME_BYTES>(){}[0]
+    final const val PAYLOAD_PREFIX // com.letta.mobile.data.pairing.join/JoinRequestCodec.PAYLOAD_PREFIX|{}PAYLOAD_PREFIX[0]
+        final fun <get-PAYLOAD_PREFIX>(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequestCodec.PAYLOAD_PREFIX.<get-PAYLOAD_PREFIX>|<get-PAYLOAD_PREFIX>(){}[0]
+
+    final fun encode(com.letta.mobile.data.pairing.join/JoinRequest): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequestCodec.encode|encode(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
+    final fun isJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinRequestCodec.isJoinCode|isJoinCode(kotlin.String){}[0]
+    final fun parse(kotlin/String): com.letta.mobile.data.pairing.join/ParsedJoin // com.letta.mobile.data.pairing.join/JoinRequestCodec.parse|parse(kotlin.String){}[0]
+}
+
 final object com.letta.mobile.data.pairing/HostIds { // com.letta.mobile.data.pairing/HostIds|null[0]
     final fun short(kotlin/String): kotlin/String // com.letta.mobile.data.pairing/HostIds.short|short(kotlin.String){}[0]
 }
@@ -84936,6 +85639,8 @@ final const val com.letta.mobile.data.model/SUBAGENT_ACTIVITY_MAX_LINES // com.l
     final fun <get-SUBAGENT_ACTIVITY_MAX_LINES>(): kotlin/Int // com.letta.mobile.data.model/SUBAGENT_ACTIVITY_MAX_LINES.<get-SUBAGENT_ACTIVITY_MAX_LINES>|<get-SUBAGENT_ACTIVITY_MAX_LINES>(){}[0]
 final const val com.letta.mobile.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES // com.letta.mobile.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES|{}SUBAGENT_ACTIVITY_MAX_LINE_BYTES[0]
     final fun <get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>(): kotlin/Int // com.letta.mobile.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES.<get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>|<get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>(){}[0]
+final const val com.letta.mobile.data.pairing.join/JOIN_MAX_FRAME_BYTES // com.letta.mobile.data.pairing.join/JOIN_MAX_FRAME_BYTES|{}JOIN_MAX_FRAME_BYTES[0]
+    final fun <get-JOIN_MAX_FRAME_BYTES>(): kotlin/Int // com.letta.mobile.data.pairing.join/JOIN_MAX_FRAME_BYTES.<get-JOIN_MAX_FRAME_BYTES>|<get-JOIN_MAX_FRAME_BYTES>(){}[0]
 final const val com.letta.mobile.data.plugin.catalog/PLUGINS_SECTION_KEY // com.letta.mobile.data.plugin.catalog/PLUGINS_SECTION_KEY|{}PLUGINS_SECTION_KEY[0]
     final fun <get-PLUGINS_SECTION_KEY>(): kotlin/String // com.letta.mobile.data.plugin.catalog/PLUGINS_SECTION_KEY.<get-PLUGINS_SECTION_KEY>|<get-PLUGINS_SECTION_KEY>(){}[0]
 final const val com.letta.mobile.data.repository.api/LIST_ROSTER_MAX_AGE_MS // com.letta.mobile.data.repository.api/LIST_ROSTER_MAX_AGE_MS|{}LIST_ROSTER_MAX_AGE_MS[0]
@@ -85051,6 +85756,8 @@ final val com.letta.mobile.data.memory/accentRole // com.letta.mobile.data.memor
     final fun (com.letta.mobile.data.memory/MemoryParityItem).<get-accentRole>(): com.letta.mobile.data.memory/MemoryAccentRole // com.letta.mobile.data.memory/accentRole.<get-accentRole>|<get-accentRole>@com.letta.mobile.data.memory.MemoryParityItem(){}[0]
 final val com.letta.mobile.data.memory/accentRole // com.letta.mobile.data.memory/accentRole|@com.letta.mobile.data.memory.MemoryParitySectionKind{}accentRole[0]
     final fun (com.letta.mobile.data.memory/MemoryParitySectionKind).<get-accentRole>(): com.letta.mobile.data.memory/MemoryAccentRole // com.letta.mobile.data.memory/accentRole.<get-accentRole>|<get-accentRole>@com.letta.mobile.data.memory.MemoryParitySectionKind(){}[0]
+final val com.letta.mobile.data.pairing.join/JOIN_ALPN // com.letta.mobile.data.pairing.join/JOIN_ALPN|{}JOIN_ALPN[0]
+    final fun <get-JOIN_ALPN>(): kotlin/ByteArray // com.letta.mobile.data.pairing.join/JOIN_ALPN.<get-JOIN_ALPN>|<get-JOIN_ALPN>(){}[0]
 final val com.letta.mobile.data.pairing/access // com.letta.mobile.data.pairing/access|@com.letta.mobile.data.pairing.PairedDevice{}access[0]
     final fun (com.letta.mobile.data.pairing/PairedDevice).<get-access>(): com.letta.mobile.data.pairing/DeviceAccess // com.letta.mobile.data.pairing/access.<get-access>|<get-access>@com.letta.mobile.data.pairing.PairedDevice(){}[0]
 final val com.letta.mobile.data.projects/isProvisioned // com.letta.mobile.data.projects/isProvisioned|@com.letta.mobile.data.model.BeadsRemoteStatus{}isProvisioned[0]
@@ -85418,6 +86125,7 @@ final fun com.letta.mobile.data.model/lettaJson(kotlin/Function1<kotlinx.seriali
 final fun com.letta.mobile.data.model/parseAgentTodos(kotlin/String, kotlin/String): kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>? // com.letta.mobile.data.model/parseAgentTodos|parseAgentTodos(kotlin.String;kotlin.String){}[0]
 final fun com.letta.mobile.data.model/parseSkillEnvelope(kotlin/String?): com.letta.mobile.data.model/SkillEnvelopeInfo? // com.letta.mobile.data.model/parseSkillEnvelope|parseSkillEnvelope(kotlin.String?){}[0]
 final fun com.letta.mobile.data.model/themePresetNamed(kotlin/String?): com.letta.mobile.data.model/ThemePreset // com.letta.mobile.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
+final fun com.letta.mobile.data.pairing/isBrowserJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing/isBrowserJoinCode|isBrowserJoinCode(kotlin.String){}[0]
 final fun com.letta.mobile.data.pins.shared/channelAgentPinsLink(com.letta.mobile.data.transport.api/IChannelTransport): com.letta.mobile.data.pins.shared/AgentPinsLink // com.letta.mobile.data.pins.shared/channelAgentPinsLink|channelAgentPinsLink(com.letta.mobile.data.transport.api.IChannelTransport){}[0]
 final fun com.letta.mobile.data.plugin.catalog/inMemoryLiveViewsSetting(kotlin/Boolean = ...): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean> // com.letta.mobile.data.plugin.catalog/inMemoryLiveViewsSetting|inMemoryLiveViewsSetting(kotlin.Boolean){}[0]
 final fun com.letta.mobile.data.plugin.catalog/liveViewsSetting(com.letta.mobile.data.repository.api/ISettingsRepository, kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean> // com.letta.mobile.data.plugin.catalog/liveViewsSetting|liveViewsSetting(com.letta.mobile.data.repository.api.ISettingsRepository;kotlinx.coroutines.CoroutineScope){}[0]

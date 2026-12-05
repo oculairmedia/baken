@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.screens.pairing
 
 import com.letta.mobile.data.pairing.PairLink
+import com.letta.mobile.data.pairing.join.machine.JoinApproval
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -12,9 +13,9 @@ import java.util.concurrent.atomic.AtomicReference
 object PendingPairLink {
     private val pending = AtomicReference<String?>(null)
 
-    /** Accepts [raw] only when it is a pairing link; returns whether it was taken. */
+    /** Accepts [raw] only when it is a pairing link or a browser's sign-in code; returns whether it was taken. */
     fun offer(raw: String?): Boolean {
-        val value = raw?.trim()?.takeIf { PairLink.isPairLink(it) } ?: return false
+        val value = raw?.trim()?.takeIf { PairLink.isPairLink(it) || JoinApproval.isJoinCode(it) } ?: return false
         pending.set(value)
         return true
     }

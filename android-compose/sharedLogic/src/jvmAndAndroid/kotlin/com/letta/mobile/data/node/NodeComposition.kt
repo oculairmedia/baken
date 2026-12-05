@@ -12,7 +12,12 @@ import com.letta.mobile.data.controller.node.iroh.LateBoundConversationRows
 import com.letta.mobile.data.controller.node.iroh.PendingApprovalsPublisher
 import com.letta.mobile.data.controller.node.iroh.PermissionModePublisher
 import com.letta.mobile.data.controller.node.iroh.SubagentRegistryPublisher
+import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
+import com.letta.mobile.data.controller.node.iroh.join.HostJoinProtocol
+import com.letta.mobile.data.controller.node.iroh.join.IrohJoinDialer
+import com.letta.mobile.data.controller.node.iroh.join.JoinAdminHandlers
+import com.letta.mobile.data.controller.node.iroh.join.PendingJoins
 import com.letta.mobile.data.controller.node.iroh.feed.FeedPusher
 import com.letta.mobile.data.controller.node.iroh.feed.FeedRoutes
 import com.letta.mobile.data.controller.node.iroh.pins.AgentPinsPublisher
@@ -26,6 +31,7 @@ import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.info.NodeFacts
+import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
@@ -80,7 +86,8 @@ class NodeComposition(
         appServerLinks = ::serveIrohCarrierLink,
         pairingService = parts.pairingService,
         canvasRelay = parts.canvasRelay,
-        protocolHandlers = parts.protocolHandlers,
+        // A node that pairs devices may also sign browsers in, which needs the join ALPN to dial them.
+        protocolHandlers = parts.protocolHandlers + listOfNotNull(HostJoinProtocol.takeIf { parts.pairingService != null }),
         turnIdentity = turnIdentity,
         turnJournal = feedJournal,
     )
@@ -105,6 +112,7 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
+        extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)
         endpoint.adminRpcRouter.copyHandlersFrom(router)
@@ -121,6 +129,14 @@ class NodeComposition(
         )
         ports.log.info("local_backend_store: " + (config.admin.localBackendDir ?: "UNSET (block.list/agent.context fail closed)"))
     }
+
+    /** Browser sign-ins approved from a paired device, dialled from [endpoint]'s own identity. */
+    private fun browserJoins(endpoint: IrohNodeEndpoint, pairing: IrohPairingService) = PendingJoins(
+        dialer = IrohJoinDialer(endpoint::connect),
+        pairing = pairing,
+        hostId = { checkNotNull(JoinNodeId.parse(endpoint.nodeIdHex())) { "host endpoint has no node id" } },
+        scope = scope,
+    )
 
     /** Starts the host's tools socket over [connection]'s client, then accepts peers on [endpoint]. */
     suspend fun start(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection) {

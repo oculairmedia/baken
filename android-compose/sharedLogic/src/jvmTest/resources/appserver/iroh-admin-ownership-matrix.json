@@ -1788,6 +1788,48 @@
       "post_shim_fallback": "none"
     },
     {
+      "method": "pair.join.admit",
+      "handler": "join/JoinAdminHandlers.kt",
+      "current_backend": "PendingJoins pending browser sign-in (controller memory); dials the browser on meridian/join/1",
+      "owner": "controller_native",
+      "public_contract": "browser sign-in start: welcome + comparison code",
+      "authorization_class": "admin_write",
+      "data_store": "controller_memory",
+      "fallback": "none",
+      "migration_slice": "none",
+      "production_first_route": "controller_native",
+      "post_shim_owner": "controller_native",
+      "post_shim_fallback": "none"
+    },
+    {
+      "method": "pair.join.confirm",
+      "handler": "join/JoinAdminHandlers.kt",
+      "current_backend": "PairedPeerStore (IrohPairingService.admit)",
+      "owner": "controller_native",
+      "public_contract": "browser sign-in approval: grant capped at the approver's",
+      "authorization_class": "admin_write",
+      "data_store": "controller_memory",
+      "fallback": "none",
+      "migration_slice": "none",
+      "production_first_route": "controller_native",
+      "post_shim_owner": "controller_native",
+      "post_shim_fallback": "none"
+    },
+    {
+      "method": "pair.join.cancel",
+      "handler": "join/JoinAdminHandlers.kt",
+      "current_backend": "PendingJoins pending browser sign-in (controller memory)",
+      "owner": "controller_native",
+      "public_contract": "browser sign-in refusal",
+      "authorization_class": "admin_write",
+      "data_store": "controller_memory",
+      "fallback": "none",
+      "migration_slice": "none",
+      "production_first_route": "controller_native",
+      "post_shim_owner": "controller_native",
+      "post_shim_fallback": "none"
+    },
+    {
       "method": "cron.list",
       "handler": "CronAdminHandlers.kt",
       "current_backend": "native App Server v2 (no shim path ever existed over Iroh)",
