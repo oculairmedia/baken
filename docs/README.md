@@ -462,6 +462,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [lgns8 App Server v2 — On-Device End-to-End Acceptance Protocol](testing/lgns8-e2e-device-protocol.md)
 - [On-device App Server: model ids and test-agent cleanup](testing/on-device-local-backend.md)
+- [P3S Release Evidence](testing/p3s-release-evidence.md)
 - [Seeded pagination and timeline-replay fuzz tests](testing/pagination-replay-fuzz.md)
 
 ### tooling
