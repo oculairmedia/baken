@@ -66,5 +66,3 @@ internal fun HomePromptBar(page: HomePageScope, modifier: Modifier = Modifier) {
 internal const val HOME_PAGE_NAME = "Home"
 /** What Home searches, for a host field (desktop's header) that searches the page in its place. */
 const val HomeSearchPlaceholder: String = "Search agents, tools, blocks and messages"
-
-internal const val NO_CONVERSATIONS = "No conversations yet. Start one from the chatbox."
