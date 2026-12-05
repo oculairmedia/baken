@@ -1,5 +1,6 @@
 package com.letta.mobile.web
 
+import com.letta.mobile.data.pairing.join.browserDisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

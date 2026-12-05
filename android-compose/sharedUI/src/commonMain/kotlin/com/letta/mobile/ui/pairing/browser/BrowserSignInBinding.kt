@@ -1,6 +1,4 @@
-@file:OptIn(ExperimentalWasmJsInterop::class)
-
-package com.letta.mobile.web
+package com.letta.mobile.ui.pairing.browser
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,37 +20,51 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.letta.mobile.data.model.isIrohBackendUrl
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
+import com.letta.mobile.data.pairing.join.BrowserIdentityUnavailable
+import com.letta.mobile.data.pairing.join.browserDisplayName
 import com.letta.mobile.data.pairing.join.machine.BrowserJoin
 import com.letta.mobile.qr.PortableQrEncoder
 import com.letta.mobile.ui.pairing.BrowserJoinActions
 import com.letta.mobile.ui.pairing.BrowserJoinCard
 import com.letta.mobile.ui.pairing.JoinStrings
 import com.letta.mobile.ui.theme.LettaDimens
-import com.letta.mobile.web.iroh.BrowserIdentityUnavailable
-import com.letta.mobile.web.iroh.IrohWasmJoinListener
-import com.letta.mobile.web.iroh.cryptoRandomBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
-/**
- * The page a browser with no paired host opens on: its sign-in QR for an already signed-in device to scan.
- * Once that device approves, [hosts] saves the host as this browser's backend and the workspace takes over.
- * [onUseLink] leaves for the workspace, whose Settings take a pairing link instead.
- */
+/** Platform services needed to show and complete browser sign-in. */
+interface BrowserSignInBinding {
+    val userAgent: String
+    fun randomBytes(count: Int): ByteArray
+    suspend fun listen(): com.letta.mobile.data.pairing.join.JoinListener
+}
+
+/** Show browser sign-in before the workspace until a host is paired or a pairing link is requested. */
 @Composable
-internal fun WebSignInPage(hosts: PairedHostStore, onUseLink: () -> Unit) {
+fun BrowserSignInGate(serverUrl: String, hosts: PairedHostStore, binding: BrowserSignInBinding, workspace: @Composable () -> Unit) {
+    var pairingByLink by remember { mutableStateOf(false) }
+    if (!isIrohBackendUrl(serverUrl) && !pairingByLink) {
+        BrowserSignInPage(hosts, binding, onUseLink = { pairingByLink = true })
+    } else {
+        workspace()
+    }
+}
+
+/** Sign in by QR, or leave for the workspace to use a pairing link. */
+@Composable
+fun BrowserSignInPage(hosts: PairedHostStore, binding: BrowserSignInBinding, onUseLink: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val join = remember(hosts) {
+    val join = remember(hosts, binding) {
         BrowserJoin(
-            listen = { IrohWasmJoinListener.bind() },
+            listen = binding::listen,
             onAdmitted = { host -> hosts.saveAndActivate(PairedHost(host.hex, host.hex)) },
-            displayName = browserDisplayName(signInNavigator.userAgent),
-            randomBytes = ::cryptoRandomBytes,
+            displayName = browserDisplayName(binding.userAgent),
+            randomBytes = binding::randomBytes,
             nowSec = { Clock.System.now().epochSeconds },
         )
     }
@@ -92,28 +104,3 @@ internal fun WebSignInPage(hosts: PairedHostStore, onUseLink: () -> Unit) {
         }
     }
 }
-
-/**
- * A name the approving device shows as a hint ("Chrome on Windows"), from the user agent. Chosen by the
- * browser and so never trusted: the approver compares codes, not names.
- */
-internal fun browserDisplayName(userAgent: String): String {
-    val browser = BROWSERS.firstOrNull { (token, _) -> userAgent.contains(token) }?.second ?: "Browser"
-    val os = SYSTEMS.firstOrNull { (token, _) -> userAgent.contains(token) }?.second
-    return if (os == null) browser else "$browser on $os"
-}
-
-// Order matters: Edge and Opera also say Chrome; Chrome also says Safari; Android also says Linux.
-private val BROWSERS = listOf("Edg/" to "Edge", "OPR/" to "Opera", "Firefox/" to "Firefox", "Chrome/" to "Chrome", "Safari/" to "Safari")
-private val SYSTEMS = listOf(
-    "Android" to "Android", "iPhone" to "iPhone", "iPad" to "iPad", "Windows" to "Windows",
-    "Mac OS X" to "macOS", "CrOS" to "ChromeOS", "Linux" to "Linux",
-)
-
-/** The page's `navigator`; only its user agent is read here. */
-private external interface SignInNavigator : JsAny {
-    val userAgent: String
-}
-
-@JsName("navigator")
-private external val signInNavigator: SignInNavigator
