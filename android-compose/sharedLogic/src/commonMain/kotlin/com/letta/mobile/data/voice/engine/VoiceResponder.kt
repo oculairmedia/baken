@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.engine
 
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
@@ -54,6 +55,16 @@ sealed interface VoiceReplyEvent {
         val delta: VoiceText,
     ) : VoiceReplyEvent
 
+    /**
+     * One whole segment whose boundaries the answerer decided (a host that voices its own sentences):
+     * it is spoken as exactly one segment, never merged with the text around it or cut again, so a
+     * mouth playing the host's audio can match segment to audio one for one.
+     */
+    data class Segment(
+        /** The words of the segment. */
+        val text: VoiceText,
+    ) : VoiceReplyEvent
+
     /** The current part of the answer is complete; any partial sentence may be spoken now. */
     data object PartEnded : VoiceReplyEvent
 
@@ -62,6 +73,16 @@ sealed interface VoiceReplyEvent {
      * agent delegation). The loop may go back to listening.
      */
     data object AwaitingLateReply : VoiceReplyEvent
+
+    /**
+     * The answerer asks to move the conversation onto a call. The loop hands the request out
+     * ([com.letta.mobile.data.voice.loop.VoiceLoop.escalations]) once it has finished speaking; the
+     * answer itself ends with its own [Completed].
+     */
+    data class EscalateToCall(
+        /** What is being asked for. */
+        val escalation: CallEscalation,
+    ) : VoiceReplyEvent
 
     /** The answer is complete. */
     data object Completed : VoiceReplyEvent

@@ -19,6 +19,7 @@ import com.letta.mobile.data.voice.endpoint.SpeechEndpointLocality
 import com.letta.mobile.data.voice.endpoint.SpeechSpeed
 import com.letta.mobile.data.voice.endpoint.SpeechTransportPolicy
 import com.letta.mobile.data.voice.host.client.VoiceRoute
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
 import io.ktor.client.engine.HttpClientEngine
@@ -84,6 +85,10 @@ data class VoiceSetup(
      * it listens through the host; null when it has not. Never exported, like the grants.
      */
     val hostAudioAck: EndpointOrigin? = null,
+    /** Which pipeline sits behind the voice loop's seams: the cascade (default) or the host's triage. */
+    val pipeline: VoicePipeline = VoicePipeline.CASCADE,
+    /** Whether the wake phrase starts voice mode while it is idle (opt-in; foreground only). */
+    val wakeWord: Boolean = false,
 ) {
     /**
      * Whether the server ear transcribes the turn so far while the person speaks (live partial
@@ -253,6 +258,18 @@ class VoiceSetupStore(
         state.value = read()
     }
 
+    /** Stores which pipeline voice mode runs on; takes effect from the next start. */
+    fun setPipeline(pipeline: VoicePipeline) {
+        settings.putString(KEY_PIPELINE, pipeline.name)
+        state.value = read()
+    }
+
+    /** Stores whether the wake phrase starts voice mode; takes effect from the next start. */
+    fun setWakeWord(enabled: Boolean) {
+        settings.putString(KEY_WAKE_WORD, enabled.toString())
+        state.value = read()
+    }
+
     /** Stores which ear voice mode listens with; takes effect from the next start. */
     fun setListening(listening: VoiceListening) {
         settings.putString(KEY_LISTENING, listening.name)
@@ -341,6 +358,8 @@ class VoiceSetupStore(
         tuning = readTuning(settings),
         deviceOnly = settings.getString(KEY_DEVICE_ONLY) == true.toString(),
         hostAudioAck = settings.getString(KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
+        pipeline = VoicePipeline.entries.firstOrNull { it.name == settings.getString(KEY_PIPELINE) } ?: VoicePipeline.CASCADE,
+        wakeWord = settings.getString(KEY_WAKE_WORD) == true.toString(),
     )
 
     /** The stored keys. */
@@ -377,6 +396,12 @@ class VoiceSetupStore(
 
         /** The shared server origin this device acknowledged sending its audio to; kept apart like the grants. */
         const val KEY_HOST_AUDIO_ACK: String = "voice.host.audioAck"
+
+        /** Which pipeline voice mode runs on ([VoicePipeline]). */
+        const val KEY_PIPELINE: String = "voice.pipeline"
+
+        /** Whether the wake phrase starts voice mode (opt-in). */
+        const val KEY_WAKE_WORD: String = "voice.wakeWord"
 
         /** The transcription model on this device's own server; absent uses the default. */
         const val KEY_TRANSCRIPTION_MODEL: String = "voice.endpoint.transcriptionModel"

@@ -2,6 +2,7 @@ package com.letta.mobile.data.voice.endpoint
 
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.audio.PcmChunk
+import com.letta.mobile.data.voice.engine.SpeechSegment
 import com.letta.mobile.data.voice.tone.ToneCue
 import kotlinx.coroutines.flow.Flow
 
@@ -24,6 +25,13 @@ interface StreamingSpeechSynthesizer {
      * as [stream] does; the default does.
      */
     fun stream(text: VoiceText, speed: SpeechSpeed, tone: ToneCue?): Flow<PcmChunk> = stream(text, speed)
+
+    /**
+     * [segment] as PCM at [speed]: what the mouth asks for. A synthesiser that voices text only
+     * ignores everything but its words and tone (the default); one whose audio comes from elsewhere
+     * (the host's turn stream) reads which turn the segment belongs to.
+     */
+    fun stream(segment: SpeechSegment, speed: SpeechSpeed): Flow<PcmChunk> = stream(segment.text, speed, segment.tone)
 
     /**
      * Prepares the connection ahead of the first segment, sending no text or audio. Callers ignore

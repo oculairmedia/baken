@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.loop
 
+import com.letta.mobile.data.voice.CallEscalation
 import com.letta.mobile.data.voice.InterruptStatus
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
@@ -11,7 +12,7 @@ import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.activation.VoiceActivationSource
 import com.letta.mobile.data.voice.loop.machine.LoopInput
 import com.letta.mobile.data.voice.loop.machine.LoopModel
-import com.letta.mobile.data.voice.loop.machine.VoiceLoopMachine
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -21,8 +22,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -90,7 +94,8 @@ class VoiceLoop(
     private val scope = runtime.scope + job + runtime.dispatcher
     // overflow: one consumer that only pauses for bounded release waits; blocking or dropping here would lose stops.
     private val inputs = Channel<LoopInput>(Channel.UNLIMITED)
-    private val runner = LoopEffectRunner(LoopWiring(engines, config, scope, inputs, runtime.observer))
+    private val escalated = MutableSharedFlow<CallEscalation>(extraBufferCapacity = ESCALATION_BUFFER)
+    private val runner = LoopEffectRunner(LoopWiring(engines, config, scope, inputs, runtime.observer, escalated))
     private var model = LoopModel(config)
     private val mutableState = MutableStateFlow(VoiceLoopState(phaseSince = runtime.clock.now()))
     private val closing = MutableStateFlow(false)
@@ -101,6 +106,15 @@ class VoiceLoop(
 
     /** The loop's state, for a page and the avatar. */
     val state: StateFlow<VoiceLoopState> = mutableState.asStateFlow()
+
+    /**
+     * Calls the host asked for ([com.letta.mobile.data.voice.VoiceDecision.EscalateToCall] from the
+     * ear, or [com.letta.mobile.data.voice.engine.VoiceReplyEvent.EscalateToCall] from the answerer),
+     * each emitted once the answer has been spoken and nothing is pending. The loop only hands the
+     * request out; whoever runs calls (the controller) acts on it. Hot: a collector that is not
+     * there when it is emitted misses it.
+     */
+    val escalations: SharedFlow<CallEscalation> = escalated.asSharedFlow()
 
     init {
         scope.launch { inputs.forward(engines.mouth.events, VoicePort.MOUTH) { LoopInput.FromMouth(it) } }
@@ -234,6 +248,8 @@ class VoiceLoop(
 
 
 }
+
+private const val ESCALATION_BUFFER = 8
 
 /** Publishes [model]'s state; the phase's start time changes only when the phase does. */
 private fun MutableStateFlow<VoiceLoopState>.publish(model: LoopModel, clock: Clock) {

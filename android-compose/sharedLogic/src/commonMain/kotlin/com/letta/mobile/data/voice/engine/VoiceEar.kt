@@ -48,6 +48,15 @@ interface VoiceEar {
      * retry until its next capture starts. Returns false when the capture is no longer held.
      */
     fun retry(handle: CapturedAudioHandle): Boolean = false
+
+    /**
+     * The loop decided to listen on for a bounded follow-up after the answer ([FollowUp.WINDOW]):
+     * the window is the ear's own, and ends with [VoiceEarEvent.FollowUpClosed] when nothing is said
+     * in it (an ear whose recogniser gives up on silence by itself closes it then). Returns false
+     * when the ear cannot bound a window; the loop then falls back to its conversation mode. The
+     * loop has no timer for it.
+     */
+    fun openFollowUpWindow(): Boolean = false
 }
 
 /** What an ear reports while it listens. */
@@ -97,6 +106,12 @@ sealed interface VoiceEarEvent {
         /** The turn, with whatever the ear decided about it. */
         val utterance: VoiceUtterance,
     ) : VoiceEarEvent
+
+    /**
+     * The bounded follow-up window ([VoiceEar.openFollowUpWindow]) closed with nothing said. Only
+     * reported for a window the loop opened.
+     */
+    data object FollowUpClosed : VoiceEarEvent
 
     /** The ear failed; [retry] names a retained capture that can be retried once. */
     data class Failed(

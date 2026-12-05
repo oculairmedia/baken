@@ -69,6 +69,48 @@ data class VoiceActionDecision(
     override fun toString(): String = "VoiceActionDecision(kind=${kind.value}, keys=${arguments.keys.sorted()})"
 }
 
+/**
+ * The number of one voice turn, as the pipeline's ear and responder share it: the client mints it
+ * when a turn ends and the host keeps the turn in the conversation's journal under it. The loop only
+ * carries it from the ear to the responder.
+ */
+@JvmInline
+value class VoiceTurnRef(
+    /** The id. */
+    val value: String,
+)
+
+/**
+ * The host asked the controller to move this conversation onto a call. A call itself is not the
+ * loop's business: it hands the request out ([com.letta.mobile.data.voice.loop.VoiceLoop.escalations])
+ * and the controller acts on it. Carries no words.
+ */
+data class CallEscalation(
+    /** The turn that led to the call; its transcript is already in the conversation. */
+    val turn: VoiceTurnRef? = null,
+    /** The host wants this turn's audio to seed the call. */
+    val wantsSeedAudio: Boolean = false,
+)
+
+/**
+ * What the ear decided about listening once this turn's answer has been spoken. It is the ear's
+ * outcome (the host's judgement of the exchange), never a timer of the loop's.
+ */
+enum class FollowUp {
+    /** Nothing decided: the loop's conversation mode says whether to listen on. */
+    LOOP_MODE,
+
+    /**
+     * Listen on for a bounded window with no activation: the ear reports
+     * [com.letta.mobile.data.voice.engine.VoiceEarEvent.FollowUpClosed] when nothing was said in it,
+     * and the loop then goes idle.
+     */
+    WINDOW,
+
+    /** The conversation is over once the answer is spoken: the loop goes idle. */
+    END,
+}
+
 /** Who answers an utterance, as decided by the ear at end of turn. */
 sealed interface VoiceDecision {
     /** Hand the utterance to the responder. What a plain speech-to-text ear always decides. */
@@ -81,6 +123,16 @@ sealed interface VoiceDecision {
     data class Act(
         /** The action the ear decided on. */
         val action: VoiceActionDecision,
+    ) : VoiceDecision
+
+    /**
+     * The host asked to move the conversation onto a call. The responder is not called; the
+     * utterance's immediate reply (if any) is spoken, and the loop hands the request out as a
+     * [CallEscalation].
+     */
+    data class EscalateToCall(
+        /** The host wants the utterance's audio to seed the call. */
+        val wantsSeedAudio: Boolean = false,
     ) : VoiceDecision
 }
 
@@ -109,11 +161,15 @@ data class VoiceUtterance(
     val decision: VoiceDecision = VoiceDecision.Respond,
     /** The capture this utterance came from, retained by the ear until its next capture starts. */
     val capture: CapturedAudioHandle? = null,
+    /** The host turn the ear's triage opened for this utterance; null when no triage happened (the responder triages then). */
+    val turn: VoiceTurnRef? = null,
+    /** What the ear decided about listening after the answer. */
+    val followUp: FollowUp = FollowUp.LOOP_MODE,
 ) {
-    /** True when the turn carries nothing to answer, say or act on (an action-only turn is not empty). */
+    /** True when the turn carries nothing to answer, say or act on (an action-only or escalating turn is not empty). */
     val isEmpty: Boolean
         get() = when {
-            decision is VoiceDecision.Act -> false
+            decision is VoiceDecision.Act || decision is VoiceDecision.EscalateToCall -> false
             immediateReply != null -> false
             else -> text.isBlank
         }
