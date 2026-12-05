@@ -97,7 +97,7 @@ class WakeStandby(
     override fun earSource(): AudioFrameSource = microphone.earSource { preRoll.getAndSet(null) }
 
     /** The model of the phrase that started the session, until it returns to rest. */
-    fun wakeModel(): WakeModelRef? = hit.value?.phrase?.modelId?.let(::WakeModelRef)
+    fun wakeModel(): WakeModelRef? = hit.value?.phrase?.modelId?.let { WakeModelRef(it.value) }
 
     /** Lets the listener know the app is speaking (its own voice must not wake it). */
     fun appSpeaking(speaking: Boolean) = listener.setAppSpeaking(speaking)
