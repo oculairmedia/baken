@@ -27,14 +27,17 @@ object ServiceCredentialRoutes {
      * host's user may read. Serves TypeSafe Jev.
      */
     fun forHost(stateDirectory: Path, clock: () -> Long = System::currentTimeMillis): AdminRpcRoutes {
+        return ServiceCredentialRouteSet(storeForHost(stateDirectory), clock)
+    }
+
+    internal fun storeForHost(stateDirectory: Path): ServiceCredentialStore {
         val settings = stateDirectory.resolve(SETTINGS_FILE)
-        val store = ServiceCredentialStore(
+        return ServiceCredentialStore(
             adapters = listOf(TypeSafeJevAdapter(CIO.create())),
             persistence = FileServiceCredentialPersistence(settings),
             secrets = FileServiceSecretStore(stateDirectory.resolve(SECRETS_FILE)),
             lock = HostStateFileLocks.forFile(settings),
         )
-        return ServiceCredentialRouteSet(store, clock)
     }
 
     private const val SETTINGS_FILE = "service-credentials.json"
