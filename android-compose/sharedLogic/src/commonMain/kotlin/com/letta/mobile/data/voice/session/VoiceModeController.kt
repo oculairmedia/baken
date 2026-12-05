@@ -386,11 +386,16 @@ class VoiceModeController(
             mutableState.value = VoiceModeState.NeedsConversation
             return
         }
-        startLoop(session, setup, route)
+        startLoop(session, setup, route, kind)
     }
 
-    /** Builds and starts a loop on [session]; its failure to build is the state. */
-    private suspend fun startLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute) {
+    /** Builds and starts a loop on [session], activated by [kind]; its failure to build is the state. */
+    private suspend fun startLoop(
+        session: BoundVoiceChatSession,
+        setup: VoiceSetup,
+        route: VoiceRoute,
+        kind: VoiceActivationKind = VoiceActivationKind.TAP,
+    ) {
         val started = launchLoop(session, setup, route) ?: return
         live = started
         mutableBargeInByVoice.value = started.set.bargeInByVoice
