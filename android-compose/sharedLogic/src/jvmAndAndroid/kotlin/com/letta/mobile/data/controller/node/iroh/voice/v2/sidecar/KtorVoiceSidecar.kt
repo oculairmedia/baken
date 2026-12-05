@@ -178,8 +178,11 @@ internal class KtorVoiceSidecar(
         } catch (expectedFailure: Exception) {
             throw refusalFor(expectedFailure)
         }
-        return (answer ?: throw VoiceV2Refusal(HostVoiceErrorCode.UPSTREAM_TIMEOUT)).value
+        return (answer ?: timedOut()).value
     }
+
+    /** The budget ran out before the upstream answered. */
+    private fun timedOut(): Nothing = throw VoiceV2Refusal(HostVoiceErrorCode.UPSTREAM_TIMEOUT)
 
     /** What [failure] is on the wire: itself when it is a refusal or a cancellation, else the classified upstream code. */
     private fun refusalFor(failure: Exception): Exception = when (failure) {
