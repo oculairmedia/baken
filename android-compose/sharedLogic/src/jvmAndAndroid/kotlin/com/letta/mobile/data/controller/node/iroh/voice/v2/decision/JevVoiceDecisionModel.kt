@@ -24,6 +24,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import java.io.IOException
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -158,7 +159,7 @@ internal class JevVoiceDecisionModel(
         }
 
         /** A wire number as a probability, clamped into 0..1; null for a missing, non-numeric or non-finite one. */
-        private fun probability(element: Any?): VoiceProbability? {
+        private fun probability(element: JsonElement?): VoiceProbability? {
             val raw = (element as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return null
             return if (raw.isNaN() || raw.isInfinite()) null else VoiceProbability(raw.coerceIn(0.0, 1.0))
         }
