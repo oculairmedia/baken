@@ -13,8 +13,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversatio
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
-import com.letta.mobile.data.serialization.LettaJson
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
+import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.turn.TurnCancelRequest
@@ -68,6 +69,7 @@ internal class VoiceTurnCoordinator(
     private val conversations: VoiceConversations,
     private val turns: VoiceTurns,
     private val settings: suspend () -> HostVoiceV2Settings,
+    private val grants: VoiceGrantsReader,
     private val arbiter: java.util.concurrent.atomic.AtomicBoolean,
     private val decisionModel: VoiceDecisionModel? = null,
     private val liveAvailable: Boolean = false,
@@ -134,6 +136,8 @@ internal class VoiceTurnCoordinator(
         val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch
             ?: adminError("voice.v2.standby")
         val configured = settings()
+        val audioConsent = grants.get().audioForTranscription
+        if (!audioConsent) return AdminRpcStreamOutcome.Failure("voice.consent_required")
         val agent = voiceTarget(configured, request.target, call.authorizedAgentIds)
         val key = peer to request.turnId
         val (turn, duplicate) = synchronized(records) {
@@ -142,7 +146,7 @@ internal class VoiceTurnCoordinator(
             val record = Turn(request, epoch)
             records[key] = record
             record.job = scope.launch(start = CoroutineStart.LAZY) {
-                runTurn(record, peer, text, agent, configured.consent.audioForTranscription)
+                runTurn(record, peer, text, agent, audioConsent)
             }
             record.job.invokeOnCompletion { failure ->
                 arbiter.set(false)

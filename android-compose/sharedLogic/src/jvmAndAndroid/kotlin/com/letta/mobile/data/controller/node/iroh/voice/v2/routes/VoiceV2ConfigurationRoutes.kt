@@ -19,7 +19,7 @@ import kotlinx.serialization.SerializationException
 /** `voice.v2.settings.get`, `voice.v2.settings.set` and `voice.v2.wake.catalog` over the host's settings file and wake directory. */
 internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
     private val catalog = DirectoryWakeCatalog(directory.resolve("wakeword"))
-    private val store = VoiceV2SettingsStore(
+    internal val store = VoiceV2SettingsStore(
         directory.resolve("voice-v2-settings.json"),
         catalog,
     )
