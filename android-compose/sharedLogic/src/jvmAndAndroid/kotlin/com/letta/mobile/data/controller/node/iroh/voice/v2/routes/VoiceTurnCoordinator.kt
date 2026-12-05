@@ -1,9 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
-import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
-import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamOutcome
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedCall
@@ -28,6 +26,8 @@ import com.letta.mobile.data.voice.host.v2.turn.TurnSummary
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.HostTriagePolicy
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.HostVoiceQuestions
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeerOrNull
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionOutcome
@@ -49,10 +49,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-
-internal fun AdminRpcRequestContext?.voicePeer(capability: String = IrohPeerCapabilities.CHAT_SEND): String =
-    this?.takeIf { it.authenticated && it.pairedDevice && capability in it.grantedCapabilities }
-        ?.authenticatedEndpointId ?: adminError("forbidden")
 
 internal fun <T> voiceParams(serializer: KSerializer<T>, params: JsonObject?): T = try {
     LettaJson.wire.decodeFromJsonElement(serializer, params ?: JsonObject(emptyMap()))
@@ -130,7 +126,7 @@ internal class VoiceTurnCoordinator(
     }
 
     private suspend fun start(call: AdminRpcStreamedCall): AdminRpcStreamOutcome {
-        val peer = call.authenticatedEndpointId?.takeIf { call.pairedDevice && IrohPeerCapabilities.CHAT_SEND in call.grantedCapabilities }
+        val peer = call.voicePeerOrNull()
             ?: adminError("forbidden")
         val request = voiceParams(TurnStartRequest.serializer(), call.params)
         val text = request.input.text?.takeIf { request.input.kind == TurnInputKind.TEXT && request.input.audio == null }
@@ -211,7 +207,7 @@ internal class VoiceTurnCoordinator(
     }
 
     private suspend fun rejoin(call: AdminRpcStreamedCall): AdminRpcStreamOutcome {
-        val peer = call.authenticatedEndpointId?.takeIf { call.pairedDevice && IrohPeerCapabilities.CHAT_SEND in call.grantedCapabilities }
+        val peer = call.voicePeerOrNull()
             ?: return AdminRpcStreamOutcome.Failure("forbidden")
         val request = voiceParams(TurnRejoinRequest.serializer(), call.params)
         val turn = synchronized(records) { records[peer to request.turnId] }

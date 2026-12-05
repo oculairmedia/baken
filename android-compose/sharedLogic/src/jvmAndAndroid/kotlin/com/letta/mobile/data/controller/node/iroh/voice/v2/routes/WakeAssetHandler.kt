@@ -6,6 +6,7 @@ import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedCall
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedHandler
 import com.letta.mobile.data.controller.node.iroh.voice.v2.settings.WakeCatalogSource
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeerOrNull
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.WakeAssetRequest
 import com.letta.mobile.data.voice.host.v2.WakeAssetSummary
@@ -23,7 +24,7 @@ internal class WakeAssetHandler(private val catalog: WakeCatalogSource) : AdminR
     override val cancelledError = "voice.cancelled"
 
     override suspend fun serve(call: AdminRpcStreamedCall): AdminRpcStreamOutcome = withContext(Dispatchers.IO) {
-        if (call.authenticatedEndpointId == null || IrohPeerCapabilities.CHAT_READ !in call.grantedCapabilities) {
+        if (call.voicePeerOrNull(IrohPeerCapabilities.CHAT_READ) == null) {
             return@withContext failure("forbidden")
         }
         val params = call.params ?: return@withContext failure("voice.invalid_request")
