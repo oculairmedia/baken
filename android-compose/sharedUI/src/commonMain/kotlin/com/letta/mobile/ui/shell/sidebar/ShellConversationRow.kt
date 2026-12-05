@@ -87,6 +87,7 @@ data class ShellConversationRowActions(
     val marks: ShellConversationMarkActions? = null,
     /**  (G37): fork the chat under the given name (null keeps the backend's title); null hides it. */
     val onFork: ((name: String?) -> Unit)? = null,
+    val allowArchive: Boolean = true,
 )
 
 /** The delete confirm dialog's wording: honest about what delete does on this backend. */
@@ -157,7 +158,7 @@ fun ShellConversationRow(
             ),
             row = row,
             slots = RosterRowSlots(
-                leading = { ConversationLeadingIcon(model = model, hovered = row.hovered, onArchiveToggle = actions.onArchiveToggle) },
+                leading = { ConversationLeadingIcon(model = model, hovered = row.hovered && actions.allowArchive, onArchiveToggle = actions.onArchiveToggle) },
                 end = { ConversationRowEnd(model, laneActivity) },
             ),
         )

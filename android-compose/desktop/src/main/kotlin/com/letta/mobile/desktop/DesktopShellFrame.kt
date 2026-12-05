@@ -323,6 +323,9 @@ private fun DesktopChatSurfaceState.homeConnection(onRetry: () -> Unit): ShellHo
         null
     }
 
+internal fun DesktopChatSurfaceState.hasBackendConnection(): Boolean =
+    connectionState !in ConnectionPendingStates && connectionState != ChatConnectionState.Demo
+
 private val ConnectionPendingStates = setOf(
     ChatConnectionState.Loading,
     ChatConnectionState.ConfigNeeded,
