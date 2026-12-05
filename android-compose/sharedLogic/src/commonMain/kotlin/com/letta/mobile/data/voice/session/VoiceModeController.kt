@@ -490,7 +490,8 @@ class VoiceModeController(
             routing.callGap(setup, route)?.let { return refuse(VoiceModeState.NeedsSetup(it), "NeedsSetup") }
             if (session == null) return refuse(VoiceModeState.NeedsConversation, "NeedsConversation")
             val request = LiveVoiceCallRequest(
-                seed, route, session.state.value.conversation, session.agentId, controls.microphoneMuted, controls::speaker,
+                seed, route, session.state.value.conversation, session.agentId ?: session.focusedAgentId,
+                controls.microphoneMuted, controls::speaker,
             )
             startCall(prepare(factory, request), session)
         }

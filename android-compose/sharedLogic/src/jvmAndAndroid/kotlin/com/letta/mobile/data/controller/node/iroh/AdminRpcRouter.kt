@@ -345,6 +345,11 @@ class AdminRpcRouter(
             "handler.error",
             "method" attr method,
             "class" attr error::class.simpleName,
+            "refusal" attr error.message?.takeIf {
+                method == "voice.v2.live.start" && error is AdminRpcClientError &&
+                    it in setOf("forbidden", "voice.v2.standby", "voice.consent_required", "voice.v2.unknown_turn",
+                        "voice.invalid_request", "voice.v2.unknown_phrase", "voice.busy")
+            },
             "category" attr if (error is AdminRpcClientError) "client_refusal" else "internal",
         )
     }

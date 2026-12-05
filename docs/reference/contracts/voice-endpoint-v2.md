@@ -74,8 +74,7 @@ device send a message. A turn also requires the consent below.
  "wake_assignments": [{"agent_id": "agent-a", "model_id": "wake_a"}, {"agent_id": "agent-b", "model_id": "wake_b"}],
  "catalog_revision": "c-3",
  "triage": {"input": "text"},
- "live": {"available": true, "seed_audio": "when_requested"},
- "consent": {"audio_for_transcription": true, "text_for_synthesis": true}}
+ "live": {"available": true, "seed_audio": "when_requested"}}
 ```
 
 - **Primary agent** (`primary_agent_id`): the default wake target when no chat is open, user-configured. Null until set; with
@@ -275,8 +274,17 @@ it on the host; its own frames are an adapter concern (see *Adapter notes*), nev
 `live.start` params `{"turn_id"?, "target"?, "seed_audio"?}`: `turn_id` seeds the call with the triaged turn (its transcript is
 already in the journal and the host holds the decision); without it a `target` as in `turn.start` starts a call cold. `seed_audio` is
 the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `decision` frame said `seed_audio_requested`. The host
-checks, in order: the device is active (`voice.v2.standby`), consent, busy (`voice.busy` while a call or a turn runs, or the adapter
-holds its single session), then mints the backend session. Result:
+checks, in order: the device is active (`voice.v2.standby`), the v1 audio consent grant, busy (`voice.busy` while a call or a turn runs, or the adapter
+holds its single session), then mints the backend session.
+
+For a cold `live.start`, the client always names the agent in `target.agent_id`,
+including before the first reply: use the open chat's agent when there is no reply agent.
+If the client omits the agent, the host falls back to its configured `primaryAgentId`;
+without either, it refuses with `voice.v2.unknown_phrase`. A seeded call uses the
+triaged turn's agent. The JVM contract pins the fresh-chat payload in
+[`voice-v2-fresh-live-start.json`](../../../android-compose/sharedLogic/src/jvmTest/resources/voice-v2-fresh-live-start.json).
+
+Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
@@ -414,11 +422,11 @@ and never echo it. `HostVoiceV2ErrorCode.fromWire` mirrors v1's.
 
 ## Consent
 
-The v1 grant record is the destination record and is unchanged: `text_for_synthesis` gates every spoken reply (the reply text
-is already on the host), `audio_for_transcription` gates any audio the client sends (`input.kind: "audio"`, `seed_audio`, and
-the live call's microphone stream, which is audio leaving the device). A turn or call without the needed grant is
-`voice.consent_required` and sends nothing. The v1 one-time **device acknowledgement for audio** applies to a live call the first time it is
-started from that device, and to any audio turn.
+The v1 grant record is the destination record and is unchanged; consent is not duplicated in v2 settings. `text_for_synthesis`
+gates every spoken reply (the reply text is already on the host), and `audio_for_transcription` gates any audio the client sends
+(`input.kind: "audio"`, `seed_audio`, and the live call's microphone stream, which is audio leaving the device). A turn or call
+without the needed grant is `voice.consent_required` and sends nothing. The v1 one-time **device acknowledgement for audio** applies
+to a live call the first time it is started from that device, and to any audio turn.
 
 ## Privacy and logging
 
