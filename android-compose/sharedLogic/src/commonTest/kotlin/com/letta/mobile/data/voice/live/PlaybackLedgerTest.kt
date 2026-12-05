@@ -101,8 +101,8 @@ class PlaybackLedgerTest {
             val received = HashMap<LiveVoiceItemId, Long>()
             script.map(::step).forEach { s ->
                 when (s) {
-                    is Step.Accept -> { ledger.accept(s.item, s.count); received.merge(s.item, s.count.toLong(), Long::plus) }
-                    is Step.Skip -> { ledger.skip(s.item, s.count); received.merge(s.item, s.count.toLong(), Long::plus) }
+                    is Step.Accept -> { ledger.accept(s.item, s.count); received[s.item] = (received[s.item] ?: 0L) + s.count }
+                    is Step.Skip -> { ledger.skip(s.item, s.count); received[s.item] = (received[s.item] ?: 0L) + s.count }
                     is Step.Render -> ledger.render(s.total)
                     Step.Report -> ledger.takePlayed()
                     is Step.Interrupt -> ledger.interrupt(s.current).cuts.forEach {
