@@ -47,7 +47,7 @@ import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
 import com.letta.mobile.ui.shell.pages.home.cast.CastRules
 import com.letta.mobile.ui.shell.pages.home.cast.CastSlot
 import com.letta.mobile.ui.shell.pages.home.cast.CastTuning
-import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInWindow
+import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInRoot
 import com.letta.mobile.ui.shell.pages.home.cast.ClusterCastPhysics
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.MascotCastSim
@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifier: Modifier, lines: @Composable () -> Unit) {
     val stage = remember(scene) { CastStage() }
-    Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInWindow()) }) {
+    Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInRoot()) }) {
         Column {
             lines()
             if (cast.agents.isNotEmpty()) Spacer(Modifier.height(GreetingStageHeight + ShellDimens.homeCastGap))
@@ -85,7 +85,7 @@ internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifie
 }
 
 /**
- * The stage's working parts: the container's window [frame] (read only by flows, never in
+ * The stage's working parts: the container's root [frame] (read only by flows, never in
  * composition), the [sim] that places the cast, the [motion] that draws it toward its spots, and the
  * [commands] queue the sim is driven through, so it is only ever touched by one coroutine.
  */
@@ -154,7 +154,7 @@ private fun CastLayer(actors: CastActors, modifier: Modifier) {
 /**
  * Feeds the sim the cast and the field: the container's size, the guards that reach into it and the
  * huddle, in the container's dp. Read in a flow, not in composition, and only a real change goes on
- * (scrolling moves the window rects but not the field).
+ * (scrolling moves the root rects but not the field).
  */
 @Composable
 private fun CastInputs(actors: CastActors, members: List<LineupMember>) {
