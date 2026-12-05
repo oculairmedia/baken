@@ -75,7 +75,9 @@ class VoiceLoopMachineTest {
     @Test
     fun endTurnOutsideListeningDoesNothing() {
         assertTrue(idle.then(LoopInput.EndTurn).effects.isEmpty())
-        assertEquals(listOf<LoopEffect>(LoopEffect.CommitTurn), idle.then(activate, LoopInput.EndTurn).effects)
+        val activation = idle.then(activate)
+        assertEquals(listOf<LoopEffect>(LoopEffect.ClaimMicrophone), activation.effects)
+        assertEquals(listOf<LoopEffect>(LoopEffect.CommitTurn), activation.model.then(LoopInput.EndTurn).effects)
     }
 
     @Test
