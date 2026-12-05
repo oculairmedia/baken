@@ -141,7 +141,7 @@ internal class PersonaPlexLiveSessionTest : FunSpec({
             link.push(serverAudio(4_800))
             val item = requireNotNull(session.next(3)[2].itemId)
             val dropped = listOf(LiveDrop(CallSample(2_400), CallSample(4_800)))
-            session.send(LiveClientEvents.progress(item, CallSample(2_400), dropped, CallSample(0)))
+            session.send(LiveClientEvents.progress(LiveItemId(item), CallSample(2_400), dropped, CallSample(0)))
             link.acks() shouldBe emptyList()
             link.push(ServerEvents.playback(3))
             delay(SETTLE_MS)
