@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.live.CallEndReason
 import com.letta.mobile.data.voice.host.v2.live.ItemPhase
 import com.letta.mobile.data.voice.host.v2.live.ItemType
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.LiveDrop
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
@@ -124,7 +125,7 @@ internal class PersonaPlexLiveSessionTest : FunSpec({
             ready(epoch = 7)
             link.push(serverAudio(24_000))
             val item = requireNotNull(session.next(3)[2].itemId)
-            session.send(LiveClientEvents.truncate(item, CallSample(12_000)))
+            session.send(LiveClientEvents.truncate(LiveItemId(item), CallSample(12_000)))
             session.next(1).single().audioEndSample shouldBe CallSample(12_000)
             val ack = link.acks().single().json
             ack.getValue("epoch").jsonPrimitive.long shouldBe 7

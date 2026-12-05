@@ -275,7 +275,16 @@ it on the host; its own frames are an adapter concern (see *Adapter notes*), nev
 already in the journal and the host holds the decision); without it a `target` as in `turn.start` starts a call cold. `seed_audio` is
 the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `decision` frame said `seed_audio_requested`. The host
 checks, in order: the device is active (`voice.v2.standby`), the v1 audio consent grant, busy (`voice.busy` while a call or a turn runs, or the adapter
-holds its single session), then mints the backend session. Result:
+holds its single session), then mints the backend session.
+
+For a cold `live.start`, the client always names the agent in `target.agent_id`,
+including before the first reply: use the open chat's agent when there is no reply agent.
+If the client omits the agent, the host falls back to its configured `primaryAgentId`;
+without either, it refuses with `voice.v2.unknown_phrase`. A seeded call uses the
+triaged turn's agent. The JVM contract pins the fresh-chat payload in
+[`voice-v2-fresh-live-start.json`](../../../android-compose/sharedLogic/src/jvmTest/resources/voice-v2-fresh-live-start.json).
+
+Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
