@@ -193,9 +193,10 @@ private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost
         DisposableEffect(workspace, controllers.memfs) {
             val unregister = workspace.interceptFocus { target ->
                 val files = controllers.memfs.state.value
-                if (target.agentId != null && target.agentId.value != files.agentId && files.editor?.dirty == true) {
+                val targetAgent = target.agentId
+                if (targetAgent != null && targetAgent.value != files.agentId && files.editor?.dirty == true) {
                     pending.target = target
-                    controllers.memfs.selectAgent(target.agentId.value)
+                    controllers.memfs.selectAgent(targetAgent.value)
                     view = com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView.Files
                     false
                 } else {
@@ -240,11 +241,13 @@ private fun guardedMemfsActions(
             if (target != null && target.agentId?.value == pendingAgent && navigator != null) {
                 pendingFocus.target = null
                 controllers.memfs.confirmDiscard()
+                val conversation = target.conversationId
+                val agent = target.agentId
                 when {
-                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.Exact && target.conversationId != null ->
-                        navigator.openConversation(target.conversationId)
-                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.New -> navigator.openNewChat(target.agentId)
-                    target.pageRoute == "chat" && target.agentId != null -> navigator.openAgent(target.agentId)
+                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.Exact && conversation != null ->
+                        navigator.openConversation(conversation)
+                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.New -> navigator.openNewChat(agent)
+                    target.pageRoute == "chat" && agent != null -> navigator.openAgent(agent)
                     else -> workspace.selectFocus(target)
                 }
                 return
