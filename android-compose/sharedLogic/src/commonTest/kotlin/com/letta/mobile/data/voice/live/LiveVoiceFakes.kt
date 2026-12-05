@@ -53,6 +53,8 @@ internal class FakeOpusCodec : OpusCodec {
             override fun decode(bytes: ByteArray): ShortArray =
                 ShortArray(bytes.size / 2) { i -> ((bytes[i * 2].toInt() and 0xff) or (bytes[i * 2 + 1].toInt() shl 8)).toShort() }
 
+            override fun finish(): ShortArray = ShortArray(0)
+
             override fun close() {
                 closed++
             }
