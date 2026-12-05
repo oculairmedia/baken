@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertContentEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -68,6 +69,31 @@ private fun span(start: Long, end: Long) = LiveVoiceSampleRange(SamplePosition(s
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveVoiceDriverTest {
+    @Test
+    fun normalEndFlushesMicrophoneBeforeEndAndClosesCodecs() = runTest {
+        val h = DriverHarness(this)
+        h.codec.encoderTail = byteArrayOf(4, 5)
+        h.settle()
+        h.finish()
+        val tail = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(byteArrayOf(4, 5), tail.audio)
+        assertTrue(h.host.sent.indexOf(tail) < h.host.sent.indexOf(LiveVoiceCommand.End))
+        assertEquals(1, h.codec.encoderFinishes)
+        assertEquals(h.codec.encoders + h.codec.decoders, h.codec.closed)
+    }
+
+    @Test
+    fun responseDonePlaysDecoderTailBeforeClosingDecoder() = runTest {
+        val h = DriverHarness(this)
+        h.codec.decoderTail = shortArrayOf(7, 8)
+        h.settle()
+        h.speakAndHear(ITEM, 1, 2)
+        h.host.finishResponse()
+        h.settle()
+        h.player.awaitSubmitted(4)
+        assertEquals(1, h.codec.decoderFinishes)
+        h.finish()
+    }
     @Test
     fun theSessionIsConfiguredFirstAndTheMicrophoneOpensOnlyOnceTheHostIsReady() = runTest {
         val h = DriverHarness(this)

@@ -31,12 +31,24 @@ internal class FakeOpusCodec : OpusCodec {
     var encoders = 0
     var decoders = 0
     var closed = 0
+    var encoderFinishes = 0
+    var decoderFinishes = 0
+    var encoderTail = ByteArray(0)
+    var decoderTail = ShortArray(0)
 
     override fun newEncoder(sampleRateHz: Int, frameMs: Int): OpusEncoder {
         encoders++
         return object : OpusEncoder {
+            private var finished = false
             override fun encode(pcm: ShortArray): ByteArray = ByteArray(pcm.size * 2) { i ->
                 if (i % 2 == 0) pcm[i / 2].toByte() else (pcm[i / 2].toInt() shr 8).toByte()
+            }
+
+            override fun finish(): ByteArray {
+                if (finished) return ByteArray(0)
+                finished = true
+                encoderFinishes++
+                return encoderTail
             }
 
             override fun close() {
@@ -48,8 +60,16 @@ internal class FakeOpusCodec : OpusCodec {
     override fun newDecoder(sampleRateHz: Int): OpusDecoder {
         decoders++
         return object : OpusDecoder {
+            private var finished = false
             override fun decode(bytes: ByteArray): ShortArray =
                 ShortArray(bytes.size / 2) { i -> ((bytes[i * 2].toInt() and 0xff) or (bytes[i * 2 + 1].toInt() shl 8)).toShort() }
+
+            override fun finish(): ShortArray {
+                if (finished) return ShortArray(0)
+                finished = true
+                decoderFinishes++
+                return decoderTail
+            }
 
             override fun close() {
                 closed++
