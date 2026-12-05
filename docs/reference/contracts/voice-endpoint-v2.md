@@ -280,7 +280,7 @@ holds its single session), then mints the backend session. Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
- "transport": {"alpn": "/letta/voice-live/1", "audio_format": "pcm16", "sample_rate_hz": 24000, "channels": 1}}
+ "transport": {"alpn": "/letta/voice-live/1", "audio_format": "opus", "sample_rate_hz": 24000, "channels": 1}}
 ```
 
 The client then opens the stream and waits for `session.created`. If the stream does not open within 10 s the host ends the call
@@ -305,8 +305,7 @@ isolates it, a host without it refuses it cheaply (it also does not advertise `v
 Only the *carrier* is ours; the *payload* is Realtime's.
 
 Unknown event types and fields are ignored, never fatal. There is no application ping, heartbeat or lease: the connection is the
-liveness. Audio is **`pcm16`, 24 000 Hz, mono, little-endian**, the Realtime format; a compressed format (Opus) is an additive
-`audio_format` value, an open question below.
+liveness. The pass-through host advertises `opus` and relays Realtime events to the external voice server without decoding or encoding audio. Set `LETTA_VOICE_LIVE_URL` to the server’s Realtime WebSocket URL (`wss`, or `ws` on loopback). It must accept and emit the same Opus event payloads; the host does not adapt a PCM16-only server.
 
 **Positions are integer samples.** Every position, offset and range counts samples at the session's sample rate from the start of
 the stream it belongs to, as JSON integers (`*_sample` fields). Realtime's millisecond fields (`audio_start_ms`, `audio_end_ms`)
@@ -320,7 +319,7 @@ Client to host:
 | Event | Fields | Meaning |
 | --- | --- | --- |
 | `session.update` | `session: {input_audio_format?, output_audio_format?, turn_detection?}` | Sent once, after `session.created`. Only the audio format (`pcm16`) and `turn_detection` (`{"type":"server_vad"}`, the default, or `{"type":"none"}` for manual commit) are honoured; `instructions`, `voice`, `model`, `tools` and anything else are **ignored**: persona, voice and tools are host-owned. Answered by `session.updated`. |
-| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio. Sent only after `session.created`. |
+| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio in the negotiated format. Sent only after `session.created`. |
 | `input_audio_buffer.commit` | none | Manual turn end when `turn_detection` is `none`. |
 | `input_audio_buffer.clear` | none | Drop uncommitted audio. |
 | `conversation.item.truncate` | `item_id`, `content_index`, `audio_end_sample` | **Barge-in.** The reply item was interrupted: `audio_end_sample` is how many samples of that item's audio the client actually played. The host discards the rest and ends the item there. |

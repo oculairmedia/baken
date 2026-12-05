@@ -14,6 +14,10 @@ import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -44,7 +48,7 @@ internal sealed interface VoiceReply {
  * the input goes to the App Server like any client's, so the turn is the conversation's own (journaled, fanned out to
  * every viewer, visible in the chat) and nothing about a voice turn lives in a store of its own.
  */
-internal interface VoiceTurns {
+internal fun interface VoiceTurns {
     /**
      * Sends [text] as the next user message of [conversation] (an agent's) under the turn [id], and emits the agent's reply
      * as it streams, ending with [VoiceReply.Finished]. The flow is cold: collecting sends the input; cancelling the
@@ -69,7 +73,7 @@ internal class AppServerVoiceTurns(
         val runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value)
         val replies = Channel<VoiceReply>(Channel.UNLIMITED)
         coroutineScope {
-            val listening = launch {
+            val listening = launch(start = CoroutineStart.UNDISPATCHED) {
                 frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }
                     .collect { received ->
                         when (val reply = read(received.frame)) {
@@ -79,12 +83,20 @@ internal class AppServerVoiceTurns(
                         }
                     }
             }
-            send(runtime, id, text)
-            for (reply in replies) {
-                emit(reply)
-                if (reply is VoiceReply.Finished) break
+            try {
+                send(runtime, id, text)
+                for (reply in replies) {
+                    emit(reply)
+                    if (reply is VoiceReply.Finished) break
+                }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(150) { runCatching { client.abort(AppServerCommand.AbortMessage(runtime, requestId())) } }
+                }
+                throw cancelled
+            } finally {
+                listening.cancel()
             }
-            listening.cancel()
         }
     }
 
@@ -93,7 +105,7 @@ internal class AppServerVoiceTurns(
             requestId = requestId(),
             runtime = runtime,
             payload = AppServerInputPayload.CreateMessage(
-                messages = listOf(AppServerInputMessage.userText(text, clientMessageId = "voice-${id.value}")),
+                messages = listOf(AppServerInputMessage.userText(text, clientMessageId = id.value)),
             ),
         )
         val accepted = runCatching { client.inputAwaitingAcceptance(command).accepted }

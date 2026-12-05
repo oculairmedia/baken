@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 63528bef8639a3ce3aace2a6b83177ef2a35258d7bc7d7b6459f9c098584dbd9 | 6037b48e26e5e4a5583e3337dbb6c396b962d813 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 06add74bf916328649eba45ff1c513c572339bc086ab709bb7d1295938573a19 | 8e5aaacf8c035f380d1b6c9ae5d120cb2f136fd9 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 929249a123816b72e29feef22319434b227461707f608e89c2eab9cdc1e37a0c | 25db977cb7507fa3d56e806dd864ab80c4463525 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 8b56983a48cf380cd51e7a54d3c852d3ac70b93300468170af6037a2bdc6179b | 0e17045be62c5513c09d719781721d382d5f2bba |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,7 +299,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (191 methods)
+## Admin ownership (204 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
@@ -308,14 +308,14 @@ These are declared ownership decisions, not newly observed production execution.
 | app&#95;server&#95;v2 | 62 |
 | beads&#95;service | 21 |
 | capability&#95;gated&#95;unsupported | 17 |
-| controller&#95;native | 64 |
+| controller&#95;native | 77 |
 | local&#95;backend&#95;store | 9 |
 | plugin&#95;host | 10 |
 | vibesync&#95;service | 8 |
 
 | Fallback | Method count |
 | --- | --- |
-| deny&#95;fail&#95;closed | 74 |
+| deny&#95;fail&#95;closed | 87 |
 | none | 117 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
@@ -509,6 +509,19 @@ These are declared ownership decisions, not newly observed production execution.
 | voice.setup.test | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | VoiceSetupHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |
 | voice.speech | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceRequestHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |
 | voice.transcribe | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceRequestHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |
+| voice.v2.device.release | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceV2DeviceRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.device.select | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceV2DeviceRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.device.state | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceV2DeviceRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.live.end | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceLiveRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.live.start | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceLiveRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.live.state | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceLiveRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.settings.get | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceV2ConfigurationRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.settings.set | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | VoiceV2ConfigurationRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.turn.cancel | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceTurnCoordinator.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.turn.rejoin | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceTurnCoordinator.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.turn.start | controller&#95;native | deny&#95;fail&#95;closed | runtime&#95;write | VoiceTurnCoordinator.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.wake.asset | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | WakeAssetHandler.kt | docs/reference/contracts/voice-endpoint-v2.md |
+| voice.v2.wake.catalog | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceV2ConfigurationRoutes.kt | docs/reference/contracts/voice-endpoint-v2.md |
 | workspace.read&#95;file | app&#95;server&#95;v2 | none | admin&#95;read | WorkspaceAdminHandlers.kt | read&#95;file |
 | workspace.search&#95;files | app&#95;server&#95;v2 | none | admin&#95;read | WorkspaceAdminHandlers.kt | search&#95;files |
 

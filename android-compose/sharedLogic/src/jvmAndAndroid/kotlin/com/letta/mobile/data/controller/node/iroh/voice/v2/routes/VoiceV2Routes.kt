@@ -5,22 +5,31 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.PushedDeviceEvents
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
+import com.letta.mobile.data.transport.appserver.AppServerClient
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 
-/**
- * The voice-endpoint v2 methods this host serves so far: the host-owned settings and the wake catalog
- * ([VoiceV2ConfigurationRoutes]) and the active-device registry ([VoiceV2DeviceRoutes]). It does not advertise
- * `voice_endpoint_v2`, because the contract reserves the capability for a host that serves every v2 method and the turn,
- * wake-asset and live methods are not registered yet; a client therefore keeps using v1 against this host.
- */
 internal class VoiceV2Routes(
     private val configuration: VoiceV2ConfigurationRoutes,
     private val devices: ActiveVoiceDevices,
+    private val scope: CoroutineScope,
+    private val client: AppServerClient?,
+    private val live: VoiceLiveRoutes?,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
         VoiceV2DeviceRoutes(devices).register(router)
+        if (client == null || live == null) return
+        val arbiter = AtomicBoolean()
+        val conversations = AppServerVoiceConversations(client)
+        VoiceTurnCoordinator(devices, scope, conversations, AppServerVoiceTurns(client, client.events), configuration::settings, arbiter)
+            .register(router)
+        live.register(router, devices, arbiter, conversations, configuration::settings)
+        router.featureCapabilities += HostVoiceV2Wire.CAPABILITY
     }
 
     /** Host wiring. */
@@ -34,10 +43,12 @@ internal class VoiceV2Routes(
             scope: CoroutineScope,
             push: suspend (endpointId: String, frame: String) -> Boolean,
             onConnectionClosed: ((String) -> Unit) -> Unit,
+            client: AppServerClient? = null,
+            live: VoiceLiveRoutes? = null,
         ): AdminRpcRoutes {
             val devices = ActiveVoiceDevices(PushedDeviceEvents(scope, push))
             onConnectionClosed(devices::connectionClosed)
-            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices)
+            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live)
         }
     }
 }

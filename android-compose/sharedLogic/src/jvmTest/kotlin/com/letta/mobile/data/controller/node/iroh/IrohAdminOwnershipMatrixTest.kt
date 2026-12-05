@@ -44,7 +44,8 @@ class IrohAdminOwnershipMatrixTest {
         val registered = router.registeredMethods
         val allDeclared = operations.map { it.requiredString("method") }.toSet()
         val secretMethods = com.letta.mobile.data.secrets.wire.SecretRequestRouteWire.METHODS
-        val voiceMethods = com.letta.mobile.data.voice.host.HostVoiceWire.METHODS
+        val voiceMethods = com.letta.mobile.data.voice.host.HostVoiceWire.METHODS +
+            com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire.METHODS
         val serviceMethods = com.letta.mobile.data.servicecredentials.ServiceCredentialWire.METHODS
         val pinsMethods = com.letta.mobile.data.pins.wire.AgentPinsWire.METHODS
         val shellStateMethods = com.letta.mobile.data.shellstate.wire.ShellStateWire.METHODS

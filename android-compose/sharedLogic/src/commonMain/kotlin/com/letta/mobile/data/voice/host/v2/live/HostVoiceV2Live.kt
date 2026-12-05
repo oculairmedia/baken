@@ -127,6 +127,9 @@ enum class LiveAudioFormat(
     /** Signed 16-bit little-endian PCM, mono; the Realtime format. */
     PCM16("pcm16"),
 
+    /** Opus packets relayed without transcoding. */
+    OPUS("opus"),
+
     /** A format this client does not know; the call must end with `voice.v2.unsupported_codec`. */
     UNKNOWN("unknown"),
 }

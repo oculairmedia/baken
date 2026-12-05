@@ -549,6 +549,10 @@ class IrohNodeEndpoint(
             Telemetry.event("IrohNode", "incoming.connected", "remoteEndpointId" attr remoteId)
             val handler = protocolHandlers.firstOrNull { it.alpn.contentEquals(peerAlpn) }
             if (handler != null) {
+                if (offeredAlpn == "/letta/voice-live/1" && appServerConnections[remoteId].orEmpty().none { it.isAuthenticated }) {
+                    connection.close(4401L, "not_authenticated".encodeToByteArray())
+                    return
+                }
                 serveProtocol(handler, connection, remoteId)
                 return
             }
