@@ -1,5 +1,5 @@
 {
-  "result": {"version": 1, "result_id": "r1", "task_id": "t1", "conversation_id": "c1", "producer_agent_id": "a1", "completed_at": "2026-12-04T21:00:00Z"},
+  "result": {"type": "result_ready_v1", "version": 1, "result_id": "r1", "task_id": "t1", "conversation_id": "c1", "producer_agent_id": "a1", "source_message_id": "m1", "role": "assistant", "origin": "background", "attention": "notify", "message_created_at": "2026-12-04T20:59:59Z", "completed_at": "2026-12-04T21:00:00Z"},
   "grant": {"task_id": "t1", "device_id": "d1", "headset_id": "h1", "status": "available"},
   "speaker_outcome": "UNCERTAIN",
   "synthetic_evidence": [

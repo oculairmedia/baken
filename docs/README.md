@@ -90,6 +90,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [LettaShim Retirement Implementation and Deployment Runbook](architecture/lettashim-retirement-deployment-runbook.md)
 - [Live external tools and re-advertisement](architecture/live-external-tools.md)
 - [Mobile embedded bridge and desktop runtime hosting](architecture/mobile-embedded-bridge-vs-desktop.md)
+- [Proactive voice bridge: PRD and implementation contract](architecture/proactive-voice-bridge-prd.md)
 - [Repository cache and paging policy](architecture/repository-cache-paging-policy.md)
 - [Shared-module layering ratchet](architecture/shared-layering-ratchet.md)
 - [Timeline history snapshot and reconcile policy](architecture/timeline-rest-snapshot-policy.md)
