@@ -50,12 +50,7 @@ internal data class WakeManifestEntry(
     fun toWire(): WakeCatalogEntry? {
         val sensitivity = defaultSensitivity?.takeIf { it in 0f..1f } ?: return null
         val terms = licence?.takeIf(String::isNotBlank) ?: return null
-        if (display.isBlank()) return null
-        val modelId = try {
-            WakeModelId(phrase)
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
+        val modelId = modelIdOrNull()?.takeIf { display.isNotBlank() } ?: return null
         return WakeCatalogEntry(
             modelId = modelId,
             label = display,
@@ -66,6 +61,13 @@ internal data class WakeManifestEntry(
             devOnly = devOnly,
         )
     }
+
+    private fun modelIdOrNull(): WakeModelId? = try {
+        WakeModelId(phrase)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
 }
 
 /** The catalog file's shape: `{"entries":[...]}`. */
@@ -114,7 +116,9 @@ internal class DirectoryWakeCatalog(private val directory: Path) : WakeCatalogSo
     private fun declared(): List<WakeManifestEntry> {
         val path = directory.resolve(CATALOG_FILE)
         val text = runCatching { if (Files.isRegularFile(path)) Files.readString(path) else null }.getOrNull() ?: return emptyList()
-        val file = runCatching { LettaJson.persisted.decodeFromString(WakeCatalogFile.serializer(), text) }.getOrNull() ?: return emptyList()
+        val file = runCatching {
+            LettaJson.persisted.decodeFromString(WakeCatalogFile.serializer(), text)
+        }.getOrNull() ?: return emptyList()
         val seen = HashSet<String>()
         return file.entries.filter { it.phrase.isNotBlank() && seen.add(it.phrase) }
     }
@@ -122,9 +126,18 @@ internal class DirectoryWakeCatalog(private val directory: Path) : WakeCatalogSo
     private fun servable(entry: WakeManifestEntry): Boolean {
         if (!plainName(entry.file) || !DIGEST.matches(entry.sha256) || entry.size < 0) return false
         val path = directory.resolve(entry.file)
-        if (!Files.isRegularFile(path) || Files.isSymbolicLink(path)) return false
-        val stamp = runCatching { Stamp(Files.getLastModifiedTime(path).toMillis(), Files.size(path)) }.getOrNull() ?: return false
-        if (stamp.size != entry.size) return false
+        val stamp = fileStamp(path)?.takeIf { it.size == entry.size } ?: return false
+        return matchesDigest(entry, path, stamp)
+    }
+
+    private fun fileStamp(path: Path): Stamp? = try {
+        if (!Files.isRegularFile(path) || Files.isSymbolicLink(path)) null
+        else Stamp(Files.getLastModifiedTime(path).toMillis(), Files.size(path))
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun matchesDigest(entry: WakeManifestEntry, path: Path, stamp: Stamp): Boolean {
         val known = verified[entry.file]
         if (known != null && known.stamp == stamp) return known.digest == entry.sha256
         val digest = runCatching { sha256Of(path) }.getOrNull() ?: return false
