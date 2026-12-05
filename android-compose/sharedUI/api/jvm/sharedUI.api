@@ -5530,7 +5530,6 @@ public final class com/letta/mobile/ui/modelcontrol/ModelControlStrings {
 	public static final field EFFORT_DEFAULT Ljava/lang/String;
 	public static final field ENDPOINTS_SUBTITLE Ljava/lang/String;
 	public static final field ENDPOINT_KEY_HINT Ljava/lang/String;
-	public static final field HAVE_API_KEY Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/modelcontrol/ModelControlStrings;
 	public static final field KEY_SAVED Ljava/lang/String;
 	public static final field LOADING_MODELS Ljava/lang/String;
@@ -5861,7 +5860,6 @@ public final class com/letta/mobile/ui/modelcontrol/ProviderSettingsTags {
 	public static final field CARD_PREFIX Ljava/lang/String;
 	public static final field CHECK_AGAIN Ljava/lang/String;
 	public static final field EDIT_PREFIX Ljava/lang/String;
-	public static final field HAVE_KEY Ljava/lang/String;
 	public static final field INLINE_FORM Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/modelcontrol/ProviderSettingsTags;
 	public static final field NAV_PREFIX Ljava/lang/String;
