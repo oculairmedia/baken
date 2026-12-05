@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.join
 
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.pairing.join.JOIN_ALPN
 import com.letta.mobile.data.pairing.join.JOIN_MAX_FRAME_BYTES
 import com.letta.mobile.data.pairing.join.JoinChannel
@@ -111,9 +112,9 @@ class IrohJoinDialer(
 object HostJoinProtocol : IrohNodeProtocolHandler {
     override val alpn: ByteArray = JOIN_ALPN
 
-    override fun authorize(remoteEndpointId: String): Boolean = false
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = false
 
-    override suspend fun accept(connection: Connection, remoteEndpointId: String) {
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
         runCatching { connection.close(REFUSED_CODE, "join is host-initiated".encodeToByteArray()) }
     }
 

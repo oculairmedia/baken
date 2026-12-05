@@ -6,6 +6,8 @@ import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.pairing.join.JoinAccess
 import com.letta.mobile.data.pairing.join.JoinAdminWire
 import com.letta.mobile.data.pairing.join.JoinRefusalCode
+import com.letta.mobile.data.pairing.join.PendingJoinId
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -24,7 +26,7 @@ object JoinAdminHandlers {
         router.registerScoped(JoinAdminWire.ADMIT) { params, context ->
             val started = joins.admit(params.requireString(JoinAdminWire.LINK), approverOf(context))
             buildJsonObject {
-                put(JoinAdminWire.PENDING_ID, started.pendingId)
+                put(JoinAdminWire.PENDING_ID, started.pendingId.value)
                 put(JoinAdminWire.HOST_NODE_ID, started.host.hex)
                 put(JoinAdminWire.HOST_NONCE, started.hostNonce.text)
                 put(JoinAdminWire.BROWSER_NODE_ID, started.request.browser.hex)
@@ -33,7 +35,7 @@ object JoinAdminHandlers {
         }
         router.registerScoped(JoinAdminWire.CONFIRM) { params, context ->
             val access = JoinAccess.of(params?.get(JoinAdminWire.ACCESS)?.jsonPrimitive?.contentOrNull) ?: JoinAccess.CHAT
-            val peer = joins.confirm(params.requireString(JoinAdminWire.PENDING_ID), approverOf(context).nodeId, access)
+            val peer = joins.confirm(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId, access)
             buildJsonObject {
                 put(JoinAdminWire.NODE_ID, peer.nodeId)
                 put(JoinAdminWire.NAME, peer.name)
@@ -41,7 +43,7 @@ object JoinAdminHandlers {
             }
         }
         router.registerScoped(JoinAdminWire.CANCEL) { params, context ->
-            val cancelled = joins.cancel(params.requireString(JoinAdminWire.PENDING_ID), approverOf(context).nodeId)
+            val cancelled = joins.cancel(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId)
             buildJsonObject { put(JoinAdminWire.CANCELLED, cancelled) }
         }
     }
@@ -51,7 +53,7 @@ object JoinAdminHandlers {
      * (a host-local bootstrap token) cannot approve: the grant cap and the owner check need both.
      */
     private fun approverOf(context: AdminRpcRequestContext): PendingJoins.Approver {
-        val nodeId = context.authenticatedEndpointId?.takeIf { it.isNotBlank() }
+        val nodeId = context.authenticatedEndpointId?.takeIf { it.isNotBlank() }?.let(::TransportPeerId)
         if (nodeId == null || context.grantedCapabilities.isEmpty()) adminError(JoinRefusalCode.NOT_ALLOWED.message)
         return PendingJoins.Approver(nodeId, context.grantedCapabilities, context.authorizedAgentIds)
     }

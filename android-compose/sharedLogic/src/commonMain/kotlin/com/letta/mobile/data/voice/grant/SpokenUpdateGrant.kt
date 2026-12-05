@@ -1,13 +1,20 @@
 package com.letta.mobile.data.voice.grant
 
+import com.letta.mobile.data.model.process.ProcessId
+import com.letta.mobile.data.voice.audio.device.AudioDeviceId
+import kotlin.jvm.JvmInline
+
+@JvmInline
+internal value class SpokenUpdateDeviceId(val value: String)
+
 /** Exact task, device, and headset for which spoken playback was granted. */
 internal data class SpokenUpdateScope(
-    val taskId: String,
-    val deviceId: String,
-    val headsetId: String,
+    val taskId: ProcessId,
+    val deviceId: SpokenUpdateDeviceId,
+    val headsetId: AudioDeviceId,
 ) {
     init {
-        require(taskId.isNotBlank() && deviceId.isNotBlank() && headsetId.isNotBlank())
+        require(taskId.value.isNotBlank() && deviceId.value.isNotBlank() && headsetId.value.isNotBlank())
     }
 }
 
@@ -39,9 +46,9 @@ internal enum class SpokenUpdatePlaybackDecision { CONTINUE, STOP }
 /** Null, a speaker route, or a different headset must all stop playback. */
 internal fun playbackDecision(
     grant: SpokenUpdateGrant,
-    taskId: String,
-    deviceId: String,
-    connectedHeadsetId: String?,
+    taskId: ProcessId,
+    deviceId: SpokenUpdateDeviceId,
+    connectedHeadsetId: AudioDeviceId?,
 ): SpokenUpdatePlaybackDecision {
     if (grant.state != SpokenUpdateGrantState.CONSUMED) return SpokenUpdatePlaybackDecision.STOP
     return if (grant.scope.matchesRoute(taskId, deviceId, connectedHeadsetId)) {
@@ -51,7 +58,7 @@ internal fun playbackDecision(
     }
 }
 
-private fun SpokenUpdateScope.matchesRoute(taskId: String, deviceId: String, headsetId: String?): Boolean {
+private fun SpokenUpdateScope.matchesRoute(taskId: ProcessId, deviceId: SpokenUpdateDeviceId, headsetId: AudioDeviceId?): Boolean {
     if (this.taskId != taskId || this.deviceId != deviceId) return false
     return this.headsetId == headsetId
 }

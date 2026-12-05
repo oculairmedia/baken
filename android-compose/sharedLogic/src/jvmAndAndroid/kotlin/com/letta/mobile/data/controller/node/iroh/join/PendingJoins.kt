@@ -17,6 +17,8 @@ import com.letta.mobile.data.pairing.join.JoinRefusalCode
 import com.letta.mobile.data.pairing.join.JoinRequest
 import com.letta.mobile.data.pairing.join.JoinRequestCodec
 import com.letta.mobile.data.pairing.join.ParsedJoin
+import com.letta.mobile.data.pairing.join.PendingJoinId
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
@@ -48,13 +50,13 @@ class PendingJoins(
     private val random: SecureRandom = SecureRandom(),
 ) {
     /** The paired device asking: its proven NodeId, its grant and its agent scope (null = every agent). */
-    data class Approver(val nodeId: String, val capabilities: Set<String>, val agentIds: Set<String>?)
+    data class Approver(val nodeId: TransportPeerId, val capabilities: Set<String>, val agentIds: Set<String>?)
 
     /** What [admit] answers: the approver shows the comparison code from these values. */
-    data class Started(val pendingId: String, val host: JoinNodeId, val hostNonce: HostNonce, val request: JoinRequest)
+    data class Started(val pendingId: PendingJoinId, val host: JoinNodeId, val hostNonce: HostNonce, val request: JoinRequest)
 
     private class Pending(
-        val id: String,
+        val id: PendingJoinId,
         val request: JoinRequest,
         val approver: Approver,
         val channel: JoinChannel,
@@ -65,9 +67,9 @@ class PendingJoins(
     /** Why a sign-in ended without the approver, kept briefly so the approver hears why rather than "not found". */
     private class Ended(val reason: JoinRefusalCode, val forgetAtMs: Long)
 
-    private val pending = ConcurrentHashMap<String, Pending>()
+    private val pending = ConcurrentHashMap<PendingJoinId, Pending>()
     private val usedNonces = ConcurrentHashMap<String, Long>()
-    private val endedWith = ConcurrentHashMap<String, Ended>()
+    private val endedWith = ConcurrentHashMap<PendingJoinId, Ended>()
 
     val waiting: Int get() = pending.size
 
@@ -88,10 +90,10 @@ class PendingJoins(
         return Started(entry.id, hostId(), hostNonce, request)
     }
 
-    suspend fun confirm(pendingId: String, approverId: String, access: JoinAccess): PairedPeer {
+    suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
         val entry = take(pendingId, approverId)
         val peer = pairing.peer(entry.request.browser.hex) ?: pairing.admit(
-            nodeId = entry.request.browser.hex,
+            nodeId = entry.request.browser,
             name = entry.request.displayName,
             capabilities = grantFor(access, entry.approver),
             agentIds = entry.approver.agentIds,
@@ -101,7 +103,7 @@ class PendingJoins(
         return peer
     }
 
-    suspend fun cancel(pendingId: String, approverId: String): Boolean {
+    suspend fun cancel(pendingId: PendingJoinId, approverId: TransportPeerId): Boolean {
         val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId } ?: return false
         if (!pending.remove(pendingId, entry)) return false
         finish(entry, JoinFrame.Refused)
@@ -170,11 +172,11 @@ class PendingJoins(
         entry.channel.close()
     }
 
-    private fun ended(id: String, reason: JoinRefusalCode) {
+    private fun ended(id: PendingJoinId, reason: JoinRefusalCode) {
         endedWith[id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
     }
 
-    private fun take(pendingId: String, approverId: String): Pending {
+    private fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
         val now = nowMs()
         endedWith.entries.removeIf { it.value.forgetAtMs <= now }
         val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId }
@@ -192,13 +194,13 @@ class PendingJoins(
 
     private fun randomBytes(): ByteArray = ByteArray(JoinRandom.BYTES).also(random::nextBytes)
 
-    private fun randomId(): String = checkNotNull(JoinRandom.encode(randomBytes()))
+    private fun randomId(): PendingJoinId = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
 
     private fun event(name: String, entry: Pending) {
         Telemetry.event(
             "IrohJoin", name,
             "browser" attr entry.request.browser.hex,
-            "approver" attr entry.approver.nodeId,
+            "approver" attr entry.approver.nodeId.value,
         )
     }
 

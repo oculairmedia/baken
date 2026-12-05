@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.CanonicalRuntime
@@ -118,9 +119,9 @@ class IrohChannelTransportEndToEndTest {
         val routed = runNotebookProtocolRoutingTest { acceptedPeer ->
             object : IrohNodeProtocolHandler {
                 override val alpn = notebookAlpn
-                override fun authorize(remoteEndpointId: String) = true
-                override suspend fun accept(connection: Connection, remoteEndpointId: String) {
-                    acceptedPeer.complete(remoteEndpointId)
+                override fun authorize(remoteEndpointId: TransportPeerId) = true
+                override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+                    acceptedPeer.complete(remoteEndpointId.value)
                     connection.close(0L, ByteArray(0))
                 }
             }
@@ -134,11 +135,11 @@ class IrohChannelTransportEndToEndTest {
         val denied = runNotebookProtocolRoutingTest { denied ->
             object : IrohNodeProtocolHandler {
                 override val alpn = notebookAlpn
-                override fun authorize(remoteEndpointId: String): Boolean {
-                    denied.complete(remoteEndpointId)
+                override fun authorize(remoteEndpointId: TransportPeerId): Boolean {
+                    denied.complete(remoteEndpointId.value)
                     return false
                 }
-                override suspend fun accept(connection: Connection, remoteEndpointId: String) {
+                override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
                     error("Unauthorized peer reached notebook handler")
                 }
             }

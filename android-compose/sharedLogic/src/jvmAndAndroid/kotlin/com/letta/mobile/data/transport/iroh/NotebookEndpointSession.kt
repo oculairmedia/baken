@@ -3,6 +3,7 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.data.canvas.NotebookHistoryBudget
 import com.letta.mobile.data.canvas.NotebookLocalStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import computer.iroh.Connection
 import computer.iroh.Endpoint
 import com.letta.mobile.data.files.readUtf8
@@ -60,8 +61,8 @@ class NotebookEndpointSession private constructor(
         scope.launch(Dispatchers.IO) { runCatching { store.checkLayouts() } }
     }
     override val alpn: ByteArray get() = protocol.alpn
-    override fun authorize(remoteEndpointId: String): Boolean = protocol.authorize(remoteEndpointId)
-    override suspend fun accept(connection: Connection, remoteEndpointId: String) = protocol.accept(connection, remoteEndpointId)
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = protocol.authorize(remoteEndpointId)
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) = protocol.accept(connection, remoteEndpointId)
     fun documents(): NotebookLocalStore = store
 
     override fun close() {

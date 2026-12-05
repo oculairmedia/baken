@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.canvas.CanvasStorageFault
 import com.letta.mobile.data.canvas.NotebookDocumentIndex
 import com.letta.mobile.data.canvas.NotebookHistoryArchive
@@ -44,9 +45,9 @@ class AutomergeIrohRepoProtocolTest {
         try {
             val session = NotebookEndpointSession(store, endpoint, setOf("a".repeat(64)), scope)
             assertTrue(session.documents() === store)
-            assertTrue(session.authorize("a".repeat(64)))
+            assertTrue(session.authorize(TransportPeerId("a".repeat(64))))
             session.close()
-            assertFalse(session.authorize("a".repeat(64)))
+            assertFalse(session.authorize(TransportPeerId("a".repeat(64))))
             val id = store.create("still open")
             assertTrue(store.read(id)?.title == "still open")
         } finally {
@@ -204,13 +205,13 @@ class AutomergeIrohRepoProtocolTest {
         try {
             AutomergeIrohRepoProtocol(repo, setOf(peer), scope) { _, _ -> error("unexpected dial") }.use { protocol ->
                 assertContentEquals("meridian/automerge-repo/1".encodeToByteArray(), protocol.alpn)
-                assertTrue(protocol.authorize(peer))
-                assertFalse(protocol.authorize("b".repeat(64)))
-                assertFalse(protocol.authorize(peer.uppercase()))
+                assertTrue(protocol.authorize(TransportPeerId(peer)))
+                assertFalse(protocol.authorize(TransportPeerId("b".repeat(64))))
+                assertFalse(protocol.authorize(TransportPeerId(peer.uppercase())))
             }
             val closed = AutomergeIrohRepoProtocol(repo, setOf(peer), scope) { _, _ -> error("unexpected dial") }
             closed.close()
-            assertFalse(closed.authorize(peer))
+            assertFalse(closed.authorize(TransportPeerId(peer)))
             assertFailsWith<IllegalArgumentException> {
                 AutomergeIrohRepoProtocol(repo, setOf("not-an-id"), scope) { _, _ -> error("unexpected dial") }
             }

@@ -80282,6 +80282,17 @@ final value class com.letta.mobile.data.pairing.join/JoinNonce { // com.letta.mo
     }
 }
 
+final value class com.letta.mobile.data.pairing.join/PendingJoinId { // com.letta.mobile.data.pairing.join/PendingJoinId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.pairing.join/PendingJoinId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.pairing.join/PendingJoinId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.pairing.join/PendingJoinId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/PendingJoinId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/PendingJoinId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/PendingJoinId.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.projects/ProjectKey { // com.letta.mobile.data.projects/ProjectKey|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.projects/ProjectKey.<init>|<init>(kotlin.String){}[0]
 
@@ -81040,6 +81051,17 @@ final value class com.letta.mobile.data.transport.appserver/AppServerTerminalCon
     }
 }
 
+final value class com.letta.mobile.data.transport.identity/TransportPeerId { // com.letta.mobile.data.transport.identity/TransportPeerId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.transport.identity/TransportPeerId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.transport.identity/TransportPeerId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.transport.identity/TransportPeerId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.identity/TransportPeerId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.identity/TransportPeerId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.transport.identity/TransportPeerId.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.voice.activation/KeyTime { // com.letta.mobile.data.voice.activation/KeyTime|null[0]
     constructor <init>(kotlin.time/Duration) // com.letta.mobile.data.voice.activation/KeyTime.<init>|<init>(kotlin.time.Duration){}[0]
 
@@ -81303,6 +81325,28 @@ final value class com.letta.mobile.data.voice.host.v2.base/WakeModelId { // com.
         final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.voice.host.v2.base/WakeModelId // com.letta.mobile.data.voice.host.v2.base/WakeModelId.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
         final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.voice.host.v2.base/WakeModelId) // com.letta.mobile.data.voice.host.v2.base/WakeModelId.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.voice.host.v2.base.WakeModelId){}[0]
     }
+}
+
+final value class com.letta.mobile.data.voice.host.v2.live/LiveItemId { // com.letta.mobile.data.voice.host.v2.live/LiveItemId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.voice.host.v2.live/LiveItemId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.voice.host.v2.live/LiveItemId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.voice.host.v2.live/LiveItemId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.host.v2.live/LiveItemId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.host.v2.live/LiveItemId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.host.v2.live/LiveItemId.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.voice.host.v2.live/LiveResponseId { // com.letta.mobile.data.voice.host.v2.live/LiveResponseId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.host.v2.live/LiveResponseId.toString|toString(){}[0]
 }
 
 final value class com.letta.mobile.data.voice.host.v2.turn/VoiceProbability { // com.letta.mobile.data.voice.host.v2.turn/VoiceProbability|null[0]
@@ -87449,9 +87493,9 @@ final object com.letta.mobile.data.voice.host.v2.live/LiveAudioFormatSerializer 
 final object com.letta.mobile.data.voice.host.v2.live/LiveClientEvents { // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents|null[0]
     final fun append(kotlin/String): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.append|append(kotlin.String){}[0]
     final fun cancelEnd(com.letta.mobile.data.voice.host.v2.base/EndProposalId): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.cancelEnd|cancelEnd(com.letta.mobile.data.voice.host.v2.base.EndProposalId){}[0]
-    final fun cancelResponse(kotlin/String? = ...): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.cancelResponse|cancelResponse(kotlin.String?){}[0]
-    final fun progress(kotlin/String, com.letta.mobile.data.voice.host.v2.base/CallSample, kotlin.collections/List<com.letta.mobile.data.voice.host.v2.live/LiveDrop>, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.progress|progress(kotlin.String;com.letta.mobile.data.voice.host.v2.base.CallSample;kotlin.collections.List<com.letta.mobile.data.voice.host.v2.live.LiveDrop>;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
-    final fun truncate(kotlin/String, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.truncate|truncate(kotlin.String;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
+    final fun cancelResponse(com.letta.mobile.data.voice.host.v2.live/LiveResponseId? = ...): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.cancelResponse|cancelResponse(com.letta.mobile.data.voice.host.v2.live.LiveResponseId?){}[0]
+    final fun progress(com.letta.mobile.data.voice.host.v2.live/LiveItemId, com.letta.mobile.data.voice.host.v2.base/CallSample, kotlin.collections/List<com.letta.mobile.data.voice.host.v2.live/LiveDrop>, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.progress|progress(com.letta.mobile.data.voice.host.v2.live.LiveItemId;com.letta.mobile.data.voice.host.v2.base.CallSample;kotlin.collections.List<com.letta.mobile.data.voice.host.v2.live.LiveDrop>;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
+    final fun truncate(com.letta.mobile.data.voice.host.v2.live/LiveItemId, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.truncate|truncate(com.letta.mobile.data.voice.host.v2.live.LiveItemId;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
 }
 
 final object com.letta.mobile.data.voice.host.v2.live/LiveEventTypeSerializer : com.letta.mobile.data.voice.host.v2.base/WireEnumSerializer<com.letta.mobile.data.voice.host.v2.live/LiveEventType> // com.letta.mobile.data.voice.host.v2.live/LiveEventTypeSerializer|null[0]

@@ -1,5 +1,8 @@
 package com.letta.mobile.data.voice.contract
 
+import com.letta.mobile.data.voice.host.v2.base.CallSample
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
+import com.letta.mobile.data.voice.host.v2.live.LiveResponseId
 import com.letta.mobile.data.voice.host.v2.live.ClientEndReason
 import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
@@ -59,6 +62,14 @@ abstract class LiveSessionContract(newHarness: () -> LiveSessionHarness) : FunSp
         val event = LiveClientEvents.append("AAAA")
         harness.session.send(event)
         harness.sent() shouldBe listOf(event)
+    }
+
+    test("typed live identifiers preserve their wire values") {
+        val item = LiveItemId("item-1")
+        LiveClientEvents.truncate(item, CallSample(4)).itemId shouldBe "item-1"
+        LiveClientEvents.progress(item, CallSample(4), emptyList(), CallSample(0)).itemId shouldBe "item-1"
+        LiveClientEvents.cancelResponse(LiveResponseId("response-1")).responseId shouldBe "response-1"
+        LiveClientEvents.cancelResponse().responseId shouldBe null
     }
 
     test("end sends one end event, twice is the same as once, and the stream finishes") {

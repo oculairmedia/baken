@@ -4,6 +4,14 @@ import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import kotlinx.coroutines.flow.Flow
+import kotlin.jvm.JvmInline
+
+/** Identifiers assigned by the live voice protocol. */
+@JvmInline
+value class LiveItemId(val value: String)
+
+@JvmInline
+value class LiveResponseId(val value: String)
 
 /**
  * The client's end of one live session: Realtime-shaped events over the dedicated stream (`/letta/voice-live/1`). The transport
@@ -30,18 +38,18 @@ object LiveClientEvents {
     fun append(pcm16Base64: String): LiveEvent = LiveEvent(type = LiveEventType.AUDIO_APPEND, audio = pcm16Base64)
 
     /** Barge-in: [playedSamples] samples of item [itemId] were actually played; the host discards the rest. */
-    fun truncate(itemId: String, playedSamples: CallSample): LiveEvent =
-        LiveEvent(type = LiveEventType.ITEM_TRUNCATE, itemId = itemId, contentIndex = 0, audioEndSample = playedSamples)
+    fun truncate(itemId: LiveItemId, playedSamples: CallSample): LiveEvent =
+        LiveEvent(type = LiveEventType.ITEM_TRUNCATE, itemId = itemId.value, contentIndex = 0, audioEndSample = playedSamples)
 
     /** Stops the current response. */
-    fun cancelResponse(responseId: String? = null): LiveEvent = LiveEvent(type = LiveEventType.RESPONSE_CANCEL, responseId = responseId)
+    fun cancelResponse(responseId: LiveResponseId? = null): LiveEvent = LiveEvent(type = LiveEventType.RESPONSE_CANCEL, responseId = responseId?.value)
 
     /** Cancels the host's end proposal. */
     fun cancelEnd(proposalId: EndProposalId): LiveEvent = LiveEvent(type = LiveEventType.END_CANCEL, proposalId = proposalId)
 
     /** Honest playback report in samples; flushed or cleared audio counts as dropped. */
-    fun progress(itemId: String, played: CallSample, dropped: List<LiveDrop>, buffered: CallSample): LiveEvent = LiveEvent(
-        type = LiveEventType.PLAYBACK_PROGRESS, itemId = itemId, contentIndex = 0,
+    fun progress(itemId: LiveItemId, played: CallSample, dropped: List<LiveDrop>, buffered: CallSample): LiveEvent = LiveEvent(
+        type = LiveEventType.PLAYBACK_PROGRESS, itemId = itemId.value, contentIndex = 0,
         playedSample = played, dropped = dropped, bufferedSample = buffered,
     )
 }

@@ -11,14 +11,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.pairing.QrModules
@@ -43,26 +40,16 @@ fun BrowserJoinCard(
     modifier: Modifier = Modifier,
     problem: String? = null,
 ) {
-    Surface(
-        modifier = modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().testTag(JoinTags.BROWSER_CARD),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = LettaDimens.Space.hair,
-    ) {
-        Column(
-            modifier = Modifier.padding(LettaDimens.Space.lg).semantics { liveRegion = LiveRegionMode.Polite },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
-        ) {
-            Text(JoinStrings.BROWSER_TITLE, style = LettaTextStyles.titleMediumSemibold)
-            when {
-                problem != null -> Result(problem, actions.onNewCode)
-                state == null -> Preparing()
-                state is BrowserJoinState.ShowingCode -> ShowingCode(link, qr)
-                state is BrowserJoinState.Waiting -> Compare(state.code, actions.onCodesDiffer)
-                state is BrowserJoinState.Admitted -> Result(JoinStrings.BROWSER_ADMITTED, onNewCode = null)
-                state is BrowserJoinState.Expired -> Result(JoinStrings.BROWSER_EXPIRED, actions.onNewCode)
-                state is BrowserJoinState.Refused -> Result(JoinStrings.refusal(state.reason), actions.onNewCode)
-            }
+    JoinCard(modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().testTag(JoinTags.BROWSER_CARD)) {
+        Text(JoinStrings.BROWSER_TITLE, style = LettaTextStyles.titleMediumSemibold)
+        when {
+            problem != null -> Result(problem, actions.onNewCode)
+            state == null -> Preparing()
+            state is BrowserJoinState.ShowingCode -> ShowingCode(link, qr)
+            state is BrowserJoinState.Waiting -> Compare(state.code, actions.onCodesDiffer)
+            state is BrowserJoinState.Admitted -> Result(JoinStrings.BROWSER_ADMITTED, onNewCode = null)
+            state is BrowserJoinState.Expired -> Result(JoinStrings.BROWSER_EXPIRED, actions.onNewCode)
+            state is BrowserJoinState.Refused -> Result(JoinStrings.refusal(state.reason), actions.onNewCode)
         }
     }
 }

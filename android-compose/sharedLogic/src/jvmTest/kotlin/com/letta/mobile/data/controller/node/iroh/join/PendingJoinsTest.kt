@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.pairing.join.InMemoryJoinNetwork
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.pairing.join.JoinAccess
 import com.letta.mobile.data.pairing.join.JoinFixtures
 import com.letta.mobile.data.pairing.join.JoinFrame
@@ -35,9 +36,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class PendingJoinsTest {
     private val nowMs = JoinFixtures.NOW_SEC * 1_000
-    private val admin = PendingJoins.Approver("aa".repeat(32), setOf(IrohPeerCapabilities.ADMIN_FULL), null)
+    private val admin = PendingJoins.Approver(TransportPeerId("aa".repeat(32)), setOf(IrohPeerCapabilities.ADMIN_FULL), null)
     private val chatApprover = PendingJoins.Approver(
-        "bb".repeat(32),
+        TransportPeerId("bb".repeat(32)),
         IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.DEVICES_APPROVE,
         setOf("agent-1"),
     )
@@ -202,7 +203,7 @@ class PendingJoinsTest {
     @Test
     fun aBrowserAlreadySignedInKeepsItsExistingGrant() = runTest {
         val host = host()
-        host.pairing.admit(JoinFixtures.browser.hex, "Old", IrohPeerCapabilities.CHAT_ROLE, setOf("agent-9"))
+        host.pairing.admit(JoinFixtures.browser, "Old", IrohPeerCapabilities.CHAT_ROLE, setOf("agent-9"))
         host.network.listen(JoinFixtures.browser)
         val started = host.joins.admit(link(), admin)
         val peer = host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.DESKTOP)
@@ -214,7 +215,7 @@ class PendingJoinsTest {
     fun theStoredGrantRefusesAdministrator() {
         val pairing = IrohPairingService(InMemoryPairedPeerStore())
         assertFailsWith<IllegalArgumentException> {
-            pairing.admit("cc".repeat(32), "x", setOf(IrohPeerCapabilities.ADMIN_FULL), null)
+            pairing.admit(checkNotNull(JoinNodeId.parse("cc".repeat(32))), "x", setOf(IrohPeerCapabilities.ADMIN_FULL), null)
         }
     }
 

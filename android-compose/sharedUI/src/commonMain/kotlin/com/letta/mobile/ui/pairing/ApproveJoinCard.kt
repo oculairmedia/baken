@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,9 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.pairing.join.JoinAccess
 import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
@@ -40,23 +35,13 @@ import com.letta.mobile.ui.theme.tokens.LettaTextStyles
  */
 @Composable
 fun ApproveJoinCard(state: PhoneApproveState, actions: ApproveJoinActions, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth().testTag(JoinTags.APPROVE_CARD),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = LettaDimens.Space.hair,
-    ) {
-        Column(
-            modifier = Modifier.padding(LettaDimens.Space.lg).semantics { liveRegion = LiveRegionMode.Polite },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
-        ) {
-            when (state) {
-                is PhoneApproveState.Scanned -> Busy(JoinStrings.APPROVE_CONTACTING, actions.onCancel)
-                is PhoneApproveState.Confirming -> Confirm(state, actions)
-                is PhoneApproveState.Admitting -> Busy(JoinStrings.APPROVING, onCancel = null)
-                is PhoneApproveState.Done -> Finished(JoinStrings.APPROVED, actions.onDismiss, JoinStrings.DONE)
-                is PhoneApproveState.Failed -> Finished(JoinStrings.failure(state.reason), actions.onDismiss, JoinStrings.TRY_AGAIN)
-            }
+    JoinCard(modifier.fillMaxWidth().testTag(JoinTags.APPROVE_CARD)) {
+        when (state) {
+            is PhoneApproveState.Scanned -> Busy(JoinStrings.APPROVE_CONTACTING, actions.onCancel)
+            is PhoneApproveState.Confirming -> Confirm(state, actions)
+            is PhoneApproveState.Admitting -> Busy(JoinStrings.APPROVING, onCancel = null)
+            is PhoneApproveState.Done -> Finished(JoinStrings.APPROVED, actions.onDismiss, JoinStrings.DONE)
+            is PhoneApproveState.Failed -> Finished(JoinStrings.failure(state.reason), actions.onDismiss, JoinStrings.TRY_AGAIN)
         }
     }
 }
