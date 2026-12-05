@@ -121,8 +121,10 @@ class NodeComposition(
         extras.hostRoutes.forEach { it.register(router) }
         // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
         // endpoint's connections end and pushes each standing change to its peer.
-        VoiceV2Routes.forHost(config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer, endpoint::addConnectionClosedListener, connection.client, liveVoice)
-            .register(router)
+        VoiceV2Routes.forHost(
+            config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer,
+            endpoint::addConnectionClosedListener, connection.client, liveVoice,
+        ).register(router)
         extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)

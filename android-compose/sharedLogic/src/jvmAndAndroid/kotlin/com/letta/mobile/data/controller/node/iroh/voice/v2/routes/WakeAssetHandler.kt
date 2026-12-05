@@ -23,7 +23,9 @@ internal class WakeAssetHandler(private val catalog: WakeCatalogSource) : AdminR
     override val cancelledError = "voice.cancelled"
 
     override suspend fun serve(call: AdminRpcStreamedCall): AdminRpcStreamOutcome = withContext(Dispatchers.IO) {
-        if (call.authenticatedEndpointId == null || IrohPeerCapabilities.CHAT_READ !in call.grantedCapabilities) return@withContext failure("forbidden")
+        if (call.authenticatedEndpointId == null || IrohPeerCapabilities.CHAT_READ !in call.grantedCapabilities) {
+            return@withContext failure("forbidden")
+        }
         val params = call.params ?: return@withContext failure("voice.invalid_request")
         val request = try {
             LettaJson.wire.decodeFromJsonElement(WakeAssetRequest.serializer(), params)
