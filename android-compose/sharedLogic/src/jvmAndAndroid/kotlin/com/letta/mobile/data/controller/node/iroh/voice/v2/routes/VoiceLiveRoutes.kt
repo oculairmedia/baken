@@ -1,0 +1,154 @@
+package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
+
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
+import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.adminError
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.transport.identity.TransportPeerId
+import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.live.CallStateKind
+import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
+import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
+import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
+import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
+import com.letta.mobile.data.voice.host.v2.live.LiveStateResult
+import com.letta.mobile.data.voice.host.v2.live.LiveTransport
+import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
+import computer.iroh.Connection
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+
+/** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
+internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
+    private class Call(val peer: String, val epoch: Long, val id: VoiceCallId) {
+        val attached = AtomicBoolean(false)
+        val job = Job()
+    }
+
+    private val client = HttpClient(CIO) { install(WebSockets) }
+    private val current = AtomicReference<Call?>()
+    private lateinit var devices: ActiveVoiceDevices
+    private lateinit var arbiter: AtomicBoolean
+    override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
+
+    init { scope.coroutineContext[Job]?.invokeOnCompletion { client.close() } }
+
+    fun register(
+        router: AdminRpcRouter,
+        registry: ActiveVoiceDevices,
+        busy: AtomicBoolean,
+        conversations: VoiceConversations,
+        settings: suspend () -> HostVoiceV2Settings,
+    ) {
+        devices = registry
+        arbiter = busy
+        devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
+        router.registerScoped(HostVoiceV2Wire.LIVE_START) { params, context ->
+            val peer = context.voicePeer()
+            val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch ?: adminError("voice.v2.standby")
+            val request = voiceParams(LiveStartRequest.serializer(), params)
+            val configured = settings()
+            if (!configured.consent.audioForTranscription) adminError("voice.consent_required")
+            if (request.turnId != null) adminError("voice.v2.unknown_turn")
+            if (request.seedAudio != null) adminError("voice.invalid_request")
+            val target = request.target ?: TurnTarget()
+            val agent = voiceTarget(configured, target, context.authorizedAgentIds)
+            if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
+            val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"))
+            current.set(call)
+            var started = false
+            try {
+                val conversation = conversations.conversationFor(
+                    agent, target.focus?.takeIf { it.agentId == agent }?.conversationId,
+                )
+                if (!devices.isActive(peer, epoch)) adminError("voice.v2.standby")
+                scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
+                voiceWire(
+                    LiveStartResult.serializer(),
+                    LiveStartResult(call.id, agent, conversation, LiveTransport(audioFormat = LiveAudioFormat.OPUS)),
+                ).also { started = true }
+            } finally {
+                if (!started) end(call)
+            }
+        }
+        router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
+            val peer = context.voicePeer()
+            val request = voiceParams(LiveEndRequest.serializer(), params)
+            current.get()?.takeIf { it.peer == peer && it.id == request.callId }?.let(::end)
+            JsonObject(emptyMap())
+        }
+        router.registerScoped(HostVoiceV2Wire.LIVE_STATE) { _, context ->
+            val peer = context.voicePeer(IrohPeerCapabilities.CHAT_READ)
+            val call = current.get()?.takeIf { it.peer == peer }
+            val state = when {
+                call == null -> CallStateKind.NONE
+                call.attached.get() -> CallStateKind.LIVE
+                else -> CallStateKind.CONNECTING
+            }
+            voiceWire(LiveStateResult.serializer(), LiveStateResult(call?.id, state))
+        }
+    }
+
+    private fun end(call: Call) {
+        if (current.compareAndSet(call, null)) {
+            call.job.cancel()
+            arbiter.set(false)
+        }
+    }
+
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = current.get()?.let {
+        it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch)
+    } == true
+
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+        val call = current.get()?.takeIf { it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch) } ?: return
+        if (!call.attached.compareAndSet(false, true)) return
+        try {
+            coroutineScope {
+                val relay = launch { relay(connection) }
+                val ended = call.job.invokeOnCompletion { relay.cancel() }
+                try { relay.join() } finally { ended.dispose() }
+            }
+        } finally {
+            end(call)
+        }
+    }
+
+    private suspend fun relay(connection: Connection) = coroutineScope {
+        withTimeout(10_000) { connection.acceptBi() }.use { stream ->
+            val session = withTimeout(10_000) { client.webSocketSession(url) }
+            val upload = launch {
+                try { IrohFrameCodec.readAll(stream.recv()) { session.send(Frame.Text(it)) } }
+                finally { session.cancel() }
+            }
+            try {
+                for (frame in session.incoming) if (frame is Frame.Text) IrohFrameCodec.write(stream.send(), frame.readText())
+            } finally {
+                upload.cancel()
+                session.cancel()
+            }
+        }
+    }
+}

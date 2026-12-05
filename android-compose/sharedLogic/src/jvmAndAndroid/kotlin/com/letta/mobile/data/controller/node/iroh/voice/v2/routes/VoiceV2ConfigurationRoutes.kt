@@ -18,12 +18,19 @@ import kotlinx.serialization.SerializationException
 
 /** `voice.v2.settings.get`, `voice.v2.settings.set` and `voice.v2.wake.catalog` over the host's settings file and wake directory. */
 internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
+    private val catalog = DirectoryWakeCatalog(directory.resolve("wakeword"))
     private val store = VoiceV2SettingsStore(
         directory.resolve("voice-v2-settings.json"),
-        DirectoryWakeCatalog(directory.resolve("wakeword")),
+        catalog,
     )
 
+    internal suspend fun settings() = store.get()
+
     override fun register(router: AdminRpcRouter) {
+        router.registerStreamed(WakeAssetHandler(catalog)) { _, context ->
+            context.requireVoiceCapability(IrohPeerCapabilities.CHAT_READ)
+            adminError("voice.invalid_request")
+        }
         router.registerScoped(HostVoiceV2Wire.SETTINGS_GET) { _, context ->
             context.requireVoiceCapability(IrohPeerCapabilities.CHAT_READ)
             val settings = store.get()
