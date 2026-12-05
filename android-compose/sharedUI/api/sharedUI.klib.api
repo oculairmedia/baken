@@ -3361,7 +3361,7 @@ final class com.letta.mobile.ui.chat.voice/VoiceModeHandle { // com.letta.mobile
 }
 
 final class com.letta.mobile.ui.chat.voice/VoiceSetupAccess { // com.letta.mobile.ui.chat.voice/VoiceSetupAccess|null[0]
-    constructor <init>(com.letta.mobile.data.voice.session/VoiceSetupStore, kotlin/Boolean = ..., com.letta.mobile.data.voice.local/LocalSpeechAvailability = ..., com.letta.mobile.data.voice.host.client/SharedVoiceSetup? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? = ..., com.letta.mobile.data.voice.routing/VoiceRoutingSettings? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice/VoiceErrorCode?>) // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.<init>|<init>(com.letta.mobile.data.voice.session.VoiceSetupStore;kotlin.Boolean;com.letta.mobile.data.voice.local.LocalSpeechAvailability;com.letta.mobile.data.voice.host.client.SharedVoiceSetup?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.catalog.SpeechCatalog>?;com.letta.mobile.data.voice.routing.VoiceRoutingSettings?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.VoiceErrorCode?>){}[0]
+    constructor <init>(com.letta.mobile.data.voice.session/VoiceSetupStore, kotlin/Boolean = ..., com.letta.mobile.data.voice.local/LocalSpeechAvailability = ..., com.letta.mobile.data.voice.host.client/SharedVoiceSetup? = ..., com.letta.mobile.data.voice.pipeline.factory/HostTurnAccess? = ..., com.letta.mobile.data.voice.session.choice/WakeWordProvider? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? = ..., com.letta.mobile.data.voice.routing/VoiceRoutingSettings? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice/VoiceErrorCode?>) // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.<init>|<init>(com.letta.mobile.data.voice.session.VoiceSetupStore;kotlin.Boolean;com.letta.mobile.data.voice.local.LocalSpeechAvailability;com.letta.mobile.data.voice.host.client.SharedVoiceSetup?;com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess?;com.letta.mobile.data.voice.session.choice.WakeWordProvider?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.catalog.SpeechCatalog>?;com.letta.mobile.data.voice.routing.VoiceRoutingSettings?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.VoiceErrorCode?>){}[0]
 
     final val catalog // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.catalog|{}catalog[0]
         final fun <get-catalog>(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.catalog.<get-catalog>|<get-catalog>(){}[0]
@@ -3369,6 +3369,8 @@ final class com.letta.mobile.ui.chat.voice/VoiceSetupAccess { // com.letta.mobil
         final fun <get-check>(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice/VoiceErrorCode?> // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.check.<get-check>|<get-check>(){}[0]
     final val echoCancelled // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.echoCancelled|{}echoCancelled[0]
         final fun <get-echoCancelled>(): kotlin/Boolean // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.echoCancelled.<get-echoCancelled>|<get-echoCancelled>(){}[0]
+    final val hostTurns // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.hostTurns|{}hostTurns[0]
+        final fun <get-hostTurns>(): com.letta.mobile.data.voice.pipeline.factory/HostTurnAccess? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.hostTurns.<get-hostTurns>|<get-hostTurns>(){}[0]
     final val localListening // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.localListening|{}localListening[0]
         final fun <get-localListening>(): com.letta.mobile.data.voice.local/LocalSpeechAvailability // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.localListening.<get-localListening>|<get-localListening>(){}[0]
     final val migration // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.migration|{}migration[0]
@@ -3379,6 +3381,8 @@ final class com.letta.mobile.ui.chat.voice/VoiceSetupAccess { // com.letta.mobil
         final fun <get-shared>(): com.letta.mobile.data.voice.host.client/SharedVoiceSetup? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.shared.<get-shared>|<get-shared>(){}[0]
     final val store // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.store|{}store[0]
         final fun <get-store>(): com.letta.mobile.data.voice.session/VoiceSetupStore // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.store.<get-store>|<get-store>(){}[0]
+    final val wakeWords // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.wakeWords|{}wakeWords[0]
+        final fun <get-wakeWords>(): com.letta.mobile.data.voice.session.choice/WakeWordProvider? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.wakeWords.<get-wakeWords>|<get-wakeWords>(){}[0]
 }
 
 final class com.letta.mobile.ui.chat/AgentIdentity { // com.letta.mobile.ui.chat/AgentIdentity|null[0]
@@ -11770,6 +11774,8 @@ final object com.letta.mobile.ui.settings/VoiceSettingsKeys { // com.letta.mobil
         final fun <get-LISTENING>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.LISTENING.<get-LISTENING>|<get-LISTENING>(){}[0]
     final const val PANE // com.letta.mobile.ui.settings/VoiceSettingsKeys.PANE|{}PANE[0]
         final fun <get-PANE>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.PANE.<get-PANE>|<get-PANE>(){}[0]
+    final const val PIPELINE // com.letta.mobile.ui.settings/VoiceSettingsKeys.PIPELINE|{}PIPELINE[0]
+        final fun <get-PIPELINE>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.PIPELINE.<get-PIPELINE>|<get-PIPELINE>(){}[0]
     final const val REMOVE_LOCAL // com.letta.mobile.ui.settings/VoiceSettingsKeys.REMOVE_LOCAL|{}REMOVE_LOCAL[0]
         final fun <get-REMOVE_LOCAL>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.REMOVE_LOCAL.<get-REMOVE_LOCAL>|<get-REMOVE_LOCAL>(){}[0]
     final const val SAVE // com.letta.mobile.ui.settings/VoiceSettingsKeys.SAVE|{}SAVE[0]
@@ -11794,6 +11800,8 @@ final object com.letta.mobile.ui.settings/VoiceSettingsKeys { // com.letta.mobil
         final fun <get-URL>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.URL.<get-URL>|<get-URL>(){}[0]
     final const val VOICE // com.letta.mobile.ui.settings/VoiceSettingsKeys.VOICE|{}VOICE[0]
         final fun <get-VOICE>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.VOICE.<get-VOICE>|<get-VOICE>(){}[0]
+    final const val WAKE_WORD // com.letta.mobile.ui.settings/VoiceSettingsKeys.WAKE_WORD|{}WAKE_WORD[0]
+        final fun <get-WAKE_WORD>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.WAKE_WORD.<get-WAKE_WORD>|<get-WAKE_WORD>(){}[0]
 }
 
 final object com.letta.mobile.ui.shell.header/ShellHeaderDefaults { // com.letta.mobile.ui.shell.header/ShellHeaderDefaults|null[0]

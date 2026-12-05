@@ -77,6 +77,8 @@ data class VoiceEngines(
     val responder: VoiceResponder,
     /** Speaking. */
     val mouth: VoiceMouth,
+    /** Who else holds the microphone while the loop is at rest (the wake-word listener); nobody by default. */
+    val handoff: MicrophoneHandoff = MicrophoneHandoff.None,
 )
 
 /** Where the loop runs: the owner's [scope], the [dispatcher] it serialises on, its [clock] and its [observer]. */

@@ -9,6 +9,7 @@ import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.loop.LoopStateProjection
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

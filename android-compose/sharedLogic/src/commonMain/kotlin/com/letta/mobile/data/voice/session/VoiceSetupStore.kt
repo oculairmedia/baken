@@ -19,6 +19,7 @@ import com.letta.mobile.data.voice.endpoint.SpeechEndpointLocality
 import com.letta.mobile.data.voice.endpoint.SpeechSpeed
 import com.letta.mobile.data.voice.endpoint.SpeechTransportPolicy
 import com.letta.mobile.data.voice.host.client.VoiceRoute
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
 import io.ktor.client.engine.HttpClientEngine
@@ -84,6 +85,10 @@ data class VoiceSetup(
      * it listens through the host; null when it has not. Never exported, like the grants.
      */
     val hostAudioAck: EndpointOrigin? = null,
+    /** Which pipeline sits behind the voice loop's seams: the cascade (default) or the host's triage. */
+    val pipeline: VoicePipeline = VoicePipeline.CASCADE,
+    /** Whether the wake phrase starts voice mode while it is idle (opt-in; foreground only). */
+    val wakeWord: Boolean = false,
 ) {
     /**
      * Whether the server ear transcribes the turn so far while the person speaks (live partial
@@ -190,7 +195,7 @@ class VoiceSetupStore(
     private val settings: SecureSettingsStore,
     private val secrets: SecureSettingsStore?,
 ) {
-    private val state = MutableStateFlow(read())
+    private val state = MutableStateFlow(readVoiceSetup(settings, storedKey != null))
 
     /** The stored setup, updated by every [save]. */
     val setup: StateFlow<VoiceSetup> = state.asStateFlow()
@@ -219,7 +224,7 @@ class VoiceSetupStore(
         settings.writeName(KEY_TRANSCRIPTION_MODEL, draft.transcriptionModel)
         settings.writeName(KEY_SPEECH_MODEL, draft.speechModel)
         settings.writeName(KEY_VOICE, draft.voice)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
         return null
     }
 
@@ -228,41 +233,32 @@ class VoiceSetupStore(
      * or text (so it needs no consent): null when it does, else the address problem or the failure
      * code (UNREACHABLE, TIMED_OUT, UNAUTHORIZED, INSECURE_TRANSPORT). Uses and then closes [engine].
      */
-    suspend fun check(draft: VoiceSetupDraft, engine: HttpClientEngine): VoiceErrorCode? {
-        val key = keyAfter(draft)
-        VoiceEndpointRules.problem(draft.baseUrl, withKey = key != null)?.let {
-            engine.close()
-            return it
-        }
-        val config = SpeechEndpointConfig(SpeechEndpointUrl(draft.baseUrl.trim()), key?.let(::SpeechApiKey))
-        val client = SpeechEndpointClient(engine, config)
-        return try {
-            client.checkReachable()
-            null
-        } catch (failure: SpeechEndpointException) {
-            failure.code
-        } finally {
-            client.close()
-            engine.close()
-        }
-    }
+    suspend fun check(draft: VoiceSetupDraft, engine: HttpClientEngine): VoiceErrorCode? =
+        checkVoiceEndpoint(draft, engine, keyAfter(draft))
 
     /** Stores whether to interrupt replies by speaking without echo cancellation; takes effect from the next start. */
     fun setInterruptBySpeaking(enabled: Boolean) {
         settings.putString(KEY_INTERRUPT_BY_SPEAKING, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
+    }
+
+    /** Stores the pipeline and wake-word choice together; both take effect from the next start. */
+    fun setPipelineAndWakeWord(pipeline: VoicePipeline, wakeWord: Boolean) {
+        settings.putString(KEY_PIPELINE, pipeline.name)
+        settings.putString(KEY_WAKE_WORD, wakeWord.toString())
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores which ear voice mode listens with; takes effect from the next start. */
     fun setListening(listening: VoiceListening) {
         settings.putString(KEY_LISTENING, listening.name)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores the speed replies are spoken at; takes effect from the next segment. */
     fun setSpeechSpeed(speed: SpeechSpeed) {
         settings.putString(KEY_SPEECH_SPEED, speed.value.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Whether the server ear shows the person's words live; see [VoiceSetup.livePartials]. */
@@ -271,13 +267,13 @@ class VoiceSetupStore(
     /** Stores whether to request live partial transcripts; null returns to the endpoint-based default. Takes effect from the next start. */
     fun setLivePartials(enabled: Boolean?) {
         if (enabled == null) settings.remove(KEY_LIVE_PARTIALS) else settings.putString(KEY_LIVE_PARTIALS, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores whether to use this device's own speech server even where the host shares one; from the next start. */
     fun setDeviceOnly(enabled: Boolean) {
         settings.putString(KEY_DEVICE_ONLY, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -286,7 +282,7 @@ class VoiceSetupStore(
      */
     fun acknowledgeHostAudio(origin: EndpointOrigin?) {
         if (origin == null) settings.remove(KEY_HOST_AUDIO_ACK) else settings.putString(KEY_HOST_AUDIO_ACK, origin.value)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -298,7 +294,7 @@ class VoiceSetupStore(
             listOf(KEY_BASE_URL, KEY_GRANTS, KEY_TRANSCRIPTION_MODEL, KEY_SPEECH_MODEL, KEY_VOICE).forEach(settings::remove)
         }
         secrets?.remove(KEY_API_KEY)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -312,14 +308,14 @@ class VoiceSetupStore(
             val clamped = pause.coerceIn(EarlyTurns.MIN_PAUSE, EndOfTurnPolicy.MAX_TRAILING_SILENCE)
             settings.putString(KEY_EARLY_TURN_PAUSE_MS, clamped.inWholeMilliseconds.toString())
         }
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores the silence that ends a turn, clamped to the allowed range; takes effect from the next start. */
     fun setEndOfTurnSilence(silence: Duration) {
         val clamped = silence.coerceIn(EndOfTurnPolicy.MIN_TRAILING_SILENCE, EndOfTurnPolicy.MAX_TRAILING_SILENCE)
         settings.putString(KEY_END_OF_TURN_SILENCE_MS, clamped.inWholeMilliseconds.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** The key a [draft] would leave stored: the typed one, none when blanked, else the stored one. */
@@ -331,17 +327,6 @@ class VoiceSetupStore(
 
 
     private val storedKey: String? get() = secrets?.getString(KEY_API_KEY)?.takeIf { it.isNotBlank() }
-
-    private fun read(): VoiceSetup = VoiceSetup(
-        endpoint = readEndpoint(settings),
-        grants = VoiceEndpointGrants(parseGrants(settings.getString(KEY_GRANTS).orEmpty())),
-        hasApiKey = storedKey != null,
-        interruptBySpeaking = settings.getString(KEY_INTERRUPT_BY_SPEAKING) == true.toString(),
-        listening = VoiceListening.entries.firstOrNull { it.name == settings.getString(KEY_LISTENING) } ?: VoiceListening.AUTOMATIC,
-        tuning = readTuning(settings),
-        deviceOnly = settings.getString(KEY_DEVICE_ONLY) == true.toString(),
-        hostAudioAck = settings.getString(KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
-    )
 
     /** The stored keys. */
     companion object {
@@ -377,6 +362,12 @@ class VoiceSetupStore(
 
         /** The shared server origin this device acknowledged sending its audio to; kept apart like the grants. */
         const val KEY_HOST_AUDIO_ACK: String = "voice.host.audioAck"
+
+        /** Which pipeline voice mode runs on ([VoicePipeline]). */
+        const val KEY_PIPELINE: String = "voice.pipeline"
+
+        /** Whether the wake phrase starts voice mode (opt-in). */
+        const val KEY_WAKE_WORD: String = "voice.wakeWord"
 
         /** The transcription model on this device's own server; absent uses the default. */
         const val KEY_TRANSCRIPTION_MODEL: String = "voice.endpoint.transcriptionModel"
@@ -434,3 +425,36 @@ private fun parseGrants(text: String): Set<VoiceEndpointGrant> = text.split(GRAN
     val payload = VoiceEndpointPayload.entries.firstOrNull { entry.startsWith("${it.name}$FIELD_SEPARATOR") }
     payload?.let { VoiceEndpointGrant(EndpointOrigin(entry.removePrefix("${it.name}$FIELD_SEPARATOR")), it) }
 }.toSet()
+
+private fun readVoiceSetup(settings: SecureSettingsStore, hasApiKey: Boolean): VoiceSetup = VoiceSetup(
+    endpoint = readEndpoint(settings),
+    grants = VoiceEndpointGrants(parseGrants(settings.getString(VoiceSetupStore.KEY_GRANTS).orEmpty())),
+    hasApiKey = hasApiKey,
+    interruptBySpeaking = settings.getString(VoiceSetupStore.KEY_INTERRUPT_BY_SPEAKING) == true.toString(),
+    listening = VoiceListening.entries.firstOrNull { it.name == settings.getString(VoiceSetupStore.KEY_LISTENING) }
+        ?: VoiceListening.AUTOMATIC,
+    tuning = readTuning(settings),
+    deviceOnly = settings.getString(VoiceSetupStore.KEY_DEVICE_ONLY) == true.toString(),
+    hostAudioAck = settings.getString(VoiceSetupStore.KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
+    pipeline = VoicePipeline.entries.firstOrNull { it.name == settings.getString(VoiceSetupStore.KEY_PIPELINE) }
+        ?: VoicePipeline.CASCADE,
+    wakeWord = settings.getString(VoiceSetupStore.KEY_WAKE_WORD) == true.toString(),
+)
+
+private suspend fun checkVoiceEndpoint(draft: VoiceSetupDraft, engine: HttpClientEngine, key: String?): VoiceErrorCode? {
+    VoiceEndpointRules.problem(draft.baseUrl, withKey = key != null)?.let {
+        engine.close()
+        return it
+    }
+    val config = SpeechEndpointConfig(SpeechEndpointUrl(draft.baseUrl.trim()), key?.let(::SpeechApiKey))
+    val client = SpeechEndpointClient(engine, config)
+    return try {
+        client.checkReachable()
+        null
+    } catch (failure: SpeechEndpointException) {
+        failure.code
+    } finally {
+        client.close()
+        engine.close()
+    }
+}

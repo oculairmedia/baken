@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.loop.machine
+package com.letta.mobile.data.voice.loop.machine.rules
 
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.VoiceDecision
@@ -6,6 +6,10 @@ import com.letta.mobile.data.voice.VoicePhase
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
+import com.letta.mobile.data.voice.loop.machine.LoopEffect
+import com.letta.mobile.data.voice.loop.machine.LoopModel
+import com.letta.mobile.data.voice.loop.machine.Step
+import com.letta.mobile.data.voice.loop.machine.TurnKey
 
 // Words the ear offers before it has decided the turn is over
 // (com.letta.mobile.data.voice.engine.VoiceEarEvent.TentativeEndOfTurn) are sent at once, so the

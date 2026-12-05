@@ -2,6 +2,7 @@ package com.letta.mobile.data.voice.engine
 
 import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.VoiceError
+import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.tone.ToneCue
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,11 @@ data class SpeechSegment(
     val text: VoiceText,
     /** How to say it: the reply's tone cue in force for this segment, sent as `instructions`; null for none. */
     val tone: ToneCue? = null,
+    /**
+     * The host turn this segment belongs to, when its answer came from one ([com.letta.mobile.data.voice.VoiceUtterance.turn]);
+     * a mouth that plays host-streamed speech takes the audio of that turn. Null for speech of no turn.
+     */
+    val turn: VoiceTurnRef? = null,
 )
 
 /**
