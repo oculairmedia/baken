@@ -1234,7 +1234,7 @@ Microphone PCM blocking and encoding for one live-call capture stream.
 
 # Package com.letta.mobile.data.voice.live.output
 
-Tracked speaker output and lifecycle for one live call.
+Tracked speaker output and lifecycle for one live call, including playback progress and interruption.
 
 # Package com.letta.mobile.data.voice.session.bound
 
