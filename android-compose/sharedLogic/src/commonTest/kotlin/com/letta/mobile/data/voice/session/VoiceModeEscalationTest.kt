@@ -1,10 +1,14 @@
 package com.letta.mobile.data.voice.session
 
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.VoiceTurnRef
+import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.consent.EndpointOrigin
+import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
 import com.letta.mobile.data.voice.host.client.HostVoiceReply
@@ -246,6 +250,26 @@ class VoiceModeEscalationTest {
         assertFalse(h.calls.single().capture.active)
         assertTrue(h.calls.single().host.closed)
         assertEquals(VoiceModeState.Listening, h.state)
+    }
+
+    @Test
+    fun hostEscalationStartsOneCallAndATapDoesNotStartAnother() = runTest {
+        val h = EscalationHarness(this)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        val turn = VoiceTurnRef("host-turn")
+        h.ear.hear(VoiceEarEvent.EndOfTurn(VoiceUtterance(
+            VoiceText("call me"), decision = VoiceDecision.EscalateToCall(wantsSeedAudio = true), turn = turn,
+        )))
+        h.settle()
+        assertEquals(1, h.calls.size, "the host request starts a call without a tap")
+        assertTrue(h.calls.single().capture.active)
+        assertEquals(turn, h.requests.single().seed.turn)
+        assertTrue(h.requests.single().seed.wantsSeedAudio)
+        h.controller.escalate()
+        h.settle()
+        assertEquals(1, h.calls.size, "the tap cannot start a second call")
     }
 
     @Test
