@@ -1,5 +1,6 @@
 package com.letta.mobile.cli.commands
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.cli.commands.a2a.A2aDeliveryContext
 
 import com.letta.mobile.util.textOrNull
@@ -222,7 +223,7 @@ class A2aWiringTest {
                 wiring.receiver.alpn.contentEquals(IrohAgentMessage.ALPN),
                 "the receiver must claim /letta/a2a/0 on the host endpoint",
             )
-            assertTrue(wiring.receiver.authorize("any-remote-host"), "a2a senders are other hosts, never paired devices")
+            assertTrue(wiring.receiver.authorize(TransportPeerId("any-remote-host")), "a2a senders are other hosts, never paired devices")
             assertEquals("", addressBook.readText(), "building the wiring publishes nothing before the endpoint binds")
         } finally {
             tmp.deleteRecursively()
