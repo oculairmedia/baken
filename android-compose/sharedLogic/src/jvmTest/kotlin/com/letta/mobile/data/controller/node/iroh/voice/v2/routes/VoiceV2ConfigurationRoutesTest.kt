@@ -149,12 +149,13 @@ class VoiceV2ConfigurationRoutesTest {
             router, devices, AtomicBoolean(), conversations,
             settings = settings::settings, grants = grants,
         )
-        settings.store.set(HostVoiceV2SettingsWrite(primaryAgentId = AgentId("agent-consent")))
         val context = AdminRpcRequestContext(
             authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
             grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND),
         )
-        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, null, context))
+        // The client names the agent (contract: a live.start always does), so no v2 settings file is written.
+        val request = buildJsonObject { putJsonObject("target") { put("agent_id", "agent-consent") } }
+        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, request, context))
         assertTrue(response.contains("\"success\":true"), response)
         assertTrue(!java.nio.file.Files.exists(directory.resolve("voice-v2-settings.json")))
     }
