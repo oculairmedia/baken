@@ -90,33 +90,10 @@ class ServerTriageEar(
         val followUp = windowOf.getAndSet(null)
         val decided = turns.open(context.forTurn(turn, heard.text, followUp, null))
         last.value = turn
-        val utterance = utteranceOf(heard, decided)
+        val utterance = utteranceOf(heard, decided, turns, afterAnswer)
         if (utterance.turn == null) turns.forget(turn)
         return utterance
     }
-
-    private fun utteranceOf(heard: VoiceUtterance, decided: TurnTriage): VoiceUtterance = when (decided) {
-        is TurnTriage.Failed -> if (decided.code == null) ignored(heard) else heard
-        is TurnTriage.Decided -> when (decided.route) {
-            TriageRoute.IGNORE -> ignored(heard).also { turns.forget(decided.turn) }
-            TriageRoute.ESCALATE -> VoiceUtterance(
-                text = heard.text,
-                immediateReply = decided.ack,
-                decision = VoiceDecision.EscalateToCall(decided.wantsSeedAudio),
-                capture = heard.capture,
-                turn = decided.turn,
-                followUp = FollowUp.END,
-            )
-            TriageRoute.QUICK_ACTION -> responded(heard, decided, decided.action?.let { VoiceDecision.Act(it) } ?: VoiceDecision.Respond)
-            TriageRoute.ANSWER, TriageRoute.LOOKUP -> responded(heard, decided, VoiceDecision.Respond)
-        }
-    }
-
-    private fun responded(heard: VoiceUtterance, decided: TurnTriage.Decided, decision: VoiceDecision): VoiceUtterance =
-        VoiceUtterance(heard.text, decision = decision, capture = heard.capture, turn = decided.turn, followUp = afterAnswer())
-
-    /** Nothing was meant for the agent: an empty turn, so the loop listens on. */
-    private fun ignored(heard: VoiceUtterance): VoiceUtterance = VoiceUtterance(VoiceText.Empty, capture = heard.capture)
 
     override fun commitTurn() = local.commitTurn()
 
@@ -130,3 +107,38 @@ class ServerTriageEar(
         return opened
     }
 }
+
+internal fun utteranceOf(
+    heard: VoiceUtterance,
+    decided: TurnTriage,
+    turns: HostTurns,
+    afterAnswer: () -> FollowUp,
+): VoiceUtterance = when (decided) {
+    is TurnTriage.Failed -> if (decided.code == null) ignored(heard) else heard
+    is TurnTriage.Decided -> when (decided.route) {
+        TriageRoute.IGNORE -> ignored(heard).also { turns.forget(decided.turn) }
+        TriageRoute.ESCALATE -> VoiceUtterance(
+            text = heard.text,
+            immediateReply = decided.ack,
+            decision = VoiceDecision.EscalateToCall(decided.wantsSeedAudio),
+            capture = heard.capture,
+            turn = decided.turn,
+            followUp = FollowUp.END,
+        )
+        TriageRoute.QUICK_ACTION ->
+            responded(heard, decided, decided.action?.let { VoiceDecision.Act(it) } ?: VoiceDecision.Respond, afterAnswer)
+        TriageRoute.ANSWER, TriageRoute.LOOKUP -> responded(heard, decided, VoiceDecision.Respond, afterAnswer)
+    }
+}
+
+private fun responded(
+    heard: VoiceUtterance,
+    decided: TurnTriage.Decided,
+    decision: VoiceDecision,
+    afterAnswer: () -> FollowUp,
+): VoiceUtterance = VoiceUtterance(
+    heard.text, decision = decision, capture = heard.capture, turn = decided.turn, followUp = afterAnswer(),
+)
+
+/** Nothing was meant for the agent: an empty turn, so the loop listens on. */
+private fun ignored(heard: VoiceUtterance): VoiceUtterance = VoiceUtterance(VoiceText.Empty, capture = heard.capture)

@@ -42,6 +42,17 @@ class LocalVoiceEarTest {
     }
 
     @Test
+    fun listeningStartsOnlyAfterRecognizerReady() = runTest {
+        val heard = listen()
+        assertTrue(heard.events.none { it == VoiceEarEvent.ListeningStarted })
+
+        recognizer.current.send(LocalRecognitionEvent.Ready)
+        runCurrent()
+
+        assertEquals(listOf(VoiceEarEvent.ListeningStarted), heard.events)
+    }
+
+    @Test
     fun partialsStreamAsTheTurnInProgress() = runTest {
         val heard = listen()
         recognizer.current.send(LocalRecognitionEvent.Ready, partial("hel"), partial("hello"))

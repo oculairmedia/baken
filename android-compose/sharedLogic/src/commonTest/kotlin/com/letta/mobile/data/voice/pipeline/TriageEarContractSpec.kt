@@ -81,10 +81,11 @@ internal class ServerTriageEarHarness : TriageEarHarness {
     }
 
     override suspend fun say(words: String) {
-        until { it.any { event -> event == VoiceEarEvent.ListeningStarted } && recognizer.recognitions.isNotEmpty() }
+        withTimeout(WAIT_MS) { while (recognizer.recognitions.isEmpty()) delay(POLL_MS) }
         val before = recognizer.recognitions.size
+        recognizer.current.send(LocalRecognitionEvent.Ready)
+        until { it.any { event -> event == VoiceEarEvent.ListeningStarted } }
         recognizer.current.send(
-            LocalRecognitionEvent.Ready,
             LocalRecognitionEvent.Partial(VoiceText(words)),
             LocalRecognitionEvent.EndOfSpeech,
             LocalRecognitionEvent.Final(VoiceText(words)),
