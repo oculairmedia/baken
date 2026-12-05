@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.live
+package com.letta.mobile.data.voice.live.output
 
 import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.audio.AudioPlayer

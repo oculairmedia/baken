@@ -10,6 +10,9 @@ import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.opus.OpusDecoder
 import com.letta.mobile.data.voice.audio.opus.OpusEncoder
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import com.letta.mobile.data.voice.live.capture.CaptureFormat
+import com.letta.mobile.data.voice.live.capture.streamMicrophone
+import com.letta.mobile.data.voice.live.output.LiveOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +32,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+
+private const val MS_PER_SECOND = 1000
 
 /** What a live call is doing, for the voice band and the chat bar. */
 enum class LiveVoicePhase {
@@ -103,9 +108,6 @@ data class LiveVoiceConfig(
     /** Samples in one encoded input block. */
     val blockSamples: Int get() = sampleRateHz * frameMs / MS_PER_SECOND
 
-    private companion object {
-        const val MS_PER_SECOND = 1000
-    }
 }
 
 /**
@@ -395,7 +397,7 @@ class LiveVoiceDriver(
             microphone = scope.launch {
                 try {
                     streamMicrophone(
-                        capture, encoder, config, codecDispatcher, { microphoneMuted.value },
+                        capture, encoder, CaptureFormat(format, config.blockSamples), codecDispatcher, { microphoneMuted.value },
                         onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                         send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
                     )

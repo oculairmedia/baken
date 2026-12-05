@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.live
+package com.letta.mobile.data.voice.live.capture
 
 import com.letta.mobile.data.voice.audio.AudioCapture
 import com.letta.mobile.data.voice.audio.PcmFormat
@@ -45,8 +45,11 @@ internal class PcmBlocker(private val blockSamples: Int) {
     }
 }
 
+/** The capture format and block size are fixed for one encoder stream. */
+internal data class CaptureFormat(val pcm: PcmFormat, val blockSamples: Int)
+
 /**
- * Captures the microphone using [config], encodes blocks on [dispatcher] (a
+ * Captures the microphone using [format], encodes blocks on [dispatcher] (a
  * codec may block) and hands each non-empty encoded run to [send]; reports each block's loudness to
  * [onLevel]; while [muted] returns true the audio is replaced by silence. Runs until cancelled,
  * capture fails, or capture ends.
@@ -54,14 +57,14 @@ internal class PcmBlocker(private val blockSamples: Int) {
 internal suspend fun streamMicrophone(
     capture: AudioCapture,
     encoder: OpusEncoder,
-    config: LiveVoiceConfig,
+    format: CaptureFormat,
     dispatcher: CoroutineDispatcher,
     muted: () -> Boolean,
     onLevel: (Float) -> Unit,
     send: (ByteArray) -> Unit,
 ) {
-    val blocker = PcmBlocker(config.blockSamples)
-    capture.capture(PcmFormat(config.sampleRateHz, 1)).collect { chunk ->
+    val blocker = PcmBlocker(format.blockSamples)
+    capture.capture(format.pcm).collect { chunk ->
         blocker.append(chunk.bytes) { block ->
             // Muted, silence still goes out so the host's input clock keeps running.
             val samples = if (muted()) ShortArray(block.size) else block
