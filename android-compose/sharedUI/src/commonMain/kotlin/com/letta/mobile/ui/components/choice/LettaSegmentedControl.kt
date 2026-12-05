@@ -1,6 +1,8 @@
 package com.letta.mobile.ui.components.choice
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.theme.tokens.LettaControlTokens
+import com.letta.mobile.ui.theme.tokens.LettaSpaceTokens
 import com.letta.mobile.ui.theme.tokens.LettaStrokeTokens
 
 /**
@@ -42,12 +45,23 @@ fun LettaSegmentedControl(choice: LettaSegmentedChoice, onSelect: (String) -> Un
                 border = SegmentedButtonDefaults.borderStroke(MaterialTheme.colorScheme.outlineVariant, LettaStrokeTokens.hairline),
                 icon = { SegmentIcon(segment, selected, choice) },
                 modifier = if (choice.iconOnly) tagged.semantics { contentDescription = segment.label } else tagged,
+                contentPadding = if (choice.compact) CompactSegmentPadding else SegmentedButtonDefaults.ContentPadding,
             ) {
-                if (!choice.iconOnly) Text(segment.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!choice.iconOnly) SegmentLabel(segment.label, choice.compact)
             }
         }
     }
 }
+
+/** A segment's label on one line; the compact control's is a step smaller. */
+@Composable
+private fun SegmentLabel(label: String, compact: Boolean) {
+    val style = if (compact) MaterialTheme.typography.labelMedium else LocalTextStyle.current
+    Text(label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The compact control's inset: the label sits a hair off each segment's edge. */
+private val CompactSegmentPadding = PaddingValues(horizontal = LettaSpaceTokens.xs)
 
 /** The segment's own icon when it has one; otherwise the check Material puts on the selected segment. */
 @Composable

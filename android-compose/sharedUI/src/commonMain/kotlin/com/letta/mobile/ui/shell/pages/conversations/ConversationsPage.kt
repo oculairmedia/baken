@@ -16,16 +16,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import com.letta.mobile.ui.components.foundation.LettaChipTab
 import com.letta.mobile.ui.components.LettaEmptyHint
+import com.letta.mobile.ui.components.choice.LettaSegment
+import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
+import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.LettaInlineError
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.LettaRefreshable
@@ -40,7 +38,6 @@ import com.letta.mobile.ui.components.list.RosterSelection
 import com.letta.mobile.ui.components.list.RosterSpec
 import com.letta.mobile.ui.shell.sidebar.CHAT_NAME_PLACEHOLDER
 import com.letta.mobile.ui.shell.sidebar.ShellArchiveFilter
-import com.letta.mobile.ui.shell.sidebar.ShellArchivedChatsDialog
 import com.letta.mobile.ui.shell.sidebar.ShellConversationDialogs
 import com.letta.mobile.ui.shell.sidebar.ShellConversationListUi
 import com.letta.mobile.ui.shell.sidebar.ShellConversationRow
@@ -54,19 +51,21 @@ import com.letta.mobile.ui.theme.LettaDimens
 object ConversationsPageTags {
     const val PAGE = "conversations-page"
     const val LIST = "conversations-page-list"
-    const val ARCHIVED = "conversations-page-archived"
+    /** The Active / Archived / All filter; each segment is tagged [filter]. */
+    const val FILTER = "conversations-page-filter"
+    internal const val FILTER_SEGMENT_PREFIX = "conversations-page-filter-"
     const val ERROR = "conversations-page-error"
     const val CREATE_AGENT = "conversations-page-create-agent"
     const val REFRESH = "conversations-page-refresh"
 
-    fun filter(filter: ShellArchiveFilter) = "conversations-page-filter-${filter.name}"
+    fun filter(filter: ShellArchiveFilter) = FILTER_SEGMENT_PREFIX + filter.name
 }
 
 /**
  *  (hard cut S16): every agent's conversations in one roster, the page a chat
  * route without an agent opens. Composed from the shell's primitives only: the agent panel's
- * conversation rows ([ShellConversationRow], with its menu, rename, pin, fork and delete confirm), the
- * Active / Archived / All filter, the Archived chats dialog, all in one [RosterList] grouped by agent.
+ * conversation rows ([ShellConversationRow], with its menu, rename, pin, fork and delete confirm) under
+ * one Active / Archived / All filter, all in one [RosterList] grouped by agent.
  * The body reloads through [LettaRefreshable]: a pull on touch, the filter
  * row's refresh on a pointer host. [modifier] carries the host frame's insets.
  */
@@ -99,8 +98,7 @@ private fun ColumnScope.ConversationsPageRefreshable(actions: ConversationsPageA
 
 @Composable
 private fun ColumnScope.ConversationsRoster(state: ConversationsPageState, actions: ConversationsPageActions) {
-    var showArchived by rememberSaveable { mutableStateOf(false) }
-    if (!actions.browseOnly) ConversationsFilterRow(state.archiveFilter, actions, onShowArchived = { showArchived = true })
+    if (!actions.browseOnly) ConversationsFilterRow(state.archiveFilter, actions)
     val ui = remember { ShellConversationListUi() }
     val panel = actions.conversations
     val sections = remember(state.pinned, state.groups) { conversationSections(state) }
@@ -112,17 +110,6 @@ private fun ColumnScope.ConversationsRoster(state: ConversationsPageState, actio
         ConversationsRosterList(state, actions, sections, ui)
     }
     ShellConversationDialogs(ui, state.rows) { conversationRowActions(it, panel) }
-    if (showArchived) {
-        ShellArchivedChatsDialog(
-            rows = state.archivedConversations,
-            onRestore = { id -> panel.onArchiveConversation(id, false) },
-            onOpen = { id ->
-                showArchived = false
-                panel.onConversationSelected(id)
-            },
-            onDismiss = { showArchived = false },
-        )
-    }
 }
 
 @Composable
@@ -176,25 +163,29 @@ private fun emptyHint(filter: ShellArchiveFilter): String = when (filter) {
     else -> "No chats yet"
 }
 
-/** Active / Archived / All, then the pointer host's refresh and the Archived chats dialog's button. */
+/**
+ * The one Active / Archived / All filter (archived chats are its Archived segment), then the pointer
+ * host's refresh.
+ */
 @Composable
-private fun ConversationsFilterRow(filter: ShellArchiveFilter, actions: ConversationsPageActions, onShowArchived: () -> Unit) {
+private fun ConversationsFilterRow(filter: ShellArchiveFilter, actions: ConversationsPageActions) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShellArchiveFilter.entries.forEach { entry ->
-            LettaChipTab(
-                text = entry.label,
-                active = filter == entry,
-                onClick = { actions.conversations.onArchiveFilterChange(entry) },
-                modifier = Modifier.testTag(ConversationsPageTags.filter(entry)),
-            )
-        }
+        LettaSegmentedControl(
+            choice = LettaSegmentedChoice(
+                segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) },
+                selected = filter.name,
+                showCheck = false,
+                tagPrefix = ConversationsPageTags.FILTER_SEGMENT_PREFIX,
+            ),
+            onSelect = { key -> actions.conversations.onArchiveFilterChange(ShellArchiveFilter.valueOf(key)) },
+            modifier = Modifier.testTag(ConversationsPageTags.FILTER),
+        )
         Spacer(Modifier.weight(1f))
         LettaRefreshAction(refreshing = false, onRefresh = actions.onReload, modifier = Modifier.testTag(ConversationsPageTags.REFRESH))
-        TextButton(onClick = onShowArchived, modifier = Modifier.testTag(ConversationsPageTags.ARCHIVED)) { Text("Archived chats") }
     }
 }
 

@@ -60,8 +60,10 @@ class ShellAgentPanelTest {
     @Test
     fun drawsTheAgentItsSectionsAndItsLibrary() = runComposeUiTest {
         setContent { Panel(state, ShellAgentPanelActions()) }
-        listOf("Meridian", "Memory", "Schedules", "Channels", "Skills", "New chat", "PINNED", "Active", "Archived", "All")
+        listOf("Meridian", "Memory", "Schedules", "Channels", "Skills", "New chat", "RECENT", "Active", "Archived", "All")
             .forEach { onNodeWithText(it).assertExists() }
+        // Nothing is pinned, so no "Pinned" caption sits over the filter or the rows.
+        onNodeWithText("PINNED").assertDoesNotExist()
         onNodeWithText("Handoff from local-code").assertExists()
         onNodeWithText("This box").assertExists()
         onNodeWithText("4m").assertExists()

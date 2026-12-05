@@ -144,7 +144,7 @@ internal object UiAuditScreens {
         UiAuditScreen(
             ShellPageKind.Chat, "conversations", "Every conversation across agents, pinned first then by day.", route = "chat-list",
             content = paged(
-                UiAuditChrome("Conversations", section = LensDestination.Conversations),
+                UiAuditChrome("Conversations", section = LensDestination.Conversations, conversationsPage = true),
                 ShellDestination.Chat(),
                 shellConversationsPage(F.conversationsLoaded, F.conversationsActions),
             ),
@@ -152,7 +152,7 @@ internal object UiAuditScreens {
         UiAuditScreen(
             ShellPageKind.Chat, UiAuditStates.EMPTY, "The conversation list before any agent exists.", route = "chat-list",
             content = paged(
-                UiAuditChrome("Conversations", emptyNavigation = true),
+                UiAuditChrome("Conversations", emptyNavigation = true, conversationsPage = true),
                 ShellDestination.Chat(),
                 shellConversationsPage(F.conversationsNoAgents, F.conversationsActions),
             ),
