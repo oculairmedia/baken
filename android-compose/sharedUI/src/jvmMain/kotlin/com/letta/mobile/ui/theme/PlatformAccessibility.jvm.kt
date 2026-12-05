@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
+import dev.nucleusframework.systemcolor.isSystemInHighContrast
 import java.awt.Toolkit
 import java.beans.PropertyChangeListener
 import kotlinx.coroutines.delay
@@ -19,8 +20,10 @@ internal actual fun rememberOsReducedMotion(): Boolean =
     rememberLiveDesktopFlag(AWT_ANIMATIONS_ENABLED, ::jvmOsReducedMotion)
 
 @Composable
-internal actual fun rememberOsHighContrast(): Boolean =
-    rememberLiveDesktopFlag(AWT_HIGH_CONTRAST, ::jvmOsHighContrast)
+internal actual fun rememberOsHighContrast(): Boolean {
+    val systemHighContrast = isSystemInHighContrast()
+    return System.getProperty(HIGH_CONTRAST_PROP) == "true" || systemHighContrast
+}
 
 @Composable
 private fun rememberLiveDesktopFlag(awtProperty: String, read: () -> Boolean): Boolean {
@@ -54,13 +57,6 @@ fun jvmOsReducedMotion(): Boolean {
     return awtFlag(AWT_ANIMATIONS_ENABLED)?.not() ?: false
 }
 
-/** Desktop/OS high contrast, plus `-Dletta.highContrast=true` for tests. */
-fun jvmOsHighContrast(): Boolean {
-    if (System.getProperty(HIGH_CONTRAST_PROP) == "true") return true
-    if (isMacOs()) return macWorkspaceFlag(MAC_INCREASE_CONTRAST_SEL) ?: false
-    return awtFlag(AWT_HIGH_CONTRAST) ?: false
-}
-
 internal fun isMacOs(osName: String = System.getProperty("os.name").orEmpty()): Boolean =
     osName.contains("Mac", ignoreCase = true) || osName.contains("Darwin", ignoreCase = true)
 
@@ -92,7 +88,5 @@ private fun awtFlag(key: String): Boolean? = runCatching {
 private const val REDUCED_MOTION_PROP = "letta.reducedMotion"
 private const val HIGH_CONTRAST_PROP = "letta.highContrast"
 private const val AWT_ANIMATIONS_ENABLED = "win.uiEffects.animationsEnabled"
-private const val AWT_HIGH_CONTRAST = "win.highContrast.on"
 internal const val MAC_REDUCE_MOTION_SEL = "accessibilityDisplayShouldReduceMotion"
-internal const val MAC_INCREASE_CONTRAST_SEL = "accessibilityDisplayShouldIncreaseContrast"
 private const val MAC_POLL_INTERVAL_MS = 2_000L
