@@ -1,15 +1,19 @@
 package com.letta.mobile.data.pairing.join
 
+import com.letta.mobile.data.serialization.LettaJson
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
  * The frames on a [JoinChannel]. Host to browser: [Welcome], then [Admitted] or [Refused]. Browser to
  * host: [Mismatch] when the person says the codes differ. Nothing in a frame identifies its sender: the
  * channel's proven [JoinChannel.remote] does.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
+@JsonClassDiscriminator("t")
 sealed interface JoinFrame {
     /** The host echoes the QR's nonce (so a stale QR's welcome is ignored) and adds its own. */
     @Serializable
@@ -34,15 +38,10 @@ sealed interface JoinFrame {
     data object Mismatch : JoinFrame
 
     companion object {
-        private val json = Json {
-            classDiscriminator = "t"
-            ignoreUnknownKeys = true
-        }
-
-        fun encode(frame: JoinFrame): String = json.encodeToString(serializer(), frame)
+        fun encode(frame: JoinFrame): String = LettaJson.wire.encodeToString(serializer(), frame)
 
         /** The frame, or null for anything that is not one (unknown type, damaged JSON). */
-        fun decode(text: String): JoinFrame? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
+        fun decode(text: String): JoinFrame? = runCatching { LettaJson.wire.decodeFromString(serializer(), text) }.getOrNull()
     }
 }
 
