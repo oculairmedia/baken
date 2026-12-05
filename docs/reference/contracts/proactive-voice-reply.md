@@ -20,7 +20,7 @@ Local fields: `task_id`, `device_id`, `headset_id` (opaque strings), and `status
 
 Route loss or change stops and discards queued audio; no speaker fallback or auto-resume. A preferred device or asynchronous route callback alone is not proof that samples cannot reach the speaker. If the platform path cannot meet this invariant, disable automatic playback on that path. Fail closed on unknown route identity.
 
-D3 proposed, pending product decision: Do Not Disturb suppresses automatic speech and falls back to Notify. D4 proposed, pending product decision: locked-device automatic speech is allowed only on a verified eligible headset with a valid grant. Neither proposal is an activation decision. Route loss before or during playback falls back to Notify.
+D3 decided (Emmanuel 2026-12-05): Do Not Disturb suppresses automatic speech and falls back to Notify. D4 decided (Emmanuel 2026-12-05): locked-device automatic speech is allowed only on a verified eligible headset with a valid grant. These decisions do not activate the feature. Route loss before or during playback falls back to Notify.
 
 ## PVR-4: Separate capture permission
 

@@ -509,8 +509,8 @@ before the next playback starts; that is part of C9's test.
 |---|---|---|
 | D1 | Lease TTL | 30 min |
 | D2 | Chime coalescing window | 120 s |
-| D3 | Auto-speak during DND | No (falls back to Notify) |
-| D4 | Auto-speak while the phone is locked | Yes on a headset (that's the main use case); content still never shown on the lock screen |
+| D3 | Auto-speak during DND | Decided (Emmanuel 2026-12-05): No (falls back to Notify) |
+| D4 | Auto-speak while the phone is locked | Decided (Emmanuel 2026-12-05): Yes on a headset (that's the main use case); content still never shown on the lock screen |
 | D5 | Do proactive updates replace the existing reply notification (which shows text)? | Yes on Android for background turns. Keep the desktop toast as is in v1. |
 | D6 | Device/OS support matrix for the release claims | ≥ 10 models, Android 12–15, wired + A2DP + BLE |
 | D7 | Latency and abort targets | abort p95 ≤ 300 ms; delivery target after the first measurement |
