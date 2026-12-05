@@ -12,7 +12,6 @@ import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.string
-import io.kotest.property.arbitrary.uuid
 
 /** Generators of contract values; every generated value is valid by construction. */
 internal object VoiceContractArbs {
@@ -23,7 +22,7 @@ internal object VoiceContractArbs {
     private val token: Arb<String> = Arb.string(1..24, Codepoint.alphanumeric())
 
     /** A client-minted turn id. */
-    val turnId: Arb<VoiceTurnId> = Arb.uuid().map { VoiceTurnId("voice-$it") }
+    val turnId: Arb<VoiceTurnId> = token.map { VoiceTurnId("voice-$it") }
 
     /** A catalog model id within the id rule. */
     val modelId: Arb<WakeModelId> = Arb.bind(
