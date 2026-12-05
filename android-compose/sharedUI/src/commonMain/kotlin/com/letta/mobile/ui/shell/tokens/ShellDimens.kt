@@ -45,8 +45,18 @@ internal object ShellDimens {
     /** How far a lineup member sits above or below the row's line, at most (in steps of half of it). */
     val homeLineupLift: Dp = 6.dp
 
-    /** One step of the gap between two lineup bodies: from a slight overlap to a slight gap. */
-    val homeLineupNudge: Dp = 2.dp
+    /** The room the greeting's cast keeps between two mascots' bodies, and while huddled (connecting). */
+    val homeCastGap: Dp = 4.dp
+    val homeCastHuddleGap: Dp = 0.dp
+
+    /** The room the cast keeps clear around content it must never cover (the lines, rows, the rail). */
+    val homeCastGuardMargin: Dp = 4.dp
+
+    /** The grid a mascot's free spot is searched on when its wanted spot is taken. */
+    val homeCastSearchStep: Dp = 4.dp
+
+    /** The scale a cast mascot fades in from: it arrives in place, a touch small, never travelling. */
+    const val homeCastEnterScale: Float = 0.92f
 
     /** The share of a mascot's tile its body covers. */
     const val homeLineupBodyShare: Float = 0.6f
