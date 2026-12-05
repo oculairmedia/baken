@@ -17,7 +17,10 @@ import kotlinx.serialization.SerializationException
 
 /** The configuration subset of H1; registration does not advertise the complete endpoint. */
 internal class VoiceV2ConfigurationRoutes(directory: Path) : AdminRpcRoutes {
-    private val store = VoiceV2SettingsStore(directory.resolve("voice-v2-settings.json"), DirectoryWakeCatalog(directory.resolve("wakeword")))
+    private val store = VoiceV2SettingsStore(
+        directory.resolve("voice-v2-settings.json"),
+        DirectoryWakeCatalog(directory.resolve("wakeword")),
+    )
 
     override fun register(router: AdminRpcRouter) {
         router.registerScoped(HostVoiceV2Wire.SETTINGS_GET) { _, context ->
