@@ -77,6 +77,8 @@ private class EscalationHarness(
     offerCalls: Boolean = true,
     acknowledgeAudio: Boolean = true,
     link: FakeHostVoiceLink = hostLink(),
+    private val listensOnServer: Boolean = true,
+    private val failCalls: Boolean = false,
 ) {
     val log = EngineLog()
     val ear = FakeEar(log)
@@ -99,8 +101,11 @@ private class EscalationHarness(
                 return VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
             }
 
+            override fun listensOnServer(setup: VoiceSetup): Boolean = listensOnServer
+
             override val liveCalls: LiveVoiceCalls? = if (offerCalls) LiveVoiceCalls { request ->
                 requests += request
+                check(!failCalls) { "the call could not be prepared" }
                 CallFakes(test, request).also { calls += it }.driver
             } else null
         },
@@ -137,6 +142,49 @@ class VoiceModeEscalationTest {
         h.settle()
         assertEquals(VoiceModeState.NeedsSetup(VoiceSetupGap.NO_DEVICE_ACK), h.state)
         assertTrue(h.calls.isEmpty())
+        assertFalse(h.ear.listening)
+    }
+
+    @Test
+    fun escalationNeedsTheHostAudioAcknowledgementEvenWhenTheLoopListensOnTheDevice() = runTest {
+        val h = EscalationHarness(this, acknowledgeAudio = false, listensOnServer = false)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        assertTrue(h.ear.listening, "the loop needs no acknowledgement: it listens on the device")
+        h.controller.escalate()
+        h.settle()
+        assertTrue(h.calls.isEmpty(), "a call sends the microphone to the host, so it needs this device's acknowledgement")
+        assertTrue(h.requests.isEmpty())
+        assertTrue(h.ear.listening, "the running loop is left alone")
+    }
+
+    @Test
+    fun aCallFactoryThatThrowsOnAColdStartSettlesInAPreparationError() = runTest {
+        val h = EscalationHarness(this, failCalls = true)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertEquals(VoiceModeState.Error(VoiceErrorCode.PREPARATION_FAILED), h.state)
+        assertTrue(h.calls.isEmpty())
+        h.controller.press()
+        h.settle()
+        assertTrue(h.ear.listening, "the controller still takes commands")
+    }
+
+    @Test
+    fun aCallFactoryThatThrowsLeavesTheRunningLoopAndStopStillWorks() = runTest {
+        val h = EscalationHarness(this, failCalls = true)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertTrue(h.ear.listening, "the loop keeps the microphone when the call cannot be prepared")
+        assertEquals(VoiceModeState.Listening, h.state)
+        h.controller.stop()
+        h.settle()
+        assertEquals(VoiceModeState.Off, h.state)
         assertFalse(h.ear.listening)
     }
 

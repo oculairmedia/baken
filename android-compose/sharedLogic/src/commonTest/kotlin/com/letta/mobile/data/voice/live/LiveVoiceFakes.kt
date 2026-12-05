@@ -13,6 +13,7 @@ import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.opus.OpusDecoder
 import com.letta.mobile.data.voice.audio.opus.OpusEncoder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,15 +37,27 @@ internal class FakeOpusCodec : OpusCodec {
     var encoderTail = ByteArray(0)
     var decoderTail = ShortArray(0)
 
+    /** When set, creating an encoder throws it, like a platform codec refusing the device or the rate. */
+    var newEncoderFailure: Exception? = null
+
+    /** When set, ending an encoder stream throws it, like a codec that cannot drain. */
+    var finishFailure: Exception? = null
+
+    /** Runs inside each encode, while the codec holds the block: lets a test end the turn mid-encode. */
+    var duringEncode: (() -> Unit)? = null
+
     override fun newEncoder(sampleRateHz: Int, frameMs: Int): OpusEncoder {
+        newEncoderFailure?.let { throw it }
         encoders++
         return object : OpusEncoder {
             private var finished = false
-            override fun encode(pcm: ShortArray): ByteArray = ByteArray(pcm.size * 2) { i ->
-                if (i % 2 == 0) pcm[i / 2].toByte() else (pcm[i / 2].toInt() shr 8).toByte()
+            override fun encode(pcm: ShortArray): ByteArray {
+                duringEncode?.invoke()
+                return ByteArray(pcm.size * 2) { i -> if (i % 2 == 0) pcm[i / 2].toByte() else (pcm[i / 2].toInt() shr 8).toByte() }
             }
 
             override fun finish(): ByteArray {
+                finishFailure?.let { throw it }
                 if (finished) return ByteArray(0)
                 finished = true
                 encoderFinishes++
@@ -190,6 +203,9 @@ internal class FakeLiveVoiceSession(
     var autoEndPending = false
         private set
 
+    /** While true, appending audio blocks until the sender is cancelled, like a transport that stopped draining. */
+    var holdAppends = false
+
     /** How far into [item]'s own audio the client reported playing: the end of its last played sample. */
     fun playedOf(item: LiveVoiceItemId): Long {
         var offset = 0L
@@ -270,6 +286,7 @@ internal class FakeLiveVoiceSession(
 
     override suspend fun send(command: LiveVoiceCommand) {
         check(!closed) { "session closed" }
+        if (holdAppends && command is LiveVoiceCommand.AppendAudio) awaitCancellation()
         sent += command
         when (command) {
             LiveVoiceCommand.SessionUpdate -> if (busy) emit(LiveVoiceEvent.Busy) else {

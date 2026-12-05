@@ -8,10 +8,11 @@ import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.audio.PcmFormat
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.opus.OpusDecoder
-import com.letta.mobile.data.voice.audio.opus.OpusEncoder
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import com.letta.mobile.data.voice.live.capture.CaptureEncoding
 import com.letta.mobile.data.voice.live.capture.CaptureFormat
-import com.letta.mobile.data.voice.live.capture.streamMicrophone
+import com.letta.mobile.data.voice.live.capture.CaptureSink
+import com.letta.mobile.data.voice.live.capture.LiveMicrophone
 import com.letta.mobile.data.voice.live.output.LiveOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,7 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -204,7 +204,8 @@ class LiveVoiceDriver(
             Call()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (expectedFailure: UnsupportedOperationException) {
+        } catch (expectedFailure: Exception) {
+            // No codec on this device (unsupported, too old an API level, an unsupported rate): the call cannot start.
             withContext(NonCancellable) { withTimeoutOrNull(config.closeTimeout) { session.close() } }
             publish(LiveVoicePhase.ENDED)
             return LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE)
@@ -220,8 +221,6 @@ class LiveVoiceDriver(
 
     private fun publish(phase: LiveVoicePhase) = mutableState.update { it.copy(phase = phase) }
 
-    private fun codeOf(failure: Exception): VoiceErrorCode = (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.ENGINE_FAILED
-
     /** A session failure keeps a typed voice code when it carries one; anything else means the link is gone. */
     private fun transportCode(failure: Exception): VoiceErrorCode =
         (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.UNREACHABLE
@@ -232,7 +231,16 @@ class LiveVoiceDriver(
         private val ledger = PlaybackLedger()
         private val playback = PlaybackSide()
         private val format = PcmFormat(config.sampleRateHz, 1)
-        private var encoder: OpusEncoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
+        private val microphone = LiveMicrophone(
+            capture, CaptureFormat(format, config.blockSamples),
+            CaptureEncoding({ codec.newEncoder(config.sampleRateHz, config.frameMs) }, codecDispatcher),
+            CaptureSink(
+                muted = { microphoneMuted.value },
+                onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
+                send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
+                onFailed = { code -> inbox.trySend(Input.Failed(code)) },
+            ),
+        )
         private var decoder: OpusDecoder? = null
         private var decoderItem: LiveVoiceItemId? = null
         private val completedAudio = mutableSetOf<LiveVoiceItemId>()
@@ -247,9 +255,13 @@ class LiveVoiceDriver(
         private var silenced: Set<LiveVoiceItemId> = emptySet()
         private var discardUntil = 0L
         private var hostEnded = false
+        // Set by the sender once End reached the session; read by release after the sender has completed.
+        private var endSent = false
         private var outcome: LiveVoiceOutcome? = null
-        private var microphone: Job? = null
         private var sender: Job? = null
+
+        /** Whether the host can still be told anything: it has not ended the call and the transport is up. */
+        private val hostReachable: Boolean get() = !hostEnded && !transportDown
 
         suspend fun react(scope: CoroutineScope): LiveVoiceOutcome {
             output = LiveOutput(
@@ -265,52 +277,66 @@ class LiveVoiceDriver(
                 handle(input, scope)
                 if (outcome != null) break
             }
-            val result = checkNotNull(outcome)
-            wrapUp(result)
+            val result = wrapUp(checkNotNull(outcome))
             scope.coroutineContext[Job]?.cancelChildren()
             return result
         }
 
-        /** Settles remaining drops locally on teardown; a dead or ended peer cannot receive them. */
+        /**
+         * Settles remaining drops locally on teardown; a dead or ended peer cannot receive them. An End
+         * the sender did not deliver (it was cancelled, or stuck behind audio past the close timeout)
+         * is sent here, before the session closes.
+         */
         suspend fun release() {
-            output?.stop()?.let { ledger.render(it) }
-            ledger.interrupt()
+            settleLocally()
             decoder?.close()
-            encoder.close()
-            if (!hostEnded && !transportDown) {
+            microphone.close()
+            if (hostReachable && !endSent) {
                 withTimeoutOrNull(config.closeTimeout) { runCatching { session.send(LiveVoiceCommand.End) } }
             }
             withTimeoutOrNull(config.closeTimeout) { session.close() }
         }
 
-        /** A normal or failed end tells the host and lets the commands already queued reach it first. */
-        private suspend fun wrapUp(result: LiveVoiceOutcome) {
-            microphone?.cancelAndJoin()
-            val activeItem = decoderItem
-            if (activeItem != null && !hostEnded && !transportDown) {
+        /**
+         * A normal or failed end tells the host and lets the commands already queued reach it first;
+         * returns the call's outcome, which is a failure when the last turn's audio could not be ended.
+         */
+        private suspend fun wrapUp(result: LiveVoiceOutcome): LiveVoiceOutcome {
+            microphone.stop()
+            // Once the host ends or the transport fails, only the local ledger can be settled.
+            val final = if (hostReachable) endWithHost(result) else result.also { settleLocally() }
+            commands.close()
+            if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
+            return final
+        }
+
+        /** The host is still there: the answer in progress is dropped, the last turn's audio and the books go out, then End. */
+        private suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
+            decoderItem?.let { activeItem ->
                 silenced = silenced + activeItem
                 playback.finishDecoder()
             }
-            if (!hostEnded && !transportDown && ready && result is LiveVoiceOutcome.Ended) {
-                val tail = withContext(codecDispatcher) { encoder.finish() }
-                if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
-            }
-            // Once the host ends or the transport fails, only the local ledger can be settled.
-            if (hostEnded || transportDown) {
-                output?.stop()?.let { ledger.render(it) }
-                ledger.interrupt()
-            } else {
-                settle(send = false)
-            }
-            if (!hostEnded && !transportDown) commands.trySend(LiveVoiceCommand.End)
-            hostEnded = true
-            commands.close()
-            if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
+            val final = if (ready && result is LiveVoiceOutcome.Ended) endTurn(result) else result
+            settle(send = false)
+            commands.trySend(LiveVoiceCommand.End)
+            return final
+        }
+
+        /** Sends what the microphone still holds and ends its encoder stream; [result] unless that fails. */
+        private suspend fun endTurn(result: LiveVoiceOutcome): LiveVoiceOutcome =
+            microphone.finish()?.let { LiveVoiceOutcome.Failed(it) } ?: result
+
+        private suspend fun settleLocally() {
+            output?.stop()?.let { ledger.render(it) }
+            ledger.interrupt()
         }
 
         private suspend fun send() {
             try {
-                for (command in commands) session.send(command)
+                for (command in commands) {
+                    session.send(command)
+                    if (command === LiveVoiceCommand.End) endSent = true
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expectedFailure: Exception) {
@@ -394,40 +420,30 @@ class LiveVoiceDriver(
 
         private fun startMicrophone(scope: CoroutineScope) {
             ready = true
-            microphone = scope.launch {
-                try {
-                    streamMicrophone(
-                        capture, encoder, CaptureFormat(format, config.blockSamples), codecDispatcher, { microphoneMuted.value },
-                        onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
-                        send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
-                    )
-                    inbox.trySend(Input.Failed(VoiceErrorCode.ENGINE_FAILED))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (expectedFailure: Exception) {
-                    inbox.trySend(Input.Failed(codeOf(expectedFailure)))
-                }
-            }
+            microphone.start(scope)
         }
 
+        /** Ends the turn keeping everything captured; an encoder that cannot end its stream fails the call. */
         private suspend fun commitAudio(scope: CoroutineScope) {
             if (!ready) return
-            microphone?.cancelAndJoin()
-            val tail = withContext(codecDispatcher) { encoder.finish() }
-            if (tail.isNotEmpty()) commands.trySend(LiveVoiceCommand.AppendAudio(tail))
+            microphone.finish()?.let { code ->
+                outcome = LiveVoiceOutcome.Failed(code)
+                return
+            }
             commands.trySend(LiveVoiceCommand.CommitAudio)
-            encoder.close()
-            encoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
-            startMicrophone(scope)
+            restartMicrophone(scope)
         }
 
+        private fun restartMicrophone(scope: CoroutineScope) {
+            microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
+        }
+
+        /** Ends the turn discarding it: what was captured short of a block and the encoder's tail are dropped. */
         private suspend fun clearAudio(scope: CoroutineScope) {
             if (!ready) return
-            microphone?.cancelAndJoin()
-            encoder.close()
+            microphone.stop()
             commands.trySend(LiveVoiceCommand.ClearAudio)
-            encoder = codec.newEncoder(config.sampleRateHz, config.frameMs)
-            startMicrophone(scope)
+            restartMicrophone(scope)
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
@@ -508,7 +524,7 @@ class LiveVoiceDriver(
             }
 
             private fun acceptPcm(item: LiveVoiceItemId, pcm: ShortArray) {
-                if (pcm.isEmpty()) return
+                if (pcm.isEmpty()) return markProducing(item)
                 // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
                 val refused = if (cancelledResponse || item in silenced) pcm.size else {
                     minOf(pcm.size.toLong(), maxOf(0L, discardUntil - ledger.streamEnd)).toInt()
@@ -521,6 +537,16 @@ class LiveVoiceDriver(
                 val kept = if (refused == 0) pcm else pcm.copyOfRange(refused, pcm.size)
                 ledger.accept(item, kept.size)
                 output?.write(kept)
+            }
+
+            /**
+             * Audio of [item] arrived but decoded to nothing yet (an Ogg page split before its first
+             * packet): its response is still being produced, so a barge-in must cancel it.
+             */
+            private fun markProducing(item: LiveVoiceItemId) {
+                if (cancelledResponse || item in silenced) return
+                responseActive = true
+                currentItem = item
             }
 
             suspend fun finishDecoder() {

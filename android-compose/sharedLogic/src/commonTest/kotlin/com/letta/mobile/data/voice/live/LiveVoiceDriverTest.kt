@@ -27,11 +27,11 @@ private class DriverHarness(
     deferCancelAck: Boolean = false,
     reportEverySamples: Int = 1,
     val muted: MutableStateFlow<Boolean> = MutableStateFlow(false),
+    val codec: FakeOpusCodec = FakeOpusCodec(),
 ) {
     val host = FakeLiveVoiceSession(busy, deferCancelAck)
     val capture = FakeCapture()
     val player = FakeTrackingPlayer()
-    val codec = FakeOpusCodec()
     val driver = LiveVoiceDriver(
         host, capture, player, codec,
         LiveVoiceConfig(reportEverySamples = reportEverySamples),
@@ -149,6 +149,120 @@ class LiveVoiceDriverTest {
         val tail = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
         assertContentEquals(byteArrayOf(4, 5), tail.audio)
         assertTrue(h.host.sent.indexOf(tail) < h.host.sent.indexOf(LiveVoiceCommand.CommitAudio))
+        h.finish()
+    }
+
+    @Test
+    fun aLocalEndReachesTheHostEvenWhenQueuedAudioOutlastsTheCloseTimeout() = runTest {
+        val h = DriverHarness(this)
+        h.codec.encoderTail = byteArrayOf(4, 5)
+        h.settle()
+        h.host.holdAppends = true
+        assertEquals(LiveVoiceOutcome.Ended(byHost = false), h.finish())
+        assertTrue(h.host.sent.any { it === LiveVoiceCommand.End }, "the host is told the call ended before the session closes")
+        assertTrue(h.host.closed)
+    }
+
+    @Test
+    fun manualTurnEndEncodesTheSamplesShortOfABlockBeforeCommit() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.capture.feed(pcmBytes(100, value = 7))
+        h.settle()
+        h.driver.commitAudio()
+        h.settle()
+        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(pcmBytes(100, value = 7), appended.audio.copyOfRange(0, 200))
+        assertTrue(appended.audio.drop(200).all { it == 0.toByte() }, "the block is padded with silence")
+        assertTrue(h.host.sent.indexOf(appended) < h.host.sent.indexOf(LiveVoiceCommand.CommitAudio))
+        h.finish()
+    }
+
+    @Test
+    fun aLocalEndEncodesTheSamplesShortOfABlockBeforeEnd() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.capture.feed(pcmBytes(100, value = 7))
+        h.settle()
+        h.finish()
+        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(pcmBytes(100, value = 7), appended.audio.copyOfRange(0, 200))
+        assertTrue(h.host.sent.indexOf(appended) < h.host.sent.indexOf(LiveVoiceCommand.End))
+    }
+
+    @Test
+    fun aBlockBeingEncodedWhenTheTurnEndsIsStillSentBeforeCommit() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        // The block's encode is dispatched first, then the commit cancels the microphone before it returns.
+        h.capture.feed(pcmBytes(1_920, value = 7))
+        h.driver.commitAudio()
+        h.settle()
+        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(pcmBytes(1_920, value = 7), appended.audio)
+        assertTrue(h.host.sent.indexOf(appended) < h.host.sent.indexOf(LiveVoiceCommand.CommitAudio))
+        h.finish()
+    }
+
+    @Test
+    fun aBlockWhoseEncodeIsRunningWhenTheTurnEndsIsStillSentBeforeCommit() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        // The turn ends while the codec holds the block: the commit is handled before the encode's result is resumed.
+        h.codec.duringEncode = {
+            h.codec.duringEncode = null
+            h.driver.commitAudio()
+        }
+        h.capture.feed(pcmBytes(1_920, value = 7))
+        h.settle()
+        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
+        assertContentEquals(pcmBytes(1_920, value = 7), appended.audio)
+        assertTrue(h.host.sent.indexOf(appended) < h.host.sent.indexOf(LiveVoiceCommand.CommitAudio))
+        h.finish()
+    }
+
+    @Test
+    fun anEncoderThatCannotEndItsStreamOnCommitFailsTheCall() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.codec.finishFailure = IllegalStateException("codec did not drain")
+        h.driver.commitAudio()
+        h.settle()
+        assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.ENGINE_FAILED), h.call.await())
+        assertTrue(h.host.sent.none { it === LiveVoiceCommand.CommitAudio })
+        assertTrue(h.host.closed)
+        assertEquals(LiveVoicePhase.ENDED, h.driver.state.value.phase)
+    }
+
+    @Test
+    fun anEncoderThatCannotEndItsStreamOnALocalEndFailsTheCall() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.codec.finishFailure = IllegalStateException("codec did not drain")
+        assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.ENGINE_FAILED), h.finish())
+        assertTrue(h.host.sent.any { it === LiveVoiceCommand.End })
+        assertTrue(h.host.closed)
+    }
+
+    @Test
+    fun aCodecThatCannotBeCreatedFailsTheCallAndClosesTheSession() = runTest {
+        val h = DriverHarness(this, codec = FakeOpusCodec().apply { newEncoderFailure = IllegalStateException("API 29") })
+        h.settle()
+        assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE), h.call.await())
+        assertTrue(h.host.closed)
+        assertEquals(LiveVoicePhase.ENDED, h.driver.state.value.phase)
+    }
+
+    @Test
+    fun aResponseWhoseFirstAudioDecodedToNothingIsStillCancelledByAnInterrupt() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.host.inFlight(ITEM, 0) // an Ogg page split before any audio packet: decodes to no samples
+        h.settle()
+        h.driver.interrupt()
+        h.settle()
+        assertTrue(h.host.sent.any { it === LiveVoiceCommand.CancelResponse })
+        assertTrue(h.truncations().isEmpty(), "nothing of the item was received, so there is nothing to cut")
         h.finish()
     }
 

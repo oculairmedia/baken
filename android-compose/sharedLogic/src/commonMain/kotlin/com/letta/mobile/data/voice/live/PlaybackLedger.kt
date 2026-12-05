@@ -44,6 +44,9 @@ internal class PlaybackLedger {
         val itemBefore: Long,
     ) {
         val acceptedEnd: Long get() = acceptedBefore + length
+
+        /** Whether [item]'s audio at stream position [at] extends this run: same item, and no skipped samples between. */
+        fun continuedBy(item: LiveVoiceItemId, at: Long): Boolean = this.item == item && start + length == at
     }
 
     // Runs not yet fully resolved (reported played or dropped), in output order.
@@ -84,9 +87,9 @@ internal class PlaybackLedger {
     fun accept(item: LiveVoiceItemId, count: Int): LiveVoiceSampleRange {
         require(count > 0) { "An empty delta has no range" }
         val start = streamEnd
-        val last = runs.lastOrNull()
+        val last = runs.lastOrNull()?.takeIf { it.continuedBy(item, start) }
         val before = itemTotals[item] ?: 0L
-        if (last != null && last.item == item && last.start + last.length == start) {
+        if (last != null) {
             last.length += count
         } else {
             runs += Run(item, start, count.toLong(), accepted, before)

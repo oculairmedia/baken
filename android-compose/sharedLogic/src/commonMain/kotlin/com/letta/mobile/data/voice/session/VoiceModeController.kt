@@ -14,6 +14,7 @@ import com.letta.mobile.data.voice.local.LocalHandoverReason
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
 import com.letta.mobile.data.voice.live.call.LiveVoiceCallHandle
 import com.letta.mobile.data.voice.live.call.LiveVoiceCallRequest
+import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
 import com.letta.mobile.data.voice.live.call.LiveVoiceSeed
 import com.letta.mobile.data.voice.live.LiveVoiceOutcome
 import com.letta.mobile.data.voice.live.LiveVoicePhase
@@ -439,30 +440,47 @@ class VoiceModeController(
          */
         suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?) {
             val factory = engines.liveCalls
-            val running = live
             if (call != null || factory == null) return
+            val running = live
             val setup = store.setup.value
             val route = routing.resolve(setup)
             val session = running?.session ?: opened?.let(::BoundVoiceChatSession)
-            val problem = when {
-                route !is VoiceRoute.Host -> VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
-                else -> routing.gap(setup, route)?.let { VoiceModeState.NeedsSetup(it) }
-                    ?: VoiceModeState.NeedsConversation.takeIf { session == null }
-            }
-            if (problem != null || route !is VoiceRoute.Host || session == null) {
-                if (running == null) mutableState.value = problem ?: VoiceModeState.NeedsConversation
-                telemetry.event("live.refused", "reason" attr (problem?.let { it::class.simpleName } ?: "NoSession"))
-                return
-            }
+            if (route !is VoiceRoute.Host) return refuse(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "Error")
+            routing.callGap(setup, route)?.let { return refuse(VoiceModeState.NeedsSetup(it), "NeedsSetup") }
+            if (session == null) return refuse(VoiceModeState.NeedsConversation, "NeedsConversation")
             val request = LiveVoiceCallRequest(
                 seed, route, session.state.value.conversation, session.agentId, controls.microphoneMuted, controls::speaker,
             )
-            val driver = factory.create(request)
-            if (driver == null) {
-                if (running == null) mutableState.value = VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE)
-                telemetry.event("live.refused", "reason" attr "NoDriver")
-                return
+            startCall(prepare(factory, request), session)
+        }
+
+        /** Starts the [prepared] call, or settles why there is none: the factory refused, or failed. */
+        private suspend fun startCall(prepared: Result<LiveVoiceDriver?>, session: BoundVoiceChatSession) {
+            val driver = prepared.getOrNull()
+            when {
+                driver != null -> switchToCall(driver, session)
+                prepared.isFailure -> refuse(VoiceModeState.Error(VoiceErrorCode.PREPARATION_FAILED), "PreparationFailed")
+                else -> refuse(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "NoDriver")
             }
+        }
+
+        /** Shows [problem] unless a loop is running, which is left alone; the call does not start. */
+        private fun refuse(problem: VoiceModeState, reason: String) {
+            if (live == null) mutableState.value = problem
+            telemetry.event("live.refused", "reason" attr reason)
+        }
+
+        /** The driver [factory] builds for [request] (null when it refuses), or the failure it threw; cancellation propagates. */
+        private fun prepare(factory: LiveVoiceCalls, request: LiveVoiceCallRequest): Result<LiveVoiceDriver?> = try {
+            Result.success(factory.create(request))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expectedFailure: Exception) {
+            Result.failure(expectedFailure)
+        }
+
+        private suspend fun switchToCall(driver: LiveVoiceDriver, session: BoundVoiceChatSession) {
+            val running = live
             // The loop gives up the microphone and the speaker before the call opens them.
             live = null
             running?.let { releaseLoop(it) }
@@ -623,6 +641,13 @@ private class SessionRouting(
 
     /** What a session on [route] still lacks, given whether these engines would listen through the server. */
     fun gap(setup: VoiceSetup, route: VoiceRoute): VoiceSetupGap? = setup.gapFor(route, engines.listensOnServer(setup))
+
+    /**
+     * What a live call on [route] still lacks. A call always sends the microphone to the host, so it
+     * needs this device's acknowledgement for the host's origin whichever recogniser the loop uses.
+     */
+    fun callGap(setup: VoiceSetup, route: VoiceRoute.Host): VoiceSetupGap? =
+        gap(setup, route) ?: VoiceSetupGap.NO_DEVICE_ACK.takeIf { route.origin == null || setup.hostAudioAck != route.origin }
 
     /** What a session started now would still lack. */
     fun gapNow(setup: VoiceSetup): VoiceSetupGap? = gap(setup, now(setup))

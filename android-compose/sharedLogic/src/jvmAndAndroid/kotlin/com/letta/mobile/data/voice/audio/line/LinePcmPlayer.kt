@@ -116,13 +116,19 @@ internal class LinePcmPlayer(
                     // A writer cancelled while waiting for the queue to play out may already have
                     // completed here: the queued audio must still be discarded, not left to drain.
                     // A writer that failed on its own has nothing left to discard.
+                    // The watchdog reports too: it is joined before the final report so it cannot
+                    // publish a stale count afterwards, or read one older than the final report's.
                     watchdog.cancel()
                     if (!ended && !progress.failed) {
                         val stoppedAt = line.abortAndPlayed()
-                        withContext(NonCancellable) { writer.join() }
+                        withContext(NonCancellable) {
+                            writer.join()
+                            watchdog.join()
+                        }
                         val submitted = progress.queued.get()
                         onPlayed?.invoke(PlaybackProgress(submitted, stoppedAt.coerceIn(lastPlayed, submitted)))
                     } else {
+                        withContext(NonCancellable) { watchdog.join() }
                         report()
                     }
                 }
