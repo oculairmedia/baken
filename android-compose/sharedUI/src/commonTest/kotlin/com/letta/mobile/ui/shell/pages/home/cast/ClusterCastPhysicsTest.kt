@@ -9,12 +9,12 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * The cast's geometry at every viewport the shell supports: Kuiver settles the crew toward the
+ * The cast's geometry at every viewport the shell supports: the sim settles the crew toward the
  * bottom-left corner, the busiest nearest, every tile inside the container, no body over a guard
  * (the greeting's lines, the running row, Recent, the rail) or over another body; a dragged mascot
  * stands under the hand and goes back to the sim's spot when let go.
  */
-class KuiverCastPhysicsTest {
+class ClusterCastPhysicsTest {
     private val tuning = CastTuning(gap = 4f, huddleGap = 0f, guardMargin = 4f, step = 4f)
 
     private val crew = (1..CREW).map { index ->
@@ -58,7 +58,7 @@ class KuiverCastPhysicsTest {
         VIEWPORTS.forEach { viewport ->
             listOf(false, true).forEach { huddled ->
                 val field = field(viewport, huddled)
-                val spots = KuiverCastPhysics(tuning).settle(crew, field, emptyMap())
+                val spots = ClusterCastPhysics(tuning).settle(crew, field, emptyMap())
                 assertTrue(spots.isNotEmpty(), "someone stands at $viewport")
                 assertKeepsTheRules(crew, field, spots, "at $viewport huddled=$huddled")
             }
@@ -67,7 +67,7 @@ class KuiverCastPhysicsTest {
 
     @Test
     fun aWiderPageFitsMoreMascots() {
-        val counts = VIEWPORTS.map { KuiverCastPhysics(tuning).settle(crew, field(it), emptyMap()).size }
+        val counts = VIEWPORTS.map { ClusterCastPhysics(tuning).settle(crew, field(it), emptyMap()).size }
         assertTrue(counts.last() > counts.first(), "counts $counts")
     }
 
@@ -75,7 +75,7 @@ class KuiverCastPhysicsTest {
     fun theBusiestStandsNearestTheCorner() {
         VIEWPORTS.forEach { viewport ->
             val field = field(viewport)
-            val spots = KuiverCastPhysics(tuning).settle(crew, field, emptyMap())
+            val spots = ClusterCastPhysics(tuning).settle(crew, field, emptyMap())
             val corner = Offset(0f, field.height)
             val distances = spots.map { (id, at) ->
                 id to (CastRules.bodyRect(crew.first { it.id == id }, at).center - corner).getDistance()
@@ -89,13 +89,13 @@ class KuiverCastPhysicsTest {
     @Test
     fun theSameCastSettlesTheSameWay() {
         val field = field(VIEWPORTS.last())
-        assertEquals(KuiverCastPhysics(tuning).settle(crew, field, emptyMap()), KuiverCastPhysics(tuning).settle(crew, field, emptyMap()))
+        assertEquals(ClusterCastPhysics(tuning).settle(crew, field, emptyMap()), ClusterCastPhysics(tuning).settle(crew, field, emptyMap()))
     }
 
     @Test
     fun aCrampedFieldLeavesMascotsOutRatherThanBreakingTheRules() {
         val field = CastField(SIZES.max() + 1f, SIZES.max() + 1f)
-        val spots = KuiverCastPhysics(tuning).settle(crew, field, emptyMap())
+        val spots = ClusterCastPhysics(tuning).settle(crew, field, emptyMap())
         assertTrue(spots.size in 1 until crew.size)
         assertKeepsTheRules(crew, field, spots, "cramped")
     }
@@ -104,7 +104,7 @@ class KuiverCastPhysicsTest {
     fun aDraggedMascotFollowsTheHandAndGoesBackToTheSimWhenReleased() {
         VIEWPORTS.forEach { viewport ->
             val field = field(viewport)
-            val sim = MascotCastSim(KuiverCastPhysics(tuning))
+            val sim = MascotCastSim(ClusterCastPhysics(tuning))
             sim.update(crew, field)
             val settled = sim.spots
             val id = settled.keys.first()
@@ -131,7 +131,7 @@ class KuiverCastPhysicsTest {
     @Test
     fun aHandOutsideTheContainerIsKeptInside() {
         val field = field(VIEWPORTS.first())
-        val sim = MascotCastSim(KuiverCastPhysics(tuning))
+        val sim = MascotCastSim(ClusterCastPhysics(tuning))
         sim.update(crew, field)
         val id = sim.spots.keys.first()
         sim.hold(id, Offset(-OUTSIDE, field.height + OUTSIDE))
@@ -143,7 +143,7 @@ class KuiverCastPhysicsTest {
 
     @Test
     fun aResizeSettlesTheCastAgain() {
-        val sim = MascotCastSim(KuiverCastPhysics(tuning))
+        val sim = MascotCastSim(ClusterCastPhysics(tuning))
         sim.update(crew, field(VIEWPORTS.first()))
         val narrow = sim.spots
         sim.update(crew, field(VIEWPORTS.last()))

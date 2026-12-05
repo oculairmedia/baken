@@ -12,7 +12,7 @@ import androidx.compose.ui.geometry.Offset
  */
 internal class MascotCastSim(private val physics: CastPhysics) {
     private var bodies: List<CastBody> = emptyList()
-    private var field: CastField? = null
+    private var castField: CastField? = null
     private val held = LinkedHashMap<String, Offset>()
     private var settled: Map<String, Offset> = emptyMap()
     private var dirty = false
@@ -22,16 +22,16 @@ internal class MascotCastSim(private val physics: CastPhysics) {
         get() {
             if (dirty) {
                 dirty = false
-                settled = field?.let { physics.settle(bodies, it, held) } ?: emptyMap()
+                settled = castField?.let { physics.settle(bodies, it, held) } ?: emptyMap()
             }
             return settled
         }
 
     /** The cast or the field changed (new agents, a resize, a guard moved). */
     fun update(bodies: List<CastBody>, field: CastField) {
-        if (bodies == this.bodies && field == this.field) return
+        if (bodies == this.bodies && field == castField) return
         this.bodies = bodies
-        this.field = field
+        castField = field
         held.keys.retainAll(bodies.mapTo(HashSet()) { it.id })
         dirty = true
     }
