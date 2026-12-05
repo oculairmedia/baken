@@ -13,6 +13,10 @@ import com.letta.mobile.data.memory.memfs.MemfsNavigation
 import com.letta.mobile.data.memory.memfs.MemfsPageActions
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
 import com.letta.mobile.data.session.SessionRepositoryGraph
+import com.letta.mobile.data.session.agentRosterOrEmpty
+import com.letta.mobile.data.voice.routing.VoiceAgentId
+import com.letta.mobile.data.voice.routing.VoiceRoutingAgent
+import kotlinx.coroutines.flow.map
 import com.letta.mobile.data.shell.CurrentFocusChatMode
 import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.data.shell.ShellDestination
@@ -89,7 +93,11 @@ fun rememberShellPageDeps(
     ShellLibraryFocusEffects(controllers, host.navigator.state.page.kind, host.navigator.state.currentFocus.agentId)
     // Voice goes through the host the session is connected to: its shared speech setup, over Iroh.
     val voiceLink = remember(graph.channelTransport) { channelVoiceLink(graph.channelTransport) }
-    return shellPageDeps(graph, controllers, host, rememberVoiceSetupAccess(host.settings, voiceLink))
+    // The agents a wake phrase or the primary agent can name: the session's roster.
+    val voiceAgents = remember(graph) {
+        graph.agentRosterOrEmpty().map { roster -> roster.map { VoiceRoutingAgent(VoiceAgentId(it.id.value), it.name) } }
+    }
+    return shellPageDeps(graph, controllers, host, rememberVoiceSetupAccess(host.settings, voiceLink, voiceAgents))
 }
 
 /**

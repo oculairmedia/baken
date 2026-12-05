@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.routing.HostVoiceRouting
+import com.letta.mobile.data.voice.routing.VoiceRoutingAgent
 import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.catalog.SpeechCatalog
@@ -28,7 +30,10 @@ import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
 import com.letta.mobile.data.voice.session.echoCancelled
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Voice mode's stored setup and its reachability check, shared by the chat (to start) and the
@@ -78,10 +83,15 @@ val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
  * over [hostLink] (the host connection; null where there is none). Null where voice mode is not offered.
  */
 @Composable
-fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
+fun rememberVoiceSetupAccess(
+    settings: SecureSettingsStore,
+    hostLink: HostVoiceLink? = null,
+    agents: Flow<List<VoiceRoutingAgent>> = emptyFlow(),
+): VoiceSetupAccess? {
     if (!voiceModeSupported) return null
     val audio = rememberVoiceAudio()
-    return remember(settings, audio, hostLink) {
+    val scope = rememberCoroutineScope()
+    return remember(settings, audio, hostLink, agents) {
         val store = VoiceSetupStore(settings = settings, secrets = settings)
         val echoCancelled = audio?.echoCancelled == true
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
@@ -94,7 +104,9 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
+        // The host-owned routing (primary agent, per-agent phrase) over voice.v2.settings.*, where a host serves it.
+        val routing = hostLink?.let { link -> HostVoiceRouting(link, agents, settings, scope) }
+        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog, routing) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
 
