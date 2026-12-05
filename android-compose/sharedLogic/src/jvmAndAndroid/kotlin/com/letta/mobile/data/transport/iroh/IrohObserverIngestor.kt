@@ -373,7 +373,7 @@ internal class IrohObserverIngestor(
     }
 
     /**
-     * letta-mobile-ymdw7: the observer stream's copy of a local turn's frames can arrive after the
+     * The observer stream's copy of a local turn's frames can arrive after the
      * engine already published that turn's terminal and retired it. Projected as passive traffic, its
      * unstamped stop_reason became a second TurnDone (empty turn id) for a turn that had ended, and a
      * client counting terminals took it for the NEXT turn's. A late frame stamped with the retired

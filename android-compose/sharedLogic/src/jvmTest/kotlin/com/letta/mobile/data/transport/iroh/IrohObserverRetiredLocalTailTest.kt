@@ -11,8 +11,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * letta-mobile-ymdw7: the observer stream's copy of a local turn's ending can arrive after the engine
- * published that turn's terminal and retired it. In CI (run 47517560662) the late, unstamped
+ * The observer stream's copy of a local turn's ending can arrive after the engine
+ * published that turn's terminal and retired it. Under a slow scheduler the late, unstamped
  * `stop_reason` was projected as passive traffic and became a second TurnDone with an empty turn id;
  * `consecutiveMultiTurnWithLatencyPasses` counted it as turn 2's terminal and asserted before turn 2's
  * reply arrived. A retired local turn's tail must not publish another terminal, and nothing else may
