@@ -222,11 +222,6 @@ internal class VoiceTurnCoordinator(
         return replay(turn, call, request.afterSeq.coerceAtLeast(-1).toLong() + 1, false)
     }
 
-<<<<<<< HEAD
-    private suspend fun replay(
-        turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean,
-    ): AdminRpcStreamOutcome = coroutineScope {
-=======
     private suspend fun triage(text: String, agent: com.letta.mobile.data.model.AgentId, canCall: Boolean): VoiceDecisionOutcome {
         if (text.isBlank()) return VoiceDecisionOutcome.Ignore
         val judgement = decisionModel?.judge(VoiceJudgementRequest(VoiceText(text), agentId = agent, questions = HostVoiceQuestions.TRIAGE))
@@ -241,7 +236,6 @@ internal class VoiceTurnCoordinator(
             turn.attachments++
             turn.disconnect?.cancel()
         }
->>>>>>> 4d2a9dd8b8 (feat(voice): host voice triage, turn rejoin and text-seeded live calls (jmi80 H4))
         var index = start
         val done = launch { turn.result.await(); synchronized(turn) { turn.frames.value = turn.frames.value + JsonObject(emptyMap()) } }
         try {
