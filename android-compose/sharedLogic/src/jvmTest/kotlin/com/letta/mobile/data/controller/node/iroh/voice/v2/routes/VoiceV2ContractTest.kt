@@ -157,7 +157,8 @@ private object OpenChatAppServer : AppServerClient {
     override suspend fun sync(command: AppServerCommand.Sync): Nothing = error("Unexpected sync")
     override suspend fun abort(command: AppServerCommand.AbortMessage): Nothing = error("Unexpected abort")
     override suspend fun adminRpc(command: AppServerCommand.AdminRpc): Nothing = error("Unexpected adminRpc")
-    override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse): Nothing = error("Unexpected sendExternalToolResponse")
+    override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse): Nothing =
+        error("Unexpected sendExternalToolResponse")
 
     override suspend fun conversationRetrieve(command: AppServerCommand.ConversationRetrieve) =
         AppServerInboundFrame.ConversationRetrieveResponse(
