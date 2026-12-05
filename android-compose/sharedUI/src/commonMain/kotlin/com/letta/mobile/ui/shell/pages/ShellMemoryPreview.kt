@@ -44,6 +44,7 @@ import com.letta.mobile.ui.host.InspectorPane
 import com.letta.mobile.ui.memory.MemoryPageOptions
 import com.letta.mobile.ui.shell.pages.memfs.MemfsPageOptions
 import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceBinding
+import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspacePage
 import com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView
 import com.letta.mobile.ui.shell.pages.workspace.MemoryPreview
 import com.letta.mobile.ui.components.foundation.LettaChip
@@ -153,11 +154,7 @@ class ShellMemoryPreview(private val sources: ShellMemorySources, private val ag
         val title = stringResource(Res.string.rows_memory_preview_title)
         InspectorPane(title = title, onClose = ::close, testTag = ShellMemoryPreviewTags.PANE) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                FocusMemoryWorkspacePage(
-                    binding,
-                    onSelectAgent = { sources.selectFilesAgent(it) },
-                    modifier = Modifier.height(MEMORY_VIEW_HEIGHT),
-                )
+                MemoryWorkspacePage(binding, Modifier.height(MEMORY_VIEW_HEIGHT))
                 // Asked for only while the pane is open, once per opened entry.
                 val earlier = remember(entry) { edits(entry.target).filterNot { it.sameStepAs(entry.step) }.take(EARLIER_EDITS_MAX) }
                 MemoryInspector(InspectorSteps(entry.step, earlier, draw), usageOf(entry.target, visibleMemory.parity.memory))

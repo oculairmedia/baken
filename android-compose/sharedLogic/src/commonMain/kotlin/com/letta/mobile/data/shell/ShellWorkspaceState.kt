@@ -32,6 +32,17 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private var value by mutableStateOf(WorkspaceFocusState(initialFocusSnapshot(initialPage)))
     private var startupAvailable = true
     private var pendingSnapshot: CurrentFocusSnapshot? = null
+    private var focusInterceptor: ((CurrentFocus) -> Boolean)? = null
+    private var closingConversation: ConversationId? = null
+
+    /** Installs a transient focus veto. Disposing an older registration cannot remove a newer one. */
+    fun interceptFocus(interceptor: (CurrentFocus) -> Boolean): () -> Unit {
+        transition { focusInterceptor = interceptor }
+        return { transition { if (focusInterceptor === interceptor) focusInterceptor = null } }
+    }
+
+    /** The selected tab whose close is currently being offered to the focus interceptor. */
+    fun interceptedClosingConversation(): String? = transition { closingConversation?.value }
 
     /** Atomically published requested identity; absence in a roster never changes it. */
     val currentFocus: CurrentFocus get() = value.saved.focus
@@ -129,7 +140,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     /** Select an entire validated target, closing any editor. Invalid values leave everything untouched. */
     fun selectFocus(focus: CurrentFocus): Boolean {
         return transition<Boolean> {
-            if (!focus.valid()) return@transition false
+            if (!focus.valid() || focusInterceptor?.invoke(focus) == false) return@transition false
             closeStartup()
             publishSelection(value.saved.copy(focus = focus, editorRoute = null))
             return@transition true
@@ -172,7 +183,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             if (conversation == null || agent == null) return@transition false
             if (!matchesCompletion(token, conversation, agent, reference)) return@transition false
             val focus = currentFocus.copy(agentId = agent, conversationId = conversation, chatMode = CurrentFocusChatMode.Exact)
-            if (!focus.valid()) return@transition false
+            if (!focus.valid() || focusInterceptor?.invoke(focus) == false) return@transition false
             val saved = value.saved.copy(focus = focus).withTabs(tabFor(conversation))
             val resolvedOwners = if (conversation.value == IdFormats.DEFAULT_CONVERSATION_ID) {
                 value.owners
@@ -467,9 +478,17 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             val focus = if (fallback == null) CurrentFocus() else CurrentFocus(
                 "chat", value.owners[fallback], fallback, CurrentFocusChatMode.Exact,
             )
-            closeStartup()
             val validFocus = focus.takeIf { it.valid() } ?: CurrentFocus()
             // Closing a tab is not a place to step back to: the fallback is shown without a history step.
+            val previousClose = closingConversation
+            closingConversation = conversation
+            val allowed = try {
+                focusInterceptor?.invoke(validFocus) != false
+            } finally {
+                closingConversation = previousClose
+            }
+            if (!allowed) return@transition
+            closeStartup()
             publishSelection(value.saved.copy(focus = validFocus, editorRoute = null).withTabs(result.state), record = false)
         }
     }

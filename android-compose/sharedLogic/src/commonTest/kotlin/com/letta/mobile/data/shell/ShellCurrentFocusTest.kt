@@ -140,6 +140,30 @@ class ShellCurrentFocusTest {
     }
 
     @Test
+    fun interceptedCloseIsReplayedOnlyAfterConfirmation() {
+        val state = workspace()
+        state.conversationsReported(mapOf(a1 to a, b1 to b), emptySet())
+        state.tabs = ConversationTabsState(listOf("a1", "b1"))
+        state.selectFocus(exact(a, a1))
+        var blocked = true
+        var pendingClose: ConversationId? = null
+        state.interceptFocus {
+            if (blocked) pendingClose = state.interceptedClosingConversation()?.let(::ConversationId)
+            !blocked
+        }
+
+        state.closeConversationTab(a1)
+        assertEquals(exact(a, a1), state.currentFocus)
+        assertEquals(listOf("a1", "b1"), state.tabs.openConversationIds)
+        assertEquals(a1, pendingClose)
+        assertNull(state.interceptedClosingConversation())
+        blocked = false
+        state.closeConversationTab(checkNotNull(pendingClose))
+        assertEquals(exact(b, b1), state.currentFocus)
+        assertEquals(listOf("b1"), state.tabs.openConversationIds)
+    }
+
+    @Test
     fun unknownAdjacentOwnerIsHeldUnresolvedAndNeverBorrowsCurrentAgent() {
         val state = workspace()
         state.tabs = ConversationTabsState(listOf("unknown", "a1"))
