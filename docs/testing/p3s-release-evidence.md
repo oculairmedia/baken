@@ -8,10 +8,11 @@ Use a physical external capture device, not the phone microphone or a playback/U
 
 ```sh
 python3 scripts/evidence/p3/p3s_evidence.py capture \
-  --capture-device hw:CAPTURE_CARD,0 --output /tmp/p3s-disconnect.wav
+  --capture-device hw:CAPTURE_CARD,0 --output /tmp/p3s-disconnect.wav \
+  --observation-seconds 3 --energy-rms 500
 ```
 
-Analyze the external waveform around the disconnect timestamp. The pass condition is: playback energy is present before disconnect, and no playback energy attributable to the app is present after the stop deadline. A disconnect must not produce phone-speaker audio.
+The named capture device must be an external physical speaker-output capture, not the phone microphone. The script starts `arecord`, records the operator's disconnect time on Enter, captures the observation window, and evaluates mono S16_LE WAV windows by RMS. A pass requires energy above the configured threshold before disconnect and below threshold after disconnect. Preserve the physical wiring/capture setup, raw WAV, timestamp, and threshold; a UI route indicator is not speaker-capture evidence.
 
 The script deliberately requires `--capture-device`; hardware identity is never guessed.
 
@@ -24,7 +25,7 @@ python3 scripts/evidence/p3/p3s_evidence.py mic-check \
   --device SERIAL --package com.letta.mobile.dev > /tmp/p3s-mic-evidence.txt
 ```
 
-Preserve the `dumpsys audio` recording-session output and the `cmd appops get` `android:record_audio` history. The receive-only interval must have no active capture session attributable to the app and no newly allowed mic operation. Repeat while the notification is received and while Read/Listen playback runs; playback must not open the mic.
+The command emits a machine-readable verdict and fails if the selected package has an active-recording marker or an allowed/foreground RECORD_AUDIO AppOp. Preserve the raw `dumpsys audio` and AppOps outputs for human attribution; Android versions differ. Repeat in receive-only, notification receipt, and Read/Listen playback intervals. Run only with explicitly selected `--device`.
 
 ## Speaker-verification trial report
 
@@ -36,7 +37,7 @@ Never call a verifier score an owner probability. Report counts by the following
 | household_false_accept | short/medium/long | headset/phone/USB | | | household speakers | | |
 | replay_accept | short/medium/long | headset/phone/USB | | | replay samples | | |
 
-Use `report` with JSON rows containing `outcome`, `reply_length`, `mic_route`, `events`, `trials`, and `population`. Every reliability statement must include the trial count, the population definition, and the confidence bound. Do not aggregate away reply length or microphone route.
+Use `report` with JSON rows containing `outcome`, `reply_length`, `mic_route`, `events`, `trials`, and `population`. `events` counts the named failure category within its corresponding owner, household, or replay trial population. Every reliability statement must include trial count, population definition, and confidence bound. Do not aggregate away reply length or mic route. Scores are model outputs, not probabilities that a speaker is the owner.
 
 ## Synthetic self-check
 
