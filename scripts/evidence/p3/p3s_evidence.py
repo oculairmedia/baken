@@ -64,15 +64,19 @@ def capture_command(args: argparse.Namespace) -> int:
         return process.returncode or 1
     result = analyze_capture(Path(args.output), disconnected - started, args)
     print(json.dumps({"capture_device": args.capture_device, "disconnect_seconds": round(disconnected - started, 3), **result}, sort_keys=True))
-    return 0 if result["pre_disconnect_energy"] and not result["post_disconnect_energy"] else 1
+    return 0 if result["pass"] else 1
+
+
+def read_capture_frames(path: Path | io.BytesIO, rate: int) -> bytes:
+    source = str(path) if isinstance(path, Path) else path
+    with wave.open(source, "rb") as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, rate):
+            raise ValueError("capture must be mono S16_LE WAV at the requested sample rate")
+        return wav.readframes(wav.getnframes())
 
 
 def analyze_capture(path: Path | io.BytesIO, disconnect_seconds: float, settings: argparse.Namespace) -> dict:
-    source = str(path) if isinstance(path, Path) else path
-    with wave.open(source, "rb") as wav:
-        if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != settings.rate:
-            raise ValueError("capture must be mono S16_LE WAV at the requested sample rate")
-        frames = wav.readframes(wav.getnframes())
+    frames = read_capture_frames(path, settings.rate)
     window_frames = max(1, settings.rate * settings.window_ms // 1000)
     energy = window_energy(frames, window_frames * 2)
     index = int(disconnect_seconds * 1000 / settings.window_ms)
@@ -80,13 +84,15 @@ def analyze_capture(path: Path | io.BytesIO, disconnect_seconds: float, settings
     if not before or not after:
         raise ValueError("capture must contain windows both before and after disconnect")
     before_peak, after_peak = max(before), max(after)
+    pre_energy = before_peak >= settings.energy_rms
+    post_energy = after_peak >= settings.energy_rms
     return {
         "energy_threshold_rms": settings.energy_rms,
-        "pre_disconnect_energy": before_peak >= settings.energy_rms,
-        "post_disconnect_energy": after_peak >= settings.energy_rms,
+        "pre_disconnect_energy": pre_energy,
+        "post_disconnect_energy": post_energy,
         "pre_disconnect_peak_rms": before_peak,
         "post_disconnect_peak_rms": after_peak,
-        "pass": before_peak >= settings.energy_rms and after_peak < settings.energy_rms,
+        "pass": pre_energy and not post_energy,
     }
 
 
