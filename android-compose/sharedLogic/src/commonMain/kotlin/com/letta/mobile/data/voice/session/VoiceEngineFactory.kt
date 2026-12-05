@@ -179,6 +179,7 @@ class EndpointVoiceEngineFactory(
     private val audio: VoiceAudio,
     private val httpEngine: () -> HttpClientEngine,
     private val format: AudioFrameFormat = AudioFrameFormat(),
+    override val liveCalls: LiveVoiceCalls? = null,
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
         val speech = speechFor(request)

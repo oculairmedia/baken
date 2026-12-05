@@ -60,7 +60,7 @@ internal fun ChatSurfaceHost.affordanceShape(): Int {
 }
 
 private fun ChatSurfacePlatform.slotShape(): Int {
-    return presenceMask(listOf(voiceInput, pageBackground, timelineOverlay, onComposerHeightChange, canvasOverlay))
+    return presenceMask(listOf(pageBackground, timelineOverlay, onComposerHeightChange, canvasOverlay))
 }
 
 /** Bit i set when [members]`[i]` is non-null. */
@@ -101,11 +101,6 @@ private fun forwardedShowOnCanvas(current: State<ChatSurfaceHost>): ((CanvasArti
 private fun forwardingPlatform(current: State<ChatSurfacePlatform>): ChatSurfacePlatform {
     val platform = current.value
     return ChatSurfacePlatform(
-        voiceInput = if (platform.voiceInput == null) {
-            null
-        } else {
-            @Composable { onDictated -> current.value.voiceInput?.invoke(onDictated) }
-        },
         pageBackground = if (platform.pageBackground == null) {
             null
         } else {

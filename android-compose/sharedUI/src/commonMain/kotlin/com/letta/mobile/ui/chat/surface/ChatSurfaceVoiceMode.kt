@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toArgb
 import com.letta.mobile.data.media.MediaPlaybackCoordinator
+import com.letta.mobile.data.voice.live.call.HostLiveVoiceCalls
+import com.letta.mobile.ui.chat.voice.liveVoiceCodec
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.session.EndpointVoiceEngineFactory
 import com.letta.mobile.data.voice.session.VoiceChatSessions
@@ -44,7 +46,8 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
-        val engines = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine)
+        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it) } }
+        val engines = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, liveCalls = calls)
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
         val controller = VoiceModeController(
             sessions,
@@ -55,7 +58,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
             telemetrySink = VoiceModeTelemetry,
             shared = setup.shared,
         )
-        VoiceModeHandle(controller)
+        VoiceModeHandle(controller, canCall = { calls?.available == true })
     }
     // The page's scope is still active here (it is forgotten after this effect); the teardown is
     // bounded by the loop's release budget and must outlive the page, so it is not its child.

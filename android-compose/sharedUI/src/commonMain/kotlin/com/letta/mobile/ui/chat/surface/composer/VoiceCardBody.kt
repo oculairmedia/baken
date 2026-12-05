@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.letta.mobile.sharedui.resources.voice_mode_state_connecting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -73,6 +74,7 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
     val ink = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.customColors.onSurfaceMutedColor
     when (state) {
+        VoiceModeState.Connecting -> Caption(Res.string.voice_mode_state_connecting)
         is VoiceModeState.TurnFailed -> FailedTurn(handle, state)
         VoiceModeState.Speaking -> SpokenReply(handle, reply, timing)
         VoiceModeState.WaitingForReply -> {

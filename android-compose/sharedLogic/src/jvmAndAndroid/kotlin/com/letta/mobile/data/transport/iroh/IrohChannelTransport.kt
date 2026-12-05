@@ -824,6 +824,8 @@ class IrohChannelTransport(
         adminRpcExecutor.execute(AdminRpcRequest(method, path, body))
 
     /** Streamed requests are never retried: they go on the ready connection (its dial's own call, else its Iroh transport) once. */
+    override suspend fun openLiveVoiceStream(alpn: String) = openIrohLiveVoiceStream(readyHandle, alpn)
+
     override fun adminRpcStream(method: String, params: JsonObject): Flow<JsonObject> =
         kotlinx.coroutines.flow.flow {
             val ready = supervisor.ready()
