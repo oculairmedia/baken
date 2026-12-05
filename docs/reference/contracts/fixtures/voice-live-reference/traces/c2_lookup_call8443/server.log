@@ -1,0 +1,19 @@
+[94m[FF4B] [0m[94msession closed[0m
+[94m[FF4B] [0m[94mdone with connection[0m
+[92m[HKDR] [0m[92mIncoming connection from 127.0.0.1:60740[0m
+[92m[HKDR] [0m[92mcarryover: (Background, do not mention unless asked: earlier today the user asked you to Help the user choose between tea and coffe[0m
+[92m[HKDR] [0m[92maccepted connection[0m
+[92m[HKDR] [0m[92mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 226 system prompt frames in one pass.
+Pinned 226 system prompt frames (max_pinned_frames=512, sliding window 1822 frames).
+[92m[HKDR] [0m[92mdone with system prompts in 434 ms (voice tokens: memory; {"bookkeeping_ms": 311, "transformer_ms": 107, "frames": 226})[0m
+2026-12-05 16:38:15,667 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[92m[HKDR] [0m[92msent handshake bytes[0m
+[92m[HKDR] [0m[92mconnection closed[0m
+2026-12-05 16:39:29,564 - __main__ - INFO - segment summary: {"seg": "32.1", "turn": 32, "kind": "filler", "state": "sent", "tokens": 4, "written": 4, "played": 0, "dropped": 0, "words": 3, "played_words": 0, "frames": [119, 127], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:39:29,565 - __main__ - INFO - segment summary: {"seg": "32.2", "turn": 32, "kind": "answer", "state": "interrupted", "tokens": 25, "written": 5, "played": 0, "dropped": 0, "words": 18, "played_words": 0, "frames": [170, 183], "raw_len": 148, "raw_sha": "77339f9b", "reason": "utterance"}
+2026-12-05 16:39:29,565 - __main__ - INFO - segment summary: {"seg": "32.3", "turn": 32, "kind": "answer", "state": "cancelled", "tokens": 14, "written": 0, "played": 0, "dropped": 0, "words": 10, "played_words": 0, "frames": null, "raw_len": 0, "raw_sha": "", "reason": "utterance"}
+2026-12-05 16:39:29,565 - __main__ - INFO - segment summary: {"seg": "33.1", "turn": 33, "kind": "filler", "state": "sent", "tokens": 4, "written": 4, "played": 0, "dropped": 0, "words": 3, "played_words": 0, "frames": [233, 243], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:39:29,565 - __main__ - INFO - segment summary: {"seg": "33.2", "turn": 33, "kind": "answer", "state": "sent", "tokens": 28, "written": 28, "played": 0, "dropped": 0, "words": 20, "played_words": 0, "frames": [270, 353], "raw_len": 116, "raw_sha": "108d5e6d", "reason": ""}
+2026-12-05 16:39:29,565 - __main__ - INFO - playback acks: {}
+2026-12-05 16:39:29,565 - __main__ - INFO - frame timing: n=911 p50=54.5ms p95=60.7ms p99=63.2ms max=65.0ms over80=0

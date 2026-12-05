@@ -1,0 +1,621 @@
+{
+ "schema": "voice-live-reference/1",
+ "purpose": "Known-good PersonaPlex browser reference for Baken live-call triage: compare Baken at turn, reply-item and decoded-audio boundaries; never byte-for-byte on native Opus frames.",
+ "generated_by": "scripts/voice-reference/build_manifest.py",
+ "large_files_store": "/opt/meridian/voice-reference",
+ "host": "privdockge",
+ "pass_rule": "exactly one audible, on-topic answer to the final question, no repetition (no 6-gram repeated inside the reply, no helper answer spoken twice); a greeting or session.created alone is not a pass. Machine verdict = STT/text checks; a human listen is REQUIRED before treating any run as gold.",
+ "timeline_definition": {
+  "zero": "last voiced input sample (virtual-mic sample clock, -40 dBFS trailing edge, wall ms)",
+  "final_transcript": "8444 opening turn: sidecar /hf/triage response; in-call turn: the in-call helper's first `checking` event for a new request (8443 exposes no other transcript)",
+  "route_decision": "same event (triage route/why, or helper kind)",
+  "seed_received": "server 0x07 {type: seed} on the call socket; MISSING by construction on manual calls and in-call turns",
+  "first_reply_audio": "first decoder-worker frame with RMS > 0.02 after zero",
+  "first_rendered": "first playback-worklet output frame with RMS > 0.02 after zero, at its AudioContext output timestamp"
+ },
+ "clients": {
+  "call8443": {
+   "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+   "served_by": "moshi.server --static (tailscale serve :8443 -> 127.0.0.1:8998)",
+   "static_dir": "/opt/stacks/personaplex/wt-playback-ack/client/dist",
+   "index_html": {
+    "path": "/opt/stacks/personaplex/wt-playback-ack/client/dist/index.html",
+    "sha256": "93b12535ec68a4992f07218e489c79e27ce703be812e4f3b1c6fd3b12e028dcc"
+   },
+   "bundle": {
+    "path": "/opt/stacks/personaplex/wt-playback-ack/client/dist/assets/index-BMlABCkX.js",
+    "sha256": "22a830474983359397de4f327d712654df656767ffc0871a89a00b52a096ae07"
+   },
+   "playback_worklet": {
+    "path": "/opt/stacks/personaplex/wt-playback-ack/client/dist/assets/audio-processor-CAra6tCM.js",
+    "sha256": "7eb013e833d59e3fe9c22f631932b7ce8870bd809954e56722cb3870074beac0"
+   },
+   "source_git": {
+    "worktree": "/opt/stacks/personaplex/wt-playback-ack",
+    "head": "1e1a04826d7aea6baed196d400912c8308f74708",
+    "dirty": false
+   },
+   "call_params": "text_temperature=0.7 text_topk=25 audio_temperature=0.8 audio_topk=250 pad_mult=0 repetition_penalty_context=64 repetition_penalty=1 voice_prompt=alba.wav, random text/audio seeds per call (see traces ws.query)"
+  },
+  "handsfree8444": {
+   "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+   "served_by": "hands-free sidecar (tailscale serve :8444 -> 127.0.0.1:18990)",
+   "static_dir": "/opt/stacks/personaplex/wt-handsfree/client/dist-handsfree",
+   "index_html": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/client/dist-handsfree/index.html",
+    "sha256": "0bf1a152d57c7ba9acd2ef81b880f75ca6f0d9c56c3d4fd4bfb5ed58d7c90643"
+   },
+   "bundle": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/client/dist-handsfree/assets/index-DT744F2X.js",
+    "sha256": "f6e6ce29ae57623daeb1c6645fcbd177c7fdd85ea9564a7fbd26e7d2e0fe3af2"
+   },
+   "engine_source": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/client/handsfree/engine.ts",
+    "sha256": "52214485a14ee35aedc6b93cffdac47acb23bdfff05b85b5c2b6b8223abf08ca"
+   },
+   "entry": "Tap to ask (engine.tapToSpeak: identical capture -> /hf/triage path as a wake word, without the phrase)",
+   "decide_mode": "sidecar /hf/triage: Fluid STT -> Jev actions.decide + addressed/needs_dialogue -> decide_route(); escalate => seeded live call (prefill)"
+  },
+  "browser": {
+   "engine": "headless Google Chrome",
+   "version": "158.0.8127.88",
+   "driver": "playwright-core 1.48.2",
+   "virtual_mic": "getUserMedia replaced by a WebAudio MediaStreamDestination fed in real time (scripts/voice-reference/instrument.js); page audio processing unchanged"
+  }
+ },
+ "sidecar": {
+  "service": "hf-alba-sidecar.service",
+  "script": {
+   "path": "/opt/stacks/personaplex/wt-handsfree/handsfree/sidecar.py",
+   "sha256": "c8a7f2cd54e6868455327fb400612f025a1c9b257d5d72af73c075eb8df8ad96"
+  },
+  "env": {
+   "HF_WORKER": "caller",
+   "HF_SPECULATE": "1",
+   "HF_SEARCH_PROVIDER": "exa",
+   "HF_TTS_REMOTE_URL": "http://127.0.0.1:18993/tts",
+   "HF_MOSHI_DIR": "/opt/stacks/personaplex/wt-handsfree/moshi",
+   "PYTHONPATH": "/opt/stacks/personaplex/wt-playback-ack/moshi",
+   "VOICE_WORKER_DIR": "/opt/stacks/personaplex/wt-playback-ack/worker"
+  },
+  "thresholds": {
+   "ADDRESSED_MIN": 0.5,
+   "DIALOGUE_MIN": 0.6
+  },
+  "stt": "Fluid Speech Pro (baken-voice-fluid, 127.0.0.1:8882)",
+  "router": "TypeSafe Jev (jev-latest)",
+  "caller_agent": "Letta voice-caller (Haiku) via local App Server"
+ },
+ "duplex_server": {
+  "service": "personaplex-staged.service",
+  "pid_cmd": "moshi.server --port 8998 --hf-repo kyutai/personaplex-rl-seamless",
+  "pythonpath": "/opt/stacks/personaplex/wt-handsfree/moshi",
+  "source_git": {
+   "worktree": "/opt/stacks/personaplex/wt-handsfree",
+   "head": "1e1a04826d7aea6baed196d400912c8308f74708",
+   "dirty_files": [
+    "M moshi/moshi/helper.py",
+    " M moshi/moshi/models/lm.py",
+    " M moshi/moshi/server.py",
+    " M moshi/moshi/speech_norm.py",
+    "?? moshi/moshi/voice_cache.py"
+   ]
+  },
+  "files": {
+   "server.py": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/moshi/moshi/server.py",
+    "sha256": "5c852b039572343c74d04e53d60f2c2446a8c8b3469feeea41c2fff5fce09c1a"
+   },
+   "helper.py": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/moshi/moshi/helper.py",
+    "sha256": "24c1d9762f12283c25ef72ef872384ef0c108d7322b932e5c047093a1d50940a"
+   },
+   "models/lm.py": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/moshi/moshi/models/lm.py",
+    "sha256": "adbb206d7b593204649f93855dd6ff9134fc9a1ab7ec8f75ef64e1ae4619898b"
+   },
+   "voice_cache.py": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/moshi/moshi/voice_cache.py",
+    "sha256": "8f1d3f1c29b69bb117eeab0fb31aee0f64083cd09ec771f993650ff5fb09c19f"
+   },
+   "speech_norm.py": {
+    "path": "/opt/stacks/personaplex/wt-handsfree/moshi/moshi/speech_norm.py",
+    "sha256": "b873501775377292d8a5efa4b710fe29dedebd4506f9728a6811227f0e400508"
+   }
+  },
+  "features": "seed_prefill=1, voice token cache"
+ },
+ "adapter": {
+  "note": "Baken's live adapter; NOT in the reference path (the browser clients talk to the duplex server directly / via the sidecar). Pinned so Baken runs can be matched to this pack.",
+  "service": "baken-voice-live.service (127.0.0.1:8999 -> 8998)",
+  "git": null,
+  "server_py": {
+   "path": "/opt/voice-live/server.py",
+   "sha256": "0c49997760fc0cf7a5ee864a85df479c494aa579153f692112747bb9caa1f652"
+  },
+  "oggopus_py": {
+   "path": "/opt/voice-live/oggopus.py",
+   "sha256": "8c4606a7191aae7b7e367368b29a6f0a9a141a84cc8c1fc646d0dcc83cf55f77"
+  }
+ },
+ "model": {
+  "hf_repo": "kyutai/personaplex-rl-seamless",
+  "hf_revision": "3fa800309a4b743a8a6d764253eb45def0334afc",
+  "moshi_weight": {
+   "path": "/opt/stacks/personaplex/model/model.safetensors",
+   "hf_etag_sha256": "09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50",
+   "bytes": 16742874024
+  },
+  "mimi_weight": {
+   "path": "/opt/stacks/personaplex/model/tokenizer-e351c8d8-checkpoint125.safetensors",
+   "hf_etag_sha256": "ff6a7d19f3b9fecb4293ac6fa6366f165c356442aa5a9615ce649e57f374f0f6",
+   "bytes": 384644900
+  },
+  "text_tokenizer": {
+   "path": "/opt/stacks/personaplex/model/tokenizer_spm_32k_3.model",
+   "sha256": "78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d"
+  },
+  "precision": "bf16 (staged server)"
+ },
+ "voice": {
+  "voice_prompt": {
+   "path": "/opt/stacks/personaplex/voices/alba.wav",
+   "sha256": "46264e83cb99115c3d210260e029117566d9c64f20266d10daa78107759ede3e"
+  },
+  "text_prompt": "You are Alba, a warm, easygoing AI companion. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. After relaying an answer, give the user room to respond.",
+  "server_tune": "patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250"
+ },
+ "input_tts": {
+  "engine": "Pocket TTS 4.0.1 (hf-pocket-tts, 127.0.0.1:18991)",
+  "voice": "marius (user voice; Alba uses a different voice)",
+  "sample_rate": 24000
+ },
+ "stt_check_engine": "Fluid Speech Pro (127.0.0.1:8882) - check only, never the expected transcript",
+ "baken_client_refs": {
+  "note": "Baken's live client is not on origin/main yet",
+  "origin/letta/voice-refusal-text": "f8cc3181204d844be962c23cd2702b5e653c4343",
+  "origin/letta/voice-live-c3": "0a744ed88aae18783e138307b66acb1444e1ccb5",
+  "path": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/live/"
+ },
+ "findings": {
+  "tea_coffee_8443": "In-call helper routes the question as a lookup: filler ('One sec.'/'Let me check.') then ONE injected helper answer (one answer segment). Transcript/route visible only as the helper `checking` event ~1.0 s after last voiced sample; first rendered reply ~2.9-3.5 s.",
+  "tea_coffee_8444": "Decide triage escalates (needs_dialogue 0.77, why=needs_dialogue) ~1.0 s after last voiced sample; seed prefilled (ok, ~50 frames, ~0.47 s server) ~1.8-2.2 s; duplex model answers natively, first rendered ~2.4-2.6 s; one answer, no helper item.",
+  "long_context": "b2 (seeded call + 5 history turns, ~55 s of context, then the same question): one on-topic answer, first rendered +3689 ms, no repetition -> ~1 min of context does not break the reference reply. b3 (one 7.9 s opening utterance ending in the question): Decide routed DIRECT (needs_dialogue 0.45 < 0.6), no live call -> a routing outcome, not a context failure.",
+  "lookup": "8443: turn 1 answered for Toronto ('I don't know where you are'); turn 2 merged by the helper into 'Where's the nearest Walmart to Georgetown, Ontario?', old answer interrupted, new answer 'Supercentre at three hundred Guelph Street in Georgetown' with Exa evidence (sidecar caller_tool_return hits=5 'Walmart Supercenter in Georgetown, ON'). 8444: turn 1 direct lookup (Toronto); the follow-up is triaged alone as escalate/small_talk and Alba talks about the town -> the reference itself loses the follow-up context on the hands-free path.",
+  "interruption": "8443: barge-in fired at n24=84010 rendered samples after the first audible reply frame; server helper paused at +7844, interrupted at +9677 (reason utterance; segment 37.2 interrupted, 37.3 cancelled), merged follow-up answered once.",
+  "transcription_reference": "Input only (no Baken run yet). Fluid cross-check exact except 'thirty seven' for 'thirty-seven'.",
+  "late_unprompted": "a2: after the single answer, the duplex model spoke an extra unprompted line at +61 s (not a repeat). Reported as late_unprompted_audio_ms in the trace."
+ },
+ "caveats": [
+  "8443 bundle sends playback acks (0x08) but the server logged 'playback acks: {}' on every 8443 run (8444 runs: ok=N), so segment played/played_words stay 0 on 8443: use rendered-audio timing as the 8443 truth.",
+  "Text/audio seeds are random per call, as on the real pages: compare structure and timing, not wording.",
+  "Page end-of-speech mark (last loud block) is ~150-170 ms earlier than this pack's zero (last voiced sample).",
+  "Duplex server runs from a dirty worktree (dirty_files + file sha256 pinned). /opt/voice-live is not a git repo: adapter pinned by file sha256.",
+  "Machine verdict uses Fluid STT + text checks only; every run needs a human listen of reply_rendered.wav before it is gold.",
+  "Each run is a real call on the shared demo: check /hf/metrics idle (duplex_active 0, no recent events) first."
+ ],
+ "rerun": [
+  "node scripts/voice-reference/run.mjs call8443 /opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav <out> --hold-s 22",
+  "node scripts/voice-reference/run.mjs handsfree8444 /opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav <out> --hold-s 22 [--history <json list of wavs>] [--interrupt <wav> --interrupt-at-24k 84000] [--gap-quiet-s 3]",
+  "python3 scripts/voice-reference/trace.py <out> [--expect-topic tea,coffee]   # needs numpy",
+  "python3 scripts/voice-reference/build_manifest.py"
+ ],
+ "inputs": {
+  "tea_coffee_q_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/tea_coffee_q_24k.wav",
+   "sha256": "9f905b4ca02535c3278a03828367a14320e32cba53441a1f8fd630391e85038b",
+   "role": "canonical utterance (first deliverable)",
+   "transcript": "Help me choose between tea and coffee.",
+   "transcript_source": "TTS input text; checked by the author against the synthesized audio (not STT output)"
+  },
+  "mic_8443_tea_coffee_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+   "sha256": "b46917b568e35cff1799e1b89e7e844c492af314aa4e39518990ed94281e7b72",
+   "role": "virtual mic for path (a) call8443",
+   "derived_from": "tea_coffee_q_24k.wav",
+   "layout": "14.0 s silence (greeting window) + utterance (2x linear upsample) + 40 s silence"
+  },
+  "mic_8444_tea_coffee_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav",
+   "sha256": "baf844bc1b401335a20211c6e51b2eee9f5092eab5fb0a4af330ac97a4b5e32d",
+   "role": "virtual mic for path (b) handsfree8444",
+   "derived_from": "tea_coffee_q_24k.wav",
+   "layout": "1.5 s silence + utterance (2x linear upsample) + 45 s silence"
+  },
+  "mic_incall_tea_coffee_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_incall_tea_coffee_48k.wav",
+   "sha256": "e0bc91d41d03dc09cbaf5bc6cb22456ea970b35b1c336306f035cc3d9fc283f0",
+   "role": "final in-call turn after history (b2)",
+   "derived_from": "tea_coffee_q_24k.wav",
+   "layout": "0.3 s silence + utterance + 2 s silence"
+  },
+  "long_opening_q_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/long_opening_q_24k.wav",
+   "sha256": "7586dff4b811d2880e56b095dd4337537ff8b6b423f249d40e04530e19e68f73",
+   "role": "single long opening utterance (b3)",
+   "transcript": "I just got back from a long walk with my dog, it was cold but nice, and now I'm home and want something warm to drink while I read. Help me choose between tea and coffee.",
+   "transcript_source": "TTS input text (two syntheses joined, 0.35 s pause); author-checked"
+  },
+  "mic_8444_long_opening_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_8444_long_opening_48k.wav",
+   "sha256": "9b7f6e12d8dc9a4b479909450d298176d64f18fd7e68db65a0e0fc579181ecc1",
+   "role": "virtual mic for b3",
+   "derived_from": "long_opening_q_24k.wav"
+  },
+  "transcription_ref_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/transcription_ref_24k.wav",
+   "sha256": "29ccf5c81feb847c75c131c2f3210db577bef6beeb49c4b60fa01f9c2dba1079",
+   "role": "desktop transcription reference (draft fixture, not yet run through Baken)",
+   "transcript": "Yesterday Priya Raman ordered thirty-seven boxes of oranges for the picnic.",
+   "transcript_source": "TTS input text; author-checked",
+   "anchors": {
+    "first_word": "Yesterday",
+    "proper_name": "Priya Raman",
+    "number": "thirty-seven (37)",
+    "final_word": "picnic"
+   }
+  },
+  "mic_transcription_ref_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_transcription_ref_48k.wav",
+   "sha256": "b4337ca630c3fce8f0206581a6c2402f485c246106d8f54f6d6c5ff1d3777d46",
+   "role": "virtual mic for the transcription reference",
+   "derived_from": "transcription_ref_24k.wav"
+  },
+  "lookup_walmart_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/lookup_walmart_24k.wav",
+   "sha256": "cc6f062ed1a0a37c4a7127539086a3c61d72f968da9d72e467f364a83629b957",
+   "role": "lookup turn 1",
+   "transcript": "Where's the nearest Walmart?",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "mic_lookup_walmart_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_lookup_walmart_48k.wav",
+   "sha256": "7f2a71a910f741affdd0a086732a4ae79309a262a10331f0c0a51a71914d2b51",
+   "role": "virtual mic, lookup turn 1 (1 s lead)",
+   "derived_from": "lookup_walmart_24k.wav"
+  },
+  "lookup_georgetown_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/lookup_georgetown_24k.wav",
+   "sha256": "6343045645fac613ff124af821106facbbdaff4b817c07c8b3e761245ffeb6e5",
+   "role": "lookup turn 2 (follow-up)",
+   "transcript": "Georgetown, Ontario.",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "mic_lookup_georgetown_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_lookup_georgetown_48k.wav",
+   "sha256": "474af44df70a8ea7c07468bbef79252cb5327e0d412208082265ce68995a0a83",
+   "role": "virtual mic, lookup turn 2",
+   "derived_from": "lookup_georgetown_24k.wav"
+  },
+  "interrupt_bargein_24k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/interrupt_bargein_24k.wav",
+   "sha256": "266abcfa6738ee900e26434115be1e8a7d482bfce1fb45d1e9127024453fcdfb",
+   "role": "barge-in utterance",
+   "transcript": "Wait, which one has less caffeine?",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "mic_interrupt_bargein_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/mic_interrupt_bargein_48k.wav",
+   "sha256": "cd8f529d9629b2e65bdb520e120ab2c60face66a864ee723a24a3d86d80738e4",
+   "role": "virtual mic, barge-in",
+   "derived_from": "interrupt_bargein_24k.wav"
+  },
+  "hist_1_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/hist_1_48k.wav",
+   "sha256": "473a98b97291dd23c0f1444d5e20015837d361d9fb81c7aae8dd93ba902b5b04",
+   "role": "history turn (b2)",
+   "transcript": "Hi Alba, how is your day going?",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "hist_2_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/hist_2_48k.wav",
+   "sha256": "7d3481a8eaa1a2b178c3d2e14c10756b9a7f1809156fd9f0b062f55272a208d0",
+   "role": "history turn (b2)",
+   "transcript": "I just got back from a long walk along the river with my dog.",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "hist_3_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/hist_3_48k.wav",
+   "sha256": "dd77688498dc4acaef7b9a6cfce18feea4e580e49c822054e4b8d4894b7bce41",
+   "role": "history turn (b2)",
+   "transcript": "It was cold, but really nice. Most of the leaves are gone now.",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "hist_4_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/hist_4_48k.wav",
+   "sha256": "c312e27778b1799d8eb1a0db62296bde27bb05bc08fae49fc28957909e69ed5f",
+   "role": "history turn (b2)",
+   "transcript": "My neighbour was raking his yard and we talked for a while about his garden.",
+   "transcript_source": "TTS input text; author-checked"
+  },
+  "hist_5_48k.wav": {
+   "store_path": "/opt/meridian/voice-reference/inputs/hist_5_48k.wav",
+   "sha256": "a4e5c56b376657514bf249e5d273c31c28c17ae2d0c4b6932126b57b22a5d64e",
+   "role": "history turn (b2)",
+   "transcript": "Now I'm home and I want something warm to drink while I read.",
+   "transcript_source": "TTS input text; author-checked"
+  }
+ },
+ "runs": {
+  "a1_call8443": {
+   "case": "tea_coffee",
+   "path": "a: 8443 manual call, question after greeting",
+   "status": "reference",
+   "trace": "traces/a1_call8443/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1014,
+    "route_decision": 1014,
+    "seed_received": "MISSING",
+    "first_reply_audio": 2856,
+    "first_rendered": 2925
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Mmm, one sec. Choose coffee if you want a quick endorphin strong lift, or tea if you want something gentler that you can sip all day, all day.",
+   "store": {
+    "runs/a1_call8443/capture.json": "ec75f0334a6cec4d1692bcdcf31d73b755e40d2f92e10f6b01abe52b6df1b6d8",
+    "runs/a1_call8443/decoded.s16": "922b54da66f11e0d0de1d26a039671ddf340758e0ada912c1345d7554fd435ab",
+    "runs/a1_call8443/rendered.s16": "09b4573e68cd79945e0ec86669744cf50c6d4eaa0c48b035c4faf16c9a32213f",
+    "runs/a1_call8443/reply_decoded.wav": "4cac76ce322af96a2985ac1cf122f7d7f8a1f3efcc5b445253194a92a24afbf9",
+    "runs/a1_call8443/reply_rendered.wav": "f5affeec1adc21f24e15987d6a978c6cf45c74a3292a7bf394f9e0c6d19c78e1"
+   }
+  },
+  "a2_call8443": {
+   "case": "tea_coffee",
+   "path": "a: 8443 manual call (repeat)",
+   "status": "reference",
+   "trace": "traces/a2_call8443/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1017,
+    "route_decision": 1017,
+    "seed_received": "MISSING",
+    "first_reply_audio": 3367,
+    "first_rendered": 3518
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "One sec. Since it's late afternoon, tea is the safer pick, it has less caffeine and won't keep you up tonight. Coffee gives a stronger kick, great if you need energy, but maybe avoid too much before bed. What do you think?",
+   "store": {
+    "runs/a2_call8443/capture.json": "68646a2168f00f97fced69ea2ed84139497c8de7e9a1b1a5f8d264d2c2898a4f",
+    "runs/a2_call8443/decoded.s16": "edb1f6d1a9cdeffbe029bb7f7199dd61f38e39059589750a9d8363e7ec22e65a",
+    "runs/a2_call8443/rendered.s16": "0c8c1e36729a68777dc00c646a777184b29d91f158a6cd5c2311b55c5daaea23",
+    "runs/a2_call8443/reply_decoded.wav": "c02398bda3703ca01fca9206a78ce6452e46cbef5286e5d2118e53cea5b1b4d9",
+    "runs/a2_call8443/reply_rendered.wav": "461c900ae1c3ec6ccb160dd4a554e7347afd45d4cab9ded610e88dbc60f0ec99"
+   }
+  },
+  "b1_handsfree8444": {
+   "case": "tea_coffee",
+   "path": "b: 8444 hands-free, Decide triage -> escalate -> seeded live call",
+   "status": "reference",
+   "trace": "traces/b1_handsfree8444/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 960,
+    "route_decision": 960,
+    "seed_received": 1836,
+    "first_reply_audio": 2321,
+    "first_rendered": 2414
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Hmm, both tea and coffee have their perks. If you want a calm morning, you might go for tea. It's gentle, the aroma can be soothing. If you prefer a boost, coffee can do that, it gives you that jolt of energy. You could try a blend, like green tea with a touch of cinnamon, that way you get the taste of tea and the kick of coffee. What do you feel like today?",
+   "store": {
+    "runs/b1_handsfree8444/capture.json": "e90a405d1c4fd532069b748be8d8dbb39acfd5d3e28d84801f0ef247291843cf",
+    "runs/b1_handsfree8444/decoded.s16": "413487f5c33ca0299a9429ee2cc9ca68e3d752fb4ad60cab56ec9213eccbfbfb",
+    "runs/b1_handsfree8444/rendered.s16": "f7958b6f523e29de54c27315fb04f37faf82d480fcb9953a866a2131a98bc5fe",
+    "runs/b1_handsfree8444/reply_decoded.wav": "471c849fb3c32e3ac80076b41e12e9a73234c322a0f08eb22683051404105273",
+    "runs/b1_handsfree8444/reply_rendered.wav": "33040c266d89bce9c9165bf895bb940d3edef51f68b00bb7d4942d473e90b03e"
+   }
+  },
+  "b1r2_handsfree8444": {
+   "case": "tea_coffee",
+   "path": "b: 8444 (repeat)",
+   "status": "reference",
+   "trace": "traces/b1r2_handsfree8444/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1091,
+    "route_decision": 1091,
+    "seed_received": 2168,
+    "first_reply_audio": 2547,
+    "first_rendered": 2588
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Hmm, tea is calm and soothing. It's low on caffeine. Coffee is stimulating with a higher caffeine kick. If you want a boost, go with coffee. If you want something gentle, try tea. That's the usual trade-off. Which do you prefer?",
+   "store": {
+    "runs/b1r2_handsfree8444/capture.json": "93526cbe4996237bcc1453f8db5f14fcbd79f8600bb2b21a16a938af6a53ba76",
+    "runs/b1r2_handsfree8444/decoded.s16": "deb48abd710ec2ad0e42d8395746601b413f1deadc7e82ede6dca02cc1f22c77",
+    "runs/b1r2_handsfree8444/rendered.s16": "19d814a3b7a92ead03b89c6c6abc1577e07cd62618b9fa57b7868836fd68b67c",
+    "runs/b1r2_handsfree8444/reply_decoded.wav": "b7fe31d3e905eefc56cc86e77564ede5bae93f21997b9a41ea7018328ce3ee4a",
+    "runs/b1r2_handsfree8444/reply_rendered.wav": "f87b0f807a822895eee92a9197e71094ae44579ce1461149ca7e7873c1efd764"
+   }
+  },
+  "b2_handsfree8444_history": {
+   "case": "tea_coffee_long_history",
+   "path": "b with 5 in-call history turns before the same final question",
+   "status": "reference",
+   "trace": "traces/b2_handsfree8444_history/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1201,
+    "route_decision": 1201,
+    "seed_received": "MISSING",
+    "first_reply_audio": 3589,
+    "first_rendered": 3689
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Let me check. Go with tea. It's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work.",
+   "store": {
+    "runs/b2_handsfree8444_history/capture.json": "ca32641d75043056058dbc7fb24179bff4ba5499cade3b458f8e0f3ecda5faa0",
+    "runs/b2_handsfree8444_history/decoded.s16": "0a08105c8aece5ee5feead41ce16def88475e8e874cb56bda7da8229c484aa73",
+    "runs/b2_handsfree8444_history/rendered.s16": "64657c0261495393f522abcff8cf8f61e02e1fd5f1212164cdd0200e1dd047a0",
+    "runs/b2_handsfree8444_history/reply_decoded.wav": "c10ae591b0dc243f824da5a9dee885ead4d2260315797d46ea82703d5322b3f4",
+    "runs/b2_handsfree8444_history/reply_rendered.wav": "6bf8284d0120ea62def3c4bc9f086ed879a71e1022ade1faaf4ae95148149d5c"
+   }
+  },
+  "b3_handsfree8444_long_opening": {
+   "case": "tea_coffee_long_opening",
+   "path": "b with one long opening utterance ending in the same question",
+   "status": "reference (routed direct, not escalated: no live call; see notes)",
+   "trace": "traces/b3_handsfree8444_long_opening/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1454,
+    "route_decision": 1454,
+    "seed_received": "MISSING",
+    "first_reply_audio": "MISSING",
+    "first_rendered": "MISSING"
+   },
+   "machine_verdict": "FAIL",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "",
+   "store": {
+    "runs/b3_handsfree8444_long_opening/capture.json": "6222176de823782ddd73fcfabc0394f02f10980f7a009e29c6e7b60250905b97",
+    "runs/b3_handsfree8444_long_opening/decoded.s16": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/b3_handsfree8444_long_opening/rendered.s16": "8c91a08e1cd0ee72a633119928f0c718c920dc37640868e70e900b274ba7d69c",
+    "runs/b3_handsfree8444_long_opening/reply_decoded.wav": "d8ddcc0cb152ee0adc55b0cf22891fc978781a178cb466cab762ee0129524635",
+    "runs/b3_handsfree8444_long_opening/reply_rendered.wav": "20816d0beceee8543100c5e4a4e5672401170651aff1023594b53fcd21c73d8f"
+   }
+  },
+  "b3x_INVALID_split_opening": {
+   "case": "tea_coffee_long_opening",
+   "status": "INVALID input (1.3 s internal pause split the utterance; only the history part was triaged); kept for transparency",
+   "trace": "traces/b3x_INVALID_split_opening/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": -1513,
+    "route_decision": -1513,
+    "seed_received": 23,
+    "first_reply_audio": 460,
+    "first_rendered": 517
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Hmm, maybe tea or coffee. Tea is soothing for reading. Coffee gives a boost. What do you prefer?",
+   "store": {
+    "runs/b3x_INVALID_split_opening/capture.json": "85c5f089a8503759b8192741c53bf443f080f691bb92491f18f8f3f9f9e060c4",
+    "runs/b3x_INVALID_split_opening/decoded.s16": "b325591a8446d451a5dc83b6904af333e22d7b84d7492036d38f655fa3cca99d",
+    "runs/b3x_INVALID_split_opening/rendered.s16": "3e4e0715a66c05641082d85cb598114425d9b3ec396546ba7b0c55a43d266fdf",
+    "runs/b3x_INVALID_split_opening/reply_decoded.wav": "4dcd2fa58555eb4321b2d5e8356a688d1bd69dd137134c78f7f94e5e525189dd",
+    "runs/b3x_INVALID_split_opening/reply_rendered.wav": "ad11b8094b84e4b63a974de5cccab7affb14d8d799175bc46dd13b9658354101"
+   }
+  },
+  "c2_lookup_call8443": {
+   "case": "lookup_walmart_georgetown",
+   "path": "8443 manual call, two in-call turns",
+   "status": "reference",
+   "trace": "traces/c2_lookup_call8443/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 999,
+    "route_decision": 999,
+    "seed_received": "MISSING",
+    "first_reply_audio": 3325,
+    "first_rendered": 3409
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Let me check. The nearest Walmart is the Supercenter at Highway 300 Gulf Street in Georgetown, and it's open now until 10 pm.",
+   "store": {
+    "runs/c2_lookup_call8443/capture.json": "89e78e1bc5b5582a91c0e5df575e59783ae2fd2c1f5e7ab260d8ec89ad9eed18",
+    "runs/c2_lookup_call8443/decoded.s16": "7198ae37719536bccbe5a2c4b0cc1d255b2406fe95037e0e5586c6f43b95ed81",
+    "runs/c2_lookup_call8443/rendered.s16": "d09e6d3b8064915cc04b2a52e9356b670b5cd2e7a291a94194d56c3e96d0bebf",
+    "runs/c2_lookup_call8443/reply_decoded.wav": "047ad1f49173d2378e6bd938b9254bc8fa29f4efa131b65cd49513d37d32a4e2",
+    "runs/c2_lookup_call8443/reply_rendered.wav": "2fa3758c474e7ca5c8f86a204ff2436480d7f6772a93a91e4779d71371b9ca2a"
+   }
+  },
+  "c2b_lookup_handsfree8444": {
+   "case": "lookup_walmart_georgetown",
+   "path": "8444: turn 1 direct lookup, turn 2 follow-up",
+   "status": "reference (follow-up lost its context: escalated as small talk)",
+   "trace": "traces/c2b_lookup_handsfree8444/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 995,
+    "route_decision": 995,
+    "seed_received": 1704,
+    "first_reply_audio": 2090,
+    "first_rendered": 2176
+   },
+   "machine_verdict": "FAIL",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Georgetown's a little town in Ontario. It's on the Niagara Escarpment. It was first settled by British loyalists after the war. They built a lot of stone houses there. You can still see some of the old stone buildings. They have a big wine region there too. People come to visit the vineyards and the wineries. There's a nice park on the escarpment. Oh, and the town's historic center is a UNSEC site.",
+   "store": {
+    "runs/c2b_lookup_handsfree8444/capture.json": "123ca6286eab390d14d382774fd1399ca4861b5ed2cbc7995357050b83212a6d",
+    "runs/c2b_lookup_handsfree8444/decoded.s16": "5a7a2d90122a1e730be2c1259db428e4063b75b0da1ff3ece2c764493aaf4645",
+    "runs/c2b_lookup_handsfree8444/rendered.s16": "e5ff9d98d3c2516dfcf75190fa04dde09637742ff5ecbf4ed75abbdc292ff6e3",
+    "runs/c2b_lookup_handsfree8444/reply_decoded.wav": "ff41476b2758f52b8b93b5ba6194d6b1add80bf68ee7187453601f7cd775a6d1",
+    "runs/c2b_lookup_handsfree8444/reply_rendered.wav": "5d731a9a6b90a9bcce7523a7d962057dc6592dece1f8b5be404533a5aefd5edf"
+   }
+  },
+  "c3_interrupt_call8443": {
+   "case": "interruption",
+   "path": "8443 manual call, barge-in fired at 84000 rendered samples @24 kHz after the first audible reply frame",
+   "status": "reference",
+   "trace": "traces/c3_interrupt_call8443/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 1065,
+    "route_decision": 1065,
+    "seed_received": "MISSING",
+    "first_reply_audio": 2923,
+    "first_rendered": 2994
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Hmm, let me think, check quickly. Toose tea if you want something gentle or calming, since it's slow. Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all.",
+   "store": {
+    "runs/c3_interrupt_call8443/capture.json": "87844d5dbdb2c3bec75bc32f82fc86576c8da45e5253d2d4858b18d27a2599d3",
+    "runs/c3_interrupt_call8443/decoded.s16": "970e42856d6fbce11a4d845ed88c26e6f6c4fcc15468bb4127f6226d2fc2bb4c",
+    "runs/c3_interrupt_call8443/rendered.s16": "6b42baa27ca014472a321b7867de45a1e87e3cf1e8000bac5927a0af108d36e1",
+    "runs/c3_interrupt_call8443/reply_decoded.wav": "b9c50669ed43d708a40b52f7b6a3137458f3c3c71542fc9a874634448ce8695d",
+    "runs/c3_interrupt_call8443/reply_rendered.wav": "43ebc1f88f192faf745ec79f583fd18698a745979987e3bf6354749d0c929908"
+   }
+  },
+  "c3x_INVALID_late_arm": {
+   "case": "interruption",
+   "status": "INVALID trigger (armed after the reply finished; fired on a later unprompted line); kept for transparency",
+   "trace": "traces/c3x_INVALID_late_arm/trace.json",
+   "timeline_ms": {
+    "last_voiced_input": 0,
+    "final_transcript": 973,
+    "route_decision": 973,
+    "seed_received": "MISSING",
+    "first_reply_audio": 3299,
+    "first_rendered": 3425
+   },
+   "machine_verdict": "PASS",
+   "human_listen": "REQUIRED (not yet done)",
+   "stt_check": "Let me check. Choose tea for a gentle, lifter coffee that's easier on sleep this late in the afternoon or coffee if you need a strong energy boost.",
+   "store": {
+    "runs/c3x_INVALID_late_arm/capture.json": "e79471d96b539f38d7ba4887ae30d7b9af5a29dff979bab8085ba7d54ba47113",
+    "runs/c3x_INVALID_late_arm/decoded.s16": "c5051652bc4674768158990cd168c64e5e1e2f78a8e1393cfe5e9dd51ee278fc",
+    "runs/c3x_INVALID_late_arm/rendered.s16": "fa8e9ceae19a358cc1f5367fd8dc0a466dea1e8b123e8789bcef39c5b09975b9",
+    "runs/c3x_INVALID_late_arm/reply_decoded.wav": "36ef033072967198e01631a00b35e2c60a31bd0e2294cbb010280046a9d24f02",
+    "runs/c3x_INVALID_late_arm/reply_rendered.wav": "8cb680dcbc7086cb198a4ea110273248f4559ce33f2d599c37afd4b65a903128"
+   }
+  }
+ },
+ "tools": {
+  "run.mjs": {
+   "path": "/opt/stacks/letta-mobile/.letta/worktrees/voice-reference-pack/scripts/voice-reference/run.mjs",
+   "sha256": "f37237e06d48f121324880c143996378feb9522b33c59ea60dd5a7048b0303f8"
+  },
+  "instrument.js": {
+   "path": "/opt/stacks/letta-mobile/.letta/worktrees/voice-reference-pack/scripts/voice-reference/instrument.js",
+   "sha256": "81bb39f53d90611d19af3f9ac06be24138831993ed20a3e8ffaad84baa13a0bf"
+  },
+  "trace.py": {
+   "path": "/opt/stacks/letta-mobile/.letta/worktrees/voice-reference-pack/scripts/voice-reference/trace.py",
+   "sha256": "06cf35a909ca108a17e3d7a4bec925874b4a61fb81087ed3d9d417f04a116299"
+  },
+  "build_manifest.py": {
+   "path": "/opt/stacks/letta-mobile/.letta/worktrees/voice-reference-pack/scripts/voice-reference/build_manifest.py",
+   "sha256": "211bc25870a52f1a1af292efad3c59aade445892b22082ab37d0b1332012257e"
+  }
+ }
+}

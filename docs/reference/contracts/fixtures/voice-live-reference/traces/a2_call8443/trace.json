@@ -1,0 +1,458 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8443_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 2712960,
+     "firstVoicedIdx": 694648,
+     "lastVoicedIdx": 770309,
+     "started": 1796507126794.0344,
+     "firstVoiced": 1796507141265.8677,
+     "lastVoiced": 1796507142842.1594,
+     "ended": 1796507183314.0344
+    }
+   }
+  ],
+  "kind": "call8443",
+  "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:45:21.146Z",
+  "ended": "2026-12-05T21:46:48.955Z",
+  "notes": [],
+  "greeting": {
+   "observed": true,
+   "handshake_wall": 1796507122082.6
+  },
+  "hf_mode_before_end": null,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8443/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=978895&audio_seed=787017&repetition_penalty_context=64&repetition_penalty=1&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796507142842.1594,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796507143859.4001,
+   "delta_ms": 1017,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796507143859.4001,
+   "delta_ms": 1017,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796507146209.5,
+   "delta_ms": 3367,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796507146360.2498,
+   "delta_ms": 3518,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 1089792,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:39:checking": {
+   "t": 1017,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "39.1": {
+   "kind": "filler",
+   "turn": 39,
+   "first_t": 3141,
+   "state": "sent",
+   "words": 2,
+   "tokens": 3
+  },
+  "helper:39:ready": {
+   "t": 3697,
+   "kind": "lookup",
+   "answer": "Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight."
+  },
+  "helper:39:spoken": {
+   "t": 4080,
+   "kind": "lookup",
+   "answer": "Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight."
+  },
+  "39.2": {
+   "kind": "answer",
+   "turn": 39,
+   "first_t": 4247,
+   "state": "sent",
+   "words": 19,
+   "tokens": 26
+  }
+ },
+ "model_text_before_turn": "Hey, let me know if you have any questions.",
+ "opening_triage": null,
+ "opening_seed": null,
+ "history_turns": [
+  {
+   "wav": "mic_8443_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "One sec. Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight. Coffee gives a stronger kick, great if you need energy, but maybe avoid too much before bed. What do you think? If you want something light and sweet, you",
+ "helper_events": [
+  {
+   "t": 1017,
+   "type": "helper",
+   "id": 39,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 3697,
+   "type": "helper",
+   "id": 39,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight."
+  },
+  {
+   "t": 4080,
+   "type": "helper",
+   "id": 39,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight."
+  }
+ ],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   3518,
+   3921
+  ],
+  [
+   4560,
+   10008
+  ],
+  [
+   10603,
+   14838
+  ],
+  [
+   15372,
+   15839
+  ],
+  [
+   61138,
+   62474
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3286,
+   "s": " One"
+  },
+  {
+   "t": 3531,
+   "s": " sec"
+  },
+  {
+   "t": 3603,
+   "s": "."
+  },
+  {
+   "t": 4348,
+   "s": " Since"
+  },
+  {
+   "t": 4708,
+   "s": " it"
+  },
+  {
+   "t": 4789,
+   "s": "'"
+  },
+  {
+   "t": 4870,
+   "s": "s"
+  },
+  {
+   "t": 5043,
+   "s": " late"
+  },
+  {
+   "t": 5328,
+   "s": " afternoon"
+  },
+  {
+   "t": 5415,
+   "s": ","
+  },
+  {
+   "t": 6016,
+   "s": " tea"
+  },
+  {
+   "t": 6183,
+   "s": " is"
+  },
+  {
+   "t": 6355,
+   "s": " the"
+  },
+  {
+   "t": 6432,
+   "s": " safer"
+  },
+  {
+   "t": 6759,
+   "s": " pick"
+  },
+  {
+   "t": 7300,
+   "s": ":"
+  },
+  {
+   "t": 7487,
+   "s": " it"
+  },
+  {
+   "t": 7668,
+   "s": " has"
+  },
+  {
+   "t": 7840,
+   "s": " less"
+  },
+  {
+   "t": 8012,
+   "s": " caffeine"
+  },
+  {
+   "t": 8583,
+   "s": " and"
+  },
+  {
+   "t": 8744,
+   "s": " won"
+  },
+  {
+   "t": 8823,
+   "s": "'"
+  },
+  {
+   "t": 8921,
+   "s": "t"
+  },
+  {
+   "t": 9007,
+   "s": " keep"
+  },
+  {
+   "t": 9197,
+   "s": " you"
+  },
+  {
+   "t": 9365,
+   "s": " up"
+  },
+  {
+   "t": 9557,
+   "s": " tonight"
+  },
+  {
+   "t": 9639,
+   "s": "."
+  },
+  {
+   "t": 10430,
+   "s": " Coffee"
+  },
+  {
+   "t": 10724,
+   "s": " gives"
+  },
+  {
+   "t": 10874,
+   "s": " a"
+  },
+  {
+   "t": 10950,
+   "s": " stronger"
+  },
+  {
+   "t": 11250,
+   "s": " kick"
+  },
+  {
+   "t": 11332,
+   "s": ","
+  },
+  {
+   "t": 11773,
+   "s": " great"
+  },
+  {
+   "t": 11990,
+   "s": " if"
+  },
+  {
+   "t": 12136,
+   "s": " you"
+  },
+  {
+   "t": 12209,
+   "s": " need"
+  },
+  {
+   "t": 12360,
+   "s": " energy"
+  },
+  {
+   "t": 12438,
+   "s": ","
+  },
+  {
+   "t": 12947,
+   "s": " but"
+  },
+  {
+   "t": 13106,
+   "s": " maybe"
+  },
+  {
+   "t": 13348,
+   "s": " avoid"
+  },
+  {
+   "t": 13733,
+   "s": " too"
+  },
+  {
+   "t": 13878,
+   "s": " much"
+  },
+  {
+   "t": 14161,
+   "s": " before"
+  },
+  {
+   "t": 14375,
+   "s": " bed"
+  },
+  {
+   "t": 14448,
+   "s": "."
+  },
+  {
+   "t": 15121,
+   "s": " What"
+  },
+  {
+   "t": 15195,
+   "s": " do"
+  },
+  {
+   "t": 15270,
+   "s": " you"
+  },
+  {
+   "t": 15353,
+   "s": " think"
+  },
+  {
+   "t": 15430,
+   "s": "?"
+  },
+  {
+   "t": 60883,
+   "s": " If"
+  },
+  {
+   "t": 61039,
+   "s": " you"
+  },
+  {
+   "t": 61121,
+   "s": " want"
+  },
+  {
+   "t": 61273,
+   "s": " something"
+  },
+  {
+   "t": 61599,
+   "s": " light"
+  },
+  {
+   "t": 61829,
+   "s": " and"
+  },
+  {
+   "t": 61996,
+   "s": " sweet"
+  },
+  {
+   "t": 62071,
+   "s": ","
+  },
+  {
+   "t": 62391,
+   "s": " you"
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 17.34,
+  "decoded_s": 17.12,
+  "rendered_loud_s": 6.9,
+  "sha256_rendered_wav": "461c900ae1c3ec6ccb160dd4a554e7347afd45d4cab9ded610e88dbc60f0ec99"
+ },
+ "page_events": [],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "One sec. Since it's late afternoon, tea is the safer pick, it has less caffeine and won't keep you up tonight. Coffee gives a stronger kick, great if you need energy, but maybe avoid too much before bed. What do you think?",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "One sec. Since it's late afternoon, tea is the safer pick: it has less caffeine and won't keep you up tonight. Coffee gives a stronger kick, great if you need energy, but maybe avoid too much before bed. What do you think?",
+  "reply_end_ms": 15839,
+  "late_unprompted_audio_ms": [
+   [
+    61138,
+    62474
+   ]
+  ],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

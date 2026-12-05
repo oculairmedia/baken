@@ -1,0 +1,19 @@
+[92m[HKDR] [0m[92msession closed[0m
+[92m[HKDR] [0m[92mdone with connection[0m
+[95m[OI0I] [0m[95mIncoming connection from 127.0.0.1:34086[0m
+[95m[OI0I] [0m[95mcarryover: (Background, do not mention unless asked: earlier today the user asked you to Verify the nearest Walmart to Georgetown, [0m
+[95m[OI0I] [0m[95maccepted connection[0m
+[95m[OI0I] [0m[95mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 246 system prompt frames in one pass.
+Pinned 246 system prompt frames (max_pinned_frames=512, sliding window 1802 frames).
+[95m[OI0I] [0m[95mdone with system prompts in 496 ms (voice tokens: memory; {"bookkeeping_ms": 352, "transformer_ms": 128, "frames": 246})[0m
+2026-12-05 16:40:01,943 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[95m[OI0I] [0m[95msent handshake bytes[0m
+[95m[OI0I] [0m[95mconnection closed[0m
+2026-12-05 16:42:00,721 - __main__ - INFO - segment summary: {"seg": "34.1", "turn": 34, "kind": "filler", "state": "sent", "tokens": 4, "written": 4, "played": 0, "dropped": 0, "words": 3, "played_words": 0, "frames": [312, 318], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:42:00,722 - __main__ - INFO - segment summary: {"seg": "34.2", "turn": 34, "kind": "answer", "state": "sent", "tokens": 29, "written": 29, "played": 0, "dropped": 0, "words": 24, "played_words": 0, "frames": [330, 400], "raw_len": 125, "raw_sha": "8de3df44", "reason": ""}
+2026-12-05 16:42:00,722 - __main__ - INFO - segment summary: {"seg": "0.1", "turn": 0, "kind": "filler", "state": "sent", "tokens": 7, "written": 7, "played": 0, "dropped": 0, "words": 5, "played_words": 0, "frames": [1094, 1111], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:42:00,722 - __main__ - INFO - segment summary: {"seg": "36.1", "turn": 36, "kind": "filler", "state": "sent", "tokens": 3, "written": 3, "played": 0, "dropped": 0, "words": 2, "played_words": 0, "frames": [1173, 1187], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:42:00,722 - __main__ - INFO - segment summary: {"seg": "36.2", "turn": 36, "kind": "answer", "state": "sent", "tokens": 17, "written": 17, "played": 0, "dropped": 0, "words": 14, "played_words": 0, "frames": [1200, 1241], "raw_len": 79, "raw_sha": "25ba4f72", "reason": ""}
+2026-12-05 16:42:00,722 - __main__ - INFO - playback acks: {}
+2026-12-05 16:42:00,722 - __main__ - INFO - frame timing: n=1463 p50=55.5ms p95=63.0ms p99=65.4ms max=114.3ms over80=1
