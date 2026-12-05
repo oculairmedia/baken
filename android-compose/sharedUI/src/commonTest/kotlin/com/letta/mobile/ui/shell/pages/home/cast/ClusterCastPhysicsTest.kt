@@ -66,6 +66,21 @@ class ClusterCastPhysicsTest {
     }
 
     @Test
+    fun theWholeTileStaysClearOfBothGreetingLines() {
+        val body = CastBody("agent", tile = 100f, bodyShare = BODY_SHARE, activity = 1)
+        val field = CastField(
+            width = 1200f,
+            height = 172f,
+            guards = listOf(Rect(0f, 0f, 180f, 32f), Rect(0f, 36f, 320f, 56f)),
+        )
+        val spots = ClusterCastPhysics(tuning).settle(listOf(body), field, emptyMap())
+        val tile = CastRules.tileRect(body, spots.getValue(body.id))
+        field.guards.forEach { guard ->
+            assertFalse(CastRules.overlaps(tile.inflate(tuning.guardMargin), guard), "tile $tile covers guard $guard")
+        }
+    }
+
+    @Test
     fun aWiderPageFitsMoreMascots() {
         val counts = VIEWPORTS.map { ClusterCastPhysics(tuning).settle(crew, field(it), emptyMap()).size }
         assertTrue(counts.last() > counts.first(), "counts $counts")

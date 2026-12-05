@@ -19,19 +19,22 @@ internal class ClusterCastPhysics(private val tuning: CastTuning) : CastPhysics 
         val ranked = bodies.sortedByDescending { it.activity }
         val gap = if (field.huddled) tuning.huddleGap else tuning.gap
         val spots = cluster.spots(ranked.size, ranked.map { it.tile * it.bodyShare }.average().toFloat() + gap)
-        val placing = Placing(field, gap, field.guards.map { it.inflate(tuning.guardMargin) })
+        val placing = Placing(field, gap)
         ranked.filter { it.id in held }.forEach { body -> placing.put(body, CastRules.keepInside(body, held.getValue(body.id), field)) }
         ranked.filterNot { it.id in held }.forEachIndexed { rank, body ->
             val wanted = Offset(0f, field.height) + spots[rank] - Offset(body.tile / 2f, body.tile / 2f)
-            search.nearest(body, wanted, field, placing.blocked)?.let { placing.put(body, it) }
+            // Keep the whole tile clear of text so its rotation and small nudges cannot cover it.
+            val margin = tuning.guardMargin + body.tile * (1f - body.bodyShare) / 2f
+            val blocked = placing.blocked + field.guards.map { it.inflate(margin) }
+            search.nearest(body, wanted, field, blocked)?.let { placing.put(body, it) }
         }
         return placing.placed
     }
 
     /** The cast placed so far, and what a body still to place must keep clear of. */
-    private class Placing(val field: CastField, val gap: Float, guards: List<Rect>) {
+    private class Placing(val field: CastField, val gap: Float) {
         val placed = LinkedHashMap<String, Offset>()
-        val blocked = guards.toMutableList()
+        val blocked = mutableListOf<Rect>()
 
         fun put(body: CastBody, at: Offset) {
             placed[body.id] = at
