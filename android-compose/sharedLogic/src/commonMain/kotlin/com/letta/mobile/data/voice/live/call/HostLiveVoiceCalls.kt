@@ -6,6 +6,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.device.FrameAudioCapture
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
@@ -136,9 +137,16 @@ private val fixedClientEvents: Map<LiveVoiceCommand, LiveEvent> = mapOf(
     LiveVoiceCommand.End to LiveEvent(LiveEventType.END, reason = "user"),
 )
 
+/**
+ * The voice loop's code for a failed live response's `error`: the host's v2 codes first, then v1's
+ * (and the transport's). An unknown code is the host's own failure, so it is never reported as the
+ * speech server's refusal.
+ */
 private fun liveError(code: String?): VoiceErrorCode = when (code) {
+    "forbidden", "voice.consent_required" -> VoiceErrorCode.PERMISSION_REQUIRED
+    "voice.v2.standby" -> VoiceErrorCode.BUSY
     "voice.busy" -> VoiceErrorCode.BUSY
-    else -> HostVoiceV2ErrorCode.fromWire(code)?.voiceCode ?: VoiceErrorCode.REJECTED
+    else -> HostVoiceV2ErrorCode.fromWire(code)?.voiceCode ?: HostVoiceErrorCode.fromWire(code).voiceCode
 }
 
 private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? {
