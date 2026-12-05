@@ -1,13 +1,8 @@
 package com.letta.mobile.ui.shell.pages.home
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -15,12 +10,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -44,6 +43,9 @@ import com.letta.mobile.ui.mascot.greetingMood
 import com.letta.mobile.ui.shell.pages.home.cast.CastBody
 import com.letta.mobile.ui.shell.pages.home.cast.CastField
 import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
+import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
+import com.letta.mobile.ui.shell.pages.home.cast.CastRules
+import com.letta.mobile.ui.shell.pages.home.cast.CastSlot
 import com.letta.mobile.ui.shell.pages.home.cast.CastTuning
 import com.letta.mobile.ui.shell.pages.home.cast.KuiverCastPhysics
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
@@ -51,29 +53,75 @@ import com.letta.mobile.ui.shell.pages.home.cast.MascotCastSim
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LettaMotionTokens
 import com.letta.mobile.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
 
 /**
  * The greeting's container: its [lines] at the top, a band under them, and the living cast over the
  * whole of it. The container is whatever room the page gives the greeting (the band on a phone, the
  * band and the room beside the lines on a wide page); the cast fills it and never leaves it.
+ *
+ * Cost, by design: the sim settles off the main thread, once per batch of changes, and only when the
+ * cast, the room, a guard or a hand changes; the motion asks for frames only while a mascot moves and
+ * reads nothing in composition, so a settled cast does no work at all per frame and nothing here
+ * recomposes while mascots move. A hidden window or a stopped page gets no frames, and Home off
+ * screen is not composed, so the cast pauses with them.
  */
 @Composable
 internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifier: Modifier, lines: @Composable () -> Unit) {
-    var frame by remember { mutableStateOf(Rect.Zero) }
-    val sim = remember(scene) { MascotCastSim(KuiverCastPhysics(castTuning())) }
-    Box(modifier.onGloballyPositioned { frame = it.boundsInWindow() }) {
+    val stage = remember(scene) { CastStage() }
+    Box(modifier.onGloballyPositioned { stage.place(it.boundsInWindow()) }) {
         Column {
             lines()
             if (cast.agents.isNotEmpty()) Spacer(Modifier.height(GreetingStageHeight + ShellDimens.homeCastGap))
         }
-        if (cast.agents.isNotEmpty() && frame.width > 0f) {
-            CastLayer(CastStage(scene, cast, frame, sim), Modifier.matchParentSize().testTag(HomeGreetingTags.STAGE))
+        if (cast.agents.isNotEmpty()) {
+            CastLayer(CastActors(scene, cast, stage), Modifier.matchParentSize().testTag(HomeGreetingTags.STAGE))
         }
     }
 }
 
-/** What every actor on the stage shares: the greeting [scene], the [cast], the container's window [frame] and the [sim]. */
-private class CastStage(val scene: GreetingScene, val cast: GreetingCast, val frame: Rect, val sim: MascotCastSim)
+/**
+ * The stage's working parts: the container's window [frame] (read only by flows, never in
+ * composition), the [sim] that places the cast, the [motion] that draws it toward its spots, and the
+ * [commands] queue the sim is driven through, so it is only ever touched by one coroutine.
+ */
+@Stable
+internal class CastStage {
+    val frame = mutableStateOf(Rect.Zero)
+    val sim = MascotCastSim(KuiverCastPhysics(castTuning()))
+    val motion = CastMotion(stiffness = Spring.StiffnessMediumLow, enterSeconds = LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND)
+    val commands = Channel<CastCommand>(Channel.UNLIMITED)
+
+    /** The field the sim last placed the cast in, for keeping a hand inside it. */
+    var field: CastField? = null
+
+    fun place(bounds: Rect) {
+        if (frame.value != bounds) frame.value = bounds
+    }
+}
+
+/** A change for the sim, queued by the main thread and applied by the stage's one driver. */
+internal sealed interface CastCommand {
+    fun applyTo(sim: MascotCastSim)
+
+    class Update(private val bodies: List<CastBody>, private val field: CastField) : CastCommand {
+        override fun applyTo(sim: MascotCastSim) = sim.update(bodies, field)
+    }
+
+    class Hold(private val id: String, private val at: Offset) : CastCommand {
+        override fun applyTo(sim: MascotCastSim) = sim.hold(id, at)
+    }
+
+    class Release(private val id: String) : CastCommand {
+        override fun applyTo(sim: MascotCastSim) = sim.release(id)
+    }
+}
+
+/** What every actor on the stage shares: the greeting [scene], the [cast] and the [stage]. */
+private class CastActors(val scene: GreetingScene, val cast: GreetingCast, val stage: CastStage)
 
 /**
  * The cast over the container. Kuiver (behind [MascotCastSim]) settles the crew toward the
@@ -82,87 +130,149 @@ private class CastStage(val scene: GreetingScene, val cast: GreetingCast, val fr
  * agents that found room are the reducer's cast, so its neighbours are the ones the user sees.
  */
 @Composable
-private fun CastLayer(stage: CastStage, modifier: Modifier) {
-    val scene = stage.scene
+private fun CastLayer(actors: CastActors, modifier: Modifier) {
+    val stage = actors.stage
     val registry = LocalMascotRegistry.current
-    val guards = LocalCastGuards.current
-    val density = LocalDensity.current
-    val sim = stage.sim
-    val huddled by remember(scene) { derivedStateOf { scene.state.connection.unsettled && !scene.state.reducedMotion } }
-    val members = lineupMembers(stage.cast.agents, registry, LocalBrandMarkHost.current.available)
-    val bodies = members.map { castBody(it, stage.cast) }
-    BoxWithConstraints(modifier) {
-        val field = CastField(maxWidth.value, maxHeight.value, localGuards(guards, stage.frame, density), huddled)
-        LaunchedEffect(sim, bodies, field) { sim.update(bodies, field) }
-        val spots = sim.spots
-        val onStage = members.filter { !it.mark && it.id in spots }.map { GreetingCastMember(it.id, registry.greetingMood(AgentId(it.id))) }
-        LaunchedEffect(scene, onStage) { scene.send(GreetingInput.Cast(onStage)) }
-        members.forEach { member ->
-            val spot = spots[member.id] ?: return@forEach
-            key(member.id) { CastActor(member, spot, stage) }
+    val members = lineupMembers(actors.cast.agents, registry, LocalBrandMarkHost.current.available)
+    val reduced = LocalReducedMotion.current
+    SideEffect { stage.motion.snap = reduced }
+    CastInputs(actors, members)
+    CastDriver(stage)
+    CastFrames(stage.motion)
+    val slots = stage.motion.slots
+    val onStage = slots.filter { it.id != MARK_ID }.map { GreetingCastMember(it.id, registry.greetingMood(AgentId(it.id))) }
+    LaunchedEffect(actors.scene, onStage) { actors.scene.send(GreetingInput.Cast(onStage)) }
+    Box(modifier) {
+        slots.forEach { slot ->
+            val member = members.firstOrNull { it.id == slot.id } ?: return@forEach
+            key(slot.id) { CastActor(slot, member, actors) }
         }
     }
 }
 
 /**
- * One member on the stage: it fades in where the sim put it (quick, no travel), then settles to each
- * new spot with a critically damped spring (no bounce), follows the hand exactly while dragged, and
- * settles back into the sim when let go. A tapped agent opens its stats card here, so the card
- * anchors to the mascot.
+ * Feeds the sim the cast and the field: the container's size, the guards that reach into it and the
+ * huddle, in the container's dp. Read in a flow, not in composition, and only a real change goes on
+ * (scrolling moves the window rects but not the field).
  */
 @Composable
-private fun CastActor(member: LineupMember, spot: Offset, stage: CastStage) {
-    val sim = stage.sim
-    val trait = remember(member) { LineupTrait.of(member) }
-    val reduced = LocalReducedMotion.current
-    val position = remember { Animatable(spot, Offset.VectorConverter) }
-    val shown = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(LettaMotionTokens.ENTER_MILLIS)) }
-    LaunchedEffect(spot) {
-        if (reduced || sim.isHeld(member.id)) position.snapTo(spot) else position.animateTo(spot, SETTLE)
+private fun CastInputs(actors: CastActors, members: List<LineupMember>) {
+    val guards = LocalCastGuards.current
+    val density = LocalDensity.current
+    val scene = actors.scene
+    val bodies = rememberUpdatedState(remember(members, actors.cast.updatesToday) { members.map { castBody(it, actors.cast) } })
+    val huddled: State<Boolean> = remember(scene) { derivedStateOf { scene.state.connection.unsettled && !scene.state.reducedMotion } }
+    LaunchedEffect(actors.stage, guards, density) {
+        snapshotFlow {
+            val frame = actors.stage.frame.value
+            val room = frame.size / density.density
+            CastField(room.width, room.height, localGuards(guards, frame, density), huddled.value) to bodies.value
+        }.distinctUntilChanged().collect { (field, cast) ->
+            actors.stage.field = field
+            actors.stage.commands.send(CastCommand.Update(cast, field))
+        }
     }
+}
+
+/**
+ * The stage's one sim driver: takes every queued change, settles once for the batch off the main
+ * thread, and hands the spots to the motion.
+ */
+@Composable
+private fun CastDriver(stage: CastStage) {
+    LaunchedEffect(stage) {
+        val batch = ArrayList<CastCommand>()
+        while (true) {
+            batch += stage.commands.receive()
+            while (true) batch += stage.commands.tryReceive().getOrNull() ?: break
+            val commands = batch.toList()
+            batch.clear()
+            val spots = withContext(Dispatchers.Default) {
+                commands.forEach { it.applyTo(stage.sim) }
+                stage.sim.spots
+            }
+            stage.motion.retarget(spots)
+        }
+    }
+}
+
+/** Frames for the motion only while a mascot moves; none at all once the cast has settled. */
+@Composable
+private fun CastFrames(motion: CastMotion) {
+    LaunchedEffect(motion) {
+        while (true) {
+            motion.awaitMotion()
+            while (motion.moving) withFrameNanos(motion.onFrame)
+        }
+    }
+}
+
+/**
+ * One member on the stage, drawn where its [slot] is: the slot's position is read by the offset at
+ * layout and its fade by the layer at draw, so moving never recomposes it. A tapped agent opens its
+ * stats card here, so the card anchors to the mascot; the stats are read only then.
+ */
+@Composable
+private fun CastActor(slot: CastSlot, member: LineupMember, actors: CastActors) {
+    val trait = remember(member) { LineupTrait.of(member) }
+    val scene = actors.scene
     Box(
         Modifier
-            .offset { IntOffset(position.value.x.dp.roundToPx(), position.value.y.dp.roundToPx()) }
+            .offset { IntOffset(slot.x.floatValue.dp.roundToPx(), slot.y.floatValue.dp.roundToPx()) }
             .size(trait.size)
-            .castDrag(member.id, sim)
-            .zIndex(if (member.busy || sim.isHeld(member.id)) 1f else 0f)
+            .castDrag(member.id, trait.size.value, actors.stage)
+            .zIndex(if (member.busy) 1f else 0f)
             .graphicsLayer {
-                val scale = ShellDimens.homeCastEnterScale + (1f - ShellDimens.homeCastEnterScale) * shown.value
-                alpha = shown.value
+                val shown = slot.shown.floatValue
+                val scale = ShellDimens.homeCastEnterScale + (1f - ShellDimens.homeCastEnterScale) * shown
+                alpha = shown
                 scaleX = scale
                 scaleY = scale
                 rotationZ = trait.tilt
             },
     ) {
         if (member.mark) {
-            GreetingMark(stage.scene, trait.size, Modifier)
+            GreetingMark(scene, trait.size, Modifier)
         } else {
-            val agent = stage.cast.agents.first { it.id == member.id }
-            RunEndings(stage.scene, LocalMascotRegistry.current, AgentId(agent.id))
-            GreetingMascot(agent, stage.scene, trait.size)
-            if (stage.scene.statsFor == agent.id) {
-                GreetingMascotStats(agent, stage.cast.fleet[agent.id]) { stage.scene.statsFor = null }
+            val agent = actors.cast.agents.first { it.id == member.id }
+            RunEndings(scene, LocalMascotRegistry.current, AgentId(agent.id))
+            GreetingMascot(agent, scene, trait.size)
+            if (scene.statsFor == agent.id) {
+                GreetingMascotStats(agent, actors.cast.fleet.firstOrNull { it.agentId == agent.id }) { scene.statsFor = null }
             }
         }
     }
 }
 
-/** Dragging the mascot takes it out of the sim and holds it under the hand; letting go hands it back. */
-private fun Modifier.castDrag(id: String, sim: MascotCastSim): Modifier = pointerInput(id, sim) {
+/**
+ * Dragging a mascot takes it out of the sim: the motion holds it exactly under the hand (kept inside
+ * the field) at once, and the sim makes room around it off the main thread. Letting go hands it back.
+ */
+private fun Modifier.castDrag(id: String, tile: Float, stage: CastStage): Modifier = pointerInput(id, stage) {
     var hand = Offset.Zero
+    fun holdAt(at: Offset) {
+        val field = stage.field ?: return
+        val kept = CastRules.keepInside(CastBody(id, tile, ShellDimens.homeLineupBodyShare, 0), at, field)
+        stage.motion.hold(id, kept)
+        stage.commands.trySend(CastCommand.Hold(id, kept))
+    }
     detectDragGestures(
         onDragStart = {
-            hand = sim.spots[id] ?: Offset.Zero
-            sim.hold(id, hand)
+            hand = stage.motion.positionOf(id) ?: Offset.Zero
+            holdAt(hand)
         },
-        onDragEnd = { sim.release(id) },
-        onDragCancel = { sim.release(id) },
+        onDragEnd = { release(id, stage) },
+        onDragCancel = { release(id, stage) },
     ) { change, drag ->
         change.consume()
         hand += drag / density
-        sim.hold(id, hand)
+        holdAt(hand)
     }
+}
+
+private fun release(id: String, stage: CastStage) {
+    stage.motion.release(id)
+    stage.commands.trySend(CastCommand.Release(id))
 }
 
 /** The page's guards that reach into the container, in the container's dp. */
@@ -203,11 +313,9 @@ internal fun lineupMembers(agents: List<HomeAgentRef>, registry: MascotIdentityR
     return crew.toMutableList().apply { add(minOf(MARK_PLACE, size), LineupMember(MARK_ID, mark = true)) }
 }
 
-/** A settle with no overshoot: the sim's moves end soft and never bounce. */
-private val SETTLE = spring<Offset>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-
 /** Busy now counts for more than any day's updates. */
 private const val BUSY_ACTIVITY = 1_000_000
+private const val MILLIS_PER_SECOND = 1_000f
 
 internal const val MARK_ID = "baken-mark"
 private const val MARK_PLACE = 2

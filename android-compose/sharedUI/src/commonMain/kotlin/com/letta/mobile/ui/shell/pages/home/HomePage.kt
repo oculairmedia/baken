@@ -215,7 +215,7 @@ private fun LazyListScope.homeGreetingAndSections(page: HomePageScope) {
             val cast = GreetingCast(
                 agents = page.state.avatarRowAgents().take(GREETING_CAST_LIMIT),
                 updatesToday = page.state.fleet.agents.associate { it.agentId to (it.activityByDay.lastOrNull() ?: 0) },
-                fleet = page.state.fleet.agents.associateBy { it.agentId },
+                fleet = page.state.fleet.agents,
             )
             HomeGreeting(cast, greeting, hydrating = page.state.stats.loading)
         }
