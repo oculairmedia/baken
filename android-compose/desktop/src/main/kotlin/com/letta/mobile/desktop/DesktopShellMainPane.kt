@@ -7,10 +7,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.letta.mobile.desktop.commands.DesktopSlashCommandBinding
 import com.letta.mobile.data.chat.runtime.ConversationSummary
 import com.letta.mobile.data.chat.runtime.ConversationSummaryUpdate
 import com.letta.mobile.data.chat.runtime.displayTitle
+import com.letta.mobile.desktop.commands.DesktopSlashCommandBinding
 import com.letta.mobile.data.context.ContextWindowUsageState
 import com.letta.mobile.data.lens.WorkPlayLens
 import com.letta.mobile.data.model.AgentId
@@ -36,8 +36,8 @@ import com.letta.mobile.ui.shell.pages.ShellHostPages
 import com.letta.mobile.ui.shell.pages.ShellPageFocus
 import com.letta.mobile.ui.shell.pages.ShellPageHost
 import com.letta.mobile.ui.shell.pages.rememberShellPageDeps
-import com.letta.mobile.ui.shell.sidebar.ShellRenameChatDialog
 import com.letta.mobile.ui.shell.pages.providersEntry
+import com.letta.mobile.ui.shell.pages.RenameChatOverlay
 
 /** What the shared chat page takes from the shell: the composer's commands and context reading, and the canvas. */
 private data class DesktopShellChatHost(
@@ -62,28 +62,12 @@ internal fun RowScope.DesktopShellMainPane(context: DesktopShellContext, frame: 
         actions = desktopMainContentActions(context),
         modifier = Modifier.weight(1f).fillMaxHeight(),
     )
-    DesktopRenameChatOverlay(context, frame)
-}
-
-/** letta-mobile-zxk2n.5: `/rename` for the open chat, written through the shared rename path. */
-@Composable
-private fun DesktopRenameChatOverlay(context: DesktopShellContext, frame: DesktopShellFrame) {
-    if (!context.overlays.renameChat) return
-    val selectedId = frame.chatState.selectedConversationId
-    val conversation = frame.chatState.conversations.firstOrNull { it.id == selectedId }
-    if (conversation == null) {
-        context.overlays.renameChat = false
-        return
+    val conversation = frame.chatState.conversations.firstOrNull { it.id == frame.chatState.selectedConversationId }
+    RenameChatOverlay(context.overlays.renameChat, conversation?.displayTitle(), { context.overlays.renameChat = false }) { title ->
+        conversation?.let { context.core.chatController.conversationManagement.rename(
+            ConversationSummaryUpdate(ConversationId(it.id), ConversationSummary(title)),
+        ) }
     }
-    ShellRenameChatDialog(
-        title = conversation.displayTitle(),
-        onRename = { title ->
-            context.core.chatController.conversationManagement.rename(
-                ConversationSummaryUpdate(ConversationId(conversation.id), ConversationSummary(title)),
-            )
-        },
-        onDismiss = { context.overlays.renameChat = false },
-    )
 }
 
 @Composable
