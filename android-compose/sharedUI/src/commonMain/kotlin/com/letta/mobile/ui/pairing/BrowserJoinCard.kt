@@ -52,7 +52,7 @@ fun BrowserJoinCard(
     problem: String? = null,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().widthIn(max = LettaDimens.Pane.modalWidth).testTag(JoinTags.BROWSER_CARD),
+        modifier = modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().testTag(JoinTags.BROWSER_CARD),
         shape = MaterialTheme.shapes.large,
         tonalElevation = LettaDimens.Space.hair,
     ) {
@@ -137,6 +137,6 @@ internal fun ComparisonCodeText(code: ComparisonCode, modifier: Modifier = Modif
     Text(
         JoinStrings.spaced(code),
         style = LettaTextStyles.monoCode,
-        modifier = modifier.clearAndSetSemantics { contentDescription = JoinStrings.spoken(code) },
+        modifier = modifier.semantics { contentDescription = JoinStrings.spoken(code) },
     )
 }
