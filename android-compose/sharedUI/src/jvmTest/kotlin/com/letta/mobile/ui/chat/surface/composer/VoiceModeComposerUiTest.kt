@@ -486,7 +486,7 @@ class VoiceModeComposerUiTest {
             onOpenSignIn = {}, onCheckSignIn = {}, onDismissSignIn = {}, onEdit = {},
         )
         setContent {
-            val handle = rememberVoice(configured = false)
+            val handle = rememberVoice(configured = false, ear = { QuietEar() }, live = false)
             MaterialTheme {
                 CompositionLocalProvider(
                     LocalVoiceMode provides handle,
