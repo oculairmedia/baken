@@ -57,13 +57,25 @@ internal data class TurnBoundaryInput(
  *  3. The terminal `stop_reason` delta with its settle window, for servers without `turn_finished`.
  *
  * Settled run ids and finished turn ids outlive a lease so a late or replayed terminal for a turn
- * that already ended cannot end the NEXT turn on the same key.
+ * that already ended cannot end the NEXT turn on the same key. A `turn_finished` that names no run
+ * cannot be matched that way, so the gate also remembers whether the previous lease ended without
+ * one (on its idle loop status, settle window or abort): that turn's own `turn_finished` may still
+ * be in flight. The stream carries a turn's `turn_finished` before the next turn's deltas, so the
+ * first run-less terminal `turn_finished` the next lease sees before any delta or running loop
+ * status of its own is the previous turn's and is dropped; after either, or once one was dropped,
+ * a run-less terminal ends the lease as before.
  */
 internal class TurnBoundaryGate {
     private val lock = SynchronizedObject()
     private val finishedTurnIds = RecentIds<String>(RECENT_CAPACITY)
     private val settledRunIds = RecentIds<String>(RECENT_CAPACITY)
     private var leaseToken: Long? = null
+
+    /** The current lease applied a terminal `turn_finished`; guarded by [lock]. */
+    private var leaseTurnFinished = false
+
+    /** The previous lease ended without its `turn_finished`, which may still arrive; guarded by [lock]. */
+    private var previousTurnFinishedPending = false
 
     /** The current lease's boundary facts ([BoundaryPhase]); guarded by [lock]. */
     private val boundary = TurnStateMachine("boundary_gate", BoundaryPhase.AwaitingEvidence, ::boundaryTransition)
@@ -74,7 +86,9 @@ internal class TurnBoundaryGate {
     /** Reset per-lease state when a new turn lease starts collecting. */
     fun beginLease(token: Long): Unit = synchronized(lock) {
         if (leaseToken == token) return@synchronized
+        previousTurnFinishedPending = leaseToken != null && boundary.phase.evidenceSeen && !leaseTurnFinished
         leaseToken = token
+        leaseTurnFinished = false
         boundary.fire(BoundaryEvent.LeaseBegan)
     }
 
@@ -111,6 +125,8 @@ internal class TurnBoundaryGate {
             return TurnBoundaryDecision.ProjectSettledRunDraft
         }
         boundary.fire(received.boundaryEvent())
+        // This lease's own delta: the previous turn's turn_finished came before it, if at all.
+        previousTurnFinishedPending = false
         return TurnBoundaryDecision.Project
     }
 
@@ -140,6 +156,11 @@ internal class TurnBoundaryGate {
         }
         if (!terminal) return TurnBoundaryDecision.Project
         finishedTurnIds.add(frame.turnId)
+        if (runId == null && previousTurnFinishedPending) {
+            previousTurnFinishedPending = false
+            return TurnBoundaryDecision.Drop("previous_turn_terminal")
+        }
+        leaseTurnFinished = true
         return TurnBoundaryDecision.ProjectAuthoritative
     }
 
@@ -147,6 +168,8 @@ internal class TurnBoundaryGate {
         frame: AppServerInboundFrame.UpdateLoopStatus,
         input: TurnBoundaryInput,
     ): TurnBoundaryDecision {
+        // A run processing for this lease started after the previous turn's turn_finished, if any.
+        if (isRunning(frame)) previousTurnFinishedPending = false
         val phase = boundary.phase
         if (!phase.evidenceSeen || heldByApproval(input, phase)) return TurnBoundaryDecision.Project
         if (frame.loopStatus.status != LOOP_WAITING_ON_INPUT) return TurnBoundaryDecision.Project
@@ -156,6 +179,9 @@ internal class TurnBoundaryGate {
         val status = if (phase.abortRequested) RuntimeRunStatus.Cancelled else RuntimeRunStatus.Completed
         return TurnBoundaryDecision.LoopIdle(status)
     }
+
+    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus) =
+        frame.loopStatus.activeRunIds.isNotEmpty() || frame.loopStatus.status != LOOP_WAITING_ON_INPUT
 
     /**
      * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
