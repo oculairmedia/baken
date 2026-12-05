@@ -151,6 +151,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Lane inbox v1](reference/contracts/lane-inbox-v1.md)
 - [Object verbs v1: contract proposal](reference/contracts/object-verbs-v1.md)
 - [Pins v1: the host's pinned agents, one list shared by every device](reference/contracts/pins-v1.md)
+- [Proactive results and voice replies v1](reference/contracts/proactive-voice-reply.md)
 - [Project registry v1: host-owned project record, project file and read methods](reference/contracts/project-registry-v1.md)
 - [Admin RPC Wire Contracts](reference/contracts/README.md)
 - [Secret request v1: secure secret-input flow](reference/contracts/secret-request-v1.md)
