@@ -55,6 +55,22 @@ class UiAuditCaptureTest {
         val manifest = manifestJson(records, System.getenv("GITHUB_SHA"))
         out.resolve("manifest.json").writeText(json.encodeToString(JsonObject.serializer(), manifest))
         assertTrue(records.all { pngDir.resolve(it.png.removePrefix("png/")).length() > 0 })
+        val covered = records.flatMap { it.controlsUnderFloatingHeader() }
+        assertEquals(emptyList(), covered, "page controls under the compact window's floating header")
+    }
+
+    /**
+     * The compact window floats its minimal header over the page; every page but the chat rests below
+     * it, so no page control may sit under the header's pills. The open drawer covers the page anyway.
+     */
+    private fun UiAuditScreenRecord.controlsUnderFloatingHeader(): List<String> {
+        if (screen.kind == ShellPageKind.Chat || screen.state == "beside-chat" || screen.state == UiAuditStates.DRAWER_OPEN) {
+            return emptyList()
+        }
+        val pills = actions.filter { it.label.startsWith(SWITCH_AGENT) || it.label == AGENTS_MENU }
+        return actions.filterNot { it in pills }.mapNotNull { action ->
+            pills.firstOrNull { pill -> action.boundsDp.overlaps(pill.boundsDp) }?.let { "$id: '${action.label}' under '${it.label}'" }
+        }
     }
 
     private fun capture(screen: UiAuditScreen, viewport: UiAuditViewport, pngDir: File): UiAuditScreenRecord {
@@ -83,6 +99,8 @@ class UiAuditCaptureTest {
 
     private companion object {
         const val OUT_ENV = "LETTA_UI_AUDIT_OUT"
+        const val SWITCH_AGENT = "Switch agent"
+        const val AGENTS_MENU = "Agents and conversations"
         const val SCALE = 2
         const val SETTLE_FRAMES = 40
         const val FRAME_MILLIS = 16L
