@@ -10,6 +10,7 @@ import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
+import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
@@ -92,9 +93,7 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
         val started = start()
         callId = started.callId
         val transport = started.transport
-        if (transport.alpn != HostVoiceV2Wire.LIVE_ALPN || transport.sampleRateHz != HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ
-        ) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
-        if (transport.channels != 1 || transport.audioFormat != LiveAudioFormat.OPUS) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
+        if (!transport.isSupportedLiveTransport()) throw VoiceAudioException(VoiceErrorCode.UNSUPPORTED_FORMAT)
         return checkNotNull(link.openLiveStream(transport.alpn)).also { stream = it }
     }
 
@@ -107,12 +106,10 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
             // The driver queues its update before ready; the wire handshake sends it after session.created.
             LiveVoiceCommand.SessionUpdate, is LiveVoiceCommand.Playback -> null
             is LiveVoiceCommand.AppendAudio -> LiveClientEvents.append(Base64.encode(audio))
-            LiveVoiceCommand.CommitAudio -> LiveEvent(LiveEventType.AUDIO_COMMIT)
-            LiveVoiceCommand.ClearAudio -> LiveEvent(LiveEventType.AUDIO_CLEAR)
             is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(itemId.value, CallSample(position.value))
             LiveVoiceCommand.CancelResponse -> LiveClientEvents.cancelResponse()
             LiveVoiceCommand.CancelAutoEnd -> cancelEnd(proposal)
-            LiveVoiceCommand.End -> LiveEvent(LiveEventType.END, reason = "user")
+            LiveVoiceCommand.CommitAudio, LiveVoiceCommand.ClearAudio, LiveVoiceCommand.End -> fixedClientEvents.getValue(this)
     }
 
     private fun cancelEnd(proposal: EndProposalId?): LiveEvent? = proposal?.let(LiveClientEvents::cancelEnd)
@@ -130,6 +127,13 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
 }
 
 private val json = LettaJson.wire
+
+/** The client events that carry nothing but their type (and, for the end, the reason). */
+private val fixedClientEvents: Map<LiveVoiceCommand, LiveEvent> = mapOf(
+    LiveVoiceCommand.CommitAudio to LiveEvent(LiveEventType.AUDIO_COMMIT),
+    LiveVoiceCommand.ClearAudio to LiveEvent(LiveEventType.AUDIO_CLEAR),
+    LiveVoiceCommand.End to LiveEvent(LiveEventType.END, reason = "user"),
+)
 
 private fun liveError(code: String?): VoiceErrorCode = when (code) {
     "voice.busy" -> VoiceErrorCode.BUSY
@@ -162,3 +166,8 @@ private fun LiveEvent.toOutputEvent(): LiveVoiceEvent? {
         else -> null
     }
 }
+
+/** The one transport this client speaks: the live ALPN, Opus, mono, at the live session's sample rate. */
+private fun LiveTransport.isSupportedLiveTransport(): Boolean =
+    alpn == HostVoiceV2Wire.LIVE_ALPN && sampleRateHz == HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ &&
+        channels == 1 && audioFormat == LiveAudioFormat.OPUS
