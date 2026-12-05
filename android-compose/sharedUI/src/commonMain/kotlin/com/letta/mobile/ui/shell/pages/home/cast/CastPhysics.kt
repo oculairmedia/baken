@@ -23,7 +23,10 @@ internal data class CastBody(val id: String, val tile: Float, val bodyShare: Flo
  * closer together.
  */
 @Immutable
-internal data class CastField(val width: Float, val height: Float, val guards: List<Rect> = emptyList(), val huddled: Boolean = false)
+internal data class CastField(val width: Float, val height: Float, val guards: List<Rect> = emptyList(), val huddled: Boolean = false) {
+    /** No room at all: nothing can stand here. */
+    val isEmpty: Boolean get() = width <= 0f || height <= 0f
+}
 
 /**
  * The cast's spacing: the [gap] kept between two bodies (and [huddleGap] while huddled), the

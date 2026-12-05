@@ -28,7 +28,7 @@ internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
     private var shape: List<Offset> = emptyList()
 
     override fun settle(bodies: List<CastBody>, field: CastField, held: Map<String, Offset>): Map<String, Offset> {
-        if (bodies.isEmpty() || field.width <= 0f || field.height <= 0f) return emptyMap()
+        if (bodies.isEmpty() || field.isEmpty) return emptyMap()
         // Busiest first; a tie keeps the order the bodies came in (sortedByDescending is stable).
         val ranked = bodies.sortedByDescending { it.activity }
         val spots = clusterSpots(ranked, field.huddled)
@@ -87,32 +87,24 @@ internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
 
     /**
      * The tile top-left nearest [wanted] whose tile is inside [field] and whose body covers nothing
-     * in [blocked]; null when the field has no such spot. Candidates are [CastTuning.step] apart.
+     * in [blocked]; null when the field has no such spot. Candidates are [CastTuning.step] apart, in
+     * rings around the wanted spot, nearest ring first, so a spot that is free or nearly free costs a
+     * handful of checks rather than a sweep of the field.
      */
     private fun nearestFree(body: CastBody, wanted: Offset, field: CastField, blocked: List<Rect>): Offset? {
         val start = CastRules.keepInside(body, wanted, field)
         if (isFree(body, start, blocked)) return start
         val step = tuning.step.coerceAtLeast(MIN_STEP)
-        val maxX = field.width - body.tile
-        val maxY = field.height - body.tile
-        if (maxX < 0f || maxY < 0f) return null
-        var best: Offset? = null
-        var bestDistance = Float.MAX_VALUE
-        var x = 0f
-        while (x <= maxX + EPSILON) {
-            var y = 0f
-            while (y <= maxY + EPSILON) {
-                val at = Offset(x.coerceAtMost(maxX), y.coerceAtMost(maxY))
-                val distance = hypot(at.x - start.x, at.y - start.y)
-                if (distance < bestDistance && isFree(body, at, blocked)) {
-                    best = at
-                    bestDistance = distance
-                }
-                y += step
-            }
-            x += step
+        val room = Offset(field.width - body.tile, field.height - body.tile)
+        if (room.x < 0f || room.y < 0f) return null
+        val search = RingSearch(start, step, room)
+        val rings = (maxOf(room.x, room.y) / step).toInt() + 1
+        for (ring in 1..rings) {
+            search.ring(ring) { at -> isFree(body, at, blocked) }
+            // Every spot in a further ring is at least that ring's radius away.
+            if (search.bestDistance <= (ring + 1) * step) break
         }
-        return best
+        return search.best
     }
 
     private fun isFree(body: CastBody, at: Offset, blocked: List<Rect>): Boolean {
@@ -124,6 +116,39 @@ internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
         var nearest = Float.MAX_VALUE
         for (i in points.indices) for (j in i + 1 until points.size) nearest = minOf(nearest, (points[i] - points[j]).getDistance())
         return if (nearest == Float.MAX_VALUE) points.firstOrNull()?.getDistance() ?: 0f else nearest
+    }
+
+    /** The nearest free spot found so far around [start], ring by ring, within [room]. */
+    private class RingSearch(val start: Offset, val step: Float, val room: Offset) {
+        var best: Offset? = null
+            private set
+        var bestDistance = Float.MAX_VALUE
+            private set
+
+        /** The spots [ring] steps out (its square's edge), each offered to [free]. */
+        fun ring(ring: Int, free: (Offset) -> Boolean) {
+            for (i in -ring..ring) {
+                offer(i, -ring, free)
+                offer(i, ring, free)
+                if (i != -ring && i != ring) {
+                    offer(-ring, i, free)
+                    offer(ring, i, free)
+                }
+            }
+        }
+
+        private fun offer(dx: Int, dy: Int, free: (Offset) -> Boolean) {
+            val px = start.x + dx * step
+            val py = start.y + dy * step
+            if (px !in 0f..room.x || py !in 0f..room.y) return
+            val distance = hypot(px - start.x, py - start.y)
+            if (distance >= bestDistance) return
+            val at = Offset(px, py)
+            if (free(at)) {
+                best = at
+                bestDistance = distance
+            }
+        }
     }
 
     private companion object {
@@ -138,6 +163,5 @@ internal class KuiverCastPhysics(private val tuning: CastTuning) : CastPhysics {
         const val SPACE = 1000f
 
         const val MIN_STEP = 1f
-        const val EPSILON = 0.001f
     }
 }
