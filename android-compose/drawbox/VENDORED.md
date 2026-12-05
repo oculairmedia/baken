@@ -200,3 +200,9 @@ The pan tool showed the platform hand both at rest and mid-drag. `DrawBox` gains
 `panCursors: PanCursors` (`PanCursors.kt`): the cursor over the board in the pan tool and the one
 while a pan drag is moving it. Both default to `PointerIcon.Hand`, so a host that passes nothing sees
 no change; Letta's desktop passes the native open and closed hand.
+
+### 17. Clipboard images return to the Compose UI thread (letta-mobile-jaxkg)
+
+JVM clipboard image decoding and PNG encoding still run in the background, but the callback now
+returns on `Dispatchers.Main` rather than the AWT event thread, which is not Nucleus's UI thread.
+Test: `ClipboardImageDispatchTest`.
