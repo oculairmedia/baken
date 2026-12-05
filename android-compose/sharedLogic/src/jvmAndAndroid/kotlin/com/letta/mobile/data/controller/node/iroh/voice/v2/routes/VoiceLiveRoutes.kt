@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDev
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
@@ -117,12 +118,12 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
-    override fun authorize(remoteEndpointId: String): Boolean = current.get()?.let {
-        it.peer == remoteEndpointId && devices.isActive(it.peer, it.epoch)
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = current.get()?.let {
+        it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch)
     } == true
 
-    override suspend fun accept(connection: Connection, remoteEndpointId: String) {
-        val call = current.get()?.takeIf { it.peer == remoteEndpointId && devices.isActive(it.peer, it.epoch) } ?: return
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+        val call = current.get()?.takeIf { it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch) } ?: return
         if (!call.attached.compareAndSet(false, true)) return
         try {
             coroutineScope {
