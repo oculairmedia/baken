@@ -10,6 +10,7 @@ import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
@@ -109,7 +110,7 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
             is LiveVoiceCommand.AppendAudio -> LiveClientEvents.append(Base64.encode(audio))
             LiveVoiceCommand.CommitAudio -> LiveEvent(LiveEventType.AUDIO_COMMIT)
             LiveVoiceCommand.ClearAudio -> LiveEvent(LiveEventType.AUDIO_CLEAR)
-            is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(itemId.value, CallSample(position.value))
+            is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(LiveItemId(itemId.value), CallSample(position.value))
             LiveVoiceCommand.CancelResponse -> LiveClientEvents.cancelResponse()
             LiveVoiceCommand.CancelAutoEnd -> cancelEnd(proposal)
             LiveVoiceCommand.End -> LiveEvent(LiveEventType.END, reason = "user")
