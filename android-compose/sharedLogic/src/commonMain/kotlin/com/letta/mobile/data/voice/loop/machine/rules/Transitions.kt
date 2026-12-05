@@ -181,7 +181,8 @@ internal object FollowUps {
     /** The ear's window closed with nothing said: the loop is done listening, unless the person is mid-turn or answers are pending. */
     fun windowClosed(model: LoopModel): Step {
         val quiet = model.turn.replies.isEmpty() && !model.turn.userSpeaking && model.turn.transcribing == 0
-        if (!model.window || model.phase != VoicePhase.LISTENING || !quiet) return Step(model)
+        val windowOpen = model.window && model.phase == VoicePhase.LISTENING
+        if (!windowOpen || !quiet) return Step(model)
         return Step(model.copy(phase = VoicePhase.IDLE, window = false, followUp = FollowUp.LOOP_MODE))
     }
 }

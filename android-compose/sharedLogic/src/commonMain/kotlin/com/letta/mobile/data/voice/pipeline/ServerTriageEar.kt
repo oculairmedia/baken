@@ -115,21 +115,32 @@ internal fun utteranceOf(
     afterAnswer: () -> FollowUp,
 ): VoiceUtterance = when (decided) {
     is TurnTriage.Failed -> if (decided.code == null) ignored(heard) else heard
-    is TurnTriage.Decided -> when (decided.route) {
-        TriageRoute.IGNORE -> ignored(heard).also { turns.forget(decided.turn) }
-        TriageRoute.ESCALATE -> VoiceUtterance(
-            text = heard.text,
-            immediateReply = decided.ack,
-            decision = VoiceDecision.EscalateToCall(decided.wantsSeedAudio),
-            capture = heard.capture,
-            turn = decided.turn,
-            followUp = FollowUp.END,
-        )
-        TriageRoute.QUICK_ACTION ->
-            responded(heard, decided, decided.action?.let { VoiceDecision.Act(it) } ?: VoiceDecision.Respond, afterAnswer)
-        TriageRoute.ANSWER, TriageRoute.LOOKUP -> responded(heard, decided, VoiceDecision.Respond, afterAnswer)
-    }
+    is TurnTriage.Decided -> routed(heard, decided, turns, afterAnswer)
 }
+
+/** The utterance the host's [decided] route makes of what was [heard]. */
+private fun routed(
+    heard: VoiceUtterance,
+    decided: TurnTriage.Decided,
+    turns: HostTurns,
+    afterAnswer: () -> FollowUp,
+): VoiceUtterance = when (decided.route) {
+    TriageRoute.IGNORE -> ignored(heard).also { turns.forget(decided.turn) }
+    TriageRoute.ESCALATE -> VoiceUtterance(
+        text = heard.text,
+        immediateReply = decided.ack,
+        decision = VoiceDecision.EscalateToCall(decided.wantsSeedAudio),
+        capture = heard.capture,
+        turn = decided.turn,
+        followUp = FollowUp.END,
+    )
+    TriageRoute.QUICK_ACTION -> responded(heard, decided, quickAction(decided), afterAnswer)
+    TriageRoute.ANSWER, TriageRoute.LOOKUP -> responded(heard, decided, VoiceDecision.Respond, afterAnswer)
+}
+
+/** A quick action the host named is acted on; one it did not name is answered. */
+private fun quickAction(decided: TurnTriage.Decided): VoiceDecision =
+    decided.action?.let { VoiceDecision.Act(it) } ?: VoiceDecision.Respond
 
 private fun responded(
     heard: VoiceUtterance,
