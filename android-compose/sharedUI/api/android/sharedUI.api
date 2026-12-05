@@ -2256,22 +2256,6 @@ public final class com/letta/mobile/ui/components/ObjectVerbMenusKt {
 	public static synthetic fun objectVerbMenus$default (Lcom/letta/mobile/data/objectverbs/binding/PinBinding;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lkotlin/jvm/functions/Function3;
 }
 
-public final class com/letta/mobile/ui/components/ResizeDirection : java/lang/Enum {
-	public static final field DiagonalDown Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field DiagonalUp Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field Horizontal Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static final field Vertical Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/components/ResizeDirection;
-	public static fun values ()[Lcom/letta/mobile/ui/components/ResizeDirection;
-}
-
-public final class com/letta/mobile/ui/components/ResizePointerIcon_androidKt {
-	public static final fun horizontalResizePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun movePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public static final fun resizePointerIcon (Lcom/letta/mobile/ui/components/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
 public final class com/letta/mobile/ui/components/beam/BeamShaderDiagnostics {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/letta/mobile/ui/components/beam/BeamShaderDiagnostics;
@@ -4690,6 +4674,47 @@ public final class com/letta/mobile/ui/icons/LettaIcons {
 
 public final class com/letta/mobile/ui/image/ImageBitmapDecoder_androidKt {
 	public static final fun decodeImageBitmap ([B)Landroidx/compose/ui/graphics/ImageBitmap;
+}
+
+public final class com/letta/mobile/ui/input/DefaultHandleCursors : com/letta/mobile/ui/input/HandleCursors {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/input/DefaultHandleCursors;
+	public fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public fun resize (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public abstract interface class com/letta/mobile/ui/input/HandleCursors {
+	public abstract fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public abstract fun resize (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public final class com/letta/mobile/ui/input/HandleCursorsKt {
+	public static final fun grabPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun grabbingPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun horizontalResizePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun movePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun notAllowedPointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
+	public static final fun resizePointerIcon (Lcom/letta/mobile/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
+}
+
+public final class com/letta/mobile/ui/input/HandleCursors_androidKt {
+	public static final fun getPlatformHandleCursors ()Lcom/letta/mobile/ui/input/HandleCursors;
+}
+
+public final class com/letta/mobile/ui/input/ResizeDirection : java/lang/Enum {
+	public static final field DiagonalDown Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field DiagonalUp Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field Horizontal Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static final field Vertical Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/input/ResizeDirection;
+	public static fun values ()[Lcom/letta/mobile/ui/input/ResizeDirection;
 }
 
 public final class com/letta/mobile/ui/input/TouchEchoKt {
@@ -7894,6 +7919,10 @@ public final class com/letta/mobile/ui/shell/ShellHold {
 	public final fun getOnLongPress ()Lkotlin/jvm/functions/Function0;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/shell/ShellMouseNavigationKt {
+	public static final fun mouseNavigationButtons (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/letta/mobile/ui/shell/ShellNavDrawerActions {
@@ -11443,14 +11472,18 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation 
 public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;
 	public final fun component2 ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun component3 ()Lkotlin/jvm/functions/Function0;
-	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
+	public final fun component4 ()Lkotlin/jvm/functions/Function0;
+	public final fun component5 ()Lkotlin/jvm/functions/Function0;
+	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnBack ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnForward ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnRailDismiss ()Lkotlin/jvm/functions/Function0;
 	public final fun getPanel ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun getRail ()Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;

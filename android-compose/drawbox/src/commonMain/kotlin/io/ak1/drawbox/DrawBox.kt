@@ -224,6 +224,8 @@ fun DrawBox(
      * wide and a fingertip is not. Null keeps the default 12dp.
      */
     pickTolerance: (() -> Dp)? = null,
+    /** The cursors over the board in the pan tool, at rest and mid-drag; see [PanCursors]. */
+    panCursors: PanCursors = PanCursors(),
 ) {
     val additiveTapsNow by rememberUpdatedState(additiveTaps)
     val pickToleranceNow by rememberUpdatedState(pickTolerance)
@@ -295,6 +297,8 @@ fun DrawBox(
     // resized, rotated, line-edited). Marquee and pan drags do NOT flip this,
     // since they don't change any element's geometry.
     var dragInProgress by remember { mutableStateOf(false) }
+    // Whether a pan drag is moving the board, for its cursor (see [PanCursors]).
+    var panDragging by remember { mutableStateOf(false) }
 
     // Where each element paints, and a grid over it for culling; and the recording of the
     // unchanging elements around the view. Both are plain holders written by the draw pass.
@@ -369,12 +373,12 @@ fun DrawBox(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Cursor: hand in PAN (incl. temp-pan via Space), crosshair for drawing
+    // Cursor: the host's pan cursors in PAN (incl. temp-pan via Space), crosshair for drawing
     // modes, default otherwise. The eraser draws its own circular overlay so
     // the system cursor is hidden (Default) under it to avoid double-cursoring.
     // Picked up by Compose Desktop / Web / IDE preview; no-op on mobile.
     val cursor = when (state.effectiveMode) {
-        Mode.PAN -> PointerIcon.Hand
+        Mode.PAN -> if (panDragging) panCursors.dragging else panCursors.idle
         Mode.SELECT -> PointerIcon.Default
         Mode.ERASER -> PointerIcon.Default
         else -> PointerIcon.Crosshair
@@ -700,6 +704,7 @@ fun DrawBox(
                         when (s.effectiveMode) {
                             Mode.PAN -> {
                                 interaction = SelectionInteraction.Pan
+                                panDragging = true
                             }
                             Mode.SELECT -> {
                                 val classified = classifySelection(
@@ -784,6 +789,7 @@ fun DrawBox(
                         latestOnIntent(Intent.EndTransform)
                         interaction = null
                         dragInProgress = false
+                        panDragging = false
                     },
                     onDragCancel = {
                         if (stateNow().mode == Mode.SELECT &&
@@ -797,6 +803,7 @@ fun DrawBox(
                         latestOnIntent(Intent.EndTransform)
                         interaction = null
                         dragInProgress = false
+                        panDragging = false
                     },
                 ) { change, dragAmount ->
                     val s = stateNow()

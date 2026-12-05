@@ -50,6 +50,10 @@ data class ShellWorkspaceNavigationActions(
     val panel: ShellAgentPanelActions = ShellAgentPanelActions(),
     /** A press outside the expanded rail (the agent library) closes it. */
     val onRailDismiss: () -> Unit = {},
+    /** A mouse's back button: one step back through the workspace's history. */
+    val onBack: () -> Unit = {},
+    /** A mouse's forward button: retraces a step back. */
+    val onForward: () -> Unit = {},
 )
 
 /** How the workspace lays itself out. */

@@ -34,8 +34,11 @@ import androidx.compose.ui.semantics.semantics
 import com.letta.mobile.data.canvas.CanvasBackgroundPattern
 import com.letta.mobile.data.canvas.CanvasDocumentFrame
 import com.letta.mobile.data.canvas.CanvasSnapAnchor
+import com.letta.mobile.ui.input.grabPointerIcon
+import com.letta.mobile.ui.input.grabbingPointerIcon
 import com.letta.mobile.ui.theme.LettaDimens
 import io.ak1.drawbox.DrawBox
+import io.ak1.drawbox.PanCursors
 import io.ak1.drawbox.domain.model.Element
 import com.letta.mobile.ui.canvas.plugin.CanvasPluginLayer
 import com.letta.mobile.ui.canvas.plugin.PluginBoardSelection
@@ -164,6 +167,8 @@ private fun CanvasDrawingLayer(board: CanvasBoard) {
         showGrid = pattern.kind == CanvasBackgroundPattern.GRID,
         gridColor = pattern.tint(),
         gridSpacing = pattern.spacing,
+        // The open hand over the board in the pan tool, the closed hand while it moves.
+        panCursors = PanCursors(idle = grabPointerIcon(), dragging = grabbingPointerIcon()),
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
