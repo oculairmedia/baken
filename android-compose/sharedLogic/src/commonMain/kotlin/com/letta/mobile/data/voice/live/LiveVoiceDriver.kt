@@ -230,6 +230,7 @@ class LiveVoiceDriver(
         private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
         private val ledger = PlaybackLedger()
         private val playback = PlaybackSide()
+        private val turns = MicrophoneTurns()
         private val format = PcmFormat(config.sampleRateHz, 1)
         private val microphone = LiveMicrophone(
             capture, CaptureFormat(format, config.blockSamples),
@@ -372,15 +373,15 @@ class LiveVoiceDriver(
                     mutableState.update { it.copy(autoEndProposed = false) }
                 }
                 Input.End -> outcome = LiveVoiceOutcome.Ended(byHost = false)
-                Input.CommitAudio -> commitAudio(scope)
-                Input.ClearAudio -> clearAudio(scope)
+                Input.CommitAudio -> turns.commit(scope)
+                Input.ClearAudio -> turns.clear(scope)
             }
             if (outcome == null) publishPhase()
         }
 
         private suspend fun onHost(event: LiveVoiceEvent, scope: CoroutineScope) {
             when (event) {
-                LiveVoiceEvent.Ready -> if (!ready) startMicrophone(scope)
+                LiveVoiceEvent.Ready -> if (!ready) turns.start(scope)
                 LiveVoiceEvent.SpeechStarted -> {
                     userSpeaking = true
                     thinking = false
@@ -418,32 +419,35 @@ class LiveVoiceDriver(
             outcome = result
         }
 
-        private fun startMicrophone(scope: CoroutineScope) {
-            ready = true
-            microphone.start(scope)
-        }
-
-        /** Ends the turn keeping everything captured; an encoder that cannot end its stream fails the call. */
-        private suspend fun commitAudio(scope: CoroutineScope) {
-            if (!ready) return
-            microphone.finish()?.let { code ->
-                outcome = LiveVoiceOutcome.Failed(code)
-                return
+        /** The microphone's turns: the first starts once the host is ready, each later one when a turn ends. */
+        private inner class MicrophoneTurns {
+            fun start(scope: CoroutineScope) {
+                ready = true
+                microphone.start(scope)
             }
-            commands.trySend(LiveVoiceCommand.CommitAudio)
-            restartMicrophone(scope)
-        }
 
-        private fun restartMicrophone(scope: CoroutineScope) {
-            microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
-        }
+            /** Ends the turn keeping everything captured; an encoder that cannot end its stream fails the call. */
+            suspend fun commit(scope: CoroutineScope) {
+                if (!ready) return
+                microphone.finish()?.let { code ->
+                    outcome = LiveVoiceOutcome.Failed(code)
+                    return
+                }
+                commands.trySend(LiveVoiceCommand.CommitAudio)
+                restart(scope)
+            }
 
-        /** Ends the turn discarding it: what was captured short of a block and the encoder's tail are dropped. */
-        private suspend fun clearAudio(scope: CoroutineScope) {
-            if (!ready) return
-            microphone.stop()
-            commands.trySend(LiveVoiceCommand.ClearAudio)
-            restartMicrophone(scope)
+            /** Ends the turn discarding it: what was captured short of a block and the encoder's tail are dropped. */
+            suspend fun clear(scope: CoroutineScope) {
+                if (!ready) return
+                microphone.stop()
+                commands.trySend(LiveVoiceCommand.ClearAudio)
+                restart(scope)
+            }
+
+            private fun restart(scope: CoroutineScope) {
+                microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
+            }
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
