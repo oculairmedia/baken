@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.routing
 
 import com.letta.mobile.data.storage.SecureSettingsStore
+import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import kotlinx.coroutines.CancellationException
@@ -26,12 +27,14 @@ import kotlinx.serialization.json.put
 
 /**
  * [VoiceRoutingSettings] over the host's voice-endpoint v2 settings: the primary agent and the per-agent wake phrases are
- * read with `voice.v2.settings.get` and written with `voice.v2.settings.set` (whole assignment list, against the revision
- * read), the catalog with `voice.v2.wake.catalog`; [agents] lists the agents to choose from (the session's roster). The
- * per-model sensitivity stays on this device, in [settings]. Dev-only (non-commercial) models are listed only when
- * [allowDevOnly]. Published state is always what the host confirmed; a failed
- * read or write leaves the last confirmed state. Reads the contract's JSON directly, like the turn link, so the voice
- * packages stay out of the app's import cycle.
+ * read with `voice.v2.settings.get` and written with `voice.v2.settings.set` (the whole assignment list, against the
+ * revision read), the catalog with `voice.v2.wake.catalog`; [agents] lists the agents to choose from (the session's
+ * roster). The per-model sensitivity stays on this device, in [settings]. Published state is always what the host
+ * confirmed; a refused or failed write re-reads, so the rows show what the host holds.
+ *
+ * Agent identities stay [RoutingAgentId] here and are written as the contract's plain `agent_id` strings: this package
+ * never imports the app's model ids. Dev-only (non-commercial) catalog models are selectable only when [allowDevOnly]
+ * (a debuggable build), and an assignment to one is refused locally on any other build.
  */
 class HostVoiceRouting(
     private val link: HostVoiceLink,
@@ -41,7 +44,7 @@ class HostVoiceRouting(
     /** Whether non-commercial (dev-only) wake models may be offered: a debuggable build only. */
     private val allowDevOnly: Boolean = false,
 ) : VoiceRoutingSettings {
-    private val mutable = MutableStateFlow(VoiceRoutingState(sensitivities = storedSensitivities()))
+    private val mutable = MutableStateFlow(VoiceRoutingState(allowsDevModels = allowDevOnly, sensitivities = storedSensitivities()))
     private val lock = Mutex()
     private var revision: String? = null
 
@@ -55,16 +58,19 @@ class HostVoiceRouting(
     /** Reads the host's settings and catalog again; a host without the v2 capability leaves the state empty. */
     suspend fun refresh() = lock.withLock { read() }
 
-    override suspend fun setPrimaryAgent(agentId: VoiceAgentId) = lock.withLock {
+    override suspend fun setPrimaryAgent(agentId: RoutingAgentId) = lock.withLock {
         write(buildJsonObject { put("primary_agent_id", agentId.value) })
     }
 
-    override suspend fun assign(modelId: WakeModelId, agentId: VoiceAgentId?) = lock.withLock {
-        val next = mutable.value.assignments.filterKeys { it != modelId }.filterValues { agentId == null || it != agentId }
-            .let { if (agentId == null) it else it + (modelId to agentId) }
+    override suspend fun assign(agentId: RoutingAgentId, modelId: WakeModelId?) = lock.withLock {
+        val current = mutable.value
+        if (modelId != null && current.selectableCatalog.none { it.modelId == modelId }) return@withLock
+        val remaining = current.wakeAssignments.filterValues { it != modelId } - agentId
+        val next = if (modelId == null) remaining else remaining + (agentId to modelId)
+        if (next.size > MAX_ASSIGNMENTS) return@withLock
         write(buildJsonObject {
             put("wake_assignments", buildJsonArray {
-                next.forEach { (model, agent) -> add(buildJsonObject { put("agent_id", agent.value); put("model_id", model.value) }) }
+                next.forEach { (agent, model) -> add(buildJsonObject { put("agent_id", agent.value); put("model_id", model.value) }) }
             })
         })
     }
@@ -100,22 +106,20 @@ class HostVoiceRouting(
 
     private fun apply(result: JsonObject, catalog: List<WakeCatalogEntry>?) {
         revision = result.text("revision")
-        val primary = result.text("primary_agent_id")?.let(::VoiceAgentId)
+        val primary = result.text("primary_agent_id")?.let(::RoutingAgentId)
         val assignments = (result["wake_assignments"] as? JsonArray).orEmpty().mapNotNull { element ->
             val row = element as? JsonObject ?: return@mapNotNull null
             val model = row.text("model_id") ?: return@mapNotNull null
             val agent = row.text("agent_id") ?: return@mapNotNull null
-            WakeModelId(model) to VoiceAgentId(agent)
+            RoutingAgentId(agent) to WakeModelId(model)
         }.toMap()
-        mutable.update { it.copy(primaryAgentId = primary, assignments = assignments, catalog = catalog ?: it.catalog) }
+        mutable.update { it.copy(primaryAgentId = primary, wakeAssignments = assignments, catalog = catalog ?: it.catalog) }
     }
 
     private fun catalogOf(result: JsonObject): List<WakeCatalogEntry> = (result["entries"] as? JsonArray).orEmpty().mapNotNull { element ->
         val row = element as? JsonObject ?: return@mapNotNull null
         // The shared openWakeWord front end (mel, embedding) is served by the catalog too, but it is not a phrase.
         if (row.text("model_id") in FRONT_END_MODELS) return@mapNotNull null
-        // Non-commercial models are offered only where the build allows them, like the wake engine arms them.
-        if ((row["dev_only"] as? JsonPrimitive)?.booleanOrNull == true && !allowDevOnly) return@mapNotNull null
         runCatching {
             WakeCatalogEntry(
                 modelId = WakeModelId(row.text("model_id") ?: return@mapNotNull null),
@@ -152,6 +156,7 @@ class HostVoiceRouting(
         const val SETTINGS_SET = "voice.v2.settings.set"
         const val WAKE_CATALOG = "voice.v2.wake.catalog"
         const val CONTRACT_VERSION = 2
+        const val MAX_ASSIGNMENTS = 8
         const val SENSITIVITY_KEY = "voice.wake.sensitivity"
         val FRONT_END_MODELS = setOf("melspectrogram", "embedding_model")
     }
