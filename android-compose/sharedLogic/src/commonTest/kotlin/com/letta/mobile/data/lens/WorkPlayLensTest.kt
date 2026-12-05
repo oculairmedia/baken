@@ -51,7 +51,7 @@ class WorkPlayLensTest {
 
     @Test
     fun testConversationsHeader() {
-        assertEquals("Pinned", WorkPlayLens.conversationsHeader(WorkPlayMode.Work))
+        assertEquals("Recent", WorkPlayLens.conversationsHeader(WorkPlayMode.Work))
         assertEquals("Scenes", WorkPlayLens.conversationsHeader(WorkPlayMode.Play))
     }
 

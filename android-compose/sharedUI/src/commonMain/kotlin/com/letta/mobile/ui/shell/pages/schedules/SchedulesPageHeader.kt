@@ -8,6 +8,7 @@ import com.letta.mobile.ui.components.foundation.LettaPreviousButton
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.schedules.SchedulesView
 import com.letta.mobile.ui.components.foundation.LettaChipTab
 import com.letta.mobile.ui.components.foundation.LettaChipTabRow
+import com.letta.mobile.ui.components.foundation.LettaRowLabel
+import com.letta.mobile.ui.components.foundation.LettaSwitch
 import com.letta.mobile.ui.components.LettaPageHeader
 import com.letta.mobile.ui.theme.LettaDimens
 
@@ -45,18 +48,26 @@ internal class SchedulesHeaderParams(
     val onNew: (() -> Unit)?,
     val options: SchedulesPageOptions,
     val refresh: SchedulesRefresh,
-    /** A wide page carries the view tabs here; a phone carries them in [SchedulesViewBar]. */
-    val wide: Boolean,
+    val layout: SchedulesHeaderLayout,
     val filters: SchedulesFilterParams,
 )
+
+/**
+ * How wide the header is drawn. [wide]: the page itself is wide, so the view tabs, the range and the
+ * "All agents" switch share one row. [switcherInHeader]: the window is wide (the page may be
+ * narrower beside the shell's panels), so the view tabs sit in the header rather than in
+ * [SchedulesViewBar].
+ */
+internal class SchedulesHeaderLayout(val wide: Boolean, val switcherInHeader: Boolean)
 
 /** Reloading the library: the header's refresh icon on pointer hosts, the body's pull on touch. */
 internal class SchedulesRefresh(val refreshing: Boolean, val onRefresh: () -> Unit)
 
 /**
- * The shared page header: the title with refresh and "New schedule" at its end; then on a wide page
- * the view tabs with the range beside them, on a phone the range alone; the agent and paused filters
- * under them; then the zone the times are in.
+ * The shared page header: the title with refresh and "New schedule" at its end; then the view tabs
+ * (when the window is wide) and the navigator row (today, paging, the range) ending in the
+ * "All agents" switch; on a phone the switch ends the filter row instead, beside the paused filter;
+ * then the zone the times are in.
  */
 @Composable
 internal fun SchedulesHeader(params: SchedulesHeaderParams) {
@@ -68,41 +79,64 @@ internal fun SchedulesHeader(params: SchedulesHeaderParams) {
         // Touch pulls the body down instead (SchedulesMainContent's LettaRefreshable).
         refresh = { LettaRefreshAction(refreshing = params.refresh.refreshing, onRefresh = params.refresh.onRefresh) },
         controls = {
-            if (params.wide) SchedulesWideControls(params) else if (hasRange) RangeNavigation(params.range, shown = true, compact = true)
-            SchedulesFilters(params.filters)
+            val layout = params.layout
+            when {
+                layout.wide -> SchedulesWideControls(params)
+                layout.switcherInHeader -> {
+                    SchedulesViewTabs(params, Modifier.fillMaxWidth())
+                    SchedulesNavigatorRow(params)
+                }
+                hasRange -> RangeNavigation(params.range, shown = true, compact = true, modifier = Modifier.fillMaxWidth())
+            }
+            SchedulesFilters(params.filters, withSwitch = !layout.switcherInHeader)
         },
     )
 }
 
-/** The view tabs with the range beside them. */
+/** The view tabs, the range beside them, and the "All agents" switch at the row's end. */
 @Composable
 private fun SchedulesWideControls(params: SchedulesHeaderParams) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LettaChipTabRow(Modifier.weight(1f)) {
-            SchedulesView.entries.forEach { entry ->
-                LettaChipTab(
-                    text = entry.label,
-                    active = entry == params.view,
-                    onClick = { params.onView(entry) },
-                    modifier = Modifier.testTag(SchedulesPageTags.tab(entry)),
-                )
-            }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+        SchedulesViewTabs(params, Modifier.weight(1f))
         RangeNavigation(params.range, params.view.hasRange, compact = false)
+        AllAgentsSwitch(params.filters)
+    }
+}
+
+/** A medium page's navigator under the tabs: the range takes the row, the "All agents" switch ends it. */
+@Composable
+private fun SchedulesNavigatorRow(params: SchedulesHeaderParams) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RangeNavigation(params.range, params.view.hasRange, compact = true, modifier = Modifier.weight(1f))
+        AllAgentsSwitch(params.filters)
+    }
+}
+
+/** Every view as a chip tab, for a header that carries the switcher. */
+@Composable
+private fun SchedulesViewTabs(params: SchedulesHeaderParams, modifier: Modifier) {
+    LettaChipTabRow(modifier.testTag(SchedulesPageTags.VIEW_TABS)) {
+        SchedulesView.entries.forEach { entry ->
+            LettaChipTab(
+                text = entry.label,
+                active = entry == params.view,
+                onClick = { params.onView(entry) },
+                modifier = Modifier.testTag(SchedulesPageTags.tab(entry)),
+            )
+        }
     }
 }
 
 /**
- * Today / previous / range / next. On a wide page it stays in the layout (invisible) on views
- * without a range so the tabs never shift; on a phone the label takes the row's middle.
+ * Today / previous / range / next. On views without a range it stays in the layout (invisible) so
+ * nothing beside it shifts; a [compact] label takes the row's middle.
  */
 @Composable
-private fun RangeNavigation(range: SchedulesRange, shown: Boolean, compact: Boolean) {
-    val rowModifier = if (compact) Modifier.fillMaxWidth() else Modifier
+private fun RangeNavigation(range: SchedulesRange, shown: Boolean, compact: Boolean, modifier: Modifier = Modifier) {
     val onToday = if (shown) range.onToday else NO_OP
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = rowModifier.alpha(if (shown) 1f else 0f),
+        modifier = modifier.alpha(if (shown) 1f else 0f),
     ) {
         LettaChipTab(
             text = "Today",
@@ -135,53 +169,49 @@ private fun RangeNavigation(range: SchedulesRange, shown: Boolean, compact: Bool
 
 private val NO_OP: () -> Unit = {}
 
-/** A phone's range label takes the row's middle; beside the tabs it is as wide as its text. */
+/** A compact range label takes the row's middle; beside the tabs it is as wide as its text. */
 private fun RowScope.rangeLabelModifier(compact: Boolean): Modifier {
     if (!compact) return Modifier
     return Modifier.weight(1f)
 }
 
-/** What the filter row shows: the library's agents, and the paused toggle when any schedule is paused. */
+/** What the filter row shows: the "All agents" switch's state, and the paused toggle when any schedule is paused. */
 internal class SchedulesFilterParams(
     val state: SchedulesPageState,
-    val onFilterAgent: (String?) -> Unit,
+    val onAllAgents: (Boolean) -> Unit,
     /** Null hides the toggle (nothing is paused). */
     val showPaused: Boolean?,
     val onTogglePaused: () -> Unit,
 )
 
-/** "All" and the library's agents as filter chips when the host has not focused one, then whether paused schedules show. */
+/** Whether paused schedules show; on a phone ([withSwitch]) the "All agents" switch ends the row. */
 @Composable
-private fun SchedulesFilters(params: SchedulesFilterParams) {
-    val state = params.state
-    if (!state.showsAgentChips && params.showPaused == null) return
-    LettaChipTabRow(Modifier.fillMaxWidth()) {
-        SchedulesAgentChips(params)
-        params.showPaused?.let { shown -> SchedulesPausedChip(shown, params.onTogglePaused) }
+private fun SchedulesFilters(params: SchedulesFilterParams, withSwitch: Boolean) {
+    if (!withSwitch && params.showPaused == null) return
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LettaChipTabRow(Modifier.weight(1f)) {
+            params.showPaused?.let { shown -> SchedulesPausedChip(shown, params.onTogglePaused) }
+        }
+        if (withSwitch) AllAgentsSwitch(params)
     }
 }
 
+/**
+ * The page's one agent scope control: off lists the focused agent's schedules, on widens to every
+ * agent's. With no agent focused it is on and cannot be turned off.
+ */
 @Composable
-private fun SchedulesAgentChips(params: SchedulesFilterParams) {
-    val library = params.state.library
-    if (!params.state.showsAgentChips) return
-    val scope = params.state.scopeAgentId
-    LettaChipTab(
-        text = "All",
-        active = scope == null,
-        onClick = { params.onFilterAgent(null) },
+private fun AllAgentsSwitch(params: SchedulesFilterParams) {
+    val state = params.state
+    LettaSwitch(
+        label = LettaRowLabel(ALL_AGENTS_LABEL, enabled = state.canToggleAllAgents),
+        checked = state.showsEveryAgent,
+        onCheckedChange = params.onAllAgents,
         modifier = Modifier.testTag(SchedulesPageTags.ALL_AGENTS),
     )
-    library.agents.forEach { agent ->
-        val id = agent.id.value
-        LettaChipTab(
-            text = agent.name,
-            active = id == scope,
-            onClick = { params.onFilterAgent(id) },
-            modifier = Modifier.testTag(SchedulesPageTags.agent(id)),
-        )
-    }
 }
+
+private const val ALL_AGENTS_LABEL = "All agents"
 
 @Composable
 private fun SchedulesPausedChip(shown: Boolean, onToggle: () -> Unit) {

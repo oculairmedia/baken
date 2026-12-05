@@ -81,9 +81,9 @@ object WorkPlayLens {
         WorkPlayMode.Play -> "New scene"
     }
 
-    /** Section header above the conversation/scene list. */
+    /** Section header above the conversations/scenes that are not pinned (pinned ones sit under "Pinned"). */
     fun conversationsHeader(mode: WorkPlayMode): String = when (mode) {
-        WorkPlayMode.Work -> "Pinned"
+        WorkPlayMode.Work -> "Recent"
         WorkPlayMode.Play -> "Scenes"
     }
 

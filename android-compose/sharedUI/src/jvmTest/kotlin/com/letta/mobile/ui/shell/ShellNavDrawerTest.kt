@@ -150,7 +150,7 @@ class ShellNavDrawerTest {
                 )
             }
         }
-        listOf("Meridian", "Memory", "Schedules", "Skills", "New chat", "PINNED", "CANVASES").forEach { onNodeWithText(it).assertExists() }
+        listOf("Meridian", "Memory", "Schedules", "Skills", "New chat", "RECENT", "CANVASES").forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Channels").assertDoesNotExist()
         onNodeWithTag(ShellAgentRailTags.orb("Meridian")).assertDoesNotExist()
 

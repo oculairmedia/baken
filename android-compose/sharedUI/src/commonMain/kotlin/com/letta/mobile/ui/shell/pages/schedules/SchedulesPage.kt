@@ -28,13 +28,15 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /**
- *  (hard cut S14): the Schedules page shared by desktop, Android and web.
+ * The Schedules page shared by desktop, Android and web.
  *
  * A calendar of every schedule the host knows (native schedule-admin schedules and cron tasks,
  * merged by [SchedulesPageModel.defs]): Agenda, Week and Month views of upcoming and past runs, a
  * List of every definition and the run History. Times read in the viewer's zone, which the header
- * names. At or above [LettaDimens.Pane.wideBreakpoint] the view switcher sits in the header and Week
- * opens first; below it Agenda opens first and the switcher is a bar at the bottom, in thumb reach.
+ * names. In a window at or above [LettaDimens.Pane.wideBreakpoint] the view switcher sits in the
+ * header; below it the switcher is a bar at the bottom, in thumb reach. A page that wide opens on
+ * Week, a narrower one on Agenda. The page shows the focused agent's schedules; the "All agents"
+ * switch at the end of the navigator row widens it to the fleet (a host with no agent starts there).
  * From [CalendarDimens.railDockBreakpoint] the rail docks beside the calendar; below it a schedule's
  * or a run's detail opens in a sheet. "New schedule" (or tapping an empty hour) opens the cron
  * builder on a [LettaPane]; deleting asks first.
@@ -64,18 +66,29 @@ data class SchedulesPageState(
     val focusedAgentId: String? = null,
     /** False hides "New schedule" (no backend route, or no agent to schedule for). */
     val canCreate: Boolean = false,
+    /**
+     * True when the "All agents" switch widened a focused page to the fleet: [library] is then the
+     * fleet's, and the page reads as if no agent were focused until the switch is turned off.
+     */
+    val allAgents: Boolean = false,
 ) {
-    /** The agent a new schedule is for: the focused one, else the library's selection or fleet filter. */
-    val targetAgentId: String? get() = focusedAgentId ?: library.scopeAgentId
+    /** The agent the page is narrowed to: the focused one, unless the page was widened to every agent. */
+    internal val pageFocus: String? get() = focusedAgentId.takeUnless { allAgents }
 
-    /** The agent whose schedules show: the focused one, else the fleet's filter; null shows every agent's. */
-    val scopeAgentId: String? get() = focusedAgentId ?: library.scopeAgentId
+    /** The agent a new schedule is for: the page's focus, else the library's selection or fleet filter. */
+    val targetAgentId: String? get() = pageFocus ?: library.scopeAgentId
 
-    /** The agent chips (a filter over the fleet) show only when the host has no focused agent and there is a choice. */
-    val showsAgentChips: Boolean get() = focusedAgentId == null && library.agents.size > 1
+    /** The agent whose schedules show: the page's focus, else the fleet's filter; null shows every agent's. */
+    val scopeAgentId: String? get() = pageFocus ?: library.scopeAgentId
 
     /** Every agent's schedules show together, so each row names its agent and "New schedule" asks for one. */
-    val showsFleet: Boolean get() = focusedAgentId == null && library.fleet
+    val showsFleet: Boolean get() = pageFocus == null && library.fleet
+
+    /** The "All agents" switch is on: no single agent narrows the rows. */
+    val showsEveryAgent: Boolean get() = scopeAgentId == null
+
+    /** The switch can be turned off only where there is a focused agent to narrow back to. */
+    val canToggleAllAgents: Boolean get() = !showsEveryAgent || focusedAgentId != null
 }
 
 /**
@@ -88,8 +101,8 @@ data class SchedulesPageState(
 @Immutable
 data class SchedulesPageActions(
     val onRefresh: () -> Unit = {},
-    /** Narrows an unfocused page to one agent's schedules; null shows every agent's. */
-    val onFilterAgent: (String?) -> Unit = {},
+    /** The "All agents" switch: true widens the page to every agent's schedules, false narrows it to the focused agent. */
+    val onAllAgents: (Boolean) -> Unit = {},
     val onCreate: (ScheduleCreateRequest) -> Unit = {},
     val onDeleteSchedule: (NativeScheduleRef) -> Unit = {},
     val onDeleteCron: (CronTaskId) -> Unit = {},
@@ -186,6 +199,8 @@ object SchedulesPageTags {
     const val TODAY = "schedules_today"
     const val ZONE = LETTA_PAGE_CAPTION_TAG
     const val VIEW_BAR = "schedules_view_bar"
+    /** The view switcher in the header, where a wide window carries it instead of [VIEW_BAR]. */
+    const val VIEW_TABS = "schedules_view_tabs"
     const val PAUSED_FILTER = "schedules_paused_filter"
     const val EMPTY = "schedules_empty"
     const val ERROR = "schedules_error"
@@ -206,10 +221,8 @@ object SchedulesPageTags {
 
     internal const val RULES_SECTION = "rules"
 
-    fun agent(agentId: String): String = "schedules_agent_$agentId"
-
-    /** The agent filter chip that shows every agent's schedules. */
-    const val ALL_AGENTS = "schedules_agent_all"
+    /** The "All agents" switch at the end of the navigator row. */
+    const val ALL_AGENTS = "schedules_all_agents"
 
     /** The agent choices in the New-schedule form of an unfocused page. */
     const val FORM_AGENTS = "schedules_form_agents"
