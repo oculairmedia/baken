@@ -184,25 +184,33 @@ class ShellPageDepsParityTest {
             scheduleFleet = ShellLibraryFactory.scheduleFleet(graph, scope),
         )
         val workspace = ShellWorkspaceState().apply { selectFocus(CurrentFocus(pageRoute = "memory", agentId = AgentId("a1"))) }
-        val deps = shellPageDeps(graph, controllers, host(settings, workspace, ShellPageFocus(AgentId("a1"), "Ada")))
+        val chat = object : ShellChatPort by NoChat {
+            var selected: ConversationId? = ConversationId("old-chat")
+            override val selectedConversation: ConversationId? get() = selected
+            override fun conversations() = listOf(ShellConversationRef(ConversationId("new-chat"), AgentId("a2"), "2026-01-01"))
+            override fun selectConversation(conversation: ConversationId) { selected = conversation }
+        }
+        val pageHost = host(settings, workspace, ShellPageFocus(AgentId("a1"), "Ada"), chat)
+        val deps = shellPageDeps(graph, controllers, pageHost)
         setContent { MaterialTheme { ProvideLettaHost(LettaHost.Pointer) { ShellPage(ShellDestination.Memory(), deps) } } }
-        onNodeWithText("Ada").performClick()
-        onNodeWithText("Bo").performClick()
+        onNodeWithTag("memory_agent_picker").assertDoesNotExist()
+        pageHost.navigator.openAgent(AgentId("a2"))
         waitForIdle()
         assertEquals(AgentId("a1"), workspace.currentFocus.agentId)
         assertEquals("a1", source.state.value.memory.selectedAgentId)
         assertEquals("a1", memfs.state.value.agentId)
+        assertEquals(ConversationId("old-chat"), chat.selected)
         assertEquals(MemfsNavigation.SwitchAgent("a2"), memfs.state.value.pendingNavigation)
         onNodeWithTag(MemfsPageTags.DISCARD_CANCEL).performClick()
         assertEquals(AgentId("a1"), workspace.currentFocus.agentId)
+        assertEquals(ConversationId("old-chat"), chat.selected)
         assertEquals("Unsaved", memfs.state.value.editor?.draft)
         onNodeWithTag(MemoryWorkspaceTags.view(MemoryWorkspaceView.Blocks)).performClick()
-        onNodeWithText("Ada").performClick()
-        onNodeWithText("Bo").performClick()
+        pageHost.navigator.openAgent(AgentId("a2"))
         onNodeWithTag(MemfsPageTags.DISCARD_CONFIRM).performClick()
         assertEquals(AgentId("a2"), workspace.currentFocus.agentId)
-        onNodeWithTag(MemoryWorkspaceTags.view(MemoryWorkspaceView.Blocks)).performClick()
-        onNodeWithText("Ada").assertDoesNotExist()
+        assertEquals(ConversationId("new-chat"), chat.selected)
+        onNodeWithTag("memory_agent_picker").assertDoesNotExist()
         scope.cancel()
         graph.close()
     }
@@ -339,8 +347,9 @@ class ShellPageDepsParityTest {
         settings: SecureSettingsStore,
         workspace: ShellWorkspaceState = ShellWorkspaceState(),
         focus: ShellPageFocus = ShellPageFocus(agentId = null, agentName = null),
+        chat: ShellChatPort = NoChat,
     ) = ShellPageHost(
-        navigator = ShellWorkspaceNavigator(workspace, NoChat),
+        navigator = ShellWorkspaceNavigator(workspace, chat),
         focus = focus,
         pages = ShellHostPages(
             chat = ShellPageContent { _, _ -> },
