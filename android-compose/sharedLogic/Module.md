@@ -25,11 +25,11 @@ Host-side Iroh browser-join transport, pending requests and administrative appro
 
 # Package com.letta.mobile.data.hash
 
-Portable SHA-256 hashing used by shared protocol implementations.
+Portable SHA-256 hashing used by shared protocol implementations across the supported client platforms.
 
 # Package com.letta.mobile.data.pairing.join
 
-Browser-join request, channel and wire contracts, including comparison-code derivation.
+Browser-join request, channel and wire contracts, including comparison-code derivation for paired devices.
 
 # Package com.letta.mobile.data.pairing.join.machine
 
