@@ -1,0 +1,9 @@
+2026-12-05 16:34:35,334 hf INFO lease_released {"device": "da6niw", "epoch": 5}
+2026-12-05 16:38:23,287 hf INFO worker_dispatch {"job": "c33", "mode": "caller"}
+2026-12-05 16:38:25,892 hf INFO caller_tool_return {"job": "c33", "tool": "web_search", "status_ok": true, "matched": true, "hits": 5, "head": "- nearest Walmart store Toronto Ontario: 1. Walmar"}
+2026-12-05 16:38:29,207 hf INFO worker_done {"job": "c33", "mode": "caller", "seconds": 5.92, "first_part_s": 4.8, "first_token_s": 4.65, "tools": ["voice_web_search"], "refused": null, "parts": 2, "partial_refusal": null}
+2026-12-05 16:38:29,207 hf INFO incall_lookup {"job": "c33", "mode": "caller", "seconds": 5.92, "refused": null, "fallback": false}
+2026-12-05 16:38:32,398 hf INFO worker_dispatch {"job": "c34", "mode": "caller"}
+2026-12-05 16:38:35,895 hf INFO caller_tool_return {"job": "c34", "tool": "web_search", "status_ok": true, "matched": true, "hits": 5, "head": "- Walmart Supercenter in Georgetown, ON | Grocery,"}
+2026-12-05 16:38:36,927 hf INFO worker_done {"job": "c34", "mode": "caller", "seconds": 4.53, "first_part_s": 4.53, "first_token_s": 4.27, "tools": ["voice_web_search"], "refused": null, "parts": 1, "partial_refusal": null}
+2026-12-05 16:38:36,928 hf INFO incall_lookup {"job": "c34", "mode": "caller", "seconds": 4.53, "refused": null, "fallback": false}

@@ -1,0 +1,521 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8443_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 2712960,
+     "firstVoicedIdx": 694648,
+     "lastVoicedIdx": 770309,
+     "started": 1796506952958.9902,
+     "firstVoiced": 1796506967430.8235,
+     "lastVoiced": 1796506969007.1152,
+     "ended": 1796507009478.9902
+    }
+   }
+  ],
+  "kind": "call8443",
+  "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:42:26.455Z",
+  "ended": "2026-12-05T21:43:23.207Z",
+  "notes": [],
+  "greeting": {
+   "observed": true,
+   "handshake_wall": 1796506947949.2998
+  },
+  "hf_mode_before_end": null,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8443/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=724664&audio_seed=128997&repetition_penalty_context=64&repetition_penalty=1&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506969007.1152,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796506970072.2998,
+   "delta_ms": 1065,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796506970072.2998,
+   "delta_ms": 1065,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506971929.7,
+   "delta_ms": 2923,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506972000.9868,
+   "delta_ms": 2994,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 1088768,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:37:checking": {
+   "t": 1065,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "37.1": {
+   "kind": "filler",
+   "turn": 37,
+   "first_t": 3167,
+   "state": "sent",
+   "words": 3,
+   "tokens": 4
+  },
+  "helper:37:ready": {
+   "t": 3640,
+   "kind": "lookup",
+   "answer": "Choose tea if you want something gentler or calming, since it's almost five pm and it has less caffeine. Choose coffee if you need a strong energy boost."
+  },
+  "helper:37:spoken": {
+   "t": 4979,
+   "kind": "lookup",
+   "answer": "Choose tea if you want something gentler or calming, since it's almost five pm and it has less caffeine. Choose coffee if you need a strong energy boost."
+  },
+  "37.2": {
+   "kind": "answer",
+   "turn": 37,
+   "first_t": 5079,
+   "state": "interrupted",
+   "words": 19,
+   "tokens": 25
+  },
+  "helper:37:paused": {
+   "t": 7844,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:37:interrupted": {
+   "t": 9677,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "37.3": {
+   "kind": "answer",
+   "turn": 37,
+   "first_t": 9680,
+   "state": "cancelled",
+   "words": 9,
+   "tokens": 10
+  },
+  "helper:38:checking": {
+   "t": 9766,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:38:ready": {
+   "t": 12213,
+   "kind": "lookup",
+   "answer": "Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all."
+  },
+  "helper:38:spoken": {
+   "t": 12259,
+   "kind": "lookup",
+   "answer": "Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all."
+  },
+  "38.1": {
+   "kind": "answer",
+   "turn": 38,
+   "first_t": 12814,
+   "state": "sent",
+   "words": 15,
+   "tokens": 18
+  },
+  "38.2": {
+   "kind": "answer",
+   "turn": 38,
+   "first_t": 17777,
+   "state": "sent",
+   "words": 8,
+   "tokens": 13
+  }
+ },
+ "model_text_before_turn": "Hey, let me know if you have any questions.",
+ "opening_triage": null,
+ "opening_seed": null,
+ "history_turns": [
+  {
+   "wav": "mic_8443_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Let me check. Choose tea if you want something gentler or calming, since it's Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all.",
+ "helper_events": [
+  {
+   "t": 1065,
+   "type": "helper",
+   "id": 37,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 3640,
+   "type": "helper",
+   "id": 37,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose tea if you want something gentler or calming, since it's almost five pm and it has less caffeine. Choose coffee if you need a strong energy boost."
+  },
+  {
+   "t": 4979,
+   "type": "helper",
+   "id": 37,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose tea if you want something gentler or calming, since it's almost five pm and it has less caffeine. Choose coffee if you need a strong energy boost."
+  },
+  {
+   "t": 7844,
+   "type": "helper",
+   "id": 37,
+   "what": "paused",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 9677,
+   "type": "helper",
+   "id": 37,
+   "what": "interrupted",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "",
+   "detail": {
+    "reason": "utterance",
+    "played_words": 0,
+    "total_words": 28,
+    "offset_chars": 0
+   }
+  },
+  {
+   "t": 9766,
+   "type": "helper",
+   "id": 38,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": ""
+  },
+  {
+   "t": 12213,
+   "type": "helper",
+   "id": 38,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": "Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all."
+  },
+  {
+   "t": 12259,
+   "type": "helper",
+   "id": 38,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": "Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all."
+  }
+ ],
+ "interrupt": {
+  "n24": 84000,
+  "startF": 1088768,
+  "startT": 1796506972000.9868,
+  "firedAt": {
+   "t": 1796506975498.4644,
+   "f": 1243136,
+   "n24": 84010
+  },
+  "mic": {
+   "url": "/__ref_audio/mic_interrupt_bargein_48k.wav",
+   "sr": 48000,
+   "samples": 267840,
+   "firstVoicedIdx": 45446,
+   "lastVoicedIdx": 103306,
+   "started": 1796506975654.9497,
+   "firstVoiced": 1796506976601.7415,
+   "lastVoiced": 1796506977807.179,
+   "ended": 1796506981234.9497
+  }
+ },
+ "rendered_loud_segments_ms": [
+  [
+   2994,
+   4701
+  ],
+  [
+   5264,
+   8134
+  ],
+  [
+   13037,
+   17445
+  ],
+  [
+   18078,
+   19965
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3303,
+   "s": " Let"
+  },
+  {
+   "t": 3477,
+   "s": " me"
+  },
+  {
+   "t": 4027,
+   "s": " check"
+  },
+  {
+   "t": 4497,
+   "s": "."
+  },
+  {
+   "t": 5167,
+   "s": " Choose"
+  },
+  {
+   "t": 5333,
+   "s": " tea"
+  },
+  {
+   "t": 5584,
+   "s": " if"
+  },
+  {
+   "t": 5673,
+   "s": " you"
+  },
+  {
+   "t": 5757,
+   "s": " want"
+  },
+  {
+   "t": 5916,
+   "s": " something"
+  },
+  {
+   "t": 6163,
+   "s": " gentle"
+  },
+  {
+   "t": 6653,
+   "s": "r"
+  },
+  {
+   "t": 6735,
+   "s": " or"
+  },
+  {
+   "t": 6913,
+   "s": " calm"
+  },
+  {
+   "t": 7005,
+   "s": "ing"
+  },
+  {
+   "t": 7094,
+   "s": ","
+  },
+  {
+   "t": 7511,
+   "s": " since"
+  },
+  {
+   "t": 7756,
+   "s": " it"
+  },
+  {
+   "t": 7843,
+   "s": "'"
+  },
+  {
+   "t": 7922,
+   "s": "s"
+  },
+  {
+   "t": 12917,
+   "s": " Coffee"
+  },
+  {
+   "t": 13182,
+   "s": " generally"
+  },
+  {
+   "t": 13599,
+   "s": " has"
+  },
+  {
+   "t": 13853,
+   "s": " more"
+  },
+  {
+   "t": 14112,
+   "s": " caffeine"
+  },
+  {
+   "t": 14537,
+   "s": " per"
+  },
+  {
+   "t": 14701,
+   "s": " cup"
+  },
+  {
+   "t": 15041,
+   "s": " than"
+  },
+  {
+   "t": 15213,
+   "s": " tea"
+  },
+  {
+   "t": 15298,
+   "s": ","
+  },
+  {
+   "t": 15799,
+   "s": " so"
+  },
+  {
+   "t": 15967,
+   "s": " tea"
+  },
+  {
+   "t": 16225,
+   "s": " is"
+  },
+  {
+   "t": 16412,
+   "s": " the"
+  },
+  {
+   "t": 16572,
+   "s": " gentle"
+  },
+  {
+   "t": 16648,
+   "s": "r"
+  },
+  {
+   "t": 16882,
+   "s": " choice"
+  },
+  {
+   "t": 16957,
+   "s": "."
+  },
+  {
+   "t": 17912,
+   "s": " Herb"
+  },
+  {
+   "t": 17990,
+   "s": "al"
+  },
+  {
+   "t": 18226,
+   "s": " tea"
+  },
+  {
+   "t": 18307,
+   "s": "s"
+  },
+  {
+   "t": 18465,
+   "s": " like"
+  },
+  {
+   "t": 18627,
+   "s": " ch"
+  },
+  {
+   "t": 18707,
+   "s": "amo"
+  },
+  {
+   "t": 18790,
+   "s": "mile"
+  },
+  {
+   "t": 19106,
+   "s": " have"
+  },
+  {
+   "t": 19258,
+   "s": " none"
+  },
+  {
+   "t": 19484,
+   "s": " at"
+  },
+  {
+   "t": 19563,
+   "s": " all"
+  },
+  {
+   "t": 19640,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 21.46,
+  "decoded_s": 21.28,
+  "rendered_loud_s": 6.68,
+  "sha256_rendered_wav": "43ebc1f88f192faf745ec79f583fd18698a745979987e3bf6354749d0c929908"
+ },
+ "page_events": [],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Hmm, let me think, check quickly. Toose tea if you want something gentle or calming, since it's slow. Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Let me check. Choose tea if you want something gentler or calming, since it's Coffee generally has more caffeine per cup than tea, so tea is the gentler choice. Herbal teas like chamomile have none at all.",
+  "reply_end_ms": 19965,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

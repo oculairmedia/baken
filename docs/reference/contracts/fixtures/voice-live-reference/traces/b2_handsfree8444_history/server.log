@@ -1,0 +1,17 @@
+[97m[4NT0] [0m[97msession closed[0m
+[97m[4NT0] [0m[97mdone with connection[0m
+[92m[VPSY] [0m[92mIncoming connection from 127.0.0.1:37212[0m
+[92m[VPSY] [0m[92maccepted connection[0m
+[92m[VPSY] [0m[92mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 188 system prompt frames in one pass.
+Pinned 188 system prompt frames (max_pinned_frames=512, sliding window 1860 frames).
+[92m[VPSY] [0m[92mdone with system prompts in 464 ms (voice tokens: memory; {"bookkeeping_ms": 324, "transformer_ms": 121, "frames": 188})[0m
+[92m[VPSY] [0m[92mseed: {"ok": true, "frames": 49, "kv": 49, "encode_ms": 465, "ms": 595} (31 chars transcript, route=escalate)[0m
+2026-12-05 16:29:41,526 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[92m[VPSY] [0m[92msent handshake bytes[0m
+[92m[VPSY] [0m[92mconnection closed[0m
+2026-12-05 16:30:56,561 - __main__ - INFO - segment summary: {"seg": "31.1", "turn": 31, "kind": "filler", "state": "played", "tokens": 4, "written": 4, "played": 4, "dropped": 0, "words": 3, "played_words": 3, "frames": [673, 678], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:30:56,562 - __main__ - INFO - segment summary: {"seg": "31.2", "turn": 31, "kind": "answer", "state": "played", "tokens": 24, "written": 24, "played": 24, "dropped": 0, "words": 17, "played_words": 17, "frames": [685, 735], "raw_len": 161, "raw_sha": "2e3cf095", "reason": ""}
+2026-12-05 16:30:56,562 - __main__ - INFO - segment summary: {"seg": "31.3", "turn": 31, "kind": "answer", "state": "played", "tokens": 16, "written": 16, "played": 16, "dropped": 0, "words": 13, "played_words": 13, "frames": [741, 776], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:30:56,562 - __main__ - INFO - playback acks: {'ok': 736}
+2026-12-05 16:30:56,562 - __main__ - INFO - frame timing: n=936 p50=54.8ms p95=61.6ms p99=64.2ms max=66.6ms over80=0

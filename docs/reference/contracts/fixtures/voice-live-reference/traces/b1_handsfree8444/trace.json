@@ -1,0 +1,648 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8444_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 2352960,
+     "firstVoicedIdx": 94648,
+     "lastVoicedIdx": 170309,
+     "started": 1796506030857.8174,
+     "firstVoiced": 1796506032829.6506,
+     "lastVoiced": 1796506034405.9424,
+     "ended": 1796506079877.8174
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:27:09.987Z",
+  "ended": "2026-12-05T21:28:45.345Z",
+  "notes": [
+   "call never went live"
+  ],
+  "greeting": null,
+  "hf_mode_before_end": "off",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8444/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=847432&audio_seed=953101&repetition_penalty_context=64&repetition_penalty=1.0&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav&hf_turn=mxaxb0rr-dtpynd&hf_device=d84z00dbreomxaxb0m9&hf_epoch=2"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506034405.9424,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796506035366,
+   "delta_ms": 960,
+   "source": "sidecar /hf/triage response (page triage event)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796506035366,
+   "delta_ms": 960,
+   "source": "same triage response",
+   "route": "escalate",
+   "why": "needs_dialogue",
+   "probs": {
+    "addressed": 0.97,
+    "needs_dialogue": 0.77,
+    "needs_lookup": 0.05,
+    "needs_agent": 0.9,
+    "explanation_needed": 0.86,
+    "action": "none"
+   },
+   "timing": {
+    "stt_s": 0.19,
+    "jev_s": 0.09,
+    "total_s": 0.28
+   }
+  },
+  "seed_received": {
+   "t_wall": 1796506036241.9001,
+   "delta_ms": 1836,
+   "source": "server seed status (0x07 type=seed) on the call socket",
+   "status": {
+    "type": "seed",
+    "ok": true,
+    "frames": 50,
+    "kv": 50,
+    "encode_ms": 325,
+    "ms": 465
+   }
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506036727.3,
+   "delta_ms": 2321,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506036819.8848,
+   "delta_ms": 2414,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 279808,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {},
+ "model_text_before_turn": "",
+ "opening_triage": {
+  "delta_ms": 960,
+  "transcript": "Help me choose between tea and coffee.",
+  "route": "escalate",
+  "why": "needs_dialogue",
+  "probs": {
+   "addressed": 0.97,
+   "needs_dialogue": 0.77,
+   "needs_lookup": 0.05,
+   "needs_agent": 0.9,
+   "explanation_needed": 0.86,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.19,
+   "jev_s": 0.09,
+   "total_s": 0.28
+  }
+ },
+ "opening_seed": {
+  "delta_ms": 1836,
+  "status": {
+   "type": "seed",
+   "ok": true,
+   "frames": 50,
+   "kv": 50,
+   "encode_ms": 325,
+   "ms": 465
+  }
+ },
+ "history_turns": [
+  {
+   "wav": "mic_8444_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Hmm, both tea and coffee have their perks. If you want a calm morning, you might go for tea. It' gentle, the aroma can be soothing. If you prefer a boost, coffee can do that. It gives you that jolt of energy. You could try a blend, like green tea with a touch of cinnamon. That way you get the taste of tea and the kick of coffee. What do you feel like today?",
+ "helper_events": [],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   2414,
+   19269
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 2217,
+   "s": " Hmm"
+  },
+  {
+   "t": 2318,
+   "s": ","
+  },
+  {
+   "t": 2790,
+   "s": " both"
+  },
+  {
+   "t": 3035,
+   "s": " tea"
+  },
+  {
+   "t": 3196,
+   "s": " and"
+  },
+  {
+   "t": 3361,
+   "s": " coffee"
+  },
+  {
+   "t": 3658,
+   "s": " have"
+  },
+  {
+   "t": 3831,
+   "s": " their"
+  },
+  {
+   "t": 3990,
+   "s": " per"
+  },
+  {
+   "t": 4075,
+   "s": "k"
+  },
+  {
+   "t": 4146,
+   "s": "s"
+  },
+  {
+   "t": 4224,
+   "s": "."
+  },
+  {
+   "t": 4704,
+   "s": " If"
+  },
+  {
+   "t": 4867,
+   "s": " you"
+  },
+  {
+   "t": 4939,
+   "s": " want"
+  },
+  {
+   "t": 5104,
+   "s": " a"
+  },
+  {
+   "t": 5198,
+   "s": " calm"
+  },
+  {
+   "t": 5518,
+   "s": " morning"
+  },
+  {
+   "t": 5590,
+   "s": ","
+  },
+  {
+   "t": 5988,
+   "s": " you"
+  },
+  {
+   "t": 6150,
+   "s": " might"
+  },
+  {
+   "t": 6305,
+   "s": " go"
+  },
+  {
+   "t": 6468,
+   "s": " for"
+  },
+  {
+   "t": 6635,
+   "s": " tea"
+  },
+  {
+   "t": 6704,
+   "s": "."
+  },
+  {
+   "t": 7188,
+   "s": " It"
+  },
+  {
+   "t": 7255,
+   "s": "'"
+  },
+  {
+   "t": 7358,
+   "s": " gentle"
+  },
+  {
+   "t": 7427,
+   "s": ","
+  },
+  {
+   "t": 7912,
+   "s": " the"
+  },
+  {
+   "t": 8065,
+   "s": " a"
+  },
+  {
+   "t": 8137,
+   "s": "roma"
+  },
+  {
+   "t": 8401,
+   "s": " can"
+  },
+  {
+   "t": 8538,
+   "s": " be"
+  },
+  {
+   "t": 8627,
+   "s": " so"
+  },
+  {
+   "t": 8703,
+   "s": "oth"
+  },
+  {
+   "t": 8806,
+   "s": "ing"
+  },
+  {
+   "t": 8873,
+   "s": "."
+  },
+  {
+   "t": 9257,
+   "s": " If"
+  },
+  {
+   "t": 9423,
+   "s": " you"
+  },
+  {
+   "t": 9507,
+   "s": " prefer"
+  },
+  {
+   "t": 9837,
+   "s": " a"
+  },
+  {
+   "t": 9907,
+   "s": " boost"
+  },
+  {
+   "t": 9975,
+   "s": ","
+  },
+  {
+   "t": 10411,
+   "s": " coffee"
+  },
+  {
+   "t": 10708,
+   "s": " can"
+  },
+  {
+   "t": 10857,
+   "s": " do"
+  },
+  {
+   "t": 11017,
+   "s": " that"
+  },
+  {
+   "t": 11120,
+   "s": "."
+  },
+  {
+   "t": 11507,
+   "s": " It"
+  },
+  {
+   "t": 11575,
+   "s": " gives"
+  },
+  {
+   "t": 11837,
+   "s": " you"
+  },
+  {
+   "t": 11907,
+   "s": " that"
+  },
+  {
+   "t": 12070,
+   "s": " "
+  },
+  {
+   "t": 12139,
+   "s": "jo"
+  },
+  {
+   "t": 12229,
+   "s": "lt"
+  },
+  {
+   "t": 12302,
+   "s": " of"
+  },
+  {
+   "t": 12463,
+   "s": " energy"
+  },
+  {
+   "t": 12559,
+   "s": "."
+  },
+  {
+   "t": 13020,
+   "s": " You"
+  },
+  {
+   "t": 13110,
+   "s": " could"
+  },
+  {
+   "t": 13279,
+   "s": " try"
+  },
+  {
+   "t": 13437,
+   "s": " a"
+  },
+  {
+   "t": 13512,
+   "s": " blend"
+  },
+  {
+   "t": 13600,
+   "s": ","
+  },
+  {
+   "t": 14069,
+   "s": " like"
+  },
+  {
+   "t": 14318,
+   "s": " green"
+  },
+  {
+   "t": 14459,
+   "s": " tea"
+  },
+  {
+   "t": 14619,
+   "s": " with"
+  },
+  {
+   "t": 14788,
+   "s": " a"
+  },
+  {
+   "t": 14878,
+   "s": " touch"
+  },
+  {
+   "t": 15037,
+   "s": " of"
+  },
+  {
+   "t": 15178,
+   "s": " "
+  },
+  {
+   "t": 15266,
+   "s": "cin"
+  },
+  {
+   "t": 15337,
+   "s": "na"
+  },
+  {
+   "t": 15437,
+   "s": "mon"
+  },
+  {
+   "t": 15509,
+   "s": "."
+  },
+  {
+   "t": 15759,
+   "s": " That"
+  },
+  {
+   "t": 15899,
+   "s": " way"
+  },
+  {
+   "t": 16056,
+   "s": " you"
+  },
+  {
+   "t": 16157,
+   "s": " get"
+  },
+  {
+   "t": 16322,
+   "s": " the"
+  },
+  {
+   "t": 16400,
+   "s": " taste"
+  },
+  {
+   "t": 16625,
+   "s": " of"
+  },
+  {
+   "t": 16781,
+   "s": " tea"
+  },
+  {
+   "t": 17039,
+   "s": " and"
+  },
+  {
+   "t": 17202,
+   "s": " the"
+  },
+  {
+   "t": 17274,
+   "s": " kick"
+  },
+  {
+   "t": 17438,
+   "s": " of"
+  },
+  {
+   "t": 17515,
+   "s": " coffee"
+  },
+  {
+   "t": 17603,
+   "s": "."
+  },
+  {
+   "t": 18067,
+   "s": " What"
+  },
+  {
+   "t": 18225,
+   "s": " do"
+  },
+  {
+   "t": 18312,
+   "s": " you"
+  },
+  {
+   "t": 18382,
+   "s": " feel"
+  },
+  {
+   "t": 18642,
+   "s": " like"
+  },
+  {
+   "t": 18783,
+   "s": " today"
+  },
+  {
+   "t": 18871,
+   "s": "?"
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 20.77,
+  "decoded_s": 18.64,
+  "rendered_loud_s": 10.37,
+  "sha256_rendered_wav": "33040c266d89bce9c9165bf895bb940d3edef51f68b00bb7d4942d473e90b03e"
+ },
+ "page_events": [
+  {
+   "t": -3903,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -3903,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": 640,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": 642,
+   "kind": "capture_end"
+  },
+  {
+   "t": 960,
+   "kind": "triage",
+   "route": "escalate",
+   "why": "needs_dialogue"
+  },
+  {
+   "t": 962,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "connecting"
+  },
+  {
+   "t": 1833,
+   "kind": "mode",
+   "from": "connecting",
+   "to": "live"
+  },
+  {
+   "t": 1834,
+   "kind": "call_ready",
+   "origin": "escalate",
+   "handshake_ms": 871,
+   "seed_s": 3.99
+  },
+  {
+   "t": 1836,
+   "kind": "seed",
+   "ok": true,
+   "frames": 50,
+   "ms": 465
+  },
+  {
+   "t": 1837,
+   "kind": "live_gate_open",
+   "why": "seed_prefilled"
+  },
+  {
+   "t": 2321,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "escalate",
+   "why": "needs_dialogue",
+   "handshake_ms": 871,
+   "seed_s": 3.99
+  },
+  {
+   "t": 40370,
+   "kind": "call_end",
+   "why": "idle",
+   "origin": "escalate",
+   "seed_s": 3.99,
+   "handshake_ms": 871
+  },
+  {
+   "t": 40375,
+   "kind": "mode",
+   "from": "live",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Hmm, both tea and coffee have their perks. If you want a calm morning, you might go for tea. It's gentle, the aroma can be soothing. If you prefer a boost, coffee can do that, it gives you that jolt of energy. You could try a blend, like green tea with a touch of cinnamon, that way you get the taste of tea and the kick of coffee. What do you feel like today?",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Hmm, both tea and coffee have their perks. If you want a calm morning, you might go for tea. It' gentle, the aroma can be soothing. If you prefer a boost, coffee can do that. It gives you that jolt of energy. You could try a blend, like green tea with a touch of cinnamon. That way you get the taste of tea and the kick of coffee. What do you feel like today?",
+  "reply_end_ms": 19269,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

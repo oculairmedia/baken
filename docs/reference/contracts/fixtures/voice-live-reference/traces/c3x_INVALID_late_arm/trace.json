@@ -1,0 +1,684 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8443_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 2712960,
+     "firstVoicedIdx": 694648,
+     "lastVoicedIdx": 770309,
+     "started": 1796506807964.232,
+     "firstVoiced": 1796506822436.0654,
+     "lastVoiced": 1796506824012.357,
+     "ended": 1796506864484.232
+    }
+   }
+  ],
+  "kind": "call8443",
+  "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:40:00.815Z",
+  "ended": "2026-12-05T21:42:00.605Z",
+  "notes": [],
+  "greeting": {
+   "observed": true,
+   "handshake_wall": 1796506801972.8
+  },
+  "hf_mode_before_end": null,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8443/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=124529&audio_seed=495997&repetition_penalty_context=64&repetition_penalty=1&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506824012.357,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796506824985.1,
+   "delta_ms": 973,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796506824985.1,
+   "delta_ms": 973,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506827311.5,
+   "delta_ms": 3299,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506827437.8208,
+   "delta_ms": 3425,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 1150336,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:34:checking": {
+   "t": 973,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "34.1": {
+   "kind": "filler",
+   "turn": 34,
+   "first_t": 3072,
+   "state": "sent",
+   "words": 3,
+   "tokens": 4
+  },
+  "helper:34:ready": {
+   "t": 4268,
+   "kind": "lookup",
+   "answer": "Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost."
+  },
+  "helper:34:spoken": {
+   "t": 4331,
+   "kind": "lookup",
+   "answer": "Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost."
+  },
+  "34.2": {
+   "kind": "answer",
+   "turn": 34,
+   "first_t": 4564,
+   "state": "sent",
+   "words": 24,
+   "tokens": 29
+  },
+  "helper:0:guard": {
+   "t": 65478,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:35:checking": {
+   "t": 65478,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "0.1": {
+   "kind": "filler",
+   "turn": 0,
+   "first_t": 65688,
+   "state": "sent",
+   "words": 5,
+   "tokens": 7
+  },
+  "helper:35:ready": {
+   "t": 67841,
+   "kind": "lookup",
+   "answer": "Choose tea if you want something gentler, especially this late in the afternoon, since it's less likely to keep you up tonight."
+  },
+  "helper:35:superseded": {
+   "t": 69743,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:36:checking": {
+   "t": 69828,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:35:dropped": {
+   "t": 69842,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "36.1": {
+   "kind": "filler",
+   "turn": 36,
+   "first_t": 72008,
+   "state": "sent",
+   "words": 2,
+   "tokens": 3
+  },
+  "helper:36:ready": {
+   "t": 72129,
+   "kind": "lookup",
+   "answer": "Tea generally has less caffeine than coffee per cup, and herbal teas have none."
+  },
+  "helper:36:spoken": {
+   "t": 73691,
+   "kind": "lookup",
+   "answer": "Tea generally has less caffeine than coffee per cup, and herbal teas have none."
+  },
+  "36.2": {
+   "kind": "answer",
+   "turn": 36,
+   "first_t": 74254,
+   "state": "sent",
+   "words": 14,
+   "tokens": 17
+  }
+ },
+ "model_text_before_turn": "Hello. Thanks for calling Alba. How can I help you today?",
+ "opening_triage": null,
+ "opening_seed": null,
+ "history_turns": [
+  {
+   "wav": "mic_8443_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Let me check. Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost. Sure. There's the Supercenter at 300 Guelph Street. It Sorry, let me check that. One sec. Tea generally has less caffeine than coffee per cup, and herbal teas have none.",
+ "helper_events": [
+  {
+   "t": 973,
+   "type": "helper",
+   "id": 34,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 4268,
+   "type": "helper",
+   "id": 34,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost."
+  },
+  {
+   "t": 4331,
+   "type": "helper",
+   "id": 34,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost."
+  },
+  {
+   "t": 65478,
+   "type": "helper",
+   "what": "guard",
+   "id": 0,
+   "kind": "lookup"
+  },
+  {
+   "t": 65478,
+   "type": "helper",
+   "id": 35,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 67841,
+   "type": "helper",
+   "id": 35,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose tea if you want something gentler, especially this late in the afternoon, since it's less likely to keep you up tonight."
+  },
+  {
+   "t": 69743,
+   "type": "helper",
+   "id": 35,
+   "what": "superseded",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 69828,
+   "type": "helper",
+   "id": 36,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": ""
+  },
+  {
+   "t": 69842,
+   "type": "helper",
+   "id": 35,
+   "what": "dropped",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 72129,
+   "type": "helper",
+   "id": 36,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": "Tea generally has less caffeine than coffee per cup, and herbal teas have none."
+  },
+  {
+   "t": 73691,
+   "type": "helper",
+   "id": 36,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee. (follow-up: Wait, which one has less caffeine?)",
+   "answer": "Tea generally has less caffeine than coffee per cup, and herbal teas have none."
+  }
+ ],
+ "interrupt": {
+  "n24": 84000,
+  "startF": 3770624,
+  "startT": 1796506886854.8672,
+  "firedAt": {
+   "t": 1796506890352.303,
+   "f": 3924992,
+   "n24": 84010
+  },
+  "mic": {
+   "url": "/__ref_audio/mic_interrupt_bargein_48k.wav",
+   "sr": 48000,
+   "samples": 267840,
+   "firstVoicedIdx": 45446,
+   "lastVoicedIdx": 103306,
+   "started": 1796506890494.9263,
+   "firstVoiced": 1796506891441.7178,
+   "lastVoiced": 1796506892647.1553,
+   "ended": 1796506896074.9263
+  }
+ },
+ "rendered_loud_segments_ms": [
+  [
+   3425,
+   3791
+  ],
+  [
+   4871,
+   10632
+  ],
+  [
+   62843,
+   67295
+  ],
+  [
+   71910,
+   72911
+  ],
+  [
+   74557,
+   77912
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3212,
+   "s": " Let"
+  },
+  {
+   "t": 3396,
+   "s": " me"
+  },
+  {
+   "t": 3544,
+   "s": " check"
+  },
+  {
+   "t": 3616,
+   "s": "."
+  },
+  {
+   "t": 4651,
+   "s": " Choose"
+  },
+  {
+   "t": 4977,
+   "s": " tea"
+  },
+  {
+   "t": 5215,
+   "s": " for"
+  },
+  {
+   "t": 5390,
+   "s": " a"
+  },
+  {
+   "t": 5472,
+   "s": " gentle"
+  },
+  {
+   "t": 5932,
+   "s": "r"
+  },
+  {
+   "t": 6090,
+   "s": " lift"
+  },
+  {
+   "t": 6342,
+   "s": " that"
+  },
+  {
+   "t": 6422,
+   "s": "'"
+  },
+  {
+   "t": 6505,
+   "s": "s"
+  },
+  {
+   "t": 6833,
+   "s": " easier"
+  },
+  {
+   "t": 7231,
+   "s": " on"
+  },
+  {
+   "t": 7411,
+   "s": " sleep"
+  },
+  {
+   "t": 7709,
+   "s": " this"
+  },
+  {
+   "t": 7859,
+   "s": " late"
+  },
+  {
+   "t": 8016,
+   "s": " in"
+  },
+  {
+   "t": 8099,
+   "s": " the"
+  },
+  {
+   "t": 8251,
+   "s": " afternoon"
+  },
+  {
+   "t": 8334,
+   "s": ","
+  },
+  {
+   "t": 8661,
+   "s": " or"
+  },
+  {
+   "t": 8824,
+   "s": " coffee"
+  },
+  {
+   "t": 9160,
+   "s": " if"
+  },
+  {
+   "t": 9332,
+   "s": " you"
+  },
+  {
+   "t": 9419,
+   "s": " need"
+  },
+  {
+   "t": 9497,
+   "s": " a"
+  },
+  {
+   "t": 9670,
+   "s": " strong"
+  },
+  {
+   "t": 9845,
+   "s": " energy"
+  },
+  {
+   "t": 10175,
+   "s": " boost"
+  },
+  {
+   "t": 10254,
+   "s": "."
+  },
+  {
+   "t": 62575,
+   "s": " Sure"
+  },
+  {
+   "t": 62653,
+   "s": "."
+  },
+  {
+   "t": 63293,
+   "s": " There"
+  },
+  {
+   "t": 63376,
+   "s": "'"
+  },
+  {
+   "t": 63455,
+   "s": "s"
+  },
+  {
+   "t": 63529,
+   "s": " the"
+  },
+  {
+   "t": 63684,
+   "s": " Super"
+  },
+  {
+   "t": 63764,
+   "s": "center"
+  },
+  {
+   "t": 64255,
+   "s": " at"
+  },
+  {
+   "t": 64413,
+   "s": " "
+  },
+  {
+   "t": 64499,
+   "s": "3"
+  },
+  {
+   "t": 64580,
+   "s": "0"
+  },
+  {
+   "t": 64651,
+   "s": "0"
+  },
+  {
+   "t": 64808,
+   "s": " Gu"
+  },
+  {
+   "t": 64887,
+   "s": "el"
+  },
+  {
+   "t": 64970,
+   "s": "ph"
+  },
+  {
+   "t": 65208,
+   "s": " Street"
+  },
+  {
+   "t": 65288,
+   "s": "."
+  },
+  {
+   "t": 65612,
+   "s": " It"
+  },
+  {
+   "t": 65778,
+   "s": " Sorry"
+  },
+  {
+   "t": 65855,
+   "s": ","
+  },
+  {
+   "t": 66114,
+   "s": " let"
+  },
+  {
+   "t": 66274,
+   "s": " me"
+  },
+  {
+   "t": 66365,
+   "s": " check"
+  },
+  {
+   "t": 66606,
+   "s": " that"
+  },
+  {
+   "t": 67092,
+   "s": "."
+  },
+  {
+   "t": 72145,
+   "s": " One"
+  },
+  {
+   "t": 72756,
+   "s": " sec"
+  },
+  {
+   "t": 73256,
+   "s": "."
+  },
+  {
+   "t": 74347,
+   "s": " Tea"
+  },
+  {
+   "t": 74525,
+   "s": " generally"
+  },
+  {
+   "t": 74849,
+   "s": " has"
+  },
+  {
+   "t": 75096,
+   "s": " less"
+  },
+  {
+   "t": 75265,
+   "s": " caffeine"
+  },
+  {
+   "t": 75748,
+   "s": " than"
+  },
+  {
+   "t": 75829,
+   "s": " coffee"
+  },
+  {
+   "t": 76140,
+   "s": " per"
+  },
+  {
+   "t": 76297,
+   "s": " cup"
+  },
+  {
+   "t": 76376,
+   "s": ","
+  },
+  {
+   "t": 76688,
+   "s": " and"
+  },
+  {
+   "t": 76923,
+   "s": " herbal"
+  },
+  {
+   "t": 77092,
+   "s": " tea"
+  },
+  {
+   "t": 77175,
+   "s": "s"
+  },
+  {
+   "t": 77334,
+   "s": " have"
+  },
+  {
+   "t": 77504,
+   "s": " none"
+  },
+  {
+   "t": 77579,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 12.13,
+  "decoded_s": 12.0,
+  "rendered_loud_s": 9.78,
+  "sha256_rendered_wav": "8cb680dcbc7086cb198a4ea110273248f4559ce33f2d599c37afd4b65a903128"
+ },
+ "page_events": [],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Let me check. Choose tea for a gentle, lifter coffee that's easier on sleep this late in the afternoon or coffee if you need a strong energy boost.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Let me check. Choose tea for a gentler lift that's easier on sleep this late in the afternoon, or coffee if you need a strong energy boost.",
+  "reply_end_ms": 10632,
+  "late_unprompted_audio_ms": [
+   [
+    62843,
+    67295
+   ],
+   [
+    71910,
+    72911
+   ],
+   [
+    74557,
+    77912
+   ]
+  ],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

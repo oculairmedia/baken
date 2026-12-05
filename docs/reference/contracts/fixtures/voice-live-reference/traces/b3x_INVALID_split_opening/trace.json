@@ -1,0 +1,356 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8444_long_opening_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8444_long_opening_48k.wav",
+     "sr": 48000,
+     "samples": 2655840,
+     "firstVoicedIdx": 85861,
+     "lastVoicedIdx": 473189,
+     "started": 1796506317550.596,
+     "firstVoiced": 1796506319339.3667,
+     "lastVoiced": 1796506327408.721,
+     "ended": 1796506372880.596
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8444_long_opening_48k.wav",
+  "started": "2026-12-05T21:31:56.696Z",
+  "ended": "2026-12-05T21:33:38.547Z",
+  "notes": [
+   "call never went live"
+  ],
+  "greeting": null,
+  "hf_mode_before_end": "off",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8444/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=749587&audio_seed=73559&repetition_penalty_context=64&repetition_penalty=1.0&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav&hf_turn=mxaxh5yr-5ba23q&hf_device=d9y0k1qyzb8mxaxh5uc&hf_epoch=4"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506327408.721,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -8069
+  },
+  "final_transcript": {
+   "t_wall": 1796506325896,
+   "delta_ms": -1513,
+   "source": "sidecar /hf/triage response (page triage event)",
+   "text": "I just got back from a long walk with my dog. It was cold but nice, and now I'm home and want something warm to drink while I read."
+  },
+  "route_decision": {
+   "t_wall": 1796506325896,
+   "delta_ms": -1513,
+   "source": "same triage response",
+   "route": "escalate",
+   "why": "small_talk",
+   "probs": {
+    "addressed": 0.51,
+    "needs_dialogue": 0.55,
+    "needs_lookup": 0.07,
+    "needs_agent": 0.58,
+    "explanation_needed": 0.48,
+    "action": "none"
+   },
+   "timing": {
+    "stt_s": 0.39,
+    "jev_s": 0.1,
+    "total_s": 0.49
+   }
+  },
+  "seed_received": {
+   "t_wall": 1796506327431.4,
+   "delta_ms": 23,
+   "source": "server seed status (0x07 type=seed) on the call socket",
+   "status": {
+    "type": "seed",
+    "ok": true,
+    "frames": 96,
+    "kv": 96,
+    "encode_ms": 855,
+    "ms": 1050
+   }
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506327868.3,
+   "delta_ms": 460,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506327925.9666,
+   "delta_ms": 517,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 475264,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {},
+ "model_text_before_turn": "",
+ "opening_triage": {
+  "delta_ms": -1513,
+  "transcript": "I just got back from a long walk with my dog. It was cold but nice, and now I'm home and want something warm to drink while I read.",
+  "route": "escalate",
+  "why": "small_talk",
+  "probs": {
+   "addressed": 0.51,
+   "needs_dialogue": 0.55,
+   "needs_lookup": 0.07,
+   "needs_agent": 0.58,
+   "explanation_needed": 0.48,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.39,
+   "jev_s": 0.1,
+   "total_s": 0.49
+  }
+ },
+ "opening_seed": {
+  "delta_ms": 23,
+  "status": {
+   "type": "seed",
+   "ok": true,
+   "frames": 96,
+   "kv": 96,
+   "encode_ms": 855,
+   "ms": 1050
+  }
+ },
+ "history_turns": [
+  {
+   "wav": "mic_8444_long_opening_48k.wav",
+   "first_voiced_ms": -8069,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Hmm, maybe tea or coffee. Tea is soothing for reading, coffee gives a boost. What do you prefer?",
+ "helper_events": [],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   517,
+   5109
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 457,
+   "s": " Hmm"
+  },
+  {
+   "t": 531,
+   "s": ","
+  },
+  {
+   "t": 918,
+   "s": " maybe"
+  },
+  {
+   "t": 1250,
+   "s": " tea"
+  },
+  {
+   "t": 1572,
+   "s": " or"
+  },
+  {
+   "t": 1746,
+   "s": " coffee"
+  },
+  {
+   "t": 1817,
+   "s": "."
+  },
+  {
+   "t": 2372,
+   "s": " Tea"
+  },
+  {
+   "t": 2541,
+   "s": " is"
+  },
+  {
+   "t": 2704,
+   "s": " so"
+  },
+  {
+   "t": 2787,
+   "s": "oth"
+  },
+  {
+   "t": 2867,
+   "s": "ing"
+  },
+  {
+   "t": 3018,
+   "s": " for"
+  },
+  {
+   "t": 3091,
+   "s": " reading"
+  },
+  {
+   "t": 3182,
+   "s": ","
+  },
+  {
+   "t": 3421,
+   "s": " coffee"
+  },
+  {
+   "t": 3739,
+   "s": " gives"
+  },
+  {
+   "t": 3900,
+   "s": " a"
+  },
+  {
+   "t": 3972,
+   "s": " boost"
+  },
+  {
+   "t": 4063,
+   "s": "."
+  },
+  {
+   "t": 4383,
+   "s": " What"
+  },
+  {
+   "t": 4456,
+   "s": " do"
+  },
+  {
+   "t": 4527,
+   "s": " you"
+  },
+  {
+   "t": 4621,
+   "s": " prefer"
+  },
+  {
+   "t": 4692,
+   "s": "?"
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 6.61,
+  "decoded_s": 6.4,
+  "rendered_loud_s": 2.95,
+  "sha256_rendered_wav": "ad11b8094b84e4b63a974de5cccab7affb14d8d799175bc46dd13b9658354101"
+ },
+ "page_events": [
+  {
+   "t": -10238,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -10238,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": -2066,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": -2058,
+   "kind": "capture_end"
+  },
+  {
+   "t": -1513,
+   "kind": "triage",
+   "route": "escalate",
+   "why": "small_talk"
+  },
+  {
+   "t": -1512,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "connecting"
+  },
+  {
+   "t": 19,
+   "kind": "mode",
+   "from": "connecting",
+   "to": "live"
+  },
+  {
+   "t": 19,
+   "kind": "call_ready",
+   "origin": "escalate",
+   "handshake_ms": 1530,
+   "seed_s": 7.61
+  },
+  {
+   "t": 22,
+   "kind": "seed",
+   "ok": true,
+   "frames": 96,
+   "ms": 1050
+  },
+  {
+   "t": 23,
+   "kind": "live_gate_open",
+   "why": "seed_prefilled"
+  },
+  {
+   "t": 459,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "escalate",
+   "why": "small_talk",
+   "handshake_ms": 1530,
+   "seed_s": 7.61
+  },
+  {
+   "t": 26222,
+   "kind": "call_end",
+   "why": "idle",
+   "origin": "escalate",
+   "seed_s": 7.61,
+   "handshake_ms": 1530
+  },
+  {
+   "t": 26236,
+   "kind": "mode",
+   "from": "live",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Hmm, maybe tea or coffee. Tea is soothing for reading. Coffee gives a boost. What do you prefer?",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Hmm, maybe tea or coffee. Tea is soothing for reading, coffee gives a boost. What do you prefer?",
+  "reply_end_ms": 5109,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

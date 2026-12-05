@@ -1,0 +1,592 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/hist_1_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/hist_1_48k.wav",
+     "sr": 48000,
+     "samples": 285120,
+     "firstVoicedIdx": 101199,
+     "lastVoicedIdx": 172082,
+     "started": 1796506175847.034,
+     "firstVoiced": 1796506177955.3464,
+     "lastVoiced": 1796506179432.0964,
+     "ended": 1796506181787.034
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/hist_2_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/hist_2_48k.wav",
+     "sr": 48000,
+     "samples": 269760,
+     "firstVoicedIdx": 39447,
+     "lastVoicedIdx": 158618,
+     "started": 1796506188471.0098,
+     "firstVoiced": 1796506189292.8223,
+     "lastVoiced": 1796506191775.5723,
+     "ended": 1796506194091.0098
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/hist_3_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/hist_3_48k.wav",
+     "sr": 48000,
+     "samples": 323520,
+     "firstVoicedIdx": 54489,
+     "lastVoicedIdx": 208729,
+     "started": 1796506196959.0588,
+     "firstVoiced": 1796506198094.2463,
+     "lastVoiced": 1796506201307.6006,
+     "ended": 1796506203699.0588
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/hist_4_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/hist_4_48k.wav",
+     "sr": 48000,
+     "samples": 292800,
+     "firstVoicedIdx": 43038,
+     "lastVoicedIdx": 176019,
+     "started": 1796506209607.0442,
+     "firstVoiced": 1796506210503.6692,
+     "lastVoiced": 1796506213274.1277,
+     "ended": 1796506215707.0442
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/hist_5_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/hist_5_48k.wav",
+     "sr": 48000,
+     "samples": 265920,
+     "firstVoicedIdx": 46136,
+     "lastVoicedIdx": 151191,
+     "started": 1796506218575.0093,
+     "firstVoiced": 1796506219536.176,
+     "lastVoiced": 1796506221724.8425,
+     "ended": 1796506224115.0093
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_incall_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_incall_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 231360,
+     "firstVoicedIdx": 37048,
+     "lastVoicedIdx": 112709,
+     "started": 1796506229767.0525,
+     "firstVoiced": 1796506230538.8857,
+     "lastVoiced": 1796506232115.1775,
+     "ended": 1796506234587.0525
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_incall_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:29:35.146Z",
+  "ended": "2026-12-05T21:31:01.299Z",
+  "notes": [],
+  "greeting": null,
+  "hf_mode_before_end": "live",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8444/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=638995&audio_seed=353906&repetition_penalty_context=64&repetition_penalty=1.0&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav&hf_turn=mxaxe4sx-fa8jq4&hf_device=dhhn30n096imxaxe4og&hf_epoch=3"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506232115.1775,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796506233316,
+   "delta_ms": 1201,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796506233316,
+   "delta_ms": 1201,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed (call was seeded with the opening turn)"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506235704.2,
+   "delta_ms": 3589,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506235803.7646,
+   "delta_ms": 3689,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 2651648,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:31:checking": {
+   "t": 1201,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "helper:31:ready": {
+   "t": 3259,
+   "kind": "lookup",
+   "answer": "Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work."
+  },
+  "31.1": {
+   "kind": "filler",
+   "turn": 31,
+   "first_t": 3364,
+   "state": "played",
+   "words": 3,
+   "tokens": 4
+  },
+  "helper:31:spoken": {
+   "t": 4292,
+   "kind": "lookup",
+   "answer": "Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work."
+  },
+  "31.2": {
+   "kind": "answer",
+   "turn": 31,
+   "first_t": 4363,
+   "state": "played",
+   "words": 17,
+   "tokens": 24
+  },
+  "31.3": {
+   "kind": "answer",
+   "turn": 31,
+   "first_t": 8852,
+   "state": "played",
+   "words": 13,
+   "tokens": 16
+  },
+  "helper:31:played": {
+   "t": 11894,
+   "kind": "lookup",
+   "answer": ""
+  }
+ },
+ "model_text_before_turn": "Oh hey, I' doing okay. Just chilling at home. Watching some movies. How about you? That sounds really nice. I love that feeling of fresh air after a cold night. Do you feel refreshed? Sure, what kind of drink are you in the mood for? Coffee, hot chocolate, maybe some tea?",
+ "opening_triage": {
+  "delta_ms": -51706,
+  "transcript": "Hi Alba, how is your day going?",
+  "route": "escalate",
+  "why": "needs_dialogue",
+  "probs": {
+   "addressed": 0.77,
+   "needs_dialogue": 0.91,
+   "needs_lookup": 0.05,
+   "needs_agent": 0.25,
+   "explanation_needed": 0.18,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.14,
+   "jev_s": 0.09,
+   "total_s": 0.22
+  }
+ },
+ "opening_seed": {
+  "delta_ms": -50574,
+  "status": {
+   "type": "seed",
+   "ok": true,
+   "frames": 49,
+   "kv": 49,
+   "encode_ms": 465,
+   "ms": 595
+  }
+ },
+ "history_turns": [
+  {
+   "wav": "hist_1_48k.wav",
+   "first_voiced_ms": -54160,
+   "last_voiced_ms": -52683
+  },
+  {
+   "wav": "hist_2_48k.wav",
+   "first_voiced_ms": -42822,
+   "last_voiced_ms": -40340
+  },
+  {
+   "wav": "hist_3_48k.wav",
+   "first_voiced_ms": -34021,
+   "last_voiced_ms": -30808
+  },
+  {
+   "wav": "hist_4_48k.wav",
+   "first_voiced_ms": -21612,
+   "last_voiced_ms": -18841
+  },
+  {
+   "wav": "hist_5_48k.wav",
+   "first_voiced_ms": -12579,
+   "last_voiced_ms": -10390
+  },
+  {
+   "wav": "mic_incall_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Let me check. Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work.",
+ "helper_events": [
+  {
+   "t": 1201,
+   "type": "helper",
+   "id": 31,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 3259,
+   "type": "helper",
+   "id": 31,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work."
+  },
+  {
+   "t": 4292,
+   "type": "helper",
+   "id": 31,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work."
+  },
+  {
+   "t": 11894,
+   "type": "helper",
+   "id": 31,
+   "what": "played",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "",
+   "detail": {
+    "segments": 2
+   }
+  }
+ ],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   3689,
+   4179
+  ],
+  [
+   4693,
+   11929
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3497,
+   "s": " Let"
+  },
+  {
+   "t": 3588,
+   "s": " me"
+  },
+  {
+   "t": 3738,
+   "s": " check"
+  },
+  {
+   "t": 3812,
+   "s": "."
+  },
+  {
+   "t": 4446,
+   "s": " Go"
+  },
+  {
+   "t": 4612,
+   "s": " with"
+  },
+  {
+   "t": 4772,
+   "s": " tea"
+  },
+  {
+   "t": 5258,
+   "s": ":"
+  },
+  {
+   "t": 5417,
+   "s": " it"
+  },
+  {
+   "t": 5493,
+   "s": "'"
+  },
+  {
+   "t": 5579,
+   "s": "s"
+  },
+  {
+   "t": 5739,
+   "s": " gentle"
+  },
+  {
+   "t": 5814,
+   "s": "r"
+  },
+  {
+   "t": 6053,
+   "s": " in"
+  },
+  {
+   "t": 6214,
+   "s": " the"
+  },
+  {
+   "t": 6377,
+   "s": " late"
+  },
+  {
+   "t": 6530,
+   "s": " afternoon"
+  },
+  {
+   "t": 7018,
+   "s": " and"
+  },
+  {
+   "t": 7176,
+   "s": " won"
+  },
+  {
+   "t": 7250,
+   "s": "'"
+  },
+  {
+   "t": 7323,
+   "s": "t"
+  },
+  {
+   "t": 7417,
+   "s": " keep"
+  },
+  {
+   "t": 7580,
+   "s": " you"
+  },
+  {
+   "t": 7742,
+   "s": " wired"
+  },
+  {
+   "t": 8053,
+   "s": " for"
+  },
+  {
+   "t": 8214,
+   "s": " your"
+  },
+  {
+   "t": 8295,
+   "s": " reading"
+  },
+  {
+   "t": 8371,
+   "s": "."
+  },
+  {
+   "t": 8938,
+   "s": " If"
+  },
+  {
+   "t": 9096,
+   "s": " you"
+  },
+  {
+   "t": 9177,
+   "s": " want"
+  },
+  {
+   "t": 9339,
+   "s": " something"
+  },
+  {
+   "t": 9579,
+   "s": " rich"
+  },
+  {
+   "t": 9654,
+   "s": "er"
+  },
+  {
+   "t": 9733,
+   "s": ","
+  },
+  {
+   "t": 10057,
+   "s": " a"
+  },
+  {
+   "t": 10211,
+   "s": " mild"
+  },
+  {
+   "t": 10460,
+   "s": " coffee"
+  },
+  {
+   "t": 10779,
+   "s": " with"
+  },
+  {
+   "t": 10930,
+   "s": " milk"
+  },
+  {
+   "t": 11174,
+   "s": " would"
+  },
+  {
+   "t": 11339,
+   "s": " also"
+  },
+  {
+   "t": 11580,
+   "s": " work"
+  },
+  {
+   "t": 11665,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 13.43,
+  "decoded_s": 13.2,
+  "rendered_loud_s": 5.05,
+  "sha256_rendered_wav": "6bf8284d0120ea62def3c4bc9f086ed879a71e1022ade1faaf4ae95148149d5c"
+ },
+ "page_events": [
+  {
+   "t": -56418,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -56418,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": -51969,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": -51966,
+   "kind": "capture_end"
+  },
+  {
+   "t": -51706,
+   "kind": "triage",
+   "route": "escalate",
+   "why": "needs_dialogue"
+  },
+  {
+   "t": -51705,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "connecting"
+  },
+  {
+   "t": -50578,
+   "kind": "mode",
+   "from": "connecting",
+   "to": "live"
+  },
+  {
+   "t": -50577,
+   "kind": "call_ready",
+   "origin": "escalate",
+   "handshake_ms": 1127,
+   "seed_s": 3.9
+  },
+  {
+   "t": -50574,
+   "kind": "seed",
+   "ok": true,
+   "frames": 49,
+   "ms": 595
+  },
+  {
+   "t": -50574,
+   "kind": "live_gate_open",
+   "why": "seed_prefilled"
+  },
+  {
+   "t": -50187,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "escalate",
+   "why": "needs_dialogue",
+   "handshake_ms": 1127,
+   "seed_s": 3.9
+  },
+  {
+   "t": 24449,
+   "kind": "call_end",
+   "why": "user_end",
+   "origin": "escalate",
+   "seed_s": 3.9,
+   "handshake_ms": 1127
+  },
+  {
+   "t": 24454,
+   "kind": "mode",
+   "from": "live",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Let me check. Go with tea. It's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Let me check. Go with tea: it's gentler in the late afternoon and won't keep you wired for your reading. If you want something richer, a mild coffee with milk would also work.",
+  "reply_end_ms": 11929,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

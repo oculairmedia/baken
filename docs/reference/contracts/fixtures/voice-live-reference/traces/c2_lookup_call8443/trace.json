@@ -1,0 +1,412 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_lookup_walmart_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_lookup_walmart_48k.wav",
+     "sr": 48000,
+     "samples": 265920,
+     "firstVoicedIdx": 53332,
+     "lastVoicedIdx": 94653,
+     "started": 1796506700155.8796,
+     "firstVoiced": 1796506701266.963,
+     "lastVoiced": 1796506702127.838,
+     "ended": 1796506705695.8796
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_lookup_georgetown_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_lookup_georgetown_48k.wav",
+     "sr": 48000,
+     "samples": 1560000,
+     "firstVoicedIdx": 39474,
+     "lastVoicedIdx": 93375,
+     "started": 1796506709454.526,
+     "firstVoiced": 1796506710276.901,
+     "lastVoiced": 1796506711399.8594,
+     "ended": 1796506741954.526
+    }
+   }
+  ],
+  "kind": "call8443",
+  "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_lookup_georgetown_48k.wav",
+  "started": "2026-12-05T21:38:14.548Z",
+  "ended": "2026-12-05T21:39:29.490Z",
+  "notes": [],
+  "greeting": {
+   "observed": true,
+   "handshake_wall": 1796506695696.0999
+  },
+  "hf_mode_before_end": null,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8443/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=912495&audio_seed=182020&repetition_penalty_context=64&repetition_penalty=1&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506711399.8594,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1123
+  },
+  "final_transcript": {
+   "t_wall": 1796506712398.4,
+   "delta_ms": 999,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Where's the nearest Walmart to Georgetown, Ontario?"
+  },
+  "route_decision": {
+   "t_wall": 1796506712398.4,
+   "delta_ms": 999,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796506714724.5999,
+   "delta_ms": 3325,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796506714808.8745,
+   "delta_ms": 3409,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 867584,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:32:interrupted": {
+   "t": 811,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "32.2": {
+   "kind": "answer",
+   "turn": 32,
+   "first_t": 812,
+   "state": "interrupted",
+   "words": 18,
+   "tokens": 25
+  },
+  "32.3": {
+   "kind": "answer",
+   "turn": 32,
+   "first_t": 812,
+   "state": "cancelled",
+   "words": 10,
+   "tokens": 14
+  },
+  "helper:33:checking": {
+   "t": 999,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "33.1": {
+   "kind": "filler",
+   "turn": 33,
+   "first_t": 3096,
+   "state": "sent",
+   "words": 3,
+   "tokens": 4
+  },
+  "helper:33:ready": {
+   "t": 5531,
+   "kind": "lookup",
+   "answer": "The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm."
+  },
+  "helper:33:spoken": {
+   "t": 5549,
+   "kind": "lookup",
+   "answer": "The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm."
+  },
+  "33.2": {
+   "kind": "answer",
+   "turn": 33,
+   "first_t": 6106,
+   "state": "sent",
+   "words": 20,
+   "tokens": 28
+  }
+ },
+ "model_text_before_turn": "Hey, let me know if you have any questions. Looking that up. The nearest Walmart I",
+ "opening_triage": null,
+ "opening_seed": null,
+ "history_turns": [
+  {
+   "wav": "mic_lookup_walmart_48k.wav",
+   "first_voiced_ms": -10133,
+   "last_voiced_ms": -9272
+  },
+  {
+   "wav": "mic_lookup_georgetown_48k.wav",
+   "first_voiced_ms": -1123,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Let me check. The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm.",
+ "helper_events": [
+  {
+   "t": -8113,
+   "type": "helper",
+   "id": 32,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart?",
+   "answer": ""
+  },
+  {
+   "t": -2190,
+   "type": "helper",
+   "id": 32,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart?",
+   "answer": "The nearest Walmart I found in Toronto is on Gerrard Street East, and Dufferin Mall is also close. I don't know where you are, so I assumed Toronto."
+  },
+  {
+   "t": -2126,
+   "type": "helper",
+   "id": 32,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart?",
+   "answer": "The nearest Walmart I found in Toronto is on Gerrard Street East, and Dufferin Mall is also close. I don't know where you are, so I assumed Toronto."
+  },
+  {
+   "t": -922,
+   "type": "helper",
+   "id": 32,
+   "what": "paused",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart?",
+   "answer": ""
+  },
+  {
+   "t": 811,
+   "type": "helper",
+   "id": 32,
+   "what": "interrupted",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart?",
+   "answer": "",
+   "detail": {
+    "reason": "utterance",
+    "played_words": 0,
+    "total_words": 28,
+    "offset_chars": 0
+   }
+  },
+  {
+   "t": 999,
+   "type": "helper",
+   "id": 33,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart to Georgetown, Ontario?",
+   "answer": ""
+  },
+  {
+   "t": 5531,
+   "type": "helper",
+   "id": 33,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart to Georgetown, Ontario?",
+   "answer": "The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm."
+  },
+  {
+   "t": 5549,
+   "type": "helper",
+   "id": 33,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Where's the nearest Walmart to Georgetown, Ontario?",
+   "answer": "The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm."
+  }
+ ],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   3409,
+   3914
+  ],
+  [
+   6364,
+   9295
+  ],
+  [
+   10021,
+   13237
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3233,
+   "s": " Let"
+  },
+  {
+   "t": 3401,
+   "s": " me"
+  },
+  {
+   "t": 3478,
+   "s": " check"
+  },
+  {
+   "t": 3948,
+   "s": "."
+  },
+  {
+   "t": 6187,
+   "s": " The"
+  },
+  {
+   "t": 6360,
+   "s": " nearest"
+  },
+  {
+   "t": 6677,
+   "s": " Wal"
+  },
+  {
+   "t": 6751,
+   "s": "mart"
+  },
+  {
+   "t": 6995,
+   "s": " is"
+  },
+  {
+   "t": 7158,
+   "s": " the"
+  },
+  {
+   "t": 7316,
+   "s": " Super"
+  },
+  {
+   "t": 7794,
+   "s": "centre"
+  },
+  {
+   "t": 7955,
+   "s": " at"
+  },
+  {
+   "t": 8513,
+   "s": " three"
+  },
+  {
+   "t": 8681,
+   "s": " hundred"
+  },
+  {
+   "t": 8914,
+   "s": " Gu"
+  },
+  {
+   "t": 8999,
+   "s": "el"
+  },
+  {
+   "t": 9082,
+   "s": "ph"
+  },
+  {
+   "t": 9796,
+   "s": " Street"
+  },
+  {
+   "t": 10113,
+   "s": " in"
+  },
+  {
+   "t": 10274,
+   "s": " Georgetown"
+  },
+  {
+   "t": 10357,
+   "s": ","
+  },
+  {
+   "t": 10911,
+   "s": " and"
+  },
+  {
+   "t": 11077,
+   "s": " it"
+  },
+  {
+   "t": 11158,
+   "s": "'"
+  },
+  {
+   "t": 11245,
+   "s": "s"
+  },
+  {
+   "t": 11419,
+   "s": " open"
+  },
+  {
+   "t": 11675,
+   "s": " now"
+  },
+  {
+   "t": 12201,
+   "s": " until"
+  },
+  {
+   "t": 12436,
+   "s": " ten"
+  },
+  {
+   "t": 12679,
+   "s": " pm"
+  },
+  {
+   "t": 12749,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 14.74,
+  "decoded_s": 14.56,
+  "rendered_loud_s": 4.43,
+  "sha256_rendered_wav": "2fa3758c474e7ca5c8f86a204ff2436480d7f6772a93a91e4779d71371b9ca2a"
+ },
+ "page_events": [],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Let me check. The nearest Walmart is the Supercenter at Highway 300 Gulf Street in Georgetown, and it's open now until 10 pm.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Let me check. The nearest Walmart is the Supercentre at three hundred Guelph Street in Georgetown, and it's open now until ten pm.",
+  "reply_end_ms": 13237,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

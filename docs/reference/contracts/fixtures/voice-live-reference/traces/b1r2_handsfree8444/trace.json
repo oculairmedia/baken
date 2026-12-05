@@ -1,0 +1,488 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8444_tea_coffee_48k.wav",
+     "sr": 48000,
+     "samples": 2352960,
+     "firstVoicedIdx": 94648,
+     "lastVoicedIdx": 170309,
+     "started": 1796507218688.2437,
+     "firstVoiced": 1796507220660.077,
+     "lastVoiced": 1796507222236.3687,
+     "ended": 1796507267708.2437
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:46:57.560Z",
+  "ended": "2026-12-05T21:48:33.814Z",
+  "notes": [
+   "call never went live"
+  ],
+  "greeting": null,
+  "hf_mode_before_end": "off",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8444/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=957525&audio_seed=363192&repetition_penalty_context=64&repetition_penalty=1.0&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav&hf_turn=mxay0h8y-lvsoqs&hf_device=dqjw0tgrgxgmxay0gzf&hf_epoch=7"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796507222236.3687,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796507223327,
+   "delta_ms": 1091,
+   "source": "sidecar /hf/triage response (page triage event)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796507223327,
+   "delta_ms": 1091,
+   "source": "same triage response",
+   "route": "escalate",
+   "why": "needs_dialogue",
+   "probs": {
+    "addressed": 0.97,
+    "needs_dialogue": 0.78,
+    "needs_lookup": 0.05,
+    "needs_agent": 0.9,
+    "explanation_needed": 0.85,
+    "action": "none"
+   },
+   "timing": {
+    "stt_s": 0.19,
+    "jev_s": 0.17,
+    "total_s": 0.36
+   }
+  },
+  "seed_received": {
+   "t_wall": 1796507224404.5,
+   "delta_ms": 2168,
+   "source": "server seed status (0x07 type=seed) on the call socket",
+   "status": {
+    "type": "seed",
+    "ok": true,
+    "frames": 52,
+    "kv": 52,
+    "encode_ms": 457,
+    "ms": 621
+   }
+  },
+  "first_reply_audio": {
+   "t_wall": 1796507224783.5999,
+   "delta_ms": 2547,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796507224824.0635,
+   "delta_ms": 2588,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 291712,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {},
+ "model_text_before_turn": "",
+ "opening_triage": {
+  "delta_ms": 1091,
+  "transcript": "Help me choose between tea and coffee.",
+  "route": "escalate",
+  "why": "needs_dialogue",
+  "probs": {
+   "addressed": 0.97,
+   "needs_dialogue": 0.78,
+   "needs_lookup": 0.05,
+   "needs_agent": 0.9,
+   "explanation_needed": 0.85,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.19,
+   "jev_s": 0.17,
+   "total_s": 0.36
+  }
+ },
+ "opening_seed": {
+  "delta_ms": 2168,
+  "status": {
+   "type": "seed",
+   "ok": true,
+   "frames": 52,
+   "kv": 52,
+   "encode_ms": 457,
+   "ms": 621
+  }
+ },
+ "history_turns": [
+  {
+   "wav": "mic_8444_tea_coffee_48k.wav",
+   "first_voiced_ms": -1576,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Hmm, tea is calm and soothing. It' low on caffeine. Coffee is stimulating with a higher caffeine kick. If you want a boost, go with coffee. If you want something gentle, try tea. That' the usual trade off. Which do you prefer?",
+ "helper_events": [],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   2588,
+   5676
+  ],
+  [
+   6120,
+   14105
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 2476,
+   "s": " Hmm"
+  },
+  {
+   "t": 2545,
+   "s": ","
+  },
+  {
+   "t": 3114,
+   "s": " tea"
+  },
+  {
+   "t": 3271,
+   "s": " is"
+  },
+  {
+   "t": 3435,
+   "s": " calm"
+  },
+  {
+   "t": 3695,
+   "s": " and"
+  },
+  {
+   "t": 3859,
+   "s": " so"
+  },
+  {
+   "t": 3940,
+   "s": "oth"
+  },
+  {
+   "t": 4017,
+   "s": "ing"
+  },
+  {
+   "t": 4095,
+   "s": "."
+  },
+  {
+   "t": 4545,
+   "s": " It"
+  },
+  {
+   "t": 4634,
+   "s": "'"
+  },
+  {
+   "t": 4711,
+   "s": " low"
+  },
+  {
+   "t": 4870,
+   "s": " on"
+  },
+  {
+   "t": 5038,
+   "s": " caffeine"
+  },
+  {
+   "t": 5128,
+   "s": "."
+  },
+  {
+   "t": 5919,
+   "s": " Coffee"
+  },
+  {
+   "t": 6236,
+   "s": " is"
+  },
+  {
+   "t": 6394,
+   "s": " "
+  },
+  {
+   "t": 6466,
+   "s": "stimulating"
+  },
+  {
+   "t": 6863,
+   "s": " with"
+  },
+  {
+   "t": 6952,
+   "s": " a"
+  },
+  {
+   "t": 7023,
+   "s": " higher"
+  },
+  {
+   "t": 7286,
+   "s": " caffeine"
+  },
+  {
+   "t": 7678,
+   "s": " kick"
+  },
+  {
+   "t": 7750,
+   "s": "."
+  },
+  {
+   "t": 8244,
+   "s": " If"
+  },
+  {
+   "t": 8409,
+   "s": " you"
+  },
+  {
+   "t": 8487,
+   "s": " want"
+  },
+  {
+   "t": 8640,
+   "s": " a"
+  },
+  {
+   "t": 8727,
+   "s": " boost"
+  },
+  {
+   "t": 8801,
+   "s": ","
+  },
+  {
+   "t": 9124,
+   "s": " go"
+  },
+  {
+   "t": 9276,
+   "s": " with"
+  },
+  {
+   "t": 9352,
+   "s": " coffee"
+  },
+  {
+   "t": 9441,
+   "s": "."
+  },
+  {
+   "t": 10001,
+   "s": " If"
+  },
+  {
+   "t": 10161,
+   "s": " you"
+  },
+  {
+   "t": 10232,
+   "s": " want"
+  },
+  {
+   "t": 10402,
+   "s": " something"
+  },
+  {
+   "t": 10646,
+   "s": " gentle"
+  },
+  {
+   "t": 10724,
+   "s": ","
+  },
+  {
+   "t": 11203,
+   "s": " try"
+  },
+  {
+   "t": 11443,
+   "s": " tea"
+  },
+  {
+   "t": 11520,
+   "s": "."
+  },
+  {
+   "t": 11940,
+   "s": " That"
+  },
+  {
+   "t": 12013,
+   "s": "'"
+  },
+  {
+   "t": 12085,
+   "s": " the"
+  },
+  {
+   "t": 12158,
+   "s": " usual"
+  },
+  {
+   "t": 12462,
+   "s": " trade"
+  },
+  {
+   "t": 12802,
+   "s": " off"
+  },
+  {
+   "t": 12881,
+   "s": "."
+  },
+  {
+   "t": 13113,
+   "s": " Which"
+  },
+  {
+   "t": 13368,
+   "s": " do"
+  },
+  {
+   "t": 13447,
+   "s": " you"
+  },
+  {
+   "t": 13526,
+   "s": " prefer"
+  },
+  {
+   "t": 13601,
+   "s": "?"
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 15.6,
+  "decoded_s": 13.12,
+  "rendered_loud_s": 6.9,
+  "sha256_rendered_wav": "f87b0f807a822895eee92a9197e71094ae44579ce1461149ca7e7873c1efd764"
+ },
+ "page_events": [
+  {
+   "t": -3977,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -3977,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": 664,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": 668,
+   "kind": "capture_end"
+  },
+  {
+   "t": 1091,
+   "kind": "triage",
+   "route": "escalate",
+   "why": "needs_dialogue"
+  },
+  {
+   "t": 1091,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "connecting"
+  },
+  {
+   "t": 2164,
+   "kind": "mode",
+   "from": "connecting",
+   "to": "live"
+  },
+  {
+   "t": 2164,
+   "kind": "call_ready",
+   "origin": "escalate",
+   "handshake_ms": 1072,
+   "seed_s": 4.08
+  },
+  {
+   "t": 2168,
+   "kind": "seed",
+   "ok": true,
+   "frames": 52,
+   "ms": 621
+  },
+  {
+   "t": 2169,
+   "kind": "live_gate_open",
+   "why": "seed_prefilled"
+  },
+  {
+   "t": 2548,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "escalate",
+   "why": "needs_dialogue",
+   "handshake_ms": 1072,
+   "seed_s": 4.08
+  },
+  {
+   "t": 35095,
+   "kind": "call_end",
+   "why": "idle",
+   "origin": "escalate",
+   "seed_s": 4.08,
+   "handshake_ms": 1072
+  },
+  {
+   "t": 35098,
+   "kind": "mode",
+   "from": "live",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Hmm, tea is calm and soothing. It's low on caffeine. Coffee is stimulating with a higher caffeine kick. If you want a boost, go with coffee. If you want something gentle, try tea. That's the usual trade-off. Which do you prefer?",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Hmm, tea is calm and soothing. It' low on caffeine. Coffee is stimulating with a higher caffeine kick. If you want a boost, go with coffee. If you want something gentle, try tea. That' the usual trade off. Which do you prefer?",
+  "reply_end_ms": 14105,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

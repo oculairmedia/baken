@@ -1,0 +1,194 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_8444_long_opening_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_8444_long_opening_48k.wav",
+     "sr": 48000,
+     "samples": 2610240,
+     "firstVoicedIdx": 85861,
+     "lastVoicedIdx": 427589,
+     "started": 1796506448716.8083,
+     "firstVoiced": 1796506450505.579,
+     "lastVoiced": 1796506457624.9333,
+     "ended": 1796506503096.8083
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8444_long_opening_48k.wav",
+  "started": "2026-12-05T21:34:07.589Z",
+  "ended": "2026-12-05T21:35:28.019Z",
+  "notes": [],
+  "greeting": null,
+  "hf_mode_before_end": "off",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796506457624.9333,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -7119
+  },
+  "final_transcript": {
+   "t_wall": 1796506459079,
+   "delta_ms": 1454,
+   "source": "sidecar /hf/triage response (page triage event)",
+   "text": "I just got back from a long walk with my dog. It was cold but nice, and now I'm home and want something warm to drink while I read. Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796506459079,
+   "delta_ms": 1454,
+   "source": "same triage response",
+   "route": "direct",
+   "why": "self_contained_question",
+   "probs": {
+    "addressed": 0.95,
+    "needs_dialogue": 0.45,
+    "needs_lookup": 0.05,
+    "needs_agent": 0.9,
+    "explanation_needed": 0.81,
+    "action": "none"
+   },
+   "timing": {
+    "stt_s": 0.5,
+    "jev_s": 0.2,
+    "total_s": 0.7
+   }
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "no seed status on the call socket after the turn"
+  },
+  "first_reply_audio": {
+   "MISSING": true,
+   "why": "no loud decoded frame after the turn"
+  },
+  "first_rendered": {
+   "MISSING": true,
+   "why": "no loud rendered frame after the turn"
+  }
+ },
+ "reply_items": {},
+ "model_text_before_turn": "",
+ "opening_triage": {
+  "delta_ms": 1454,
+  "transcript": "I just got back from a long walk with my dog. It was cold but nice, and now I'm home and want something warm to drink while I read. Help me choose between tea and coffee.",
+  "route": "direct",
+  "why": "self_contained_question",
+  "probs": {
+   "addressed": 0.95,
+   "needs_dialogue": 0.45,
+   "needs_lookup": 0.05,
+   "needs_agent": 0.9,
+   "explanation_needed": 0.81,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.5,
+   "jev_s": 0.2,
+   "total_s": 0.7
+  }
+ },
+ "opening_seed": null,
+ "history_turns": [
+  {
+   "wav": "mic_8444_long_opening_48k.wav",
+   "first_voiced_ms": -7119,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "",
+ "helper_events": [],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [],
+ "model_text_tokens_after_turn": [],
+ "reply_audio": {
+  "rendered_s": 3.0,
+  "decoded_s": 0.0,
+  "rendered_loud_s": 0.0,
+  "sha256_rendered_wav": "20816d0beceee8543100c5e4a4e5672401170651aff1023594b53fcd21c73d8f"
+ },
+ "page_events": [
+  {
+   "t": -9350,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -9350,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": 648,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": 658,
+   "kind": "capture_end"
+  },
+  {
+   "t": 1454,
+   "kind": "triage",
+   "route": "direct",
+   "why": "self_contained_question"
+  },
+  {
+   "t": 1456,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "direct"
+  },
+  {
+   "t": 2908,
+   "kind": "ack_spoken"
+  },
+  {
+   "t": 12681,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "direct",
+   "why": "self_contained_question"
+  },
+  {
+   "t": 12683,
+   "kind": "mode",
+   "from": "direct",
+   "to": "followup"
+  },
+  {
+   "t": 17699,
+   "kind": "mode",
+   "from": "followup",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "FAIL",
+  "checks": {
+   "reply_audio_rendered": false,
+   "reply_text_on_topic": false,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": false
+  },
+  "repeated_6grams": [],
+  "reply_text": "",
+  "reply_end_ms": null,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

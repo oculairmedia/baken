@@ -1,0 +1,3 @@
+2026-12-05 16:45:43,862 hf INFO worker_dispatch {"job": "c43", "mode": "caller"}
+2026-12-05 16:45:46,536 hf INFO worker_done {"job": "c43", "mode": "caller", "seconds": 2.67, "first_part_s": 2.48, "first_token_s": 2.31, "tools": [], "refused": null, "parts": 1, "partial_refusal": null}
+2026-12-05 16:45:46,537 hf INFO incall_lookup {"job": "c43", "mode": "caller", "seconds": 2.67, "refused": null, "fallback": false}

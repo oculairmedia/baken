@@ -1,0 +1,284 @@
+{
+ "run": {
+  "turns": null,
+  "kind": "call8443",
+  "url": "https://privdockge.tail0a0e5.ts.net:8443/",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav",
+  "started": "2026-12-05T21:24:05.988Z",
+  "ended": "2026-12-05T21:25:37.888Z",
+  "notes": [],
+  "greeting": {
+   "observed": true,
+   "handshake_wall": 1796505851045.9
+  },
+  "hf_mode_before_end": null,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8443/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=615339&audio_seed=347005&repetition_penalty_context=64&repetition_penalty=1&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796505872264.559,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1576
+  },
+  "final_transcript": {
+   "t_wall": 1796505873278.3,
+   "delta_ms": 1014,
+   "source": "first in-call helper event after the turn (helper STT)",
+   "text": "Help me choose between tea and coffee."
+  },
+  "route_decision": {
+   "t_wall": 1796505873278.3,
+   "delta_ms": 1014,
+   "source": "same helper event",
+   "route": "lookup",
+   "what": "checking"
+  },
+  "seed_received": {
+   "MISSING": true,
+   "why": "not applicable: in-call turn, no seed"
+  },
+  "first_reply_audio": {
+   "t_wall": 1796505875120.6,
+   "delta_ms": 2856,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796505875189.3499,
+   "delta_ms": 2925,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 1086976,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {
+  "helper:30:checking": {
+   "t": 1014,
+   "kind": "lookup",
+   "answer": ""
+  },
+  "30.1": {
+   "kind": "filler",
+   "turn": 30,
+   "first_t": 3108,
+   "state": "sent",
+   "words": 2,
+   "tokens": 3
+  },
+  "helper:30:ready": {
+   "t": 3911,
+   "kind": "lookup",
+   "answer": "Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you can sip slowly."
+  },
+  "helper:30:spoken": {
+   "t": 4513,
+   "kind": "lookup",
+   "answer": "Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you can sip slowly."
+  },
+  "30.2": {
+   "kind": "answer",
+   "turn": 30,
+   "first_t": 4589,
+   "state": "sent",
+   "words": 20,
+   "tokens": 26
+  }
+ },
+ "model_text_before_turn": "Hey, let me know if you have any questions.",
+ "opening_triage": null,
+ "opening_seed": null,
+ "history_turns": [],
+ "model_text_after_turn": "One sec. Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you cansip slowly.",
+ "helper_events": [
+  {
+   "t": 1014,
+   "type": "helper",
+   "id": 30,
+   "what": "checking",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": ""
+  },
+  {
+   "t": 3911,
+   "type": "helper",
+   "id": 30,
+   "what": "ready",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you can sip slowly."
+  },
+  {
+   "t": 4513,
+   "type": "helper",
+   "id": 30,
+   "what": "spoken",
+   "kind": "lookup",
+   "turn": "Help me choose between tea and coffee.",
+   "answer": "Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you can sip slowly."
+  }
+ ],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   2925,
+   4080
+  ],
+  [
+   4788,
+   11302
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 3239,
+   "s": " One"
+  },
+  {
+   "t": 3590,
+   "s": " sec"
+  },
+  {
+   "t": 4047,
+   "s": "."
+  },
+  {
+   "t": 4685,
+   "s": " Choose"
+  },
+  {
+   "t": 4920,
+   "s": " coffee"
+  },
+  {
+   "t": 5322,
+   "s": " if"
+  },
+  {
+   "t": 5502,
+   "s": " you"
+  },
+  {
+   "t": 5581,
+   "s": " want"
+  },
+  {
+   "t": 5730,
+   "s": " a"
+  },
+  {
+   "t": 5881,
+   "s": " quick"
+  },
+  {
+   "t": 6383,
+   "s": ","
+  },
+  {
+   "t": 6600,
+   "s": " strong"
+  },
+  {
+   "t": 7173,
+   "s": " lift"
+  },
+  {
+   "t": 7253,
+   "s": ","
+  },
+  {
+   "t": 7808,
+   "s": " or"
+  },
+  {
+   "t": 7968,
+   "s": " tea"
+  },
+  {
+   "t": 8200,
+   "s": " if"
+  },
+  {
+   "t": 8364,
+   "s": " you"
+  },
+  {
+   "t": 8437,
+   "s": " want"
+  },
+  {
+   "t": 8599,
+   "s": " something"
+  },
+  {
+   "t": 8925,
+   "s": " gentle"
+  },
+  {
+   "t": 9009,
+   "s": "r"
+  },
+  {
+   "t": 9346,
+   "s": " that"
+  },
+  {
+   "t": 9497,
+   "s": " you"
+  },
+  {
+   "t": 9576,
+   "s": " can"
+  },
+  {
+   "t": 10041,
+   "s": "s"
+  },
+  {
+   "t": 10133,
+   "s": "ip"
+  },
+  {
+   "t": 10687,
+   "s": " slowly"
+  },
+  {
+   "t": 10760,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 12.8,
+  "decoded_s": 12.64,
+  "rendered_loud_s": 5.01,
+  "sha256_rendered_wav": "f5affeec1adc21f24e15987d6a978c6cf45c74a3292a7bf394f9e0c6d19c78e1"
+ },
+ "page_events": [],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Mmm, one sec. Choose coffee if you want a quick endorphin strong lift, or tea if you want something gentler that you can sip all day, all day.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "PASS",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": true,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "One sec. Choose coffee if you want a quick, strong lift, or tea if you want something gentler that you cansip slowly.",
+  "reply_end_ms": 11302,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

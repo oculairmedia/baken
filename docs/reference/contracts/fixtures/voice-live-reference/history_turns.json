@@ -1,0 +1,27 @@
+[
+ {
+  "wav": "hist_1_48k.wav",
+  "text": "Hi Alba, how is your day going?",
+  "speech_s": 2.44
+ },
+ {
+  "wav": "hist_2_48k.wav",
+  "text": "I just got back from a long walk along the river with my dog.",
+  "speech_s": 3.32
+ },
+ {
+  "wav": "hist_3_48k.wav",
+  "text": "It was cold, but really nice. Most of the leaves are gone now.",
+  "speech_s": 4.44
+ },
+ {
+  "wav": "hist_4_48k.wav",
+  "text": "My neighbour was raking his yard and we talked for a while about his garden.",
+  "speech_s": 3.8
+ },
+ {
+  "wav": "hist_5_48k.wav",
+  "text": "Now I'm home and I want something warm to drink while I read.",
+  "speech_s": 3.24
+ }
+]

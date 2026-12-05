@@ -1,0 +1,14 @@
+[93m[GQSG] [0m[93msession closed[0m
+[93m[GQSG] [0m[93mdone with connection[0m
+[92m[Z27D] [0m[92mIncoming connection from 127.0.0.1:50512[0m
+[92m[Z27D] [0m[92maccepted connection[0m
+[92m[Z27D] [0m[92mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 188 system prompt frames in one pass.
+Pinned 188 system prompt frames (max_pinned_frames=512, sliding window 1860 frames).
+[92m[Z27D] [0m[92mdone with system prompts in 356 ms (voice tokens: memory; {"bookkeeping_ms": 239, "transformer_ms": 100, "frames": 188})[0m
+[92m[Z27D] [0m[92mseed: {"ok": true, "frames": 52, "kv": 52, "encode_ms": 457, "ms": 621} (38 chars transcript, route=escalate)[0m
+2026-12-05 16:47:04,387 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[92m[Z27D] [0m[92msent handshake bytes[0m
+[92m[Z27D] [0m[92mconnection closed[0m
+2026-12-05 16:47:37,332 - __main__ - INFO - playback acks: {'ok': 324}
+2026-12-05 16:47:37,332 - __main__ - INFO - frame timing: n=410 p50=55.3ms p95=57.0ms p99=58.8ms max=64.3ms over80=0
