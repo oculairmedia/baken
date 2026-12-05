@@ -1,6 +1,5 @@
 package com.letta.mobile.data.controller.node.iroh.voice
 
-import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
@@ -52,7 +51,6 @@ object VoiceEndpointRoutes {
                 },
             ),
             clock = clock,
-            configuration = VoiceV2ConfigurationRoutes(stateDirectory),
         )
 
     private const val SETUP_FILE = "voice-setup.json"
@@ -70,7 +68,6 @@ internal class VoiceRoutes(
     inFlight: VoiceInFlight,
     cores: VoiceCores,
     clock: () -> Long,
-    private val configuration: VoiceV2ConfigurationRoutes? = null,
 ) : AdminRpcRoutes {
     /** Routes that read no voice cores: every agent speaks in the stored voice. */
     constructor(store: VoiceSetupStore, upstream: VoiceSpeechUpstream, inFlight: VoiceInFlight, clock: () -> Long) :
@@ -80,8 +77,6 @@ internal class VoiceRoutes(
     private val requests = VoiceRequestHandlers(store, upstream, inFlight, cores)
 
     override fun register(router: AdminRpcRouter) {
-        deviceRoutes.register(router)
-        configuration?.register(router)
         router.voice(HostVoiceWire.SETUP_GET) { _, _ -> setup.get() }
         router.voice(HostVoiceWire.SETUP_SET) { params, _ -> setup.set(params) }
         router.voice(HostVoiceWire.SETUP_CLEAR) { params, _ -> setup.clear(params) }
@@ -95,8 +90,6 @@ internal class VoiceRoutes(
         }
         router.featureCapabilities += HostVoiceWire.CAPABILITY
     }
-
-    private val deviceRoutes = VoiceV2DeviceRoutes()
 
     private fun AdminRpcRouter.voice(
         method: String,

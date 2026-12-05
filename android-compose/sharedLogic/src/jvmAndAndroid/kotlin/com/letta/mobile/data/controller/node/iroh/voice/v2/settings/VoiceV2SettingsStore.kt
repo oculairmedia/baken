@@ -15,7 +15,12 @@ import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Persists H1 settings and validates writes against the host's verified wake catalog. */
+/**
+ * The host-owned v2 voice settings every device shares, in one JSON file beside the voice setup, validated against the host's
+ * verified wake catalog: one phrase per agent and one agent per phrase, only catalogued models, at most
+ * [HostVoiceV2Wire.MAX_WAKE_ASSIGNMENTS]; every write takes a new revision and a stale `expected_revision` is
+ * `voice.revision_conflict`. The catalog revision is the digest of what the catalog serves. Holds no secret.
+ */
 internal class VoiceV2SettingsStore(private val file: Path, private val source: WakeCatalogSource) {
     private val lock = Mutex()
     private val json = LettaJson.persisted
@@ -52,8 +57,9 @@ internal class VoiceV2SettingsStore(private val file: Path, private val source: 
         next
     }
 
+    /** The stored settings; a missing or unreadable file reads as the initial, empty settings rather than failing every read. */
     private fun read(): HostVoiceV2Settings = AtomicJsonFile.readOrNull(file)
-        ?.let { json.decodeFromString(HostVoiceV2Settings.serializer(), it) }
+        ?.let { text -> runCatching { json.decodeFromString(HostVoiceV2Settings.serializer(), text) }.getOrNull() }
         ?: HostVoiceV2Settings(revision = VoiceSettingsRevision("initial"))
 
     private fun invalid(): Nothing = adminError("voice.invalid_request")
