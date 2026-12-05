@@ -28,6 +28,12 @@ object LettaTextStyles {
         @ReadOnlyComposable
         get() = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
 
+    /** A short code a person compares between two screens (a sign-in code). `headlineMedium` in monospace. */
+    val monoCode: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace)
+
     /** Monospace caption: a count or id inside a chip or badge. `labelSmall` in monospace. */
     val monoLabel: TextStyle
         @Composable

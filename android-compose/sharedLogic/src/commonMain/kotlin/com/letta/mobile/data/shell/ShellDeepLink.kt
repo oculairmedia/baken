@@ -1,6 +1,7 @@
 package com.letta.mobile.data.shell
 
 import com.letta.mobile.data.pairing.PairLink
+import com.letta.mobile.data.pairing.isBrowserJoinCode
 
 /** What an opened link asks the shell to do. */
 sealed interface ShellLink {
@@ -32,7 +33,8 @@ object ShellDeepLink {
 
     fun parse(raw: String): ShellLink? {
         val value = raw.trim()
-        if (PairLink.isPairLink(value)) return ShellLink.Pair(value)
+        // A browser's sign-in code goes where pairing links go: the pairing surface tells them apart.
+        if (PairLink.isPairLink(value) || isBrowserJoinCode(value)) return ShellLink.Pair(value)
         if (!value.startsWith(SCHEME, ignoreCase = true)) return null
         val rest = value.substring(SCHEME.length)
         val head = rest.substringBefore('?').substringBefore('#')

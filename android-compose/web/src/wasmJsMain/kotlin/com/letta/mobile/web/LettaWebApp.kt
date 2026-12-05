@@ -8,7 +8,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import com.letta.mobile.data.model.isIrohBackendUrl
 import com.letta.mobile.data.shell.SessionShellChatPort
 import com.letta.mobile.data.shell.ShellDestination
@@ -67,9 +69,11 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val graph by app.gateway.sessionGraphProvider.currentGraph.collectAsState()
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
     val onRosterChanged: () -> Unit = { scope.launch { backend.reloadRoster(graph, workspace) } }
-    val pairing = remember(backend, workspace, scope) {
-        WebPairingPorts(backend, workspace, WebPairedHostStore(backend.config, app.settingsStore), app.gateway.adminRpc, scope)
-    }
+    val hosts = remember(backend) { WebPairedHostStore(backend.config, app.settingsStore) }
+    val pairing = remember(backend, workspace, scope) { WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope) }
+    // A browser with no paired host signs in by QR first; "use a pairing link" leaves for the workspace's Settings.
+    var pairingByLink by remember { mutableStateOf(false) }
+    val signingIn = !isIrohBackendUrl(config.serverUrl) && !pairingByLink
     val settings = webSettingsServices(backend.config, app.settingsStore, app.gateway, pairing)
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
@@ -82,7 +86,11 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                 // letta-mobile-ckmub.17.6: Rive mascots through the shared frame pipeline.
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
-                    LettaShellWorkspace(shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()), host)
+                    if (signingIn) {
+                        WebSignInPage(hosts, onUseLink = { pairingByLink = true })
+                    } else {
+                        LettaShellWorkspace(shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()), host)
+                    }
                 }
             }
         }

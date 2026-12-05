@@ -2,7 +2,7 @@ package com.letta.mobile.data.plugin.host
 
 import com.letta.mobile.util.textOrNull
 
-import com.letta.mobile.data.canvas.compose.Sha256
+import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.data.model.PluginId
 import com.letta.mobile.data.plugin.PluginCapability
 import com.letta.mobile.data.plugin.PluginOrigin
