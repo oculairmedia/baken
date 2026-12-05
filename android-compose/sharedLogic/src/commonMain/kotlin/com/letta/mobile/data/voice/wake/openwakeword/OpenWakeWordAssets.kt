@@ -3,9 +3,11 @@ package com.letta.mobile.data.voice.wake.openwakeword
 import com.letta.mobile.data.voice.wake.assets.AssetProgress
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
 import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
+import com.letta.mobile.data.voice.wake.assets.FileWakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.WakeAssetHandle
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
 import com.letta.mobile.data.voice.wake.assets.WakeWordAsset
+import com.letta.mobile.data.voice.wake.assets.matchesPinnedBytes
 import com.letta.mobile.data.voice.wake.assets.WakeWordAssetState
 import com.letta.mobile.data.voice.wake.assets.WakeWordAssets
 import io.ktor.client.HttpClient
@@ -23,7 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.Buffer
-import okio.ByteString.Companion.toByteString
 import okio.FileSystem
 import okio.Path
 import kotlin.text.CharacterCodingException
@@ -148,14 +149,14 @@ class OpenWakeWordAssets(
         } catch (_: Exception) {
             return WakeAssetFailure.DOWNLOAD_FAILED
         }
-        if (!matches(asset, bytes)) return WakeAssetFailure.DIGEST_MISMATCH
+        if (!asset.matchesPinnedBytes(bytes)) return WakeAssetFailure.DIGEST_MISMATCH
         return store(asset, bytes)
     }
 
     private fun checkedCache(asset: WakeWordAsset, destination: Path): CacheResult = try {
         fileSystem.createDirectories(directory)
         val correctSize = fileSystem.exists(destination) && fileSystem.metadata(destination).size == asset.byteSize
-        if (correctSize && matches(asset, fileSystem.read(destination) { readByteArray() })) {
+        if (correctSize && asset.matchesPinnedBytes(fileSystem.read(destination) { readByteArray() })) {
             CacheResult.VALID
         } else {
             fileSystem.delete(destination)
@@ -257,21 +258,6 @@ sealed interface OpenWakeWordCatalogResult {
 
 private enum class CacheResult { VALID, MISSING, FAILED }
 
-private class FileWakeAssetHandle(
-    override val asset: WakeWordAsset,
-    private val fileSystem: FileSystem,
-    private val path: Path,
-) : WakeAssetHandle {
-    override suspend fun bytes(): ByteArray {
-        check(fileSystem.metadata(path).size == asset.byteSize) { "Wake asset no longer matches its pinned size" }
-        return fileSystem.read(path) { readByteArray() }.also {
-            check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" }
-        }
-    }
-}
-
-private fun matches(asset: WakeWordAsset, bytes: ByteArray): Boolean =
-    bytes.size.toLong() == asset.byteSize && bytes.toByteString().sha256().hex() == asset.sha256.hex
 
 private fun validateOrigin(origin: String): Url {
     require(origin.none(Char::isWhitespace))

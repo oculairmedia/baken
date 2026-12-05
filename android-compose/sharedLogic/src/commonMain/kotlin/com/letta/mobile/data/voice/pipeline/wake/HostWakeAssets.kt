@@ -4,7 +4,10 @@ import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.wake.assets.AssetProgress
 import com.letta.mobile.data.voice.wake.assets.ReadyWakeWordAssets
 import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
+import com.letta.mobile.data.voice.wake.assets.FileWakeAssetHandle
+import com.letta.mobile.data.voice.wake.assets.WakeAssetFailure
 import com.letta.mobile.data.voice.wake.assets.WakeAssetHandle
+import com.letta.mobile.data.voice.wake.assets.matchesPinnedBytes
 import com.letta.mobile.data.voice.wake.assets.WakeAssetId
 import com.letta.mobile.data.voice.wake.assets.WakeWordAsset
 import com.letta.mobile.data.voice.wake.assets.WakeWordAssetState
@@ -19,7 +22,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import okio.ByteString.Companion.toByteString
 import okio.FileSystem
 import okio.Path
 import kotlin.io.encoding.Base64
@@ -56,7 +58,7 @@ class HostWakeAssets(
             if (!isEnabled()) return@withLock fail(WakeAssetFailure.NOT_ENABLED)
             mutableState.value = WakeWordAssetState.Downloading(AssetProgress(index.toFloat() / wanted.size))
             ensureOne(asset)?.let { return@withLock fail(it) }
-            handles[asset.id] = FileHandle(asset, fileSystem, directory / asset.id.value)
+            handles[asset.id] = FileWakeAssetHandle(asset, fileSystem, directory / asset.id.value)
         }
         WakeWordAssetState.Ready(ReadyWakeWordAssets(handles)).also { mutableState.value = it }
     }
@@ -65,7 +67,7 @@ class HostWakeAssets(
         val destination = directory / asset.id.value
         val cached = runCatching {
             fileSystem.createDirectories(directory)
-            fileSystem.exists(destination) && matches(asset, fileSystem.read(destination) { readByteArray() })
+            fileSystem.exists(destination) && asset.matchesPinnedBytes(fileSystem.read(destination) { readByteArray() })
         }.getOrElse { return WakeAssetFailure.STORAGE_FAILED }
         if (cached) return null
         val bytes = try {
@@ -75,7 +77,7 @@ class HostWakeAssets(
         } catch (_: Exception) {
             return WakeAssetFailure.DOWNLOAD_FAILED
         }
-        return if (!matches(asset, bytes)) WakeAssetFailure.DIGEST_MISMATCH else store(asset, destination, bytes)
+        return if (!asset.matchesPinnedBytes(bytes)) WakeAssetFailure.DIGEST_MISMATCH else store(asset, destination, bytes)
     }
 
     /** The model's bytes, frame by frame, gap-free and never more than its pinned size. */
@@ -126,19 +128,6 @@ class HostWakeAssets(
 
     private fun fail(reason: WakeAssetFailure): WakeWordAssetState = WakeWordAssetState.Failed(reason).also { mutableState.value = it }
 
-    private class FileHandle(
-        override val asset: WakeWordAsset,
-        private val fileSystem: FileSystem,
-        private val path: Path,
-    ) : WakeAssetHandle {
-        override suspend fun bytes(): ByteArray {
-            check(fileSystem.metadata(path).size == asset.byteSize) { "Wake asset no longer matches its pinned size" }
-            return fileSystem.read(path) { readByteArray() }.also {
-                check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" }
-            }
-        }
-    }
-
     private companion object {
         const val WAKE_ASSET = "voice.v2.wake.asset"
         const val STREAM_FRAME = "admin_rpc_stream"
@@ -147,7 +136,5 @@ class HostWakeAssets(
 
         fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-        fun matches(asset: WakeWordAsset, bytes: ByteArray): Boolean =
-            bytes.size.toLong() == asset.byteSize && bytes.toByteString().sha256().hex() == asset.sha256.hex
     }
 }
