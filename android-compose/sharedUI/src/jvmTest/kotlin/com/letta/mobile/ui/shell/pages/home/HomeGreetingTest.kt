@@ -5,10 +5,14 @@ package com.letta.mobile.ui.shell.pages.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
@@ -33,8 +37,10 @@ import com.letta.mobile.ui.components.LETTA_FACTS_POPOVER_TAG
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingLiveFacts
 import com.letta.mobile.ui.mascot.greetingMood
+import com.letta.mobile.ui.shell.pages.home.cast.CastMotionWork
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,10 +57,10 @@ class HomeGreetingTest {
     private val pool = (1..GREETING_POOL).map { HomeAgentRef("agent-$it", "Agent $it") }
     private val updates = pool.withIndex().associate { (index, agent) -> agent.id to (index * UPDATE_SPREAD) % GREETING_POOL }
 
-    private fun ComposeUiTest.showGreeting(width: () -> Dp) {
+    private fun ComposeUiTest.showGreeting(reduced: Boolean = true, width: () -> Dp) {
         setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalReducedMotion provides true) {
+                CompositionLocalProvider(LocalReducedMotion provides reduced) {
                     Box(Modifier.requiredWidth(width())) {
                         HomeGreeting(GreetingCast(pool, updates), HomeGreetingOptions(hour = EVENING), hydrating = false)
                     }
@@ -66,6 +72,23 @@ class HomeGreetingTest {
     private fun ComposeUiTest.drawnMascots(): List<Pair<HomeAgentRef, DpRect>> = pool.mapNotNull { agent ->
         val tag = HomeGreetingTags.mascot(AgentId(agent.id))
         if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) null else agent to onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    }
+
+    /**
+     * Waits until the cast has stopped changing: the sim settles off the main thread, so idling the
+     * UI is not enough; the drawn tiles must read the same twice in a row.
+     */
+    private fun ComposeUiTest.awaitSettled() {
+        var previous: List<Pair<HomeAgentRef, DpRect>>? = null
+        val deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            waitForIdle()
+            val now = drawnMascots()
+            if (now.isNotEmpty() && now == previous) return
+            previous = now
+            Thread.sleep(SETTLE_POLL_MS)
+        }
+        error("the cast never settled")
     }
 
     /** The drawn character inside a tile's bounds. */
@@ -83,7 +106,7 @@ class HomeGreetingTest {
         showGreeting { width }
         val counts = VIEWPORTS.map { viewport ->
             width = viewport
-            waitForIdle()
+            awaitSettled()
             val line = onNodeWithTag(HomeGreetingTags.LINE).getUnclippedBoundsInRoot()
             val status = onNodeWithTag(HomeGreetingTags.STATUS).getUnclippedBoundsInRoot()
             val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
@@ -106,7 +129,7 @@ class HomeGreetingTest {
     @Test
     fun theBusiestStandsNearestTheCorner() = runComposeUiTest {
         showGreeting { VIEWPORTS.last() }
-        waitForIdle()
+        awaitSettled()
         val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
         val corner = Offset(stage.left.value, stage.bottom.value)
         val busiest = pool.maxBy { updates.getValue(it.id) }
@@ -120,7 +143,7 @@ class HomeGreetingTest {
     @Test
     fun aDraggedMascotGoesBackToTheSimWhenLetGo() = runComposeUiTest {
         showGreeting { VIEWPORTS.last() }
-        waitForIdle()
+        awaitSettled()
         val (agent, before) = drawnMascots().first()
         onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).performTouchInput {
             down(center)
@@ -128,8 +151,13 @@ class HomeGreetingTest {
             moveBy(Offset(DRAG_PX, 0f))
             up()
         }
-        waitForIdle()
-        val after = onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).getUnclippedBoundsInRoot()
+        val node = onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id)))
+        // The sim settles the release off the main thread; wait for the mascot to land back.
+        waitUntil(SETTLE_TIMEOUT_MS) {
+            val now = node.getUnclippedBoundsInRoot()
+            abs(now.left.value - before.left.value) < EDGE && abs(now.top.value - before.top.value) < EDGE
+        }
+        val after = node.getUnclippedBoundsInRoot()
         assertEquals(before.left.value, after.left.value, EDGE, "back at its spot")
         assertEquals(before.top.value, after.top.value, EDGE, "back at its spot")
     }
@@ -137,12 +165,59 @@ class HomeGreetingTest {
     @Test
     fun tappingAMascotShowsItsStats() = runComposeUiTest {
         showGreeting { VIEWPORTS.last() }
-        waitForIdle()
+        awaitSettled()
         val (agent, _) = drawnMascots().first()
         onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id))).performClick()
         waitForIdle()
         val card = onAllNodesWithTag(LETTA_FACTS_POPOVER_TAG, useUnmergedTree = true).fetchSemanticsNodes()
         assertTrue(card.isNotEmpty(), "the stats card opens")
+    }
+
+    /**
+     * The perf contract: once the cast has settled, a frame costs it nothing. Over two seconds of
+     * frames no motion step runs, no snapshot state is written (so nothing relayouts or redraws on
+     * its account) and no composable recomposes. The recomposition counter is checked to see
+     * recompositions at all, so a zero cannot come from a tracer that never fires.
+     */
+    @OptIn(InternalComposeTracingApi::class)
+    @Test
+    fun aSettledCastDoesNoWorkAndRecomposesNothingPerFrame() = runComposeUiTest {
+        var width by mutableStateOf(VIEWPORTS.last())
+        showGreeting(reduced = false) { width }
+        awaitSettled()
+        mainClock.autoAdvance = false
+        var composed = 0
+        var writes = 0
+        Composer.setTracer(
+            object : CompositionTracer {
+                override fun isTraceInProgress(): Boolean = true
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                    composed++
+                }
+                override fun traceEventEnd() = Unit
+            },
+        )
+        val observer = Snapshot.registerApplyObserver { changed, _ -> writes += changed.size }
+        try {
+            val steps = CastMotionWork.steps
+            repeat(IDLE_FRAMES) { mainClock.advanceTimeByFrame() }
+            assertEquals(steps, CastMotionWork.steps, "no motion step while settled")
+            assertEquals(0, writes, "no state written while settled")
+            assertEquals(0, composed, "nothing recomposed while settled")
+            // The counter does see recompositions: a resize recomposes the greeting.
+            width = VIEWPORTS.first()
+            repeat(RESIZE_FRAMES) { mainClock.advanceTimeByFrame() }
+            assertTrue(composed > 0, "the tracer counts recompositions")
+        } finally {
+            observer.dispose()
+            Composer.setTracer(
+                object : CompositionTracer {
+                    override fun isTraceInProgress(): Boolean = false
+                    override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) = Unit
+                    override fun traceEventEnd() = Unit
+                },
+            )
+        }
     }
 
     @Test
@@ -217,6 +292,10 @@ class HomeGreetingTest {
         const val EVENING = 19
         const val DRAG_PX = 80f
         const val NOW_SECONDS = 1_800_000_000L
+        const val IDLE_FRAMES = 120
+        const val RESIZE_FRAMES = 5
+        const val SETTLE_TIMEOUT_MS = 10_000L
+        const val SETTLE_POLL_MS = 50L
 
         /** Dp rounding when comparing an edge. */
         const val EDGE = 0.5f
