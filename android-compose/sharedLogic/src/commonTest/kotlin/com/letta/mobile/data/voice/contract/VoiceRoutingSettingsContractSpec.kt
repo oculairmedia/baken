@@ -1,8 +1,8 @@
 package com.letta.mobile.data.voice.contract
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
+import com.letta.mobile.data.voice.routing.RoutingAgentId
 import com.letta.mobile.data.voice.routing.VoiceRoutingAgent
 import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
 import com.letta.mobile.data.voice.routing.VoiceRoutingState
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 private const val MAX_ASSIGNMENTS = 8
-private val agents = (0..MAX_ASSIGNMENTS).map { VoiceRoutingAgent(AgentId("agent-$it"), "Agent $it") }
+private val agents = (0..MAX_ASSIGNMENTS).map { VoiceRoutingAgent(RoutingAgentId("agent-$it"), "Agent $it") }
 private val models = (0..MAX_ASSIGNMENTS + 1).map { index ->
     WakeCatalogEntry(WakeModelId("phrase-$index"), "Phrase $index", "0".repeat(64), 1,
         WakeSensitivity(0.5f), "Test licence", devOnly = index > MAX_ASSIGNMENTS)
@@ -72,11 +72,11 @@ private class FakeVoiceRoutingSettings(allowsDevModels: Boolean) : VoiceRoutingS
     private val mutable = MutableStateFlow(VoiceRoutingState(agents = agents, catalog = models, allowsDevModels = allowsDevModels))
     override val state = mutable
 
-    override suspend fun setPrimaryAgent(agentId: AgentId) {
+    override suspend fun setPrimaryAgent(agentId: RoutingAgentId) {
         mutable.update { it.copy(primaryAgentId = agentId) }
     }
 
-    override suspend fun assign(agentId: AgentId, modelId: WakeModelId?) {
+    override suspend fun assign(agentId: RoutingAgentId, modelId: WakeModelId?) {
         mutable.update { current ->
             if (modelId != null && current.selectableCatalog.none { it.modelId == modelId }) return@update current
             val remaining = current.wakeAssignments.filterValues { it != modelId } - agentId
