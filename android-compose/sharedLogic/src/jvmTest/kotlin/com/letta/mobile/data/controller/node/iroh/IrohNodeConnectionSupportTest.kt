@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.node.NodePeerLinkWire
@@ -44,8 +45,8 @@ class IrohNodeConnectionSupportTest {
                 authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
                 protocolHandlers = listOf(object : IrohNodeProtocolHandler {
                     override val alpn = IrohNodeEndpoint.DEFAULT_ALPN.copyOf()
-                    override fun authorize(remoteEndpointId: String) = false
-                    override suspend fun accept(connection: Connection, remoteEndpointId: String) = Unit
+                    override fun authorize(remoteEndpointId: TransportPeerId) = false
+                    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) = Unit
                 }),
             )
         }
