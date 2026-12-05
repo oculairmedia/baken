@@ -18,6 +18,7 @@ import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
 import com.letta.mobile.data.voice.host.client.HostSpeechSynthesizer
 import com.letta.mobile.data.voice.host.client.HostSpeechTranscriber
 import com.letta.mobile.data.voice.host.client.VoiceRoute
+import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
 import com.letta.mobile.data.voice.loop.VoiceEngines
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatResponder
@@ -132,6 +133,9 @@ internal class VoiceSessionServices(
 fun interface VoiceEngineFactory {
     /** The engines for [request]. */
     fun create(request: VoiceEngineRequest): VoiceEngineSet
+
+    /** Optional host-backed live-call capability; null means escalation is unavailable. */
+    val liveCalls: LiveVoiceCalls? get() = null
 
     /**
      * Whether a session for [setup] would listen through the speech server rather than the device's
