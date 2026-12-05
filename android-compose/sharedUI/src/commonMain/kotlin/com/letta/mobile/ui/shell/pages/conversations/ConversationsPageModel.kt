@@ -29,8 +29,6 @@ data class ConversationsPageState(
     val pinned: List<ShellConversationRowModel> = emptyList(),
     val groups: List<ConversationsPageGroup> = emptyList(),
     val archiveFilter: ShellArchiveFilter = ShellArchiveFilter.Active,
-    /** Every archived chat, whatever the filter, for the Archived chats dialog. */
-    val archivedConversations: List<ShellConversationRowModel> = emptyList(),
     val loading: Boolean = false,
     /** A load failure with nothing cached to show. */
     val error: String? = null,
@@ -76,12 +74,10 @@ object ConversationsPageMapping {
         val rows = ShellSidebarMapping.conversationRows(visible, marks, timeLabel)
             .map { it.copy(thinking = it.id in input.workingIds) }
         val (pinned, rest) = rows.partition { it.pinned }
-        val archived = input.conversations.filter { it.archived }
         return ConversationsPageState(
             pinned = pinned,
             groups = groupByAgent(rest, input.conversations),
             archiveFilter = input.archiveFilter,
-            archivedConversations = ShellSidebarMapping.conversationRows(archived, marks, timeLabel),
             loading = input.loading,
             error = input.error.takeIf { input.conversations.isEmpty() },
             noAgents = input.noAgents,

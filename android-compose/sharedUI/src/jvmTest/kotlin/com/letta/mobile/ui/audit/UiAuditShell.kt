@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.letta.mobile.data.lens.LensDestination
 import com.letta.mobile.data.model.CanvasId
+import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
@@ -69,6 +70,10 @@ internal data class UiAuditChrome(
     /** A board mounted beside the page: canvas mode. */
     val board: CanvasId? = null,
     val emptyNavigation: Boolean = false,
+    /** The page that shows; an app-wide one puts its Back column where the agent panel sits. */
+    val page: ShellDestination? = null,
+    /** The page is the Conversations page, which carries the archive filter the panel then leaves out. */
+    val conversationsPage: Boolean = false,
 )
 
 /**
@@ -93,9 +98,11 @@ internal fun UiAuditShell(chrome: UiAuditChrome, page: @Composable (Modifier) ->
                 agent = ShellPanelAgent(name = agents.firstOrNull()?.second ?: "No agent", agentId = agents.firstOrNull()?.first),
                 home = chrome.home,
                 selectedSection = chrome.section,
+                conversationsPage = chrome.conversationsPage,
                 conversations = if (chrome.emptyNavigation) emptyList() else CONVERSATIONS,
                 canvases = if (chrome.emptyNavigation) emptyList() else CANVASES,
             ),
+            page = chrome.page,
         ),
         layout = ShellWorkspaceLayout(lanes = lanesFor(chrome.board), sidebarVisible = chrome.panelOpen),
     )
