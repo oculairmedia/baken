@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.letta.mobile.data.chat.display.ChatDisplayOptions
 import com.letta.mobile.data.chat.projection.toChatDisplayMode
@@ -34,10 +33,8 @@ import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
 import com.letta.mobile.data.voice.session.VoiceChatSessions
 import com.letta.mobile.feature.chat.screen.LocalSharedNavDrawer
 import com.letta.mobile.feature.chat.screen.ChatScreenNavigationCallbacks
-import com.letta.mobile.feature.chat.screen.ChatScreenVoiceOverlay
 import com.letta.mobile.feature.chat.util.saveAttachment
 import com.letta.mobile.feature.chat.util.shareAttachment
-import com.letta.mobile.feature.chat.voice.VoiceInputViewModel
 import com.letta.mobile.ui.chat.session.ChatDockGeometry
 import com.letta.mobile.ui.chat.session.ChatSessionPort
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
@@ -57,7 +54,6 @@ import com.letta.mobile.ui.chat.subagents.SubagentDualViewFrame
 import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
 import com.letta.mobile.ui.chat.subagents.backgroundTasksLauncherReserve
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
-import com.letta.mobile.ui.components.audio.HoldToDictateButton
 import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.markdown.LocalSharedRichMarkdownRenderer
@@ -221,7 +217,6 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
                 navigation = params.dualNavigation(dualView),
             )
             SharedChatSubagentBanner(subagentSheet)
-            ChatScreenVoiceOverlay(modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -342,7 +337,6 @@ private fun ChatScreenNavigationCallbacks.toSurfaceHost(
 private fun ChatSurfaceHost.withAgentMessages(agentMessages: AndroidAgentMessageContext): ChatSurfaceHost =
     copy(openAgent = agentMessages.onAgentClick ?: openAgent, resolveAgentName = agentMessages.resolveName)
 
-/** Dictation needs the Hilt-provided recognizer; previews and tests without one get no mic. */
 @Composable
 private fun rememberAndroidChatSurfacePlatform(
     pageBackground: (@Composable (content: @Composable () -> Unit) -> Unit)?,
@@ -357,13 +351,10 @@ private fun rememberAndroidChatSurfacePlatform(
     // ChatScreen hands a fresh glow lambda per recomposition; forward to the latest one.
     val currentBackground by rememberUpdatedState(pageBackground)
     val context = LocalContext.current
-    val activity = context as? android.app.Activity
-    val isHiltHost = activity is dagger.hilt.internal.GeneratedComponentManager<*>
     val hasBackground = pageBackground != null
     val imageActions = rememberAndroidImageActions(context)
-    return remember(isHiltHost, hasBackground, reportsComposerHeight, topChromeInset, timelineOverlayReserve, imageActions) {
+    return remember(hasBackground, reportsComposerHeight, topChromeInset, timelineOverlayReserve, imageActions) {
         ChatSurfacePlatform(
-            voiceInput = if (isHiltHost) { onDictated -> DictationButton(onDictated) } else null,
             pageBackground = if (hasBackground) {
                 { content -> currentBackground?.invoke(content) ?: content() }
             } else {
@@ -399,24 +390,6 @@ private fun rememberAndroidImageActions(context: android.content.Context): ChatI
             share = { image -> scope.launch { shareAttachment(context, sheet, image) } },
         )
     }
-}
-
-@Composable
-private fun DictationButton(onDictated: (String) -> Unit) {
-    val voice: VoiceInputViewModel = hiltViewModel()
-    val state by voice.uiState.collectAsStateWithLifecycle()
-    // letta-mobile-7a1vl: the page collects transcripts while composed; the view model never holds
-    // onDictated (it captures the page's send actions, and the recognizer's binder outlives us).
-    val currentOnDictated by rememberUpdatedState(onDictated)
-    LaunchedEffect(voice) {
-        voice.dictations.collect { dictated -> currentOnDictated(dictated) }
-    }
-    HoldToDictateButton(
-        isRecognizing = state.recognizing,
-        onStart = voice::startSpeechRecognition,
-        onStop = voice::stopSpeechRecognition,
-        onCancel = voice::cancelSpeechRecognition,
-    )
 }
 
 /** Only the mode survives process death; floating stays disabled until in-app floating ships. */

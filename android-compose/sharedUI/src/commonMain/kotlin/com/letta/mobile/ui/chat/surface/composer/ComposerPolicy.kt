@@ -143,20 +143,10 @@ internal fun draftAfterMention(text: String, token: ActiveToken, mention: Mentio
     return ComposerAutocomplete.replaceToken(text, token, "@${mention.insertText} ")
 }
 
-/** Dictated text joins the draft after a space, or becomes the draft when it is empty. */
-internal fun draftAfterDictation(draft: String, dictated: String): String {
-    return when {
-        dictated.isBlank() -> draft
-        draft.isBlank() -> dictated
-        draft.last().isWhitespace() -> draft + dictated
-        else -> "$draft $dictated"
-    }
-}
-
 /**
  * Keeps the field's own value (selection, IME composition) while the owner's text agrees with
  * it; adopts the owner's text with the caret at the end only when it actually changed (a reset
- * after send, a command fill, dictation).
+ * after send, a command fill).
  */
 internal fun reconcileComposerFieldValue(current: TextFieldValue, externalText: String): TextFieldValue {
     if (current.text == externalText) return current

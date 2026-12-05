@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toArgb
 import com.letta.mobile.data.media.MediaPlaybackCoordinator
+import com.letta.mobile.data.voice.live.call.HostLiveVoiceCalls
+import com.letta.mobile.ui.chat.voice.liveVoiceCodec
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.pipeline.factory.HostTriageEngineFactory
 import com.letta.mobile.data.voice.pipeline.wake.WakeStandbyHolder
@@ -46,10 +48,11 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
+        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it) } }
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
         // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
         val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)
-        val cascade = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, wake = wake::standby)
+        val cascade = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, wake = wake::standby, liveCalls = calls)
         val engines = HostTriageEngineFactory(
             cascade, audio, setup.hostTurns ?: com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess { null },
             wake::standby, wake.takeIf { setup.wakeWords != null }, { wake.standby()?.wakeModel() },
@@ -63,7 +66,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
             telemetrySink = VoiceModeTelemetry,
             shared = setup.shared,
         )
-        VoiceModeHandle(controller)
+        VoiceModeHandle(controller, canCall = { calls?.available == true })
     }
     // The page's scope is still active here (it is forgotten after this effect); the teardown is
     // bounded by the loop's release budget and must outlive the page, so it is not its child.

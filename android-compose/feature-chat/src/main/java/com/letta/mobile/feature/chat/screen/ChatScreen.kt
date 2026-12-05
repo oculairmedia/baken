@@ -17,11 +17,9 @@ import com.letta.mobile.feature.chat.screen.shared.SharedChatSubagentInputs
 import com.letta.mobile.feature.chat.screen.shared.rememberAdminChatPageSession
 import com.letta.mobile.feature.chat.subagent.ActiveSubagentSource
 import com.letta.mobile.feature.chat.subagent.SelfTodoSource
-import com.letta.mobile.feature.chat.voice.VoiceInputViewModel
 import com.letta.mobile.ui.ambient.VisibleAssistantStreamPulseState
 import com.letta.mobile.ui.ambient.reduceVisibleAssistantStreamPulse
 import com.letta.mobile.ui.components.AmbientShaderAgentBackground
-import com.letta.mobile.ui.components.audio.VoiceRecognizerOverlay
 import com.letta.mobile.ui.theme.ChatBackground
 import com.letta.mobile.ui.theme.fillModifier
 import com.letta.mobile.ui.theme.LettaChatTheme
@@ -138,19 +136,4 @@ private fun rememberVisibleAssistantStreamPulse(state: com.letta.mobile.ui.chat.
         )
     }
     return pulseState.pulse
-}
-
-/** The dictation overlay over the page while the recognizer listens (Hilt hosts only). */
-@Composable
-internal fun ChatScreenVoiceOverlay(modifier: Modifier = Modifier) {
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    if (activity !is dagger.hilt.internal.GeneratedComponentManager<*>) return
-    val voice: VoiceInputViewModel = hiltViewModel()
-    val voiceState by voice.uiState.collectAsStateWithLifecycle()
-    VoiceRecognizerOverlay(
-        visible = voiceState.recognizing,
-        recognizedText = voiceState.recognizedText,
-        amplitude = voiceState.amplitude,
-        modifier = modifier,
-    )
 }

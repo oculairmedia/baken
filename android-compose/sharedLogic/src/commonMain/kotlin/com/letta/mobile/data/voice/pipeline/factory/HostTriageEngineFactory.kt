@@ -64,6 +64,8 @@ class HostTriageEngineFactory(
     override val wakeActivations: com.letta.mobile.data.voice.session.choice.WakeActivations? = null,
     private val wakeModel: () -> WakeModelRef? = { null },
 ) : VoiceEngineFactory {
+    override val liveCalls get() = cascade.liveCalls
+
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
         val wanted = request.setup.pipeline == VoicePipeline.HOST_TRIAGE
         val link = host.link()

@@ -143,6 +143,7 @@ internal class ChatSurfaceFlickerRig(val name: String) {
                 CompositionLocalProvider(
                     LocalMascotHost provides paintedHost,
                     com.letta.mobile.ui.theme.LocalReducedMotion provides reducedMotion,
+                    com.letta.mobile.ui.chat.surface.composer.LocalComposerLifecycleProbe provides { composer.Track() },
                 ) {
                     MaterialTheme(colorScheme = lightColorScheme()) {
                         MascotTransportLayer(reducedMotion = reducedMotion) {
@@ -154,7 +155,6 @@ internal class ChatSurfaceFlickerRig(val name: String) {
                                     host = ChatSurfaceHost(openCanvas = {}),
                                     platform = ChatSurfacePlatform(
                                         timelineOverlay = { timeline.Track() },
-                                        voiceInput = { _ -> composer.Track() },
                                     ),
                                     canvas = { _ ->
                                         canvas.Track()

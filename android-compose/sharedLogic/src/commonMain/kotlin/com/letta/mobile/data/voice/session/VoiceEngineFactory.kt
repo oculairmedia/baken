@@ -189,6 +189,7 @@ class EndpointVoiceEngineFactory(
      * microphone, from the wake hit's position on, so the words said right after the phrase are heard.
      */
     private val wake: () -> SharedEarMicrophone? = { null },
+    override val liveCalls: LiveVoiceCalls? = null,
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
         // Each session says for itself whether its ear reads the shared microphone; a stale answer from the last one never holds the device.

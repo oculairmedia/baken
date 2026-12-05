@@ -121,14 +121,6 @@ class ComposerPolicyTest {
     }
 
     @Test
-    fun dictationJoinsTheDraft() {
-        assertEquals("hello", draftAfterDictation("", "hello"))
-        assertEquals("draft hello", draftAfterDictation("draft", "hello"))
-        assertEquals("draft hello", draftAfterDictation("draft ", "hello"))
-        assertEquals("draft", draftAfterDictation("draft", "  "))
-    }
-
-    @Test
     fun decisionsReadTheRunFromTheTimelineState() {
         val composer = ChatComposerUiState(text = "", canSend = true)
         val idle = ComposerDecisions.of(composer, ChatUiState())

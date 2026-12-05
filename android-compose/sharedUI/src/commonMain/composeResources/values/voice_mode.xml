@@ -157,4 +157,5 @@
     <string name="voice_routing_dev_only">Development only · non-commercial</string>
     <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
     <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
+    <string name="voice_mode_state_connecting">Connecting</string>
 </resources>

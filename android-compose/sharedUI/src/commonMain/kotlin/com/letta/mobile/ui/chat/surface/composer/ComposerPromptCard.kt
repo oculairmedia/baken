@@ -165,7 +165,6 @@ private fun DockedBarRow(model: ComposerModel, onAttachImage: () -> Unit, fieldH
                 ComposerExpandButton(onExpand = { model.onIntent(ChatSurfaceIntent.Expand) })
                 ComposerPlusButton(model, onAttachImage)
                 ComposerTextField(model = model, style = dockedFieldStyle(DockedFieldStyle, fieldHeight), modifier = Modifier.weight(1f))
-                ComposerVoiceButton(model)
             }
             ComposerTrailingActions(model, Modifier.align(Alignment.TopEnd))
         }

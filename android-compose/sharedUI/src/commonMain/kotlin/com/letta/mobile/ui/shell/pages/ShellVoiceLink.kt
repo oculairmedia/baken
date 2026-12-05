@@ -13,6 +13,8 @@ import kotlinx.serialization.json.JsonObject
 internal fun channelVoiceLink(transport: IChannelTransport): HostVoiceLink = object : HostVoiceLink {
     override val hostCapabilities: Set<String> get() = transport.hostCapabilities
 
+    override suspend fun openLiveStream(alpn: String) = transport.openLiveVoiceStream(alpn)
+
     override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
         val response = transport.adminRpc(method = method, path = "", body = params.toString())
         return HostVoiceReply(response.success, response.result, response.error)

@@ -538,7 +538,7 @@ class VoiceModeController(
             callSession = session
             call = callSupport.launchCall(driver, session, resumeLoop = running != null)
             telemetry.event("live.started", "fromLoop" attr (running != null))
-            mutableState.value = VoiceModeState.Listening
+            mutableState.value = VoiceModeState.Connecting
         }
 
         /**
@@ -603,7 +603,8 @@ class VoiceModeController(
 
         /** The chat bar's state for a call phase; the ended phase is settled by [liveEnded] instead. */
         private fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
-            LiveVoicePhase.CONNECTING, LiveVoicePhase.LISTENING -> VoiceModeState.Listening
+            LiveVoicePhase.CONNECTING -> VoiceModeState.Connecting
+            LiveVoicePhase.LISTENING -> VoiceModeState.Listening
             LiveVoicePhase.HEARING -> VoiceModeState.Hearing
             LiveVoicePhase.THINKING -> VoiceModeState.WaitingForReply
             LiveVoicePhase.SPEAKING -> VoiceModeState.Speaking
