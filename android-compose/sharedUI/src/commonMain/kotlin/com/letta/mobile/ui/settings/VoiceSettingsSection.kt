@@ -281,7 +281,7 @@ private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: Vo
                 options = options,
                 selected = stored.pipeline.name,
                 supporting = options.first { it.key == stored.pipeline.name }.description,
-                onSelect = { picked -> access.store.setPipeline(VoicePipeline.valueOf(picked)) },
+                onSelect = { picked -> access.store.setPipelineAndWakeWord(VoicePipeline.valueOf(picked), access.store.setup.value.wakeWord) },
             ),
         )
     }
@@ -292,7 +292,7 @@ private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: Vo
                 title = stringResource(Res.string.voice_settings_wake_word),
                 checked = stored.wakeWord,
                 supporting = stringResource(Res.string.voice_settings_wake_word_help),
-            ) { checked -> access.store.setWakeWord(checked) },
+            ) { checked -> access.store.setPipelineAndWakeWord(access.store.setup.value.pipeline, checked) },
         )
     }
 }

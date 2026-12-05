@@ -138,8 +138,7 @@ class PipelineSelectionTest {
         assertEquals(VoicePipeline.CASCADE, store.setup.value.pipeline)
         assertEquals(false, store.setup.value.wakeWord)
 
-        store.setPipeline(VoicePipeline.HOST_TRIAGE)
-        store.setWakeWord(true)
+        store.setPipelineAndWakeWord(VoicePipeline.HOST_TRIAGE, true)
 
         assertEquals(VoicePipeline.HOST_TRIAGE, store.setup.value.pipeline)
         assertEquals(true, store.setup.value.wakeWord)

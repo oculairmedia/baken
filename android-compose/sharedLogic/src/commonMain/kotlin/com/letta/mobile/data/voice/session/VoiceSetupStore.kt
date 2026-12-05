@@ -233,24 +233,8 @@ class VoiceSetupStore(
      * or text (so it needs no consent): null when it does, else the address problem or the failure
      * code (UNREACHABLE, TIMED_OUT, UNAUTHORIZED, INSECURE_TRANSPORT). Uses and then closes [engine].
      */
-    suspend fun check(draft: VoiceSetupDraft, engine: HttpClientEngine): VoiceErrorCode? {
-        val key = keyAfter(draft)
-        VoiceEndpointRules.problem(draft.baseUrl, withKey = key != null)?.let {
-            engine.close()
-            return it
-        }
-        val config = SpeechEndpointConfig(SpeechEndpointUrl(draft.baseUrl.trim()), key?.let(::SpeechApiKey))
-        val client = SpeechEndpointClient(engine, config)
-        return try {
-            client.checkReachable()
-            null
-        } catch (failure: SpeechEndpointException) {
-            failure.code
-        } finally {
-            client.close()
-            engine.close()
-        }
-    }
+    suspend fun check(draft: VoiceSetupDraft, engine: HttpClientEngine): VoiceErrorCode? =
+        checkVoiceEndpoint(draft, engine, keyAfter(draft))
 
     /** Stores whether to interrupt replies by speaking without echo cancellation; takes effect from the next start. */
     fun setInterruptBySpeaking(enabled: Boolean) {
@@ -258,15 +242,10 @@ class VoiceSetupStore(
         state.value = readVoiceSetup(settings, storedKey != null)
     }
 
-    /** Stores which pipeline voice mode runs on; takes effect from the next start. */
-    fun setPipeline(pipeline: VoicePipeline) {
+    /** Stores the pipeline and wake-word choice together; both take effect from the next start. */
+    fun setPipelineAndWakeWord(pipeline: VoicePipeline, wakeWord: Boolean) {
         settings.putString(KEY_PIPELINE, pipeline.name)
-        state.value = readVoiceSetup(settings, storedKey != null)
-    }
-
-    /** Stores whether the wake phrase starts voice mode; takes effect from the next start. */
-    fun setWakeWord(enabled: Boolean) {
-        settings.putString(KEY_WAKE_WORD, enabled.toString())
+        settings.putString(KEY_WAKE_WORD, wakeWord.toString())
         state.value = readVoiceSetup(settings, storedKey != null)
     }
 
@@ -461,3 +440,21 @@ private fun readVoiceSetup(settings: SecureSettingsStore, hasApiKey: Boolean): V
         ?: VoicePipeline.CASCADE,
     wakeWord = settings.getString(VoiceSetupStore.KEY_WAKE_WORD) == true.toString(),
 )
+
+private suspend fun checkVoiceEndpoint(draft: VoiceSetupDraft, engine: HttpClientEngine, key: String?): VoiceErrorCode? {
+    VoiceEndpointRules.problem(draft.baseUrl, withKey = key != null)?.let {
+        engine.close()
+        return it
+    }
+    val config = SpeechEndpointConfig(SpeechEndpointUrl(draft.baseUrl.trim()), key?.let(::SpeechApiKey))
+    val client = SpeechEndpointClient(engine, config)
+    return try {
+        client.checkReachable()
+        null
+    } catch (failure: SpeechEndpointException) {
+        failure.code
+    } finally {
+        client.close()
+        engine.close()
+    }
+}
