@@ -143,4 +143,11 @@
     <string name="voice_catalog_failed">Couldn't load the server's list. You can still type the names.</string>
     <string name="voice_catalog_retry">Try again</string>
     <string name="voice_catalog_idle">Save the server to choose from its list. You can type the names now.</string>
+    <string name="voice_routing_primary">Primary agent</string>
+    <string name="voice_routing_primary_help">Default wake target when no chat is open. Shared across devices.</string>
+    <string name="voice_routing_phrase">Wake phrase for %1$s</string>
+    <string name="voice_routing_none">None</string>
+    <string name="voice_routing_dev_only">Development only · non-commercial</string>
+    <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
+    <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
 </resources>

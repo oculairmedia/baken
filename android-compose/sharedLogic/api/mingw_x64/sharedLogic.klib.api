@@ -8673,6 +8673,15 @@ abstract interface com.letta.mobile.data.voice.responder/VoiceChatSession { // c
     abstract suspend fun send(com.letta.mobile.data.voice/VoiceText): com.letta.mobile.data.voice.responder/SentUtterance // com.letta.mobile.data.voice.responder/VoiceChatSession.send|send(com.letta.mobile.data.voice.VoiceText){}[0]
 }
 
+abstract interface com.letta.mobile.data.voice.routing/VoiceRoutingSettings { // com.letta.mobile.data.voice.routing/VoiceRoutingSettings|null[0]
+    abstract val state // com.letta.mobile.data.voice.routing/VoiceRoutingSettings.state|{}state[0]
+        abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.routing/VoiceRoutingState> // com.letta.mobile.data.voice.routing/VoiceRoutingSettings.state.<get-state>|<get-state>(){}[0]
+
+    abstract suspend fun assign(com.letta.mobile.data.voice.routing/RoutingAgentId, com.letta.mobile.data.voice/WakeModelId?) // com.letta.mobile.data.voice.routing/VoiceRoutingSettings.assign|assign(com.letta.mobile.data.voice.routing.RoutingAgentId;com.letta.mobile.data.voice.WakeModelId?){}[0]
+    abstract suspend fun setPrimaryAgent(com.letta.mobile.data.voice.routing/RoutingAgentId) // com.letta.mobile.data.voice.routing/VoiceRoutingSettings.setPrimaryAgent|setPrimaryAgent(com.letta.mobile.data.voice.routing.RoutingAgentId){}[0]
+    abstract suspend fun setSensitivity(com.letta.mobile.data.voice/WakeModelId, com.letta.mobile.data.voice/WakeSensitivity?) // com.letta.mobile.data.voice.routing/VoiceRoutingSettings.setSensitivity|setSensitivity(com.letta.mobile.data.voice.WakeModelId;com.letta.mobile.data.voice.WakeSensitivity?){}[0]
+}
+
 abstract interface com.letta.mobile.data.voice.session/MicrophoneAccess { // com.letta.mobile.data.voice.session/MicrophoneAccess|null[0]
     abstract fun granted(): kotlin/Boolean // com.letta.mobile.data.voice.session/MicrophoneAccess.granted|granted(){}[0]
     abstract fun request(kotlin/Function1<kotlin/Boolean, kotlin/Unit>) // com.letta.mobile.data.voice.session/MicrophoneAccess.request|request(kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
@@ -76440,6 +76449,83 @@ final class com.letta.mobile.data.voice.responder/VoiceChatState { // com.letta.
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.responder/VoiceChatState.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.voice.routing/VoiceRoutingAgent { // com.letta.mobile.data.voice.routing/VoiceRoutingAgent|null[0]
+    constructor <init>(com.letta.mobile.data.voice.routing/RoutingAgentId, kotlin/String) // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.<init>|<init>(com.letta.mobile.data.voice.routing.RoutingAgentId;kotlin.String){}[0]
+
+    final val id // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.id|{}id[0]
+        final fun <get-id>(): com.letta.mobile.data.voice.routing/RoutingAgentId // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.id.<get-id>|<get-id>(){}[0]
+    final val name // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.name.<get-name>|<get-name>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.voice.routing/RoutingAgentId // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.component2|component2(){}[0]
+    final fun copy(com.letta.mobile.data.voice.routing/RoutingAgentId = ..., kotlin/String = ...): com.letta.mobile.data.voice.routing/VoiceRoutingAgent // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.copy|copy(com.letta.mobile.data.voice.routing.RoutingAgentId;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.routing/VoiceRoutingAgent.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.voice.routing/VoiceRoutingState { // com.letta.mobile.data.voice.routing/VoiceRoutingState|null[0]
+    constructor <init>(kotlin.collections/List<com.letta.mobile.data.voice.routing/VoiceRoutingAgent> = ..., com.letta.mobile.data.voice.routing/RoutingAgentId? = ..., kotlin.collections/Map<com.letta.mobile.data.voice.routing/RoutingAgentId, com.letta.mobile.data.voice/WakeModelId> = ..., kotlin.collections/List<com.letta.mobile.data.voice.routing/WakeCatalogEntry> = ..., kotlin/Boolean = ..., kotlin.collections/Map<com.letta.mobile.data.voice/WakeModelId, com.letta.mobile.data.voice/WakeSensitivity> = ...) // com.letta.mobile.data.voice.routing/VoiceRoutingState.<init>|<init>(kotlin.collections.List<com.letta.mobile.data.voice.routing.VoiceRoutingAgent>;com.letta.mobile.data.voice.routing.RoutingAgentId?;kotlin.collections.Map<com.letta.mobile.data.voice.routing.RoutingAgentId,com.letta.mobile.data.voice.WakeModelId>;kotlin.collections.List<com.letta.mobile.data.voice.routing.WakeCatalogEntry>;kotlin.Boolean;kotlin.collections.Map<com.letta.mobile.data.voice.WakeModelId,com.letta.mobile.data.voice.WakeSensitivity>){}[0]
+
+    final val agents // com.letta.mobile.data.voice.routing/VoiceRoutingState.agents|{}agents[0]
+        final fun <get-agents>(): kotlin.collections/List<com.letta.mobile.data.voice.routing/VoiceRoutingAgent> // com.letta.mobile.data.voice.routing/VoiceRoutingState.agents.<get-agents>|<get-agents>(){}[0]
+    final val allowsDevModels // com.letta.mobile.data.voice.routing/VoiceRoutingState.allowsDevModels|{}allowsDevModels[0]
+        final fun <get-allowsDevModels>(): kotlin/Boolean // com.letta.mobile.data.voice.routing/VoiceRoutingState.allowsDevModels.<get-allowsDevModels>|<get-allowsDevModels>(){}[0]
+    final val catalog // com.letta.mobile.data.voice.routing/VoiceRoutingState.catalog|{}catalog[0]
+        final fun <get-catalog>(): kotlin.collections/List<com.letta.mobile.data.voice.routing/WakeCatalogEntry> // com.letta.mobile.data.voice.routing/VoiceRoutingState.catalog.<get-catalog>|<get-catalog>(){}[0]
+    final val primaryAgentId // com.letta.mobile.data.voice.routing/VoiceRoutingState.primaryAgentId|{}primaryAgentId[0]
+        final fun <get-primaryAgentId>(): com.letta.mobile.data.voice.routing/RoutingAgentId? // com.letta.mobile.data.voice.routing/VoiceRoutingState.primaryAgentId.<get-primaryAgentId>|<get-primaryAgentId>(){}[0]
+    final val selectableCatalog // com.letta.mobile.data.voice.routing/VoiceRoutingState.selectableCatalog|{}selectableCatalog[0]
+        final fun <get-selectableCatalog>(): kotlin.collections/List<com.letta.mobile.data.voice.routing/WakeCatalogEntry> // com.letta.mobile.data.voice.routing/VoiceRoutingState.selectableCatalog.<get-selectableCatalog>|<get-selectableCatalog>(){}[0]
+    final val sensitivities // com.letta.mobile.data.voice.routing/VoiceRoutingState.sensitivities|{}sensitivities[0]
+        final fun <get-sensitivities>(): kotlin.collections/Map<com.letta.mobile.data.voice/WakeModelId, com.letta.mobile.data.voice/WakeSensitivity> // com.letta.mobile.data.voice.routing/VoiceRoutingState.sensitivities.<get-sensitivities>|<get-sensitivities>(){}[0]
+    final val wakeAssignments // com.letta.mobile.data.voice.routing/VoiceRoutingState.wakeAssignments|{}wakeAssignments[0]
+        final fun <get-wakeAssignments>(): kotlin.collections/Map<com.letta.mobile.data.voice.routing/RoutingAgentId, com.letta.mobile.data.voice/WakeModelId> // com.letta.mobile.data.voice.routing/VoiceRoutingState.wakeAssignments.<get-wakeAssignments>|<get-wakeAssignments>(){}[0]
+
+    final fun component1(): kotlin.collections/List<com.letta.mobile.data.voice.routing/VoiceRoutingAgent> // com.letta.mobile.data.voice.routing/VoiceRoutingState.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.voice.routing/RoutingAgentId? // com.letta.mobile.data.voice.routing/VoiceRoutingState.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Map<com.letta.mobile.data.voice.routing/RoutingAgentId, com.letta.mobile.data.voice/WakeModelId> // com.letta.mobile.data.voice.routing/VoiceRoutingState.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<com.letta.mobile.data.voice.routing/WakeCatalogEntry> // com.letta.mobile.data.voice.routing/VoiceRoutingState.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // com.letta.mobile.data.voice.routing/VoiceRoutingState.component5|component5(){}[0]
+    final fun component6(): kotlin.collections/Map<com.letta.mobile.data.voice/WakeModelId, com.letta.mobile.data.voice/WakeSensitivity> // com.letta.mobile.data.voice.routing/VoiceRoutingState.component6|component6(){}[0]
+    final fun copy(kotlin.collections/List<com.letta.mobile.data.voice.routing/VoiceRoutingAgent> = ..., com.letta.mobile.data.voice.routing/RoutingAgentId? = ..., kotlin.collections/Map<com.letta.mobile.data.voice.routing/RoutingAgentId, com.letta.mobile.data.voice/WakeModelId> = ..., kotlin.collections/List<com.letta.mobile.data.voice.routing/WakeCatalogEntry> = ..., kotlin/Boolean = ..., kotlin.collections/Map<com.letta.mobile.data.voice/WakeModelId, com.letta.mobile.data.voice/WakeSensitivity> = ...): com.letta.mobile.data.voice.routing/VoiceRoutingState // com.letta.mobile.data.voice.routing/VoiceRoutingState.copy|copy(kotlin.collections.List<com.letta.mobile.data.voice.routing.VoiceRoutingAgent>;com.letta.mobile.data.voice.routing.RoutingAgentId?;kotlin.collections.Map<com.letta.mobile.data.voice.routing.RoutingAgentId,com.letta.mobile.data.voice.WakeModelId>;kotlin.collections.List<com.letta.mobile.data.voice.routing.WakeCatalogEntry>;kotlin.Boolean;kotlin.collections.Map<com.letta.mobile.data.voice.WakeModelId,com.letta.mobile.data.voice.WakeSensitivity>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.routing/VoiceRoutingState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.routing/VoiceRoutingState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.routing/VoiceRoutingState.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.voice.routing/WakeCatalogEntry { // com.letta.mobile.data.voice.routing/WakeCatalogEntry|null[0]
+    constructor <init>(com.letta.mobile.data.voice/WakeModelId, kotlin/String, kotlin/String, kotlin/Long, com.letta.mobile.data.voice/WakeSensitivity, kotlin/String, kotlin/Boolean) // com.letta.mobile.data.voice.routing/WakeCatalogEntry.<init>|<init>(com.letta.mobile.data.voice.WakeModelId;kotlin.String;kotlin.String;kotlin.Long;com.letta.mobile.data.voice.WakeSensitivity;kotlin.String;kotlin.Boolean){}[0]
+
+    final val defaultSensitivity // com.letta.mobile.data.voice.routing/WakeCatalogEntry.defaultSensitivity|{}defaultSensitivity[0]
+        final fun <get-defaultSensitivity>(): com.letta.mobile.data.voice/WakeSensitivity // com.letta.mobile.data.voice.routing/WakeCatalogEntry.defaultSensitivity.<get-defaultSensitivity>|<get-defaultSensitivity>(){}[0]
+    final val devOnly // com.letta.mobile.data.voice.routing/WakeCatalogEntry.devOnly|{}devOnly[0]
+        final fun <get-devOnly>(): kotlin/Boolean // com.letta.mobile.data.voice.routing/WakeCatalogEntry.devOnly.<get-devOnly>|<get-devOnly>(){}[0]
+    final val label // com.letta.mobile.data.voice.routing/WakeCatalogEntry.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.label.<get-label>|<get-label>(){}[0]
+    final val licence // com.letta.mobile.data.voice.routing/WakeCatalogEntry.licence|{}licence[0]
+        final fun <get-licence>(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.licence.<get-licence>|<get-licence>(){}[0]
+    final val modelId // com.letta.mobile.data.voice.routing/WakeCatalogEntry.modelId|{}modelId[0]
+        final fun <get-modelId>(): com.letta.mobile.data.voice/WakeModelId // com.letta.mobile.data.voice.routing/WakeCatalogEntry.modelId.<get-modelId>|<get-modelId>(){}[0]
+    final val sha256 // com.letta.mobile.data.voice.routing/WakeCatalogEntry.sha256|{}sha256[0]
+        final fun <get-sha256>(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.sha256.<get-sha256>|<get-sha256>(){}[0]
+    final val sizeBytes // com.letta.mobile.data.voice.routing/WakeCatalogEntry.sizeBytes|{}sizeBytes[0]
+        final fun <get-sizeBytes>(): kotlin/Long // com.letta.mobile.data.voice.routing/WakeCatalogEntry.sizeBytes.<get-sizeBytes>|<get-sizeBytes>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.voice/WakeModelId // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component3|component3(){}[0]
+    final fun component4(): kotlin/Long // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component4|component4(){}[0]
+    final fun component5(): com.letta.mobile.data.voice/WakeSensitivity // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component5|component5(){}[0]
+    final fun component6(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component6|component6(){}[0]
+    final fun component7(): kotlin/Boolean // com.letta.mobile.data.voice.routing/WakeCatalogEntry.component7|component7(){}[0]
+    final fun copy(com.letta.mobile.data.voice/WakeModelId = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Long = ..., com.letta.mobile.data.voice/WakeSensitivity = ..., kotlin/String = ..., kotlin/Boolean = ...): com.letta.mobile.data.voice.routing/WakeCatalogEntry // com.letta.mobile.data.voice.routing/WakeCatalogEntry.copy|copy(com.letta.mobile.data.voice.WakeModelId;kotlin.String;kotlin.String;kotlin.Long;com.letta.mobile.data.voice.WakeSensitivity;kotlin.String;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.routing/WakeCatalogEntry.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.routing/WakeCatalogEntry.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.routing/WakeCatalogEntry.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.voice.session.migration/VoiceSetupMigration { // com.letta.mobile.data.voice.session.migration/VoiceSetupMigration|null[0]
     constructor <init>(com.letta.mobile.data.voice.session/VoiceSetupStore, com.letta.mobile.data.voice.host.client/SharedVoiceSetup) // com.letta.mobile.data.voice.session.migration/VoiceSetupMigration.<init>|<init>(com.letta.mobile.data.voice.session.VoiceSetupStore;com.letta.mobile.data.voice.host.client.SharedVoiceSetup){}[0]
 
@@ -81272,6 +81358,17 @@ final value class com.letta.mobile.data.voice.responder/VoiceRunId { // com.lett
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.responder/VoiceRunId.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.responder/VoiceRunId.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.responder/VoiceRunId.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.voice.routing/RoutingAgentId { // com.letta.mobile.data.voice.routing/RoutingAgentId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.voice.routing/RoutingAgentId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.voice.routing/RoutingAgentId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.voice.routing/RoutingAgentId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.routing/RoutingAgentId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.routing/RoutingAgentId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.routing/RoutingAgentId.toString|toString(){}[0]
 }
 
 final value class com.letta.mobile.data.voice.tone/ToneCue { // com.letta.mobile.data.voice.tone/ToneCue|null[0]

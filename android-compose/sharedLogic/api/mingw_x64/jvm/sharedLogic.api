@@ -83191,6 +83191,87 @@ public final class com/letta/mobile/data/voice/responder/chat/ChatVoiceChatSessi
 	public static final fun canonicalLiveRows (Lkotlinx/coroutines/flow/StateFlow;)Lkotlinx/coroutines/flow/StateFlow;
 }
 
+public final class com/letta/mobile/data/voice/routing/RoutingAgentId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/voice/routing/RoutingAgentId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/routing/VoiceRoutingAgent {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-3TSPeD0 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy-o-9HI3Y (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/routing/VoiceRoutingAgent;
+	public static synthetic fun copy-o-9HI3Y$default (Lcom/letta/mobile/data/voice/routing/VoiceRoutingAgent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/routing/VoiceRoutingAgent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId-3TSPeD0 ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/routing/VoiceRoutingSettings {
+	public abstract fun assign-flMe_ro (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun setPrimaryAgent-o-9HI3Y (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setSensitivity-yYLia9c (Ljava/lang/String;Lcom/letta/mobile/data/voice/WakeSensitivity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/voice/routing/VoiceRoutingState {
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ZLjava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2-t1vjDnY ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/Map;
+	public final fun copy-18M8qbM (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ZLjava/util/Map;)Lcom/letta/mobile/data/voice/routing/VoiceRoutingState;
+	public static synthetic fun copy-18M8qbM$default (Lcom/letta/mobile/data/voice/routing/VoiceRoutingState;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ZLjava/util/Map;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/routing/VoiceRoutingState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgents ()Ljava/util/List;
+	public final fun getAllowsDevModels ()Z
+	public final fun getCatalog ()Ljava/util/List;
+	public final fun getPrimaryAgentId-t1vjDnY ()Ljava/lang/String;
+	public final fun getSelectableCatalog ()Ljava/util/List;
+	public final fun getSensitivities ()Ljava/util/Map;
+	public final fun getWakeAssignments ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/routing/WakeCatalogEntry {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-kVcavko ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5-XANKw1Q ()F
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun copy-pqK296A (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;Z)Lcom/letta/mobile/data/voice/routing/WakeCatalogEntry;
+	public static synthetic fun copy-pqK296A$default (Lcom/letta/mobile/data/voice/routing/WakeCatalogEntry;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JFLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/voice/routing/WakeCatalogEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefaultSensitivity-XANKw1Q ()F
+	public final fun getDevOnly ()Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLicence ()Ljava/lang/String;
+	public final fun getModelId-kVcavko ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/session/EndpointVoiceEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
 	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
