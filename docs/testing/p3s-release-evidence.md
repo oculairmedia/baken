@@ -46,4 +46,3 @@ The arithmetic, mic-decision and synthetic WAV checks require no device or build
 ```sh
 python3 scripts/evidence/p3/p3s_evidence.py self-test
 ```
-
