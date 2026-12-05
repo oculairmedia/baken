@@ -210,7 +210,8 @@ class ShellPageDepsParityTest {
         onNodeWithTag(MemfsPageTags.DISCARD_CONFIRM).performClick()
         assertEquals(AgentId("a2"), workspace.currentFocus.agentId)
         assertEquals(ConversationId("new-chat"), chat.selected)
-        onNodeWithTag("memory_agent_picker").assertDoesNotExist()
+        onNodeWithTag(MemoryWorkspaceTags.view(MemoryWorkspaceView.Blocks)).performClick()
+        onNodeWithText("Ada").assertDoesNotExist()
         scope.cancel()
         graph.close()
     }
