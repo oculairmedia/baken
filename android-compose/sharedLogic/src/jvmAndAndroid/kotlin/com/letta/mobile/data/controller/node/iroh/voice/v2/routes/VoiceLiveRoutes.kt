@@ -30,7 +30,10 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
 import java.util.UUID
+import kotlin.time.TimeSource
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
@@ -109,13 +112,22 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             val request = voiceParams(LiveStartRequest.serializer(), params)
             val configured = settings()
             if (!grants.get().audioForTranscription) adminError("voice.consent_required")
-            val seed = request.turnId?.let { liveSeed(peer, it) ?: adminError("voice.v2.unknown_turn") }
+            val seed = request.turnId?.let { turn ->
+                liveSeed(peer, turn) ?: run {
+                    Telemetry.event(TAG, "live.seed", "state" attr "unknown_turn", "turnId" attr turn.value)
+                    adminError("voice.v2.unknown_turn")
+                }
+            }
             if (seed != null && context.authorizedAgentIds?.contains(seed.first.value) == false) adminError("forbidden")
             if (request.seedAudio != null) adminError("voice.invalid_request")
             val target = request.target ?: TurnTarget()
             val agent = seed?.first ?: voiceTarget(configured, target, context.authorizedAgentIds)
             if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
             val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"), seed?.third)
+            Telemetry.event(
+                TAG, "live.seed", "callId" attr call.id.value, "turnId" attr request.turnId?.value,
+                "state" attr if (seed == null) "absent" else "accepted", "seedChars" attr seed?.third?.length,
+            )
             current.set(call)
             var started = false
             try {
@@ -150,7 +162,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         if (!call.attached.compareAndSet(false, true)) return
         try {
             coroutineScope {
-                val relay = launch { relay(connection, call.seed) }
+                val relay = launch { relay(connection, call) }
                 val ended = call.job.invokeOnCompletion { relay.cancel() }
                 try { relay.join() } finally { ended.dispose() }
             }
@@ -159,16 +171,36 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
-    private suspend fun relay(connection: Connection, seed: String?) = coroutineScope {
+    private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
+        val seed = call.seed
+        val started = TimeSource.Monotonic.markNow()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
             val session = withTimeout(10_000) { client.webSocketSession(url) }
             val upload = launch {
-                if (seed != null) session.send(Frame.Text(realtimeSeed(seed)))
+                if (seed != null) {
+                    session.send(Frame.Text(realtimeSeed(seed)))
+                    Telemetry.event(
+                        TAG, "live.seedSent", "callId" attr call.id.value,
+                        "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
+                    )
+                }
                 try { IrohFrameCodec.readAll(stream.recv()) { session.send(Frame.Text(it)) } }
                 finally { session.cancel() }
             }
             try {
-                for (frame in session.incoming) if (frame is Frame.Text) IrohFrameCodec.write(stream.send(), frame.readText())
+                var answered = false
+                for (frame in session.incoming) {
+                    if (frame !is Frame.Text) continue
+                    val text = frame.readText()
+                    if (!answered && FIRST_RESPONSE.any { it in text }) {
+                        answered = true
+                        Telemetry.event(
+                            TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (seed != null),
+                            "atMs" attr started.elapsedNow().inWholeMilliseconds,
+                        )
+                    }
+                    IrohFrameCodec.write(stream.send(), text)
+                }
             } finally {
                 upload.cancel()
                 session.cancel()
@@ -176,6 +208,11 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 }
+
+private const val TAG = "VoiceLive"
+
+/** The event types that mean the model began answering; matched on the raw frame, which is never logged. */
+private val FIRST_RESPONSE = listOf("\"response.created\"", "\"response.audio.delta\"")
 
 private fun realtimeSeed(text: String): String = buildJsonObject {
     put("type", "conversation.item.create")

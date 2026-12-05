@@ -49,8 +49,17 @@ internal class PlaybackLedger {
         fun continuedBy(item: LiveVoiceItemId, at: Long): Boolean = this.item == item && start + length == at
     }
 
+    /** Where a stretch of the output stream sits in its item's own audio, received samples (accepted or skipped) only. */
+    private class Segment(val item: LiveVoiceItemId, val start: Long, var length: Long, val itemStart: Long)
+
     // Runs not yet fully resolved (reported played or dropped), in output order.
     private val runs = ArrayList<Run>()
+
+    // Every stretch of the stream received so far, so a report can name items and item samples; one per item and gap.
+    private val segments = ArrayList<Segment>()
+
+    // Per item: how much of it the host has been told was played, in the item's own samples.
+    private val itemReportedPlayed = HashMap<LiveVoiceItemId, Long>()
     private val itemTotals = HashMap<LiveVoiceItemId, Long>()
 
     // Per item: how far into its own audio the device has rendered (the end of its last rendered sample).
@@ -96,7 +105,7 @@ internal class PlaybackLedger {
         }
         itemTotals[item] = before + count
         accepted += count
-        streamEnd += count
+        received(item, start, count, before)
         return range(start, start + count)
     }
 
@@ -107,9 +116,50 @@ internal class PlaybackLedger {
     fun skip(item: LiveVoiceItemId, count: Int): LiveVoiceSampleRange {
         require(count > 0) { "An empty delta has no range" }
         val start = streamEnd
-        itemTotals[item] = (itemTotals[item] ?: 0L) + count
-        streamEnd += count
+        val before = itemTotals[item] ?: 0L
+        itemTotals[item] = before + count
+        received(item, start, count, before)
         return range(start, start + count)
+    }
+
+    private fun received(item: LiveVoiceItemId, start: Long, count: Int, itemStart: Long) {
+        val last = segments.lastOrNull()
+        if (last != null && last.item == item && last.start + last.length == start) {
+            last.length += count
+        } else {
+            segments += Segment(item, start, count.toLong(), itemStart)
+        }
+        streamEnd += count
+    }
+
+    /**
+     * The playback report of [played] and [dropped] stream ranges: as they are, and per item in the item's own samples
+     * with what was played of it in all, so an item cut before any of it played is reported at zero played and never as
+     * heard. Each item's played total never decreases.
+     */
+    fun report(played: List<LiveVoiceSampleRange>, dropped: List<LiveVoiceSampleRange>): LiveVoiceCommand.Playback {
+        val touched = LinkedHashMap<LiveVoiceItemId, MutableList<LiveVoiceSampleRange>>()
+        for (r in played) {
+            inItems(r) { item, _, end ->
+                itemReportedPlayed[item] = maxOf(itemReportedPlayed[item] ?: 0L, end)
+                touched.getOrPut(item) { ArrayList() }
+            }
+        }
+        for (r in dropped) inItems(r) { item, from, to -> touched.getOrPut(item) { ArrayList() }.addMerged(from, to) }
+        val buffered = SamplePosition(unrendered)
+        val progress = touched.map { (item, drops) ->
+            LiveVoiceItemProgress(item, SamplePosition(itemReportedPlayed[item] ?: 0L), drops, buffered)
+        }
+        return LiveVoiceCommand.Playback(played, dropped, progress)
+    }
+
+    /** Calls [action] with each item part of stream range [r]: the item and the part's bounds in its own samples. */
+    private inline fun inItems(r: LiveVoiceSampleRange, action: (LiveVoiceItemId, Long, Long) -> Unit) {
+        for (segment in segments) {
+            val lo = maxOf(r.start.value, segment.start)
+            val hi = minOf(r.end.value, segment.start + segment.length)
+            if (hi > lo) action(segment.item, segment.itemStart + (lo - segment.start), segment.itemStart + (hi - segment.start))
+        }
     }
 
     /**
@@ -172,6 +222,11 @@ internal class PlaybackLedger {
         }
         return out
     }
+}
+
+private fun MutableList<LiveVoiceSampleRange>.addMerged(from: Long, to: Long) {
+    val previous = lastOrNull()
+    if (previous != null && previous.end.value == from) this[lastIndex] = range(previous.start.value, to) else add(range(from, to))
 }
 
 internal fun range(start: Long, end: Long): LiveVoiceSampleRange =
