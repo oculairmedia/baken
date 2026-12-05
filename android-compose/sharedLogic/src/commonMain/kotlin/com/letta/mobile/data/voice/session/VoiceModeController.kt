@@ -418,7 +418,8 @@ class VoiceModeController(
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
         val called = scope.launch { loop.escalations.collect { mutableCalls.emit(it) } }
-        return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called), session)
+        val watchers = listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called)
+        return LiveVoice(loop, set, job, watchers, session)
     }
 
     /** Releases the live session, if any (reporting [reason]), and then publishes [next]. Completes even when cancelled. */
@@ -458,7 +459,12 @@ class VoiceModeController(
         }
 
         /** Builds and starts a loop on [session]; its failure to build is the state. */
-        suspend fun startLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
+        suspend fun startLoop(
+            session: BoundVoiceChatSession,
+            setup: VoiceSetup,
+            route: VoiceRoute,
+            kind: VoiceActivationKind = VoiceActivationKind.TAP,
+        ) {
             val started = launchLoop(session, setup, route) ?: return
             live = started
             mutableBargeInByVoice.value = started.set.bargeInByVoice
