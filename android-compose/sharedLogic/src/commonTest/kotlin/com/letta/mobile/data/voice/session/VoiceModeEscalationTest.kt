@@ -50,7 +50,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class EscalationChat : VoiceChatSession {
+internal class EscalationChat : VoiceChatSession {
     val mutable = MutableStateFlow(VoiceChatState(conversation = VoiceConversationKey("c1")))
     var stops = 0
     override val state: StateFlow<VoiceChatState> = mutable
@@ -61,7 +61,7 @@ private class EscalationChat : VoiceChatSession {
 }
 
 /** One live call's fakes, built by the factory the controller is given. */
-private class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
+internal class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
     val host = FakeLiveVoiceSession()
     val capture = FakeCapture()
     val player = FakeTrackingPlayer()
@@ -75,7 +75,7 @@ private class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
 
 /** The controller over a host-shared setup, scripted loop engines and a factory of fake live calls. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class EscalationHarness(
+internal class EscalationHarness(
     private val test: TestScope,
     microphoneAllowed: Boolean = true,
     offerCalls: Boolean = true,

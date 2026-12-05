@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 internal class RecordingLiveTransport : HostVoiceLink {
     override val hostCapabilities = setOf(HostVoiceV2Wire.CAPABILITY)
     val opens = mutableListOf<String>()
+    val starts = mutableListOf<JsonObject>()
     val sent = mutableListOf<String>()
     private val inbound = Channel<String>(Channel.UNLIMITED)
 
@@ -22,6 +23,7 @@ internal class RecordingLiveTransport : HostVoiceLink {
 
     override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
         opens += method
+        if (method == HostVoiceV2Wire.LIVE_START) starts += params
         return HostVoiceReply(true, Json.parseToJsonElement(
             """{"call_id":"call-1","conversation_id":"c1","agent_id":"agent-1","transport":{"audio_format":"opus"}}""",
         ))
