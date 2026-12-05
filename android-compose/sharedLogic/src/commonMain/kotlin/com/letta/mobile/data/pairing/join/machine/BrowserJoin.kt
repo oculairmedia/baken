@@ -84,8 +84,8 @@ class BrowserJoin(
         withTimeoutOrNull(remainingSec.coerceAtLeast(0).seconds) {
             while (!isFinal()) {
                 val text = channel.receive() ?: break
-                val event = eventOf(channel.remote, text) ?: continue
-                _state.update { current -> current?.let { BrowserJoinMachine.next(it, event) } }
+                val event = eventOf(channel.remote, text)
+                if (event != null) _state.update { current -> current?.let { BrowserJoinMachine.next(it, event) } }
             }
         }
         conversation = null

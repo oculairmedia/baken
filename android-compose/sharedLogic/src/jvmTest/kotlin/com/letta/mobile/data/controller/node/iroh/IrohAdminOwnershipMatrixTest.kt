@@ -72,10 +72,7 @@ class IrohAdminOwnershipMatrixTest {
             allDeclared.filter { it.startsWith("secret.request") }.toSet(),
             "Conditional secret request routes must all have ownership decisions",
         )
-        mapOf("voice." to voiceMethods, "pins." to pinsMethods, "shell.state." to shellStateMethods, "pair.join." to joinMethods).forEach { (prefix, methods) ->
-            val rows = allDeclared.filter { it.startsWith(prefix) }.toSet()
-            assertEquals(methods, rows, "Conditional $prefix routes need ownership decisions")
-        }
+        assertConditionalRoutes(allDeclared, voiceMethods, pinsMethods, shellStateMethods, joinMethods)
         assertEquals(
             emptySet(),
             registered - declared,
@@ -86,6 +83,22 @@ class IrohAdminOwnershipMatrixTest {
             declared - registered,
             "Ownership matrix declares methods the router no longer registers — prune stale rows",
         )
+    }
+
+    private fun assertConditionalRoutes(
+        allDeclared: Set<String>,
+        voiceMethods: Set<String>,
+        pinsMethods: Set<String>,
+        shellStateMethods: Set<String>,
+        joinMethods: Set<String>,
+    ) {
+        mapOf(
+            "voice." to voiceMethods, "pins." to pinsMethods,
+            "shell.state." to shellStateMethods, "pair.join." to joinMethods,
+        ).forEach { (prefix, methods) ->
+            val rows = allDeclared.filter { it.startsWith(prefix) }.toSet()
+            assertEquals(methods, rows, "Conditional $prefix routes need ownership decisions")
+        }
     }
 
     @Test
