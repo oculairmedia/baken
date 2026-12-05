@@ -198,9 +198,9 @@ private class Replay(private val scope: TestScope, private val run: String) {
         submit("interrupted", oldAudio.copyOfRange(tail, oldAudio.size))
         // The late page belongs to the same stream and must not reach the speaker.
         done("interrupted")
-        event("input_audio_buffer.speech_stopped")
-        until("cancelled response drained") { h.state == VoiceModeState.Listening }
+        until("cancelled response drained") { h.state == VoiceModeState.Hearing || h.state == VoiceModeState.Listening }
         assertEquals(opens, speaker.opens, "no stale output reopened the speaker")
+        event("input_audio_buffer.speech_stopped")
         val next = ref.trace.obj("reply_items").obj("38.1").text("first_t").toLong()
         play("38.1", next, next + 223, ref.clip(next, 5_500))
         assertEquals(listOf("38.1"), renderedItems, "a new item renders after the flush")
