@@ -38,8 +38,8 @@ class LiveVoiceCallRequest(
 }
 
 /**
- * Builds live calls for voice-mode escalation. An engine factory can also implement this interface
- * to provide live calls. Creating a call opens nothing; the driver does that when it runs.
+ * Builds live calls for voice-mode escalation. The engine factory exposes this optional capability.
+ * Creating a call opens nothing; the driver does that when it runs.
  */
 fun interface LiveVoiceCalls {
     /** A driver for the call, or null when this device or host cannot hold one now. */

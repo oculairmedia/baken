@@ -89,17 +89,16 @@ private class EscalationHarness(
     val controller = VoiceModeController(
         sessions = VoiceChatSessions { chat },
         store = store,
-        engines = object : VoiceEngineFactory, LiveVoiceCalls {
+        engines = object : VoiceEngineFactory {
             override fun create(request: VoiceEngineRequest): VoiceEngineSet {
                 loops++
                 return VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
             }
 
-            override fun create(request: LiveVoiceCallRequest): LiveVoiceDriver? {
-                if (!offerCalls) return null
+            override val liveCalls: LiveVoiceCalls? = if (offerCalls) LiveVoiceCalls { request ->
                 requests += request
-                return CallFakes(test, request).also { calls += it }.driver
-            }
+                CallFakes(test, request).also { calls += it }.driver
+            } else null
         },
         microphone = object : MicrophoneAccess {
             override fun granted(): Boolean = allowed

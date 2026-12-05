@@ -233,11 +233,11 @@ class VoiceModeController(
      * the call starts if granted) and a missing conversation settle in their usual states, and the
      * loop, if one is running, is left alone then. When the call ends the loop comes back if one was
      * running; a conversation change, [stop] and [shutdown] end the call like they end a loop. Does
-     * nothing while a call is already running or when [engines] does not implement [LiveVoiceCalls]. Call from the
+     * nothing while a call is already running or when [VoiceEngineFactory.liveCalls] is unavailable. Call from the
      * thread that presses, like [start].
      */
     fun escalate(seed: LiveVoiceSeed = LiveVoiceSeed()) {
-        if (closing.value || (engines as? LiveVoiceCalls) == null) return
+        if (closing.value || engines.liveCalls == null) return
         // A running session keeps its own chat session; only a cold start opens one (UI thread).
         val opened = if (mutableState.value.active) null else sessions.open()
         if (mutableState.value.active || microphone.granted()) return offer(Command.Live { callSupport.escalateNow(seed, opened) })
@@ -344,7 +344,7 @@ class VoiceModeController(
     private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute): LiveVoice? {
         val job = SupervisorJob(runtime.scope.coroutineContext[Job])
         val scope = runtime.scope + job + runtime.dispatcher
-        val request = engineRequest(session, setup, route, scope)
+        val request = callSupport.engineRequest(session, setup, route, scope)
         val built = runCatching { engines.create(request) }
         val error = built.exceptionOrNull()
         if (error is CancellationException) throw error
@@ -382,21 +382,6 @@ class VoiceModeController(
         return LiveVoice(loop, set, job, listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled), session)
     }
 
-    /**
-     * The request for one session's engines on [route]. Through the host this device's own key is
-     * never handed to the engines; the grants are read live, with this device's audio acknowledgement.
-     */
-    private fun engineRequest(
-        session: VoiceChatSession,
-        setup: VoiceSetup,
-        route: VoiceRoute,
-        scope: CoroutineScope,
-    ): VoiceEngineRequest {
-        val apiKey = if (route is VoiceRoute.Host) null else store.apiKey()
-        val grants = VoiceEndpointGrantSource { store.setup.value.effectiveGrants }
-        return VoiceEngineRequest(session, setup, apiKey, grants, scope, VoiceSessionServices(telemetry, controls), route)
-    }
-
     /** Releases the live session, if any (reporting [reason]), and then publishes [next]. Completes even when cancelled. */
     private suspend fun end(next: VoiceModeState, reason: String = SHUTDOWN) = withContext(NonCancellable) {
         val current = live
@@ -416,6 +401,21 @@ class VoiceModeController(
     }
 
     private inner class CallSupport {
+        /**
+         * The request for one session's engines on [route]. Through the host this device's own key is
+         * never handed to the engines; the grants are read live, with this device's audio acknowledgement.
+         */
+        fun engineRequest(
+            session: VoiceChatSession,
+            setup: VoiceSetup,
+            route: VoiceRoute,
+            scope: CoroutineScope,
+        ): VoiceEngineRequest {
+            val apiKey = if (route is VoiceRoute.Host) null else store.apiKey()
+            val grants = VoiceEndpointGrantSource { store.setup.value.effectiveGrants }
+            return VoiceEngineRequest(session, setup, apiKey, grants, scope, VoiceSessionServices(telemetry, controls), route)
+        }
+
         /** Builds and starts a loop on [session]; its failure to build is the state. */
         suspend fun startLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute) {
             val started = launchLoop(session, setup, route) ?: return
@@ -439,7 +439,7 @@ class VoiceModeController(
          * start: the setup, the host route and the conversation. Anything missing leaves the loop running.
          */
         suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?) {
-            val factory = engines as? LiveVoiceCalls
+            val factory = engines.liveCalls
             val running = live
             if (call != null || factory == null) return
             val setup = store.setup.value

@@ -330,7 +330,7 @@ class LiveVoiceDriver(
         private suspend fun handle(input: Input, scope: CoroutineScope) {
             when (input) {
                 is Input.Host -> onHost(input.event, scope)
-                is Input.Rendered -> if (input.epoch == output?.current?.epoch) onRendered()
+                is Input.Rendered -> if (input.epoch == output?.current?.epoch) playback.onRendered()
                 is Input.PlayerFailed -> if (input.epoch == output?.current?.epoch) {
                     outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.PLAYBACK_FAILED)
                 }
@@ -439,13 +439,6 @@ class LiveVoiceDriver(
             mutableState.update { it.copy(caption = VoiceText((it.caption?.value ?: "") + event.text)) }
         }
 
-        private suspend fun onRendered() {
-            output?.current?.let { ledger.render(it.rendered) }
-            if (ledger.unreported >= config.reportEverySamples || (ledger.unrendered == 0L && ledger.unreported > 0)) {
-                commands.trySend(LiveVoiceCommand.Playback(ledger.takePlayed(), emptyList()))
-            }
-        }
-
         /**
          * Stops playback and settles the books: every accepted sample is reported played or dropped.
          * With [send] (a barge-in) the response in progress is cancelled and each item cut short is
@@ -472,6 +465,13 @@ class LiveVoiceDriver(
         }
 
         private inner class PlaybackSide {
+            suspend fun onRendered() {
+                output?.current?.let { ledger.render(it.rendered) }
+                if (ledger.unreported >= config.reportEverySamples || (ledger.unrendered == 0L && ledger.unreported > 0)) {
+                    commands.trySend(LiveVoiceCommand.Playback(ledger.takePlayed(), emptyList()))
+                }
+            }
+
             suspend fun onAudioDone(item: LiveVoiceItemId) {
                 if (!completedAudio.add(item)) return
                 if (decoderItem != item) return
