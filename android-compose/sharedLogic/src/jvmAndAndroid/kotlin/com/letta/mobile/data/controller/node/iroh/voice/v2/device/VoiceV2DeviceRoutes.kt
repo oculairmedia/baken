@@ -1,11 +1,11 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.device
 
-import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.hostWireJson
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
@@ -38,9 +38,4 @@ internal class VoiceV2DeviceRoutes(private val devices: ActiveVoiceDevices = Act
     }
 
     private fun state(peer: String) = hostWireJson(DeviceState.serializer(), DeviceState(devices.stand(peer).standing))
-
-    private fun AdminRpcRequestContext.voicePeer(capability: String): String = authenticatedEndpointId
-        ?.takeIf { authenticated && pairedDevice && it.isNotBlank() }
-        ?.takeIf { capability in grantedCapabilities }
-        ?: adminError("forbidden")
 }
