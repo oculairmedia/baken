@@ -6,11 +6,13 @@ import com.letta.mobile.data.voice.audio.AudioClip
 import com.letta.mobile.data.voice.audio.AudioEncoding
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.PcmFormat
+import com.letta.mobile.data.voice.audio.PlaybackProgress
 import com.letta.mobile.data.voice.audio.pcm.PcmAudio
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.audio.pcm.WavCodec
 import com.letta.mobile.data.voice.audio.pcm.play
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -368,3 +370,73 @@ class LinePcmPlayerStreamTest {
         assertEquals(0, speaker.opens)
     }
 }
+
+/**
+ * A line that plays everything at once and holds the watchdog inside its first progress report (the
+ * second `playedFrames()` call, both made while the stream is still open) until the player's final
+ * report has been delivered. The hold is bounded so a player that waits for its watchdog still ends.
+ */
+private class WatchdogHoldingSpeaker : PcmOutputDevice {
+    private val written = AtomicLong()
+    private val calls = AtomicLong()
+    val watchdogHeld = CountDownLatch(1)
+    val finalReported = CountDownLatch(1)
+
+    override fun open(format: PcmFormat): PcmOutputLine = object : PcmOutputLine {
+        override val format = format
+
+        override fun write(samples: ShortArray, count: Int): Int {
+            written.addAndGet(count.toLong())
+            return count
+        }
+
+        override fun playedFrames(): Long {
+            if (calls.incrementAndGet() == 2L) {
+                watchdogHeld.countDown()
+                finalReported.await(WATCHDOG_HOLD_MS, TimeUnit.MILLISECONDS)
+            }
+            return written.get()
+        }
+
+        override fun abort() = Unit
+
+        override fun release() = Unit
+    }
+
+    private companion object {
+        const val WATCHDOG_HOLD_MS = 500L
+    }
+}
+
+/** Progress reported from two coroutines on a multithreaded dispatcher. */
+class LinePcmPlayerWatchdogTest {
+    @Test
+    fun theFinalReportWaitsForTheWatchdogSoAStaleReadCannotFailPlayback() = runBlocking {
+        val speaker = WatchdogHoldingSpeaker()
+        val more = CompletableDeferred<Unit>()
+        val format = PcmFormat(24_000)
+        val stream = flow {
+            emit(PcmChunk(ShortArray(480), format))
+            more.await()
+            emit(PcmChunk(ShortArray(480), format))
+        }
+        val seen = Collections.synchronizedList(mutableListOf<PlaybackProgress>())
+        val player = LinePcmPlayer(speaker, options)
+        val playing = async(Dispatchers.Default) {
+            runCatching {
+                player.playTracked(stream, {}) { progress ->
+                    seen += progress
+                    if (progress.submitted == 960L) speaker.finalReported.countDown()
+                }
+            }
+        }
+        // The watchdog has read 480 submitted frames and is inside its report; now the stream ends.
+        assertTrue(speaker.watchdogHeld.await(5, TimeUnit.SECONDS))
+        more.complete(Unit)
+        val result = playing.await()
+        assertTrue(result.isSuccess, "playback that finished must not fail: ${result.exceptionOrNull()}")
+        assertEquals(PlaybackProgress(960, 960), seen.last())
+        seen.forEach { assertTrue(it.played <= it.submitted, "played never exceeds submitted: $it") }
+    }
+}
+
