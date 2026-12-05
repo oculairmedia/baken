@@ -19,7 +19,6 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceR
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
-import com.letta.mobile.data.model.AgentId
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
