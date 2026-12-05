@@ -46,7 +46,9 @@ sealed interface PhoneApproveState {
      * [host] is the host this phone is connected to; [code] must match the browser's screen; [pendingId] names
      * the host's pending sign-in for confirm and cancel.
      */
-    data class Confirming(val request: JoinRequest, val host: JoinNodeId, val code: ComparisonCode, val pendingId: String) : PhoneApproveState
+    data class Confirming(
+        val request: JoinRequest, val host: JoinNodeId, val code: ComparisonCode, val pendingId: String,
+    ) : PhoneApproveState
 
     data class Admitting(val request: JoinRequest, val host: JoinNodeId, val pendingId: String) : PhoneApproveState
 

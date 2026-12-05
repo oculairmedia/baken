@@ -29,7 +29,9 @@ abstract class VoiceDecisionModelContract(newModel: () -> VoiceDecisionModel) : 
         VoiceQuestion("lookup", VoiceQuestionKind.YES_NO, "Does the request need current facts?"),
         VoiceQuestion("route", VoiceQuestionKind.CHOICE, "Which kind of request is it?", listOf("chat", "lookup", "action")),
     )
-    fun request(vararg asked: VoiceQuestion) = VoiceJudgementRequest(VoiceText("what is the weather today"), agentId = agent, questions = asked.toList())
+    fun request(vararg asked: VoiceQuestion) = VoiceJudgementRequest(
+        VoiceText("what is the weather today"), agentId = agent, questions = asked.toList(),
+    )
 
     test("every asked question is answered, or the whole judgement is unavailable") {
         when (val judgement = newModel().judge(request(*questions.toTypedArray()))) {

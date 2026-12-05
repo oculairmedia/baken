@@ -99,7 +99,9 @@ class JoinAdminHandlersTest {
     fun theRoutesAreGatedOnDevicesApproveWhichAdminImplies() {
         JoinAdminWire.METHODS.forEach { method ->
             assertEquals(IrohPeerCapabilities.DEVICES_APPROVE, IrohPeerCapabilities.forAdminMethod(method), method)
-            assertFalse(IrohPeerCapabilities.isAllowed(IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE, IrohPeerCapabilities.forAdminMethod(method)))
+            assertFalse(
+                IrohPeerCapabilities.isAllowed(IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE, IrohPeerCapabilities.forAdminMethod(method)),
+            )
             assertTrue(IrohPeerCapabilities.isAllowed(setOf(IrohPeerCapabilities.ADMIN_FULL), IrohPeerCapabilities.forAdminMethod(method)))
         }
         assertTrue(IrohPeerCapabilities.DEVICES_APPROVE in IrohPeerCapabilities.ALL)

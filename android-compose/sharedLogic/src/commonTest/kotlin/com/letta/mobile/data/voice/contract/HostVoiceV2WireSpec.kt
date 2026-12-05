@@ -46,8 +46,13 @@ class HostVoiceV2WireSpec : FunSpec({
         LiveDrop(CallSample(minOf(a.value, b.value)), CallSample(maxOf(a.value, b.value)))
     }
 
-    val event: Arb<LiveEvent> = Arb.bind(VoiceContractArbs.itemId, VoiceContractArbs.sample, VoiceContractArbs.sample, Arb.list(drop, 0..4)) { item, a, b, drops ->
-        LiveEvent(LiveEventType.PLAYBACK_PROGRESS, itemId = item, contentIndex = 0, playedSample = a, dropped = drops, bufferedSample = b)
+    val event: Arb<LiveEvent> = Arb.bind(
+        VoiceContractArbs.itemId, VoiceContractArbs.sample, VoiceContractArbs.sample, Arb.list(drop, 0..4),
+    ) { item, a, b, drops ->
+        LiveEvent(
+            LiveEventType.PLAYBACK_PROGRESS, itemId = item, contentIndex = 0,
+            playedSample = a, dropped = drops, bufferedSample = b,
+        )
     }
 
     test("sample positions are never negative") {
@@ -56,12 +61,16 @@ class HostVoiceV2WireSpec : FunSpec({
     }
 
     test("a sample range cannot end before it starts") {
-        shouldThrow<IllegalArgumentException> { com.letta.mobile.data.voice.host.v2.base.CallSampleRange(CallSample(5), CallSample(4)) }
+        shouldThrow<IllegalArgumentException> {
+            com.letta.mobile.data.voice.host.v2.base.CallSampleRange(CallSample(5), CallSample(4))
+        }
     }
 
     test("positions encode as JSON integers, never fractions") {
         checkAll(VoiceContractArbs.sample) { sample ->
-            val text = LettaJson.wire.encodeToString(LiveEvent.serializer(), LiveEvent(LiveEventType.SPEECH_STARTED, audioStartSample = sample))
+            val text = LettaJson.wire.encodeToString(
+                LiveEvent.serializer(), LiveEvent(LiveEventType.SPEECH_STARTED, audioStartSample = sample),
+            )
             ("audio_start_sample\":${sample.value}" in text) shouldBe true
             ('.' in text.substringAfter("audio_start_sample")) shouldBe false
         }
@@ -73,8 +82,14 @@ class HostVoiceV2WireSpec : FunSpec({
 
     test("a reply audio delta and a truncate round-trip with integer positions") {
         checkAll(VoiceContractArbs.itemId, VoiceContractArbs.sample, VoiceContractArbs.sample) { item, offset, played ->
-            roundTrips(LiveEvent.serializer(), LiveEvent(LiveEventType.RESPONSE_AUDIO_DELTA, itemId = item, contentIndex = 0, sampleOffset = offset, delta = "AAAA"))
-            roundTrips(LiveEvent.serializer(), LiveEvent(LiveEventType.ITEM_TRUNCATE, itemId = item, contentIndex = 0, audioEndSample = played))
+            roundTrips(
+                LiveEvent.serializer(),
+                LiveEvent(LiveEventType.RESPONSE_AUDIO_DELTA, itemId = item, contentIndex = 0, sampleOffset = offset, delta = "AAAA"),
+            )
+            roundTrips(
+                LiveEvent.serializer(),
+                LiveEvent(LiveEventType.ITEM_TRUNCATE, itemId = item, contentIndex = 0, audioEndSample = played),
+            )
         }
     }
 
@@ -86,7 +101,9 @@ class HostVoiceV2WireSpec : FunSpec({
 
     test("a turn start round-trips, naming a phrase or an agent") {
         val input = Arb.string(1..80).map { TurnInput(TurnInputKind.TEXT, text = it) }
-        checkAll(VoiceContractArbs.turnId, VoiceContractArbs.modelId, VoiceContractArbs.agentId, Arb.boolean(), input) { id, model, agent, byPhrase, text ->
+        checkAll(
+            VoiceContractArbs.turnId, VoiceContractArbs.modelId, VoiceContractArbs.agentId, Arb.boolean(), input,
+        ) { id, model, agent, byPhrase, text ->
             val target = if (byPhrase) TurnTarget(wakeModelId = model) else TurnTarget(agentId = agent)
             roundTrips(TurnStartRequest.serializer(), TurnStartRequest(id, target, text))
         }
@@ -94,22 +111,39 @@ class HostVoiceV2WireSpec : FunSpec({
 
     test("a target cannot name a phrase and an agent") {
         shouldThrow<IllegalArgumentException> {
-            TurnTarget(wakeModelId = com.letta.mobile.data.voice.host.v2.base.WakeModelId("a"), agentId = com.letta.mobile.data.model.AgentId("agent-a"))
+            TurnTarget(
+                wakeModelId = com.letta.mobile.data.voice.host.v2.base.WakeModelId("a"),
+                agentId = com.letta.mobile.data.model.AgentId("agent-a"),
+            )
         }
     }
 
     test("settings and settings writes round-trip") {
         val assignment = Arb.bind(VoiceContractArbs.agentId, VoiceContractArbs.modelId) { a, m -> WakeAssignment(a, m) }
-        checkAll(Arb.list(assignment, 0..HostVoiceV2Wire.MAX_WAKE_ASSIGNMENTS), VoiceContractArbs.agentId.orNull()) { list, primary ->
-            roundTrips(HostVoiceV2Settings.serializer(), HostVoiceV2Settings(revision = VoiceSettingsRevision("s-1"), primaryAgentId = primary, wakeAssignments = list, catalogRevision = WakeCatalogRevision("c-1")))
-            roundTrips(HostVoiceV2SettingsWrite.serializer(), HostVoiceV2SettingsWrite(primaryAgentId = primary, wakeAssignments = list))
+        checkAll(Arb.list(assignment, 0..HostVoiceV2Wire.MAX_WAKE_ASSIGNMENTS), VoiceContractArbs.agentId.orNull()) {
+                list, primary ->
+            roundTrips(
+                HostVoiceV2Settings.serializer(),
+                HostVoiceV2Settings(
+                    revision = VoiceSettingsRevision("s-1"), primaryAgentId = primary,
+                    wakeAssignments = list, catalogRevision = WakeCatalogRevision("c-1"),
+                ),
+            )
+            roundTrips(
+                HostVoiceV2SettingsWrite.serializer(), HostVoiceV2SettingsWrite(primaryAgentId = primary, wakeAssignments = list),
+            )
         }
     }
 
     test("an enum value the client does not know decodes as unknown, never fails") {
         LettaJson.wire.decodeFromString(LiveEvent.serializer(), """{"type":"something.new"}""").type shouldBe LiveEventType.UNKNOWN
-        LettaJson.wire.decodeFromString(LiveEvent.serializer(), """{"type":"error","error":{"code":"x"},"future_field":1}""").type shouldBe LiveEventType.ERROR
-        LettaJson.wire.decodeFromString(com.letta.mobile.data.voice.host.v2.turn.TurnStreamFrame.serializer(), """{"request_id":"r","seq":0,"event":"new","route":"teleport"}""").route shouldBe TurnRoute.UNKNOWN
+        LettaJson.wire.decodeFromString(
+            LiveEvent.serializer(), """{"type":"error","error":{"code":"x"},"future_field":1}""",
+        ).type shouldBe LiveEventType.ERROR
+        LettaJson.wire.decodeFromString(
+            com.letta.mobile.data.voice.host.v2.turn.TurnStreamFrame.serializer(),
+            """{"request_id":"r","seq":0,"event":"new","route":"teleport"}""",
+        ).route shouldBe TurnRoute.UNKNOWN
     }
 
     test("every wire enum round-trips every known value") {
@@ -123,7 +157,10 @@ class HostVoiceV2WireSpec : FunSpec({
         val wires = HostVoiceV2ErrorCode.entries.map { it.wire }
         wires.toSet().size shouldBe wires.size
         wires.all { it.startsWith("voice.v2.") } shouldBe true
-        wires.none { com.letta.mobile.data.voice.host.HostVoiceErrorCode.fromWire(it) != com.letta.mobile.data.voice.host.HostVoiceErrorCode.INTERNAL } shouldBe true
+        wires.none {
+            com.letta.mobile.data.voice.host.HostVoiceErrorCode.fromWire(it) !=
+                com.letta.mobile.data.voice.host.HostVoiceErrorCode.INTERNAL
+        } shouldBe true
         HostVoiceV2ErrorCode.fromWire("voice.busy") shouldBe null
     }
 

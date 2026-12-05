@@ -140,13 +140,10 @@ class PendingJoins(
     }
 
     private suspend fun dial(request: JoinRequest): JoinChannel {
-        val channel = try {
-            dialer.dial(request.browser)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Telemetry.event("IrohJoin", "join.dial_failed", "browser" attr request.browser.hex, "error" attr (e::class.simpleName ?: "error"))
-            refuse(JoinRefusalCode.UNREACHABLE)
+        val channel = runCatching { dialer.dial(request.browser) }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            if (error !is Exception) throw error
+            dialFailed(request, error)
         }
         // The QUIC handshake proved who answered: only the browser named in the QR may be welcomed.
         if (channel.remote != request.browser) {
@@ -156,12 +153,20 @@ class PendingJoins(
         return channel
     }
 
+    private fun dialFailed(request: JoinRequest, e: Exception): Nothing {
+        Telemetry.event(
+            "IrohJoin", "join.dial_failed", "browser" attr request.browser.hex,
+            "error" attr (e::class.simpleName ?: "error"),
+        )
+        refuse(JoinRefusalCode.UNREACHABLE)
+    }
+
     /** Ends [entry] when the browser hangs up or reports a mismatch, or when its time is up. */
     private suspend fun watch(entry: Pending) {
         val ended = withTimeoutOrNull(JoinPolicy.PENDING_TTL_SEC.seconds) {
             while (true) {
-                val frame = entry.channel.receive() ?: break
-                if (JoinFrame.decode(frame) == JoinFrame.Mismatch) break
+                val frame = entry.channel.receive()
+                if (frame == null || JoinFrame.decode(frame) == JoinFrame.Mismatch) break
             }
         }
         if (!pending.remove(entry.id, entry)) return

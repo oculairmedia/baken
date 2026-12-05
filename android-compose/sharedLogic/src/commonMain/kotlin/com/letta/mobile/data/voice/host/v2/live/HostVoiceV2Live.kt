@@ -475,5 +475,6 @@ data class LiveEvent(
     /** `error`: the failure. */
     @SerialName("error") val error: LiveError? = null,
 ) {
-    override fun toString(): String = "LiveEvent(type=$type, item=$itemId, deltaChars=${delta?.length ?: 0}, audioChars=${audio?.length ?: 0})"
+    override fun toString(): String =
+        "LiveEvent(type=$type, item=$itemId, deltaChars=${delta?.length ?: 0}, audioChars=${audio?.length ?: 0})"
 }

@@ -25,7 +25,9 @@ internal object VoiceContractArbs {
     val turnId: Arb<VoiceTurnId> = Arb.uuid().map { VoiceTurnId("voice-$it") }
 
     /** A catalog model id within the id rule. */
-    val modelId: Arb<WakeModelId> = Arb.bind(Arb.string(1..1, Codepoint.alphanumeric()), Arb.string(0..30, Codepoint.alphanumeric())) { a, b ->
+    val modelId: Arb<WakeModelId> = Arb.bind(
+        Arb.string(1..1, Codepoint.alphanumeric()), Arb.string(0..30, Codepoint.alphanumeric()),
+    ) { a, b ->
         WakeModelId(a + b)
     }
 
