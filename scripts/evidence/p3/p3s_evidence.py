@@ -21,6 +21,10 @@ def rms16(data: bytes) -> int:
     return math.isqrt(total // count)
 
 
+def window_energy(frames: bytes, frame_bytes: int) -> list[int]:
+    return [rms16(frames[start:start + frame_bytes]) for start in range(0, len(frames), frame_bytes) if len(frames[start:start + frame_bytes]) >= 2]
+
+
 def wilson(successes: int, trials: int, z: float = 1.959963984540054) -> dict:
     if trials <= 0 or successes < 0 or successes > trials:
         raise ValueError("successes must be between zero and trials, with trials > zero")
@@ -57,33 +61,30 @@ def capture_command(args: argparse.Namespace) -> int:
     if process.returncode not in (0, -15):
         print(f"recorder exited with status {process.returncode}", file=sys.stderr)
         return process.returncode or 1
-    result = analyze_capture(Path(args.output), args.rate, disconnected - started, args.window_ms, args.energy_rms)
+    result = analyze_capture(Path(args.output), disconnected - started, args)
     print(json.dumps({"capture_device": args.capture_device, "disconnect_seconds": round(disconnected - started, 3), **result}, sort_keys=True))
     return 0 if result["pre_disconnect_energy"] and not result["post_disconnect_energy"] else 1
 
 
-def analyze_capture(path: Path, rate: int, disconnect_seconds: float, window_ms: int, threshold: int) -> dict:
+def analyze_capture(path: Path, disconnect_seconds: float, settings: argparse.Namespace) -> dict:
     with wave.open(str(path), "rb") as wav:
-        if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != rate:
+        if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != settings.rate:
             raise ValueError("capture must be mono S16_LE WAV at the requested sample rate")
         frames = wav.readframes(wav.getnframes())
-    window_frames = max(1, rate * window_ms // 1000)
-    rms_values = []
-    for start in range(0, len(frames), window_frames * 2):
-        chunk = frames[start:start + window_frames * 2]
-        if len(chunk) >= 2:
-            rms_values.append(rms16(chunk))
-    before = [value for i, value in enumerate(rms_values) if i * window_ms / 1000 < disconnect_seconds]
-    after = [value for i, value in enumerate(rms_values) if i * window_ms / 1000 >= disconnect_seconds]
+    window_frames = max(1, settings.rate * settings.window_ms // 1000)
+    energy = window_energy(frames, window_frames * 2)
+    index = int(disconnect_seconds * 1000 / settings.window_ms)
+    before, after = energy[:index], energy[index:]
     if not before or not after:
         raise ValueError("capture must contain windows both before and after disconnect")
+    before_peak, after_peak = max(before), max(after)
     return {
-        "energy_threshold_rms": threshold,
-        "pre_disconnect_energy": max(before) >= threshold,
-        "post_disconnect_energy": max(after) >= threshold,
-        "pre_disconnect_peak_rms": max(before),
-        "post_disconnect_peak_rms": max(after),
-        "pass": max(before) >= threshold and max(after) < threshold,
+        "energy_threshold_rms": settings.energy_rms,
+        "pre_disconnect_energy": before_peak >= settings.energy_rms,
+        "post_disconnect_energy": after_peak >= settings.energy_rms,
+        "pre_disconnect_peak_rms": before_peak,
+        "post_disconnect_peak_rms": after_peak,
+        "pass": before_peak >= settings.energy_rms and after_peak < settings.energy_rms,
     }
 
 
@@ -132,6 +133,17 @@ def self_test(_: argparse.Namespace) -> int:
     return 0
 
 
+def validate_capture_args(args: argparse.Namespace) -> None:
+    if args.observation_seconds <= 0 or args.window_ms <= 0 or args.energy_rms < 0:
+        raise ValueError("capture durations must be positive and energy threshold non-negative")
+
+
+def dispatch(args: argparse.Namespace) -> int:
+    if args.command == "capture":
+        validate_capture_args(args)
+    return args.func(args)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Capture and report P3S release evidence.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -155,9 +167,7 @@ def main() -> int:
     test.set_defaults(func=self_test)
     args = parser.parse_args()
     try:
-        if args.command == "capture" and (args.observation_seconds <= 0 or args.window_ms <= 0 or args.energy_rms < 0):
-            raise ValueError("capture durations must be positive and energy threshold non-negative")
-        return args.func(args)
+        return dispatch(args)
     except (ValueError, json.JSONDecodeError, wave.Error) as exc:
         print(str(exc), file=sys.stderr)
         return 2
