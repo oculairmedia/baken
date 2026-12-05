@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
+import com.letta.mobile.data.voice.WakeModelId
 import com.letta.mobile.data.voice.WakeSensitivity
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
@@ -73,7 +74,7 @@ class HostWakeWords(
             if (devOnly && !environment.allowDevOnly) return@mapNotNull null
             runCatching {
                 OpenWakeWordPhrase(
-                    modelId = id,
+                    modelId = WakeModelId(id),
                     label = entry.text("label") ?: return@mapNotNull null,
                     file = "$id.onnx",
                     sha256 = entry.text("sha256") ?: return@mapNotNull null,
