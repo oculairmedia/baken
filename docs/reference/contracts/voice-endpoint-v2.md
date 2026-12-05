@@ -18,7 +18,7 @@ Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commo
 | Owner | Owns |
 | --- | --- |
 | **Client** (phone, desktop) | Microphone and speaker, on-device wake detection over the armed phrases, endpointing (the ear), on-device speech recognition (Nucleus `speech-recognition`), playback, honest playback acks, gestures, ringing, per-device wake sensitivity and calibration. |
-| **Host** (Iroh wrapper / App Server) | Device identity (the paired peer), active-device fencing (liveness is the connection), conversation binding, turn creation in the canonical journal, call lifecycle and auto-end, consent, voice-host credentials, busy arbitration, the wake-phrase catalog and assignments, primary agent. |
+| **Host** (Iroh wrapper / App Server) | Device identity (the paired peer), active-device fencing (liveness is the connection), conversation binding, turn creation in the canonical journal, call lifecycle and consent, the `device_changed` end proposal (other auto-end is the voice server's), voice-host credentials, busy arbitration, the wake-phrase catalog and assignments, primary agent. |
 | **Voice host** (speech server, decision model, duplex server) | Stateless engines behind a host-minted session: speech to text, the decision model, fast lookup, grounding, speech synthesis, the duplex adapter, barge-in, the playback ledger, the guardrail. Never reached by a client. |
 
 Consequences the contract enforces:
@@ -280,7 +280,7 @@ holds its single session), then mints the backend session. Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
- "transport": {"alpn": "/letta/voice-live/1", "audio_format": "pcm16", "sample_rate_hz": 24000, "channels": 1}}
+ "transport": {"alpn": "/letta/voice-live/1", "audio_format": "opus", "sample_rate_hz": 24000, "channels": 1}}
 ```
 
 The client then opens the stream and waits for `session.created`. If the stream does not open within 10 s the host ends the call
@@ -305,8 +305,7 @@ isolates it, a host without it refuses it cheaply (it also does not advertise `v
 Only the *carrier* is ours; the *payload* is Realtime's.
 
 Unknown event types and fields are ignored, never fatal. There is no application ping, heartbeat or lease: the connection is the
-liveness. Audio is **`pcm16`, 24 000 Hz, mono, little-endian**, the Realtime format; a compressed format (Opus) is an additive
-`audio_format` value, an open question below.
+liveness. The pass-through host advertises `opus` and relays Realtime events to the external voice server without decoding or encoding audio. Set `LETTA_VOICE_LIVE_URL` to the server’s Realtime WebSocket URL (`wss`, or `ws` on loopback). It must accept and emit the same Opus event payloads; the host does not adapt a PCM16-only server.
 
 **Positions are integer samples.** Every position, offset and range counts samples at the session's sample rate from the start of
 the stream it belongs to, as JSON integers (`*_sample` fields). Realtime's millisecond fields (`audio_start_ms`, `audio_end_ms`)
@@ -320,7 +319,7 @@ Client to host:
 | Event | Fields | Meaning |
 | --- | --- | --- |
 | `session.update` | `session: {input_audio_format?, output_audio_format?, turn_detection?}` | Sent once, after `session.created`. Only the audio format (`pcm16`) and `turn_detection` (`{"type":"server_vad"}`, the default, or `{"type":"none"}` for manual commit) are honoured; `instructions`, `voice`, `model`, `tools` and anything else are **ignored**: persona, voice and tools are host-owned. Answered by `session.updated`. |
-| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio. Sent only after `session.created`. |
+| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio in the negotiated format. Sent only after `session.created`. |
 | `input_audio_buffer.commit` | none | Manual turn end when `turn_detection` is `none`. |
 | `input_audio_buffer.clear` | none | Drop uncommitted audio. |
 | `conversation.item.truncate` | `item_id`, `content_index`, `audio_end_sample` | **Barge-in.** The reply item was interrupted: `audio_end_sample` is how many samples of that item's audio the client actually played. The host discards the rest and ends the item there. |
@@ -346,7 +345,7 @@ Host to client:
 | `response.text.delta` | `response_id`, `item_id`, `delta` | Reply text of a text-only response. |
 | `response.audio.done` | `response_id`, `item_id`, `content_index`, `audio_samples` | The item's audio is complete. |
 | `response.done` | `response: {id, status}` | `status`: `completed`, `cancelled`, `incomplete` (barge-in or failure), `failed`. |
-| `voice.end_proposed` (extension) | `proposal_id`, `reason`, `grace_ms` | The host proposes ending the call (auto-end); it ends after `grace_ms` unless cancelled. The client keeps no timer and only cancels. |
+| `voice.end_proposed` (extension) | `proposal_id`, `reason`, `grace_ms` | The voice server (or, for `device_changed`, the host) proposes ending the call (auto-end); it ends after `grace_ms` unless cancelled. The client keeps no timer and only cancels. |
 | `voice.ended` (extension) | `reason` | The call is over; the last event. |
 | `error` | `error: {type, code}` | A failure; `code` is from the closed set below. The call ends after it unless the code says otherwise. |
 
@@ -357,9 +356,11 @@ progress reports; the only phase that means the user heard it), `paused`, `resum
 `refused` (no evidence; the agent says so). `text` (the answer, at most 300 characters) appears only on `ready` and `spoken`. A
 client ignores item types and phases it does not know. The backend's guardrail and routing activity is internal and has no row.
 
-**Auto-end** is entirely the host's: it classifies the user's closing, applies its conditions and an idle backstop, and proposes with
-`voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`, `device_changed`). The client sends no utterance for it; the
-host hears the same microphone stream. Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
+**Auto-end** belongs to the voice server (Emmanuel, 2026-12-05): the host is a pass-through and never sees the words, while the
+server already has the transcript and VAD. The server classifies the user's closing, applies its conditions and an idle backstop, and
+proposes with `voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`); the host relays it unchanged and may itself
+propose only `device_changed`, which it alone can see. The client sends no utterance for it. A server that never proposes is valid;
+the call then ends when the user ends it. (Revisit: a host-side Jev check on relayed transcript events.) Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
 
 **Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
 Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.
@@ -379,7 +380,7 @@ then the payload).
 | `conversation.item.truncate` / `output_audio_buffer.progress` | kind `0x08` ack `{epoch, pos, played, drops, buf}`, seconds computed from samples |
 | `conversation.item.created` (`function_call`, `phase`) | `0x07` `helper` `{id, what, kind, turn, answer}`: `what` becomes `phase`, `kind` becomes `name`, `turn` text becomes an ordinal (never forwarded) |
 | `error` | kind `0x05` |
-| `voice.end_proposed` | the host's own auto-end classifier; no frame |
+| `voice.end_proposed` | the adapter's auto-end classifier on the server's transcript and VAD; no PersonaPlex frame |
 | seed (`live.start` `turn_id` / `seed_audio`) | kind `0x09`, sent by the adapter, never by a client |
 | (none) | kinds `0x03` control (reserved) and `0x06` ping: internal to the adapter |
 
