@@ -154,6 +154,43 @@ class TurnBoundaryGateTest {
         assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(run2.turnFinished(1), leaseRun = run2))
     }
 
+    @Test
+    fun aRunlessTurnFinishedBeforeEvidenceBelongsToTheTurnThatEndedWithoutOne() {
+        gate.decideFrame(run1.assistantDelta())
+        assertIs<TurnBoundaryDecision.LoopIdle>(gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1))
+        gate.beginLease(2)
+        val late = assertIs<TurnBoundaryDecision.Drop>(gate.decideFrame(noRun.turnFinished(1)))
+        assertEquals("previous_turn_terminal", late.reason)
+        // That consumed the previous turn's terminal: the next run-less one ends this turn.
+        assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(noRun.turnFinished(2)))
+    }
+
+    @Test
+    fun evidenceOfTheNewTurnMeansThePreviousTerminalAlreadyPassed() {
+        gate.decideFrame(run1.assistantDelta())
+        gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1)
+        gate.beginLease(2)
+        gate.decideFrame(run2.assistantDelta())
+        assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(noRun.turnFinished(2), leaseRun = run2))
+    }
+
+    @Test
+    fun aRunningLoopStatusOfTheNewTurnMeansThePreviousTerminalAlreadyPassed() {
+        gate.decideFrame(run1.assistantDelta())
+        gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1)
+        gate.beginLease(2)
+        gate.decideFrame(TestLoopState.ProcessingApiResponse.frame(activeRuns = listOf(run2)))
+        assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(noRun.turnFinished(2)))
+    }
+
+    @Test
+    fun aTurnEndedByTurnFinishedOwesNoLateTerminal() {
+        gate.decideFrame(run1.assistantDelta())
+        gate.decideFrame(run1.turnFinished(1), leaseRun = run1)
+        gate.beginLease(2)
+        assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(noRun.turnFinished(2)))
+    }
+
     private companion object {
         val run1 = TestRun("run-1")
         val run2 = TestRun("run-2")
