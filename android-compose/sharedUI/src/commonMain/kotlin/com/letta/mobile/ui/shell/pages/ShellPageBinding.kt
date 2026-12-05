@@ -2,6 +2,7 @@ package com.letta.mobile.ui.shell.pages
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import com.letta.mobile.data.memory.memfs.MemfsPageActions
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
 import com.letta.mobile.data.session.SessionRepositoryGraph
 import com.letta.mobile.data.shell.CurrentFocusChatMode
+import com.letta.mobile.data.shell.CurrentFocus
 import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceNavigator
@@ -187,12 +189,28 @@ private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost
         val files by controllers.memfs.state.collectAsState()
         var view by rememberMemoryWorkspaceView()
         val workspace = host.navigator.state
+        val pending = remember(workspace, controllers.memfs) { PendingMemoryFocus() }
+        DisposableEffect(workspace, controllers.memfs) {
+            val unregister = workspace.interceptFocus { target ->
+                val files = controllers.memfs.state.value
+                if (target.agentId?.value != files.agentId && files.editor?.dirty == true) {
+                    if (target.agentId == null) return@interceptFocus false
+                    pending.target = target
+                    controllers.memfs.selectAgent(target.agentId.value)
+                    view = com.letta.mobile.ui.shell.pages.memory.MemoryWorkspaceView.Files
+                    false
+                } else {
+                    true
+                }
+            }
+            onDispose(unregister)
+        }
         val agent = destination.agentId?.takeIf { it.isNotBlank() }?.let(::AgentId) ?: workspace.currentFocus.agentId
         val binding = MemoryWorkspaceBinding(
             memory = memoryForFocus(memory, agent),
             memoryActions = controllers.memory,
             files = files,
-            filesActions = guardedMemfsActions(controllers, workspace),
+            filesActions = guardedMemfsActions(controllers, workspace, host.navigator, pending),
             onFilesAgentChange = { controllers.memfs.selectAgent(agent?.value) },
             view = view,
             onViewChange = { view = it },
@@ -207,16 +225,41 @@ private fun requestMemoryAgent(controllers: ShellLibraryControllers, workspace: 
     if (held || selectPageAgent(workspace, agent)) controllers.memfs.selectAgent(agent.value)
 }
 
-private fun guardedMemfsActions(controllers: ShellLibraryControllers, workspace: ShellWorkspaceState): MemfsPageActions =
+private class PendingMemoryFocus(var target: CurrentFocus? = null)
+
+private fun guardedMemfsActions(
+    controllers: ShellLibraryControllers,
+    workspace: ShellWorkspaceState,
+    navigator: ShellWorkspaceNavigator? = null,
+    pendingFocus: PendingMemoryFocus? = null,
+): MemfsPageActions =
     object : MemfsPageActions by controllers.memfs {
         override fun confirmDiscard() {
             val files = controllers.memfs.state.value
             val pendingAgent = (files.pendingNavigation as? MemfsNavigation.SwitchAgent)?.agentId
+            val target = pendingFocus?.target
+            if (target != null && target.agentId?.value == pendingAgent && navigator != null) {
+                pendingFocus.target = null
+                controllers.memfs.confirmDiscard()
+                when {
+                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.Exact && target.conversationId != null ->
+                        navigator.openConversation(target.conversationId)
+                    target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.New -> navigator.openNewChat(target.agentId)
+                    target.pageRoute == "chat" && target.agentId != null -> navigator.openAgent(target.agentId)
+                    else -> workspace.selectFocus(target)
+                }
+                return
+            }
             if (pendingAgent != null && workspace.currentFocus.agentId?.value != pendingAgent) {
                 if (workspace.currentFocus.agentId?.value != files.agentId) return
                 if (!selectPageAgent(workspace, AgentId(pendingAgent))) return
             }
             controllers.memfs.confirmDiscard()
+        }
+
+        override fun cancelDiscard() {
+            pendingFocus?.target = null
+            controllers.memfs.cancelDiscard()
         }
     }
 
