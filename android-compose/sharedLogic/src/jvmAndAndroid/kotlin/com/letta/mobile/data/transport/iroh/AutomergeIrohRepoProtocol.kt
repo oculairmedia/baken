@@ -1,6 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import computer.iroh.BiStream
 import computer.iroh.Connection
 import computer.iroh.EndpointAddr
@@ -51,10 +52,10 @@ class AutomergeIrohRepoProtocol(
     private val closed = AtomicBoolean(false)
     private val links = ConcurrentHashMap.newKeySet<AutoCloseable>()
 
-    override fun authorize(remoteEndpointId: String): Boolean = !closed.get() && remoteEndpointId in peers
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = !closed.get() && remoteEndpointId.value in peers
 
-    override suspend fun accept(connection: Connection, remoteEndpointId: String) {
-        if (!authorize(remoteEndpointId) || IrohDiagnostics.endpointIdHex(connection.remoteId()) != remoteEndpointId) {
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+        if (!authorize(remoteEndpointId) || IrohDiagnostics.endpointIdHex(connection.remoteId()) != remoteEndpointId.value) {
             connection.close(4403, "peer_not_allowed".encodeToByteArray())
             return
         }
@@ -66,7 +67,7 @@ class AutomergeIrohRepoProtocol(
             link = opened
             links.add(opened)
             if (closed.get()) return
-            repo.makeAcceptor("iroh://$remoteEndpointId").use { acceptor ->
+            repo.makeAcceptor("iroh://${remoteEndpointId.value}").use { acceptor ->
                 acceptor.accept(opened.transport).let { future ->
                     withContext(Dispatchers.IO) { future.get(15, TimeUnit.SECONDS) }
                 }
@@ -80,7 +81,7 @@ class AutomergeIrohRepoProtocol(
 
     /** Dial an allowlisted peer using the injected host-owned endpoint, not a second endpoint. */
     suspend fun dial(remote: EndpointAddr, remoteEndpointId: String): AutoCloseable {
-        require(authorize(remoteEndpointId)) { "Peer not allowed" }
+        require(authorize(TransportPeerId(remoteEndpointId))) { "Peer not allowed" }
         val connectionFuture = CompletableFuture<Transport>()
         val job = scope.launch {
             runDialedStream(remote, remoteEndpointId, connectionFuture)
@@ -113,7 +114,7 @@ class AutomergeIrohRepoProtocol(
         try {
             connection = connect(remote, alpn)
             check(IrohDiagnostics.endpointIdHex(connection.remoteId()) == remoteEndpointId) { "Dialed unexpected peer" }
-            check(authorize(remoteEndpointId)) { "Peer no longer allowed" }
+            check(authorize(TransportPeerId(remoteEndpointId))) { "Peer no longer allowed" }
             val opened = RepoStream(connection, connection.openBi(), scope)
             link = opened
             links.add(opened)

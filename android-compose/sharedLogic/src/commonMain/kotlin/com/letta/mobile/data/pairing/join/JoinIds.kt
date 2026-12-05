@@ -74,3 +74,7 @@ value class HostNonce private constructor(val text: String) {
         fun parse(text: String): HostNonce? = JoinRandom.decode(text)?.let { HostNonce(text) }
     }
 }
+
+/** An opaque handle for a pending browser sign-in. */
+@JvmInline
+value class PendingJoinId(val value: String)

@@ -829,6 +829,10 @@ App Server commands/frames, correlated requests, WebSocket transport and client 
 
 The JVM's Ktor client factory, JvmHttpClients: the CIO engine trusting the operating system's certificate store and, for a client bound to one server, the proxy the operating system names for it. It imports nothing of the app's, so the node, the runtime host, the CLIs and the desktop all build their clients on it without an import cycle. Android builds its clients on OkHttp and does not use it.
 
+# Package com.letta.mobile.data.transport.identity
+
+Opaque peer identities proven by transport connections. Protocol handlers receive these typed values without changing or interpreting the underlying wire identity.
+
 # Package com.letta.mobile.data.transport.iroh
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
