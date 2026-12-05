@@ -1,7 +1,6 @@
 package com.letta.mobile.data.voice.host.v2
 
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.voice.host.HostVoiceGrants
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import com.letta.mobile.data.voice.host.v2.base.WakeCatalogRevision
@@ -98,8 +97,6 @@ data class HostVoiceV2Settings(
     @SerialName("triage") val triage: VoiceTriageSettings = VoiceTriageSettings(),
     /** Live call availability. */
     @SerialName("live") val live: VoiceLiveSettings = VoiceLiveSettings(),
-    /** The v1 shared grants, unchanged. */
-    @SerialName("consent") val consent: HostVoiceGrants = HostVoiceGrants(),
 )
 
 /**

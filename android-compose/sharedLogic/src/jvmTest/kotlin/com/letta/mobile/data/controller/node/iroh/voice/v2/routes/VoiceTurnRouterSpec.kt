@@ -5,6 +5,11 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
+import com.letta.mobile.data.controller.node.iroh.voice.InMemoryVoiceSetupPersistence
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
+import com.letta.mobile.data.voice.host.HostVoiceGrants
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState
+import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.InMemoryVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
@@ -40,7 +45,14 @@ class VoiceTurnRouterSpec : FunSpec({
             VoiceTurnCoordinator(
                 devices, backgroundScope, InMemoryVoiceConversations(),
                 VoiceTurns { _, _, _, _ -> error("ignored text must not reach the agent") },
-                { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }, AtomicBoolean(), decision,
+                { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) },
+                VoiceGrantsReader(InMemoryVoiceSetupPersistence(
+                    VoiceSetupState(
+                        setup = StoredVoiceSetup(
+                            "https://speech.example", grants = HostVoiceGrants(audioForTranscription = true),
+                        ),
+                    ),
+                )), AtomicBoolean(), decision,
             ).register(router)
             val events = mutableListOf<JsonObject>()
             suspend fun stream(method: String, payload: JsonObject): AdminRpcStreamOutcome {
