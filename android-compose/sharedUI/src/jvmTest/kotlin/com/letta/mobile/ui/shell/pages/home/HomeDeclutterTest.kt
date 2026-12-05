@@ -3,7 +3,7 @@
 package com.letta.mobile.ui.shell.pages.home
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +48,7 @@ class HomeDeclutterTest {
             show(loaded(), width)
             onNodeWithTag(HomeGreetingTags.STAGE).assertExists()
             val page = onNodeWithTag(HomePageTags.PAGE).getUnclippedBoundsInRoot()
+            assertEquals(width.value, (page.right - page.left).value, 0.5f, "page width at $width")
             val stage = onNodeWithTag(HomeGreetingTags.STAGE).getUnclippedBoundsInRoot()
             val inStage = hasTestTag(AgentAvatarTestTag) and hasAnyAncestor(hasTestTag(HomeGreetingTags.STAGE))
             val discs = onAllNodes(inStage, useUnmergedTree = true)
@@ -99,7 +100,7 @@ class HomeDeclutterTest {
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalReducedMotion provides true) {
-                    Box(Modifier.width(width).height(PAGE_HEIGHT)) {
+                    Box(Modifier.requiredSize(width, PAGE_HEIGHT)) {
                         HomePage(state = state, callbacks = InertHomeCallbacks, options = GREETED)
                     }
                 }
