@@ -965,6 +965,10 @@ Moving this device's own speech server to the host so every device shares it: `V
 
 Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: loop states, ear decisions with voiced time and levels, sends and attributions by client message id, speech requests, stops and failures by reason. They carry states, reasons, ids, counts, levels and timings only, never audio, transcript or reply text, an API key or a server address, and go to a [VoiceTelemetrySink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.session.telemetry/-voice-telemetry-sink/index.html) the chat page hands voice mode (the app's telemetry); with none, nothing is reported.
 
+# Package com.letta.mobile.data.voice.speaker
+
+Conversational speaker-match decision: a verifier score maps to accept, uncertain or reject. The result only gates intake of a conversational reply and is not accepted by approval, purchase or send paths.
+
 # Package com.letta.mobile.data.voice.speech
 
 Turns streamed reply text into speakable sentences so speech starts before the reply is complete. Sentence ends respect abbreviations, initials, decimals and list numbers; fenced code is skipped; markdown, links, URLs and HTML are stripped; overlong text is cut at a clause break and the remainder is flushed when the reply completes. Sentences released together (a reply that arrives as a burst) are joined into fewer synthesis requests, except a reply's first segment, which always goes to speech alone.
