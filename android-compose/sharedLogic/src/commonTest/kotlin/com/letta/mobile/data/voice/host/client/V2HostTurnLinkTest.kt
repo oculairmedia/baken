@@ -65,7 +65,9 @@ class V2HostTurnLinkTest : FunSpec({
     test("the request on the wire is the contract's: id, text input, a wake target and a follow-up") {
         val (link, host) = link(listOf(stream(0, "accepted", ""","agent_id":"a","conversation_id":"c""""), done("ignored")))
         link.startTurn(
-            HostTurnRequest(VoiceTurnRef("voice-2"), VoiceText("hello"), HostTurnTarget.Wake(WakeModelRef("wake_a")), VoiceTurnRef("voice-1")),
+            HostTurnRequest(
+                VoiceTurnRef("voice-2"), VoiceText("hello"), HostTurnTarget.Wake(WakeModelRef("wake_a")), VoiceTurnRef("voice-1"),
+            ),
         ).toList()
         val (method, params) = host.calls.single()
         method shouldBe "voice.v2.turn.start"
@@ -78,7 +80,9 @@ class V2HostTurnLinkTest : FunSpec({
 
     test("an agent target names the agent and, when one is open, its conversation as focus") {
         val (link, host) = link(listOf(done("ignored")))
-        link.startTurn(HostTurnRequest(VoiceTurnRef("v"), VoiceText("hi"), HostTurnTarget.Agent(HostAgentRef("agent-a"), HostConversationRef("conv-9")))).toList()
+        link.startTurn(
+            HostTurnRequest(VoiceTurnRef("v"), VoiceText("hi"), HostTurnTarget.Agent(HostAgentRef("agent-a"), HostConversationRef("conv-9"))),
+        ).toList()
         val target = host.calls.single().second["target"]!!.jsonObject
         target["agent_id"]!!.jsonPrimitive.content shouldBe "agent-a"
         target["focus"]!!.jsonObject["conversation_id"]!!.jsonPrimitive.content shouldBe "conv-9"
@@ -105,7 +109,9 @@ class V2HostTurnLinkTest : FunSpec({
     }
 
     test("a frame out of sequence is a bad response") {
-        val (link, _) = link(listOf(stream(0, "accepted", ""","agent_id":"a","conversation_id":"c""""), stream(2, "decision", ""","route":"answer"""")))
+        val (link, _) = link(
+            listOf(stream(0, "accepted", ""","agent_id":"a","conversation_id":"c""""), stream(2, "decision", ""","route":"answer"""")),
+        )
         shouldThrow<HostTurnException> { link.startTurn(request).toList() }.code shouldBe VoiceErrorCode.BAD_RESPONSE
     }
 

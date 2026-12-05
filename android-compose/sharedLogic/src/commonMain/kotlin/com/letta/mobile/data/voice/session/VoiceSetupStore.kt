@@ -195,7 +195,7 @@ class VoiceSetupStore(
     private val settings: SecureSettingsStore,
     private val secrets: SecureSettingsStore?,
 ) {
-    private val state = MutableStateFlow(read())
+    private val state = MutableStateFlow(readVoiceSetup(settings, storedKey != null))
 
     /** The stored setup, updated by every [save]. */
     val setup: StateFlow<VoiceSetup> = state.asStateFlow()
@@ -224,7 +224,7 @@ class VoiceSetupStore(
         settings.writeName(KEY_TRANSCRIPTION_MODEL, draft.transcriptionModel)
         settings.writeName(KEY_SPEECH_MODEL, draft.speechModel)
         settings.writeName(KEY_VOICE, draft.voice)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
         return null
     }
 
@@ -255,31 +255,31 @@ class VoiceSetupStore(
     /** Stores whether to interrupt replies by speaking without echo cancellation; takes effect from the next start. */
     fun setInterruptBySpeaking(enabled: Boolean) {
         settings.putString(KEY_INTERRUPT_BY_SPEAKING, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores which pipeline voice mode runs on; takes effect from the next start. */
     fun setPipeline(pipeline: VoicePipeline) {
         settings.putString(KEY_PIPELINE, pipeline.name)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores whether the wake phrase starts voice mode; takes effect from the next start. */
     fun setWakeWord(enabled: Boolean) {
         settings.putString(KEY_WAKE_WORD, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores which ear voice mode listens with; takes effect from the next start. */
     fun setListening(listening: VoiceListening) {
         settings.putString(KEY_LISTENING, listening.name)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores the speed replies are spoken at; takes effect from the next segment. */
     fun setSpeechSpeed(speed: SpeechSpeed) {
         settings.putString(KEY_SPEECH_SPEED, speed.value.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Whether the server ear shows the person's words live; see [VoiceSetup.livePartials]. */
@@ -288,13 +288,13 @@ class VoiceSetupStore(
     /** Stores whether to request live partial transcripts; null returns to the endpoint-based default. Takes effect from the next start. */
     fun setLivePartials(enabled: Boolean?) {
         if (enabled == null) settings.remove(KEY_LIVE_PARTIALS) else settings.putString(KEY_LIVE_PARTIALS, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores whether to use this device's own speech server even where the host shares one; from the next start. */
     fun setDeviceOnly(enabled: Boolean) {
         settings.putString(KEY_DEVICE_ONLY, enabled.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -303,7 +303,7 @@ class VoiceSetupStore(
      */
     fun acknowledgeHostAudio(origin: EndpointOrigin?) {
         if (origin == null) settings.remove(KEY_HOST_AUDIO_ACK) else settings.putString(KEY_HOST_AUDIO_ACK, origin.value)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -315,7 +315,7 @@ class VoiceSetupStore(
             listOf(KEY_BASE_URL, KEY_GRANTS, KEY_TRANSCRIPTION_MODEL, KEY_SPEECH_MODEL, KEY_VOICE).forEach(settings::remove)
         }
         secrets?.remove(KEY_API_KEY)
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /**
@@ -329,14 +329,14 @@ class VoiceSetupStore(
             val clamped = pause.coerceIn(EarlyTurns.MIN_PAUSE, EndOfTurnPolicy.MAX_TRAILING_SILENCE)
             settings.putString(KEY_EARLY_TURN_PAUSE_MS, clamped.inWholeMilliseconds.toString())
         }
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** Stores the silence that ends a turn, clamped to the allowed range; takes effect from the next start. */
     fun setEndOfTurnSilence(silence: Duration) {
         val clamped = silence.coerceIn(EndOfTurnPolicy.MIN_TRAILING_SILENCE, EndOfTurnPolicy.MAX_TRAILING_SILENCE)
         settings.putString(KEY_END_OF_TURN_SILENCE_MS, clamped.inWholeMilliseconds.toString())
-        state.value = read()
+        state.value = readVoiceSetup(settings, storedKey != null)
     }
 
     /** The key a [draft] would leave stored: the typed one, none when blanked, else the stored one. */
@@ -348,19 +348,6 @@ class VoiceSetupStore(
 
 
     private val storedKey: String? get() = secrets?.getString(KEY_API_KEY)?.takeIf { it.isNotBlank() }
-
-    private fun read(): VoiceSetup = VoiceSetup(
-        endpoint = readEndpoint(settings),
-        grants = VoiceEndpointGrants(parseGrants(settings.getString(KEY_GRANTS).orEmpty())),
-        hasApiKey = storedKey != null,
-        interruptBySpeaking = settings.getString(KEY_INTERRUPT_BY_SPEAKING) == true.toString(),
-        listening = VoiceListening.entries.firstOrNull { it.name == settings.getString(KEY_LISTENING) } ?: VoiceListening.AUTOMATIC,
-        tuning = readTuning(settings),
-        deviceOnly = settings.getString(KEY_DEVICE_ONLY) == true.toString(),
-        hostAudioAck = settings.getString(KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
-        pipeline = VoicePipeline.entries.firstOrNull { it.name == settings.getString(KEY_PIPELINE) } ?: VoicePipeline.CASCADE,
-        wakeWord = settings.getString(KEY_WAKE_WORD) == true.toString(),
-    )
 
     /** The stored keys. */
     companion object {
@@ -459,3 +446,18 @@ private fun parseGrants(text: String): Set<VoiceEndpointGrant> = text.split(GRAN
     val payload = VoiceEndpointPayload.entries.firstOrNull { entry.startsWith("${it.name}$FIELD_SEPARATOR") }
     payload?.let { VoiceEndpointGrant(EndpointOrigin(entry.removePrefix("${it.name}$FIELD_SEPARATOR")), it) }
 }.toSet()
+
+private fun readVoiceSetup(settings: SecureSettingsStore, hasApiKey: Boolean): VoiceSetup = VoiceSetup(
+    endpoint = readEndpoint(settings),
+    grants = VoiceEndpointGrants(parseGrants(settings.getString(VoiceSetupStore.KEY_GRANTS).orEmpty())),
+    hasApiKey = hasApiKey,
+    interruptBySpeaking = settings.getString(VoiceSetupStore.KEY_INTERRUPT_BY_SPEAKING) == true.toString(),
+    listening = VoiceListening.entries.firstOrNull { it.name == settings.getString(VoiceSetupStore.KEY_LISTENING) }
+        ?: VoiceListening.AUTOMATIC,
+    tuning = readTuning(settings),
+    deviceOnly = settings.getString(VoiceSetupStore.KEY_DEVICE_ONLY) == true.toString(),
+    hostAudioAck = settings.getString(VoiceSetupStore.KEY_HOST_AUDIO_ACK)?.takeIf { it.isNotBlank() }?.let(::EndpointOrigin),
+    pipeline = VoicePipeline.entries.firstOrNull { it.name == settings.getString(VoiceSetupStore.KEY_PIPELINE) }
+        ?: VoicePipeline.CASCADE,
+    wakeWord = settings.getString(VoiceSetupStore.KEY_WAKE_WORD) == true.toString(),
+)

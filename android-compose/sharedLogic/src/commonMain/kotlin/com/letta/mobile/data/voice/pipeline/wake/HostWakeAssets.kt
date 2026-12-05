@@ -75,8 +75,7 @@ class HostWakeAssets(
         } catch (_: Exception) {
             return WakeAssetFailure.DOWNLOAD_FAILED
         }
-        if (!matches(asset, bytes)) return WakeAssetFailure.DIGEST_MISMATCH
-        return store(asset, destination, bytes)
+        return if (!matches(asset, bytes)) WakeAssetFailure.DIGEST_MISMATCH else store(asset, destination, bytes)
     }
 
     /** The model's bytes, frame by frame, gap-free and never more than its pinned size. */
@@ -134,7 +133,9 @@ class HostWakeAssets(
     ) : WakeAssetHandle {
         override suspend fun bytes(): ByteArray {
             check(fileSystem.metadata(path).size == asset.byteSize) { "Wake asset no longer matches its pinned size" }
-            return fileSystem.read(path) { readByteArray() }.also { check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" } }
+            return fileSystem.read(path) { readByteArray() }.also {
+                check(matches(asset, it)) { "Wake asset no longer matches its pinned digest" }
+            }
         }
     }
 

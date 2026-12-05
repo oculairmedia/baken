@@ -160,6 +160,10 @@ private fun ContractScope<TriageEarHarness>.triageEarLaws() {
         until { it.utterances.isNotEmpty() }
         events.utterances.single().isEmpty shouldBe true
     }
+    remainingTriageEarLaws()
+}
+
+private fun ContractScope<TriageEarHarness>.remainingTriageEarLaws() {
     law("a host that cannot decide leaves a plain utterance without a host turn, and the ear goes on") {
         host.script = { HostScript.Fail(VoiceErrorCode.UNREACHABLE) }
         say("hello there")

@@ -50,7 +50,10 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
         // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
         val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)
         val cascade = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, wake = wake::standby)
-        val engines = setup.hostTurns?.let { HostTriageEngineFactory(cascade, audio, it, wake::standby) { wake.standby()?.wakeModel() } } ?: cascade
+        val engines = HostTriageEngineFactory(
+            cascade, audio, setup.hostTurns ?: com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess { null },
+            wake::standby, wake.takeIf { setup.wakeWords != null }, { wake.standby()?.wakeModel() },
+        )
         val controller = VoiceModeController(
             sessions,
             setup.store,
@@ -59,7 +62,6 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
             runtime,
             telemetrySink = VoiceModeTelemetry,
             shared = setup.shared,
-            wake = wake.takeIf { setup.wakeWords != null },
         )
         VoiceModeHandle(controller)
     }

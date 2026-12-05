@@ -54,7 +54,10 @@ class HostWakeWords(
         val engines = WakeWordEngines().apply { register(WakeWordBinding(engine, assets)) }
         val chosen = sensitivity()
         val phrases = models.map { model -> model.wakePhrase().let { if (chosen == null) it else it.copy(sensitivity = chosen) } }
-        return WakeWordKit(engines, engine.descriptor.format.let { AudioFrameFormat(it.sampleRateHz, it.channels, it.frameSamples) }, phrases, engine.descriptor.id)
+        return WakeWordKit(
+            engines, engine.descriptor.format.let { AudioFrameFormat(it.sampleRateHz, it.channels, it.frameSamples) },
+            phrases, engine.descriptor.id,
+        )
     }
 
     private suspend fun assigned(): List<String> {
