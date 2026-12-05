@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.live.call
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.audio.device.FrameAudioCapture
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
@@ -17,8 +18,12 @@ import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
+import com.letta.mobile.data.voice.host.v2.live.ItemType
+import com.letta.mobile.data.voice.host.v2.live.LiveDrop
 import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
+import com.letta.mobile.data.voice.host.v2.live.LiveItem
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
 import com.letta.mobile.data.voice.host.v2.live.LiveEventType
 import com.letta.mobile.data.voice.host.v2.live.LiveItemId
@@ -30,21 +35,40 @@ import com.letta.mobile.data.voice.live.LiveVoiceCommand
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
 import com.letta.mobile.data.voice.live.LiveVoiceEvent
 import com.letta.mobile.data.voice.live.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.LiveVoiceMark
+import com.letta.mobile.data.voice.live.LiveVoiceRole
 import com.letta.mobile.data.voice.live.LiveVoiceSession
+import com.letta.mobile.data.voice.live.LiveVoiceTiming
 import com.letta.mobile.data.voice.session.VoiceAudio
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.letta.mobile.data.serialization.LettaJson
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlin.io.encoding.Base64
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/** Where a call's timing marks go, with the host's call id once known. Content-free: ids, counts, milliseconds. */
+fun interface LiveCallTrace {
+    /** Records [timing] of call [callId] (null before `live.start` answered). */
+    fun mark(callId: VoiceCallId?, timing: LiveVoiceTiming)
+}
 
 /** Creates calls only on an advertised voice v2 host. Audio is opened by the driver. */
 class HostLiveVoiceCalls(
     private val link: HostVoiceLink,
     private val audio: VoiceAudio,
     private val codec: OpusCodec,
+    /** Receives each call's timing marks; ids, counts and milliseconds only. */
+    private val trace: LiveCallTrace = LiveCallTrace { _, _ -> },
 ) : LiveVoiceCalls {
     /** Whether the current host advertises the live protocol. */
     val available: Boolean get() = HostVoiceV2Wire.CAPABILITY in link.hostCapabilities
@@ -53,24 +77,71 @@ class HostLiveVoiceCalls(
         if (!available) return null
         val agent = request.agentId?.let(::AgentId)
         val focus = agent?.let { id -> request.conversation?.let { TurnFocus(id, ConversationId(it.value)) } }
+        // The turn that led here lets the host seed the call with what the person already asked.
+        val start = LiveStartRequest(
+            turnId = request.seed.turn?.let { VoiceTurnId(it.value) },
+            target = TurnTarget(agentId = agent, focus = focus),
+        )
+        lateinit var session: HostLiveVoiceSession
+        val marks: (LiveVoiceTiming) -> Unit = { timing -> trace.mark(session.callId, timing) }
+        session = HostLiveVoiceSession(link, start, trace = marks)
         return LiveVoiceDriver(
-            HostLiveVoiceSession(link, LiveStartRequest(target = TurnTarget(agentId = agent, focus = focus))),
-            FrameAudioCapture(audio::microphone), request.speaker(audio.speaker()), codec,
+            session, FrameAudioCapture(audio::microphone), request.speaker(audio.speaker()), codec,
             microphoneMuted = request.microphoneMuted,
+            trace = marks,
         )
     }
 }
 
-internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val request: LiveStartRequest) : LiveVoiceSession {
-    private var callId: VoiceCallId? = null
+/**
+ * One call over the host: `live.start`, then the live stream. Setup is bounded twice, by [setupTimeout] each: the
+ * stream must open, and the host must then say `session.created`; a host that does neither fails the call with
+ * [VoiceErrorCode.TIMED_OUT]. A call seeded with a turn must also start answering it within [answerTimeout] of
+ * `session.created`, or it fails with [VoiceErrorCode.NOT_DELIVERED]: a handoff never ends in silence. Closing the
+ * session releases the host's call slot. Setup marks go to [trace]: ids, counts and milliseconds only.
+ */
+internal class HostLiveVoiceSession(
+    private val link: HostVoiceLink,
+    private val request: LiveStartRequest,
+    private val setupTimeout: Duration = 10.seconds,
+    private val answerTimeout: Duration = 20.seconds,
+    private val trace: (LiveVoiceTiming) -> Unit = {},
+) : LiveVoiceSession {
+    /** The host's id of the call, once `live.start` answered and until the call is closed. */
+    var callId: VoiceCallId? = null
+        private set
     private var stream: LiveVoiceStream? = null
     private var proposal: EndProposalId? = null
 
     override val events = flow {
-        val connection = withTimeoutOrNull(10.seconds) { open() } ?: throw VoiceAudioException(VoiceErrorCode.UNREACHABLE)
-        connection.frames.collect { frame ->
-            val wire = json.decodeFromString<LiveEvent>(frame)
+        val clock = TimeSource.Monotonic.markNow()
+        val turn = request.turnId?.value
+        fun mark(mark: LiveVoiceMark, code: String? = null) =
+            trace(LiveVoiceTiming(mark, null, clock.elapsedNow().inWholeMilliseconds, turn = turn, code = code))
+        mark(LiveVoiceMark.START_REQUESTED)
+        val connection = try {
+            withTimeoutOrNull(setupTimeout) { open() } ?: throw VoiceAudioException(VoiceErrorCode.UNREACHABLE)
+        } catch (refused: VoiceAudioException) {
+            mark(LiveVoiceMark.FAILED, refused.code.name)
+            throw refused
+        }
+        // The driver leaves connecting only on session.created: a stream that opens and stays silent is a failed setup;
+        // a seeded call that is ready and never starts answering is a failed handoff.
+        val stages = listOfNotNull(
+            Stage(setupTimeout, VoiceErrorCode.TIMED_OUT, LiveVoiceMark.SESSION_READY) { it.type == LiveEventType.SESSION_CREATED },
+            Stage(answerTimeout, VoiceErrorCode.NOT_DELIVERED, LiveVoiceMark.FIRST_RESPONSE) { it.type in RESPONSE_STARTS }
+                .takeIf { turn != null },
+        )
+        val frames = connection.frames.map { json.decodeFromString<LiveEvent>(it) }
+            .staged(stages, onPassed = { mark(it) }, onFailed = { mark(LiveVoiceMark.FAILED, it.name) })
+        frames.collect { wire ->
             if (wire.type == LiveEventType.END_PROPOSED) proposal = wire.proposalId
+            wire.item?.takeIf { it.type == ItemType.FUNCTION_CALL }?.let { row ->
+                trace(LiveVoiceTiming(
+                    LiveVoiceMark.HELPER, LiveVoiceItemId(row.id), clock.elapsedNow().inWholeMilliseconds,
+                    turn = turn, code = row.phase?.wire,
+                ))
+            }
             if (wire.type == LiveEventType.SESSION_CREATED) {
                 connection.send(json.encodeToString(LiveEvent(LiveEventType.SESSION_UPDATE)))
             }
@@ -100,8 +171,8 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
     }
 
     override suspend fun send(command: LiveVoiceCommand) {
-        val wire = command.toWire(proposal) ?: return
-        stream?.send(json.encodeToString(wire))
+        val wire = if (command is LiveVoiceCommand.Playback) command.toProgress() else listOfNotNull(command.toWire(proposal))
+        wire.forEach { event -> stream?.send(json.encodeToString(event)) }
     }
 
     private fun LiveVoiceCommand.toWire(proposal: EndProposalId?): LiveEvent? = when (this) {
@@ -149,6 +220,15 @@ private fun liveError(code: String?): VoiceErrorCode = when (code) {
     else -> HostVoiceV2ErrorCode.fromWire(code)?.voiceCode ?: HostVoiceErrorCode.fromWire(code).voiceCode
 }
 
+/** The contract's per-item playback reports: what of each item played in all, and what of it was dropped now. */
+private fun LiveVoiceCommand.Playback.toProgress(): List<LiveEvent> = progress.map { report ->
+    LiveClientEvents.progress(
+        LiveItemId(report.item.value), CallSample(report.played.value),
+        report.dropped.map { LiveDrop(CallSample(it.start.value), CallSample(it.end.value)) },
+        CallSample(report.buffered.value),
+    )
+}
+
 private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? {
     return when (type) {
         LiveEventType.SESSION_CREATED -> LiveVoiceEvent.Ready
@@ -156,6 +236,7 @@ private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? {
         LiveEventType.END_PROPOSED -> LiveVoiceEvent.AutoEndProposed
         LiveEventType.ENDED -> LiveVoiceEvent.Ended
         LiveEventType.ERROR -> LiveVoiceEvent.Error(liveError(error?.code))
+        LiveEventType.ITEM_DONE -> item?.toDone()
         else -> toSpeechEvent() ?: toOutputEvent()
     }
 }
@@ -180,3 +261,51 @@ private fun LiveEvent.toOutputEvent(): LiveVoiceEvent? {
 private fun LiveTransport.isSupportedLiveTransport(): Boolean =
     alpn == HostVoiceV2Wire.LIVE_ALPN && sampleRateHz == HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ &&
         channels == 1 && audioFormat == LiveAudioFormat.OPUS
+
+/** A finished message row: who said it and what, as heard. Helper rows are not messages and are not shown. */
+private fun LiveItem.toDone(): LiveVoiceEvent? {
+    if (type != ItemType.MESSAGE) return null
+    val speaker = when (role) {
+        "user" -> LiveVoiceRole.USER
+        "assistant" -> LiveVoiceRole.ASSISTANT
+        else -> return null
+    }
+    return LiveVoiceEvent.ItemDone(LiveVoiceItemId(id), speaker, transcript?.let(::VoiceText))
+}
+
+/** The events that show the host started answering. */
+private val RESPONSE_STARTS = setOf(LiveEventType.RESPONSE_CREATED, LiveEventType.RESPONSE_AUDIO_DELTA)
+
+/** One setup deadline: an event matching [reached] must arrive within [limit] of the previous stage, else the call fails with [code]. */
+private class Stage(val limit: Duration, val code: VoiceErrorCode, val mark: LiveVoiceMark, val reached: (LiveEvent) -> Boolean)
+
+/**
+ * Passes every event through while it holds [stages] in order to their deadlines; after the last, no deadline applies.
+ * A missed deadline fails the flow with a [VoiceAudioException] of the stage's code.
+ */
+private fun Flow<LiveEvent>.staged(
+    stages: List<Stage>,
+    onPassed: (LiveVoiceMark) -> Unit,
+    onFailed: (VoiceErrorCode) -> Unit,
+): Flow<LiveEvent> = channelFlow {
+    var index = 0
+    fun arm(): Job? = stages.getOrNull(index)?.let { stage ->
+        launch {
+            delay(stage.limit)
+            onFailed(stage.code)
+            throw VoiceAudioException(stage.code)
+        }
+    }
+    var watchdog = arm()
+    collect { event ->
+        val stage = stages.getOrNull(index)
+        if (stage != null && stage.reached(event)) {
+            watchdog?.cancel()
+            onPassed(stage.mark)
+            index++
+            watchdog = arm()
+        }
+        send(event)
+    }
+    watchdog?.cancel()
+}
