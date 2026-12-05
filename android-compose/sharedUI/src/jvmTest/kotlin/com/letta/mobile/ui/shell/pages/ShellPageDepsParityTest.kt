@@ -2,10 +2,23 @@
 
 package com.letta.mobile.ui.shell.pages
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.home.FleetOverview
+import com.letta.mobile.data.home.FleetRecentConversation
+import com.letta.mobile.data.home.FleetSummary
+import com.letta.mobile.data.home.HomeShortcut
+import com.letta.mobile.ui.shell.pages.conversations.ConversationsPageTags
+import com.letta.mobile.ui.shell.pages.home.HomePageTags
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.backend.SessionPlatform
@@ -315,6 +328,58 @@ class ShellPageDepsParityTest {
         }
     } as MemfsSource
 
+    @Test
+    fun homeSeeAllOpensFleetConversationsAndSelectingARowOpensChat() = runComposeUiTest {
+        val platform = SessionPlatform.DESKTOP
+        val binding = HostSessionBinding(platform = platform, config = iroh, appServerClients = HostAppServerClients { null })
+        val provider = HostSessionGraphProvider(HostSessionGraphFactory { binding }, platform)
+        val graph = provider.current
+        val settings = InMemorySecureSettingsStore().withDevicePins()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controllers = ShellLibraryControllers(
+            memory = ShellLibraryFactory.memory(provider, scope),
+            schedules = ShellLibraryFactory.schedules(graph, scope),
+            channels = ShellLibraryFactory.channels(provider, scope),
+            tools = ShellLibraryFactory.tools(graph, scope),
+            skills = ShellLibraryFactory.skills(graph, scope),
+            home = ShellLibraryFactory.home(provider, settings, scope),
+            memfs = MemfsPageController(AppServerMemfsSource({ error("no session") }, emptyFlow(), { it }), scope),
+            scheduleFleet = ShellLibraryFactory.scheduleFleet(graph, scope),
+        )
+        val workspace = ShellWorkspaceState().apply { bindSource("test", 1) }
+        val conversation = ConversationId("c-fleet")
+        val agent = AgentId("a-fleet")
+        var selected: ConversationId? = null
+        val chat = object : ShellChatPort by NoChat {
+            override fun conversations() = listOf(ShellConversationRef(conversation, agent, "Queued"))
+            override fun selectConversation(conversation: ConversationId) { selected = conversation }
+        }
+        controllers.home.updateFleet(FleetOverview(
+            summary = FleetSummary(totalAgents = 1, totalConversations = 20),
+            recent = listOf(FleetRecentConversation(conversation.value, agent.value, "Scout", "Fleet chat", "", null, "Queued")),
+        ))
+        val deps = shellPageDeps(graph, controllers, host(settings, workspace, chatPort = chat, connected = true))
+        try {
+            setContent {
+                MaterialTheme { ProvideLettaHost(LettaHost.Pointer) {
+                    ShellPage(workspace.destination, deps, Modifier.size(720.dp, 768.dp))
+                } }
+            }
+            onNodeWithTag(HomePageTags.seeAll(HomeShortcut.CONVERSATIONS)).performScrollTo().performClick()
+            runOnIdle { assertEquals(ShellDestination.Chat(), workspace.destination) }
+            onNodeWithTag(ConversationsPageTags.PAGE).assertExists()
+            onNodeWithTag("waiting").assertDoesNotExist()
+            onNodeWithText("Fleet chat").performClick()
+            runOnIdle {
+                assertEquals(conversation, selected)
+                assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
+            }
+        } finally {
+            scope.cancel()
+            graph.close()
+        }
+    }
+
     private fun registeredFor(platform: SessionPlatform, scope: CoroutineScope): Set<ShellPageKind> {
         val binding = HostSessionBinding(platform = platform, config = iroh, appServerClients = HostAppServerClients { null })
         val provider = HostSessionGraphProvider(HostSessionGraphFactory { binding }, platform)
@@ -339,11 +404,15 @@ class ShellPageDepsParityTest {
         settings: SecureSettingsStore,
         workspace: ShellWorkspaceState = ShellWorkspaceState(),
         focus: ShellPageFocus = ShellPageFocus(agentId = null, agentName = null),
+        chatPort: ShellChatPort = NoChat,
+        connected: Boolean = false,
     ) = ShellPageHost(
-        navigator = ShellWorkspaceNavigator(workspace, NoChat),
+        navigator = ShellWorkspaceNavigator(workspace, chatPort),
         focus = focus,
         pages = ShellHostPages(
-            chat = ShellPageContent { _, _ -> },
+            chat = if (connected) null else ShellPageContent { _, _ -> },
+            connected = connected,
+            fallback = ShellPageContent { _, modifier -> Box(modifier.testTag("waiting")) },
             settings = ShellPageContent { _, _ -> },
             plugins = shellPluginsPage(PluginsPageBinding(UnavailablePluginCatalog())),
         ),

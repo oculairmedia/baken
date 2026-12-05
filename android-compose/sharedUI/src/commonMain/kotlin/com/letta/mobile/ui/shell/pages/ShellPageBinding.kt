@@ -59,6 +59,7 @@ class ShellHostPages(
     val plugins: ShellPageContent<ShellDestination.Plugins>,
     val slots: ChannelsPageSlots = ChannelsPageSlots(),
     val fallback: ShellPageContent<ShellDestination> = EmptyShellPage,
+    val connected: Boolean = false,
 )
 
 /**
@@ -134,7 +135,14 @@ private fun shellPageDeps(
     }
     return ShellPageDeps(
         home = shellHomeBinding(graph, controllers.home, host),
-        chat = chat,
+        chat = if (host.pages.connected) ShellPageContent { destination, modifier ->
+            when {
+                destination.agentId == null && destination.conversationId == null ->
+                    ShellFleetConversations(controllers.home, host.navigator, modifier)
+                chat != null -> chat.Content(destination, modifier)
+                else -> host.pages.fallback.Content(destination, modifier)
+            }
+        } else chat,
         // A board is a panel of its conversation's chat page.
         canvas = chat?.let { page -> ShellPageContent { _, modifier -> page.Content(ShellDestination.Chat(), modifier) } },
         memory = memoryPage(controllers, host),

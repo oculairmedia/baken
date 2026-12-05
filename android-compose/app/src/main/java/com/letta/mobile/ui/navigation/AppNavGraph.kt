@@ -239,6 +239,7 @@ internal fun androidPageHost(shell: WorkspaceShell): ShellPageHost {
             plugins = androidPluginsPage(plugins, onBack = { workspace.navigate(ShellDestination.Settings()) }),
             slots = ChannelsPageSlots.Material,
             fallback = androidWaitingPage(shell, connection),
+            connected = connection is BackendConnectionStatus.Connected,
         ),
         home = ShellHomeHost(
             // The workspace header's search searches Home while it shows.
