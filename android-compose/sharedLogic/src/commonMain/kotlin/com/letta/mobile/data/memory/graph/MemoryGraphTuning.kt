@@ -40,7 +40,7 @@ data class MemoryGraphTuning(
     /** Repulsion on a fully crowded graph, as a multiple of [repulsion] (blended in by crowding). */
     val crowdedRepulsionScale: Float = 1.432116f,
     /** Above this many nodes repulsion uses a Barnes–Hut quadtree instead of every pair. */
-    val barnesHutAbove: Float = 300f,
+    val barnesHutAbove: Float = 150f,
     /** Barnes–Hut's opening angle: a cell this small against its distance counts as one body. */
     val barnesHutTheta: Float = 1.176873f,
     /** Frames between rebuilding the Barnes–Hut tree (in between its cells follow their bodies), so its forces do not jump each frame. */
@@ -56,7 +56,7 @@ data class MemoryGraphTuning(
      * The master of every per-element spread below: 1 applies them as set, 0 turns all variation
      * off (every element of a kind exactly alike, as before variation existed).
      */
-    val naturalness: Float = 2.532479f,
+    val naturalness: Float = 1f,
     /**
      * How far each edge's rest length strays from its kind's, by kind, as a fraction either way:
      * drawn from a stable hash of the edge's ends, so the same graph always looks the same and adding
@@ -152,13 +152,19 @@ data class MemoryGraphTuning(
     /** The cooling's starting alpha, which the forces are scaled by. */
     val alphaStart: Float = 1f,
     /** Frames a crowded graph takes to cool from [alphaStart] to [alphaMin]. */
-    val coolingFrames: Float = 437f,
+    val coolingFrames: Float = 240f,
     /** Below this alpha a cooling simulation stops. */
-    val alphaMin: Float = 0.005940356f,
+    val alphaMin: Float = 0.01f,
     /** Once every node moves slower than this per frame, the simulation stops. */
-    val settleSpeed: Float = 0.1170412f,
+    val settleSpeed: Float = 0.3f,
     /** The most frames one heat runs for, cooled or not. */
-    val maxFramesPerHeat: Float = 830f,
+    val maxFramesPerHeat: Float = 300f,
+    /**
+     * Simulation steps per second while the graph moves, whatever the display's refresh rate; the view
+     * draws positions eased between the last two steps. Frame counts above count these steps. 0 steps
+     * on every display frame.
+     */
+    val stepsPerSecond: Float = 30f,
     /** A node with at least this many links keeps its label (shared hubs such as "persona"). */
     val labelMinDegree: Float = 11f,
     /** From this zoom on every node may be labelled. */
@@ -315,6 +321,7 @@ class MemoryGraphTunings {
                 "alphaMin" to tuning.alphaMin.literal(),
                 "settleSpeed" to tuning.settleSpeed.literal(),
                 "maxFramesPerHeat" to tuning.maxFramesPerHeat.literal(),
+                "stepsPerSecond" to tuning.stepsPerSecond.literal(),
                 "labelMinDegree" to tuning.labelMinDegree.literal(),
                 "labelZoomThreshold" to tuning.labelZoomThreshold.literal(),
                 "labelAllUnderNodes" to tuning.labelAllUnderNodes.literal(),
