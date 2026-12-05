@@ -82,7 +82,10 @@ fun MemoryPage(
 data class MemoryPageOptions(
     val showTitle: Boolean = true,
     val reducedMotion: Boolean = false,
-    /** Replaces the header's agent picker (a host that owns which agent is focused). */
+    /**
+     * Replaces the header's agent picker. A host that owns which agent is focused (the shell's Memory
+     * destination) passes the state without agent options instead, so the page draws no picker.
+     */
     val headerContext: (@Composable () -> Unit)? = null,
     /** The header's controls row: the Memory destination's Blocks | Files switch. */
     val headerControls: (@Composable () -> Unit)? = null,
