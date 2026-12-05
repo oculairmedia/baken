@@ -27,13 +27,19 @@ internal object EarRules {
 
     private fun react(model: LoopModel, event: VoiceEarEvent): Step = when (event) {
         is VoiceEarEvent.InputLevel, is VoiceEarEvent.PartialTranscript -> Step(shown(model, event))
+        is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn -> tentativeEvent(model, event)
+        is VoiceEarEvent.EndOfTurn -> endOfTurn(model, event.utterance)
+        is VoiceEarEvent.Failed -> failed(model, event)
+        else -> listeningEvent(model, event)
+    }
+
+    /** What the ear reports about listening itself: it opened, the person started or stopped speaking, the window closed. */
+    private fun listeningEvent(model: LoopModel, event: VoiceEarEvent): Step = when (event) {
         VoiceEarEvent.ListeningStarted -> listening(model)
         VoiceEarEvent.SpeechStarted -> speechStarted(model)
         VoiceEarEvent.SpeechEnded -> speechEnded(model)
         VoiceEarEvent.FollowUpClosed -> FollowUps.windowClosed(model)
-        is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn -> tentativeEvent(model, event)
-        is VoiceEarEvent.EndOfTurn -> endOfTurn(model, event.utterance)
-        is VoiceEarEvent.Failed -> failed(model, event)
+        else -> Step(model)
     }
 
     /** What the ear reports only for display: the input level and a partial transcript. */

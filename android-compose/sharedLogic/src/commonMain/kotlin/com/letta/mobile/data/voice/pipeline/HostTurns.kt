@@ -191,11 +191,19 @@ class HostTurns(
                 is HostTurnItem.Accepted -> synchronized(gate) { binding = TurnBinding(item.agent, item.conversation) }
                 is HostTurnItem.Decision -> decided(item)
                 is HostTurnItem.QuickAction -> settle { it.copy(action = item.action) }
+                is HostTurnItem.Done -> finish(item.end, null)
+                is HostTurnItem.Transcript -> Unit
+                else -> spoken(item)
+            }
+        }
+
+        /** The reply's part of the turn: its sentences and their audio. */
+        private fun spoken(item: HostTurnItem) {
+            when (item) {
                 is HostTurnItem.ReplyText -> reply(item)
                 is HostTurnItem.Speech -> speech(item)
                 is HostTurnItem.SpeechGap -> channel(item.segment).close()
-                is HostTurnItem.Done -> finish(item.end, null)
-                is HostTurnItem.Transcript -> Unit
+                else -> Unit
             }
         }
 

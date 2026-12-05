@@ -8,7 +8,6 @@ import com.letta.mobile.data.voice.host.client.turn.HostTurnLink
 import com.letta.mobile.data.voice.host.client.turn.HostTurnTarget
 import com.letta.mobile.data.voice.host.client.turn.WakeModelRef
 import com.letta.mobile.data.voice.local.LocalEarConfig
-import com.letta.mobile.data.voice.local.LocalSpeechAvailability
 import com.letta.mobile.data.voice.local.LocalVoiceEar
 import com.letta.mobile.data.voice.loop.MicrophoneHandoff
 import com.letta.mobile.data.voice.loop.VoiceEngines
@@ -66,11 +65,12 @@ class HostTriageEngineFactory(
     private val wakeModel: () -> WakeModelRef? = { null },
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
-        val link = host.link()
-        val local = audio.localRecognizer()
-        val availability = local?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
         val wanted = request.setup.pipeline == VoicePipeline.HOST_TRIAGE
-        if (!wanted || link == null || local == null || !availability.available) return cascade.create(request)
+        val link = host.link()
+        // The device's recogniser, when it can transcribe now.
+        val local = audio.localRecognizer()?.takeIf { it.availability(null).available }
+        if (!wanted || link == null) return cascade.create(request)
+        if (local == null) return cascade.create(request)
         // The recogniser opens a capture of its own: the wake listener lets go of the device completely first.
         standby()?.earShares(false)
         val telemetry = request.telemetry

@@ -74,19 +74,31 @@ internal class LoopEffectRunner(private val wiring: LoopWiring) {
         val faults = mutableListOf<LoopInput>()
         if (!model.micWanted) ear.reconcile(model)?.let(faults::add)
         // A session leaving rest takes the microphone from its other holder before its ear opens.
-        if (faults.isEmpty() && LoopEffect.ClaimMicrophone in step.effects) handoff.claim()?.let(faults::add)
+        claimMicrophone(step, faults)
         // Output starting is reported before the mouth is handed anything; output ending only after
         // the stop below has returned (the speaker is silent).
         if (model.outputActive) ear.reportOutput(true)?.let(faults::add)
-        step.effects.filterNot(ear::handles).forEach { effect ->
-            if (faults.isEmpty() || !effect.startsOutput()) execute(effect)?.let(faults::add)
-        }
+        runEngineEffects(step, faults)
         if (faults.isEmpty()) faults += openEar(step)
         // Back at rest with the ear confirmed closed: the microphone returns to its other holder.
         if (faults.isEmpty() && LoopEffect.ReturnMicrophone in step.effects) handoff.reclaim()
         ear.reportOutput(model.outputActive || mouth.holding)?.let(faults::add)
         reconcileTimer(model)
         return faults
+    }
+
+    /** Takes the microphone from its other holder when the step asks for it and nothing has failed yet. */
+    private suspend fun claimMicrophone(step: Step, faults: MutableList<LoopInput>) {
+        val claims = faults.isEmpty() && LoopEffect.ClaimMicrophone in step.effects
+        if (claims) handoff.claim()?.let(faults::add)
+    }
+
+    /** The step's effects other than the ear's, in order; after a fault, only those that start no output. */
+    private suspend fun runEngineEffects(step: Step, faults: MutableList<LoopInput>) {
+        step.effects.filterNot(ear::handles).forEach { effect ->
+            val mayRun = faults.isEmpty() || !effect.startsOutput()
+            if (mayRun) execute(effect)?.let(faults::add)
+        }
     }
 
     /**

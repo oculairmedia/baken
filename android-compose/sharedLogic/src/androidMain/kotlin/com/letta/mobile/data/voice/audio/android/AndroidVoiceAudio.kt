@@ -4,13 +4,13 @@ import android.content.Context
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.audio.android.clientstore.wakeModelCache
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.choice.WakeWordEnvironment
 import com.letta.mobile.data.voice.session.VoiceAudio
 import com.letta.mobile.data.voice.wake.openwakeword.AndroidOpenWakeWordInferenceFactory
 import okio.FileSystem
-import okio.Path.Companion.toPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.Flow
  */
 class AndroidVoiceAudio(context: Context, private val devBuild: Boolean = false) : VoiceAudio {
     private val audio = AndroidAudio(context.applicationContext)
-    private val models = (context.applicationContext.filesDir.resolve("wakeword")).absolutePath.toPath()
+    private val models = wakeModelCache(context)
     private val recognizer = androidLocalSpeechRecognizer(context)
 
     override fun microphone(format: AudioFrameFormat): AudioFrameSource =
@@ -37,7 +37,7 @@ class AndroidVoiceAudio(context: Context, private val devBuild: Boolean = false)
 
     override fun localRecognizer(): LocalSpeechRecognizer = recognizer
 
-    /** Wake models in the app's own files directory, run by ONNX Runtime; dev-only (non-commercial) models only in a dev build. */
+    /** Wake models in the app's own disposable wake model cache ([wakeModelCache]), run by ONNX Runtime; dev-only (non-commercial) models only in a dev build. */
     override fun wakeWords(): WakeWordEnvironment =
         WakeWordEnvironment(FileSystem.SYSTEM, models, AndroidOpenWakeWordInferenceFactory, allowDevOnly = devBuild)
 }
