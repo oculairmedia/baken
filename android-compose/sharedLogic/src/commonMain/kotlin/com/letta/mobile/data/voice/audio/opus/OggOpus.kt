@@ -4,7 +4,12 @@ package com.letta.mobile.data.voice.audio.opus
 data class OggPacket(
     /** Packet bytes. */ val bytes: ByteArray,
     /** Page granule position, or -1 if no packet completed on the page. */ val granulePosition: Long,
+    /** True when the packet completed on a page flagged end-of-stream, so its granule is the final one. */
+    val endOfStream: Boolean = false,
 )
+
+/** Largest packet [OggOpusReader] reassembles: 64 KiB, above any real Opus packet (at most ~61 KB). */
+const val MAX_OGG_PACKET_BYTES = 65_536
 
 /** Incremental, CRC-verifying Ogg reader for a single continuous logical stream. */
 class OggOpusReader {
@@ -45,14 +50,16 @@ class OggOpusReader {
         sequence = pageSequence
         require((page[5].toInt() and 1 != 0) == continued) { "Invalid Ogg continuation" }
         val granule = readLong(page, 6)
+        val last = page[5].toInt() and 4 != 0
         var offset = HEADER_SIZE + segments
         repeat(segments) { index ->
             val length = page[HEADER_SIZE + index].toInt() and 255
+            require(partial.size + length <= MAX_OGG_PACKET_BYTES) { "Ogg packet exceeds $MAX_OGG_PACKET_BYTES bytes" }
             partial += page.copyOfRange(offset, offset + length)
             offset += length
             continued = length == 255
             if (length < 255) {
-                packets.add(OggPacket(partial, granule))
+                packets.add(OggPacket(partial, granule, last))
                 partial = ByteArray(0)
             }
         }
