@@ -7,7 +7,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 
 /**
@@ -22,12 +24,16 @@ internal class CastGuards {
 /** The page's guards; outside a page that provides one, guards go nowhere. */
 internal val LocalCastGuards = compositionLocalOf<CastGuards?> { null }
 
+/** Unclipped window bounds keep stage and guards in the same space even beyond the window edge. */
+internal fun LayoutCoordinates.castBoundsInWindow(): Rect =
+    Rect(positionInWindow(), Size(size.width.toFloat(), size.height.toFloat()))
+
 /** Keeps this element's window bounds in the page's [CastGuards] under [key] while it is shown. */
 internal fun Modifier.castGuard(key: String): Modifier = composed {
     val guards = LocalCastGuards.current ?: return@composed Modifier
     DisposableEffect(guards, key) { onDispose { guards.rects.remove(key) } }
     onGloballyPositioned { coordinates ->
-        val bounds = coordinates.boundsInWindow()
+        val bounds = coordinates.castBoundsInWindow()
         if (guards.rects[key] != bounds) guards.rects[key] = bounds
     }
 }

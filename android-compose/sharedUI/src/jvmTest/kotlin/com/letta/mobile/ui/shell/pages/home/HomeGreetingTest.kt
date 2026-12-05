@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -38,6 +39,7 @@ import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.greetingLiveFacts
 import com.letta.mobile.ui.mascot.greetingMood
 import com.letta.mobile.ui.shell.pages.home.cast.CastMotionWork
+import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInWindow
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import kotlin.math.abs
@@ -99,6 +101,21 @@ class HomeGreetingTest {
 
     private fun DpRect.overlaps(other: DpRect): Boolean =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
+
+    @Test
+    fun aWideOffscreenCastUsesUnclippedWindowBounds() = runComposeUiTest {
+        var windowBounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+        setContent {
+            Box(
+                Modifier.requiredWidth(VIEWPORTS.last())
+                    .onGloballyPositioned { windowBounds = it.castBoundsInWindow() },
+            )
+        }
+        waitForIdle()
+        val bounds = checkNotNull(windowBounds)
+        assertEquals(VIEWPORTS.last().value, bounds.width, TOLERANCE.value)
+        assertTrue(bounds.left < 0f, "test must place the wide cast partly outside the window: $bounds")
+    }
 
     @Test
     fun theCastFillsTheContainerAndNeverCoversTheLines() = runComposeUiTest {
