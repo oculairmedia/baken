@@ -79,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
  * letta-mobile-bglj6.1.9: the shared page's composer in the Touch idiom, a port of the legacy
  * Android composer (feature-chat ChatComposer + designsystem LettaInputBar): a flush, full-width
  * bar with only its top corners rounded, a round tonal "+" on the left, the prompt field, and one
- * slot on the right that holds the platform's hold-to-dictate mic while the draft is empty, Send
+ * slot on the right that holds Send
  * once there is something to send, and a red Stop while a run streams. It runs to the bottom edge
  * of the screen: the gesture bar draws over its padding.
  */
@@ -360,33 +360,12 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
     }
 }
 
-/**
- * The slot is the mic: the platform can dictate, nothing is drafted or running, and the field takes
- * input (no dictating into a field that takes none: the slot falls back to the greyed Send, legacy).
- */
-private fun touchSlotDictates(model: ComposerModel): Boolean {
-    if (model.platform.voiceInput == null || !model.composer.acceptsInput) return false
-    return !model.streaming && !model.composer.hasPayload
-}
-
-/**
- * The right-hand slot. Empty and idle, it is the platform's hold-to-dictate mic; otherwise Send,
- * or Stop while a run streams with nothing to queue. While the keyboard is up Send steps aside
- * (the keyboard's own action key sends), but Stop and the mic stay.
- *
- * It is the Touch bar's one trailing slot: the voice-mode button (when [voiceMode]) comes first, then
- * the mic or Send / Stop (the shared [ComposerActionButton], centred in the bar's touch target), one
- * item gap apart. Where there is no mic, Send takes no room until there is a draft, so the voice-mode
- * button rests at the end and slides left as Send arrives. Another trailing action goes here too, not elsewhere in
- * the bar's row. The pointer card's counterpart is its ComposerTrailingActions.
- */
+/** The trailing voice-mode control and animated Send / Stop slot. */
 @Composable
 private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
-    val dictates = touchSlotDictates(model)
     val keyboard = keyboardOpen()
-    val visible = dictates || model.streaming || !keyboard
-    val shown = rememberRetainedTrailingContent(visible, if (dictates) TouchTrailingContent.Voice else TouchTrailingContent.Action)
-    // The gap before the slot rides inside it, so it comes and goes with the mic or Send.
+    val visible = model.streaming || !keyboard
+    // The gap before the slot rides inside it, so it comes and goes with Send or Stop.
     val gap = if (voiceMode) TouchComposerDimens.itemSpacing else 0.dp
     Row(
         modifier = Modifier.testTag(ComposerTestTags.TRAILING_ACTIONS),
@@ -399,48 +378,15 @@ private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
             exit = touchSlotExit(),
             label = "touchTrailingSlot",
         ) {
-            when (shown) {
-                TouchTrailingContent.Voice -> Box(
-                    Modifier.padding(start = gap).size(TouchComposerDimens.actionTarget).testTag(ComposerTestTags.TOUCH_VOICE),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ComposerVoiceButton(model)
-                }
-                TouchTrailingContent.Action -> ComposerActionButton(
-                    model,
-                    Modifier.testTag(ComposerTestTags.SEND_SLOT),
-                    seat = TouchComposerDimens.actionTarget,
-                    leadingGap = gap,
-                )
-            }
+            // AnimatedVisibility keeps the same action composed through its exit.
+            ComposerActionButton(
+                model,
+                Modifier.testTag(ComposerTestTags.SEND_SLOT),
+                seat = TouchComposerDimens.actionTarget,
+                leadingGap = gap,
+            )
         }
     }
-}
-
-/** What the right-hand slot holds: the dictation mic, or the Send / Stop button. */
-internal enum class TouchTrailingContent { Voice, Action }
-
-/**
- * The slot keeps what it showed while its exit runs (legacy
- * LettaInputBar's retained custom slot). AnimatedVisibility composes its content through the exit,
- * and typing the first character with the keyboard up both hides the slot and ends dictation: read
- * live, the leaving mic would turn into Send for a frame.
- */
-internal fun retainedTrailingContent(
-    visible: Boolean,
-    current: TouchTrailingContent,
-    retained: TouchTrailingContent,
-): TouchTrailingContent = if (visible) current else retained
-
-/** Not snapshot state: it only remembers the last visible content for the frames of an exit. */
-private class TrailingContentMemory(var last: TouchTrailingContent)
-
-@Composable
-private fun rememberRetainedTrailingContent(visible: Boolean, current: TouchTrailingContent): TouchTrailingContent {
-    val memory = remember { TrailingContentMemory(current) }
-    val shown = retainedTrailingContent(visible, current, memory.last)
-    memory.last = shown
-    return shown
 }
 
 /** The slot easing in from its end (legacy composerActionEnterTransition: the expressive fast springs). */

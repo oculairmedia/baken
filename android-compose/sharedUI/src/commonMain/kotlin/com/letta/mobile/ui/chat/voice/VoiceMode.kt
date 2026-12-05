@@ -54,6 +54,7 @@ class VoiceSetupAccess(
     /** Optional host routing and device sensitivity settings. */
     val routing: VoiceRoutingSettings? = null,
     /** Whether a draft's server answers: null when it does, else why not. */
+    internal val hostLink: HostVoiceLink? = null,
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
     /** Moving this device's own server to the host; null without a host connection. */
@@ -94,7 +95,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog) { draft ->
+        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog, hostLink = hostLink) { draft ->
             store.check(draft, newSpeechHttpEngine())
         }
     }
@@ -116,6 +117,7 @@ class VoiceModeHandle internal constructor(
     internal val partialTranscript: StateFlow<VoiceText?> = controller.partialTranscript,
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
+    private val canCall: () -> Boolean = { false },
 ) {
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 
@@ -133,6 +135,7 @@ class VoiceModeHandle internal constructor(
      * the Voice settings when setup is missing.
      */
     fun press() {
+        if (!state.value.active && canCall()) return controller.escalate()
         if (controller.press() == VoicePress.OPEN_SETUP) setupOpen = true
     }
 }
