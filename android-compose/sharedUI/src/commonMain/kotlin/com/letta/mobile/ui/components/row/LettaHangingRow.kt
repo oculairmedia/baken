@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.constrainHeight
 import com.letta.mobile.ui.components.foundation.LettaClickTarget
 import com.letta.mobile.ui.components.foundation.lettaClickable
 import com.letta.mobile.ui.theme.tokens.LettaControlTokens
@@ -63,18 +67,37 @@ internal fun LettaHangingRowAction(
     tag: String = "",
     destructive: Boolean = false,
 ) {
-    Box(
-        modifier = modifier
-            .lettaClickable(role = Role.Button, target = LettaClickTarget.Inline, onClick = onClick)
-            .defaultMinSize(minWidth = LettaControlTokens.minTouchTarget, minHeight = LettaControlTokens.minTouchTarget)
-            .then(if (tag.isEmpty()) Modifier else Modifier.testTag(tag)),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-        )
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(
+                modifier = Modifier
+                    .lettaClickable(role = Role.Button, target = LettaClickTarget.Inline, onClick = onClick)
+                    .defaultMinSize(minWidth = LettaControlTokens.minTouchTarget, minHeight = LettaControlTokens.minTouchTarget)
+                    .then(if (tag.isEmpty()) Modifier else Modifier.testTag(tag)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = LettaControlTokens.minTouchTarget).clearAndSetSemantics {},
+            )
+        },
+    ) { measurables, constraints ->
+        val labelMeasure = measurables[1].measure(constraints.copy(minHeight = 0))
+        val target = measurables[0].measure(constraints.copy(minHeight = 0))
+        // Measure a separate label to keep the 48 dp target out of the surrounding row's height.
+        val height = constraints.constrainHeight(labelMeasure.height)
+        layout(target.width, height) {
+            target.placeRelative(0, (height - target.height) / 2)
+        }
     }
 }

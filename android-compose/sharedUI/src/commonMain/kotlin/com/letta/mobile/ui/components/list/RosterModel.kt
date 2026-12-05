@@ -151,6 +151,7 @@ data class RosterOptions(
     val columns: Int = 1,
     val spacing: Dp = LettaDimens.Space.hair,
     val contentPadding: PaddingValues = PaddingValues(),
+    val headerLabelPadding: PaddingValues = PaddingValues(start = LettaDimens.Space.xs, bottom = LettaDimens.Space.hair),
 )
 
 /** What one row is when its content draws: selection, the keyboard cursor, hover, and its click. */

@@ -45,13 +45,14 @@ fun LettaSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     count: Int? = null,
+    labelPadding: PaddingValues = SectionHeaderLabelPadding,
     action: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(top = LettaSpaceTokens.md).semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LettaSectionLabel(lettaSectionTitle(title, count), Modifier.weight(1f), contentPadding = SectionHeaderLabelPadding)
+        LettaSectionLabel(lettaSectionTitle(title, count), Modifier.weight(1f), contentPadding = labelPadding)
         action?.invoke()
     }
 }

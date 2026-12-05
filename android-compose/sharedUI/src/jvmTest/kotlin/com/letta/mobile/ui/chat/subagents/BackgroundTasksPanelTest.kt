@@ -5,6 +5,7 @@ package com.letta.mobile.ui.chat.subagents
 import com.letta.mobile.runtime.ToolCallId
 import com.letta.mobile.data.repository.api.dismissAction
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,12 +16,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import com.letta.mobile.ui.components.LettaSidePaneHeader
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.SubagentTodo
 import com.letta.mobile.data.repository.api.ISubagentRepository
 import com.letta.mobile.data.repository.api.SubagentParentScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
+import kotlin.math.abs
+import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -46,6 +50,22 @@ class BackgroundTasksPanelTest {
         onNodeWithText("Clear").performClick()
         onNodeWithTag(SubagentRosterTag.ENDED.of("toolu_done")).assertDoesNotExist()
         onNodeWithTag(SubagentRosterTag.RUNNING.of("toolu_run")).assertExists()
+    }
+
+    @Test
+    fun titleSectionAndCardShareAStartEdge() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                Column {
+                    LettaSidePaneHeader(title = "Background tasks", onClose = {})
+                    BackgroundTasksPanel(subagents = listOf(entry("toolu_run", "running")), now = { now })
+                }
+            }
+        }
+        val title = onNodeWithText("Background tasks", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val section = onNodeWithText("RUNNING · 1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val card = onNodeWithTag(SubagentRosterTag.RUNNING.of("toolu_run")).fetchSemanticsNode().boundsInRoot.left
+        assertTrue(abs(title - card) <= 1f && abs(section - card) <= 1f, "start edges: title=$title, section=$section, card=$card")
     }
 
     /** The panel shows what a run used — its tokens — on both running and finished cards. */
