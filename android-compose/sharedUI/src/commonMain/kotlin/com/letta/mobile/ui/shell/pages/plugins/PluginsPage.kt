@@ -78,8 +78,8 @@ data class PluginsPageOptions(
  * The Plugins page shared by every client. The installed plugins with their
  * state, health and fault; install from a picked file (its sha256 shown before upload) through a
  * consent sheet that lists every capability, origin and page with an explicit Allow or Deny; enable,
- * disable and remove per plugin; "Disable all plugins" behind a confirmation; and this device's
- * "Live plugin views" switch. Data and calls come from sharedLogic's [PluginsPageController].
+ * disable and remove per plugin; "Disable all plugins" behind a confirmation, drawn only while a
+ * plugin is installed; and this device's "Live plugin views" switch. Data and calls come from sharedLogic's [PluginsPageController].
  */
 @Composable
 fun PluginsPage(
@@ -113,7 +113,7 @@ private fun PluginsPageBody(state: PluginsPageState, actions: PluginsPageActions
         LiveViewsRow(state.liveViews, actions::setLiveViews)
         InstallSection(state, actions, onPickPackage)
         PluginsList(state, actions, Modifier.fillMaxWidth().weight(1f))
-        DisableAllButton(state, actions)
+        if (state.plugins.isNotEmpty()) DisableAllButton(state, actions)
     }
     PluginsPageDialogs(state, actions)
 }
