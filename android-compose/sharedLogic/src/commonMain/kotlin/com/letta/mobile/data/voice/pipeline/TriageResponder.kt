@@ -51,8 +51,8 @@ private class HostTurnReply(
     private val ids: TurnIds,
     private val utterance: VoiceUtterance,
 ) : VoiceReply {
-    /** The host turn, once it is known; null before the host answered. */
-    private val turn = MutableStateFlow<VoiceTurnRef?>(utterance.turn)
+    /** The host turn owned by this reply, set only during collection after claiming or opening it. */
+    private val turn = MutableStateFlow<VoiceTurnRef?>(null)
     private val finished = MutableStateFlow(false)
 
     override val events: Flow<VoiceReplyEvent> = flow {
