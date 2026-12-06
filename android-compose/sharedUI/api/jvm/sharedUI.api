@@ -12817,6 +12817,7 @@ public final class com/letta/mobile/ui/window/NucleusWindowScreenshotCaptureKt {
 }
 
 public final class com/letta/mobile/ui/window/PhonePreviewKt {
+	public static final fun fitPhonePreviewWindow-EaSLcWc (J)J
 	public static final fun phonePreviewZoomFor (II)F
 	public static final fun savePhonePreview (Lcom/letta/mobile/ui/window/WindowScreenshotCapture;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
