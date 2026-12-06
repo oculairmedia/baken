@@ -7910,6 +7910,10 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
 	public static final fun VoiceSetupPane (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/share/DesktopInviteSharingKt {
+	public static final fun rememberDesktopInviteShareLauncher (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/share/LinkShareLauncher;
+}
+
 public final class com/letta/mobile/ui/share/LinkShareLauncher {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/ui/share/OutgoingShareSheet;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
@@ -12804,6 +12808,15 @@ public final class com/letta/mobile/ui/theme/tokens/desktop/ShaderLookdevTokens 
 	public final fun getTintPresets ()Ljava/util/List;
 }
 
+public final class com/letta/mobile/ui/window/NucleusWindowScreenshotCaptureKt {
+	public static final fun nativeWindowScreenshotCapture ()Lcom/letta/mobile/ui/window/WindowScreenshotCapture;
+}
+
+public final class com/letta/mobile/ui/window/PhonePreviewKt {
+	public static final fun phonePreviewZoomFor (II)F
+	public static final fun savePhonePreview (Lcom/letta/mobile/ui/window/WindowScreenshotCapture;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class com/letta/mobile/ui/window/SecondaryWindowHost {
 	public abstract fun Window (Lcom/letta/mobile/ui/window/SecondaryWindowSpec;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 }
@@ -12827,5 +12840,9 @@ public final class com/letta/mobile/ui/window/SecondaryWindowSpec {
 	public final fun getTitle ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/ui/window/WindowScreenshotCapture {
+	public abstract fun capturePng (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

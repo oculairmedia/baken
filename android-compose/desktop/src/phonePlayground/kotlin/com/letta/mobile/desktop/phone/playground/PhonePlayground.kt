@@ -86,13 +86,14 @@ fun main() {
         val presets = remember { DesktopPhoneState(initialDark = true) }
         // One phone state per shown screen, created from the shared presets when the screen appears.
         val panes = remember { mutableMapOf<String, DesktopPhoneState>() }
+        val title = "Letta phone playground - ${shown.joinToString { it.label }} - F1 shortcuts"
         Window(
             onCloseRequest = ::exitApplication,
             state = windowState,
-            title = "Letta phone playground - ${shown.joinToString { it.label }} - F1 shortcuts",
+            title = title,
             onPreviewKeyEvent = { event -> onPlaygroundKey(event, presets, panes.values) },
         ) {
-            PhoneScreenshots(nucleusWindow, presets, "phone-playground", ::exitApplication)
+            PhoneScreenshots(title, presets, "phone-playground", ::exitApplication)
             CompositionLocalProvider(LocalDesktopThemeOverride provides DesktopThemeOverride(dark = presets.dark, phoneMetrics = true)) {
                 DesktopMaterialTheme {
                     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {

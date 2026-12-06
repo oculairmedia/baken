@@ -46,6 +46,7 @@ import com.letta.mobile.ui.canvas.plugin.rememberPluginBoard
 import io.ak1.drawbox.domain.model.Mode
 import io.ak1.drawbox.domain.model.canHoldText
 import io.ak1.drawbox.input.imageDragAndDropTarget
+import io.ak1.drawbox.input.rememberClipboardImageReader
 import io.ak1.drawbox.text.InlineShapeTextEditor
 import io.ak1.drawbox.text.InlineTextEditor
 import io.github.vinceglb.filekit.dialogs.FileKitMode
@@ -72,13 +73,14 @@ internal fun boardInsertActions(board: CanvasBoard): BoardInsertActions {
 @Composable
 internal fun Modifier.canvasBoardInput(board: CanvasBoard): Modifier {
     val ui = board.ui
+    val readImage = rememberClipboardImageReader()
     return this
         .canvasLocalPresence(board.host.presenceTransport, board.session?.canvasId, board.host.localPeer) {
             board.controller.state.value.viewport.screenToWorld(it)
         }
         .focusRequester(ui.boardFocus)
         .focusable()
-        .onKeyEvent { board.onBoardKey(it) }
+        .onKeyEvent { board.onBoardKey(it, readImage) }
         .semantics { contentDescription = "Canvas workspace" }
         .onSizeChanged { ui.boardSize = it }
         // Image files dragged in from the desktop land where they are dropped.

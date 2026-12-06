@@ -1,9 +1,13 @@
-@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package com.letta.mobile.desktop.canvas
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -18,7 +22,6 @@ import io.ak1.drawbox.domain.model.Element
 import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.awt.image.BufferedImage
@@ -37,24 +40,24 @@ class CanvasImageInputUiTest {
     }
 
     @Test
-    fun ctrlVPastesAnImageFromTheClipboard() {
-        // The system clipboard needs a display; headless CI has none (HeadlessException).
-        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless(), "No system clipboard when headless")
-        pastesAnImageFromTheClipboard()
-    }
-
-    private fun pastesAnImageFromTheClipboard() = runComposeUiTest {
+    fun ctrlVPastesAnImageFromTheWindowClipboard() = runComposeUiTest {
         val image = BufferedImage(320, 200, BufferedImage.TYPE_INT_RGB)
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(
-            object : Transferable {
-                override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
-                override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.imageFlavor
-                override fun getTransferData(flavor: DataFlavor): Any = image
-            },
-            null,
-        )
+        val transfer = object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.imageFlavor
+            override fun getTransferData(flavor: DataFlavor): Any = image
+        }
+        val clipboard = object : Clipboard {
+            override val nativeClipboard get() = error("Canvas paste uses the clip entry")
+            override suspend fun getClipEntry(): ClipEntry = ClipEntry(transfer)
+            override suspend fun setClipEntry(clipEntry: ClipEntry?) = error("Canvas paste only reads")
+        }
         val controller = DrawBoxController(Reducer(UseCase()))
-        setContent { CanvasWorkspace(controller = controller) }
+        setContent {
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                CanvasWorkspace(controller = controller)
+            }
+        }
         onNodeWithContentDescription("Canvas workspace").requestFocus()
         onNodeWithContentDescription("Canvas workspace").performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.V) } }
         waitUntil(timeoutMillis = 5000) { controller.state.value.elements.any { it is Element.Image } }
