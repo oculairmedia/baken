@@ -12,6 +12,11 @@ import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.opus.OpusDecoder
 import com.letta.mobile.data.voice.audio.opus.OpusEncoder
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceSampleRange
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel

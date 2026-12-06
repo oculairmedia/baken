@@ -2,6 +2,9 @@ package com.letta.mobile.data.voice.live
 
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.SamplePosition
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceSampleRange
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async

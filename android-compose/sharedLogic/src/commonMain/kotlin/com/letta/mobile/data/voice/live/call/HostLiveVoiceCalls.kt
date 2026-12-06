@@ -1,45 +1,50 @@
 package com.letta.mobile.data.voice.live.call
 
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.audio.device.FrameAudioCapture
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
-import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
-import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.base.VoiceConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
-import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.ItemType
+import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
+import com.letta.mobile.data.voice.host.v2.live.LiveClientEvents
 import com.letta.mobile.data.voice.host.v2.live.LiveDrop
 import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
-import com.letta.mobile.data.voice.host.v2.live.LiveItem
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
 import com.letta.mobile.data.voice.host.v2.live.LiveEventType
+import com.letta.mobile.data.voice.host.v2.live.LiveItem
 import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
 import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
+import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnFocus
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
-import com.letta.mobile.data.voice.live.LiveVoiceCommand
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
-import com.letta.mobile.data.voice.live.LiveVoiceEvent
-import com.letta.mobile.data.voice.live.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.LiveVoiceMark
-import com.letta.mobile.data.voice.live.LiveVoiceRole
-import com.letta.mobile.data.voice.live.LiveVoiceSession
 import com.letta.mobile.data.voice.live.LiveVoiceTiming
-import com.letta.mobile.data.voice.audio.port.VoiceAudio
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceRole
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
+import kotlin.io.encoding.Base64
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -48,13 +53,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.letta.mobile.data.serialization.LettaJson
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlin.io.encoding.Base64
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 /** Where a call's timing marks go, with the host's call id once known. Content-free: ids, counts, milliseconds. */
 fun interface LiveCallTrace {
@@ -75,8 +75,8 @@ class HostLiveVoiceCalls(
 
     override fun create(request: LiveVoiceCallRequest): LiveVoiceDriver? {
         if (!available) return null
-        val agent = request.agentId?.let(::AgentId)
-        val focus = agent?.let { id -> request.conversation?.let { TurnFocus(id, ConversationId(it.value)) } }
+        val agent = request.agentId?.let(::VoiceAgentId)
+        val focus = agent?.let { id -> request.conversation?.let { TurnFocus(id, VoiceConversationId(it.value)) } }
         // The turn that led here lets the host seed the call with what the person already asked.
         val start = LiveStartRequest(
             turnId = request.seed.turn?.let { VoiceTurnId(it.value) },

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
@@ -71,6 +72,12 @@ val LocalVoiceSetup = staticCompositionLocalOf<VoiceSetupAccess?> { null }
  * whether they saved a complete setup. Provided by the shell, which owns the Settings sections.
  */
 val LocalVoiceSetupPane = staticCompositionLocalOf<(@Composable (onDone: (saved: Boolean) -> Unit) -> Unit)?> { null }
+
+/**
+ * Draws the Voice editor as the Providers page lays it out, in the modifier's bounds. Provided by the shell,
+ * which owns the Settings sections, so the Providers pane lists voice without depending on them.
+ */
+internal val LocalVoiceProviderPage = staticCompositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
 
 /** Navigates to Providers' voice page when the shell can offer it, otherwise the modal is used. */
 internal val LocalOpenVoiceSettings = staticCompositionLocalOf<(() -> Unit)?> { null }

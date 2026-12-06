@@ -520,7 +520,7 @@ class WireContractsTest {
             com.letta.mobile.data.controller.node.iroh.voice.FileVoiceSetupPersistence(File(dir, "voice/voice-setup.json").toPath()),
             com.letta.mobile.data.controller.node.iroh.voice.FileVoiceKeyStore(File(dir, "voice/voice-speech-key").toPath()),
         ) { 0L },
-        com.letta.mobile.data.controller.node.iroh.voice.KtorVoiceSpeechUpstream(
+        com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream(
             io.ktor.client.engine.mock.MockEngine { error("Unexpected speech server call") },
         ),
         com.letta.mobile.data.controller.node.iroh.voice.VoiceInFlight(),

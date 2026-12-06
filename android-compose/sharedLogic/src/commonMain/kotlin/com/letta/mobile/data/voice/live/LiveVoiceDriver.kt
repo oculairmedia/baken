@@ -14,6 +14,11 @@ import com.letta.mobile.data.voice.live.capture.CaptureFormat
 import com.letta.mobile.data.voice.live.capture.CaptureSink
 import com.letta.mobile.data.voice.live.capture.LiveMicrophone
 import com.letta.mobile.data.voice.live.output.LiveOutput
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceRole
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +96,12 @@ data class LiveVoiceState(
     val transcript: VoiceText? = null,
 ) {
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
+}
+
+/** A finished turn's words: the person's become the transcript, the agent's (as heard) the caption; none or blank change nothing. */
+internal fun LiveVoiceState.withFinishedWords(item: LiveVoiceEvent.ItemDone): LiveVoiceState {
+    val text = item.text?.takeUnless { it.isBlank } ?: return this
+    return if (item.role == LiveVoiceRole.USER) copy(transcript = text) else copy(caption = text)
 }
 
 /** Audio and timing choices of a call. */
@@ -393,12 +404,7 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
-                // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
-                is LiveVoiceEvent.ItemDone -> event.text?.takeUnless { it.isBlank }?.let { text ->
-                    mutableState.update {
-                        if (event.role == LiveVoiceRole.USER) it.copy(transcript = text) else it.copy(caption = text)
-                    }
-                }
+                is LiveVoiceEvent.ItemDone -> mutableState.update { it.withFinishedWords(event) }
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)

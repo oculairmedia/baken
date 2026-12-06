@@ -8,7 +8,7 @@ import com.letta.mobile.data.voice.live.FakeCapture
 import com.letta.mobile.data.voice.live.FakeOpusCodec
 import com.letta.mobile.data.voice.live.FakeTrackingPlayer
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
-import com.letta.mobile.data.voice.live.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.LiveVoiceMark
 import com.letta.mobile.data.voice.live.LiveVoiceOutcome
 import com.letta.mobile.data.voice.live.LiveVoicePhase

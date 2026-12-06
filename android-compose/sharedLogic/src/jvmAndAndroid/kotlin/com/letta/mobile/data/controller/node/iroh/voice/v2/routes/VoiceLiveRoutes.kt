@@ -131,7 +131,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             if (seed != null && context.authorizedAgentIds?.contains(seed.first.value) == false) adminError("forbidden")
             if (request.seedAudio != null) adminError("voice.invalid_request")
             val target = request.target ?: TurnTarget()
-            val agent = seed?.first ?: voiceTarget(configured, target, context.authorizedAgentIds)
+            val agent = seed?.first ?: voiceTarget(configured, target, context.authorizedAgentIds).toAgentId()
             if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
             val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"), seed?.third, agent)
             Telemetry.event(
@@ -142,14 +142,17 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
             var started = false
             try {
                 val conversation = seed?.second ?: conversations.conversationFor(
-                    agent, target.focus?.takeIf { it.agentId == agent }?.conversationId,
+                    agent, target.focus?.takeIf { it.agentId.toAgentId() == agent }?.conversationId?.toConversationId(),
                 )
                 if (!devices.isActive(peer, epoch)) adminError("voice.v2.standby")
                 call.conversation.complete(conversation)
                 scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
                 voiceWire(
                     LiveStartResult.serializer(),
-                    LiveStartResult(call.id, agent, conversation, LiveTransport(audioFormat = LiveAudioFormat.OPUS)),
+                    LiveStartResult(
+                        call.id, agent.toVoiceAgentId(), conversation.toVoiceConversationId(),
+                        LiveTransport(audioFormat = LiveAudioFormat.OPUS),
+                    ),
                 ).also { started = true }
             } finally {
                 if (!started) end(call)

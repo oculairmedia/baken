@@ -919,7 +919,7 @@ The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-ow
 
 # Package com.letta.mobile.data.voice.host.v2.base
 
-Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
+Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, `VoiceAgentId` and `VoiceConversationId` are the agent and conversation ids as the wire names them (kept apart from `data.model`'s ids so the voice contract stays out of that package's dependency cycle; the host converts at its routes), and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
 
 # Package com.letta.mobile.data.voice.host.client.turn
 
@@ -1109,7 +1109,11 @@ Streamed admin_rpc: a method registered with `AdminRpcRouter.registerStreamed` w
 
 # Package com.letta.mobile.data.controller.node.iroh.voice
 
-The host side of the voice-endpoint v1 contract: one speech server setup shared by every paired device, and speech through the host. `VoiceEndpointRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers the seven `voice.*` methods and advertises `voice_endpoint_v1`. The setup (server, model and voice names, the shared grant record per origin, the last reachability check and a revision for optimistic concurrency) lives in a JSON file; the key lives in a separate file only the host's user may read, bound to the origin it was entered for, and is write-only over the wire (status says only `has_api_key`). A write to a new origin drops the key and the grants it does not restate. The speech server is reached only through the `VoiceSpeechUpstream` seam, whose Ktor implementation refuses to send a key over plain http off loopback and maps every failure to the contract's closed codes. `voice.speech` is a streamed admin_rpc method: a format frame, then PCM audio frames of at most 64 KiB as they decode, then the final response; the client's cancel frame, its send half finishing or resetting, a failed write or a dropped connection cancel the upstream request. At most one transcription and one synthesis run per connection and four syntheses per host. Nothing here logs or reports audio, transcript or reply text, the key or the server address. The package depends on the iroh router package, never the reverse.
+The host side of the voice-endpoint v1 contract: one speech server setup shared by every paired device, and speech through the host. `VoiceEndpointRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers the seven `voice.*` methods and advertises `voice_endpoint_v1`. The setup (server, model and voice names, the shared grant record per origin, the last reachability check and a revision for optimistic concurrency) lives in a JSON file; the key lives in a separate file only the host's user may read, bound to the origin it was entered for, and is write-only over the wire (status says only `has_api_key`). A write to a new origin drops the key and the grants it does not restate. The speech server is reached only through the `VoiceSpeechUpstream` seam (package `upstream`), whose Ktor implementation refuses to send a key over plain http off loopback and maps every failure to the contract's closed codes. `voice.speech` is a streamed admin_rpc method: a format frame, then PCM audio frames of at most 64 KiB as they decode, then the final response; the client's cancel frame, its send half finishing or resetting, a failed write or a dropped connection cancel the upstream request. At most one transcription and one synthesis run per connection and four syntheses per host. Nothing here logs or reports audio, transcript or reply text, the key or the server address. The package depends on the iroh router package, never the reverse.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.upstream
+
+The speech server as the host's voice routes reach it: the `VoiceSpeechUpstream` seam a speech engine plugs in behind, its targets, calls, transcription answers, timeouts and the one `VoiceUpstreamFailure` with a code from the contract's closed set, the Ktor implementation over an OpenAI-compatible server (it refuses to send a key over plain http off loopback), `VoiceUpstreamWire`, which maps the server's responses and failures to those codes, and `VoiceClip`, one validated clip to transcribe. Nothing here reports the server's words, its address or the key. The routes and the v2 sidecar depend on this package, never the reverse.
 
 # Package com.letta.mobile.data.controller.node.iroh.pins
 
@@ -1254,7 +1258,11 @@ The person's choices that select engines for a session (which pipeline, whether 
 
 # Package com.letta.mobile.data.voice.live
 
-Shared contracts for host-relayed full-duplex voice sessions and playback accounting.
+The client side of a host-relayed full-duplex voice call: `LiveVoiceDriver` runs one call over a `LiveVoiceSession` (microphone in, tracked speaker out, interruption and auto-end), `PlaybackLedger` keeps the played and dropped sample accounting that truncation reports, and `LiveVoiceTimings` marks the call's latency milestones.
+
+# Package com.letta.mobile.data.voice.live.port
+
+The session port a live call is driven over: `LiveVoiceSession` with the commands the driver sends (`LiveVoiceCommand`) and the events the host relays (`LiveVoiceEvent`), and the item ids, roles, sample ranges and playback progress they carry. Contract types only; the driver and the host-backed session depend on this package, never the reverse.
 
 # Package com.letta.mobile.data.voice.live.call
 

@@ -138,7 +138,7 @@ internal class VoiceTurnCoordinator(
         val configured = settings()
         val audioConsent = grants.get().audioForTranscription
         if (!audioConsent) return AdminRpcStreamOutcome.Failure("voice.consent_required")
-        val agent = voiceTarget(configured, request.target, call.authorizedAgentIds)
+        val agent = voiceTarget(configured, request.target, call.authorizedAgentIds).toAgentId()
         val key = peer to request.turnId
         val (turn, duplicate) = synchronized(records) {
             records[key]?.let { return@synchronized it to true }
@@ -171,7 +171,7 @@ internal class VoiceTurnCoordinator(
         val request = record.request
         try {
             val conversation = conversations.conversationFor(
-                agent, request.target.focus?.takeIf { it.agentId == agent }?.conversationId,
+                agent, request.target.focus?.takeIf { it.agentId.toAgentId() == agent }?.conversationId?.toConversationId(),
             )
             record.add(buildJsonObject {
                 put("event", "accepted"); put("turn_id", request.turnId.value)
@@ -199,7 +199,8 @@ internal class VoiceTurnCoordinator(
             }
             if (outcome == TurnOutcome.ESCALATED) record.seed = Triple(agent, conversation, text)
             record.result.complete(AdminRpcStreamOutcome.Success(voiceWire(
-                TurnSummary.serializer(), TurnSummary(request.turnId, conversation, agent, outcome),
+                TurnSummary.serializer(),
+                TurnSummary(request.turnId, conversation.toVoiceConversationId(), agent.toVoiceAgentId(), outcome),
             )))
         } catch (failure: CancellationException) {
             throw failure
@@ -224,7 +225,8 @@ internal class VoiceTurnCoordinator(
 
     private suspend fun triage(text: String, agent: com.letta.mobile.data.model.AgentId, canCall: Boolean): VoiceDecisionOutcome {
         if (text.isBlank()) return VoiceDecisionOutcome.Ignore
-        val judgement = decisionModel?.judge(VoiceJudgementRequest(VoiceText(text), agentId = agent, questions = HostVoiceQuestions.TRIAGE))
+        val request = VoiceJudgementRequest(VoiceText(text), agentId = agent.toVoiceAgentId(), questions = HostVoiceQuestions.TRIAGE)
+        val judgement = decisionModel?.judge(request)
             ?: VoiceJudgement.Unavailable
         return HostTriagePolicy().outcome(judgement, canCall)
     }

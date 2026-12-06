@@ -1,6 +1,10 @@
 package com.letta.mobile.data.voice.live
 
 import com.letta.mobile.data.voice.audio.SamplePosition
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemProgress
+import com.letta.mobile.data.voice.live.port.LiveVoiceSampleRange
 
 /** The output of one item's audio that a barge-in or flush leaves unplayed: where to cut it. */
 internal data class LedgerCut(
@@ -50,7 +54,10 @@ internal class PlaybackLedger {
     }
 
     /** Where a stretch of the output stream sits in its item's own audio, received samples (accepted or skipped) only. */
-    private class Segment(val item: LiveVoiceItemId, val start: Long, var length: Long, val itemStart: Long)
+    private class Segment(val item: LiveVoiceItemId, val start: Long, var length: Long, val itemStart: Long) {
+        /** Whether [item]'s samples starting at stream position [at] extend this segment. */
+        fun continuedBy(item: LiveVoiceItemId, at: Long): Boolean = this.item == item && start + length == at
+    }
 
     // Runs not yet fully resolved (reported played or dropped), in output order.
     private val runs = ArrayList<Run>()
@@ -124,7 +131,7 @@ internal class PlaybackLedger {
 
     private fun received(item: LiveVoiceItemId, start: Long, count: Int, itemStart: Long) {
         val last = segments.lastOrNull()
-        if (last != null && last.item == item && last.start + last.length == start) {
+        if (last?.continuedBy(item, start) == true) {
             last.length += count
         } else {
             segments += Segment(item, start, count.toLong(), itemStart)

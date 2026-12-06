@@ -9,6 +9,7 @@ import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions
 import com.letta.mobile.ui.chat.surface.recents.RecentInteractionsActions
 import com.letta.mobile.ui.chat.surface.recents.RecentInteractionsContent
+import com.letta.mobile.ui.host.SystemBackHandler
 
 /*
  * letta-mobile-y5q9z: the page's side of the canvas bubble. The bubble's card shows what the docked
@@ -28,7 +29,7 @@ internal class TouchDockParts(val bar: TouchBarMetrics, val bubble: CanvasBubble
 @Composable
 internal fun rememberTouchBubble(frame: ChatSurfaceFrame, state: CanvasBubbleState, busy: Boolean): TouchBubble {
     ObserveBubbleConversation(frame, state)
-    CanvasBubbleBackHandler(enabled = state.expanded && frame.mode == ChatSurfaceMode.Docked, onBack = state::back)
+    SystemBackHandler(enabled = state.expanded && frame.mode == ChatSurfaceMode.Docked, onBack = state::back)
     val recents = frame.recents
     return TouchBubble(
         state = state,

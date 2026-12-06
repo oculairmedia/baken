@@ -42,11 +42,11 @@ import com.letta.mobile.data.repository.modelcontrol.settingsLists
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.LettaRefreshable
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
-import com.letta.mobile.ui.chat.surface.CanvasBubbleBackHandler
+import com.letta.mobile.ui.chat.voice.LocalVoiceProviderPage
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.host.LocalHostTitlesPage
+import com.letta.mobile.ui.host.SystemBackHandler
 import com.letta.mobile.ui.icons.LettaIcons
-import com.letta.mobile.ui.settings.VoiceProviderPage
 import com.letta.mobile.ui.theme.LettaDimens
 
 /** The sub-pages of Providers, in navigation order. */
@@ -123,11 +123,11 @@ fun ProviderSettingsPane(
     pages: ProviderSettingsPages = ProviderSettingsPages(),
 ) {
     var selected by rememberSaveable(pages.initial) { mutableStateOf(pages.initial) }
-    val voice = LocalVoiceSetup.current
-    val context = ProviderPageContext(state, actions, onPageChange = { selected = it }, services = pages.services, hasVoice = voice != null)
+    val hasVoice = LocalVoiceSetup.current != null && LocalVoiceProviderPage.current != null
+    val context = ProviderPageContext(state, actions, onPageChange = { selected = it }, services = pages.services, hasVoice = hasVoice)
     // The selection is kept as the person made it (Services returns with its binding); what shows is what is offered.
     val page = context.resolve(selected)
-    CanvasBubbleBackHandler(enabled = page == ProviderSettingsPage.VOICE) { selected = ProviderSettingsPage.ACCOUNTS }
+    SystemBackHandler(enabled = page == ProviderSettingsPage.VOICE) { selected = ProviderSettingsPage.ACCOUNTS }
     BoxWithConstraints(modifier = modifier.fillMaxSize().testTag(ProviderSettingsTags.PANE)) {
         if (maxWidth >= LettaDimens.Pane.wideBreakpoint) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -268,7 +268,7 @@ private fun PageBody(context: ProviderPageContext, page: ProviderSettingsPage) {
 
 @Composable
 private fun VoiceColumn(context: ProviderPageContext) {
-    val access = LocalVoiceSetup.current ?: return
+    val voicePage = LocalVoiceProviderPage.current ?: return
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -280,7 +280,7 @@ private fun VoiceColumn(context: ProviderPageContext) {
         Text(ProviderSettingsPage.VOICE.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    VoiceProviderPage(access, Modifier.widthIn(max = LettaDimens.Pane.contentMaxWidth).fillMaxSize())
+    voicePage(Modifier.widthIn(max = LettaDimens.Pane.contentMaxWidth).fillMaxSize())
 }
 
 /** The Services page: its header and progress over the host's service credentials. */
