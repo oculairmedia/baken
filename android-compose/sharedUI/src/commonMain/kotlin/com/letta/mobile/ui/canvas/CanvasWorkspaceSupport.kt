@@ -758,13 +758,18 @@ internal object CanvasWorkspaceSupport {
         controller: DrawBoxController,
         zoomStep: Float = WHEEL_ZOOM_STEP,
     ): Boolean {
-        if (event.type != PointerEventType.Scroll) return false
-        val modifiers = event.keyboardModifiers
-        if (!modifiers.isCtrlPressed && !modifiers.isMetaPressed) return false
-        val change = event.changes.firstOrNull() ?: return false
-        val delta = event.changes.fold(0f) { acc, c -> acc + c.scrollDelta.y }
-        if (delta == 0f) return false
-        val factor = if (delta > 0f) 1f / zoomStep else zoomStep
+        val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return false
+        val factor = when (event.type) {
+            PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f } ?: return false
+            PointerEventType.Scroll -> {
+                val modifiers = event.keyboardModifiers
+                if (!modifiers.isCtrlPressed && !modifiers.isMetaPressed) return false
+                val delta = event.changes.fold(0f) { acc, c -> if (c.isConsumed) acc else acc + c.scrollDelta.y }
+                if (delta == 0f) return false
+                if (delta > 0f) 1f / zoomStep else zoomStep
+            }
+            else -> return false
+        }
         controller.zoomBy(factor, change.position)
         event.changes.forEach { it.consume() }
         return true

@@ -213,3 +213,10 @@ The JVM drop adapter reads the Nucleus Tao file payload and preserves its physic
 coordinates. It converts AWT logical coordinates when another host uses the AWT file-list
 adapter. Compose maps the result into the canvas before the shared viewport places the image.
 On Windows the target can start tracking before the drag source returns its paths.
+
+### 19. Desktop trackpad pan and pinch operate the viewport
+
+Compose's native pan deltas move the viewport in the same direction as legacy wheel panning.
+The desktop OS supplies the pan momentum, so native pan stops the canvas's wheel fling. Native
+pinch zooms about the pointer. Scroll and touch events still drive their respective gesture paths.
+Test: `ViewportPointerGestureTest`.
