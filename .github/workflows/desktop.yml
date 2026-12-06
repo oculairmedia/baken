@@ -48,6 +48,10 @@ on:
       - "android-compose/gradle.properties"
   workflow_dispatch:
     inputs:
+      cold_rive:
+        description: Build the Windows Rive SDK from source without restoring its cache.
+        type: boolean
+        default: false
       native_args:
         description: Extra Gradle properties for the native build, for perf A/B runs (desktop-graalvm.yml).
         type: string
@@ -154,6 +158,7 @@ jobs:
         # rive.lib) as D:\rb\work\sdk and reuses them at the pinned commit, so a hit skips the
         # clone and the ~3 min library build; the bridge itself always recompiles.
         # Saved from main pushes only (see the save step after the bridge build).
+        if: ${{ !inputs.cold_rive }}
         id: rive-sdk
         uses: actions/cache/restore@v4
         with:
