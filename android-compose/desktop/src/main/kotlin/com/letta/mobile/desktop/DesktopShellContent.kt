@@ -25,8 +25,8 @@ import com.letta.mobile.data.plugin.view.PluginViewsModel
 import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.desktop.phone.LocalDesktopPhone
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost
-import com.letta.mobile.desktop.core.LocalDesktopCoreIdentity
-import com.letta.mobile.desktop.core.resetDesktopIdentity
+import com.letta.mobile.data.node.core.resetCoreIdentity
+import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.pluginview.ProvidePluginViews
 import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.chat.subagents.BackgroundTasksSidePane
@@ -277,13 +277,14 @@ private fun DesktopShellOverlays(context: DesktopShellContext, frame: DesktopShe
                 onOpenSearchHit = { context.router.openSearchHit(it) },
                 onNewAgent = context.navigator::openNewAgent,
                 onIrohIdentityReset = {
-                    resetDesktopIdentity(diagnosticCore, core.chatScope)
-                    core.bootstrap.applyConfig(core.bootstrap.activeConfig)
+                    core.chatScope.resetCoreIdentity(diagnosticCore) {
+                        DesktopIrohIdentity.reset()
+                        core.bootstrap.applyConfig(core.bootstrap.activeConfig)
+                    }
                 },
             ),
         ),
     )
-    // F03: the bundled runtime's crash notice, over every page while it is down.
     val runtimeBanner = DesktopLocalRuntimeHost.appServer.health.collectAsState().value.runtimeBanner()
     OverlayWhile(runtimeBanner, key = runtimeBanner?.let { "${it.message}|${it.action?.label}" })
     val chat = core.chatController

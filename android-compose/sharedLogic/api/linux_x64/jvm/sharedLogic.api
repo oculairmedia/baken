@@ -40707,6 +40707,11 @@ public final class com/letta/mobile/data/node/core/CoreIdentityProcess {
 	public final fun start ()V
 }
 
+public final class com/letta/mobile/data/node/core/CoreIdentityProcessKt {
+	public static final fun resetCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lkotlin/jvm/functions/Function0;)V
+	public static final fun withCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : java/lang/AutoCloseable {
 	public abstract fun address (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -40721,12 +40726,6 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle :
 	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/letta/mobile/data/node/core/CoreNodeLaunch {
-	public static final field INSTANCE Lcom/letta/mobile/data/node/core/CoreNodeLaunch;
-	public final fun identityRequested (Ljava/lang/String;Ljava/lang/String;)Z
-	public final fun identityRequestedFromSystem ()Z
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {

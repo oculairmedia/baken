@@ -8,6 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 
 class CoreIdentityBootstrapTest {
@@ -21,6 +23,24 @@ class CoreIdentityBootstrapTest {
         assertFalse(CoreNodeLaunch.identityRequested("off", "identity"))
         assertTrue(CoreNodeLaunch.identityRequested("identity", null))
         assertTrue(CoreNodeLaunch.identityRequested(null, "identity"))
+    }
+
+    @Test
+    fun identityResetWaitsForTheRunningNodeToStop() = runTest {
+        val shutdown = CompletableDeferred<Unit>()
+        val reset = CompletableDeferred<Unit>()
+        CoreNodeLaunch.resetIdentity(this, shutdown::await) { reset.complete(Unit) }
+        assertFalse(reset.isCompleted)
+
+        shutdown.complete(Unit)
+        reset.await()
+    }
+
+    @Test
+    fun identityResetWithoutDiagnosticsIsSynchronous() = runTest {
+        var reset = false
+        CoreNodeLaunch.resetIdentity(this, null) { reset = true }
+        assertTrue(reset)
     }
 
     @Test

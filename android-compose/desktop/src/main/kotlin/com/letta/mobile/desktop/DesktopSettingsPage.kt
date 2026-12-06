@@ -21,7 +21,6 @@ import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.desktop.chat.runDesktopConnectionTest
 import com.letta.mobile.desktop.chat.toSettingsStatus
-import com.letta.mobile.desktop.core.LocalDesktopCoreIdentity
 import com.letta.mobile.desktop.data.desktopConfigIdFor
 import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.settings.BackendSettingsActions
