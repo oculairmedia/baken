@@ -6,7 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
-import com.letta.mobile.ui.shell.workspace.LocalBrowserUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.first
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
+
+internal val LocalBrowserUriHandler = staticCompositionLocalOf<UriHandler?> { null }
 
 /**
  * A host-supplied markdown renderer for the shared chat page.
