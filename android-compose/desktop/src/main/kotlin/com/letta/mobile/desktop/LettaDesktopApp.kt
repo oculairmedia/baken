@@ -59,7 +59,7 @@ internal fun LettaDesktopApp(
     shell: DesktopAppShellBindings,
     onActiveTitleChange: (String) -> Unit = {},
     onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit = {},
-) = com.letta.mobile.ui.window.DesktopWindowCapabilities {
+) = com.letta.mobile.ui.window.desktop.DesktopWindowCapabilities {
     DisposableEffect(Unit) { installDesktopMemoryPressure().let { onDispose(it::close) } }
     val navigator = rememberShellWorkspaceState(ShellDestination.Home)
     val context = rememberDesktopShellContext(shell, navigator)

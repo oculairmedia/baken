@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.canvas.CanvasSession
+import com.letta.mobile.ui.text.bindCanvasSpellcheck
 import com.letta.mobile.data.canvas.CanvasTextStyle
 import com.letta.mobile.data.model.CanvasActorId
 import com.letta.mobile.data.model.CanvasNoteId

@@ -7,7 +7,7 @@ import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.pages.plugins.PluginsPageBinding
 import com.letta.mobile.ui.shell.pages.plugins.shellPluginsPage
 import com.letta.mobile.ui.window.DesktopFileDialogs
-import com.letta.mobile.ui.window.pickDesktopPluginPackage
+import com.letta.mobile.ui.window.desktop.pickDesktopPluginPackage
 
 /**
  * letta-mobile-cdgpr.9/.8: the desktop's binding of the shared Plugins page: the platform file

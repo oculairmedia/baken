@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.letta.mobile.ui.host
 
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
