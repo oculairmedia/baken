@@ -182,10 +182,6 @@ internal class KtorVoiceSpeechUpstream(
         }
     }
 
-    private fun requireSuccess(response: HttpResponse) {
-        VoiceUpstreamWire.statusFailure(response.status.value)?.let { throw VoiceUpstreamFailure(it, response.status.value) }
-    }
-
     /**
      * Runs [block] within [totalMs], mapping every failure to the closed set ([VoiceUpstreamWire.classify]);
      * running out of time is `voice.upstream_timeout`. Cancellation passes through.
@@ -218,6 +214,10 @@ internal class KtorVoiceSpeechUpstream(
         val FORMAT_REFUSED_STATUSES = setOf(400, 415, 422)
         const val CHUNK_BYTES = 8 * 1024
     }
+}
+
+private fun requireSuccess(response: HttpResponse) {
+    VoiceUpstreamWire.statusFailure(response.status.value)?.let { throw VoiceUpstreamFailure(it, response.status.value) }
 }
 
 /** Applies the same timeout and redirect policy to managed and caller-supplied engines. */
