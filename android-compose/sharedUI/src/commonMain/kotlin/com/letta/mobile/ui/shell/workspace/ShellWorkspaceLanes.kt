@@ -75,6 +75,9 @@ internal fun RowScope.ShellWorkspaceLanes(
     val chatContent: @Composable (Int, Modifier) -> Unit = remember(chat, views) {
         { index, modifier -> ShellModuleSlot(chat[index], views, modifier) }
     }
+    val tabs = LocalPlacementTabs.current
+    // The compact frame owns placement for its overlay as well as the chat links beneath it.
+    val laneTabs = if (compact && tabs == null) rememberPlacementTabs(LocalBrowserLayout.current) else tabs
     InspectorFrame(Modifier.weight(1f).fillMaxHeight(), host = inspectors) {
         Column(Modifier.fillMaxSize()) {
             // Reserved for the shell: no layout holds this view, so no edit can move, remove or cover it.
@@ -82,16 +85,16 @@ internal fun RowScope.ShellWorkspaceLanes(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val room = if (compact) 1 else (maxWidth / LettaDimens.Pane.sidePanelWidth).toInt()
                 CompositionLocalProvider(
+                    LocalPlacementTabs provides laneTabs,
                     LocalChatLane provides chatLane,
                     LocalChatModuleContent provides chatContent,
                 ) {
                     MainLane(config.mainLane(room), views)
+                    if (compact) CompactDocumentLayer(host, config, views)
                 }
-                if (compact) CompactDocumentLayer(host, config, views)
             }
         }
     }
-    val tabs = LocalPlacementTabs.current
     config.sideLane().forEach { slot ->
         // Keyed by slot so a module keeps its state when the lane is reordered.
         key(slot) {
@@ -123,13 +126,16 @@ private fun CompactDocumentLayer(
     views: Map<RuntimeViewId, ShellModuleView>,
 ) {
     val tabs = LocalPlacementTabs.current
-    val browser = config.sideLane().lastOrNull { it.view == ShellViews.BROWSER && tabs?.hidden(it) != true }
-        ?: config.mainLane().lastOrNull { it.view == ShellViews.BROWSER }
+    val browsers = (config.mainLane() + config.sideLane()).filter {
+        it.view == ShellViews.BROWSER && tabs?.hidden(it) != true
+    }
+    val browser = tabs?.selected(browsers) ?: browsers.lastOrNull()
     val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
     LaunchedEffect(shown) { if (shown) host.drawer.open = false }
     if (!shown) return
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        ShellModuleSlot(browser ?: SharedNotesPlacement.SLOT, views, Modifier.fillMaxSize().belowFloatingChrome())
+        val slot = browser ?: SharedNotesPlacement.SLOT
+        key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }
     }
 }
 

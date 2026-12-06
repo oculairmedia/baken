@@ -6,4 +6,4 @@ import androidx.compose.ui.Modifier
 internal actual fun browserPaneSupported(): Boolean = false
 
 @Composable
-internal actual fun BrowserPane(url: String, modifier: Modifier) = Unit
+internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) = Unit
