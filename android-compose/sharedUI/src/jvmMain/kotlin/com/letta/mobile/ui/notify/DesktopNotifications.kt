@@ -39,8 +39,8 @@ interface DesktopNotifications : AutoCloseable {
 }
 
 /** Creates a notification adapter whose activation callbacks run in [callbackScope]. */
-fun nucleusDesktopNotifications(callbackScope: CoroutineScope, appName: String, windowsAppId: String): DesktopNotifications =
-    NucleusDesktopNotifications(callbackScope, appName, windowsAppId)
+fun nucleusDesktopNotifications(callbackScope: CoroutineScope, appName: String, windowsAumid: String): DesktopNotifications =
+    NucleusDesktopNotifications(callbackScope, appName, windowsAumid)
 
 internal interface NotificationStartup {
     fun initializeIdentity(): Boolean
@@ -59,7 +59,7 @@ internal suspend fun NotificationStartup.startNotifications(): Boolean {
 private class NucleusDesktopNotifications(
     private val callbackScope: CoroutineScope,
     private val appName: String,
-    private val windowsAppId: String,
+    private val windowsAumid: String,
 ) : DesktopNotifications, NotificationStartup {
     @Volatile
     override var onActivationFallback: (() -> Unit)? = null
@@ -74,7 +74,7 @@ private class NucleusDesktopNotifications(
 
     override fun initializeIdentity(): Boolean {
         if (Platform.Current != Platform.Windows) return !closed
-        if (!WindowsNotificationCenter.initialize(windowsAppId, appName, shortcutPolicy = ShortcutPolicy.REQUIRE_CREATE)) {
+        if (!WindowsNotificationCenter.initialize(windowsAumid, appName, shortcutPolicy = ShortcutPolicy.REQUIRE_CREATE)) {
             return false
         }
         return synchronized(registrationLock) {
