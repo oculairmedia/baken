@@ -7,6 +7,7 @@ import com.letta.mobile.desktop.data.DesktopPreferences
 import com.letta.mobile.ui.chat.surface.CanvasBubbleLayoutHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.LaunchedEffect
@@ -114,15 +115,7 @@ private fun runDesktopApplication(
     // installed copy instead of forwarding to it and exiting.
     nucleusApplication(args = args) {
             val nucleusScope = this
-            val watchdog = remember { DesktopStallMonitor(DesktopCrashReporter::logDiagnostic) }
-            androidx.compose.runtime.DisposableEffect(nucleusScope, watchdog) {
-                nucleusScope.onUnresponsive(watchdog::onUnresponsive)
-                nucleusScope.onResponsive(watchdog::onResponsive)
-                onDispose {
-                    nucleusScope.onUnresponsive {}
-                    nucleusScope.onResponsive {}
-                }
-            }
+            DesktopStallReportingEffect(nucleusScope)
             val initiallyVisible = remember { LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle) }
             val restoreRequested by activationHandler.restoreRequested.collectAsState()
             PrepareDesktopApplication(activationHandler) { uri ->
@@ -203,6 +196,19 @@ private fun runDesktopApplication(
                 }
             } }
         }
+}
+
+@Composable
+private fun DesktopStallReportingEffect(scope: NucleusApplicationScope) {
+    val watchdog = remember { DesktopStallMonitor(DesktopCrashReporter::logDiagnostic) }
+    DisposableEffect(scope, watchdog) {
+        scope.onUnresponsive(watchdog::onUnresponsive)
+        scope.onResponsive(watchdog::onResponsive)
+        onDispose {
+            scope.onUnresponsive {}
+            scope.onResponsive {}
+        }
+    }
 }
 
 @Composable
