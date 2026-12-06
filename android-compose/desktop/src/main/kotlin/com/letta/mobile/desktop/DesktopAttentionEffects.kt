@@ -62,7 +62,7 @@ internal fun ApprovalAttentionEffect(
     attention: DesktopAttention,
     notifications: DesktopNotifications,
     launcher: DesktopLauncherIntegration,
-    onOpen: (conversationId: String) -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     val open by rememberUpdatedState(onOpen)
     LaunchedEffect(attention, notifications, launcher) {

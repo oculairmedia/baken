@@ -225,7 +225,6 @@ internal fun DesktopNucleusEffects(
     DesktopIntegrationLifecycleEffect(
         window = window,
         agentName = state.agentName,
-        onActivate = activate,
         actions = actions,
         launcher = launcher,
     )
@@ -257,15 +256,15 @@ internal fun DesktopNucleusEffects(
 private fun DesktopIntegrationLifecycleEffect(
     window: NucleusWindow,
     agentName: String,
-    onActivate: () -> Unit,
     actions: DesktopNucleusEffectActions,
     launcher: DesktopLauncherIntegration,
 ) {
     DisposableEffect(window, launcher) {
         GlobalHotKeyManager.initialize()
         val hotKey = registerQuickSwitcher(actions.onQuickQuery)
-        launcher.start(onShow = onActivate, onOpenSettings = actions.onOpenSettings)
-        configureMediaControls(agentName = agentName, onActivate = onActivate)
+        val activate = { activateDesktopWindow(window) }
+        launcher.start(onShow = activate, onOpenSettings = actions.onOpenSettings)
+        configureMediaControls(agentName = agentName, onActivate = activate)
 
         onDispose {
             launcher.close()
