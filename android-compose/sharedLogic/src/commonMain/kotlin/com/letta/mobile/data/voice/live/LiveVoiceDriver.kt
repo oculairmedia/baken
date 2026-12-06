@@ -408,15 +408,7 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
-                is LiveVoiceEvent.ItemDone -> {
-                    val text = event.text?.takeUnless { it.isBlank }
-                    if (event.role == LiveVoiceRole.USER) {
-                        mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
-                    } else if (text != null && (captionItem == event.itemId || (!cancelledResponse && event.itemId !in silenced))) {
-                        captionItem = event.itemId
-                        mutableState.update { it.copy(caption = text) }
-                    }
-                }
+                is LiveVoiceEvent.ItemDone -> playback.onItemDone(event)
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -492,6 +484,19 @@ class LiveVoiceDriver(
         }
 
         private inner class PlaybackSide {
+            fun onItemDone(event: LiveVoiceEvent.ItemDone) {
+                val text = event.text?.takeUnless { it.isBlank }
+                if (event.role == LiveVoiceRole.USER) {
+                    mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
+                    return
+                }
+                if (text == null) return
+                val playable = !cancelledResponse && event.itemId !in silenced
+                if (captionItem != event.itemId && !playable) return
+                captionItem = event.itemId
+                mutableState.update { it.copy(caption = text) }
+            }
+
             suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
                 decoderItem?.let { activeItem ->
                     silenced = silenced + activeItem
