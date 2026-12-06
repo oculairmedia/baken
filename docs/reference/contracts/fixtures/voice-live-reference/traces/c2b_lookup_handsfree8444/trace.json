@@ -1,0 +1,723 @@
+{
+ "run": {
+  "turns": [
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_lookup_walmart_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_lookup_walmart_48k.wav",
+     "sr": 48000,
+     "samples": 265920,
+     "firstVoicedIdx": 53332,
+     "lastVoicedIdx": 94653,
+     "started": 1796507041593.4436,
+     "firstVoiced": 1796507042704.5269,
+     "lastVoiced": 1796507043565.4019,
+     "ended": 1796507047133.4436
+    }
+   },
+   {
+    "wav": "/opt/meridian/voice-reference/inputs/mic_lookup_georgetown_48k.wav",
+    "mic": {
+     "url": "/__ref_audio/mic_lookup_georgetown_48k.wav",
+     "sr": 48000,
+     "samples": 1560000,
+     "firstVoicedIdx": 39474,
+     "lastVoicedIdx": 93375,
+     "started": 1796507056233.4092,
+     "firstVoiced": 1796507057055.7842,
+     "lastVoiced": 1796507058178.7424,
+     "ended": 1796507088733.4092
+    }
+   }
+  ],
+  "kind": "handsfree8444",
+  "url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller",
+  "mic": "/opt/meridian/voice-reference/inputs/mic_lookup_georgetown_48k.wav",
+  "started": "2026-12-05T21:44:00.684Z",
+  "ended": "2026-12-05T21:45:06.843Z",
+  "notes": [],
+  "greeting": null,
+  "hf_mode_before_end": "off",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "ws": [
+  {
+   "id": 0,
+   "url": "wss://privdockge.tail0a0e5.ts.net:8444/api/chat",
+   "query": "text_temperature=0.7&text_topk=25&audio_temperature=0.8&audio_topk=250&pad_mult=0&text_seed=338045&audio_seed=604913&repetition_penalty_context=64&repetition_penalty=1.0&text_prompt=You+are+Alba%2C+a+warm%2C+easygoing+AI+companion.+Speak+naturally+and+briefly.+Answer+what+you+know%2C+and+ask+for+help+when+you+need+outside+information.+After+relaying+an+answer%2C+give+the+user+room+to+respond.&voice_prompt=alba.wav&hf_turn=mxaxx0w1-5x7c5m&hf_device=dg92t9cmao6mxaxwoln&hf_epoch=6"
+  }
+ ],
+ "timeline": {
+  "last_voiced_input": {
+   "t_wall": 1796507058178.7424,
+   "delta_ms": 0,
+   "source": "virtual mic sample clock (-40 dBFS trailing edge)",
+   "first_voiced_ms": -1123
+  },
+  "final_transcript": {
+   "t_wall": 1796507059174,
+   "delta_ms": 995,
+   "source": "sidecar /hf/triage response (page triage event)",
+   "text": "Georgetown, Ontario."
+  },
+  "route_decision": {
+   "t_wall": 1796507059174,
+   "delta_ms": 995,
+   "source": "same triage response",
+   "route": "escalate",
+   "why": "small_talk",
+   "probs": {
+    "addressed": 0.71,
+    "needs_dialogue": 0.42,
+    "needs_lookup": 0.19,
+    "needs_agent": 0.28,
+    "explanation_needed": 0.17,
+    "action": "none"
+   },
+   "timing": {
+    "stt_s": 0.2,
+    "jev_s": 0.1,
+    "total_s": 0.3
+   }
+  },
+  "seed_received": {
+   "t_wall": 1796507059882.9001,
+   "delta_ms": 1704,
+   "source": "server seed status (0x07 type=seed) on the call socket",
+   "status": {
+    "type": "seed",
+    "ok": true,
+    "frames": 24,
+    "kv": 24,
+    "encode_ms": 186,
+    "ms": 305
+   }
+  },
+  "first_reply_audio": {
+   "t_wall": 1796507060268.3,
+   "delta_ms": 2090,
+   "source": "first decoded frame RMS>0.02 after last voiced input"
+  },
+  "first_rendered": {
+   "t_wall": 1796507060354.7356,
+   "delta_ms": 2176,
+   "source": "first rendered frame RMS>0.02 (output timestamp)",
+   "context_frame": 837760,
+   "context_sr": 44100
+  }
+ },
+ "reply_items": {},
+ "model_text_before_turn": "",
+ "opening_triage": {
+  "delta_ms": -13489,
+  "transcript": "Where's the nearest Walmart?",
+  "route": "direct",
+  "why": "lookup",
+  "probs": {
+   "addressed": 0.97,
+   "needs_dialogue": 0.19,
+   "needs_lookup": 0.97,
+   "needs_agent": 0.9,
+   "explanation_needed": 0.46,
+   "action": "none"
+  },
+  "timing": {
+   "stt_s": 0.23,
+   "jev_s": 0.11,
+   "total_s": 0.34
+  }
+ },
+ "opening_seed": {
+  "delta_ms": 1704,
+  "status": {
+   "type": "seed",
+   "ok": true,
+   "frames": 24,
+   "kv": 24,
+   "encode_ms": 186,
+   "ms": 305
+  }
+ },
+ "history_turns": [
+  {
+   "wav": "mic_lookup_walmart_48k.wav",
+   "first_voiced_ms": -15474,
+   "last_voiced_ms": -14613
+  },
+  {
+   "wav": "mic_lookup_georgetown_48k.wav",
+   "first_voiced_ms": -1123,
+   "last_voiced_ms": 0
+  }
+ ],
+ "model_text_after_turn": "Hmm, Georgetown's a little town in Ontario. It' on the Niagara Escarpment. It was first settled by British loyalists after the war. They built a lot of stone houses there. You can still see some of the old stone buildings. They have a big wine region there too. People come to visit the vineyards and the wineries. There' a nice park on the escarpment. Oh, and the town's historic centre is a UNESCO site.",
+ "helper_events": [],
+ "interrupt": null,
+ "rendered_loud_segments_ms": [
+  [
+   2176,
+   21745
+  ]
+ ],
+ "model_text_tokens_after_turn": [
+  {
+   "t": 2016,
+   "s": " Hmm"
+  },
+  {
+   "t": 2088,
+   "s": ","
+  },
+  {
+   "t": 2515,
+   "s": " George"
+  },
+  {
+   "t": 2583,
+   "s": "town"
+  },
+  {
+   "t": 2653,
+   "s": "'"
+  },
+  {
+   "t": 2739,
+   "s": "s"
+  },
+  {
+   "t": 3075,
+   "s": " a"
+  },
+  {
+   "t": 3144,
+   "s": " little"
+  },
+  {
+   "t": 3302,
+   "s": " town"
+  },
+  {
+   "t": 3527,
+   "s": " in"
+  },
+  {
+   "t": 3627,
+   "s": " Ontario"
+  },
+  {
+   "t": 3699,
+   "s": "."
+  },
+  {
+   "t": 4582,
+   "s": " It"
+  },
+  {
+   "t": 4670,
+   "s": "'"
+  },
+  {
+   "t": 4740,
+   "s": " on"
+  },
+  {
+   "t": 4811,
+   "s": " the"
+  },
+  {
+   "t": 4900,
+   "s": " Niagara"
+  },
+  {
+   "t": 5299,
+   "s": " Es"
+  },
+  {
+   "t": 5387,
+   "s": "carp"
+  },
+  {
+   "t": 5458,
+   "s": "ment"
+  },
+  {
+   "t": 5528,
+   "s": "."
+  },
+  {
+   "t": 6109,
+   "s": " It"
+  },
+  {
+   "t": 6178,
+   "s": " was"
+  },
+  {
+   "t": 6337,
+   "s": " first"
+  },
+  {
+   "t": 6572,
+   "s": " settled"
+  },
+  {
+   "t": 6829,
+   "s": " by"
+  },
+  {
+   "t": 6968,
+   "s": " British"
+  },
+  {
+   "t": 7295,
+   "s": " loyal"
+  },
+  {
+   "t": 7401,
+   "s": "ists"
+  },
+  {
+   "t": 7849,
+   "s": " after"
+  },
+  {
+   "t": 8110,
+   "s": " the"
+  },
+  {
+   "t": 8182,
+   "s": " war"
+  },
+  {
+   "t": 8270,
+   "s": "."
+  },
+  {
+   "t": 8829,
+   "s": " They"
+  },
+  {
+   "t": 8900,
+   "s": " built"
+  },
+  {
+   "t": 9131,
+   "s": " a"
+  },
+  {
+   "t": 9218,
+   "s": " lot"
+  },
+  {
+   "t": 9385,
+   "s": " of"
+  },
+  {
+   "t": 9457,
+   "s": " stone"
+  },
+  {
+   "t": 9788,
+   "s": " houses"
+  },
+  {
+   "t": 10175,
+   "s": " there"
+  },
+  {
+   "t": 10270,
+   "s": "."
+  },
+  {
+   "t": 10577,
+   "s": " You"
+  },
+  {
+   "t": 10730,
+   "s": " can"
+  },
+  {
+   "t": 10820,
+   "s": " still"
+  },
+  {
+   "t": 10991,
+   "s": " see"
+  },
+  {
+   "t": 11153,
+   "s": " some"
+  },
+  {
+   "t": 11380,
+   "s": " of"
+  },
+  {
+   "t": 11452,
+   "s": " the"
+  },
+  {
+   "t": 11540,
+   "s": " old"
+  },
+  {
+   "t": 11711,
+   "s": " stone"
+  },
+  {
+   "t": 12015,
+   "s": " buildings"
+  },
+  {
+   "t": 12105,
+   "s": "."
+  },
+  {
+   "t": 12678,
+   "s": " They"
+  },
+  {
+   "t": 12754,
+   "s": " have"
+  },
+  {
+   "t": 12894,
+   "s": " a"
+  },
+  {
+   "t": 12981,
+   "s": " big"
+  },
+  {
+   "t": 13150,
+   "s": " wine"
+  },
+  {
+   "t": 13470,
+   "s": " region"
+  },
+  {
+   "t": 13698,
+   "s": " there"
+  },
+  {
+   "t": 13870,
+   "s": " too"
+  },
+  {
+   "t": 13947,
+   "s": "."
+  },
+  {
+   "t": 14332,
+   "s": " People"
+  },
+  {
+   "t": 14590,
+   "s": " come"
+  },
+  {
+   "t": 14752,
+   "s": " to"
+  },
+  {
+   "t": 14911,
+   "s": " visit"
+  },
+  {
+   "t": 15140,
+   "s": " the"
+  },
+  {
+   "t": 15210,
+   "s": " vineyard"
+  },
+  {
+   "t": 15313,
+   "s": "s"
+  },
+  {
+   "t": 15702,
+   "s": " and"
+  },
+  {
+   "t": 15775,
+   "s": " the"
+  },
+  {
+   "t": 15861,
+   "s": " wine"
+  },
+  {
+   "t": 15933,
+   "s": "ries"
+  },
+  {
+   "t": 16023,
+   "s": "."
+  },
+  {
+   "t": 16579,
+   "s": " There"
+  },
+  {
+   "t": 16652,
+   "s": "'"
+  },
+  {
+   "t": 16745,
+   "s": " a"
+  },
+  {
+   "t": 16817,
+   "s": " nice"
+  },
+  {
+   "t": 16980,
+   "s": " park"
+  },
+  {
+   "t": 17300,
+   "s": " on"
+  },
+  {
+   "t": 17373,
+   "s": " the"
+  },
+  {
+   "t": 17533,
+   "s": " "
+  },
+  {
+   "t": 17628,
+   "s": "es"
+  },
+  {
+   "t": 17702,
+   "s": "carp"
+  },
+  {
+   "t": 17793,
+   "s": "ment"
+  },
+  {
+   "t": 17866,
+   "s": "."
+  },
+  {
+   "t": 18182,
+   "s": " Oh"
+  },
+  {
+   "t": 18256,
+   "s": ","
+  },
+  {
+   "t": 18419,
+   "s": " and"
+  },
+  {
+   "t": 18583,
+   "s": " the"
+  },
+  {
+   "t": 18655,
+   "s": " town"
+  },
+  {
+   "t": 18740,
+   "s": "'"
+  },
+  {
+   "t": 18811,
+   "s": "s"
+  },
+  {
+   "t": 18971,
+   "s": " historic"
+  },
+  {
+   "t": 19467,
+   "s": " centre"
+  },
+  {
+   "t": 19790,
+   "s": " is"
+  },
+  {
+   "t": 19949,
+   "s": " a"
+  },
+  {
+   "t": 20022,
+   "s": " UNESCO"
+  },
+  {
+   "t": 21229,
+   "s": " site"
+  },
+  {
+   "t": 21299,
+   "s": "."
+  }
+ ],
+ "reply_audio": {
+  "rendered_s": 23.24,
+  "decoded_s": 21.28,
+  "rendered_loud_s": 14.04,
+  "sha256_rendered_wav": "5d731a9a6b90a9bcce7523a7d962057dc6592dece1f8b5be404533a5aefd5edf"
+ },
+ "page_events": [
+  {
+   "t": -16771,
+   "kind": "mode",
+   "from": "off",
+   "to": "capturing"
+  },
+  {
+   "t": -16770,
+   "kind": "capture_start",
+   "origin": "tap"
+  },
+  {
+   "t": -13861,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": -13858,
+   "kind": "capture_end"
+  },
+  {
+   "t": -13489,
+   "kind": "triage",
+   "route": "direct",
+   "why": "lookup"
+  },
+  {
+   "t": -13488,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "direct"
+  },
+  {
+   "t": -12051,
+   "kind": "ack_spoken"
+  },
+  {
+   "t": -2315,
+   "kind": "latency",
+   "origin": "tap",
+   "route": "direct",
+   "why": "lookup"
+  },
+  {
+   "t": -2314,
+   "kind": "mode",
+   "from": "direct",
+   "to": "followup"
+  },
+  {
+   "t": -1090,
+   "kind": "mode",
+   "from": "followup",
+   "to": "capturing"
+  },
+  {
+   "t": -1090,
+   "kind": "capture_start",
+   "origin": "followup"
+  },
+  {
+   "t": 679,
+   "kind": "mode",
+   "from": "capturing",
+   "to": "triaging"
+  },
+  {
+   "t": 680,
+   "kind": "capture_end"
+  },
+  {
+   "t": 995,
+   "kind": "triage",
+   "route": "escalate",
+   "why": "small_talk"
+  },
+  {
+   "t": 996,
+   "kind": "mode",
+   "from": "triaging",
+   "to": "connecting"
+  },
+  {
+   "t": 1702,
+   "kind": "mode",
+   "from": "connecting",
+   "to": "live"
+  },
+  {
+   "t": 1702,
+   "kind": "call_ready",
+   "origin": "escalate",
+   "handshake_ms": 706,
+   "seed_s": 1.88
+  },
+  {
+   "t": 1703,
+   "kind": "seed",
+   "ok": true,
+   "frames": 24,
+   "ms": 305
+  },
+  {
+   "t": 1704,
+   "kind": "live_gate_open",
+   "why": "seed_prefilled"
+  },
+  {
+   "t": 2089,
+   "kind": "latency",
+   "origin": "followup",
+   "route": "escalate",
+   "why": "small_talk",
+   "handshake_ms": 706,
+   "seed_s": 1.88
+  },
+  {
+   "t": 42800,
+   "kind": "call_end",
+   "why": "idle",
+   "origin": "escalate",
+   "seed_s": 1.88,
+   "handshake_ms": 706
+  },
+  {
+   "t": 42802,
+   "kind": "mode",
+   "from": "live",
+   "to": "off"
+  }
+ ],
+ "stt_check": {
+  "engine": "http://127.0.0.1:8882/v1/audio/transcriptions",
+  "reply_rendered": "Georgetown's a little town in Ontario. It's on the Niagara Escarpment. It was first settled by British loyalists after the war. They built a lot of stone houses there. You can still see some of the old stone buildings. They have a big wine region there too. People come to visit the vineyards and the wineries. There's a nice park on the escarpment. Oh, and the town's historic center is a UNSEC site.",
+  "note": "machine check only; needs a human listen"
+ },
+ "verdict": {
+  "machine": "FAIL",
+  "checks": {
+   "reply_audio_rendered": true,
+   "reply_text_on_topic": false,
+   "no_repeated_6gram_in_reply": true,
+   "no_helper_answer_spoken_twice": true,
+   "not_greeting_only": true
+  },
+  "repeated_6grams": [],
+  "reply_text": "Hmm, Georgetown's a little town in Ontario. It' on the Niagara Escarpment. It was first settled by British loyalists after the war. They built a lot of stone houses there. You can still see some of the old stone buildings. They have a big wine region there too. People come to visit the vineyards and the wineries. There' a nice park on the escarpment. Oh, and the town's historic centre is a UNESCO site.",
+  "reply_end_ms": 21745,
+  "late_unprompted_audio_ms": [],
+  "human_listen": "REQUIRED (not yet done)"
+ }
+}

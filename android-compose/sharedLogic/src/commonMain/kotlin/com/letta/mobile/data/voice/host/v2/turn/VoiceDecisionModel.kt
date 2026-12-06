@@ -1,11 +1,11 @@
 package com.letta.mobile.data.voice.host.v2.turn
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.CapturedAudioHandle
 import com.letta.mobile.data.voice.VoiceActionDecision
 import com.letta.mobile.data.voice.VoiceActionKind
 import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import kotlin.jvm.JvmInline
 
 /**
@@ -63,7 +63,7 @@ data class VoiceJudgementRequest(
     /** The previous exchange for a follow-up inside the window; bounded to 1200 characters. */
     val context: VoiceText? = null,
     /** The agent the turn is bound to. */
-    val agentId: AgentId,
+    val agentId: VoiceAgentId,
     /** The questions to answer. */
     val questions: List<VoiceQuestion>,
 )

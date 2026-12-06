@@ -78,6 +78,9 @@ class ChatVoiceChatSession(
         page.actions.stopRun()
     }
 
+    /** The agent of the chat that is open now. */
+    override val focusedAgentId: String? get() = page.uiState.value.agentId?.takeIf { it.isNotBlank() }
+
     /** The agent answering the reply in progress, as captured by its [send]; never the page's agent read now. */
     override val agentId: String? get() = answering.value
 }

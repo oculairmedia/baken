@@ -18,7 +18,7 @@ Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commo
 | Owner | Owns |
 | --- | --- |
 | **Client** (phone, desktop) | Microphone and speaker, on-device wake detection over the armed phrases, endpointing (the ear), on-device speech recognition (Nucleus `speech-recognition`), playback, honest playback acks, gestures, ringing, per-device wake sensitivity and calibration. |
-| **Host** (Iroh wrapper / App Server) | Device identity (the paired peer), active-device fencing (liveness is the connection), conversation binding, turn creation in the canonical journal, call lifecycle and auto-end, consent, voice-host credentials, busy arbitration, the wake-phrase catalog and assignments, primary agent. |
+| **Host** (Iroh wrapper / App Server) | Device identity (the paired peer), active-device fencing (liveness is the connection), conversation binding, turn creation in the canonical journal, call lifecycle and consent, the `device_changed` end proposal (other auto-end is the voice server's), voice-host credentials, busy arbitration, the wake-phrase catalog and assignments, primary agent. |
 | **Voice host** (speech server, decision model, duplex server) | Stateless engines behind a host-minted session: speech to text, the decision model, fast lookup, grounding, speech synthesis, the duplex adapter, barge-in, the playback ledger, the guardrail. Never reached by a client. |
 
 Consequences the contract enforces:
@@ -74,8 +74,7 @@ device send a message. A turn also requires the consent below.
  "wake_assignments": [{"agent_id": "agent-a", "model_id": "wake_a"}, {"agent_id": "agent-b", "model_id": "wake_b"}],
  "catalog_revision": "c-3",
  "triage": {"input": "text"},
- "live": {"available": true, "seed_audio": "when_requested"},
- "consent": {"audio_for_transcription": true, "text_for_synthesis": true}}
+ "live": {"available": true, "seed_audio": "when_requested"}}
 ```
 
 - **Primary agent** (`primary_agent_id`): the default wake target when no chat is open, user-configured. Null until set; with
@@ -275,12 +274,26 @@ it on the host; its own frames are an adapter concern (see *Adapter notes*), nev
 `live.start` params `{"turn_id"?, "target"?, "seed_audio"?}`: `turn_id` seeds the call with the triaged turn (its transcript is
 already in the journal and the host holds the decision); without it a `target` as in `turn.start` starts a call cold. `seed_audio` is
 the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `decision` frame said `seed_audio_requested`. The host
-checks, in order: the device is active (`voice.v2.standby`), consent, busy (`voice.busy` while a call or a turn runs, or the adapter
-holds its single session), then mints the backend session. Result:
+checks, in order: the device is active (`voice.v2.standby`), the v1 audio consent grant, busy (`voice.busy` while a call or a turn runs, or the adapter
+holds its single session), then mints the backend session.
+
+An unseeded call listens first: the host discards only the first model response if it starts before
+`input_audio_buffer.speech_started`, including trailing events for that response and its items. Later responses pass
+immediately even if speech detection is delayed. Session, error, speech and call lifecycle events still flow immediately.
+A seeded call can answer the handoff immediately.
+
+For a cold `live.start`, the client always names the agent in `target.agent_id`,
+including before the first reply: use the open chat's agent when there is no reply agent.
+If the client omits the agent, the host falls back to its configured `primaryAgentId`;
+without either, it refuses with `voice.v2.unknown_phrase`. A seeded call uses the
+triaged turn's agent. The JVM contract pins the fresh-chat payload in
+[`voice-v2-fresh-live-start.json`](../../../android-compose/sharedLogic/src/jvmTest/resources/voice-v2-fresh-live-start.json).
+
+Result:
 
 ```json
 {"call_id": "call-91", "agent_id": "agent-a", "conversation_id": "conv-1",
- "transport": {"alpn": "/letta/voice-live/1", "audio_format": "pcm16", "sample_rate_hz": 24000, "channels": 1}}
+ "transport": {"alpn": "/letta/voice-live/1", "audio_format": "opus", "sample_rate_hz": 24000, "channels": 1}}
 ```
 
 The client then opens the stream and waits for `session.created`. If the stream does not open within 10 s the host ends the call
@@ -305,8 +318,7 @@ isolates it, a host without it refuses it cheaply (it also does not advertise `v
 Only the *carrier* is ours; the *payload* is Realtime's.
 
 Unknown event types and fields are ignored, never fatal. There is no application ping, heartbeat or lease: the connection is the
-liveness. Audio is **`pcm16`, 24 000 Hz, mono, little-endian**, the Realtime format; a compressed format (Opus) is an additive
-`audio_format` value, an open question below.
+liveness. The pass-through host advertises `opus` and relays Realtime events to the external voice server without decoding or encoding audio. Set `LETTA_VOICE_LIVE_URL` to the server’s Realtime WebSocket URL (`wss`, or `ws` on loopback). It must accept and emit the same Opus event payloads; the host does not adapt a PCM16-only server.
 
 **Positions are integer samples.** Every position, offset and range counts samples at the session's sample rate from the start of
 the stream it belongs to, as JSON integers (`*_sample` fields). Realtime's millisecond fields (`audio_start_ms`, `audio_end_ms`)
@@ -320,13 +332,14 @@ Client to host:
 | Event | Fields | Meaning |
 | --- | --- | --- |
 | `session.update` | `session: {input_audio_format?, output_audio_format?, turn_detection?}` | Sent once, after `session.created`. Only the audio format (`pcm16`) and `turn_detection` (`{"type":"server_vad"}`, the default, or `{"type":"none"}` for manual commit) are honoured; `instructions`, `voice`, `model`, `tools` and anything else are **ignored**: persona, voice and tools are host-owned. Answered by `session.updated`. |
-| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio. Sent only after `session.created`. |
+| `input_audio_buffer.append` | `audio` (base64 pcm16) | Microphone audio in the negotiated format. Sent only after `session.created`. |
 | `input_audio_buffer.commit` | none | Manual turn end when `turn_detection` is `none`. |
 | `input_audio_buffer.clear` | none | Drop uncommitted audio. |
 | `conversation.item.truncate` | `item_id`, `content_index`, `audio_end_sample` | **Barge-in.** The reply item was interrupted: `audio_end_sample` is how many samples of that item's audio the client actually played. The host discards the rest and ends the item there. |
 | `response.cancel` | `response_id`? | Stop the current response. |
 | `output_audio_buffer.progress` (extension) | `item_id`, `content_index`, `played_sample`, `dropped`: `[{"from","to"}]`, `buffered_sample` | Honest playback report, about every 100 ms of consumed audio and at once on any drop or clear. Optional: without it timeline rows stop at `spoken` and truncation offsets are the client's `audio_end_sample` alone. `dropped` ranges count audio cleared on barge-in as dropped. |
 | `voice.end_cancel` (extension) | `proposal_id` | Cancel the host's end proposal. |
+| `voice.barge_in.declined` (extension) | `item_id`? | **Not the user.** The speech behind the last `speech_started` was not the enrolled user (another voice, a TV); the client kept playing and did not truncate or cancel. The host lets the response continue (see *Verified barge-in*). |
 | `voice.end` (extension) | `reason` | The user ended the call. |
 
 Host to client:
@@ -335,7 +348,7 @@ Host to client:
 | --- | --- | --- |
 | `session.created` | `session: {call_id, input_audio_format, output_audio_format, sample_rate_hz, turn_detection}` | The backend session is ready. **No audio before it.** Sent again on a re-open. |
 | `session.updated` | `session` | The effective configuration. |
-| `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). |
+| `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). A client with an enrolled voice may first verify the speaker; see *Verified barge-in*. |
 | `input_audio_buffer.speech_stopped` | `item_id`, `audio_end_sample` | Server VAD end. |
 | `input_audio_buffer.committed` | `item_id`, `previous_item_id`? | The user's turn became an item. |
 | `conversation.item.created` / `conversation.item.done` | `item` | A timeline row; see items. |
@@ -346,7 +359,7 @@ Host to client:
 | `response.text.delta` | `response_id`, `item_id`, `delta` | Reply text of a text-only response. |
 | `response.audio.done` | `response_id`, `item_id`, `content_index`, `audio_samples` | The item's audio is complete. |
 | `response.done` | `response: {id, status}` | `status`: `completed`, `cancelled`, `incomplete` (barge-in or failure), `failed`. |
-| `voice.end_proposed` (extension) | `proposal_id`, `reason`, `grace_ms` | The host proposes ending the call (auto-end); it ends after `grace_ms` unless cancelled. The client keeps no timer and only cancels. |
+| `voice.end_proposed` (extension) | `proposal_id`, `reason`, `grace_ms` | The voice server (or, for `device_changed`, the host) proposes ending the call (auto-end); it ends after `grace_ms` unless cancelled. The client keeps no timer and only cancels. |
 | `voice.ended` (extension) | `reason` | The call is over; the last event. |
 | `error` | `error: {type, code}` | A failure; `code` is from the closed set below. The call ends after it unless the code says otherwise. |
 
@@ -357,12 +370,60 @@ progress reports; the only phase that means the user heard it), `paused`, `resum
 `refused` (no evidence; the agent says so). `text` (the answer, at most 300 characters) appears only on `ready` and `spoken`. A
 client ignores item types and phases it does not know. The backend's guardrail and routing activity is internal and has no row.
 
-**Auto-end** is entirely the host's: it classifies the user's closing, applies its conditions and an idle backstop, and proposes with
-`voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`, `device_changed`). The client sends no utterance for it; the
-host hears the same microphone stream. Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
+**Auto-end** belongs to the voice server (Emmanuel, 2026-12-05): the host is a pass-through and never sees the words, while the
+server already has the transcript and VAD. The server classifies the user's closing, applies its conditions and an idle backstop, and
+proposes with `voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`); the host relays it unchanged and may itself
+propose only `device_changed`, which it alone can see. The client sends no utterance for it. A server that never proposes is valid;
+the call then ends when the user ends it. (Revisit: a host-side Jev check on relayed transcript events.) Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
+
+**Verified barge-in** (extension). A client whose user enrolled their voice (on-device speaker verification; the voice
+never leaves the device) does not clear playback on a `speech_started` heard while reply audio is still playing. It keeps
+playing, judges about 1 s of its own microphone (pre-roll included, waiting at most 640 ms after the event, or less when
+`speech_stopped` arrives first), and then either
+- treats it as the user: clears playback and sends `response.cancel`, `output_audio_buffer.progress` and
+  `conversation.item.truncate` exactly as above; or
+- treats it as someone else: sends `voice.barge_in.declined` with the playing reply's `item_id` and nothing else.
+
+On `voice.barge_in.declined` the host must not cancel or truncate the response on account of that speech: an adapter whose
+backend already paused or flushed for it resumes it; one whose backend cannot resume ignores the event, and the client then
+receives no more audio for that reply (the reply ends with `response.done` as usual). The event is idempotent and is never
+sent for a `speech_started` while nothing plays. A host that does not know it ignores it (unknown events are never fatal),
+which is today's behaviour. Fixture: `fixtures/voice-endpoint-v2/barge-in-declined.json`.
 
 **Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
 Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.
+
+### Delegating work to the originating chat
+
+On the host–adapter WebSocket only, the adapter may complete a function call with
+`response.function_call_arguments.done`, `name: "delegate_to_chat"`, a `call_id`, and
+`arguments` (a JSON-encoded string containing `{ "request": "…" }`). `call_id` is unique
+for this WebSocket, is 1–64 ASCII letters/digits/underscores/hyphens, and is not the live
+call's ID. The request must be nonblank and at most 8,192 UTF-16 code units. Only the
+adapter may initiate this exchange; the host does not forward executable events from the client.
+
+The host submits a regular App Server user turn to the agent and conversation resolved
+at `live.start` (including a seeded call's target). Adapter arguments never select a target.
+The originating chat shows the normal turn; the call UI receives a `function_call` item
+named `delegate_to_chat`, with `checking` on creation and `ready` or `failed` on completion.
+The status item does not contain request or reply text.
+
+The host collects assistant text in order and sends one `conversation.item.create` with
+`item.type: "function_call_output"`, the same `call_id`, and `output` (a JSON-encoded string).
+Success is `{ "text": "…" }`, capped at 16,384 UTF-16 code units; errors are
+`{ "error": "<code>" }`. The adapter consumes the output and continues the conversation;
+no separate `response.create` is required. Neither the delegation nor a refusal stops audio.
+
+Only one delegation may run at a time. A second distinct ID gets `voice.busy`; retries
+with a previously seen ID are ignored, so they cannot create more turns. A call allows
+up to 256 distinct IDs, after which new requests receive `voice.busy`. Invalid arguments
+get `voice.invalid_request`; events without a valid ID are dropped. The turn has 60 seconds
+from acceptance into the delegation slot, then returns `voice.delegation_timeout`.
+App Server refusals are `voice.busy` or `voice.upstream_unreachable`; a failed run returns
+`voice.delegation_failed`. On call end or transport loss, cancel the running turn via the
+App Server and stop returning results on that connection; completed chat history remains.
+
+See [the shared exchange fixture](fixtures/live-voice-delegation.json).
 
 ### Adapter notes: Realtime event <-> current duplex server frame
 
@@ -379,7 +440,7 @@ then the payload).
 | `conversation.item.truncate` / `output_audio_buffer.progress` | kind `0x08` ack `{epoch, pos, played, drops, buf}`, seconds computed from samples |
 | `conversation.item.created` (`function_call`, `phase`) | `0x07` `helper` `{id, what, kind, turn, answer}`: `what` becomes `phase`, `kind` becomes `name`, `turn` text becomes an ordinal (never forwarded) |
 | `error` | kind `0x05` |
-| `voice.end_proposed` | the host's own auto-end classifier; no frame |
+| `voice.end_proposed` | the adapter's auto-end classifier on the server's transcript and VAD; no PersonaPlex frame |
 | seed (`live.start` `turn_id` / `seed_audio`) | kind `0x09`, sent by the adapter, never by a client |
 | (none) | kinds `0x03` control (reserved) and `0x06` ping: internal to the adapter |
 
@@ -413,11 +474,11 @@ and never echo it. `HostVoiceV2ErrorCode.fromWire` mirrors v1's.
 
 ## Consent
 
-The v1 grant record is the destination record and is unchanged: `text_for_synthesis` gates every spoken reply (the reply text
-is already on the host), `audio_for_transcription` gates any audio the client sends (`input.kind: "audio"`, `seed_audio`, and
-the live call's microphone stream, which is audio leaving the device). A turn or call without the needed grant is
-`voice.consent_required` and sends nothing. The v1 one-time **device acknowledgement for audio** applies to a live call the first time it is
-started from that device, and to any audio turn.
+The v1 grant record is the destination record and is unchanged; consent is not duplicated in v2 settings. `text_for_synthesis`
+gates every spoken reply (the reply text is already on the host), and `audio_for_transcription` gates any audio the client sends
+(`input.kind: "audio"`, `seed_audio`, and the live call's microphone stream, which is audio leaving the device). A turn or call
+without the needed grant is `voice.consent_required` and sends nothing. The v1 one-time **device acknowledgement for audio** applies
+to a live call the first time it is started from that device, and to any audio turn.
 
 ## Privacy and logging
 

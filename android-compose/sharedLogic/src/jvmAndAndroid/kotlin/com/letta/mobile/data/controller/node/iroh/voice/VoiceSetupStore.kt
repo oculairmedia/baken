@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice
 
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamTarget
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.host.HostSpeechSetup
 import com.letta.mobile.data.voice.host.HostTranscriptionSetup

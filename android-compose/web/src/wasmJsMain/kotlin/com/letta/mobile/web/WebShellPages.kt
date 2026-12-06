@@ -143,6 +143,7 @@ private fun webPageHost(shell: WebShell, page: WebPageInputs): ShellPageHost {
         focus = ShellPageFocus(focused, shell.backend.agents.value.firstOrNull { it.id == focused }?.name),
         pages = ShellHostPages(
             chat = page.chat.port?.let { port -> webChatPage(shell, page, port) },
+            connected = page.connection is BackendConnectionStatus.Connected,
             settings = shellSettingsPage(
                 SettingsPageState(shell.backend.config.value, page.connection),
                 page.settings,

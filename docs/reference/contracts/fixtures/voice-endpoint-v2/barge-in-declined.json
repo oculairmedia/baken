@@ -1,0 +1,15 @@
+{
+  "description": "Verified barge-in: the host reports speech over a playing reply; the client's speaker check finds it is not the enrolled user, keeps playing and declines. Then the user speaks and the barge-in proceeds as usual.",
+  "sample_rate_hz": 24000,
+  "frames": [
+    {"dir": "host", "event": {"type": "response.created", "response": {"id": "resp-1"}}},
+    {"dir": "host", "event": {"type": "response.audio.delta", "response_id": "resp-1", "item_id": "item-1", "content_index": 0, "sample_offset": 0, "delta": "AAAA"}},
+    {"dir": "host", "event": {"type": "input_audio_buffer.speech_started", "item_id": "in-1", "audio_start_sample": 48000}},
+    {"dir": "client", "event": {"type": "voice.barge_in.declined", "item_id": "item-1"}},
+    {"dir": "host", "event": {"type": "response.audio.delta", "response_id": "resp-1", "item_id": "item-1", "content_index": 0, "sample_offset": 1920, "delta": "AAAA"}},
+    {"dir": "host", "event": {"type": "input_audio_buffer.speech_started", "item_id": "in-2", "audio_start_sample": 96000}},
+    {"dir": "client", "event": {"type": "response.cancel"}},
+    {"dir": "client", "event": {"type": "conversation.item.truncate", "item_id": "item-1", "content_index": 0, "audio_end_sample": 2400}}
+  ],
+  "client_must_not_send_after_declined": ["response.cancel", "conversation.item.truncate"]
+}

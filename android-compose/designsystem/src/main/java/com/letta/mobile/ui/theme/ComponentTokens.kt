@@ -1,6 +1,5 @@
 package com.letta.mobile.ui.theme
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -15,17 +14,6 @@ val CardGroupOuterCorner: Dp = 20.dp
 
 /** CardGroup: corner where two cards meet, nearly square so the group reads as one block. */
 val CardGroupInnerCorner: Dp = 4.dp
-
-/** Voice dictation overlay: the instruction pill's lift above the navigation bar, clear of the composer. */
-val VoiceOverlayInstructionInset: Dp = 96.dp
-
-/** Voice dictation overlay: the audio wave's gradient, top to bottom (yellow, green, red, blue). */
-val VoiceWavePalette: List<Color> = listOf(
-    Color(0xFFFDDF85),
-    Color(0xFFA0D0AF),
-    Color(0xFFE25F57),
-    Color(0xFF85B1F8),
-)
 
 /**
  * A glow's outer gradient stop. A glow fades to its own hue at this alpha rather than to

@@ -11,11 +11,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import com.letta.mobile.ui.chat.surface.CanvasBubbleBackHandler
 import com.letta.mobile.ui.components.foundation.LettaButtonIcon
 import com.letta.mobile.ui.components.foundation.LettaIconButton
 import com.letta.mobile.ui.components.foundation.LettaInlineSearchField
 import com.letta.mobile.ui.components.foundation.LettaSearchOptions
+import com.letta.mobile.ui.host.SystemBackHandler
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.search.SearchFieldTestTag
 
@@ -33,7 +33,7 @@ internal fun ShellHeaderSearchBar(slot: SearchSlot, onClose: () -> Unit, modifie
         slot.onDismiss()
         onClose()
     }
-    CanvasBubbleBackHandler(enabled = true, onBack = close)
+    SystemBackHandler(enabled = true, onBack = close)
     Row(
         modifier = modifier
             .fillMaxWidth()

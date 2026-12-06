@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -90,8 +91,11 @@ class ShellCanvasRowsTest {
         var width by mutableStateOf(VIEWPORTS.first())
         setContent {
             MaterialTheme {
-                ProvideConversationCanvasPicker(null) {
-                    ShellAgentPanel(state, ShellAgentPanelActions(onNewCanvas = {}), Modifier.width(width.dp).height(720.dp))
+                // The jump heads the conversations and scrolls away with them, so each width starts at the top.
+                key(width) {
+                    ProvideConversationCanvasPicker(null) {
+                        ShellAgentPanel(state, ShellAgentPanelActions(onNewCanvas = {}), Modifier.width(width.dp).height(720.dp))
+                    }
                 }
             }
         }

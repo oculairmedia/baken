@@ -1,0 +1,12 @@
+2026-12-05 16:44:01,415 hf INFO lease_selected {"device": "dg92t9", "epoch": 6}
+2026-12-05 16:44:04,286 hf INFO spec_started {"job": "j40", "complete": 0.95, "words": 4}
+2026-12-05 16:44:04,287 hf INFO worker_dispatch {"job": "j40", "mode": "caller"}
+2026-12-05 16:44:04,684 hf INFO spec_kept {"job": "j40", "head_start_s": 0.4}
+2026-12-05 16:44:04,684 hf INFO triage {"route": "direct", "why": "lookup", "probs": {"addressed": 0.97, "needs_dialogue": 0.19, "needs_lookup": 0.97, "needs_agent": 0.9, "explanation_needed": 0.46, "action": "none"}, "timing": {"stt_s": 0.23, "jev_s": 0.11, "total_s": 0.34}, "transcript": "<28 chars>", "job": "j40"}
+2026-12-05 16:44:06,452 hf INFO caller_tool_return {"job": "j40", "tool": "web_search", "status_ok": true, "matched": true, "hits": 5, "head": "- Walmart Stores Near Me - Locations, Hours & Serv"}
+2026-12-05 16:44:08,569 hf INFO worker_done {"job": "j40", "mode": "caller", "seconds": 4.28, "first_part_s": 4.13, "first_token_s": 3.98, "tools": ["voice_web_search"], "refused": null, "parts": 1, "partial_refusal": null}
+2026-12-05 16:44:10,514 hf INFO tts_stream {"what": "answer:j40", "parts": 1, "total_s": 2.1, "audio_s": 7.32}
+2026-12-05 16:44:19,171 hf INFO triage {"route": "escalate", "why": "small_talk", "probs": {"addressed": 0.71, "needs_dialogue": 0.42, "needs_lookup": 0.19, "needs_agent": 0.28, "explanation_needed": 0.17, "action": "none"}, "timing": {"stt_s": 0.2, "jev_s": 0.1, "total_s": 0.3}, "transcript": "<20 chars>", "job": null}
+2026-12-05 16:44:19,210 hf INFO duplex_open {"session": "s42", "seeded": true}
+2026-12-05 16:45:00,979 hf INFO duplex_close {"session": "s42", "seconds": 41.77, "up_audio": 1028, "down_audio": 514, "handshake_s": 0.67, "seed": {"type": "seed", "ok": true, "frames": 24, "kv": 24, "encode_ms": 186, "ms": 305}}
+2026-12-05 16:45:00,987 hf INFO lease_released {"device": "dg92t9", "epoch": 6}
