@@ -201,11 +201,30 @@ class VoiceModeEscalationTest {
         transport.receive("""{"type":"conversation.item.created","item":{"id":"item_u1","type":"message","role":"user"}}""")
         h.settle()
         assertNull(h.controller.partialTranscript.value)
+        transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item_u1"}""")
+        h.settle()
+        assertEquals(VoiceModeState.Hearing, h.controller.state.value)
+        assertEquals(true, h.controller.liveWords.value?.awaitingTranscript)
+        transport.receive("""{"type":"input_audio_buffer.speech_stopped","item_id":"item_u1"}""")
+        h.settle()
+        assertEquals(true, h.controller.liveWords.value?.awaitingTranscript)
         transport.receive(
             """{"type":"conversation.item.done","item":{"id":"item_u1","type":"message","role":"user","transcript":"is it raining"}}""",
         )
         h.settle()
         assertEquals(VoiceText("is it raining"), h.controller.partialTranscript.value)
+        assertEquals(false, h.controller.liveWords.value?.awaitingTranscript)
+        transport.receive("""{"type":"response.audio_transcript.delta","item_id":"item_a1","delta":"Not"}""")
+        h.settle()
+        assertEquals(VoiceText("Not"), h.controller.liveWords.value?.caption)
+        transport.receive("""{"type":"response.audio_transcript.delta","item_id":"item_a1","delta":" yet"}""")
+        h.settle()
+        assertEquals(VoiceText("Not yet"), h.controller.liveWords.value?.caption)
+        transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item_a1","type":"message","role":"assistant","transcript":"Not yet."}}""",
+        )
+        h.settle()
+        assertEquals(VoiceText("Not yet."), h.controller.liveWords.value?.caption)
         h.controller.stop()
         h.settle()
     }

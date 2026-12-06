@@ -66,6 +66,7 @@ import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.tokens.LettaControlTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import com.letta.mobile.data.voice.session.words.LiveCallWords
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlin.math.abs
@@ -113,6 +114,7 @@ internal class FakeVoiceCardFeed(var clock: Long = 0L, controls: Boolean = true)
 class VoiceModeCardUiTest {
     private val state = MutableStateFlow<VoiceModeState>(VoiceModeState.Listening)
     private val words = MutableStateFlow<VoiceText?>(null)
+    private val liveWords = MutableStateFlow<LiveCallWords?>(null)
     private var reply by mutableStateOf<String?>(null)
 
     /** The reply's lit edge as last drawn (LocalSpokenEdgeProbe). */
@@ -132,7 +134,7 @@ class VoiceModeCardUiTest {
                 MicrophoneAccess.Granted,
                 VoiceLoopRuntime(scope, Dispatchers.Default),
             )
-            VoiceModeHandle(controller, state = state, partialTranscript = words, cardFeed = feed)
+            VoiceModeHandle(controller, state = state, partialTranscript = words, cardFeed = feed, liveWords = liveWords)
         }
     }
 
@@ -156,6 +158,28 @@ class VoiceModeCardUiTest {
     private fun ComposeUiTest.frame() {
         repeat(2) { mainClock.advanceTimeByFrame() }
         waitForIdle()
+    }
+
+    @Test
+    fun assistantCaptionSurvivesAudioDrainMidResponse() = runComposeUiTest {
+        val caption = VoiceText("The time in Lisbon is")
+        val heard = VoiceText("what time is it")
+        words.value = heard
+        liveWords.value = LiveCallWords(caption, heard, awaitingTranscript = false)
+        state.value = VoiceModeState.Speaking
+        showCard(FakeVoiceCardFeed())
+        inCard(caption.value).assertExists()
+
+        // The player drains while the host response is still active.
+        state.value = VoiceModeState.WaitingForReply
+        inCard(caption.value).assertExists()
+        inCard(heard.value).assertDoesNotExist()
+
+        // SpeechStarted clears the caption; SpeechStopped awaits the next transcript.
+        liveWords.value = LiveCallWords(null, null, awaitingTranscript = true)
+        words.value = null
+        inCard(caption.value).assertDoesNotExist()
+        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertExists()
     }
 
     @Test
