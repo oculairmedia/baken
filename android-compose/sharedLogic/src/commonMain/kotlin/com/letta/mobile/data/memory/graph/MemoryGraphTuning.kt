@@ -332,20 +332,23 @@ class MemoryGraphTunings {
                 "settleSpeed" to tuning.settleSpeed.literal(),
                 "maxFramesPerHeat" to tuning.maxFramesPerHeat.literal(),
                 "stepsPerSecond" to tuning.stepsPerSecond.literal(),
-                "labelMinDegree" to tuning.labelMinDegree.literal(),
-                "labelZoomThreshold" to tuning.labelZoomThreshold.literal(),
-                "labelAllUnderNodes" to tuning.labelAllUnderNodes.literal(),
-                "labelCulling" to tuning.labelCulling.toString(),
-                "labelNeighboursOnFocus" to tuning.labelNeighboursOnFocus.toString(),
-                "labelFontScale" to tuning.labelFontScale.literal(),
-                "labelHysteresisCount" to tuning.labelHysteresisCount.literal(),
-                "labelHysteresisMargin" to tuning.labelHysteresisMargin.literal(),
-                "labelCullInterval" to tuning.labelCullInterval.literal(),
-            )
+            ) + labelFields(tuning)
             return fields.joinToString(separator = ",\n", prefix = "MemoryGraphTuning(\n", postfix = ",\n)") { (name, value) ->
                 "    $name = $value"
             }
         }
+
+        private fun labelFields(tuning: MemoryGraphTuning): List<Pair<String, String>> = listOf(
+            "labelMinDegree" to tuning.labelMinDegree.literal(),
+            "labelZoomThreshold" to tuning.labelZoomThreshold.literal(),
+            "labelAllUnderNodes" to tuning.labelAllUnderNodes.literal(),
+            "labelCulling" to tuning.labelCulling.toString(),
+            "labelNeighboursOnFocus" to tuning.labelNeighboursOnFocus.toString(),
+            "labelFontScale" to tuning.labelFontScale.literal(),
+            "labelHysteresisCount" to tuning.labelHysteresisCount.literal(),
+            "labelHysteresisMargin" to tuning.labelHysteresisMargin.literal(),
+            "labelCullInterval" to tuning.labelCullInterval.literal(),
+        )
 
         private fun Float.literal(): String = "${this}f"
 

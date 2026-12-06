@@ -66,7 +66,7 @@ class MemoryGraphTuningStoreTest {
     }
 
     private companion object {
-        /** Barnes–Hut threshold and rebuild, cooling and heat frames, label degree, node count, hysteresis and interval. */
-        const val WHOLE_KNOBS = 8
+        /** Barnes–Hut threshold and rebuild, cooling and heat frames, steps per second, and four label counts. */
+        const val WHOLE_KNOBS = 9
     }
 }

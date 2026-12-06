@@ -216,13 +216,16 @@ class MemoryGraphTuningTest {
 
     @Test
     fun theCopiedKotlinBuildsTheSameTuning() {
-        // Every field the copy names, back through the same JSON a dev store keeps.
+        // Round-trip through the dev store JSON and spot-check the Copy Kotlin output.
         val tuned = MemoryGraphTuning()
         assertEquals(tuned, MemoryGraphTunings.decode(MemoryGraphTunings.encode(tuned)))
         val source = MemoryGraphTunings.kotlinSource(tuned)
         assertTrue("    repulsion = 3258.427f," in source)
-        assertTrue("    coolingFrames = 437.0f," in source)
-        assertTrue("MemoryGraphEdgeKind.Remembers to 0.009868421f" in source)
+        assertTrue("    coolingFrames = 240.0f," in source)
+        assertTrue("    maxFramesPerHeat = 300.0f," in source)
+        assertTrue("    stepsPerSecond = 30.0f," in source)
+        assertTrue("    sparseCooling = true," in source)
+        assertTrue("MemoryGraphEdgeKind.Remembers to 0.1f" in source)
     }
 
     @Test
