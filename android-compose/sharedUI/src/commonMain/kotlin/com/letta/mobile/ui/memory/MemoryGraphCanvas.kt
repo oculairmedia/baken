@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.memory
 
+import com.letta.mobile.ui.canvas.zoomFactorOrNull
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -169,10 +170,10 @@ internal fun MemoryGraphViewportState.handleGraphViewportGesture(event: PointerE
     val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return
     when (event.type) {
         PointerEventType.Scroll -> transform(change.position, Offset.Zero, exp(-change.scrollDelta.y * WHEEL_ZOOM_RATE))
-        PointerEventType.PanMove -> transform(change.position, change.panOffset, 1f)
+        PointerEventType.PanMove -> transform(change.position, -change.panOffset, 1f)
         PointerEventType.ScaleChange -> {
-            if (change.scaleFactor == 1f) return
-            transform(change.position, Offset.Zero, change.scaleFactor)
+            val factor = change.zoomFactorOrNull() ?: return
+            transform(change.position, Offset.Zero, factor)
         }
         else -> return
     }

@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.window
 
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
 import dev.nucleusframework.window.tao.TaoMonitors
 import java.io.File
 import java.time.LocalDateTime
@@ -27,6 +28,14 @@ internal fun phonePreviewZoomFor(deviceHeightDp: Int, frameDp: Int, monitors: Ph
     val needed = deviceHeightDp + 2 * frameDp
     if (available >= needed) return 1f
     return (floor(available / needed / ZOOM_STEP) * ZOOM_STEP).toFloat().coerceAtLeast(MIN_ZOOM)
+}
+
+/** Fits a desktop preview within the primary monitor's logical work area. */
+fun fitPhonePreviewWindow(size: DpSize): DpSize = fitPhonePreviewWindow(size, TaoPhoneMonitorWorkArea())
+
+internal fun fitPhonePreviewWindow(size: DpSize, monitors: PhoneMonitorWorkArea): DpSize {
+    val area = monitors.primaryWorkArea() ?: return size
+    return DpSize(minOf(size.width, area.right - area.left), minOf(size.height, area.bottom - area.top))
 }
 
 internal fun interface PhoneMonitorWorkArea {

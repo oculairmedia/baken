@@ -760,7 +760,7 @@ internal object CanvasWorkspaceSupport {
     ): Boolean {
         val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return false
         val factor = when (event.type) {
-            PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f } ?: return false
+            PointerEventType.ScaleChange -> change.zoomFactorOrNull() ?: return false
             PointerEventType.Scroll -> {
                 val modifiers = event.keyboardModifiers
                 if (!modifiers.isCtrlPressed && !modifiers.isMetaPressed) return false
