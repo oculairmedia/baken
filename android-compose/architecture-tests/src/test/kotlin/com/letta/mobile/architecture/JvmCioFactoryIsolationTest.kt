@@ -5,7 +5,7 @@ import kotlin.io.path.invariantSeparatorsPathString
 import org.junit.jupiter.api.Test
 
 /** Keeps JVM CIO clients and engines on the shared OS trust and proxy policy. */
-class JvmCioPolicyTest {
+class JvmCioFactoryIsolationTest {
     @Test
     fun `production code acquires CIO through the platform factory`() {
         val root = Path.of(requireNotNull(System.getProperty("architecture.projectRoot"))).toAbsolutePath().normalize()
