@@ -26,9 +26,7 @@ internal data class DestinationNucleusActions(
     val onDownloadUpdate: () -> Unit,
     val onInstallUpdate: () -> Unit,
     val onRefreshSystemInfo: () -> Unit,
-    val onAutoLaunchChanged: (Boolean) -> Unit,
-    val onStartHiddenAtLoginChanged: (Boolean) -> Unit,
-    val onOpenAutoLaunchSettings: () -> Unit,
+    val login: com.letta.mobile.data.desktop.lifecycle.DesktopLoginActions,
     val onTestNotification: () -> Unit,
 )
 
