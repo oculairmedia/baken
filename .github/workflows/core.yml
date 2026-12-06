@@ -1,8 +1,8 @@
 name: Rust core
 
 # The greenfield Rust core (core/) and the contract fixtures it runs (docs/reference/contracts/).
-# Runs on every PR and every main push: the `changes` job applies the Rust path
-# filter at the job level so `rust-core-pass` can be a REQUIRED status check —
+# Runs on every PR and every main push: the `changes` job applies the Rust and host
+# contract path filters at the job level so `rust-core-pass` can be a REQUIRED status check —
 # a trigger-level `paths:` filter never reported on PRs that touch no Rust
 # path, which would leave a required context pending forever (the same reason
 # iroh-probe.yml moved its filter into a `changes` job).
@@ -38,20 +38,21 @@ jobs:
     timeout-minutes: 10
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
+      host: ${{ steps.filter.outputs.host }}
     steps:
       - uses: actions/checkout@v4
         with:
           # Full history so the PR base / previous main commit is present for
           # the diff (same as the path gates in android.yml and iroh-probe.yml).
           fetch-depth: 0
-      - name: Resolve whether Rust paths changed
+      - name: Resolve Rust and host contract scope
         id: filter
         shell: bash
         run: |
           set -euo pipefail
           event="${{ github.event_name }}"
           if [ "$event" = "workflow_dispatch" ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"
+            printf "rust=true\nhost=true\n" >> "$GITHUB_OUTPUT"
             echo "Rust core: full run (manual dispatch)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -69,7 +70,7 @@ jobs:
               base="origin/${{ github.base_ref }}"
             else
               # Unresolvable previous tip (e.g. the zero SHA of a branch creation): run in full.
-              echo "rust=true" >> "$GITHUB_OUTPUT"
+              printf "rust=true\nhost=true\n" >> "$GITHUB_OUTPUT"
               echo "Rust core: could not resolve the previous main commit; running the Rust jobs in full." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -82,16 +83,16 @@ jobs:
             exit 1
           fi
           printf 'changed files:\n%s\n' "$changed"
+          rust=false
+          host=false
           if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-            echo "Rust core: Rust paths changed vs ${base}; running the Rust jobs." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "rust=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "Rust core: skipped on this run."
-              echo "No file changed vs ${base} touches core/**, docs/reference/contracts/**, the generated uniffi bindings, this workflow or .github/actions/baken-core/**; rust-core-pass stays green by design."
-            } >> "$GITHUB_STEP_SUMMARY"
+            rust=true
+            host=true
+          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/com/letta/mobile/data/node/core/|src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
+            host=true
           fi
+          printf 'rust=%s\nhost=%s\n' "$rust" "$host" >> "$GITHUB_OUTPUT"
+          echo "Rust core scope vs ${base}: workspace=$rust, host contracts=$host." >> "$GITHUB_STEP_SUMMARY"
 
   rust:
     name: fmt, clippy, test, wasm32
@@ -132,9 +133,9 @@ jobs:
   ffi:
     name: core-ffi library, bindings, size
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.host == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: core
@@ -150,6 +151,21 @@ jobs:
         uses: ./.github/actions/baken-core
         with:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Set up Java for the Kotlin core contract
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - name: Run the Kotlin core membership contract
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Generated Kotlin bindings match the library
         run: |
           # The shipped Linux library has its symbols stripped, and UniFFI reads its metadata from them:
@@ -187,9 +203,9 @@ jobs:
   ffi-windows:
     name: core-ffi for Windows (x86_64-pc-windows-msvc)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.host == 'true'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       FFI_SIZE_BUDGET_BYTES: '16777216'
     steps:
@@ -201,6 +217,21 @@ jobs:
         uses: ./.github/actions/baken-core
         with:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Set up Java for the Kotlin core contract
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - name: Run the Kotlin core membership contract
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Size report (report-only)
         shell: bash
         env:
@@ -254,35 +285,35 @@ jobs:
           echo "APK delta ${{ matrix.abi }}: $stored bytes stored, $deflated bytes deflated (estimate)"
           echo "### APK delta ${{ matrix.abi }} (estimate): $stored bytes stored, $deflated bytes deflated" >> "$GITHUB_STEP_SUMMARY"
 
-  # Single stable context for branch protection (mirrors android.yml's
-  # build-apk-pass): green when no Rust path changed (the Rust jobs skip by
-  # design) or when `rust` passed; red when `rust` failed or was cancelled, and
-  # when the `changes` job itself could not decide the scope. This workflow
-  # runs on every PR, so the context reports on every PR — that is what makes
-  # it safe to require, unlike the old trigger-level `paths:` filter.
+  # A stable required context for every PR. Each in-scope workspace or host
+  # job must succeed. The Android library and size check has its own lane.
   rust-core-pass:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, rust]
+    needs: [changes, rust, ffi, ffi-windows]
     if: always()
     steps:
       - name: Verify the Rust core gate
         run: |
+          set -euo pipefail
           changes_result="${{ needs.changes.result }}"
           rust_scope="${{ needs.changes.outputs.rust }}"
+          host_scope="${{ needs.changes.outputs.host }}"
           rust_result="${{ needs.rust.result }}"
-          echo "changes job: ${changes_result} (rust scope: ${rust_scope})"
-          echo "rust job: ${rust_result}"
-          if [ "${changes_result}" != "success" ]; then
-            echo "the changes job did not succeed (${changes_result}); the Rust scope is unknown"
-            exit 1
-          fi
-          if [ "${rust_scope}" != "true" ]; then
-            echo "no Rust path changed; the Rust jobs were skipped by design"
-            exit 0
-          fi
-          if [ "${rust_result}" != "success" ]; then
-            echo "the rust job did not succeed (${rust_result})"
-            exit 1
-          fi
-          echo "the rust job succeeded"
+          linux_result="${{ needs.ffi.result }}"
+          windows_result="${{ needs.ffi-windows.result }}"
+          echo "changes: $changes_result"
+          echo "Rust workspace ($rust_scope): $rust_result"
+          echo "Host contracts ($host_scope): Linux $linux_result, Windows $windows_result"
+          test "$changes_result" = success
+
+          require_success_if_in_scope() {
+            case "$1" in
+              true) test "$2" = success ;;
+              false) test "$2" = skipped ;;
+              *) return 1 ;;
+            esac
+          }
+          require_success_if_in_scope "$rust_scope" "$rust_result"
+          require_success_if_in_scope "$host_scope" "$linux_result"
+          require_success_if_in_scope "$host_scope" "$windows_result"

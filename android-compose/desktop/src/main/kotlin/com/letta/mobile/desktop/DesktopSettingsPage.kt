@@ -26,6 +26,7 @@ import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
+import com.letta.mobile.ui.settings.rememberCoreNodeDiagnostics
 import com.letta.mobile.ui.settings.rememberHostAppearanceSettings
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.shellSettingsPage
@@ -38,12 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Container (letta-mobile-ckmub.3.12, hard cut S10): the desktop's Settings destination is the shared
- * SettingsPage. This only binds the desktop's services to it: the backend store, the bundled runtime
- * controllers, the directory pickers, Nucleus (updates, start at login, notifications, telemetry)
- * and the chat/permission/notification preferences. Every row is drawn by sharedUI.
- */
+/** Binds desktop services and file pickers to the shared Settings page. */
 internal fun desktopSettingsPage(
     inputs: DesktopSettingsInputs,
     actions: DesktopSettingsActions,
@@ -93,11 +89,13 @@ private fun desktopContributions(inputs: DesktopSettingsInputs, actions: Desktop
     LiveSystemInfo(actions.nucleus.onRefreshSystemInfo)
     val nucleus = inputs.nucleus
     val about = desktopAboutSections(nucleus, actions.nucleus, inputs.state.featureReadiness)
+    val coreDiagnostics = rememberCoreNodeDiagnostics(LocalDesktopCoreIdentity.current?.diagnostics)
     return backend + listOf(
         SettingsContribution(SettingsGroup.Appearance, railSection(inputs.railRecencyDays, actions.onRailRecencyDaysChange)),
         SettingsContribution(SettingsGroup.Appearance, rememberSystemAppearance()),
         SettingsContribution(SettingsGroup.Notifications, desktopNotificationsSection(nucleus, actions.nucleus.onTestNotification)),
-    ) + about.map { SettingsContribution(SettingsGroup.About, it) } + rememberPluginsContributions(actions.pluginViews, actions.onOpenPlugins)
+    ) + about.map { SettingsContribution(SettingsGroup.About, it) } + listOfNotNull(coreDiagnostics) +
+        rememberPluginsContributions(actions.pluginViews, actions.onOpenPlugins)
 }
 
 /** The bundled runtime's sections, with the two folder pickers they open. */

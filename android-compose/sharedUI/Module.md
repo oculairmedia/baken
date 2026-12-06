@@ -84,6 +84,10 @@ Reusable chat identity, orb/layout and queued-send components. Consume these com
 
 Branch/name dialogs and message menus. MessageMenuActions and dialog callbacks are the integration seams; menu code must not decide backend branch support independently of supplied capabilities.
 
+# Package com.letta.mobile.ui.chat.fontscale
+
+Shared chat font zoom for modifier-wheel and pinch. Hosts bind the accumulated scale to their density and preferences. Canvas regions and nested zoom surfaces retain their own gestures.
+
 # Package com.letta.mobile.ui.chat.media
 
 Inline audio, video and file cards for attachments the agent shares, built from shared pieces: one frame, one transport row (play/pause, scrubber, elapsed and total time, mute), one status line and one open-elsewhere action, over the sharedLogic `MediaPlayer` port. The timeline rows reach it through their single attachment entry point, which keeps images on the existing grid and viewer. Every platform plays through Nucleus media (`NucleusMediaEngine` over `nucleus.media-engine` and `nucleus.media-player`) behind the port, and the video card draws the Nucleus surface: Media3 on Android, Media Foundation, AVFoundation or the system's GStreamer 1.20+ on desktop, an HTML media element on the web. Only inline staging is per platform (`data:` URIs on Android and the web, a temporary file on desktop) and, on desktop Linux without a usable GStreamer, the cards say what to install instead of offering controls. The page provides the coordinator that keeps one item playing and yields to voice mode.
@@ -299,7 +303,7 @@ Reusable search scaffold, models and anchored/inline wrappers. Supply search mod
 
 # Package com.letta.mobile.ui.settings
 
-Settings sections, search, rows and backend-connection presentation. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
+Settings sections, search, rows and backend-connection presentation. Desktop can supply an optional read-only Rust core membership section. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
 
 # Package com.letta.mobile.ui.share
 
@@ -449,6 +453,8 @@ Tokens for node-link graph views drawn on a Canvas (the memory graph): edge stro
 # Package com.letta.mobile.ui.window
 
 Secondary desktop windows (pop-out alerts, developer tools) for shared UI that cannot name the host's window toolkit. A caller describes the window with SecondaryWindowSpec and opens it through LocalSecondaryWindowHost, which the desktop provides; where no host is provided (tests, previews) the local is null and callers draw inside the current window instead.
+
+The JVM phone preview sizes itself from the primary monitor's logical work area. Its native screenshot port returns PNG bytes for the app's uniquely titled window, where window capture is supported.
 
 # Package com.letta.mobile.ui.document.workspace
 

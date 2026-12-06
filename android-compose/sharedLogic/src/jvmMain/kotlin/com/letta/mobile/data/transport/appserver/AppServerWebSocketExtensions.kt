@@ -13,7 +13,7 @@ import io.ktor.websocket.WebSocketDeflateExtension
  * `ktor-websockets-jvm` shared commons (package `io.ktor.websocket`), which
  * commonMain cannot see.
  *
- * Call sites that talk to the App Server on a JVM-or-desktop HttpClient(CIO)
+ * Call sites that talk to the App Server through the shared JVM CIO client factory
  * should call [applyAppServerDefaults] instead of [applyAppServerFrameLimits]
  * so they get BOTH the frame ceiling and the permessage-deflate extension.
  *

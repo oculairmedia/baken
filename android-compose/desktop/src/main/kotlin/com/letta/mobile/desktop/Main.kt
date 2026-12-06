@@ -13,13 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.rememberWindowState
+import com.letta.mobile.data.node.core.CoreIdentityProcess
+import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
+import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
+import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
@@ -51,6 +56,7 @@ internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.P
 
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
 private val AOT_TRAINING_SETTLE = 15.seconds
+internal val LocalDesktopCoreIdentity = staticCompositionLocalOf<CoreIdentityProcess?> { null }
 
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
     // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
@@ -69,26 +75,25 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
-            this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
-            { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
-            { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-        ).start()
-        // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it
-        // via ContentProvider; Desktop (and any future WasmJS) call this wrapper. See KotzillaKmpMonitoring.kt.
-        com.letta.mobile.data.observability.startKotzillaMonitoring()
-        // Phone preview (`:desktop:runPhone`, docs/development/phone-preview.md): the same app in a
-        // phone-sized window. Off unless the launch asks for it; the normal launch below is untouched.
-        if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
-            com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
-            return@runBlocking
+        withCoreIdentity(DesktopIrohIdentity::loadOrCreate) { coreIdentity ->
+            com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
+                this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
+                { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
+                { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
+                afterPrewarm = { coreIdentity?.start() },
+            ).start()
+            // Start observability before composing, so it captures startup.
+            com.letta.mobile.data.observability.startKotzillaMonitoring()
+            if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
+                com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
+                return@withCoreIdentity
+            }
+            if (Platform.Current == Platform.Windows) {
+                System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
+                WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
+            }
+            runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity)
         }
-        if (Platform.Current == Platform.Windows) {
-            System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
-            WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
-        }
-        val activationHandler = DesktopWindowActivationHandler()
-        runDesktopApplication(args, activationHandler)
     }
 }
 
@@ -96,6 +101,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
 private fun runDesktopApplication(
     args: Array<String>,
     activationHandler: DesktopWindowActivationHandler,
+    coreIdentity: CoreIdentityProcess?,
 ) {
     val deepLinkSequence = AtomicLong()
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
@@ -116,24 +122,19 @@ private fun runDesktopApplication(
                 activationHandler.showUserThatAppIsRunning()
             }
             var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
-            // Lifted the same way as windowTitle: LettaDesktopApp owns the live
-            // chat/shell state the header needs (identity block + sidebar
-            // toggle), but the header itself renders in the custom title bar,
-            // which is a composition sibling — not a descendant — of
-            // LettaDesktopApp. See letta-mobile-3arhe.1.
+            // The title bar reads the live identity and sidebar controls from its sibling shell.
             val headerChrome = remember { mutableStateOf<com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState?>(null) }
             val mascots = remember { com.letta.mobile.ui.mascot.MascotIdentityRegistry() }
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            val desktopDensity = rememberDesktopDensity() // pointer preference; the window owns platform density
-            val highContrastPref = remember { com.letta.mobile.ui.theme.HighContrastPreference(DesktopPreferences.store) }
             CompositionLocalProvider(
-                LocalDensity provides desktopDensity,
+                LocalDensity provides rememberDesktopDensity(),
+                LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
                 LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
                 LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
-                com.letta.mobile.ui.theme.LocalHighContrastPreference provides highContrastPref,
+                com.letta.mobile.ui.theme.LocalHighContrastPreference provides remember { HighContrastPreference(DesktopPreferences.store) },
                 // The native Rive bridge draws every live mascot; the shared MascotAvatar reads it here,
                 // with the window-owned registry of identities, presence and the pointer.
                 com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,

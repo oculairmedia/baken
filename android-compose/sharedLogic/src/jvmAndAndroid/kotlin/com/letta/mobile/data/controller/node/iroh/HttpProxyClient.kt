@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
+import com.letta.mobile.data.transport.http.platformCioHttpClient
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.readUtf8AtMost
@@ -166,7 +167,7 @@ class HttpUrlConnectionAdminProxyTransport(
     /** PATCH via ktor CIO (HttpURLConnection cannot send PATCH on any JDK). */
     private fun executePatchViaKtor(url: String, body: String?): AdminProxyTransportResponse =
         kotlinx.coroutines.runBlocking {
-            io.ktor.client.HttpClient(io.ktor.client.engine.cio.CIO).use { client ->
+            platformCioHttpClient(url).use { client ->
                 // prepareRequest + execute streams the body; request() would save all of it first.
                 client.prepareRequest(url) {
                     this.method = io.ktor.http.HttpMethod.Patch

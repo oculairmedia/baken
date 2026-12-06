@@ -569,6 +569,7 @@ nucleus.application {
 
     // -PbakenCoreSlice=true runs the opt-in Rust core slice at startup (CoreSliceLauncher); off by default.
     providers.gradleProperty("bakenCoreSlice").orNull?.let { jvmArgs("-Dbaken.coreSlice=$it") }
+    providers.systemProperty("baken.coreNode").orNull?.let { jvmArgs("-Dbaken.coreNode=$it") }
 
     // -PreproNewCanvas=<rounds> drives the new-canvas crash in the real shell (see LettaDesktopApp).
     providers.gradleProperty("reproNewCanvas").orNull?.let { jvmArgs("-Dletta.repro.newCanvas=$it") }
