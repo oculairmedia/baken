@@ -229,16 +229,19 @@ private fun LiveVoiceCommand.Playback.toProgress(): List<LiveEvent> = progress.m
     )
 }
 
-private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? {
-    return when (type) {
-        LiveEventType.SESSION_CREATED -> LiveVoiceEvent.Ready
-        LiveEventType.RESPONSE_DONE -> LiveVoiceEvent.ResponseDone
-        LiveEventType.END_PROPOSED -> LiveVoiceEvent.AutoEndProposed
-        LiveEventType.ENDED -> LiveVoiceEvent.Ended
-        LiveEventType.ERROR -> LiveVoiceEvent.Error(liveError(error?.code))
-        LiveEventType.ITEM_DONE -> item?.toDone()
-        else -> toSpeechEvent() ?: toOutputEvent()
-    }
+private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? = when (type) {
+    LiveEventType.ITEM_DONE -> item?.toDone()
+    LiveEventType.ERROR -> LiveVoiceEvent.Error(liveError(error?.code))
+    else -> type.toSessionEvent() ?: toSpeechEvent() ?: toOutputEvent()
+}
+
+/** The session-level events that carry no payload. */
+private fun LiveEventType.toSessionEvent(): LiveVoiceEvent? = when (this) {
+    LiveEventType.SESSION_CREATED -> LiveVoiceEvent.Ready
+    LiveEventType.RESPONSE_DONE -> LiveVoiceEvent.ResponseDone
+    LiveEventType.END_PROPOSED -> LiveVoiceEvent.AutoEndProposed
+    LiveEventType.ENDED -> LiveVoiceEvent.Ended
+    else -> null
 }
 
 private fun LiveEvent.toSpeechEvent(): LiveVoiceEvent? = when (type) {

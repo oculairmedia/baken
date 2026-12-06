@@ -51,14 +51,33 @@ private const val SEED = "reference-opening-turn"
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceReferenceTest {
     @Test
-    fun manualOpening() = runTest { Replay(this, "a1_call8443").runManual() }
+    fun manualOpening() = runTest { assertReached(Replay(this, "a1_call8443").runManual(), CALL_BOUNDARIES) }
 
     @Test
-    fun decideToLiveOpening() = runTest { Replay(this, "b1_handsfree8444").runEscalation() }
+    fun decideToLiveOpening() = runTest { assertReached(Replay(this, "b1_handsfree8444").runEscalation(), HANDOFF_BOUNDARIES) }
 
     @Test
-    fun interruptedOpening() = runTest { Replay(this, "c3_interrupt_call8443").runInterrupt() }
+    fun interruptedOpening() = runTest { assertReached(Replay(this, "c3_interrupt_call8443").runInterrupt(), CALL_BOUNDARIES) }
+
+    /** The client reached every boundary this path passes through; a manual call has no triage, so no transcript, route or seed. */
+    private fun assertReached(result: ReplayResult, expected: List<String>) {
+        assertEquals(emptyList(), expected.filter { it in result.missing }, "boundaries the client never reached in ${result.run}")
+    }
+
+    private companion object {
+        val CALL_BOUNDARIES = listOf("last_voiced_input", "first_reply_audio", "first_rendered")
+        val HANDOFF_BOUNDARIES = CALL_BOUNDARIES + listOf("final_transcript", "route_decision", "seed_received")
+    }
 }
+
+/** When an item's audio arrives and when the speaker has rendered it, in reference milliseconds. */
+private class PlayTiming(val audioMs: Long, val renderedMs: Long)
+
+/** Whether an item counts as the reply the reference timed, and the words it carries. */
+private class PlayedReply(val counted: Boolean = true, val text: String = "")
+
+/** What one replay reached: the reference run's name and the reference boundaries the client never reached. */
+private class ReplayResult(val run: String, val missing: List<String>)
 
 private class Reference(private val run: String) {
     private val relative = "docs/reference/contracts/fixtures/voice-live-reference"
@@ -140,12 +159,12 @@ private class Replay(private val scope: TestScope, private val run: String) {
     suspend fun runManual() = report {
         beginManual()
         val offset = ref.at("first_reply_audio")
-        play("greeting", -1_000, -900, ref.clip(-20_000, 2_000), count = false)
+        play("greeting", PlayTiming(-1_000, -900), ref.clip(-20_000, 2_000), PlayedReply(counted = false))
         event("input_audio_buffer.speech_started")
         at(0); mark("last_voiced_input")
         event("input_audio_buffer.speech_stopped")
         // The capture has one answered response, including its audible lookup filler.
-        play("opening", offset, ref.at("first_rendered"), ref.clip(offset, 8_500), text = ref.answer)
+        play("opening", PlayTiming(offset, ref.at("first_rendered")), ref.clip(offset, 8_500), PlayedReply(text = ref.answer))
         assertEquals(listOf("opening"), renderedItems, "post-greeting rendered reply items")
         assertTrue(host.sent.any { "input_audio_buffer.append" in it }, "opening microphone turn reached the wire")
     }
@@ -166,7 +185,7 @@ private class Replay(private val scope: TestScope, private val run: String) {
         at(ref.at("seed_received")); mark("seed_received")
         event("session.created")
         val audio = ref.at("first_reply_audio")
-        play("seeded-opening", audio, ref.at("first_rendered"), ref.clip(audio, 16_000), text = ref.answer)
+        play("seeded-opening", PlayTiming(audio, ref.at("first_rendered")), ref.clip(audio, 16_000), PlayedReply(text = ref.answer))
         assertEquals(listOf("seeded-opening"), renderedItems, "the seeded opening question is answered once")
     }
 
@@ -203,7 +222,7 @@ private class Replay(private val scope: TestScope, private val run: String) {
         assertEquals(opens, speaker.opens, "no stale output reopened the speaker")
         event("input_audio_buffer.speech_stopped")
         val next = ref.trace.obj("reply_items").obj("38.1").text("first_t").toLong()
-        play("38.1", next, next + 223, ref.clip(next, 5_500))
+        play("38.1", PlayTiming(next, next + 223), ref.clip(next, 5_500))
         assertEquals(listOf("38.1"), renderedItems, "a new item renders after the flush")
     }
 
@@ -215,18 +234,18 @@ private class Replay(private val scope: TestScope, private val run: String) {
         event("session.created")
     }
 
-    private fun play(id: String, audioMs: Long, renderedMs: Long, opus: ByteArray, count: Boolean = true, text: String = "") {
-        at(audioMs)
+    private fun play(id: String, timing: PlayTiming, opus: ByteArray, reply: PlayedReply = PlayedReply()) {
+        at(timing.audioMs)
         val before = speaker.submitted
         val previousStream = speaker.opens
         submit(id, opus)
         until("decoded samples for $id") { speaker.submitted > if (speaker.opens == previousStream) before else 0 }
-        if (count) mark("first_reply_audio")
-        if (text.isNotEmpty()) event("response.audio_transcript.delta", id, text)
-        at(renderedMs)
+        if (reply.counted) mark("first_reply_audio")
+        if (reply.text.isNotEmpty()) event("response.audio_transcript.delta", id, reply.text)
+        at(timing.renderedMs)
         speaker.render(speaker.submitted)
         assertTrue(speaker.rendered > if (speaker.opens == previousStream) before else 0, "sample render boundary for $id")
-        if (count) {
+        if (reply.counted) {
             renderedItems += id
             mark("first_rendered")
         }
@@ -261,9 +280,10 @@ private class Replay(private val scope: TestScope, private val run: String) {
         }
         assertTrue(condition(), "$boundary within 5 seconds (mode=${h.state})")
     }
-    private inline fun report(block: () -> Unit) {
+    private inline fun report(block: () -> Unit): ReplayResult {
         try {
             block()
+            return ReplayResult(run, ref.times.keys.filter { it !in observed })
         } finally {
             h.controller.stop()
             scope.runCurrent()
