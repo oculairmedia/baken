@@ -1,7 +1,7 @@
 package com.letta.mobile.desktop.phone
 
 import androidx.compose.ui.ExperimentalComposeUiApi
-import com.letta.mobile.desktop.rememberDesktopWindowState
+import com.letta.mobile.ui.window.rememberDesktopWindowState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
