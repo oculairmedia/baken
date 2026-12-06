@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -146,7 +147,7 @@ private fun Modifier.nodeDrag(
     }
 }
 
-/** Pinch/drag on touch, drag + wheel on desktop; pointer hover reports where it is (null on exit). */
+/** Touch and trackpad pan/zoom, mouse-wheel zoom and pointer hover. */
 private fun Modifier.graphGestures(state: MemoryGraphViewportState, onHover: (Offset?) -> Unit): Modifier =
     pointerInput(state) {
         detectTransformGestures { centroid, pan, zoom, _ -> state.transform(centroid, pan, zoom) }
@@ -156,16 +157,26 @@ private fun Modifier.graphGestures(state: MemoryGraphViewportState, onHover: (Of
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull() ?: continue
                 when (event.type) {
-                    PointerEventType.Scroll -> {
-                        state.transform(change.position, Offset.Zero, exp(-change.scrollDelta.y * WHEEL_ZOOM_RATE))
-                        change.consume()
-                    }
                     PointerEventType.Move -> onHover(if (change.pressed) null else change.position)
                     PointerEventType.Exit -> onHover(null)
-                    else -> Unit
+                    else -> state.handleGraphViewportGesture(event)
                 }
             }
         }
     }
+
+internal fun MemoryGraphViewportState.handleGraphViewportGesture(event: PointerEvent) {
+    val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return
+    when (event.type) {
+        PointerEventType.Scroll -> transform(change.position, Offset.Zero, exp(-change.scrollDelta.y * WHEEL_ZOOM_RATE))
+        PointerEventType.PanMove -> transform(change.position, change.panOffset, 1f)
+        PointerEventType.ScaleChange -> {
+            if (change.scaleFactor == 1f) return
+            transform(change.position, Offset.Zero, change.scaleFactor)
+        }
+        else -> return
+    }
+    change.consume()
+}
 
 private const val WHEEL_ZOOM_RATE = 0.12f
