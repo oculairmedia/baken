@@ -175,7 +175,13 @@ jobs:
           if-no-files-found: error
 
       - name: Test generated native-binding metadata on the desktop classpath
-        run: ./gradlew :desktop:test --tests '*NativeBindingMetadataTest'
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # Desktop test resources also build the Mermaid library with Cargo.
+            msvc_bin="$(dirname "$(command -v cl.exe)")"
+            export PATH="$msvc_bin:$PATH"
+          fi
+          ./gradlew :desktop:test --tests '*NativeBindingMetadataTest'
 
       # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
       # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
