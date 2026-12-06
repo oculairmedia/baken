@@ -40,6 +40,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
+import com.letta.mobile.ui.theme.HighContrastPreference
+import com.letta.mobile.ui.theme.LocalHighContrastPreference
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
 /**
@@ -148,15 +150,13 @@ private fun runDesktopApplication(
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            val desktopDensity = rememberDesktopDensity() // pointer preference; the window owns platform density
-            val highContrastPref = remember { com.letta.mobile.ui.theme.HighContrastPreference(DesktopPreferences.store) }
             CompositionLocalProvider(
-                LocalDensity provides desktopDensity,
+                LocalDensity provides rememberDesktopDensity(),
                 LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
                 LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
                 LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
-                com.letta.mobile.ui.theme.LocalHighContrastPreference provides highContrastPref,
+                LocalHighContrastPreference provides remember { HighContrastPreference(DesktopPreferences.store) },
                 // The native Rive bridge draws every live mascot; the shared MascotAvatar reads it here,
                 // with the window-owned registry of identities, presence and the pointer.
                 com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,
@@ -180,21 +180,14 @@ private fun runDesktopApplication(
                         state = rememberWindowState(width = DesktopWindowTokens.mainWidth, height = DesktopWindowTokens.mainHeight),
                         header = headerChrome,
                     ) {
-                        LaunchedEffect(nucleusWindow) {
-                            activationHandler.attach(nucleusWindow)
-                            // Windows 11 standard rounded corners + outline on the
-                            // undecorated frame.
-                            DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
-                            activationHandler.completeHides(nucleusWindow)
+                        val shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
+                            DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
                         }
-                        // Unattended launches only (CI smoke, native metadata tracing).
-                        DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
+                        DesktopMainWindowEffects(shell, activationHandler) { link ->
                             deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
                         }
                         DesktopMainWindowContent(
-                            shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
-                                DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
-                            },
+                            shell = shell,
                             mascots = mascots,
                             onActiveTitleChange = { windowTitle = it },
                             onHeaderChromeChange = { headerChrome.value = it },
@@ -207,6 +200,21 @@ private fun runDesktopApplication(
                 }
             }
         }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DesktopMainWindowEffects(
+    shell: DesktopAppShellBindings,
+    activationHandler: DesktopWindowActivationHandler,
+    onDeepLink: (String) -> Unit,
+) {
+    LaunchedEffect(shell.window) {
+        activationHandler.attach(shell.window)
+        DesktopWindowsChrome.applyStandardChrome(shell.window)
+        activationHandler.completeHides(shell.window)
+    }
+    DesktopUnattendedLaunchEffect(shell.quickQuery, shell.nucleusApplicationScope::exitApplication, onDeepLink)
 }
 
 @Composable
