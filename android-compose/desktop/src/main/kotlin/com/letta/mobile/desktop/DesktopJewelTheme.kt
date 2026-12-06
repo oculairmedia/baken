@@ -2,7 +2,6 @@ package com.letta.mobile.desktop
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -60,9 +59,10 @@ internal fun DesktopJewelTheme(content: @Composable () -> Unit) {
  * runtime). A pop-out is borderless and fixed-size, dragged by the area its content marks.
  */
 internal object DesktopSecondaryWindows : SecondaryWindowHost {
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     @Composable
     override fun Window(spec: SecondaryWindowSpec, onCloseRequest: () -> Unit, content: @Composable (dragArea: Modifier) -> Unit) {
-        val state = rememberWindowState(width = spec.size.width, height = spec.size.height)
+        val state = rememberDesktopWindowState(spec.size.width, spec.size.height)
         NucleusWindow(
             onCloseRequest = onCloseRequest, state = state, title = spec.title,
             undecorated = spec.popOut, resizable = !spec.popOut,

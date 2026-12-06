@@ -2,6 +2,8 @@ package com.letta.mobile.desktop
 
 import com.letta.mobile.ui.notify.DesktopNotifications
 import com.letta.mobile.ui.notify.nucleusDesktopNotifications
+import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
+import com.letta.mobile.desktop.data.DesktopPreferences
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchState
 import com.letta.mobile.data.update.DesktopUpdatePhase
@@ -38,6 +40,7 @@ internal data class DesktopNucleusState(
     val updateProgressPercent: Int = 0,
     val updateMessage: String? = null,
     val autoLaunchState: AutoLaunchState = AutoLaunchState.UNSUPPORTED,
+    val startHiddenAtLogin: Boolean = false,
     val notificationsAvailable: Boolean = false,
     val notificationMessage: String? = null,
     val system: DesktopSystemSnapshot = DesktopSystemSnapshot(),
@@ -80,12 +83,18 @@ internal class DesktopNucleusController(
             }
         }
         scope.launch(Dispatchers.IO) {
+            NativeDesktopLifecycle.connectivity().collect { connected ->
+                mutableState.update { it.copy(system = it.system.copy(connected = connected)) }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
             AutoLaunch.preload()
             val updateMessage = updater.consumeUpdateMessage()
             mutableState.update {
                 it.copy(
                     autoLaunchState = AutoLaunch.state(),
                     justUpdatedMessage = updateMessage,
+                    startHiddenAtLogin = DesktopPreferences.loginWindow.startHidden,
                 )
             }
             refreshSystemInfo()
@@ -103,6 +112,11 @@ internal class DesktopNucleusController(
             if (enabled) AutoLaunch.enable() else AutoLaunch.disable()
             mutableState.update { it.copy(autoLaunchState = AutoLaunch.state()) }
         }
+    }
+
+    fun setStartHiddenAtLogin(enabled: Boolean) {
+        DesktopPreferences.loginWindow.startHidden = enabled
+        mutableState.update { it.copy(startHiddenAtLogin = enabled) }
     }
 
     fun openAutoLaunchSettings() {
@@ -136,7 +150,7 @@ internal class DesktopNucleusController(
                         cpuTemperatureCelsius = cpuTemperature,
                         receivedBytes = networks.sumOf { network -> network.receivedBytes },
                         transmittedBytes = networks.sumOf { network -> network.transmittedBytes },
-                        connected = SystemInfo.connectivityInfo()?.isConnected,
+                        connected = it.system.connected,
                     ),
                 )
             }

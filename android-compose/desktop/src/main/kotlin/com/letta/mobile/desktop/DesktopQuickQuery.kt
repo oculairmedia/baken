@@ -7,10 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.ui.shell.header.UnifiedSearchSources
 import com.letta.mobile.ui.shell.palette.QuickQueryActions
 import com.letta.mobile.ui.shell.palette.QuickQueryPanel
@@ -128,14 +125,14 @@ internal fun quickQueryPrompt(text: String, ambientContext: String?): String {
  * (letta-mobile-ckmub.3.6); this window is its container. Dismisses on Esc or
  * focus loss.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DesktopQuickQueryWindow(coordinator: DesktopQuickQueryCoordinator) {
     val visible by coordinator.visible.collectAsState()
     if (!visible) return
-    val state = rememberWindowState(
+    val state = rememberDesktopWindowState(
         width = DesktopWindowTokens.quickQueryWidth,
         height = DesktopWindowTokens.quickQueryHeight,
-        position = WindowPosition(Alignment.Center),
     )
     Window(
         onCloseRequest = coordinator::close,

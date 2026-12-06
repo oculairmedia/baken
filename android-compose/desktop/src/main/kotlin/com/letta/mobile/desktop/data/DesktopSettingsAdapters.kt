@@ -127,6 +127,8 @@ class DesktopFileSecureSettingsStore(
  * write re-reads and replaces the whole file, so two instances would lose each other's keys.
  */
 internal object DesktopPreferences {
+    val loginWindow by lazy { com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference(store) }
+
     val store: SecureSettingsStore by lazy {
         DesktopFileSecureSettingsStore(defaultDesktopStateDirectory().resolve("desktop-preferences.properties"))
     }

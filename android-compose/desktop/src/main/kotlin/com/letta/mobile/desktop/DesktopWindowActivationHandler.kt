@@ -7,15 +7,18 @@ import java.util.concurrent.atomic.AtomicReference
 /** Shows and hides the main window for the tray, the single-instance restore and deep links. */
 internal class DesktopWindowActivationHandler {
     private val windowRef = AtomicReference<NucleusWindow?>()
+    private val restore = com.letta.mobile.data.desktop.lifecycle.DesktopWindowRestore()
+    val restoreRequested get() = restore.restoreRequested
     private val hidePending = AtomicBoolean(false)
 
     fun attach(window: NucleusWindow) {
         windowRef.set(window)
+        restore.attach { activateDesktopWindow(window) }
     }
 
     fun showUserThatAppIsRunning() {
         hidePending.set(false)
-        windowRef.get()?.let(::activateDesktopWindow)
+        restore.show()
     }
 
     /**

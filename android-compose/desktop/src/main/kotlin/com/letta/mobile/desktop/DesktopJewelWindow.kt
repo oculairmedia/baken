@@ -21,7 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.WindowState
+import dev.nucleusframework.window.tao.v2.WindowState
+import dev.nucleusframework.window.tao.v2.WindowScreenProvider
+import dev.nucleusframework.window.tao.v2.WindowBoundsProvider
+import dev.nucleusframework.window.tao.v2.WindowPositionProvider
+import dev.nucleusframework.window.tao.v2.WindowSizeProvider
+import dev.nucleusframework.window.tao.v2.rememberWindowState
+import dev.nucleusframework.window.macOSLargeCornerRadius
+import dev.nucleusframework.window.newFullscreenControls
 import com.letta.mobile.desktop.touch.recordTouchOrigin
 import com.letta.mobile.ui.components.foundation.LocalMenuActionScope
 import com.letta.mobile.ui.host.LettaHost
@@ -64,6 +71,7 @@ private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 internal fun DesktopJewelWindow(
     title: String,
     state: WindowState,
+    visible: Boolean,
     onCloseRequest: () -> Unit,
     header: State<ShellWorkspaceHeaderState?>,
     content: @Composable NucleusDecoratedWindowScope.() -> Unit,
@@ -82,13 +90,19 @@ internal fun DesktopJewelWindow(
                     state = state,
                     title = title,
                     icon = windowIcon,
-                    minimumSize = MinimumWindowSize,
+                    minSize = MinimumWindowSize,
+                    visible = visible,
+                    nativePopupLayers = true,
                     onPreviewKeyEvent = ingress::onPreviewKeyEvent,
                 ) {
                     // letta-mobile-ckmub.3.1: panes, tooltips and row menus as a pointer window draws them.
                     // The title bar gets the host too, so the header search's pane opens as a pointer popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
-                    BasicTitleBar(style = titleBarStyle, layoutPolicy = TitleBarLayoutPolicy.FillCenter) {
+                    BasicTitleBar(
+                        modifier = Modifier.newFullscreenControls().macOSLargeCornerRadius(),
+                        style = titleBarStyle,
+                        layoutPolicy = TitleBarLayoutPolicy.FillCenter,
+                    ) {
                         CompositionLocalProvider(LocalLettaHost provides lettaHost) {
                             DesktopTitleBarHeader(
                                 title = title,
@@ -177,4 +191,15 @@ private fun decoratedWindowStyle(colorScheme: ColorScheme) = DecoratedWindowStyl
         background = colorScheme.surfaceContainerLow,
     ),
     metrics = DecoratedWindowMetrics(borderWidth = 1.dp),
+)
+
+/** The v2 bridge delegates placement to the compositor on native Wayland. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWindowState(
+    initialScreenProvider = WindowScreenProvider.Primary,
+    initialBoundsProvider = WindowBoundsProvider(
+        sizeProvider = WindowSizeProvider.Fixed(width, height),
+        positionProvider = WindowPositionProvider.CenteredInScreenBounds,
+    ),
 )

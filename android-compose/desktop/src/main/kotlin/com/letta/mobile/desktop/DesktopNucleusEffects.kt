@@ -182,6 +182,7 @@ internal fun destinationNucleusActions(
     onRefreshSystemInfo = controller::refreshSystemInfo,
     onAutoLaunchChanged = controller::setAutoLaunch,
     onOpenAutoLaunchSettings = controller::openAutoLaunchSettings,
+    onStartHiddenAtLoginChanged = controller::setStartHiddenAtLogin,
     onTestNotification = {
         controller.sendTestNotification { activateDesktopWindow(window) }
     },
