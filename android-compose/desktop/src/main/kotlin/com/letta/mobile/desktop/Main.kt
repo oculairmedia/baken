@@ -7,6 +7,7 @@ import com.letta.mobile.desktop.data.DesktopPreferences
 import com.letta.mobile.ui.chat.surface.CanvasBubbleLayoutHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
+import dev.nucleusframework.application.NucleusApplicationScope
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
 import dev.nucleusframework.application.nucleusApplication
@@ -113,28 +115,14 @@ private fun runDesktopApplication(
     // installed copy instead of forwarding to it and exiting.
     nucleusApplication(args = args) {
             val nucleusScope = this
-            val watchdog = remember { DesktopStallMonitor(DesktopCrashReporter::logDiagnostic) }
-            androidx.compose.runtime.DisposableEffect(nucleusScope, watchdog) {
-                nucleusScope.onUnresponsive(watchdog::onUnresponsive)
-                nucleusScope.onResponsive(watchdog::onResponsive)
-                onDispose {
-                    nucleusScope.onUnresponsive {}
-                    nucleusScope.onResponsive {}
-                }
-            }
+            DesktopStallReportingEffect(nucleusScope)
             val initiallyVisible = remember { LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle) }
             val restoreRequested by activationHandler.restoreRequested.collectAsState()
             com.letta.mobile.ui.text.WarmDesktopSpellcheck()
             // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
             aotTraining(AOT_TRAINING_SETTLE)
-            onDeepLink { uri ->
+            DesktopActivationEffect(nucleusScope, activationHandler) { uri ->
                 deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
-                activationHandler.showUserThatAppIsRunning()
-            }
-            // A second launch with no deep link (desktop/Start Menu icon while
-            // the primary is hidden to the tray) must still restore the window.
-            SingleInstanceRestoreEffect {
-                activationHandler.showUserThatAppIsRunning()
             }
             var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
             // The title bar reads the live identity and sidebar controls from its sibling shell.
@@ -210,6 +198,32 @@ private fun runDesktopApplication(
                 }
             } }
         }
+}
+
+@Composable
+private fun DesktopStallReportingEffect(scope: NucleusApplicationScope) {
+    val watchdog = remember { DesktopStallMonitor(DesktopCrashReporter::logDiagnostic) }
+    DisposableEffect(scope, watchdog) {
+        scope.onUnresponsive(watchdog::onUnresponsive)
+        scope.onResponsive(watchdog::onResponsive)
+        onDispose {
+            scope.onUnresponsive {}
+            scope.onResponsive {}
+        }
+    }
+}
+
+@Composable
+private fun DesktopActivationEffect(
+    scope: NucleusApplicationScope,
+    activation: DesktopWindowActivationHandler,
+    onUri: (java.net.URI) -> Unit,
+) {
+    scope.onDeepLink { uri ->
+        onUri(uri)
+        activation.showUserThatAppIsRunning()
+    }
+    SingleInstanceRestoreEffect { activation.showUserThatAppIsRunning() }
 }
 
 @Composable
