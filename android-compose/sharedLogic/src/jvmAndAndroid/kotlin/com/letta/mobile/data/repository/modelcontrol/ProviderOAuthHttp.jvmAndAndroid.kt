@@ -1,22 +1,39 @@
 package com.letta.mobile.data.repository.modelcontrol
 
 import com.letta.mobile.data.transport.http.platformCioHttpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.cio.CIOEngineConfig
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Uses the token endpoint's proxy policy without adding default headers,
  * a logging plugin, or Letta credentials.
  */
-private val signInHttp = ProviderOAuthHttp { url, body ->
-    platformCioHttpClient(url) {
-        expectSuccess = false
-        followRedirects = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
-            connectTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+internal fun platformProviderOAuthHttp(
+    ioDispatcher: CoroutineDispatcher,
+    openClient: (String, HttpClientConfig<CIOEngineConfig>.() -> Unit) -> HttpClient = ::platformCioHttpClient,
+): ProviderOAuthHttp = ProviderOAuthHttp { url, body ->
+    withContext(ioDispatcher) {
+        openClient(url) {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+                connectTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+            }
+        }.use { client ->
+            ensureActive()
+            KtorProviderOAuthHttp(client).post(url, body)
         }
-    }.use { client -> KtorProviderOAuthHttp(client).post(url, body) }
+    }
 }
+
+private val signInHttp = platformProviderOAuthHttp(Dispatchers.IO)
 
 private const val SIGN_IN_REQUEST_TIMEOUT_MS = 30_000L
 
