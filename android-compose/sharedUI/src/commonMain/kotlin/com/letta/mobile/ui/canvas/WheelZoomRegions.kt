@@ -3,7 +3,6 @@ package com.letta.mobile.ui.canvas
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerInputChange
 
 /**
  * Screen regions that own Ctrl/Cmd + wheel or pinch. The chat font scale host defers to
@@ -26,7 +25,3 @@ class WheelZoomRegions {
 
 /** The host's registry, or null where no host turns Ctrl + wheel into UI zoom. */
 val LocalWheelZoomRegions = compositionLocalOf<WheelZoomRegions?> { null }
-
-/** A native pinch can be ignored without consuming the pointer when it has no usable scale. */
-internal fun PointerInputChange.zoomFactorOrNull(): Float? =
-    scaleFactor.takeIf { it.isFinite() && it > 0f && it != 1f }

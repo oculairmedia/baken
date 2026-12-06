@@ -1,6 +1,6 @@
 package com.letta.mobile.ui.chat.fontscale
 
-import com.letta.mobile.ui.canvas.zoomFactorOrNull
+import com.letta.mobile.ui.input.zoomFactorOrNull
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEvent
