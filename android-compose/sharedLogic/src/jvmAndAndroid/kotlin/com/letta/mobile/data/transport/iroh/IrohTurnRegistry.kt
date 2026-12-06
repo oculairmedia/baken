@@ -200,14 +200,14 @@ class IrohTurnRegistry() {
      * terminal (stop_reason with no run id) is the tail at most once per retirement: it consumes the
      * marker, so a later turn the App Server starts by itself still ends.
      */
-    internal fun claimRetiredLocalTurnTail(conversationId: IrohConversationId, wireTurnId: String?): Boolean {
+    internal fun claimRetiredLocalTurnTail(conversationId: IrohConversationId, wireTurnId: IrohTurnId?): Boolean {
         val retired = retiredLocalTurns[conversationId.value] ?: return false
         val (logicalTurnId, retiredAt) = retired
         if (clock() - retiredAt > RETIRED_RUN_TTL_MS) {
             retiredLocalTurns.remove(conversationId.value, retired)
             return false
         }
-        if (wireTurnId != null) return wireTurnId == logicalTurnId
+        if (wireTurnId != null) return wireTurnId.value == logicalTurnId
         return retiredLocalTurns.remove(conversationId.value, retired)
     }
 

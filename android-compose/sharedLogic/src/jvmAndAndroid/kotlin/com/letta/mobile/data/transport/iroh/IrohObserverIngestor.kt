@@ -208,7 +208,7 @@ internal class IrohObserverIngestor(
             return
         }
         if (isRetiredObserverRun(streamDelta, scope.conversationId)) return
-        if (isRetiredLocalTurnTail(streamDelta, received, scope.conversationId)) return
+        if (isRetiredLocalTurnTail(streamDelta, received, IrohConversationId(scope.conversationId))) return
         correlateAgentFrame(streamDelta)
         projectPassiveObserverDelta(scope, sanitizeAgentReturn(streamDelta, received))
     }
@@ -383,16 +383,15 @@ internal class IrohObserverIngestor(
     private fun isRetiredLocalTurnTail(
         streamDelta: AppServerInboundFrame.StreamDelta,
         received: AppServerReceivedFrame,
-        conversationId: String,
+        conversation: IrohConversationId,
     ): Boolean {
         val delta = streamDelta.delta as? JsonObject
         val wireTurn = streamDeltaTurnId(received.raw, delta)
-        val conversation = IrohConversationId(conversationId)
         val unstampedTerminal = wireTurn == null && isTerminalDeltaObject(delta) &&
             streamDeltaRunId(received.raw, delta) == null &&
-            observedTurns.active(ConversationId(conversationId)) == null
+            observedTurns.active(ConversationId(conversation.value)) == null
         val tail = when {
-            wireTurn != null -> turnRegistry.claimRetiredLocalTurnTail(conversation, wireTurn)
+            wireTurn != null -> turnRegistry.claimRetiredLocalTurnTail(conversation, IrohTurnId(wireTurn))
             unstampedTerminal -> turnRegistry.claimRetiredLocalTurnTail(conversation, null)
             else -> false
         }
@@ -402,7 +401,7 @@ internal class IrohObserverIngestor(
         }
         Telemetry.event(
             "IrohObserver", "ingest.skip_retired_local_tail",
-            "conversationId" attr conversationId,
+            "conversationId" attr conversation.value,
             "messageType" attr (delta?.string("message_type") ?: ""),
         )
         return true
