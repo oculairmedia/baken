@@ -155,6 +155,7 @@ private fun desktopPageHost(context: DesktopShellContext, frame: DesktopShellFra
         focus = ShellPageFocus(focus.selectedAgentId?.let(::AgentId), focus.selectedAgentName),
         pages = ShellHostPages(
             chat = ShellPageContent { _, modifier -> chat(modifier) },
+            connected = frame.chatState.hasBackendConnection(),
             settings = desktopSettingsPage(desktopSettingsInputs(context, frame), desktopSettingsActions(context)),
             plugins = desktopPluginsPage(core.bootstrap.dataBindings.pluginViews),
             slots = DesktopChannelsPageSlots,

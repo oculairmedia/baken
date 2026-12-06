@@ -42,6 +42,8 @@ import com.letta.mobile.ui.host.LettaConfirmPane
 import com.letta.mobile.ui.host.LettaConfirmRequest
 import com.letta.mobile.ui.host.LettaPane
 import com.letta.mobile.ui.host.LettaPaneKind
+import com.letta.mobile.ui.host.LocalPaneWindowClass
+import com.letta.mobile.ui.host.PaneWindowClass
 import com.letta.mobile.ui.schedules.ScheduleCalendarActions
 import com.letta.mobile.ui.schedules.ScheduleCalendarParams
 import com.letta.mobile.ui.schedules.ScheduleRail
@@ -86,7 +88,7 @@ internal fun rememberSchedulesData(state: SchedulesPageState, clock: ScheduleClo
     // `now` is intentionally not a key: one-shot crons resolve to a single instant when projected,
     // and re-resolving every tick would jump a just-fired one-shot a year ahead.
     val runHistory = state.scopedRunHistory().takeIf {
-        state.focusedAgentId == null || state.focusedAgentId == state.library.selectedAgentId
+        state.pageFocus == null || state.pageFocus == state.library.selectedAgentId
     }.orEmpty()
     val defs = remember(crons, state.library.schedules, state.scopeAgentId, clock.zone) {
         SchedulesPageModel.defs(crons, state.library.schedules, state.scopeAgentId, clock)
@@ -103,7 +105,7 @@ internal fun rememberSchedulesData(state: SchedulesPageState, clock: ScheduleClo
     val agentNames = remember(state.library.agents) { state.library.agents.associate { it.id.value to it.name } }
     val history = remember(historyDefs, clock, runHistory) { ScheduleProjection.history(historyDefs, clock.now, clock.zone, runHistory) }
     val leases = state.library.leases.takeIf {
-        state.focusedAgentId == null || state.focusedAgentId == state.library.selectedAgentId
+        state.pageFocus == null || state.pageFocus == state.library.selectedAgentId
     }.orEmpty()
     return SchedulesData(defs, historyDefs, defsById, clock, history, runHistory, cadence, agentNames, leases)
 }
@@ -247,13 +249,15 @@ internal fun SchedulesPageLayout(ui: SchedulesPageUi, input: SchedulesPageInput,
     val data = input.data
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag(SchedulesPageTags.PAGE)) {
         val wide = maxWidth >= LettaDimens.Pane.wideBreakpoint
+        // The shell pins the window's class; a page drawn on its own goes by its own width.
+        val switcherInHeader = wide || LocalPaneWindowClass.current == PaneWindowClass.Wide
         val docked = maxWidth >= CalendarDimens.railDockBreakpoint
         val view = ui.view(wide)
         val days = rememberCalendarDays(ui, view, data)
         val actions = ui.calendarActions(input.state.canCreate, data)
         val calendar = ScheduleCalendarParams(days, ui.today, ui.anchor, data.clock, data.cadenceById, actions, ui.linkedRun?.recordId)
         Column(Modifier.fillMaxSize()) {
-            SchedulesHeader(headerParams(ui, input, view, wide))
+            SchedulesHeader(headerParams(ui, input, view, SchedulesHeaderLayout(wide, switcherInHeader)))
             ui.leaseNotice?.let { notice ->
                 Text(notice, Modifier.padding(horizontal = lettaPageGutter(wide), vertical = LettaDimens.Space.sm))
             }
@@ -274,7 +278,7 @@ internal fun SchedulesPageLayout(ui: SchedulesPageUi, input: SchedulesPageInput,
                     ) { ScheduleRail(railParams(ui, input)) }
                 }
             }
-            if (!wide) SchedulesViewBar(view, ui::selectView)
+            if (!switcherInHeader) SchedulesViewBar(view, ui::selectView)
         }
         if (!docked && ui.rail !is ScheduleRailState.Overview) {
             LettaPane(LettaPaneKind.Sheet, onDismiss = { ui.rail = ScheduleRailState.Overview }, testTag = SchedulesPageTags.DETAIL_SHEET) {
@@ -290,11 +294,16 @@ private fun SchedulesPageUi.railShows(view: SchedulesView): Boolean {
     return view.docksOverview
 }
 
-private fun headerParams(ui: SchedulesPageUi, input: SchedulesPageInput, view: SchedulesView, wide: Boolean) = SchedulesHeaderParams(
+private fun headerParams(
+    ui: SchedulesPageUi,
+    input: SchedulesPageInput,
+    view: SchedulesView,
+    layout: SchedulesHeaderLayout,
+) = SchedulesHeaderParams(
     view = view,
     onView = ui::selectView,
     range = SchedulesRange(
-        label = CalendarRange.label(view, ui.anchor, compact = !wide),
+        label = CalendarRange.label(view, ui.anchor, compact = !layout.wide),
         onShift = { ui.shift(view, it) },
         onToday = { ui.anchor = ui.today },
         zone = CalendarLabels.zoneLabel(input.data.clock.zone, input.data.clock.now),
@@ -302,13 +311,13 @@ private fun headerParams(ui: SchedulesPageUi, input: SchedulesPageInput, view: S
     onNew = { ui.form = ScheduleFormDraft() }.takeIf { input.state.canCreate },
     options = input.options,
     refresh = SchedulesRefresh(input.state.library.isLoading, input.actions.onRefresh),
-    wide = wide,
+    layout = layout,
     filters = filterParams(ui, input),
 )
 
 private fun filterParams(ui: SchedulesPageUi, input: SchedulesPageInput) = SchedulesFilterParams(
     state = input.state,
-    onFilterAgent = input.actions.onFilterAgent,
+    onAllAgents = input.actions.onAllAgents,
     showPaused = ui.showPaused.takeIf { input.data.hasPaused },
     onTogglePaused = { ui.showPaused = !ui.showPaused },
 )
