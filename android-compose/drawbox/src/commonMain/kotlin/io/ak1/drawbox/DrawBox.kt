@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -583,8 +584,15 @@ fun DrawBox(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        if (event.type != PointerEventType.Scroll) continue
                         val change = event.changes.firstOrNull() ?: continue
+                        if (change.isConsumed) continue
+                        if (event.type != PointerEventType.Scroll) {
+                            val intent = viewportPointerIntent(event) ?: continue
+                            wheelFling.stop()
+                            latestOnIntent(intent)
+                            change.consume()
+                            continue
+                        }
                         val delta = change.scrollDelta
                         val plainPan = !event.keyboardModifiers.isCtrlPressed && !event.keyboardModifiers.isShiftPressed
                         if (plainPan) {
@@ -601,25 +609,7 @@ fun DrawBox(
                         } else {
                             wheelFling.stop()
                         }
-                        when {
-                            event.keyboardModifiers.isCtrlPressed -> {
-                                if (delta.y != 0f) {
-                                    val factor = if (delta.y < 0) 1.1f else 1f / 1.1f
-                                    latestOnIntent(Intent.ZoomBy(factor, change.position))
-                                }
-                            }
-                            event.keyboardModifiers.isShiftPressed -> {
-                                // Map vertical wheel to horizontal pan for users
-                                // whose mouse has no horizontal axis. A shift-wheel can
-                                // already arrive on x (the desktop touch shim sends its
-                                // horizontal pans that way), and then it must be read there.
-                                val sideways = if (delta.x != 0f) delta.x else delta.y
-                                latestOnIntent(Intent.PanBy(Offset(-sideways * 50f, 0f)))
-                            }
-                            else -> {
-                                latestOnIntent(Intent.PanBy(Offset(-delta.x * 50f, -delta.y * 50f)))
-                            }
-                        }
+                        viewportPointerIntent(event)?.let(latestOnIntent)
                         change.consume()
                     }
                 }
@@ -2358,6 +2348,31 @@ private class PressOrigin {
 internal fun isTrackpadStep(delta: Offset): Boolean {
     fun fractional(v: Float) = v != 0f && kotlin.math.abs(v - kotlin.math.round(v)) > 1e-3f
     return fractional(delta.x) || fractional(delta.y) || (delta.x != 0f && delta.y != 0f)
+}
+
+internal fun viewportPointerIntent(event: PointerEvent): Intent? {
+    val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return null
+    return when (event.type) {
+        // Native pan is already in pixels. Its sign matches scrollDelta, so the viewport moves opposite.
+        PointerEventType.PanMove -> Intent.PanBy(-change.panOffset)
+        PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f }?.let {
+            Intent.ZoomBy(it, change.position)
+        }
+        PointerEventType.Scroll -> wheelViewportIntent(event, change.scrollDelta, change.position)
+        else -> null
+    }
+}
+
+private fun wheelViewportIntent(event: PointerEvent, delta: Offset, position: Offset): Intent? = when {
+    event.keyboardModifiers.isCtrlPressed -> {
+        if (delta.y == 0f) null else Intent.ZoomBy(if (delta.y < 0f) 1.1f else 1f / 1.1f, position)
+    }
+    event.keyboardModifiers.isShiftPressed -> {
+        // A shifted wheel may already report a horizontal delta.
+        val sideways = if (delta.x != 0f) delta.x else delta.y
+        Intent.PanBy(Offset(-sideways * 50f, 0f))
+    }
+    else -> Intent.PanBy(delta * -50f)
 }
 
 /** How long a trackpad's steps must pause before the board coasts on: the fingers have lifted. */
