@@ -53,6 +53,7 @@ class DesktopLifecycleTest {
     }
 
     private fun host(login: Boolean) = object : DesktopLifecycle {
+        override fun hostMetrics() = DesktopSystemSnapshot()
         override fun wasStartedAtLogin() = login
         override fun connectivity() = emptyFlow<Boolean?>()
     }
