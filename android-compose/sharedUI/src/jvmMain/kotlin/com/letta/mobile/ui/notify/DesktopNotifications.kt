@@ -14,9 +14,11 @@ import dev.nucleusframework.notification.windows.WindowsNotificationCenter
 import dev.nucleusframework.notification.windows.toast
 import java.util.UUID
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The desktop host's notification delivery, authorization and activation lifecycle. */
 interface DesktopNotifications : AutoCloseable {
@@ -92,11 +94,7 @@ private class NucleusDesktopNotifications(
     override suspend fun authorize(): Boolean {
         if (Platform.Current != Platform.MacOS) return !closed
         if (!NotificationCenter.isAvailable) return false
-        return when (macAuthorizationStatus()) {
-            AuthorizationStatus.NOT_DETERMINED -> requestMacAuthorization()
-            AuthorizationStatus.AUTHORIZED, AuthorizationStatus.PROVISIONAL, AuthorizationStatus.EPHEMERAL -> true
-            else -> false
-        }
+        return resolveMacNotificationAuthorization(::macAuthorizationStatus, ::requestMacAuthorization)
     }
 
     override fun sendTest(onActivated: () -> Unit, onRejected: () -> Unit): String {
@@ -209,14 +207,30 @@ internal class ToastReplyHandlers(
     }
 }
 
+internal suspend fun resolveMacNotificationAuthorization(
+    lookup: suspend () -> AuthorizationStatus,
+    request: suspend () -> Boolean,
+): Boolean {
+    // Bound the passive lookup, but leave time for the user to answer the OS prompt.
+    val status = withTimeoutOrNull(30.seconds) { lookup() }
+    return when (status) {
+        AuthorizationStatus.NOT_DETERMINED -> request()
+        AuthorizationStatus.AUTHORIZED, AuthorizationStatus.PROVISIONAL, AuthorizationStatus.EPHEMERAL -> true
+        else -> false
+    }
+}
+
 private suspend fun macAuthorizationStatus(): AuthorizationStatus = suspendCancellableCoroutine { continuation ->
     NotificationCenter.getNotificationSettings { continuation.resume(it.authorizationStatus) }
 }
 
-private suspend fun requestMacAuthorization(): Boolean = suspendCancellableCoroutine { continuation ->
-    NotificationCenter.requestAuthorization(
-        setOf(AuthorizationOption.ALERT, AuthorizationOption.SOUND, AuthorizationOption.BADGE),
-    ) { granted, _ -> continuation.resume(granted) }
+private suspend fun requestMacAuthorization(): Boolean {
+    if (!NotificationCenter.isAvailable) return false
+    return suspendCancellableCoroutine { continuation ->
+        NotificationCenter.requestAuthorization(
+            setOf(AuthorizationOption.ALERT, AuthorizationOption.SOUND, AuthorizationOption.BADGE),
+        ) { granted, _ -> continuation.resume(granted) }
+    }
 }
 
 private const val TOAST_REPLY_INPUT_ID = "letta-toast-reply"
