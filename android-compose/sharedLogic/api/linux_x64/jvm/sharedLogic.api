@@ -69777,6 +69777,7 @@ public abstract interface class com/letta/mobile/data/transport/api/IChannelTran
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getToolsetStates ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hasActiveChatTurn (Ljava/lang/String;)Z
+	public fun openLiveVoiceStream (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonArray;Z)Z
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonArray;ZILjava/lang/Object;)Z
 	public abstract fun sendCronAdd (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -69807,6 +69808,7 @@ public final class com/letta/mobile/data/transport/api/IChannelTransport$Default
 	public static fun getHostNodeId (Lcom/letta/mobile/data/transport/api/IChannelTransport;)Ljava/lang/String;
 	public static fun getToolsetStates (Lcom/letta/mobile/data/transport/api/IChannelTransport;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun hasActiveChatTurn (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;)Z
+	public static fun openLiveVoiceStream (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonArray;ZILjava/lang/Object;)Z
 	public static synthetic fun sendCronAdd$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun sendCronDelete$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -69850,6 +69852,7 @@ public class com/letta/mobile/data/transport/api/NoOpChannelTransport : com/lett
 	public fun getToolsetStates ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hasActiveChatTurn (Ljava/lang/String;)Z
 	protected fun listCrons-8Mi8wO0 (Lcom/letta/mobile/data/transport/api/CronListQuery;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun openLiveVoiceStream (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonArray;Z)Z
 	public fun sendCronAdd (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendCronDelete (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -77517,6 +77520,7 @@ public final class com/letta/mobile/data/transport/iroh/IrohChannelTransport : c
 	public fun getToolsetStates ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hasActiveChatTurn (Ljava/lang/String;)Z
 	public fun isFrameCollectorOverflowCancellation (Ljava/lang/String;Ljava/util/concurrent/CancellationException;)Z
+	public fun openLiveVoiceStream (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun probeNow ()V
 	public fun receivesSubagentPushes (Lcom/letta/mobile/data/repository/api/SubagentParentScope;)Z
 	public fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonArray;Z)Z
@@ -80541,7 +80545,12 @@ public final class com/letta/mobile/data/voice/host/client/HostSpeechTranscriber
 public abstract interface class com/letta/mobile/data/voice/host/client/HostVoiceLink {
 	public abstract fun call (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getHostCapabilities ()Ljava/util/Set;
+	public fun openLiveStream (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/letta/mobile/data/voice/host/client/HostVoiceLink$DefaultImpls {
+	public static fun openLiveStream (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/voice/host/client/HostVoiceReply {
@@ -80584,6 +80593,12 @@ public final class com/letta/mobile/data/voice/host/client/IrohHostVoiceEndpoint
 	public fun testConnection (Lcom/letta/mobile/data/voice/host/HostVoiceConnectionCandidate;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun transcribe-V5JiFMw (Lcom/letta/mobile/data/voice/audio/AudioClip;Ljava/lang/String;Lcom/letta/mobile/data/voice/endpoint/TranscriptionPurpose;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun writeSetup (Lcom/letta/mobile/data/voice/host/HostVoiceSetupCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/letta/mobile/data/voice/host/client/LiveVoiceStream {
+	public abstract fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getFrames ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun send (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/voice/host/client/SharedVoiceSetup {
@@ -81032,8 +81047,8 @@ public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Exception : ja
 
 public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Settings {
 	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings$Companion;
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2-20xjkK4 ()Ljava/lang/String;
 	public final fun component3-hzr7vF4 ()Ljava/lang/String;
@@ -81041,12 +81056,10 @@ public final class com/letta/mobile/data/voice/host/v2/HostVoiceV2Settings {
 	public final fun component5-AIcHFJw ()Ljava/lang/String;
 	public final fun component6 ()Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;
 	public final fun component7 ()Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
-	public final fun component8 ()Lcom/letta/mobile/data/voice/host/HostVoiceGrants;
-	public final fun copy-nqJ2Gik (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
-	public static synthetic fun copy-nqJ2Gik$default (Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;Lcom/letta/mobile/data/voice/host/HostVoiceGrants;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
+	public final fun copy--DLT7K0 (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
+	public static synthetic fun copy--DLT7K0$default (Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lcom/letta/mobile/data/voice/host/v2/VoiceTriageSettings;Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/host/v2/HostVoiceV2Settings;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCatalogRevision-AIcHFJw ()Ljava/lang/String;
-	public final fun getConsent ()Lcom/letta/mobile/data/voice/host/HostVoiceGrants;
 	public final fun getContractVersion ()I
 	public final fun getLive ()Lcom/letta/mobile/data/voice/host/v2/VoiceLiveSettings;
 	public final fun getPrimaryAgentId-hzr7vF4 ()Ljava/lang/String;
@@ -81840,6 +81853,7 @@ public final class com/letta/mobile/data/voice/host/v2/live/ItemTypeSerializer :
 
 public final class com/letta/mobile/data/voice/host/v2/live/LiveAudioFormat : java/lang/Enum {
 	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat$Companion;
+	public static final field OPUS Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
 	public static final field PCM16 Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
 	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/LiveAudioFormat;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -83091,14 +83105,17 @@ public final class com/letta/mobile/data/voice/live/LiveVoiceCommand$End : com/l
 }
 
 public final class com/letta/mobile/data/voice/live/LiveVoiceCommand$Playback : com/letta/mobile/data/voice/live/LiveVoiceCommand {
-	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Ljava/util/List;Ljava/util/List;)Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceCommand$Playback;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDropped ()Ljava/util/List;
 	public final fun getPlayed ()Ljava/util/List;
+	public final fun getProgress ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -83144,8 +83161,8 @@ public final class com/letta/mobile/data/voice/live/LiveVoiceConfig {
 }
 
 public final class com/letta/mobile/data/voice/live/LiveVoiceDriver {
-	public fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceSession;Lcom/letta/mobile/data/voice/audio/AudioCapture;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/LiveVoiceConfig;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/CoroutineDispatcher;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceSession;Lcom/letta/mobile/data/voice/audio/AudioCapture;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/LiveVoiceConfig;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceSession;Lcom/letta/mobile/data/voice/audio/AudioCapture;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/LiveVoiceConfig;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/time/TimeSource;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceSession;Lcom/letta/mobile/data/voice/audio/AudioCapture;Lcom/letta/mobile/data/voice/audio/AudioPlayer;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/LiveVoiceConfig;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/time/TimeSource;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun cancelAutoEnd ()V
 	public final fun clearAudio ()V
 	public final fun commitAudio ()V
@@ -83218,6 +83235,14 @@ public final class com/letta/mobile/data/voice/live/LiveVoiceEvent$Flush : com/l
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/live/LiveVoiceEvent$ItemDone : com/letta/mobile/data/voice/live/LiveVoiceEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/live/LiveVoiceRole;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getItemId-1AWI4Cw ()Ljava/lang/String;
+	public final fun getRole ()Lcom/letta/mobile/data/voice/live/LiveVoiceRole;
+	public final fun getText-r0nVoFo ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/voice/live/LiveVoiceEvent$Ready : com/letta/mobile/data/voice/live/LiveVoiceEvent {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/live/LiveVoiceEvent$Ready;
 	public fun equals (Ljava/lang/Object;)Z
@@ -83266,6 +83291,40 @@ public final class com/letta/mobile/data/voice/live/LiveVoiceItemId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/voice/live/LiveVoiceItemProgress {
+	public synthetic fun <init> (Ljava/lang/String;JLjava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-1AWI4Cw ()Ljava/lang/String;
+	public final fun component2-ojl65Jo ()J
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4-ojl65Jo ()J
+	public final fun copy-qupZrgo (Ljava/lang/String;JLjava/util/List;J)Lcom/letta/mobile/data/voice/live/LiveVoiceItemProgress;
+	public static synthetic fun copy-qupZrgo$default (Lcom/letta/mobile/data/voice/live/LiveVoiceItemProgress;Ljava/lang/String;JLjava/util/List;JILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceItemProgress;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBuffered-ojl65Jo ()J
+	public final fun getDropped ()Ljava/util/List;
+	public final fun getItem-1AWI4Cw ()Ljava/lang/String;
+	public final fun getPlayed-ojl65Jo ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/live/LiveVoiceMark : java/lang/Enum {
+	public static final field FAILED Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field FIRST_DELTA Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field FIRST_RENDERED Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field FIRST_RESPONSE Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field HELPER Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field INTERRUPTED Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field SESSION_READY Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field SPEAKER_SILENT Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field SPEECH_STOPPED Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static final field START_REQUESTED Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public static fun values ()[Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+}
+
 public abstract interface class com/letta/mobile/data/voice/live/LiveVoiceOutcome {
 }
 
@@ -83310,6 +83369,14 @@ public final class com/letta/mobile/data/voice/live/LiveVoicePhase : java/lang/E
 	public static fun values ()[Lcom/letta/mobile/data/voice/live/LiveVoicePhase;
 }
 
+public final class com/letta/mobile/data/voice/live/LiveVoiceRole : java/lang/Enum {
+	public static final field ASSISTANT Lcom/letta/mobile/data/voice/live/LiveVoiceRole;
+	public static final field USER Lcom/letta/mobile/data/voice/live/LiveVoiceRole;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/live/LiveVoiceRole;
+	public static fun values ()[Lcom/letta/mobile/data/voice/live/LiveVoiceRole;
+}
+
 public final class com/letta/mobile/data/voice/live/LiveVoiceSampleRange {
 	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-ojl65Jo ()J
@@ -83331,23 +83398,60 @@ public abstract interface class com/letta/mobile/data/voice/live/LiveVoiceSessio
 
 public final class com/letta/mobile/data/voice/live/LiveVoiceState {
 	public fun <init> ()V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/voice/live/LiveVoicePhase;
 	public final fun component2 ()Z
 	public final fun component3 ()F
 	public final fun component4 ()F
 	public final fun component5-r0nVoFo ()Ljava/lang/String;
-	public final fun copy-bio5YiU (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;)Lcom/letta/mobile/data/voice/live/LiveVoiceState;
-	public static synthetic fun copy-bio5YiU$default (Lcom/letta/mobile/data/voice/live/LiveVoiceState;Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceState;
+	public final fun component6-r0nVoFo ()Ljava/lang/String;
+	public final fun copy-PcUdTdM (Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/live/LiveVoiceState;
+	public static synthetic fun copy-PcUdTdM$default (Lcom/letta/mobile/data/voice/live/LiveVoiceState;Lcom/letta/mobile/data/voice/live/LiveVoicePhase;ZFFLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAutoEndProposed ()Z
 	public final fun getCaption-r0nVoFo ()Ljava/lang/String;
 	public final fun getInputLevel ()F
 	public final fun getOutputLevel ()F
 	public final fun getPhase ()Lcom/letta/mobile/data/voice/live/LiveVoicePhase;
+	public final fun getTranscript-r0nVoFo ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/live/LiveVoiceTiming {
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceMark;Ljava/lang/String;JJJLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/live/LiveVoiceMark;Ljava/lang/String;JJJLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public final fun component2-DdxFI5I ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy-8s3NyEs (Lcom/letta/mobile/data/voice/live/LiveVoiceMark;Ljava/lang/String;JJJLjava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/live/LiveVoiceTiming;
+	public static synthetic fun copy-8s3NyEs$default (Lcom/letta/mobile/data/voice/live/LiveVoiceTiming;Lcom/letta/mobile/data/voice/live/LiveVoiceMark;Ljava/lang/String;JJJLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/live/LiveVoiceTiming;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMs ()J
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getDropped ()J
+	public final fun getItem-DdxFI5I ()Ljava/lang/String;
+	public final fun getMark ()Lcom/letta/mobile/data/voice/live/LiveVoiceMark;
+	public final fun getSamples ()J
+	public final fun getTurn ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/live/call/HostLiveVoiceCalls : com/letta/mobile/data/voice/live/call/LiveVoiceCalls {
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun create (Lcom/letta/mobile/data/voice/live/call/LiveVoiceCallRequest;)Lcom/letta/mobile/data/voice/live/LiveVoiceDriver;
+	public final fun getAvailable ()Z
+}
+
+public abstract interface class com/letta/mobile/data/voice/live/call/LiveCallTrace {
+	public abstract fun mark-_yZOiGY (Ljava/lang/String;Lcom/letta/mobile/data/voice/live/LiveVoiceTiming;)V
 }
 
 public final class com/letta/mobile/data/voice/live/call/LiveVoiceCallHandle {
@@ -83375,9 +83479,11 @@ public abstract interface class com/letta/mobile/data/voice/live/call/LiveVoiceC
 
 public final class com/letta/mobile/data/voice/live/call/LiveVoiceSeed {
 	public fun <init> ()V
-	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getTurn-Zrj3lPE ()Ljava/lang/String;
 	public final fun getUtterance-r0nVoFo ()Ljava/lang/String;
+	public final fun getWantsSeedAudio ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -84222,8 +84328,8 @@ public final class com/letta/mobile/data/voice/routing/WakeCatalogEntry {
 }
 
 public final class com/letta/mobile/data/voice/session/EndpointVoiceEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
 	public fun getLiveCalls ()Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
@@ -84327,7 +84433,6 @@ public final class com/letta/mobile/data/voice/session/VoiceModeController {
 	public final fun escalate (Lcom/letta/mobile/data/voice/live/call/LiveVoiceSeed;)V
 	public static synthetic fun escalate$default (Lcom/letta/mobile/data/voice/session/VoiceModeController;Lcom/letta/mobile/data/voice/live/call/LiveVoiceSeed;ILjava/lang/Object;)V
 	public final fun getBargeInByVoice ()Lkotlinx/coroutines/flow/StateFlow;
-	public final fun getCalls ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getControls ()Lcom/letta/mobile/data/voice/output/VoiceSessionControls;
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMicrophoneLevel ()Lkotlinx/coroutines/flow/StateFlow;
@@ -84343,6 +84448,14 @@ public final class com/letta/mobile/data/voice/session/VoiceModeController {
 
 public abstract interface class com/letta/mobile/data/voice/session/VoiceModeState {
 	public fun getActive ()Z
+}
+
+public final class com/letta/mobile/data/voice/session/VoiceModeState$Connecting : com/letta/mobile/data/voice/session/VoiceModeState {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/session/VoiceModeState$Connecting;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getActive ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceModeState$DefaultImpls {
@@ -85555,6 +85668,12 @@ public final class com/letta/mobile/data/voice/wake/assets/AssetProgress {
 	public final synthetic fun unbox-impl ()F
 }
 
+public final class com/letta/mobile/data/voice/wake/assets/FileWakeAssetHandle : com/letta/mobile/data/voice/wake/assets/WakeAssetHandle {
+	public fun <init> (Lcom/letta/mobile/data/voice/wake/assets/WakeWordAsset;Lokio/FileSystem;Lokio/Path;)V
+	public fun bytes (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getAsset ()Lcom/letta/mobile/data/voice/wake/assets/WakeWordAsset;
+}
+
 public final class com/letta/mobile/data/voice/wake/assets/ReadyWakeWordAssets {
 	public fun <init> ()V
 	public fun <init> (Ljava/util/Map;)V
@@ -85607,6 +85726,10 @@ public final class com/letta/mobile/data/voice/wake/assets/WakeAssetId {
 	public fun toString ()Ljava/lang/String;
 	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/wake/assets/WakeAssetIntegrityKt {
+	public static final fun matchesPinnedBytes (Lcom/letta/mobile/data/voice/wake/assets/WakeWordAsset;[B)Z
 }
 
 public final class com/letta/mobile/data/voice/wake/assets/WakeWordAsset {
@@ -88514,6 +88637,7 @@ public final class com/letta/mobile/ui/chat/session/TimelineSyncLoopSession : co
 }
 
 public final class com/letta/mobile/ui/chat/session/VoiceModeTelemetryKt {
+	public static final fun getLiveCallTelemetry ()Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;
 	public static final fun getVoiceModeTelemetry ()Lcom/letta/mobile/data/voice/session/telemetry/VoiceTelemetrySink;
 }
 

@@ -1267,3 +1267,39 @@ Tracked speaker output and lifecycle for one live call, including playback progr
 # Package com.letta.mobile.data.voice.session.bound
 
 Chat-session binding that prevents stopping a run after a conversation change.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.core
+
+Defines how the host identifies voice conversations and authorizes peers to use them.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
+
+Defines decision model inputs and outputs and adapts those requests to Jev.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
+
+Tracks devices available for voice and delivers events to registered device clients.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.live
+
+Bridges duplex audio between devices and providers and handles delegation of live sessions.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
+
+Dispatches voice v2 requests to host handlers and constructs refusal responses.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
+
+Defines storage contracts for voice v2 configuration and supplies the effective settings to handlers.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.sidecar
+
+Defines the host interfaces for voice sidecar services and wake asset catalogs.
+
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
+
+Coordinates individual voice turns and defines how the host routes and tracks them.
+
+# Package com.letta.mobile.data.transport.identity
+
+Represents peer identities at transport boundaries so callers can pass identities without relying on a specific transport.
