@@ -94,6 +94,8 @@ data class LiveVoiceState(
     val caption: VoiceText? = null,
     /** The person's words of their last finished turn, as the host transcribed them; display only, never log them. */
     val transcript: VoiceText? = null,
+    /** The host detected speech and has not finished transcribing it. */
+    val awaitingTranscript: Boolean = false,
 ) {
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
 }
@@ -271,6 +273,7 @@ class LiveVoiceDriver(
         private var responseActive = false
         private var transportDown = false
         private var cancelledResponse = false
+        private var captionItem: LiveVoiceItemId? = null
         private var currentItem: LiveVoiceItemId? = null
         private var silenced: Set<LiveVoiceItemId> = emptySet()
         private var discardUntil = 0L
@@ -385,7 +388,7 @@ class LiveVoiceDriver(
                 LiveVoiceEvent.SpeechStarted -> {
                     userSpeaking = true
                     thinking = false
-                    mutableState.update { it.copy(transcript = null) }
+                    mutableState.update { it.copy(transcript = null, awaitingTranscript = true, caption = null) }
                     settle(send = true)
                 }
                 LiveVoiceEvent.SpeechStopped -> {
@@ -404,7 +407,8 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
-                is LiveVoiceEvent.ItemDone -> mutableState.update { it.withFinishedWords(event) }
+                // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
+                is LiveVoiceEvent.ItemDone -> onItemDone(event)
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -447,15 +451,27 @@ class LiveVoiceDriver(
             microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
         }
 
+        private fun onItemDone(event: LiveVoiceEvent.ItemDone) {
+            val text = event.text?.takeUnless { it.isBlank }
+            if (event.role == LiveVoiceRole.USER) {
+                mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
+            } else if (text != null && (captionItem == event.itemId || (!cancelledResponse && event.itemId !in silenced))) {
+                captionItem = event.itemId
+                mutableState.update { it.copy(caption = text) }
+            }
+        }
+
         private fun onText(event: LiveVoiceEvent.TextDelta) {
             if (cancelledResponse || event.itemId in silenced) return
             thinking = false
             responseActive = true
-            if (currentItem != event.itemId) {
-                currentItem = event.itemId
-                mutableState.update { it.copy(caption = null) }
+            currentItem = event.itemId
+            val append = captionItem == event.itemId
+            captionItem = event.itemId
+            mutableState.update {
+                val prefix = if (append) it.caption?.value.orEmpty() else ""
+                it.copy(caption = VoiceText(prefix + event.text))
             }
-            mutableState.update { it.copy(caption = VoiceText((it.caption?.value ?: "") + event.text)) }
         }
 
         /**
