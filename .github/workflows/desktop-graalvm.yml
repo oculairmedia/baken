@@ -18,6 +18,10 @@ on:
         description: Git ref to build (defaults to the calling ref).
         type: string
         default: ""
+      linux_deb:
+        description: Build the optional native Linux DEB alongside the AppImage.
+        type: boolean
+        default: false
       cold_rive:
         description: Build the Windows Rive SDK from source without restoring its cache.
         type: boolean
@@ -38,6 +42,10 @@ on:
         default: false
       retrace:
         description: Re-trace reachability metadata with the route walk and upload it.
+        type: boolean
+        default: false
+      linux_deb:
+        description: Build the optional native Linux DEB alongside the AppImage.
         type: boolean
         default: false
       cold_rive:
@@ -133,6 +141,10 @@ jobs:
             libx11-dev libxext-dev libxi-dev libxrender-dev libxtst-dev libfreetype6-dev libfontconfig1-dev libasound2-dev \
             libgl1 libegl1 libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 libnotify4
 
+      - name: Install optional DEB packaging dependencies
+        if: runner.os == 'Linux' && inputs.linux_deb
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" fakeroot
+
       - name: Restore the rive-runtime build (Windows)
         if: runner.os == 'Windows' && !inputs.cold_rive
         uses: actions/cache/restore@v4
@@ -207,11 +219,12 @@ jobs:
           fi
           ./gradlew :desktop:test --tests '*NativeBindingMetadataTest'
 
-      # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
+      # electron-builder packs the native app: graalvm-exe/, graalvm-msi/, graalvm-appimage/ or graalvm-deb/ beside graalvm-app/.
       - name: Build the native installers
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
           NATIVE_ARGS: ${{ inputs.native_args }}
+          BUILD_LINUX_DEB: ${{ inputs.linux_deb }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
             # Git Bash puts its own /usr/bin/link (coreutils) ahead of MSVC's link.exe, and cargo's
@@ -221,6 +234,9 @@ jobs:
             tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
           else
             tasks=(:desktop:packageGraalvmAppImage)
+            if [ "$BUILD_LINUX_DEB" = "true" ]; then
+              tasks+=(:desktop:packageGraalvmDeb -PdesktopLinuxDeb=true)
+            fi
           fi
           read -r -a ab <<< "${NATIVE_ARGS:-}"
           ./gradlew --no-configuration-cache "${tasks[@]}" -PnucleusGraalvm=true "${ab[@]}"
@@ -328,10 +344,15 @@ jobs:
           New-Item -ItemType Directory -Force $out | Out-Null
           $installers = @(Get-ChildItem '${{ steps.native.outputs.root }}' -Directory -Filter 'graalvm-*' |
             Where-Object Name -ne 'graalvm-app' | Get-ChildItem -File |
-            Where-Object { $_.Extension -in '.exe', '.msi', '.AppImage' })
+            Where-Object { $_.Extension -in '.exe', '.msi', '.AppImage', '.deb' })
           if ($installers.Count -eq 0) { throw 'No native installers were packaged' }
           foreach ($installer in $installers) {
             Copy-Item $installer.FullName $out -Force
+            if ($installer.Extension -eq '.exe') {
+              $blockmap = "$($installer.FullName).blockmap"
+              if (-not (Test-Path -LiteralPath $blockmap -PathType Leaf)) { throw "Missing NSIS blockmap: $blockmap" }
+              Copy-Item -LiteralPath $blockmap -Destination $out -Force
+            }
             if ($installer.Extension -eq '.AppImage') {
               $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
               "$hash  $($installer.Name)" | Out-File -Encoding ascii (Join-Path $out "$($installer.Name).sha256")
