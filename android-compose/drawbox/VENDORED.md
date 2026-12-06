@@ -200,3 +200,10 @@ The pan tool showed the platform hand both at rest and mid-drag. `DrawBox` gains
 `panCursors: PanCursors` (`PanCursors.kt`): the cursor over the board in the pan tool and the one
 while a pan drag is moving it. Both default to `PointerIcon.Hand`, so a host that passes nothing sees
 no change; Letta's desktop passes the native open and closed hand.
+
+### 17. Canvas file drops use the host's window coordinates
+
+The JVM drop adapter reads the Nucleus Tao file payload and preserves its physical pixel
+coordinates. It converts AWT logical coordinates when another host uses the AWT file-list
+adapter. Compose maps the result into the canvas before the shared viewport places the image.
+On Windows the target can start tracking before the drag source returns its paths.

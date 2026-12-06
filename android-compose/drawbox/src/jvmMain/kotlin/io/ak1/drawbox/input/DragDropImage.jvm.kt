@@ -5,6 +5,7 @@ import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
@@ -12,11 +13,15 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import dev.nucleusframework.window.ExperimentalNucleusApi
+import dev.nucleusframework.window.tao.taoPayload
+import dev.nucleusframework.window.tao.workspace.positionInWindowPx
 import java.awt.datatransfer.DataFlavor
-import java.awt.dnd.DropTargetDropEvent
+import java.awt.datatransfer.Transferable
 import java.io.ByteArrayInputStream
 import java.io.File
 import javax.imageio.ImageIO
@@ -24,57 +29,70 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class, ExperimentalNucleusApi::class)
 @Composable
 actual fun Modifier.imageDragAndDropTarget(
     onImagesDropped: (drops: List<DroppedImage>) -> Unit,
 ): Modifier {
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current.density
-    // Where this target sits in the window, in pixels: AWT reports the drop in the window's
-    // logical (unscaled) coordinates, and the host expects pixels local to the canvas.
-    val originInRoot = remember { OriginHolder() }
-    // Cache the target across recompositions so AWT doesn't re-register a
-    // new DropTarget for every recomp (each registration walks the parent
-    // window's hierarchy on Linux + Windows — non-trivial cost).
-    val target = remember(onImagesDropped, density) {
+    val density = rememberUpdatedState(LocalDensity.current.density)
+    val latestOnImagesDropped = rememberUpdatedState(onImagesDropped)
+    val layout = remember { DropLayout() }
+    val target = remember {
         object : DragAndDropTarget {
             override fun onDrop(event: DragAndDropEvent): Boolean {
-                val transferable = event.awtTransferable
-                if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-                    return false
-                }
-                @Suppress("UNCHECKED_CAST")
-                val files = (transferable.getTransferData(DataFlavor.javaFileListFlavor)
-                    as? List<File>)?.take(MAX_DROPPED_FILES) ?: return false
+                val coordinates = layout.coordinates?.takeIf { it.isAttached } ?: return false
+                val location = event.positionInWindowPx()
+                if (!location.isSpecified) return false
+                val payload = event.taoPayload
+                val files = payload?.files?.take(MAX_DROPPED_FILES)?.map(::File)
+                    ?: event.awtTransferable.droppedFiles()
+                if (files.isEmpty()) return false
 
-                val location = (event.nativeEvent as? DropTargetDropEvent)?.location ?: return false
-                val dropPos = Offset(location.x * density, location.y * density) - originInRoot.value
-
-                // Reading and sizing files is disk work: off the AWT event thread, then back.
+                val windowPosition = location.toWindowDropPixels(density.value, isTao = payload != null)
+                val dropPosition = coordinates.windowToLocal(windowPosition)
                 scope.launch {
                     val drops = withContext(Dispatchers.IO) {
-                        files.mapNotNull { file -> file.toDroppedImage(dropPos) }
+                        files.mapNotNull { file -> file.toDroppedImage(dropPosition) }
                     }
-                    if (drops.isNotEmpty()) onImagesDropped(drops)
+                    if (drops.isNotEmpty()) latestOnImagesDropped.value(drops)
                 }
                 return true
             }
         }
     }
     return this
-        .onGloballyPositioned { originInRoot.value = it.positionInRoot() }
-        .then(
-            Modifier.dragAndDropTarget(
-                shouldStartDragAndDrop = { event ->
+        .onGloballyPositioned { layout.coordinates = it }
+        .dragAndDropTarget(
+            shouldStartDragAndDrop = { event ->
+                val payload = event.taoPayload
+                if (payload != null) {
+                    acceptsTaoFileOffer(payload.files, payload.text, payload.uris)
+                } else {
                     event.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
-                },
-                target = target,
-            ),
+                }
+            },
+            target = target,
         )
 }
 
-private class OriginHolder(var value: Offset = Offset.Zero)
+private class DropLayout(var coordinates: LayoutCoordinates? = null)
+
+// Tao's synthetic drop event already reports physical pixels. AWT reports logical coordinates.
+internal fun Offset.toWindowDropPixels(density: Float, isTao: Boolean): Offset =
+    if (isTao) this else this * density
+
+// Windows can deliver an empty hover before it resolves the file list. Accept provisionally and
+// read the completed file payload on drop. Known text and link offers belong to other targets.
+internal fun acceptsTaoFileOffer(files: List<String>, text: String?, uris: List<String>): Boolean =
+    files.isNotEmpty() || (text == null && uris.isEmpty())
+
+private fun Transferable.droppedFiles(): List<File> {
+    val flavor = DataFlavor.javaFileListFlavor
+    if (!isDataFlavorSupported(flavor)) return emptyList()
+    val files = runCatching { getTransferData(flavor) as? List<*> }.getOrNull() ?: return emptyList()
+    return files.asSequence().filterIsInstance<File>().take(MAX_DROPPED_FILES).toList()
+}
 
 /**
  * Read the file's bytes and its intrinsic dimensions (from the image header only; the host
