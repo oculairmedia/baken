@@ -110,6 +110,7 @@ import com.letta.mobile.ui.components.LocalConversationPurposes
 @Composable
 fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspaceHost, modifier: Modifier = Modifier) {
     ReleaseCachesUnderPressure()
+    val placementTabs = rememberPlacementTabs(state.layout.lanesStore)
     val drawer = host.drawer
     // The shell's live views (n2stx.2.1): a host may own the registry above the shell, otherwise the shell keeps one.
     val ownViewers = remember { CanvasDocumentViewerRegistry() }
@@ -148,6 +149,7 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                                 LocalShellLayoutReset provides rememberShellLayoutReset(),
                                 LocalShellSharedNotes provides sharedNotes,
                                 LocalBrowserLayout provides state.layout.lanesStore,
+                                LocalPlacementTabs provides placementTabs.takeUnless { fit.compact },
                                 LocalSharedNotesToggle provides rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {

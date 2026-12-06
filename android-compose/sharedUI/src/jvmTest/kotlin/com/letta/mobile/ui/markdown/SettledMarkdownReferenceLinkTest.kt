@@ -5,6 +5,12 @@ package com.letta.mobile.ui.markdown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +24,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.shell.layout.ModuleSlot
@@ -27,6 +39,8 @@ import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.ui.shell.workspace.LocalBrowserLayout
+import com.letta.mobile.ui.shell.workspace.LocalPlacementTabs
+import com.letta.mobile.ui.shell.workspace.ShellPlacementTabs
 import com.letta.mobile.ui.shell.workspace.ProvideShellBrowserLinks
 import com.letta.mobile.ui.shell.workspace.editBrowser
 import kotlin.test.Test
@@ -102,6 +116,59 @@ class SettledMarkdownReferenceLinkTest {
         assertTrue(store.editBrowser(ShellLayoutOp.Remove(ShellLanes.MAIN, slot)))
         assertEquals(initial.mainLane(), store.config.value.mainLane())
         assertEquals(initial.sideLane(), store.config.value.sideLane())
+        awaitLinkText()
+    }
+
+    @Test
+    fun contextMenuQueuesPlacementWithoutShowingItOrReplacingChat() = verifyBackgroundPlacement(menu = true)
+
+    @Test
+    fun controlClickQueuesPlacementWithoutTakingComposerFocus() = verifyBackgroundPlacement(menu = false)
+
+    private fun verifyBackgroundPlacement(menu: Boolean) = runComposeUiTest {
+        val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "background-browser-layout")
+        val initial = store.config.value
+        val tabs = ShellPlacementTabs()
+        val focus = FocusRequester()
+        val slot = ModuleSlot(ShellViews.BROWSER, DESTINATION)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalBrowserLayout provides store, LocalPlacementTabs provides tabs) {
+                    ProvideShellBrowserLinks {
+                        Column(Modifier.width(WIDTH.dp)) {
+                            SharedMarkdownText(text = REPLY)
+                            TextField("", {}, modifier = Modifier.focusRequester(focus).testTag("composer"))
+                        }
+                    }
+                }
+            }
+        }
+        awaitLinkText()
+        runOnIdle { focus.requestFocus() }
+        val link = onAllNodes(hasText(LINK_TEXT, substring = true)).onFirst()
+        if (menu) {
+            link.performMouseInput {
+                moveTo(Offset(TAP_X, centerY))
+                press(MouseButton.Secondary)
+                release(MouseButton.Secondary)
+            }
+            onNodeWithText("Open in new tab").performClick()
+        } else {
+            link.performMultiModalInput {
+                key { keyDown(Key.CtrlLeft) }
+                mouse {
+                    moveTo(Offset(TAP_X, centerY))
+                    press()
+                    release()
+                }
+                key { keyUp(Key.CtrlLeft) }
+            }
+        }
+        waitForIdle()
+        assertEquals(initial.mainLane(), store.config.value.mainLane())
+        assertEquals(initial.sideLane() + slot, store.config.value.sideLane())
+        assertTrue(tabs.hidden(slot))
+        onNodeWithTag("composer").assertIsFocused()
         awaitLinkText()
     }
 

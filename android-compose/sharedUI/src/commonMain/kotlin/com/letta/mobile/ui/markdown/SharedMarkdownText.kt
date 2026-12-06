@@ -33,6 +33,7 @@ import org.intellij.markdown.parser.MarkdownParser
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 
 internal val LocalBrowserUriHandler = staticCompositionLocalOf<UriHandler?> { null }
+internal val LocalBackgroundLink = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /**
  * A host-supplied markdown renderer for the shared chat page.
@@ -101,7 +102,11 @@ fun SharedMarkdownText(
 ) {
     if (text.isBlank()) return
     val handler = if (isStreaming) null else LocalBrowserUriHandler.current
-    CompositionLocalProvider(LocalUriHandler provides (handler ?: LocalUriHandler.current)) {
+    val background = if (isStreaming) null else LocalBackgroundLink.current
+    CompositionLocalProvider(
+        LocalUriHandler provides (handler ?: LocalUriHandler.current),
+        LocalBackgroundLink provides background,
+    ) {
         RenderSharedMarkdownText(text, paint, modifier, isStreaming)
     }
 }
