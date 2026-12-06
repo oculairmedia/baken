@@ -496,7 +496,7 @@ class LiveVoiceDriver(
                 val playable = !cancelledResponse && event.itemId !in silenced
                 if (captionItem != event.itemId && !playable) return
                 captionItem = event.itemId
-                mutableState.update { it.copy(caption = text) }
+                mutableState.update { it.withFinishedWords(event) }
             }
         }
 
