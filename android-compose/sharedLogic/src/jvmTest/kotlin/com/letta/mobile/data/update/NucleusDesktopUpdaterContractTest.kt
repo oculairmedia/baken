@@ -68,10 +68,14 @@ class NucleusDesktopUpdaterContractTest {
     fun distinguishesUpToDateFromAFailedCheck(): Unit = runBlocking {
         withFeed("2.0.0", "2.0.0") { feed, _, updater, _ ->
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.UpToDate, feed)
+            val upToDate = updater.awaitPhase(DesktopUpdatePhase.UpToDate, feed)
+            assertTrue(upToDate.message.orEmpty().contains("is up to date"))
+
             feed.fault(FeedFault.Status(503), "*.yml")
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.Failed, feed)
+            val failed = updater.awaitPhase(DesktopUpdatePhase.Failed, feed)
+            assertTrue(failed.message.orEmpty().contains("503"))
+            assertTrue(feed.requests.any { it.status == 503 && it.path.endsWith(".yml") })
         }
     }
 
