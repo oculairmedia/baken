@@ -19,7 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,18 +27,18 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Owns the desktop's optional diagnostic node within the app process's lifetime. */
 class CoreIdentityProcess(
-    parent: CoroutineScope,
+    private val processScope: CoroutineScope,
     private val keys: IrohSecretKeyStore,
     private val directory: File,
 ) {
-    private val lifetime = SupervisorJob(parent.coroutineContext.job)
-    private val scope = CoroutineScope(parent.coroutineContext + lifetime + Dispatchers.IO)
+    private val lifecycle = Any()
+    private var job: Job? = null
+    private var shuttingDown = false
     private val running = MutableStateFlow<CoreNodeHandle?>(null)
 
     /** Published only after the native node starts with the host's existing identity. */
@@ -46,25 +46,36 @@ class CoreIdentityProcess(
 
     /** Starts after the desktop prewarm without waiting for disk or native code on the UI thread. */
     fun start() {
-        scope.launch {
-            try {
-                val library = CoreSliceLaunch.fromSystem().library ?: return@launch log("library unavailable")
-                runNode(library)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: LinkageError) {
-                log("library could not be linked")
-            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                // Foreign failures can carry arbitrary strings. Only record the error type.
-                log("activation failed (${failure.javaClass.simpleName})")
-            }
+        synchronized(lifecycle) {
+            if (shuttingDown || job != null) return
+            job = processScope.launch(Dispatchers.IO) { activate() }
         }
     }
 
     /** Withdraws the binding and finishes native shutdown before process exit. */
-    suspend fun shutdown() = lifetime.cancelAndJoin()
+    suspend fun shutdown() {
+        val task = synchronized(lifecycle) {
+            shuttingDown = true
+            job
+        }
+        task?.cancelAndJoin()
+    }
 
-    private suspend fun runNode(library: File) {
+    private suspend fun CoroutineScope.activate() {
+        try {
+            val library = CoreSliceLaunch.fromSystem().library ?: return log("library unavailable")
+            runNode(library)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: LinkageError) {
+            log("library could not be linked")
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            // Foreign failures can carry arbitrary strings. Only record the error type.
+            log("activation failed (${failure.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun CoroutineScope.runNode(library: File) {
         val secret = keys.loadOrCreate()
         val expectedId = IrohNodeIdentity.nodeIdHexFromSecretBytes(secret)
         System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
@@ -96,7 +107,7 @@ class CoreIdentityProcess(
         }
     }
 
-    private fun createNode(secret: ByteArray): CoreNodeHandle {
+    private fun CoroutineScope.createNode(secret: ByteArray): CoreNodeHandle {
         val genesis = CoreGenesisFile(directory).loadOrCreate {
             val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
             signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
@@ -118,7 +129,7 @@ class CoreIdentityProcess(
             options,
             Transport.Iroh("127.0.0.1:0", emptyList()),
             NoRuntimeHost(),
-            CorePlatformHooks(FixedIrohSecretKeyStore(secret), PlatformSignals(), scope),
+            CorePlatformHooks(FixedIrohSecretKeyStore(secret), PlatformSignals(), this),
         )
     }
 
