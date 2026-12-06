@@ -17,6 +17,7 @@
     <!-- The one-line status strip above the chat bar while voice mode is on. -->
     <string name="voice_status_listening">Listening…</string>
     <string name="voice_status_hearing">Hearing you…</string>
+    <string name="voice_status_transcribing">Transcribing your words…</string>
     <string name="voice_status_thinking">Thinking…</string>
     <string name="voice_status_speaking">Speaking… — talk to interrupt</string>
     <string name="voice_status_speaking_press">Speaking… — press to interrupt</string>

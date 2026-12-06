@@ -246,6 +246,8 @@ internal class FakeLiveVoiceSession(
         emit(LiveVoiceEvent.AutoEndProposed)
     }
 
+    fun sayText(item: LiveVoiceItemId, text: String) = emit(LiveVoiceEvent.TextDelta(item, text))
+
     /** The host hears the person start speaking. */
     fun hearSpeech() = emit(LiveVoiceEvent.SpeechStarted)
 
