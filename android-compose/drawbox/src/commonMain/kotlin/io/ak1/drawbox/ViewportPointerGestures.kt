@@ -6,6 +6,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import io.ak1.drawbox.domain.model.Intent
@@ -30,16 +31,31 @@ private class ViewportPointerGestures(
     private var burstIsTrackpad = false
 
     fun handle(event: PointerEvent) {
-        val change = event.unconsumedChange() ?: return
-        val intent = if (event.type == PointerEventType.Scroll) {
-            handleWheel(event, change)
-        } else {
-            val nativeIntent = nativeViewportIntent(event.type, change) ?: return
-            // Native pan includes any OS momentum.
-            wheelFling.stop()
-            nativeIntent
+        when (event.type) {
+            PointerEventType.PanStart, PointerEventType.ScaleStart -> wheelFling.stop()
+            PointerEventType.Scroll -> event.changes.firstOrNull()?.let { handleScroll(event, it) }
+            else -> event.changes.firstOrNull()?.let { handleNative(event.type, it) }
         }
-        intent?.let(onIntent)
+    }
+
+    private fun handleScroll(event: PointerEvent, change: PointerInputChange) {
+        if (change.isConsumed) {
+            val modifiers = event.keyboardModifiers
+            val zoomModifier = modifiers.isCtrlPressed || modifiers.isMetaPressed
+            // A parent handles Ctrl/Meta + wheel zoom in Initial, ahead of DrawBox.
+            if (zoomModifier && change.scrollDelta.y != 0f) wheelFling.stop()
+            return
+        }
+        handleWheel(event, change)?.let(onIntent)
+        change.consume()
+    }
+
+    private fun handleNative(type: PointerEventType, change: PointerInputChange) {
+        val intent = nativeViewportIntent(type, change) ?: return
+        // Native pan includes OS momentum, and a parent's zoom can also interrupt our wheel burst.
+        wheelFling.stop()
+        if (change.isConsumed) return
+        onIntent(intent)
         change.consume()
     }
 
@@ -78,15 +94,18 @@ private class ViewportPointerGestures(
     }
 }
 
-private fun PointerEvent.unconsumedChange(): PointerInputChange? = changes.firstOrNull()?.takeUnless { it.isConsumed }
-
 private fun nativeViewportIntent(type: PointerEventType, change: PointerInputChange): Intent? = when (type) {
     // Native pan is already in pixels. Its sign matches scrollDelta, so the viewport moves opposite.
     PointerEventType.PanMove -> Intent.PanBy(-change.panOffset)
-    PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f }?.let {
-        Intent.ZoomBy(it, change.position)
-    }
+    PointerEventType.ScaleChange -> nativeZoomIntent(change)
     else -> null
+}
+
+private fun nativeZoomIntent(change: PointerInputChange): Intent.ZoomBy? {
+    val factor = change.scaleFactor
+    if (factor == 1f || !factor.isFinite()) return null
+    if (factor <= 0f) return null
+    return Intent.ZoomBy(factor, change.position)
 }
 
 /** A classic wheel reports whole notches on one axis, while a trackpad also reports fractions or both axes. */
