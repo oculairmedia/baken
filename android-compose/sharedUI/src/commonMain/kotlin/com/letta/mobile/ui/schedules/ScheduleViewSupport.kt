@@ -96,10 +96,10 @@ fun bandEventSpec(band: CalendarBand, cadence: String?): CalendarEventSpec {
     )
 }
 
+private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
 /** The words the calendar views use for runs and days, pure. */
 object ScheduleRunText {
-    private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-
     /** What happened, or will: "Succeeded", "No run record", "Paused". */
     fun outcome(status: RunStatus): String = when (status) {
         RunStatus.Done -> "Succeeded"
@@ -155,4 +155,15 @@ object ScheduleRunText {
 
     private const val HALF_DAY = 12
     private const val MINUTES = 60
+}
+
+/** "Sat 31": the weekday's first three letters and the day of the month. */
+private fun shortDay(date: LocalDate): String = "${WEEKDAYS[date.dayOfWeek.isoDayNumber - 1].take(SHORT_WEEKDAY)} ${date.day}"
+
+private const val SHORT_WEEKDAY = 3
+
+/** A stretch of days with nothing on them, as one line: "Sat 31 – Sun 1 · nothing scheduled". */
+internal fun emptyDays(from: LocalDate, to: LocalDate): String {
+    val span = if (from == to) shortDay(from) else "${shortDay(from)} – ${shortDay(to)}"
+    return "$span · nothing scheduled"
 }

@@ -10,8 +10,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -227,25 +230,35 @@ class SchedulesPageTest {
     }
 
     @Test
-    fun aFocusedPageDoesNotDispatchAnotherSelection() = runComposeUiTest {
-        val selected = mutableListOf<String?>()
+    fun aFocusedPageShowsNoAgentChipsAndOneAllAgentsSwitch() = runComposeUiTest {
+        val widened = mutableListOf<Boolean>()
         val agents = listOf(AgentSummary(AgentId("a1"), "Ada"), AgentSummary(AgentId("a2"), "Bo"))
-        val library = ScheduleLibraryState(isLoading = false, agents = agents, selectedAgentId = "a2")
-        show(state(focusedAgentId = "a1", library = library), SchedulesPageActions(onFilterAgent = { selected += it }))
-        waitForIdle()
-        assertEquals(emptyList(), selected)
-        onNodeWithTag(SchedulesPageTags.agent("a2")).assertDoesNotExist()
+        val library = ScheduleLibraryState(isLoading = false, agents = agents, selectedAgentId = "a1")
+        show(state(focusedAgentId = "a1", library = library), SchedulesPageActions(onAllAgents = { widened += it }))
+        onAllNodesWithText("Bo").assertCountEquals(0)
+        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).assertIsOff().assertIsEnabled().performClick()
+        assertEquals(listOf(true), widened)
     }
 
     @Test
-    fun agentChipsFilterTheFleet() = runComposeUiTest {
-        val selected = mutableListOf<String?>()
+    fun aWidenedPageListsEveryAgentAndNarrowsBack() = runComposeUiTest {
+        val widened = mutableListOf<Boolean>()
+        val agents = listOf(AgentSummary(AgentId("a1"), "Ada"), AgentSummary(AgentId("a2"), "Bo"))
+        val fleet = ScheduleLibraryState(isLoading = false, agents = agents, fleet = true)
+        val state = state(focusedAgentId = "a1", library = fleet).copy(allAgents = true)
+        assertEquals(null, state.scopeAgentId)
+        assertTrue(state.showsFleet)
+        show(state, SchedulesPageActions(onAllAgents = { widened += it }))
+        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).assertIsOn().performClick()
+        assertEquals(listOf(false), widened)
+    }
+
+    @Test
+    fun aPageWithNoAgentStartsOnAllAgents() = runComposeUiTest {
         val agents = listOf(AgentSummary(AgentId("a1"), "Ada"), AgentSummary(AgentId("a2"), "Bo"))
         val library = ScheduleLibraryState(isLoading = false, agents = agents, fleet = true)
-        show(state(focusedAgentId = null, library = library), SchedulesPageActions(onFilterAgent = { selected += it }))
-        onNodeWithTag(SchedulesPageTags.agent("a2")).performClick()
-        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).performClick()
-        assertEquals(listOf("a2", null), selected)
+        show(state(focusedAgentId = null, library = library))
+        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).assertIsOn().assertIsNotEnabled()
     }
 
     @Test

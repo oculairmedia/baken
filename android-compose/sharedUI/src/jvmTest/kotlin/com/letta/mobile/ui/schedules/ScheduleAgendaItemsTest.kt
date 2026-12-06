@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-/** The agenda's lines: headings, the now line between past and future today, empty days. */
+/** The agenda's lines: headings, the now line between past and future today, folded empty days. */
 class ScheduleAgendaItemsTest {
     private val today = LocalDate(2026, 10, 28)
     private val tomorrow = LocalDate(2026, 10, 29)
@@ -33,7 +33,39 @@ class ScheduleAgendaItemsTest {
                 is AgendaItem.Entry -> "entry"
             }
         }
-        assertEquals(listOf("heading", "entry", "now", "entry", "heading", "empty"), kinds)
+        assertEquals(listOf("heading", "entry", "now", "entry", "empty"), kinds)
+    }
+
+    @Test
+    fun consecutiveEmptyDaysFoldIntoOneLineAndDaysWithRunsKeepTheirHeadings() {
+        val friday = LocalDate(2026, 10, 30)
+        val saturday = LocalDate(2026, 10, 31)
+        val sunday = LocalDate(2026, 11, 1)
+        val monday = LocalDate(2026, 11, 2)
+        val days = listOf(
+            CalendarDay(friday, listOf(event("standup", 540)), emptyList()),
+            CalendarDay(saturday, emptyList(), emptyList()),
+            CalendarDay(sunday, emptyList(), emptyList()),
+            CalendarDay(monday, listOf(event("standup", 540)), emptyList()),
+        )
+        val items = agendaItems(days, today, nowMinute = 620)
+        assertEquals(listOf(friday, monday), items.filterIsInstance<AgendaItem.Heading>().map { it.date })
+        assertEquals(listOf(AgendaItem.Empty(saturday, sunday)), items.filterIsInstance<AgendaItem.Empty>())
+        assertTrue(items.indexOfFirst { it is AgendaItem.Empty } < items.indexOfFirst { it is AgendaItem.Heading && it.date == monday })
+        assertEquals("Sat 31 – Sun 1 · nothing scheduled", emptyDays(saturday, sunday))
+        assertEquals("Sat 31 · nothing scheduled", emptyDays(saturday, saturday))
+    }
+
+    @Test
+    fun emptyDaysSplitByADayWithRunsStayTwoLines() {
+        val days = listOf(
+            CalendarDay(LocalDate(2026, 10, 31), emptyList(), emptyList()),
+            CalendarDay(LocalDate(2026, 11, 1), listOf(event("sweep", 150)), emptyList()),
+            CalendarDay(LocalDate(2026, 11, 2), emptyList(), emptyList()),
+        )
+        val empties = agendaItems(days, today, nowMinute = 0).filterIsInstance<AgendaItem.Empty>()
+        assertEquals(2, empties.size)
+        assertTrue(empties.all { it.from == it.to })
     }
 
     @Test

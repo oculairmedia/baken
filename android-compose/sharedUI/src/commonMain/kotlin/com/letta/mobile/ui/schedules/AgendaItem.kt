@@ -4,7 +4,7 @@ import com.letta.mobile.data.schedules.CalendarDay
 import com.letta.mobile.data.schedules.CalendarEntry
 import kotlinx.datetime.LocalDate
 
-/** One line of the agenda: a day heading, an empty day, a run or band, or the now line. */
+/** One line of the agenda: a day heading, a stretch of empty days, a run or band, or the now line. */
 internal sealed interface AgendaItem {
     val key: String
 
@@ -12,8 +12,9 @@ internal sealed interface AgendaItem {
         override val key: String get() = "h:$date"
     }
 
-    data class Empty(val date: LocalDate) : AgendaItem {
-        override val key: String get() = "e:$date"
+    /** Consecutive days [from] to [to] (one day when equal) with nothing on them, folded into one quiet line. */
+    data class Empty(val from: LocalDate, val to: LocalDate = from) : AgendaItem {
+        override val key: String get() = "e:$from"
     }
 
     data class Entry(val date: LocalDate, val entry: CalendarEntry) : AgendaItem {
@@ -30,23 +31,46 @@ internal sealed interface AgendaItem {
     }
 }
 
+/** Test tag of the agenda's quiet line that stands for a stretch of empty days. */
+const val SCHEDULE_AGENDA_EMPTY_DAYS_TAG = "schedule_agenda_empty_days"
+
 /**
- * The agenda's lines for [days]: each day's heading then its entries in time order, a now line on
- * [today] between what has happened and what is coming, and an empty note for a day with nothing.
+ * The agenda's lines for [days]: each day with something on it gets its heading then its entries in
+ * time order, with a now line on [today] between what has happened and what is coming. Consecutive
+ * days with nothing on them get no heading: they fold into one [AgendaItem.Empty] line.
  */
 internal fun agendaItems(days: List<CalendarDay>, today: LocalDate, nowMinute: Int): List<AgendaItem> = buildList {
-    days.forEach { day ->
-        add(AgendaItem.Heading(day.date, day.runCount))
-        val entries = day.entries
-        if (entries.isEmpty()) add(AgendaItem.Empty(day.date))
-        var nowPlaced = day.date != today
-        entries.forEach { entry ->
-            if (!nowPlaced && entry.minuteOfDay > nowMinute) {
-                add(AgendaItem.Now(nowMinute))
-                nowPlaced = true
-            }
-            add(AgendaItem.Entry(day.date, entry))
-        }
-        if (!nowPlaced && entries.isNotEmpty()) add(AgendaItem.Now(nowMinute))
+    var emptyFrom: LocalDate? = null
+    var emptyTo: LocalDate? = null
+    fun closeEmpty() {
+        val from = emptyFrom ?: return
+        add(AgendaItem.Empty(from, emptyTo ?: from))
+        emptyFrom = null
+        emptyTo = null
     }
+    days.forEach { day ->
+        val entries = day.entries
+        if (entries.isEmpty()) {
+            if (emptyFrom == null) emptyFrom = day.date
+            emptyTo = day.date
+            return@forEach
+        }
+        closeEmpty()
+        add(AgendaItem.Heading(day.date, day.runCount))
+        addEntries(day.date, entries, placeNow = day.date == today, nowMinute = nowMinute)
+    }
+    closeEmpty()
+}
+
+/** A day's entries in time order, the now line before the first one still to come (or after the last). */
+private fun MutableList<AgendaItem>.addEntries(date: LocalDate, entries: List<CalendarEntry>, placeNow: Boolean, nowMinute: Int) {
+    var nowPlaced = !placeNow
+    entries.forEach { entry ->
+        if (!nowPlaced && entry.minuteOfDay > nowMinute) {
+            add(AgendaItem.Now(nowMinute))
+            nowPlaced = true
+        }
+        add(AgendaItem.Entry(date, entry))
+    }
+    if (!nowPlaced) add(AgendaItem.Now(nowMinute))
 }

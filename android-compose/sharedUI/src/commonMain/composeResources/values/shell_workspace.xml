@@ -8,6 +8,9 @@
     <string name="shell_sidebar_more_description">More (%1$s, %2$s, and more)</string>
     <string name="shell_new_chat">New chat</string>
     <string name="shell_settings">Settings</string>
+    <!-- An app-wide page's column, in place of the agent panel: the way back to the agent. -->
+    <string name="shell_app_page_back_to">Back to %1$s</string>
+    <string name="shell_app_page_back">Back</string>
     <string name="shell_new_conversation_tab">New conversation tab</string>
     <string name="shell_chat_canvas_title">Canvas (%1$s)</string>
     <string name="shell_chat_canvas_owner_fallback">Conversation</string>

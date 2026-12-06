@@ -85,12 +85,16 @@ object ShellAgentPanelTags {
     const val AGENT_CARD = "shell-agent-panel-agent-card"
     /** The roster of chats and canvases. */
     const val LIBRARY = "shell-agent-panel-library"
+    /** The Active / Archived / All filter over the roster; each segment is tagged [FILTER_SEGMENT_PREFIX] + its filter's name. */
+    const val FILTER = "shell-agent-panel-filter"
+    const val FILTER_SEGMENT_PREFIX = "shell-agent-panel-filter-"
 }
 
 /**
  * The agent panel: the focused agent's header (its mascot large, the name beneath), the per-agent
- * sections (Memory, Schedules, Channels, Skills) and New chat, the pinned conversations under an
- * Active / Archived / All filter, the canvases, and Settings. The desktop shows it as the sidebar
+ * sections (Memory, Schedules, Channels, Skills) and New chat, an Active / Archived / All filter
+ * over the conversations (pinned, then recent), the canvases, and Settings. While Home is open the
+ * page's recent list is the one conversation list, so the panel keeps only its sections and Settings. The desktop shows it as the sidebar
  * beside the agent rail; a phone shows it in the navigation drawer. [modifier] sizes and paints it.
  *
  * [agentCard]  is drawn under the agent's name: the host's model-and-context
@@ -154,7 +158,7 @@ private val panelParts: Map<RuntimeViewId, ShellPanelPart> = mapOf(
     PanelViews.HEADER to panelPart { ShellPanelHeader(it) },
     PanelViews.SECTIONS to panelPart { ShellPanelSections(it.state, it.actions) },
     PanelViews.NEW_CHAT to panelPart { ShellPanelNewChat(it.state, it.actions) },
-    PanelViews.LIBRARY to panelPart { ShellPanelLibrary(it.state, it.actions) },
+    PanelViews.LIBRARY to panelPart { ShellPanelLibrarySlot(it.state, it.actions, Modifier.fillMaxWidth().weight(1f)) },
     PanelViews.SETTINGS to panelPart { ShellPanelSettings(it) },
 )
 
