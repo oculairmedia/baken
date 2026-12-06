@@ -16,6 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.rememberWindowState
+import com.letta.mobile.data.node.core.CoreIdentityProcess
+import com.letta.mobile.desktop.core.LocalDesktopCoreIdentity
+import com.letta.mobile.desktop.core.desktopCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
@@ -30,7 +33,10 @@ import dev.nucleusframework.launcher.windows.WindowsJumpListManager
 import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
 import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
@@ -69,33 +75,47 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
-            this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
-            { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
-            { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-        ).start()
-        // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it
-        // via ContentProvider; Desktop (and any future WasmJS) call this wrapper. See KotzillaKmpMonitoring.kt.
-        com.letta.mobile.data.observability.startKotzillaMonitoring()
-        // Phone preview (`:desktop:runPhone`, docs/development/phone-preview.md): the same app in a
-        // phone-sized window. Off unless the launch asks for it; the normal launch below is untouched.
-        if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
-            com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
-            return@runBlocking
+        val coreIdentity = desktopCoreIdentity(this)
+        try {
+            startDesktopProcess(args, coreIdentity)
+        } finally {
+            if (coreIdentity != null) withContext(NonCancellable) { coreIdentity.shutdown() }
         }
-        if (Platform.Current == Platform.Windows) {
-            System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
-            WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
-        }
-        val activationHandler = DesktopWindowActivationHandler()
-        runDesktopApplication(args, activationHandler)
     }
+}
+
+private fun CoroutineScope.startDesktopProcess(
+    args: Array<String>,
+    coreIdentity: CoreIdentityProcess?,
+) {
+    com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
+        this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
+        { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
+        { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
+        afterPrewarm = { coreIdentity?.start() },
+    ).start()
+    // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it
+    // via ContentProvider; Desktop (and any future WasmJS) call this wrapper. See KotzillaKmpMonitoring.kt.
+    com.letta.mobile.data.observability.startKotzillaMonitoring()
+    // Phone preview (`:desktop:runPhone`, docs/development/phone-preview.md): the same app in a
+    // phone-sized window. Off unless the launch asks for it; the normal launch below is untouched.
+    if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
+        com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
+        return
+    }
+    if (Platform.Current == Platform.Windows) {
+        System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
+        WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
+    }
+    val activationHandler = DesktopWindowActivationHandler()
+    runDesktopApplication(args, activationHandler, coreIdentity)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun runDesktopApplication(
     args: Array<String>,
     activationHandler: DesktopWindowActivationHandler,
+    coreIdentity: CoreIdentityProcess?,
 ) {
     val deepLinkSequence = AtomicLong()
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
@@ -130,6 +150,7 @@ private fun runDesktopApplication(
             val highContrastPref = remember { com.letta.mobile.ui.theme.HighContrastPreference(DesktopPreferences.store) }
             CompositionLocalProvider(
                 LocalDensity provides desktopDensity,
+                LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
                 LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
                 LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
