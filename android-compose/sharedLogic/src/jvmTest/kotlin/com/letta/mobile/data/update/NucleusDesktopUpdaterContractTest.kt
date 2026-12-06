@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Runs the release check, verified download, and handoff through a loopback updater feed. */
 class NucleusDesktopUpdaterContractTest {
@@ -24,9 +25,9 @@ class NucleusDesktopUpdaterContractTest {
     fun downloadsThePrereleaseChannelAndHandsOffOnlyTheVerifiedInstaller(): Unit = runBlocking {
         withFeed("1.0.0-beta.1", "2.0.0-beta.2") { feed, installer, updater, installed ->
             updater.checkForUpdates()
-            assertEquals("2.0.0-beta.2", updater.awaitPhase(DesktopUpdatePhase.Available).version)
+            assertEquals("2.0.0-beta.2", updater.awaitPhase(DesktopUpdatePhase.Available, feed).version)
             updater.downloadUpdate()
-            assertEquals(100, updater.awaitPhase(DesktopUpdatePhase.ReadyToInstall).progressPercent)
+            assertEquals(100, updater.awaitPhase(DesktopUpdatePhase.ReadyToInstall, feed).progressPercent)
             updater.installUpdateAndRestart()
             assertContentEquals(installer.readBytes(), withTimeout(15.seconds) { installed.await() })
             assertTrue(feed.requests.any { request -> request.path.substringAfterLast('/').startsWith("beta") })
@@ -37,16 +38,16 @@ class NucleusDesktopUpdaterContractTest {
     fun aTruncatedDownloadCannotBeInstalledAndCanBeRetried(): Unit = runBlocking {
         withFeed("1.0.0", "2.0.0") { feed, installer, updater, installed ->
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.Available)
+            updater.awaitPhase(DesktopUpdatePhase.Available, feed)
             feed.fault(FeedFault.Truncate(afterBytes = 32), installer.name, times = 1)
             updater.downloadUpdate()
-            updater.awaitPhase(DesktopUpdatePhase.Failed)
+            updater.awaitPhase(DesktopUpdatePhase.Failed, feed)
             updater.installUpdateAndRestart()
 
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.Available)
+            updater.awaitPhase(DesktopUpdatePhase.Available, feed)
             updater.downloadUpdate()
-            updater.awaitPhase(DesktopUpdatePhase.ReadyToInstall)
+            updater.awaitPhase(DesktopUpdatePhase.ReadyToInstall, feed)
             updater.installUpdateAndRestart()
             assertContentEquals(installer.readBytes(), withTimeout(15.seconds) { installed.await() })
         }
@@ -56,10 +57,10 @@ class NucleusDesktopUpdaterContractTest {
     fun checksumMismatchCannotBecomeReadyToInstall(): Unit = runBlocking {
         withFeed("1.0.0", "2.0.0") { feed, installer, updater, _ ->
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.Available)
+            updater.awaitPhase(DesktopUpdatePhase.Available, feed)
             feed.fault(FeedFault.Corrupt(), installer.name)
             updater.downloadUpdate()
-            assertTrue(updater.awaitPhase(DesktopUpdatePhase.Failed).message.orEmpty().contains("SHA-512"))
+            assertTrue(updater.awaitPhase(DesktopUpdatePhase.Failed, feed).message.orEmpty().contains("SHA-512"))
         }
     }
 
@@ -67,10 +68,10 @@ class NucleusDesktopUpdaterContractTest {
     fun distinguishesUpToDateFromAFailedCheck(): Unit = runBlocking {
         withFeed("2.0.0", "2.0.0") { feed, _, updater, _ ->
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.UpToDate)
+            updater.awaitPhase(DesktopUpdatePhase.UpToDate, feed)
             feed.fault(FeedFault.Status(503), "*.yml")
             updater.checkForUpdates()
-            updater.awaitPhase(DesktopUpdatePhase.Failed)
+            updater.awaitPhase(DesktopUpdatePhase.Failed, feed)
         }
     }
 
@@ -84,7 +85,8 @@ class NucleusDesktopUpdaterContractTest {
             UpdateFeedServer().use { feed ->
                 val os = System.getProperty("os.name").lowercase()
                 val (platform, format, suffix) = when {
-                    "win" in os -> Triple("win", "nsis", "exe")
+                    // The production Exe target builds NSIS with an unsuffixed .exe name.
+                    "win" in os -> Triple("win", "exe", "exe")
                     "mac" in os -> Triple("mac", "zip", "zip")
                     else -> Triple("linux", "appimage", "AppImage")
                 }
@@ -118,6 +120,7 @@ class NucleusDesktopUpdaterContractTest {
         }
     }
 
-    private suspend fun DesktopUpdater.awaitPhase(phase: DesktopUpdatePhase): DesktopUpdateState =
-        withTimeout(15.seconds) { state.first { it.phase == phase } }
+    private suspend fun DesktopUpdater.awaitPhase(phase: DesktopUpdatePhase, feed: UpdateFeedServer): DesktopUpdateState =
+        withTimeoutOrNull(15.seconds) { state.first { it.phase == phase } }
+            ?: error("Expected $phase, observed ${state.value}. Feed requests: ${feed.requests}")
 }
