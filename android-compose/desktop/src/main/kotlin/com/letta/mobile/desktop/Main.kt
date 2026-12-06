@@ -23,6 +23,8 @@ import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
+import com.letta.mobile.ui.mascot.MascotIdentityRegistry
+import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
@@ -189,26 +191,14 @@ private fun runDesktopApplication(
                         DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
                             deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
                         }
-                        // Ctrl+scroll scales app type, persisted across
-                        // launches. Wraps the shell only, so the custom title
-                        // bar (a composition sibling) keeps its fixed chrome
-                        // metrics the way browser zoom leaves the browser's own
-                        // chrome alone.
-                        DesktopChatFontScaleHost {
-                            // Every mascot in the app looks toward the cursor; capture it once, at the root.
-                            MascotCursorCapture(mascots) {
-                            // The minimised chat's mascot size, bar width and reply hold (letta-mobile-zxk2n.29).
-                            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
-                            LettaDesktopApp(
-                                shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
-                                    DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
-                                },
-                                onActiveTitleChange = { windowTitle = it },
-                                onHeaderChromeChange = { headerChrome.value = it },
-                            )
-                            }
-                            }
-                        }
+                        DesktopMainWindowContent(
+                            shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
+                                DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
+                            },
+                            mascots = mascots,
+                            onActiveTitleChange = { windowTitle = it },
+                            onHeaderChromeChange = { headerChrome.value = it },
+                        )
                     }
                     // Spotlight-style floating query bar, summoned by the global
                     // hotkey without raising the main window.
@@ -217,6 +207,23 @@ private fun runDesktopApplication(
                 }
             }
         }
+}
+
+@Composable
+private fun DesktopMainWindowContent(
+    shell: DesktopAppShellBindings,
+    mascots: MascotIdentityRegistry,
+    onActiveTitleChange: (String) -> Unit,
+    onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit,
+) {
+    // Font scaling applies to shell content. The sibling title bar keeps its fixed chrome metrics.
+    DesktopChatFontScaleHost {
+        MascotCursorCapture(mascots) {
+            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
+                LettaDesktopApp(shell, onActiveTitleChange, onHeaderChromeChange)
+            }
+        }
+    }
 }
 
 @Composable
