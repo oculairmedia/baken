@@ -12903,6 +12903,11 @@ public final class com/letta/mobile/ui/window/DesktopWorkEnergyKt {
 	public static final fun DesktopWorkEnergy (ZLcom/letta/mobile/ui/window/DesktopEnergyPolicy;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/letta/mobile/ui/window/DesktopWindowFrameKt {
+	public static final fun rememberDesktopDecoratedWindowStyle (Landroidx/compose/runtime/Composer;I)Ldev/nucleusframework/window/styling/DecoratedWindowStyle;
+	public static final fun rememberDesktopWindowState-i1RSzL4 (FFLandroidx/compose/runtime/Composer;I)Ldev/nucleusframework/window/tao/v2/WindowState;
+}
+
 public final class com/letta/mobile/ui/window/NucleusWindowScreenshotCaptureKt {
 	public static final fun nativeWindowScreenshotCapture ()Lcom/letta/mobile/ui/window/WindowScreenshotCapture;
 }
