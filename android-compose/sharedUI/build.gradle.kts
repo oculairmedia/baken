@@ -150,6 +150,7 @@ kotlin {
         jvmMain {
             dependsOn(skikoMain)
             dependencies {
+                implementation(libs.nucleus.webview)
                 implementation(libs.jna.platform)
                 implementation(libs.nucleus.system.color)
                 // Native Tao cursors (TaoPointerIcons): the Nucleus window maps only a handful of AWT
@@ -166,6 +167,7 @@ kotlin {
         androidMain {
             dependsOn(mediaDataUriMain)
             dependencies {
+                implementation("androidx.webkit:webkit:1.14.0")
                 // Turning picked photos upright before they go on a canvas.
                 implementation(libs.androidx.exifinterface)
                 // letta-mobile-bglj6.1: the shared chat page collects its port with the Android lifecycle.

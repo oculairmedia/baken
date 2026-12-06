@@ -20,6 +20,15 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.shell.layout.ModuleSlot
+import com.letta.mobile.data.shell.layout.ShellLanes
+import com.letta.mobile.data.shell.layout.ShellLayoutConfigStore
+import com.letta.mobile.data.shell.layout.ShellViews
+import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
+import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.ui.shell.workspace.LocalBrowserLayout
+import com.letta.mobile.ui.shell.workspace.ProvideShellBrowserLinks
+import com.letta.mobile.ui.shell.workspace.editBrowser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -68,6 +77,32 @@ class SettledMarkdownReferenceLinkTest {
             opened,
             "the row back from the kept parse opens the same destination",
         )
+    }
+
+    @Test
+    fun tappingASettledLinkPlacesAMovableAndRemovableBrowserWithoutReplacingChat() = runComposeUiTest {
+        val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "browser-layout")
+        val initial = store.config.value
+        val slot = ModuleSlot(ShellViews.BROWSER, DESTINATION)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalBrowserLayout provides store) {
+                    ProvideShellBrowserLinks {
+                        Column(Modifier.width(WIDTH.dp)) { SharedMarkdownText(text = REPLY) }
+                    }
+                }
+            }
+        }
+        awaitLinkText()
+        activateLink()
+        assertEquals(initial.mainLane(), store.config.value.mainLane())
+        assertEquals(initial.sideLane() + slot, store.config.value.sideLane())
+        assertTrue(store.editBrowser(ShellLayoutOp.Move(ShellLanes.SIDE, slot, ShellLanes.MAIN)))
+        assertTrue(slot in store.config.value.mainLane())
+        assertTrue(store.editBrowser(ShellLayoutOp.Remove(ShellLanes.MAIN, slot)))
+        assertEquals(initial.mainLane(), store.config.value.mainLane())
+        assertEquals(initial.sideLane(), store.config.value.sideLane())
+        awaitLinkText()
     }
 
     private fun ComposeUiTest.awaitLinkText() {

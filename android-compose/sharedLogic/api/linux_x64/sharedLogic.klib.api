@@ -88503,6 +88503,8 @@ final object com.letta.mobile.data.shell.layout/ShellLanes { // com.letta.mobile
 }
 
 final object com.letta.mobile.data.shell.layout/ShellViews { // com.letta.mobile.data.shell.layout/ShellViews|null[0]
+    final val BROWSER // com.letta.mobile.data.shell.layout/ShellViews.BROWSER|{}BROWSER[0]
+        final fun <get-BROWSER>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.BROWSER.<get-BROWSER>|<get-BROWSER>(){}[0]
     final val CANVAS // com.letta.mobile.data.shell.layout/ShellViews.CANVAS|{}CANVAS[0]
         final fun <get-CANVAS>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.CANVAS.<get-CANVAS>|<get-CANVAS>(){}[0]
     final val DOCUMENT // com.letta.mobile.data.shell.layout/ShellViews.DOCUMENT|{}DOCUMENT[0]
