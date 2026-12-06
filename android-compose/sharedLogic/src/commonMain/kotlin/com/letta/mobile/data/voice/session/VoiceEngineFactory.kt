@@ -34,7 +34,6 @@ import com.letta.mobile.data.voice.session.telemetry.TelemetryTranscriber
 import com.letta.mobile.data.voice.session.telemetry.TelemetryVoiceChatSession
 import com.letta.mobile.data.voice.session.telemetry.VoiceEarTelemetry
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetry
-import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
 import com.letta.mobile.data.voice.vad.ear.LivePartials
 import com.letta.mobile.data.voice.vad.ear.SpeechTranscriber
@@ -315,7 +314,7 @@ class EndpointVoiceEngineFactory(
     ): VadVoiceEar {
         val telemetry = request.telemetry
         val transcriber = TelemetryTranscriber(speech.transcriber, telemetry)
-        val policy = EndOfTurnPolicy(trailingSilence = request.setup.tuning.endOfTurnSilence)
+        val policy = request.setup.tuning.turnPolicy(microphone.echoCancelled)
         val partials = LivePartials(enabled = speech.livePartials, settle = LivePartials.DEFAULT_SETTLE)
         val early = EarlyTurns(pause = request.setup.tuning.earlyTurnPause)
         val observer = VoiceEarTelemetry(telemetry)
