@@ -43,6 +43,7 @@ kotlin {
         namespace = "com.letta.mobile.sharedui"
 
         // letta-mobile-bglj6.1: package the Compose Multiplatform strings into the APK.
+        withHostTestBuilder {}
         androidResources {
             enable = true
         }
@@ -163,6 +164,12 @@ kotlin {
         wasmJsMain {
             dependsOn(skikoMain)
             dependsOn(mediaDataUriMain)
+        }
+
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(libs.junit4)
+            }
         }
 
         androidMain {
