@@ -853,6 +853,10 @@ What starts or ends a voice turn: push-to-talk, tap, hotkey and wake word as act
 
 Small platform ports for capturing and playing audio, including fixed-size PCM frame sources with sample positions for wake-word engines, used by engines that handle raw audio themselves, with audio containers whose descriptions report sizes only. Platforms implement [AudioCapture](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-capture/index.html) and [AudioPlayer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio/-audio-player/index.html); cancelling either must return only after the device is released.
 
+# Package com.letta.mobile.data.voice.audio.port
+
+The audio port voice mode and live calls share: what a platform supplies for capture and playback, kept apart so the live-call and session packages depend on it one way.
+
 # Package com.letta.mobile.data.voice.audio.android
 
 Android microphone and speaker behind the voice audio ports: [AndroidAudio](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.android/-android-audio/index.html) opens `AudioRecord` frame sources on the voice-recognition path or the communication path with echo cancellation and noise suppression attached when the device has them (reported as [CaptureEffects](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.android/-capture-effects/index.html)), and plays clips on a streaming `AudioTrack` with assistant usage under transient, duck-allowing audio focus. It never requests a permission: capture fails with PERMISSION_REQUIRED until the app holds `RECORD_AUDIO`.

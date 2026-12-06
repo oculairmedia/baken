@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.data.settings.SettingsOption
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
@@ -482,50 +483,81 @@ private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
     var open by remember { mutableStateOf(false) }
     val current = row.options.firstOrNull { it.key == row.selected }
     val interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true }
-    val picker: @Composable () -> Unit = {
-        if (open) {
-            ChoicePicker(row, onPick = { picked ->
-                open = false
-                if (picked != row.selected) row.onSelect(picked)
-            }, onDismiss = { open = false })
-        }
-    }
+    val picker: @Composable () -> Unit = { ChoicePickerWhenOpen(row, open) { open = false } }
     if (LocalProviderSettingsRows.current) {
+        ProviderListChoice(row, current, lock, interaction, picker)
+    } else {
+        StandardListChoice(row, current, lock, enabled, interaction, picker)
+    }
+}
+
+/** The choice picker while it is open; picking a different option selects it, and any pick or dismissal closes it. */
+@Composable
+private fun ChoicePickerWhenOpen(row: SettingsRow.Choice, open: Boolean, close: () -> Unit) {
+    if (!open) return
+    ChoicePicker(row, onPick = { picked ->
+        close()
+        if (picked != row.selected) row.onSelect(picked)
+    }, onDismiss = close)
+}
+
+/** The Providers page's style: title and detail on the left, a chevron on the right. */
+@Composable
+private fun ProviderListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
+    Box {
+        Row(
+            modifier = Modifier.fillMaxWidth().then(interaction)
+                .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                val detail = providerChoiceDetail(current, lock ?: row.supporting ?: current?.description)
+                if (detail.isNotEmpty()) ProviderHint(detail)
+            }
+            LettaNavChevron()
+        }
+        picker()
+    }
+}
+
+/** The selected option's label and the row's explanation, each once, joined for the Providers page. */
+private fun providerChoiceDetail(current: SettingsOption?, explanation: String?): String =
+    listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, explanation).distinct().joinToString(" - ")
+
+/** The standard settings style: the selected label in the trailing slot. */
+@Composable
+private fun StandardListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    enabled: Boolean,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
+    SettingsRowFrame(
+        tag = SettingsSectionTags.ROW_PREFIX + row.key,
+        words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
+        enabled = enabled,
+        interaction = interaction,
+    ) {
         Box {
-            Row(
-                modifier = Modifier.fillMaxWidth().then(interaction)
-                    .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(row.title, style = MaterialTheme.typography.bodyLarge)
-                    val detail = listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, lock ?: row.supporting ?: current?.description)
-                        .distinct().joinToString(" - ")
-                    if (detail.isNotEmpty()) ProviderHint(detail)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                Text(
+                    current?.label.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 LettaNavChevron()
             }
             picker()
-        }
-    } else {
-        SettingsRowFrame(
-            tag = SettingsSectionTags.ROW_PREFIX + row.key,
-            words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
-            enabled = enabled,
-            interaction = interaction,
-        ) {
-            Box {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-                    Text(
-                        current?.label.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LettaNavChevron()
-                }
-                picker()
-            }
         }
     }
 }
