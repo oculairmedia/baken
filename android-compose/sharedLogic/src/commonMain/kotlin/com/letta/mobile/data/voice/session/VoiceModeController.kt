@@ -179,6 +179,9 @@ class VoiceModeController(
      */
     val playbackLevel: StateFlow<Float> = mutablePlaybackLevel.asStateFlow()
 
+    private val mutableLiveWords = MutableStateFlow<LiveCallWords?>(null)
+    val liveWords: StateFlow<LiveCallWords?> = mutableLiveWords.asStateFlow()
+
     private val mutablePartialTranscript = MutableStateFlow<VoiceText?>(null)
 
     /**
@@ -430,6 +433,7 @@ class VoiceModeController(
         engines.wakeActivations?.reclaim()
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
+        mutableLiveWords.value = null
         mutablePartialTranscript.value = null
         mutableHandover.value = null
         controls.endSession()
@@ -531,6 +535,7 @@ class VoiceModeController(
             if (running == null) telemetry.started()
             mutableMicrophoneLevel.value = 0f
             mutablePlaybackLevel.value = 0f
+            mutableLiveWords.value = null
             mutablePartialTranscript.value = null
             callSession = session
             call = callSupport.launchCall(driver, session, resumeLoop = running != null)
@@ -553,6 +558,7 @@ class VoiceModeController(
             telemetry.event("live.ended", "outcome" attr outcome::class.simpleName)
             mutableMicrophoneLevel.value = 0f
             mutablePlaybackLevel.value = 0f
+            mutableLiveWords.value = null
             mutablePartialTranscript.value = null
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
@@ -593,7 +599,11 @@ class VoiceModeController(
             handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
             // The person's words of each finished turn, as the host heard them: the card shows them like the loop's.
             handle.watchers += scope.launch {
-                states.map { it.transcript }.distinctUntilChanged().collect { mutablePartialTranscript.value = it }
+                states.map { LiveCallWords(it.caption, it.transcript, it.awaitingTranscript) }
+                    .distinctUntilChanged().collect {
+                        mutableLiveWords.value = it
+                        mutablePartialTranscript.value = it.transcript
+                    }
             }
             handle.watchers += scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
             scope.launch {

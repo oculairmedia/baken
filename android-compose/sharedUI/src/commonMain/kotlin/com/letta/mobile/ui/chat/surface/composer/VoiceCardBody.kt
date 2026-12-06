@@ -44,6 +44,7 @@ import com.letta.mobile.sharedui.resources.voice_action_retry
 import com.letta.mobile.sharedui.resources.voice_action_setup
 import com.letta.mobile.sharedui.resources.voice_card_status_speaking
 import com.letta.mobile.sharedui.resources.voice_status_hearing
+import com.letta.mobile.sharedui.resources.voice_status_transcribing
 import com.letta.mobile.sharedui.resources.voice_status_listening
 import com.letta.mobile.sharedui.resources.voice_status_thinking
 import com.letta.mobile.ui.chat.voice.VoiceCardTiming
@@ -69,6 +70,7 @@ import kotlin.math.roundToInt
 internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply: String?, timing: VoiceCardTiming) {
     LocalRecompositionProbe.current?.invoke(PROBE_BODY)
     val words by handle.partialTranscript.collectAsState()
+    val live by handle.liveWords.collectAsState()
     var lastHeard by remember { mutableStateOf("") }
     LaunchedEffect(words) { words?.value?.takeIf { it.isNotBlank() }?.let { lastHeard = it } }
     val ink = MaterialTheme.colorScheme.onSurface
@@ -76,10 +78,20 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
     when (state) {
         VoiceModeState.Connecting -> Caption(Res.string.voice_mode_state_connecting)
         is VoiceModeState.TurnFailed -> FailedTurn(handle, state)
-        VoiceModeState.Speaking -> SpokenReply(handle, reply, timing)
+        VoiceModeState.Speaking -> {
+            val current = live
+            val text = current?.caption?.value.orEmpty()
+            when {
+                current == null -> SpokenReply(handle, reply, timing)
+                text.isEmpty() -> Caption(Res.string.voice_card_status_speaking)
+                else -> FollowingText(spokenAnnotated(text, text.length, ink, dim), follow = text.length)
+            }
+        }
         VoiceModeState.WaitingForReply -> {
-            if (lastHeard.isEmpty()) return Caption(Res.string.voice_status_thinking)
-            FollowingText(spokenAnnotated(lastHeard, 0, ink, dim), follow = lastHeard.length)
+            if (live?.awaitingTranscript == true) return Caption(Res.string.voice_status_transcribing)
+            val heard = if (live != null) words?.value.orEmpty() else lastHeard
+            if (heard.isEmpty()) return Caption(Res.string.voice_status_thinking)
+            FollowingText(spokenAnnotated(heard, 0, ink, dim), follow = heard.length)
         }
         else -> {
             val waiting = if (state == VoiceModeState.Hearing) Res.string.voice_status_hearing else Res.string.voice_status_listening

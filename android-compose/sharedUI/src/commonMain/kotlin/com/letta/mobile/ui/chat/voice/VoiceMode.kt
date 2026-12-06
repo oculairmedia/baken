@@ -138,6 +138,7 @@ class VoiceModeHandle internal constructor(
     internal val state: StateFlow<VoiceModeState> = controller.state,
     internal val microphoneLevel: StateFlow<Float> = controller.microphoneLevel,
     internal val playbackLevel: StateFlow<Float> = controller.playbackLevel,
+    internal val liveWords = controller.liveWords
     internal val partialTranscript: StateFlow<VoiceText?> = controller.partialTranscript,
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
