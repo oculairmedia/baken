@@ -5,6 +5,12 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamOutcome
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedCall
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedHandler
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceClip
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechCall
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechUpstream
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceTranscriptionAnswer
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceTranscriptionCall
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamFailure
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.audio.pcm.WavStreamDecoder

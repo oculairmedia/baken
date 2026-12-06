@@ -1,25 +1,26 @@
 package com.letta.mobile.data.voice.contract
 
 import com.letta.mobile.data.serialization.LettaJson
+import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
+import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
+import com.letta.mobile.data.voice.host.v2.WakeAssignment
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import com.letta.mobile.data.voice.host.v2.base.WakeCatalogRevision
+import com.letta.mobile.data.voice.host.v2.live.ItemPhase
+import com.letta.mobile.data.voice.host.v2.live.ItemType
 import com.letta.mobile.data.voice.host.v2.live.LiveDrop
 import com.letta.mobile.data.voice.host.v2.live.LiveEvent
 import com.letta.mobile.data.voice.host.v2.live.LiveEventType
 import com.letta.mobile.data.voice.host.v2.live.LiveItem
-import com.letta.mobile.data.voice.host.v2.live.ItemPhase
-import com.letta.mobile.data.voice.host.v2.live.ItemType
-import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
-import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
-import com.letta.mobile.data.voice.host.v2.WakeAssignment
 import com.letta.mobile.data.voice.host.v2.turn.TurnInput
 import com.letta.mobile.data.voice.host.v2.turn.TurnInputKind
+import com.letta.mobile.data.voice.host.v2.turn.TurnRoute
 import com.letta.mobile.data.voice.host.v2.turn.TurnStartRequest
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
-import com.letta.mobile.data.voice.host.v2.turn.TurnRoute
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainAll
@@ -113,7 +114,7 @@ class HostVoiceV2WireSpec : FunSpec({
         shouldThrow<IllegalArgumentException> {
             TurnTarget(
                 wakeModelId = com.letta.mobile.data.voice.host.v2.base.WakeModelId("a"),
-                agentId = com.letta.mobile.data.model.AgentId("agent-a"),
+                agentId = VoiceAgentId("agent-a"),
             )
         }
     }

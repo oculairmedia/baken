@@ -231,7 +231,7 @@ Small fleet-activity chart components. Consume FleetBarSpark with supplied sampl
 
 # Package com.letta.mobile.ui.host
 
-Pane, overlay and host-container infrastructure with lifecycle/pointer bindings. Provide LettaHost, OverlayHost and InspectorHost and use their container/content seams; LettaMenu is the host's menu container that LettaPopupMenu and every action menu draw in; page business logic and native window ownership stay outside generic pane presentation.
+Pane, overlay and host-container infrastructure with lifecycle/pointer bindings. Provide LettaHost, OverlayHost and InspectorHost and use their container/content seams; LettaMenu is the host's menu container that LettaPopupMenu and every action menu draw in; SystemBackHandler routes the platform's system Back to a surface that folds or steps back (Android only; desktop and web have none); page business logic and native window ownership stay outside generic pane presentation.
 
 # Package com.letta.mobile.ui.host.purpose
 

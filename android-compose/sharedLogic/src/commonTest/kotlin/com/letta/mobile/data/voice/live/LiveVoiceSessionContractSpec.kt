@@ -2,6 +2,11 @@ package com.letta.mobile.data.voice.live
 
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.SamplePosition
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceSampleRange
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import com.letta.mobile.testing.contract.ContractScope
 import com.letta.mobile.testing.contract.ContractSpec
 import com.letta.mobile.testing.contract.ContractSubject

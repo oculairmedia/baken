@@ -2,11 +2,11 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
 
 import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceRefusal
 import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceTarget
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.servicecredentials.ServiceCredentialErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.contract.VoiceDecisionModelContract
 import com.letta.mobile.data.voice.contract.VoiceTriagePolicyContract
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionOutcome
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
@@ -74,7 +74,7 @@ internal class HostTriagePolicyContractSpec : VoiceTriagePolicyContract(
 
 private val REQUEST = VoiceJudgementRequest(
     VoiceText("what's the weather like in toronto tomorrow"),
-    agentId = AgentId("agent-a"),
+    agentId = VoiceAgentId("agent-a"),
     questions = HostVoiceQuestions.TRIAGE,
 )
 

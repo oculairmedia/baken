@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.session
 
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceErrorCode
@@ -22,10 +23,10 @@ import com.letta.mobile.data.voice.live.FakeCapture
 import com.letta.mobile.data.voice.live.FakeLiveVoiceSession
 import com.letta.mobile.data.voice.live.FakeOpusCodec
 import com.letta.mobile.data.voice.live.FakeTrackingPlayer
-import com.letta.mobile.data.voice.live.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
 import com.letta.mobile.data.voice.live.LiveVoiceConfig
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
-import com.letta.mobile.data.voice.live.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.call.LiveVoiceCallRequest
 import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
 import com.letta.mobile.data.voice.live.call.LiveVoiceSeed

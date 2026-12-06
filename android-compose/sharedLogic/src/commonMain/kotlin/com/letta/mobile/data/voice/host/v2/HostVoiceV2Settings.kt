@@ -1,7 +1,7 @@
 package com.letta.mobile.data.voice.host.v2
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import com.letta.mobile.data.voice.host.v2.base.WakeCatalogRevision
 import com.letta.mobile.data.voice.host.v2.base.WakeModelId
@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class WakeAssignment(
     /** The agent the phrase wakes. */
-    @SerialName("agent_id") val agentId: AgentId,
+    @SerialName("agent_id") val agentId: VoiceAgentId,
     /** The catalog model that spots the phrase. */
     @SerialName("model_id") val modelId: WakeModelId,
 )
@@ -88,7 +88,7 @@ data class HostVoiceV2Settings(
     /** Opaque version, changed by every write. */
     @SerialName("revision") val revision: VoiceSettingsRevision,
     /** The default wake target when no chat is open; null until set. */
-    @SerialName("primary_agent_id") val primaryAgentId: AgentId? = null,
+    @SerialName("primary_agent_id") val primaryAgentId: VoiceAgentId? = null,
     /** Per-agent wake phrases; the client arms exactly these models. */
     @SerialName("wake_assignments") val wakeAssignments: List<WakeAssignment> = emptyList(),
     /** The catalog version the assignments were validated against. */
@@ -108,7 +108,7 @@ data class HostVoiceV2SettingsWrite(
     /** The contract version, 2. */
     @SerialName("contract_version") val contractVersion: Int = HostVoiceV2Wire.CONTRACT_VERSION,
     /** The new primary agent; null leaves it unchanged. */
-    @SerialName("primary_agent_id") val primaryAgentId: AgentId? = null,
+    @SerialName("primary_agent_id") val primaryAgentId: VoiceAgentId? = null,
     /** True to clear the primary agent. Mutually exclusive with [primaryAgentId]. */
     @SerialName("clear_primary_agent") val clearPrimaryAgent: Boolean? = null,
     /** The whole new assignment list; null leaves it unchanged. */

@@ -73,6 +73,7 @@ import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.chat.voice.LocalOpenVoiceSettings
+import com.letta.mobile.ui.chat.voice.LocalVoiceProviderPage
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.LocalVoiceMode
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
@@ -86,6 +87,7 @@ import com.letta.mobile.ui.modelcontrol.ProviderSettingsActions
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPages
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPane
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsTags
+import com.letta.mobile.ui.settings.VoiceProviderPage
 import com.letta.mobile.ui.shell.pages.VoiceProviderDestination
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.host.LettaInput
@@ -492,6 +494,7 @@ class VoiceModeComposerUiTest {
                     LocalVoiceMode provides handle,
                     LocalVoiceSetup provides access,
                     LocalVoiceSetupPane provides { _ -> Text("voice setup pane") },
+                    LocalVoiceProviderPage provides { modifier -> VoiceProviderPage(access, modifier) },
                     LocalOpenVoiceSettings provides destination::open,
                 ) {
                     if (workspace.page == ShellDestination.Providers) {

@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.letta.mobile.data.voice.audio.android.AndroidVoiceAudio
 import com.letta.mobile.data.voice.endpoint.SpeechHttpEngines
 import com.letta.mobile.data.voice.session.MicrophoneAccess
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import io.ktor.client.engine.HttpClientEngine
 
 internal actual val voiceModeSupported: Boolean = true

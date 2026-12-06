@@ -1,12 +1,12 @@
 package com.letta.mobile.data.voice.live.call
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
 import com.letta.mobile.data.voice.host.client.HostVoiceReply
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import io.kotest.assertions.throwables.shouldThrow
@@ -28,7 +28,7 @@ class HostLiveVoiceCallsTest : FunSpec({
                 else -> error("unscripted: $method")
             }
         }
-        return HostLiveVoiceSession(host, LiveStartRequest(target = TurnTarget(agentId = AgentId("agent-a"))))
+        return HostLiveVoiceSession(host, LiveStartRequest(target = TurnTarget(agentId = VoiceAgentId("agent-a"))))
     }
 
     test("a forbidden pairing is a missing permission, not the speech server's refusal") {

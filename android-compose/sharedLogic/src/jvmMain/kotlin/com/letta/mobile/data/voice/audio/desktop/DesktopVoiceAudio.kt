@@ -5,7 +5,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.local.nucleus.desktopLocalSpeechRecognizer
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 
