@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.notify
 
+import dev.nucleusframework.notification.AuthorizationStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +8,12 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 
 class DesktopNotificationsContractTest {
@@ -32,6 +39,51 @@ class DesktopNotificationsContractTest {
 
         assertFalse(native.startNotifications())
         assertEquals("authorize", native.calls.last())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun macPromptCanSucceedAfterThePassiveLookupDeadline() = runTest {
+        val requestStarted = CompletableDeferred<Unit>()
+        val decision = CompletableDeferred<Boolean>()
+        val authorization = async {
+            resolveMacNotificationAuthorization(lookup = { AuthorizationStatus.NOT_DETERMINED }) {
+                requestStarted.complete(Unit)
+                decision.await()
+            }
+        }
+
+        requestStarted.await()
+        advanceTimeBy(31_000L)
+        assertFalse(authorization.isCompleted)
+        decision.complete(true)
+        assertTrue(authorization.await())
+    }
+
+    @Test
+    fun macPassiveLookupWithoutAResponseDoesNotOpenAPermissionPrompt() = runTest {
+        val authorized = resolveMacNotificationAuthorization(lookup = { awaitCancellation() }) {
+            error("must not prompt without a current authorization state")
+        }
+
+        assertFalse(authorized)
+    }
+
+    @Test
+    fun cancelingMacAuthorizationWhilePromptIsOpenDiscardsALateDecision() = runTest {
+        val requestStarted = CompletableDeferred<Unit>()
+        val decision = CompletableDeferred<Boolean>()
+        val authorization = async {
+            resolveMacNotificationAuthorization(lookup = { AuthorizationStatus.NOT_DETERMINED }) {
+                requestStarted.complete(Unit)
+                decision.await()
+            }
+        }
+
+        requestStarted.await()
+        authorization.cancelAndJoin()
+        decision.complete(true)
+        assertTrue(authorization.isCancelled)
     }
 
     @Test

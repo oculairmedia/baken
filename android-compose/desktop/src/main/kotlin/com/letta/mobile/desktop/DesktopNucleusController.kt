@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
 import java.io.File
 
 internal enum class DesktopUpdatePhase {
@@ -98,7 +96,7 @@ internal class DesktopNucleusController(
     private var downloadedInstaller: File? = null
 
     private val notificationStartup = scope.launch(Dispatchers.IO) {
-        val available = withTimeoutOrNull(30.seconds) { notifications.initialize() } == true
+        val available = notifications.initialize()
         mutableState.update {
             it.copy(
                 notificationsAvailable = available,
