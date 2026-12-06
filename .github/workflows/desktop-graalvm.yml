@@ -32,6 +32,10 @@ on:
         default: ""
   workflow_dispatch:
     inputs:
+      core_identity_ab:
+        description: Measure two native launches per core identity mode instead of one.
+        type: boolean
+        default: false
       retrace:
         description: Re-trace reachability metadata with the route walk and upload it.
         type: boolean
@@ -263,6 +267,19 @@ jobs:
           extra=(); for a in ${PERF_ARGS:-}; do extra+=("--extra=$a"); done
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session --             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
 
+      - name: Compare core identity off and on (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python "$GITHUB_WORKSPACE/scripts/desktop/native-perf.py" '${{ steps.native.outputs.exe }}' \
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
+
+      - name: Compare core identity off and on (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
+            python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' \
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
+
       - name: Gate the measurements against the perf ratchet
         run: |
           python "$GITHUB_WORKSPACE/android-compose/perf/test_check_desktop_native_perf.py"
@@ -277,6 +294,8 @@ jobs:
             ${{ runner.temp }}/native-perf/perf.json
             ${{ runner.temp }}/native-perf/run-*/perf-report.txt
             ${{ runner.temp }}/native-perf/run-*/stdout.log
+            ${{ runner.temp }}/native-perf/core-identity-ab.json
+            ${{ runner.temp }}/native-perf/core-*/stdout.log
           if-no-files-found: warn
 
       # The installers keep electron-builder's names (baken-<version>-<os>-<arch>.<ext>): the updater

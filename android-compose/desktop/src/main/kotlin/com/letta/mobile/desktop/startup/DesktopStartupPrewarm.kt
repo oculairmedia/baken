@@ -13,6 +13,7 @@ package com.letta.mobile.desktop.startup
 internal class DesktopStartupPrewarm(
     private val scope: kotlinx.coroutines.CoroutineScope,
     private vararg val steps: () -> Unit,
+    private val afterPrewarm: () -> Unit = {},
 ) : java.lang.Runnable {
     fun start() {
         Thread(this, "startup-prewarm").apply { isDaemon = true }.start()
@@ -22,5 +23,6 @@ internal class DesktopStartupPrewarm(
         // A failure here is not reported here: the app meets it where it first uses that piece.
         steps.forEach { step -> runCatching(step) }
         com.letta.mobile.desktop.core.DesktopCoreSliceLauncher.startIfRequested(scope)
+        afterPrewarm()
     }
 }

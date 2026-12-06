@@ -299,7 +299,7 @@ Reusable search scaffold, models and anchored/inline wrappers. Supply search mod
 
 # Package com.letta.mobile.ui.settings
 
-Settings sections, search, rows and backend-connection presentation. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
+Settings sections, search, rows and backend-connection presentation. Desktop can supply an optional read-only Rust core membership section. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
 
 # Package com.letta.mobile.ui.share
 

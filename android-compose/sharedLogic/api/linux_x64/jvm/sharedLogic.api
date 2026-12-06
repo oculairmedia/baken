@@ -40695,6 +40695,23 @@ public abstract interface class com/letta/mobile/data/node/core/AppServerTurnLed
 	public abstract fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
 }
 
+public final class com/letta/mobile/data/node/core/CoreDiagnosticsKt {
+	public static final fun readCoreDiagnostics (Lcom/letta/mobile/data/node/core/CoreNodeHandle;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/core/CoreIdentityProcess {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Ljava/io/File;)V
+	public final fun getDiagnostics ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getNode ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun start ()V
+}
+
+public final class com/letta/mobile/data/node/core/CoreIdentityProcessKt {
+	public static final fun resetCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lkotlin/jvm/functions/Function0;)V
+	public static final fun withCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : java/lang/AutoCloseable {
 	public abstract fun address (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -40900,6 +40917,24 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 
 public final class com/letta/mobile/data/node/core/UniffiCoreNode$Companion {
 	public final fun create (Lcom/letta/mobile/core/ffi/NodeOptions;Lcom/letta/mobile/core/ffi/Transport;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/core/ffi/PlatformHooks;)Lcom/letta/mobile/data/node/core/UniffiCoreNode;
+}
+
+public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun getConstellationId ()Ljava/lang/String;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getNodeId ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/node/diagnostics/CoreDiagnosticsSource {
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getStatus ()Ljava/lang/String;
 }
 
 public class com/letta/mobile/data/node/embedded/BundledRuntimeNode {
