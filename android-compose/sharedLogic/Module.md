@@ -1329,3 +1329,7 @@ Represents peer identities at transport boundaries so callers can pass identitie
 # Package com.letta.mobile.data.voice.session.words
 
 Display-only live-call captions and transcripts, with an indicator while transcription is pending. Word content is excluded from diagnostics.
+
+# Package com.letta.mobile.data.desktop.lifecycle
+
+Shares the desktop login-window preference, activation requests, connectivity monitor and event-loop stall diagnostics.
