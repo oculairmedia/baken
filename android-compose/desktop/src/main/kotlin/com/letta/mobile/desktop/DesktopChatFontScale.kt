@@ -15,9 +15,10 @@ import com.letta.mobile.data.chat.display.ChatFontScaleStore
 import com.letta.mobile.desktop.data.DesktopPreferences
 import com.letta.mobile.ui.canvas.LocalWheelZoomRegions
 import com.letta.mobile.ui.canvas.WheelZoomRegions
-import com.letta.mobile.ui.canvas.chatFontZoomGestures
+import com.letta.mobile.ui.chat.fontscale.chatFontZoomGestures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
 /**
  * The active chat font scale, mirroring Android's `LocalChatFontScale` from
  * `designsystem`. Both use 1.0 as the unmodified scale.
