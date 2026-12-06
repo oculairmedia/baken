@@ -858,13 +858,6 @@
         {
             "type": {
                 "proxy": [
-                    "com.letta.mobile.desktop.DesktopWindowsChrome$DwmApi"
-                ]
-            }
-        },
-        {
-            "type": {
-                "proxy": [
                     "com.letta.mobile.desktop.avatar.rive.RiveBridgeNative"
                 ]
             }

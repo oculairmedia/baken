@@ -85,7 +85,6 @@ class NativeBindingMetadataTest {
         val expectedProxies = listOf(
             "com.sun.jna.platform.win32.Crypt32",
             "com.sun.jna.platform.win32.Kernel32",
-            "com.letta.mobile.desktop.DesktopWindowsChrome\$DwmApi",
             "com.letta.mobile.desktop.avatar.rive.RiveBridgeNative",
         )
         assertTrue(proxies.containsAll(expectedProxies), "missing proxies: ${expectedProxies - proxies}")
