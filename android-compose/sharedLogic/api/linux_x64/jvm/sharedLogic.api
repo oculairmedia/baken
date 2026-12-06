@@ -40919,6 +40919,24 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode$Companion {
 	public final fun create (Lcom/letta/mobile/core/ffi/NodeOptions;Lcom/letta/mobile/core/ffi/Transport;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/core/ffi/PlatformHooks;)Lcom/letta/mobile/data/node/core/UniffiCoreNode;
 }
 
+public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun getConstellationId ()Ljava/lang/String;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getNodeId ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/node/diagnostics/CoreDiagnosticsSource {
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getStatus ()Ljava/lang/String;
+}
+
 public class com/letta/mobile/data/node/embedded/BundledRuntimeNode {
 	public fun <init> (Lcom/letta/mobile/data/node/host/AppServerProcessSource$Owned;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/io/File;Ljava/io/File;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/node/host/AppServerProcessSource$Owned;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/io/File;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -40955,24 +40973,6 @@ public final class com/letta/mobile/data/node/embedded/EmbeddedNodeSpec {
 public final class com/letta/mobile/data/node/embedded/EmbeddedNodeTransportKt {
 	public static final fun embeddedNodeConnectConfig (Ljava/lang/String;)Lcom/letta/mobile/data/transport/iroh/IrohConnectConfig;
 	public static final fun embeddedNodeTransport (Lcom/letta/mobile/data/node/carrier/NodeCarrier;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/transport/iroh/IrohChannelTransport;
-}
-
-public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
-	public final fun getConstellationId ()Ljava/lang/String;
-	public final fun getMembers ()Ljava/util/List;
-	public final fun getNodeId ()Ljava/lang/String;
-}
-
-public abstract interface class com/letta/mobile/data/node/diagnostics/CoreDiagnosticsSource {
-	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun getName ()Ljava/lang/String;
-	public final fun getNodeId ()Ljava/lang/String;
-	public final fun getStatus ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/host/AgentMessageDelivery {
