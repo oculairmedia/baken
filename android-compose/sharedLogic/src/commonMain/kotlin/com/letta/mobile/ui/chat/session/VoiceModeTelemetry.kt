@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.chat.session
 
+import com.letta.mobile.data.voice.live.call.LiveCallTrace
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetrySink
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetryValue
 import com.letta.mobile.util.Telemetry
@@ -21,4 +22,17 @@ private infix fun String.attrOf(value: VoiceTelemetryValue): Pair<String, Teleme
     is VoiceTelemetryValue.Numeric -> this attr value.value
     is VoiceTelemetryValue.Flag -> this attr value.value
     VoiceTelemetryValue.Missing -> this attr (null as String?)
+}
+
+/**
+ * A live call's timing marks on the app's [Telemetry], under the voice-mode tag: the call and item ids, sample counts
+ * and the milliseconds since the call started. No audio, no words.
+ */
+val LiveCallTelemetry: LiveCallTrace = LiveCallTrace { callId, timing ->
+    Telemetry.event(
+        "VoiceMode", timing.mark.wire,
+        "callId" attr callId?.value, "itemId" attr timing.item?.value, "atMs" attr timing.atMs,
+        "samples" attr timing.samples, "droppedSamples" attr timing.dropped,
+        "turnId" attr timing.turn, "code" attr timing.code,
+    )
 }

@@ -3,6 +3,7 @@ package com.letta.mobile.data.controller.node.iroh.voice
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import io.ktor.client.engine.mock.MockEngine
 import kotlin.test.Test

@@ -1,9 +1,9 @@
 package com.letta.mobile.data.voice.host.v2.turn
 
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
+import com.letta.mobile.data.voice.host.v2.base.VoiceConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.base.WakeModelId
 import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
@@ -14,9 +14,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TurnFocus(
     /** The focused chat's agent. */
-    @SerialName("agent_id") val agentId: AgentId,
+    @SerialName("agent_id") val agentId: VoiceAgentId,
     /** The focused chat's conversation. */
-    @SerialName("conversation_id") val conversationId: ConversationId,
+    @SerialName("conversation_id") val conversationId: VoiceConversationId,
 )
 
 /**
@@ -28,7 +28,7 @@ data class TurnTarget(
     /** The wake phrase's model, resolved to an agent by the host. */
     @SerialName("wake_model_id") val wakeModelId: WakeModelId? = null,
     /** The named agent, for tap to ask. */
-    @SerialName("agent_id") val agentId: AgentId? = null,
+    @SerialName("agent_id") val agentId: VoiceAgentId? = null,
     /** The focused chat, if any. */
     @SerialName("focus") val focus: TurnFocus? = null,
 ) {
@@ -260,9 +260,9 @@ data class TurnStreamFrame(
     /** `accepted`, `decision`: the turn. */
     @SerialName("turn_id") val turnId: VoiceTurnId? = null,
     /** `accepted`: the resolved agent. */
-    @SerialName("agent_id") val agentId: AgentId? = null,
+    @SerialName("agent_id") val agentId: VoiceAgentId? = null,
     /** `accepted`: the conversation the turn was created in. */
-    @SerialName("conversation_id") val conversationId: ConversationId? = null,
+    @SerialName("conversation_id") val conversationId: VoiceConversationId? = null,
     /** `accepted`: true when the turn id was already running or done. */
     @SerialName("duplicate") val duplicate: Boolean? = null,
     /** `transcript`, `reply_text`: the words. */
@@ -329,9 +329,9 @@ data class TurnSummary(
     /** The turn. */
     @SerialName("turn_id") val turnId: VoiceTurnId,
     /** The conversation it was created in. */
-    @SerialName("conversation_id") val conversationId: ConversationId,
+    @SerialName("conversation_id") val conversationId: VoiceConversationId,
     /** The agent that owns it. */
-    @SerialName("agent_id") val agentId: AgentId,
+    @SerialName("agent_id") val agentId: VoiceAgentId,
     /** How it ended. */
     @SerialName("outcome") val outcome: TurnOutcome,
     /** Total speech samples streamed. */

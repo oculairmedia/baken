@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice
 
 import com.letta.mobile.data.controller.node.iroh.isSafeMemfsSegment
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceClip
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.audio.pcm.WavCodec
 import com.letta.mobile.data.voice.audio.pcm.WavParse

@@ -109,7 +109,6 @@ class BrandHygieneGuardTest {
         )
 
         private const val SHARED_THEME = "android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui"
-        private const val DESIGN_THEME = "android-compose/designsystem/src/main/java/com/letta/mobile/ui/theme"
 
         /** The files that may name a colour, each with why. Keep it short: a new entry needs a reason here. */
         val ALLOWED: Map<String, String> = mapOf(
@@ -117,7 +116,6 @@ class BrandHygieneGuardTest {
             "$SHARED_THEME/theme/SharedMaterialTheme.kt" to "the brand scheme and its custom colours",
             "$SHARED_THEME/theme/PresetThemeColors.kt" to "the colour presets' schemes",
             "$SHARED_THEME/theme/tokens/LettaContextPalette.kt" to "the context breakdown's fixed per-section hues",
-            "$DESIGN_THEME/ComponentTokens.kt" to "the voice wave's artwork gradient",
             // Identity and artwork: not theme roles, the same in every theme.
             "$SHARED_THEME/theme/AgentOrbPalette.kt" to "agent mascot identity gradients and the sphere's gloss",
             // Canvas content: colours a person (or a peer) picked for what they drew, stored as hex.

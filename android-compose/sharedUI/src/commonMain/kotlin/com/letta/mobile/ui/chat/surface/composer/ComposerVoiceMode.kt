@@ -11,8 +11,7 @@ import com.letta.mobile.ui.theme.LettaDimens
 /**
  * The chat bar's voice mode button where the page has voice mode, [size] across like the Send it sits
  * before in the trailing slot; gone while voice mode runs, when the voice card above the prompt owns
- * its controls (End, the reply's stop). It is distinct from the platform's dictation mic: dictation
- * types into the draft; voice mode is a hands-free conversation.
+ * its controls (End, the reply's stop).
  */
 @Composable
 internal fun ComposerVoiceModeButton(

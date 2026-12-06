@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.mascot
 
+import com.letta.mobile.data.model.AgentId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -80,13 +81,28 @@ class MascotIdentityRegistry {
 
     /** Replaces every agent's presence at once - the shell that knows all agents (desktop) publishes this way. */
     fun updatePresence(all: Map<String, AgentPresence>) {
+        all.forEach { (agentId, value) -> tallyTool(AgentId(agentId), value) }
         presence.keys.retainAll(all.keys)
         presence.putAll(all)
     }
 
     /** Sets one agent's presence, leaving the others alone - a screen that knows one agent publishes this way. */
     fun setPresence(agentId: String, value: AgentPresence) {
+        tallyTool(AgentId(agentId), value)
         if (presence[agentId] != value) presence[agentId] = value
+    }
+
+    /**
+     * How often each agent has reached for each tool while the app ran, by tool name: a tool counts
+     * once each time presence starts naming it. The greeting's stats card reads its favourite.
+     */
+    internal val toolUses = mutableStateMapOf<String, Map<String, Int>>()
+
+    private fun tallyTool(agentId: AgentId, next: AgentPresence) {
+        val tool = next.toolName ?: return
+        if (presence[agentId.value]?.toolName == tool) return
+        val uses = toolUses[agentId.value].orEmpty()
+        toolUses[agentId.value] = uses + (tool to (uses[tool] ?: 0) + 1)
     }
 
     /** Forgets one agent's presence (it reads as idle); the others stay as they were. */

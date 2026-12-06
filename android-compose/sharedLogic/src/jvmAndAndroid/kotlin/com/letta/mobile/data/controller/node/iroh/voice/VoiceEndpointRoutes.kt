@@ -6,6 +6,8 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.hostWireJson
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechUpstream
 import com.letta.mobile.data.voice.endpoint.SpeechHttpEngines
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.HostVoiceWire

@@ -1,11 +1,11 @@
 package com.letta.mobile.data.voice.host.v2.live
 
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.base.VoiceConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
@@ -47,9 +47,9 @@ data class LiveStartResult(
     /** The call. */
     @SerialName("call_id") val callId: VoiceCallId,
     /** The agent on the call. */
-    @SerialName("agent_id") val agentId: AgentId,
+    @SerialName("agent_id") val agentId: VoiceAgentId,
     /** The conversation the call's turns are written to. */
-    @SerialName("conversation_id") val conversationId: ConversationId,
+    @SerialName("conversation_id") val conversationId: VoiceConversationId,
     /** The live stream. */
     @SerialName("transport") val transport: LiveTransport = LiveTransport(),
 )
@@ -126,6 +126,9 @@ enum class LiveAudioFormat(
 ) {
     /** Signed 16-bit little-endian PCM, mono; the Realtime format. */
     PCM16("pcm16"),
+
+    /** Ogg Opus at the live session sample rate. */
+    OPUS("opus"),
 
     /** A format this client does not know; the call must end with `voice.v2.unsupported_codec`. */
     UNKNOWN("unknown"),
@@ -205,6 +208,12 @@ enum class LiveEventType(
 
     /** Client extension: the user ended the call. */
     END("voice.end"),
+
+    /**
+     * Client extension: the speech behind the last `speech_started` was not the enrolled user (another voice, a TV); the
+     * client kept playing and asks that the response continue. `item_id` names the reply that was playing.
+     */
+    BARGE_IN_DECLINED("voice.barge_in.declined"),
 
     /** Host: the backend session is ready. */
     SESSION_CREATED("session.created"),

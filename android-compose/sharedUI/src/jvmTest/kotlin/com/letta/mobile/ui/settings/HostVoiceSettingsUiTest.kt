@@ -82,6 +82,30 @@ class HostVoiceSettingsUiTest {
     private fun action(key: String) = SettingsSectionTags.ACTION_PREFIX + key
 
     @Test
+    fun providerPageKeepsSharedServerReadOnlyAndAcknowledgementWorks() = runComposeUiTest {
+        val host = Host(CONFIGURED, admin = false)
+        setContent { MaterialTheme { VoiceProviderPage(access(host)) } }
+        waitUntil(timeoutMillis = 5_000) { host.calls.any { it.first == HostVoiceWire.SETUP_GET } }
+        waitForIdle()
+        onNodeWithTag(row(VoiceSettingsKeys.HOST_SERVER)).assertExists()
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).assertDoesNotExist()
+        onNodeWithTag(row(VoiceSettingsKeys.HOST_ACK)).performScrollTo().performClick()
+        assertEquals(EndpointOrigin("https://speech.example.invalid:443"), store.setup.value.hostAudioAck)
+    }
+
+    @Test
+    fun providerPageStillSavesHostSetup() = runComposeUiTest {
+        val host = Host(NOTHING, admin = true)
+        setContent { MaterialTheme { VoiceProviderPage(access(host)) } }
+        waitUntil(timeoutMillis = 5_000) { host.calls.any { it.first == HostVoiceWire.SETUP_TEST } }
+        waitForIdle()
+        onNodeWithTag(row(VoiceSettingsKeys.HOST_URL)).performScrollTo().performTextInput("https://speech.example.invalid")
+        onNodeWithTag(action(VoiceSettingsKeys.HOST_SAVE)).performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { host.writes().isNotEmpty() }
+        assertEquals("https://speech.example.invalid", host.writes().single().getValue("base_url").jsonPrimitive.content)
+    }
+
+    @Test
     fun aDeviceWithoutAdminRightsSeesTheSharedServerReadOnlyAndIsNotAskedForOne() = runComposeUiTest {
         val host = Host(CONFIGURED, admin = false)
         setContent { Section(access(host)) }

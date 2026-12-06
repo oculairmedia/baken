@@ -1,0 +1,5 @@
+2026-12-05 16:46:58,281 hf INFO lease_selected {"device": "dqjw0t", "epoch": 7}
+2026-12-05 16:47:03,312 hf INFO triage {"route": "escalate", "why": "needs_dialogue", "probs": {"addressed": 0.97, "needs_dialogue": 0.78, "needs_lookup": 0.05, "needs_agent": 0.9, "explanation_needed": 0.85, "action": "none"}, "timing": {"stt_s": 0.19, "jev_s": 0.17, "total_s": 0.36}, "transcript": "<38 chars>", "job": null}
+2026-12-05 16:47:03,402 hf INFO duplex_open {"session": "s44", "seeded": true}
+2026-12-05 16:47:37,331 hf INFO duplex_close {"session": "s44", "seconds": 33.93, "up_audio": 825, "down_audio": 412, "handshake_s": 1.0, "seed": {"type": "seed", "ok": true, "frames": 52, "kv": 52, "encode_ms": 457, "ms": 621}}
+2026-12-05 16:47:37,354 hf INFO lease_released {"device": "dqjw0t", "epoch": 7}
