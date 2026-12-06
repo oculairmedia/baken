@@ -21,7 +21,9 @@ fun phonePreviewZoomFor(deviceHeightDp: Int, frameDp: Int): Float =
 
 internal fun phonePreviewZoomFor(deviceHeightDp: Int, frameDp: Int, monitors: PhoneMonitorWorkArea): Float {
     val workArea = monitors.primaryWorkArea() ?: return 1f
-    val available = minOf(workArea.width.value, workArea.height.value) - WINDOW_CHROME_DP
+    val width = (workArea.right - workArea.left).value
+    val height = (workArea.bottom - workArea.top).value
+    val available = minOf(width, height) - WINDOW_CHROME_DP
     val needed = deviceHeightDp + 2 * frameDp
     if (available >= needed) return 1f
     return (floor(available / needed / ZOOM_STEP) * ZOOM_STEP).toFloat().coerceAtLeast(MIN_ZOOM)
