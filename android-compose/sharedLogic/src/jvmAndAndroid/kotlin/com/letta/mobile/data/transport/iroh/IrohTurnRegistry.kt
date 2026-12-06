@@ -125,6 +125,8 @@ class IrohTurnRegistry() {
     private val frameOwnership = ConcurrentHashMap<String, IrohFrameOwner>()
     private val recentlyRetiredRuns = ConcurrentHashMap<String, Long>()
     private val recentlyRetiredTurns = ConcurrentHashMap<String, Long>()
+    /** Per conversation, the last retired local turn's logical id and when it retired. */
+    private val retiredLocalTurns = ConcurrentHashMap<String, Pair<String, Long>>()
     private val interruptedTurns = ConcurrentHashMap<String, RedialWhileTurnActive>()
 
     fun tryStart(request: IrohTurnRequest): IrohTryStartResult {
@@ -138,6 +140,7 @@ class IrohTurnRegistry() {
                 newTurn
             }
         }
+        if (busy == null) retiredLocalTurns.remove(request.token.conversationId.value)
         return busy?.let { IrohTryStartResult.Busy(it, request.token) }
             ?: IrohTryStartResult.Started(newTurn)
     }
@@ -186,6 +189,31 @@ class IrohTurnRegistry() {
         val valid = clock() - retiredAt <= RETIRED_RUN_TTL_MS
         if (!valid) recentlyRetiredRuns.remove(runId.value, retiredAt)
         return valid
+    }
+
+    /**
+     * Whether an observer-stream frame for [conversationId] is the tail of the
+     * local turn the engine already retired there. The observer stream carries its own copy of a local
+     * turn's frames, and that copy can arrive after the engine published the terminal.
+     *
+     * A frame stamped with a turn id is the tail when the id is the retired turn's own. An unstamped
+     * terminal (stop_reason with no run id) is the tail at most once per retirement: it consumes the
+     * marker, so a later turn the App Server starts by itself still ends.
+     */
+    internal fun claimRetiredLocalTurnTail(conversationId: IrohConversationId, wireTurnId: String?): Boolean {
+        val retired = retiredLocalTurns[conversationId.value] ?: return false
+        val (logicalTurnId, retiredAt) = retired
+        if (clock() - retiredAt > RETIRED_RUN_TTL_MS) {
+            retiredLocalTurns.remove(conversationId.value, retired)
+            return false
+        }
+        if (wireTurnId != null) return wireTurnId == logicalTurnId
+        return retiredLocalTurns.remove(conversationId.value, retired)
+    }
+
+    /** Other traffic reached [conversationId]: no later unstamped terminal belongs to the retired local turn. */
+    internal fun forgetRetiredLocalTurn(conversationId: IrohConversationId) {
+        retiredLocalTurns.remove(conversationId.value)
     }
 
     internal fun isRetiredTurn(turnId: IrohTurnId): Boolean {
@@ -249,6 +277,7 @@ class IrohTurnRegistry() {
         interruptedTurns.clear()
         recentlyRetiredRuns.clear()
         recentlyRetiredTurns.clear()
+        retiredLocalTurns.clear()
         frameOwnership.clear()
         cancelSendJobs()
         activeTurns.values.forEach { it.terminalReached.complete(IrohTerminalStatus("disconnected")) }
@@ -277,6 +306,7 @@ class IrohTurnRegistry() {
         if (!turn.cutOffBySessionLoss) {
             rememberRetiredRun(IrohRunId(turn.runId))
             rememberRetiredTurn(turn.token.turnId)
+            retiredLocalTurns[conversationId.value] = turn.logicalRunId to clock()
         }
         activeTurns.remove(conversationId.value, turn)
         turn.terminalReached.complete(publication.status)
