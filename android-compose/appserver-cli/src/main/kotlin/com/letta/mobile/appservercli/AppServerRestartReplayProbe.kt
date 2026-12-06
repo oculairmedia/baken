@@ -11,8 +11,7 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeStartCreateConv
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.data.transport.appserver.KtorAppServerWebSocketTransport
 import com.letta.mobile.data.transport.appserver.applyAppServerDefaults
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets
 import java.io.BufferedReader
@@ -166,7 +165,8 @@ class AppServerRestartReplayProbe(private val config: Config) {
         // Independent scope for the transport I/O jobs so cancelling it never
         // propagates to the caller's job hierarchy.
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val http = HttpClient(CIO) {
+        val serverUrl = "ws://127.0.0.1:${config.port}"
+        val http = JvmHttpClients.create(serverUrl) {
             install(WebSockets) { applyAppServerDefaults() }
             install(HttpTimeout) {
                 requestTimeoutMillis = TURN_TIMEOUT_MS
@@ -176,7 +176,7 @@ class AppServerRestartReplayProbe(private val config: Config) {
         }
         val transport = KtorAppServerWebSocketTransport(
             httpClient = http,
-            baseUrl = "ws://127.0.0.1:${config.port}",
+            baseUrl = serverUrl,
             scope = ioScope,
         )
         try {

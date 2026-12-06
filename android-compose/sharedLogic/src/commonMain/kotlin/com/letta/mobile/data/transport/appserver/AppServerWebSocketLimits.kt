@@ -37,7 +37,7 @@ object AppServerWebSocketLimits {
  * connect with "Max frame size switch is not supported in OkHttp engine",
  * which took the production wrapper's App Server link down on 2026-07-31
  * (reconnect exhausted → GaveUp → every native admin route dead). If you add
- * a new call site, use HttpClient(CIO).
+ * a new JVM call site, use the shared CIO client factory with the socket's server URL.
  */
 fun WebSockets.Config.applyAppServerFrameLimits() {
     maxFrameSize = AppServerWebSocketLimits.MAX_FRAME_BYTES

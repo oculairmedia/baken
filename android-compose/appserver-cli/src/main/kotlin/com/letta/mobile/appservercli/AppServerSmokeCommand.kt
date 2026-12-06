@@ -12,7 +12,7 @@ import com.letta.mobile.appserver.AppServerSmokeSpec
 import com.letta.mobile.appserver.runAppServerConcurrentSmokeTurns
 import com.letta.mobile.appserver.runAppServerSmokeTurn
 import com.letta.mobile.data.model.MessageContentPart
-import io.ktor.client.engine.cio.CIO
+import com.letta.mobile.data.transport.http.JvmHttpClients
 import java.io.File
 import java.util.Base64
 import java.util.UUID
@@ -89,7 +89,7 @@ internal class AppServerSmokeCommand : CliktCommand(
         val second = secondConversationId
         if (second != null) {
             runAppServerConcurrentSmokeTurns(
-                engineFactory = CIO,
+                engineFactory = JvmHttpClients.engineFactory(url),
                 identityPrefix = "host-cli",
                 spec = spec,
                 secondConversationId = second,
@@ -100,7 +100,7 @@ internal class AppServerSmokeCommand : CliktCommand(
             return@runBlocking
         }
         runAppServerSmokeTurn(
-            engineFactory = CIO,
+            engineFactory = JvmHttpClients.engineFactory(url),
             identityPrefix = "host-cli",
             spec = spec,
             newToken = { UUID.randomUUID().toString() },

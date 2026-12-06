@@ -1,26 +1,39 @@
 package com.letta.mobile.data.repository.modelcontrol
 
+import com.letta.mobile.data.transport.http.platformCioHttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.cio.CIOEngineConfig
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
- * One process-wide client for provider sign-ins: no default headers, no
- * logging plugin, no Letta credentials. Built on the first sign-in request,
- * so asking for it (a view model, a desktop session) costs nothing.
+ * Uses the token endpoint's proxy policy without adding default headers,
+ * a logging plugin, or Letta credentials.
  */
-private val signInClient: HttpClient by lazy {
-    HttpClient(CIO) {
-        expectSuccess = false
-        followRedirects = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
-            connectTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+internal fun platformProviderOAuthHttp(
+    ioDispatcher: CoroutineDispatcher,
+    openClient: (String, HttpClientConfig<CIOEngineConfig>.() -> Unit) -> HttpClient = ::platformCioHttpClient,
+): ProviderOAuthHttp = ProviderOAuthHttp { url, body ->
+    withContext(ioDispatcher) {
+        openClient(url) {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+                connectTimeoutMillis = SIGN_IN_REQUEST_TIMEOUT_MS
+            }
+        }.use { client ->
+            ensureActive()
+            KtorProviderOAuthHttp(client).post(url, body)
         }
     }
 }
 
-private val signInHttp = ProviderOAuthHttp { url, body -> KtorProviderOAuthHttp(signInClient).post(url, body) }
+private val signInHttp = platformProviderOAuthHttp(Dispatchers.IO)
 
 private const val SIGN_IN_REQUEST_TIMEOUT_MS = 30_000L
 

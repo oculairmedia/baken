@@ -19,10 +19,14 @@ import com.letta.mobile.data.voice.endpoint.SpeechHttpEngines
 import com.letta.mobile.data.voice.session.MicrophoneAccess
 import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
 internal actual val voiceModeSupported: Boolean = true
 
-internal actual fun newSpeechHttpEngine(): HttpClientEngine = SpeechHttpEngines.create()
+internal actual val speechEndpointIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = SpeechHttpEngines.create(target)
 
 /** `AudioRecord` and `AudioTrack` over the application context. */
 @Composable

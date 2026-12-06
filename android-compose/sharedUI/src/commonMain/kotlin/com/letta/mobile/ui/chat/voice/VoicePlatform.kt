@@ -6,12 +6,16 @@ import androidx.compose.runtime.Composable
 import com.letta.mobile.data.voice.session.MicrophoneAccess
 import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** Whether this platform offers voice mode: Android and the desktop do, the web does not (yet). */
 internal expect val voiceModeSupported: Boolean
 
+/** The dispatcher for settings requests that may synchronously resolve the OS proxy. */
+internal expect val speechEndpointIoDispatcher: CoroutineDispatcher
+
 /** A fresh HTTP engine for the speech server; only called where [voiceModeSupported]. */
-internal expect fun newSpeechHttpEngine(): HttpClientEngine
+internal expect fun newSpeechHttpEngine(target: String?): HttpClientEngine
 
 /** The platform's microphone and speaker for voice mode, or null where voice mode is not offered. */
 @Composable

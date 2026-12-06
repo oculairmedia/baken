@@ -26,8 +26,6 @@ import com.letta.mobile.data.voice.host.v2.live.LiveStateResult
 import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import computer.iroh.Connection
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
@@ -56,6 +54,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.transport.http.platformCioHttpClient
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 
 internal class VoiceLiveAppServer(val conversations: VoiceConversations, val turns: VoiceTurns? = null)
@@ -68,7 +67,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         val job = Job()
     }
 
-    private val client = HttpClient(CIO) { install(WebSockets) }
+    private val client = platformCioHttpClient(url) { install(WebSockets) }
     private val current = AtomicReference<Call?>()
     private lateinit var devices: ActiveVoiceDevices
     private var turns: VoiceTurns? = null
