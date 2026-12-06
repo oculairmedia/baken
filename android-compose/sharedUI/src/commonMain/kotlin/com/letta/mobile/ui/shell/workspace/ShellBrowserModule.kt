@@ -8,6 +8,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -19,8 +21,23 @@ import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditResult
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEdits
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
 import com.letta.mobile.ui.markdown.LocalBrowserUriHandler
+import com.letta.mobile.ui.markdown.LocalBackgroundLink
 
 internal val LocalBrowserLayout = staticCompositionLocalOf<ShellLayoutConfigStore?> { null }
+
+internal class ShellPlacementTabs {
+    private val visibility = mutableStateMapOf<ModuleSlot, Boolean>()
+    fun add(slot: ModuleSlot) { if (slot !in visibility) visibility[slot] = false }
+    fun reveal(slot: ModuleSlot) { if (slot in visibility) visibility[slot] = true }
+    fun forget(slot: ModuleSlot) { visibility.remove(slot) }
+    fun hidden(slot: ModuleSlot): Boolean = visibility[slot] == false
+}
+
+internal val LocalPlacementTabs = staticCompositionLocalOf<ShellPlacementTabs?> { null }
+
+@Composable
+internal fun rememberPlacementTabs(store: ShellLayoutConfigStore?): ShellPlacementTabs =
+    remember(store) { ShellPlacementTabs() }
 
 internal expect fun browserPaneSupported(): Boolean
 
@@ -40,6 +57,7 @@ internal fun ShellLayoutConfigStore.editBrowser(op: ShellLayoutOp): Boolean {
 internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
     val store = LocalBrowserLayout.current
     val external = LocalUriHandler.current
+    val tabs = LocalPlacementTabs.current
     if (store == null || !browserPaneSupported()) {
         content()
         return
@@ -49,18 +67,32 @@ internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
             val slot = ModuleSlot(ShellViews.BROWSER, uri)
             val layout = store.config.value
             if (isBrowserUrl(uri)) {
-                if (slot in layout.sideLane() || slot in layout.mainLane()) return
+                if (slot in layout.sideLane() || slot in layout.mainLane()) {
+                    tabs?.reveal(slot)
+                    return
+                }
                 if (store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) return
             }
             external.openUri(uri)
         }
     }
-    CompositionLocalProvider(LocalBrowserUriHandler provides handler, content = content)
+    val background: ((String) -> Unit)? = tabs?.let { placement ->
+        { uri ->
+            val slot = ModuleSlot(ShellViews.BROWSER, uri)
+            if (isBrowserUrl(uri) && store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) placement.add(slot)
+        }
+    }
+    CompositionLocalProvider(
+        LocalBrowserUriHandler provides handler,
+        LocalBackgroundLink provides background,
+        content = content,
+    )
 }
 
 @Composable
 internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     val store = LocalBrowserLayout.current
+    val tabs = LocalPlacementTabs.current
     val url = slot.objectRef?.takeIf(::isBrowserUrl)
     val external = LocalUriHandler.current
     Column(modifier) {
@@ -70,7 +102,9 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
             if (store != null) {
                 val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
                 TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
-                TextButton(onClick = { store.editBrowser(ShellLayoutOp.Remove(lane, slot)) }) { Text("Close") }
+                TextButton(onClick = {
+                    if (store.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot)
+                }) { Text("Close") }
             }
         }
         if (url != null && browserPaneSupported()) BrowserPane(url, Modifier.fillMaxWidth().weight(1f))
