@@ -12,8 +12,17 @@ import io.github.linreal.cascade.editor.registry.BlockRenderer
 import io.github.linreal.cascade.editor.state.BlockTextStates
 import io.github.linreal.cascade.editor.ui.renderers.TextBlockRenderer
 
-/** Adds spelling to Cascade's prose renderers without replacing their edit or formatting behavior. */
-internal fun BlockRegistry.bindCanvasSpellcheck(textStates: BlockTextStates): BlockRegistry = apply {
+/** Keeps one registry per editor and wraps its prose renderers when the host provides a checker. */
+@Composable
+internal fun rememberSpellcheckedBlockRegistry(textStates: BlockTextStates, createRegistry: () -> BlockRegistry): BlockRegistry {
+    val spellcheck = LocalSpellcheckTextFieldWrapper.current
+    return remember(textStates, spellcheck, createRegistry) {
+        val registry = createRegistry()
+        if (spellcheck == null) registry else registry.bindCanvasSpellcheck(textStates)
+    }
+}
+
+private fun BlockRegistry.bindCanvasSpellcheck(textStates: BlockTextStates): BlockRegistry = apply {
     for (descriptor in getAllDescriptors()) {
         val renderer = getRenderer(descriptor.typeId) as? TextBlockRenderer ?: continue
         if (descriptor.typeId != BlockType.Code.typeId) {

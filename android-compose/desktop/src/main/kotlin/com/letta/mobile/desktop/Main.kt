@@ -118,10 +118,7 @@ private fun runDesktopApplication(
             DesktopStallReportingEffect(nucleusScope)
             val initiallyVisible = remember { LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle) }
             val restoreRequested by activationHandler.restoreRequested.collectAsState()
-            com.letta.mobile.ui.text.WarmDesktopSpellcheck()
-            // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
-            aotTraining(AOT_TRAINING_SETTLE)
-            DesktopActivationEffect(nucleusScope, activationHandler) { uri ->
+            PrepareDesktopApplication(activationHandler) { uri ->
                 deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
             }
             var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
@@ -191,8 +188,6 @@ private fun runDesktopApplication(
                             }
                         }
                     }
-                    // Spotlight-style floating query bar, summoned by the global
-                    // hotkey without raising the main window.
                     DesktopQuickQueryWindow(quickQuery)
                     DebugWindows(graphTunings)
                 }
@@ -214,13 +209,13 @@ private fun DesktopStallReportingEffect(scope: NucleusApplicationScope) {
 }
 
 @Composable
-private fun DesktopActivationEffect(
-    scope: NucleusApplicationScope,
-    activation: DesktopWindowActivationHandler,
-    onUri: (java.net.URI) -> Unit,
+private fun NucleusApplicationScope.PrepareDesktopApplication(
+    activation: DesktopWindowActivationHandler, onLink: (java.net.URI) -> Unit,
 ) {
-    scope.onDeepLink { uri ->
-        onUri(uri)
+    com.letta.mobile.ui.text.WarmDesktopSpellcheck()
+    aotTraining(AOT_TRAINING_SETTLE)
+    onDeepLink { uri ->
+        onLink(uri)
         activation.showUserThatAppIsRunning()
     }
     SingleInstanceRestoreEffect { activation.showUserThatAppIsRunning() }

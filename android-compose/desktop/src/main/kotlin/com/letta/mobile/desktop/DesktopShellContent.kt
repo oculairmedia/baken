@@ -51,7 +51,7 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceNavigationActions
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceOverlayData
 import com.letta.mobile.ui.text.PlainContextMenus
 import com.letta.mobile.ui.text.nativeContextMenusActive
-import com.letta.mobile.ui.window.DesktopFileDialogs
+import com.letta.mobile.ui.shell.sidebar.ShellChatOptionsActions
 import com.letta.mobile.ui.window.rememberDesktopFileDialogs
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.shell.pages.plugins.ProvidePluginToolPresenters
@@ -103,8 +103,9 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                         context.core.chatController.conversationMarks.markerChoices,
                     ),
                 ) { currentFrame ->
+                    val chatOptions = context.desktopChatOptionsActions(dialogs) { fontScaleSetter.value(it) }
                     LettaShellWorkspaceHost(
-                        desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, fontScaleSetter, dialogs),
+                        desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, chatOptions),
                         desktopWorkspaceSlots(context, currentFrame),
                         ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
                         drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
@@ -221,8 +222,7 @@ private fun desktopWorkspaceActions(
     context: DesktopShellContext,
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
     deleteBehavior: androidx.compose.runtime.State<com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior>,
-    fontScaleSetter: androidx.compose.runtime.State<(Float) -> Unit>,
-    dialogs: DesktopFileDialogs,
+    chatOptions: ShellChatOptionsActions,
 ): ShellWorkspaceNavigationActions {
     val navigator = context.navigator
     return ShellWorkspaceNavigationActions(
@@ -235,7 +235,7 @@ private fun desktopWorkspaceActions(
             onNewSession = { context.overlays.newConversation = true },
             onAgentSettings = { navigator.editAgentId = AgentId(it) },
         ),
-        panel = desktopSidebarActions(context, frame, deleteBehavior.value, dialogs) { fontScaleSetter.value(it) },
+        panel = desktopSidebarActions(context, frame, deleteBehavior.value, chatOptions),
         onRailDismiss = { navigator.railExpanded = false },
         onBack = { context.router.back() },
         onForward = { context.router.forward() },
