@@ -1,16 +1,12 @@
 package com.letta.mobile.ui.canvas
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerButtons
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
-import androidx.compose.ui.input.pointer.PointerType
 import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
+import io.ak1.drawbox.testinput.gestureEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,39 +48,4 @@ class CanvasWorkspacePointerZoomTest {
         assertTrue(CanvasWorkspaceSupport.handleWheelZoom(metaWheel, controller, zoomStep = 2f))
         assertEquals(0.5f, controller.state.value.viewport.scale)
     }
-}
-
-// Compose only exposes the changes-only constructor publicly on JVM.
-@Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
-internal fun gestureEvent(
-    type: PointerEventType,
-    position: Offset = Offset(40f, 60f),
-    scroll: Offset = Offset.Zero,
-    pan: Offset = Offset.Zero,
-    scale: Float = 1f,
-    modifiers: PointerKeyboardModifiers = PointerKeyboardModifiers(),
-): PointerEvent {
-    val change = PointerInputChange(
-        id = PointerId(0),
-        uptimeMillis = 20L,
-        position = position,
-        pressed = false,
-        pressure = 1f,
-        previousUptimeMillis = 10L,
-        previousPosition = position,
-        previousPressed = false,
-        isInitiallyConsumed = false,
-        type = PointerType.Mouse,
-        scrollDelta = scroll,
-        scaleFactor = scale,
-        panOffset = pan,
-    )
-    return PointerEvent(
-        changes = listOf(change),
-        buttons = PointerButtons(),
-        keyboardModifiers = modifiers,
-        type = type,
-        nativeEvent = null,
-        button = null,
-    )
 }

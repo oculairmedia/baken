@@ -29,14 +29,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.isCtrlPressed
-import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.geometry.CornerRadius
@@ -571,47 +568,10 @@ fun DrawBox(
                     }
                 }
             }
-            // Scroll wheel + trackpad: Ctrl=zoom, Shift=force horizontal (for
-            // mice without a horizontal wheel), default=2D pan using whichever
-            // axes the device supplies. Trackpad two-finger scroll sends both
-            // delta.x and delta.y; classic mouse wheels send only delta.y.
             .pointerInput(Unit) {
-                // The scroll burst in progress, as a pan (screen px) for the coast: where it has got
-                // to, and whether it has been a trackpad's (fractional steps). The coast waiting to
-                // start once the steps stop is the fling's own, so a press cancels it with the rest.
-                var burstPan = Offset.Zero
-                var burstIsTrackpad = false
+                val gestures = ViewportPointerGestures(wheelFling) { latestOnIntent(it) }
                 awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: continue
-                        if (change.isConsumed) continue
-                        if (event.type != PointerEventType.Scroll) {
-                            val intent = viewportPointerIntent(event) ?: continue
-                            wheelFling.stop()
-                            latestOnIntent(intent)
-                            change.consume()
-                            continue
-                        }
-                        val delta = change.scrollDelta
-                        val plainPan = !event.keyboardModifiers.isCtrlPressed && !event.keyboardModifiers.isShiftPressed
-                        if (plainPan) {
-                            val step = Offset(-delta.x * 50f, -delta.y * 50f)
-                            if (!wheelFling.awaitingIdle) {
-                                wheelFling.begin(change.uptimeMillis, Offset.Zero)
-                                burstPan = Offset.Zero
-                                burstIsTrackpad = false
-                            }
-                            burstPan += step
-                            burstIsTrackpad = burstIsTrackpad || isTrackpadStep(delta)
-                            wheelFling.track(change.uptimeMillis, burstPan)
-                            wheelFling.releaseWhenIdle(WHEEL_COAST_IDLE_MS, coast = burstIsTrackpad)
-                        } else {
-                            wheelFling.stop()
-                        }
-                        viewportPointerIntent(event)?.let(latestOnIntent)
-                        change.consume()
-                    }
+                    while (true) gestures.handle(awaitPointerEvent())
                 }
             }
             .pointerInput(Unit) {
@@ -2340,40 +2300,3 @@ private fun DrawScope.drawArrowShape(shape: Element.Shape) {
 private class PressOrigin {
     var screen: Offset? = null
 }
-
-/**
- * Whether a scroll step came from a trackpad (or a touch pan the desktop turned into scrolling)
- * rather than a mouse wheel: a wheel moves in whole notches on one axis, a trackpad in fractions.
- */
-internal fun isTrackpadStep(delta: Offset): Boolean {
-    fun fractional(v: Float) = v != 0f && kotlin.math.abs(v - kotlin.math.round(v)) > 1e-3f
-    return fractional(delta.x) || fractional(delta.y) || (delta.x != 0f && delta.y != 0f)
-}
-
-internal fun viewportPointerIntent(event: PointerEvent): Intent? {
-    val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return null
-    return when (event.type) {
-        // Native pan is already in pixels. Its sign matches scrollDelta, so the viewport moves opposite.
-        PointerEventType.PanMove -> Intent.PanBy(-change.panOffset)
-        PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f }?.let {
-            Intent.ZoomBy(it, change.position)
-        }
-        PointerEventType.Scroll -> wheelViewportIntent(event, change.scrollDelta, change.position)
-        else -> null
-    }
-}
-
-private fun wheelViewportIntent(event: PointerEvent, delta: Offset, position: Offset): Intent? = when {
-    event.keyboardModifiers.isCtrlPressed -> {
-        if (delta.y == 0f) null else Intent.ZoomBy(if (delta.y < 0f) 1.1f else 1f / 1.1f, position)
-    }
-    event.keyboardModifiers.isShiftPressed -> {
-        // A shifted wheel may already report a horizontal delta.
-        val sideways = if (delta.x != 0f) delta.x else delta.y
-        Intent.PanBy(Offset(-sideways * 50f, 0f))
-    }
-    else -> Intent.PanBy(delta * -50f)
-}
-
-/** How long a trackpad's steps must pause before the board coasts on: the fingers have lifted. */
-private const val WHEEL_COAST_IDLE_MS = 60L

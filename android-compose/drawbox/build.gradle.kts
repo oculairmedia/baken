@@ -47,6 +47,10 @@ kotlin {
             }
         }
 
+        jvmTest {
+            kotlin.srcDir("src/jvmTestFixtures/kotlin")
+        }
+
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
