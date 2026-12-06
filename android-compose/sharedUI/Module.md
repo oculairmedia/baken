@@ -84,6 +84,10 @@ Reusable chat identity, orb/layout and queued-send components. Consume these com
 
 Branch/name dialogs and message menus. MessageMenuActions and dialog callbacks are the integration seams; menu code must not decide backend branch support independently of supplied capabilities.
 
+# Package com.letta.mobile.ui.chat.fontscale
+
+Shared chat font zoom for modifier-wheel and pinch. Hosts bind the accumulated scale to their density and preferences. Canvas regions and nested zoom surfaces retain their own gestures.
+
 # Package com.letta.mobile.ui.chat.media
 
 Inline audio, video and file cards for attachments the agent shares, built from shared pieces: one frame, one transport row (play/pause, scrubber, elapsed and total time, mute), one status line and one open-elsewhere action, over the sharedLogic `MediaPlayer` port. The timeline rows reach it through their single attachment entry point, which keeps images on the existing grid and viewer. Every platform plays through Nucleus media (`NucleusMediaEngine` over `nucleus.media-engine` and `nucleus.media-player`) behind the port, and the video card draws the Nucleus surface: Media3 on Android, Media Foundation, AVFoundation or the system's GStreamer 1.20+ on desktop, an HTML media element on the web. Only inline staging is per platform (`data:` URIs on Android and the web, a temporary file on desktop) and, on desktop Linux without a usable GStreamer, the cards say what to install instead of offering controls. The page provides the coordinator that keeps one item playing and yields to voice mode.

@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.canvas
+package com.letta.mobile.ui.chat.fontscale
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.chat.display.ChatFontScale
 import com.letta.mobile.data.memory.graph.MemoryGraphZoomLimits
+import com.letta.mobile.ui.canvas.WheelZoomRegions
+import com.letta.mobile.ui.canvas.gestureEvent
 import com.letta.mobile.ui.memory.MemoryGraphViewportState
 import com.letta.mobile.ui.memory.handleGraphViewportGesture
 import kotlinx.coroutines.Dispatchers
