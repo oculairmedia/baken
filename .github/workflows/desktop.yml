@@ -79,6 +79,7 @@ jobs:
   native:
     uses: ./.github/workflows/desktop-graalvm.yml
     with:
+      cold_rive: ${{ inputs.cold_rive || false }}
       native_args: ${{ inputs.native_args || '' }}
       perf_args: ${{ inputs.perf_args || '' }}
 
