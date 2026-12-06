@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -59,7 +60,9 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
                             (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed)
                         if (!secondary && !modified) continue
                         val change = event.changes.firstOrNull() ?: continue
-                        val url = layout?.httpLinkAt(change.position) ?: continue
+                        val annotation = layout?.linkAt(change.position, text) ?: continue
+                        val url = settings.referenceLinkHandler?.find(annotation)?.ifEmpty { annotation } ?: annotation
+                        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) continue
                         change.consume()
                         if (secondary) menuUrl = url else background(url)
                     }
@@ -76,10 +79,12 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
     }
 }
 
-private fun TextLayoutResult.httpLinkAt(point: Offset): String? {
-    val text = layoutInput.text
+private fun TextLayoutResult.linkAt(point: Offset, text: AnnotatedString): String? {
     val offset = getOffsetForPosition(point)
-    if (offset !in text.indices || !getBoundingBox(offset).contains(point)) return null
-    val link = text.getLinkAnnotations(offset, offset + 1).firstOrNull()?.item as? LinkAnnotation.Url
-    return link?.url?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+    // Text hit testing returns a caret, which can sit after the glyph under the pointer.
+    val glyph = listOf(offset, offset - 1).firstOrNull {
+        it in layoutInput.text.indices && getBoundingBox(it).contains(point)
+    } ?: return null
+    val link = text.getLinkAnnotations(glyph, glyph + 1).firstOrNull()?.item as? LinkAnnotation.Url
+    return link?.url
 }
