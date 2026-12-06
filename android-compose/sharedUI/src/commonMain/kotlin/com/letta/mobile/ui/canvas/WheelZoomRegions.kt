@@ -15,9 +15,8 @@ import com.letta.mobile.data.chat.display.ChatFontScale
 import kotlin.math.abs
 
 /**
- * Screen regions that own Ctrl/Cmd + wheel or pinch. The chat font scale host leaves the event
- * alone inside a registered region,
- * so a board underneath can zoom itself instead of the whole window growing.
+ * Screen regions that own Ctrl/Cmd + wheel or pinch. The chat font scale host defers to
+ * the surface inside a registered region so that a board can zoom itself independently.
  *
  * Regions are reported as providers of their current bounds in the host's coordinate space, so
  * a board that moves or resizes stays accurate without re-registering.
