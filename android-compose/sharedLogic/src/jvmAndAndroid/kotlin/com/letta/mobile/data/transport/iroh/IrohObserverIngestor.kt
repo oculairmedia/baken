@@ -208,6 +208,7 @@ internal class IrohObserverIngestor(
             return
         }
         if (isRetiredObserverRun(streamDelta, scope.conversationId)) return
+        if (isRetiredLocalTurnTail(streamDelta, received, IrohConversationId(scope.conversationId))) return
         correlateAgentFrame(streamDelta)
         projectPassiveObserverDelta(scope, sanitizeAgentReturn(streamDelta, received))
     }
@@ -369,6 +370,46 @@ internal class IrohObserverIngestor(
         if (!turnRegistry.isRetiredRun(IrohRunId(runId))) return false
         Telemetry.event("IrohObserver", "ingest.skip_already_retired", "conversationId" attr conversationId, "runId" attr runId)
         return true
+    }
+
+    /**
+     * The observer stream's copy of a local turn's frames can arrive after the
+     * engine already published that turn's terminal and retired it. Projected as passive traffic, its
+     * unstamped stop_reason became a second TurnDone (empty turn id) for a turn that had ended, and a
+     * client counting terminals took it for the NEXT turn's. A late frame stamped with the retired
+     * turn's id, or the first unstamped terminal after it, is that turn's tail and is dropped; any
+     * other frame means new traffic in the conversation.
+     */
+    private fun isRetiredLocalTurnTail(
+        streamDelta: AppServerInboundFrame.StreamDelta,
+        received: AppServerReceivedFrame,
+        conversation: IrohConversationId,
+    ): Boolean {
+        val delta = streamDelta.delta as? JsonObject
+        val wireTurn = streamDeltaTurnId(received.raw, delta)
+        val unstampedTerminal = wireTurn == null && isTerminalDeltaObject(delta) &&
+            streamDeltaRunId(received.raw, delta) == null &&
+            observedTurns.active(ConversationId(conversation.value)) == null
+        val tail = when {
+            wireTurn != null -> turnRegistry.claimRetiredLocalTurnTail(conversation, IrohTurnId(wireTurn))
+            unstampedTerminal -> turnRegistry.claimRetiredLocalTurnTail(conversation, null)
+            else -> false
+        }
+        if (!tail) {
+            if (!isUsageOnly(delta)) turnRegistry.forgetRetiredLocalTurn(conversation)
+            return false
+        }
+        Telemetry.event(
+            "IrohObserver", "ingest.skip_retired_local_tail",
+            "conversationId" attr conversation.value,
+            "messageType" attr (delta?.string("message_type") ?: ""),
+        )
+        return true
+    }
+
+    private fun isUsageOnly(delta: JsonObject?): Boolean = when (delta?.string("message_type")) {
+        "usage_statistics", "ping", "heartbeat" -> true
+        else -> false
     }
 
     private fun isRetiredObserverTurnFinished(
