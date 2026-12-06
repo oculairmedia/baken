@@ -78232,6 +78232,52 @@ public final class com/letta/mobile/data/transport/teardown/TransportTeardown : 
 public final class com/letta/mobile/data/transport/teardown/TransportTeardown$Companion {
 }
 
+public final class com/letta/mobile/data/update/DesktopUpdatePhase : java/lang/Enum {
+	public static final field Available Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field Checking Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field Downloading Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field Failed Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field Idle Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field ReadyToInstall Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field Unsupported Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static final field UpToDate Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public static fun values ()[Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+}
+
+public final class com/letta/mobile/data/update/DesktopUpdateState {
+	public fun <init> ()V
+	public fun <init> (Lcom/letta/mobile/data/update/DesktopUpdatePhase;Ljava/lang/String;ILjava/lang/String;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/update/DesktopUpdatePhase;Ljava/lang/String;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Lcom/letta/mobile/data/update/DesktopUpdatePhase;Ljava/lang/String;ILjava/lang/String;)Lcom/letta/mobile/data/update/DesktopUpdateState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/update/DesktopUpdateState;Lcom/letta/mobile/data/update/DesktopUpdatePhase;Ljava/lang/String;ILjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/update/DesktopUpdateState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getPhase ()Lcom/letta/mobile/data/update/DesktopUpdatePhase;
+	public final fun getProgressPercent ()I
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/update/DesktopUpdater {
+	public static final field Companion Lcom/letta/mobile/data/update/DesktopUpdater$Companion;
+	public abstract fun checkForUpdates ()V
+	public abstract fun consumeUpdateMessage ()Ljava/lang/String;
+	public abstract fun downloadUpdate ()V
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun installUpdateAndRestart ()V
+}
+
+public final class com/letta/mobile/data/update/DesktopUpdater$Companion {
+	public final fun create (Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/update/DesktopUpdater;
+}
+
 public final class com/letta/mobile/data/voice/AudioLevel {
 	public static final field Companion Lcom/letta/mobile/data/voice/AudioLevel$Companion;
 	public static final synthetic fun box-impl (F)Lcom/letta/mobile/data/voice/AudioLevel;

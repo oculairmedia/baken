@@ -845,6 +845,10 @@ IrohReadinessProbe: proof that the Iroh stack is up in a packaged build's smoke 
 
 Releasing a transport's resources (a QUIC endpoint and its transport, a WebSocket and its HTTP client) in order, once, off the caller's thread: each step is capped and isolated, and a shutdown hook gives running teardowns a bounded wait at exit. Keep connection setup and reconnect policy outside it; hand the ordered release steps to [TransportTeardown](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.teardown/-transport-teardown/index.html) and close it from any thread, a UI thread included.
 
+# Package com.letta.mobile.data.update
+
+The JVM desktop updater owns the public release feed, channel selection, update checks, verified downloads and installer handoff. The desktop host supplies its coroutine scope and renders the updater's state.
+
 # Package com.letta.mobile.data.voice
 
 Shared vocabulary of the hands-free voice loop: spoken text that never prints its words, audio levels, the utterance an ear produces (text, an optional immediate reply and an optional structured action decision), tagged errors with a suggested user action, the person's voice settings and the loop's phases and configuration. Destination consent for remote speech endpoints is a separate stored value, [VoiceEndpointGrants](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.consent/-voice-endpoint-grants/index.html), so a settings export never carries it. The session package wires it to the chat page as voice mode.
