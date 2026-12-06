@@ -10,22 +10,26 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.DpSize
 import com.letta.mobile.data.memory.graph.MemoryGraphTuning
 import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.text.writePlainText
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import com.letta.mobile.ui.window.SecondaryWindowSpec
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -55,19 +59,23 @@ fun MemoryGraphTuningWindow(store: Path, tunings: MemoryGraphTunings) {
         MaterialTheme(colorScheme = darkColorScheme()) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 val tuning by tunings.current.collectAsState()
-                MemoryGraphTuningPanel(tuning, devActions(tunings))
+                MemoryGraphTuningPanel(tuning, devActions(tunings, LocalClipboard.current, rememberCoroutineScope()))
             }
         }
     }
 }
 
-private fun devActions(tunings: MemoryGraphTunings) = MemoryGraphTuningActions(
+internal fun devActions(
+    tunings: MemoryGraphTunings,
+    clipboard: Clipboard,
+    scope: CoroutineScope,
+): MemoryGraphTuningActions = MemoryGraphTuningActions(
     onChange = tunings::set,
     onReset = tunings::reset,
     onReheat = tunings::reheat,
     onCopy = {
         val source = MemoryGraphTunings.kotlinSource(tunings.current.value)
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(source), null)
+        scope.launch { clipboard.writePlainText(source) }
     },
 )
 

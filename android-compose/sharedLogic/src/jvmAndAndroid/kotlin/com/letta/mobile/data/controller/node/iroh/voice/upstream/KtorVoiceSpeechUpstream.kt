@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice.upstream
 
+import com.letta.mobile.data.transport.http.platformCioHttpClient
 import com.letta.mobile.data.voice.SpeechEndpointUrl
 import com.letta.mobile.data.voice.endpoint.SpeechEndpointAddress
 import com.letta.mobile.data.voice.endpoint.SpeechTransportPolicy
@@ -7,6 +8,7 @@ import com.letta.mobile.data.voice.endpoint.TranscriptCleanupHint
 import com.letta.mobile.data.voice.endpoint.TranscriptResponse
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -26,13 +28,16 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * [VoiceSpeechUpstream] over HTTP on a Ktor [engine]: an isolated client with no logging, no redirects
+ * [VoiceSpeechUpstream] over HTTP with no logging, no redirects
  * and no shared auth. The base URL must be plain (the address rules of the device-side speech client),
  * and a key is sent only over https or plain http to a loopback literal, else the call is refused with
  * `voice.insecure_transport` before anything is sent. A live partial's transcription carries the speech
@@ -40,44 +45,45 @@ import kotlinx.coroutines.withTimeoutOrNull
  * `voice.upstream_timeout`. No response body is ever logged or passed on; only its parsed fields are.
  */
 internal class KtorVoiceSpeechUpstream(
-    engine: HttpClientEngine,
+    engine: HttpClientEngine? = null,
     private val timeouts: VoiceUpstreamTimeouts = VoiceUpstreamTimeouts(),
+    private val openClient: (String, HttpClientConfig<*>.() -> Unit) -> HttpClient = { target, configure ->
+        platformCioHttpClient(target) { configure() }
+    },
 ) : VoiceSpeechUpstream {
-    private val client = HttpClient(engine) {
-        expectSuccess = false
-        followRedirects = false
-        install(HttpTimeout) {
-            connectTimeoutMillis = timeouts.connect.inWholeMilliseconds
-            socketTimeoutMillis = timeouts.firstByte.inWholeMilliseconds
-        }
-    }
+    private val lifetime = Job()
+    private val sharedClient = engine?.let { HttpClient(it) { configureUpstream(timeouts) } }
 
     override suspend fun models(target: VoiceUpstreamTarget): List<String> {
-        return guarded(timeouts.reachability.inWholeMilliseconds) { listModels(target) }
+        return guarded(timeouts.reachability.inWholeMilliseconds) { withClient(target) { listModels(it, target) } }
     }
 
     override suspend fun voices(target: VoiceUpstreamTarget): List<String>? {
-        return guarded(timeouts.reachability.inWholeMilliseconds) { listVoices(target) }
+        return guarded(timeouts.reachability.inWholeMilliseconds) { withClient(target) { listVoices(it, target) } }
     }
 
     override suspend fun transcribe(target: VoiceUpstreamTarget, request: VoiceTranscriptionCall): VoiceTranscriptionAnswer {
-        return guarded(timeouts.transcription.inWholeMilliseconds) { postTranscription(target, request) }
+        return guarded(timeouts.transcription.inWholeMilliseconds) { withClient(target) { postTranscription(it, target, request) } }
     }
 
-    private suspend fun listModels(target: VoiceUpstreamTarget): List<String> {
+    private suspend fun listModels(client: HttpClient, target: VoiceUpstreamTarget): List<String> {
         val response = client.get { aimAt(target, MODELS_ROUTE) }
         requireSuccess(response)
         val models = VoiceUpstreamWire.ids(VoiceUpstreamWire.parse(response.bodyAsText()), "data", "models")
         return models ?: throw VoiceUpstreamFailure(HostVoiceErrorCode.UPSTREAM_BAD_RESPONSE)
     }
 
-    private suspend fun listVoices(target: VoiceUpstreamTarget): List<String>? {
+    private suspend fun listVoices(client: HttpClient, target: VoiceUpstreamTarget): List<String>? {
         val response = client.get { aimAt(target, VOICES_ROUTE) }
         if (VoiceUpstreamWire.statusFailure(response.status.value) != null) return null
         return VoiceUpstreamWire.ids(VoiceUpstreamWire.parse(response.bodyAsText()), "voices", "data")?.takeIf { it.isNotEmpty() }
     }
 
-    private suspend fun postTranscription(target: VoiceUpstreamTarget, request: VoiceTranscriptionCall): VoiceTranscriptionAnswer {
+    private suspend fun postTranscription(
+        client: HttpClient,
+        target: VoiceUpstreamTarget,
+        request: VoiceTranscriptionCall,
+    ): VoiceTranscriptionAnswer {
         val response = client.post {
             aimAt(target, TRANSCRIPTIONS_ROUTE)
             TranscriptCleanupHint.valueFor(request.clip.purpose)?.let { header(TranscriptCleanupHint.HEADER, it) }
@@ -99,13 +105,15 @@ internal class KtorVoiceSpeechUpstream(
                         throw VoiceUpstreamFailure(HostVoiceErrorCode.UPSTREAM_TIMEOUT)
                     }
                 }
-                client.preparePost {
-                    aimAt(target, SPEECH_ROUTE)
-                    setBody(TextContent(VoiceUpstreamWire.speechBody(request), ContentType.Application.Json))
-                }.execute { response ->
-                    answered.complete(Unit)
-                    requireSuccess(response)
-                    stream(response, onBytes)
+                withClient(target) { client ->
+                    client.preparePost {
+                        aimAt(target, SPEECH_ROUTE)
+                        setBody(TextContent(VoiceUpstreamWire.speechBody(request), ContentType.Application.Json))
+                    }.execute { response ->
+                        answered.complete(Unit)
+                        requireSuccess(response)
+                        stream(response, onBytes)
+                    }
                 }
                 firstByte.cancel()
             }
@@ -113,8 +121,31 @@ internal class KtorVoiceSpeechUpstream(
     }
 
     override fun close() {
-        client.coroutineContext.cancel()
-        client.close()
+        lifetime.cancel()
+        sharedClient?.coroutineContext?.cancel()
+        sharedClient?.close()
+    }
+
+    /**
+     * A request owns its client and stays cancellable by both its caller and [close].
+     * A changed setup gets the proxy policy for its new address.
+     */
+    private suspend fun <T> withClient(target: VoiceUpstreamTarget, block: suspend (HttpClient) -> T): T = coroutineScope {
+        val requestJob = coroutineContext.job
+        val onClose = lifetime.invokeOnCompletion { requestJob.cancel() }
+        try {
+            ensureActive()
+            if (sharedClient != null) {
+                block(sharedClient)
+            } else {
+                openClient(target.baseUrl) { configureUpstream(timeouts) }.use {
+                    ensureActive()
+                    block(it)
+                }
+            }
+        } finally {
+            onClose.dispose()
+        }
     }
 
     /** Points the request at [route] under the target's base, refusing a key that would travel unencrypted. */
@@ -151,10 +182,6 @@ internal class KtorVoiceSpeechUpstream(
         }
     }
 
-    private fun requireSuccess(response: HttpResponse) {
-        VoiceUpstreamWire.statusFailure(response.status.value)?.let { throw VoiceUpstreamFailure(it, response.status.value) }
-    }
-
     /**
      * Runs [block] within [totalMs], mapping every failure to the closed set ([VoiceUpstreamWire.classify]);
      * running out of time is `voice.upstream_timeout`. Cancellation passes through.
@@ -186,5 +213,19 @@ internal class KtorVoiceSpeechUpstream(
         /** A `verbose_json` request refused with these is retried as plain `json`. */
         val FORMAT_REFUSED_STATUSES = setOf(400, 415, 422)
         const val CHUNK_BYTES = 8 * 1024
+    }
+}
+
+private fun requireSuccess(response: HttpResponse) {
+    VoiceUpstreamWire.statusFailure(response.status.value)?.let { throw VoiceUpstreamFailure(it, response.status.value) }
+}
+
+/** Applies the same timeout and redirect policy to managed and caller-supplied engines. */
+private fun HttpClientConfig<*>.configureUpstream(timeouts: VoiceUpstreamTimeouts) {
+    expectSuccess = false
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = timeouts.connect.inWholeMilliseconds
+        socketTimeoutMillis = timeouts.firstByte.inWholeMilliseconds
     }
 }

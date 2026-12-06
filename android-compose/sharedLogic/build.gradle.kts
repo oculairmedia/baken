@@ -52,9 +52,16 @@ detekt {
 
 // The Rust core's combined library (core-ffi, ffi-release profile). When it is built, the tests that
 // cross the bridge find it through JNA; everywhere else (CI's Kotlin jobs) they skip themselves.
-val bakenCoreLibraryDir: File? = (providers.gradleProperty("bakenCoreLibraryDir").orNull?.let(::file)
+val configuredBakenCoreLibraryDir = providers.systemProperty("bakenCore.libraryDir")
+    .orElse(providers.gradleProperty("bakenCoreLibraryDir"))
+    .orNull
+val bakenCoreLibrary = (configuredBakenCoreLibraryDir?.let(::file)
     ?: rootDir.resolve("../core/target/ffi-release"))
-    .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so", "libbaken_core.dylib").any { dir.resolve(it).isFile } }
+    .resolve(System.mapLibraryName("baken_core"))
+    .takeIf(File::isFile)
+require(configuredBakenCoreLibraryDir == null || bakenCoreLibrary != null) {
+    "bakenCore.libraryDir was set but does not contain the host baken_core library"
+}
 
 // Forward the opt-in flag for live Iroh suites that need the public relay or address lookup.
 // The loopback suites bind with relays disabled and run by default; a suite that must reach
@@ -65,10 +72,6 @@ tasks.withType<Test>().configureEach {
     // engine, side by side with the Kotest specs. See testing/contract/ContractSpec.kt.
     useJUnitPlatform()
     System.getProperty("runIrohLiveE2E")?.let { systemProperty("runIrohLiveE2E", it) }
-    bakenCoreLibraryDir?.let { dir ->
-        systemProperty("bakenCore.libraryDir", dir.absolutePath)
-        systemProperty("jna.library.path", dir.absolutePath)
-    }
     // A planted host secret (letta-mobile-cdgpr.10): PluginTrustTest asserts a plugin process
     // never inherits it. Fake value; nothing reads it but that test.
     environment("LETTA_TOKEN", "letta-trust-test-planted-host-token")
@@ -326,6 +329,11 @@ abstract class SpeakerModelArgument : CommandLineArgumentProvider {
 }
 
 tasks.named<Test>("jvmTest") {
+    bakenCoreLibrary?.let { library ->
+        inputs.file(library).withPropertyName("bakenCoreLibrary").withPathSensitivity(PathSensitivity.RELATIVE)
+        systemProperty("bakenCore.libraryDir", library.parent)
+        systemProperty("jna.library.path", library.parent)
+    }
     jvmArgumentProviders.add(objects.newInstance(SpeakerModelArgument::class.java).apply { model.from(speakerModel) })
 }
 

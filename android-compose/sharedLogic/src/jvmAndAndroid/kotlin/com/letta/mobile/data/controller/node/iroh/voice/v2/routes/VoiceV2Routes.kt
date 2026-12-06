@@ -14,8 +14,8 @@ import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCredentialRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.JevVoiceDecisionModel
 import com.letta.mobile.data.servicecredentials.ServiceId
+import com.letta.mobile.data.transport.http.platformCioEngine
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
-import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.Job
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
@@ -67,7 +67,8 @@ internal class VoiceV2Routes(
             onConnectionClosed { devices.connectionClosed(it.value) }
             val decision = if (client != null && live != null) {
                 val store = ServiceCredentialRoutes.storeForHost(stateDirectory)
-                val engine = CIO.create()
+                // The decision model reads the latest credential address on each call.
+                val engine = platformCioEngine()
                 scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
                 JevVoiceDecisionModel(engine) { store.snapshot(ServiceId("typesafe-jev")).target }
             } else null

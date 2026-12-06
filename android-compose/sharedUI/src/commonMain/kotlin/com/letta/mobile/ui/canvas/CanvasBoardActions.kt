@@ -13,11 +13,13 @@ import io.ak1.drawbox.domain.model.Element
 import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.domain.model.Mode
 import io.ak1.drawbox.domain.model.canHoldText
+import io.ak1.drawbox.input.ClipboardImage
 import io.ak1.drawbox.input.DroppedImage
-import io.ak1.drawbox.input.pasteImageFromClipboard
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -212,8 +214,13 @@ internal fun CanvasBoard.placeDroppedImages(drops: List<DroppedImage>) {
 }
 
 /** Puts an image from the clipboard on the board at [at]. */
-internal fun CanvasBoard.pasteImage(at: Offset) {
-    pasteImageFromClipboard { bytes, _ -> placeImages(listOf(bytes), at) }
+private fun CanvasBoard.pasteImage(at: Offset, readImage: suspend () -> ClipboardImage?) {
+    // Start in the key event so browser clipboard permission still sees the user gesture.
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        ensureActive()
+        val image = readImage() ?: return@launch
+        placeImages(listOf(image.bytes), at)
+    }
 }
 
 /**
@@ -221,7 +228,7 @@ internal fun CanvasBoard.pasteImage(at: Offset) {
  * both go, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or +Y) undo and redo, Ctrl/Cmd+D duplicates.
  * Handled where they bubble to, so a note editor keeps every key it consumes.
  */
-internal fun CanvasBoard.onBoardKey(event: KeyEvent): Boolean {
+internal fun CanvasBoard.onBoardKey(event: KeyEvent, readImage: suspend () -> ClipboardImage?): Boolean {
     return when (canvasKeyAction(event)) {
         CanvasKeyAction.DELETE -> deleteFocused()
         CanvasKeyAction.ESCAPE -> letGo()
@@ -235,7 +242,7 @@ internal fun CanvasBoard.onBoardKey(event: KeyEvent): Boolean {
         }
         CanvasKeyAction.DUPLICATE -> duplicateFocused()
         CanvasKeyAction.PASTE -> {
-            pasteImage(controller.state.value.viewport.screenToWorld(view.boardCenter))
+            pasteImage(controller.state.value.viewport.screenToWorld(view.boardCenter), readImage)
             true
         }
         null -> false

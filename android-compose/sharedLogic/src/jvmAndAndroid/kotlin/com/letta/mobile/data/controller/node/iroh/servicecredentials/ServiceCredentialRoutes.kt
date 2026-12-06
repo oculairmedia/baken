@@ -6,9 +6,9 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.hoststate.HostStateFileLocks
 import com.letta.mobile.data.servicecredentials.ServiceCredentialWire
+import com.letta.mobile.data.transport.http.platformCioEngine
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
-import io.ktor.client.engine.cio.CIO
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
@@ -33,7 +33,8 @@ object ServiceCredentialRoutes {
     internal fun storeForHost(stateDirectory: Path): ServiceCredentialStore {
         val settings = stateDirectory.resolve(SETTINGS_FILE)
         return ServiceCredentialStore(
-            adapters = listOf(TypeSafeJevAdapter(CIO.create())),
+            // Credential probes can test a different draft address on each call.
+            adapters = listOf(TypeSafeJevAdapter(platformCioEngine())),
             persistence = FileServiceCredentialPersistence(settings),
             secrets = FileServiceSecretStore(stateDirectory.resolve(SECRETS_FILE)),
             lock = HostStateFileLocks.forFile(settings),

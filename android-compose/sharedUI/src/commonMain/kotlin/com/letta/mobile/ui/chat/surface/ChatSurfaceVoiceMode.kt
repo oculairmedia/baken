@@ -57,7 +57,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
         // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
         val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)
         val cascade = EndpointVoiceEngineFactory(
-            audio, ::newSpeechHttpEngine, wake = wake::standby, liveCalls = calls,
+            audio, { newSpeechHttpEngine(null) }, wake = wake::standby, liveCalls = calls,
             bargeInGate = { tuning -> speaker?.gate(tuning.speakerThreshold) },
         )
         val engines = HostTriageEngineFactory(

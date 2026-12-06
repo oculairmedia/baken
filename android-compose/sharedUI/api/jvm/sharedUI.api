@@ -1195,6 +1195,10 @@ public final class com/letta/mobile/ui/chat/commands/SlashCommandSessionKt {
 	public static final fun rememberSlashCommandSessionPort (Lcom/letta/mobile/ui/chat/session/ChatSessionPort;Lcom/letta/mobile/data/chat/routing/SlashCommandBinding;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/session/ChatSessionPort;
 }
 
+public final class com/letta/mobile/ui/chat/fontscale/ChatFontZoomGesturesKt {
+	public static final fun chatFontZoomGestures (Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/canvas/WheelZoomRegions;Landroidx/compose/runtime/MutableFloatState;)Landroidx/compose/ui/Modifier;
+}
+
 public final class com/letta/mobile/ui/chat/provenance/AgentMessageProvenanceLabelKt {
 	public static final fun AgentMessageProvenanceLabel-FV1VA1c (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/graphics/Color;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentMessageProvenanceMetadata-RPmYEkk (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;JLandroidx/compose/runtime/Composer;I)V
@@ -7593,6 +7597,10 @@ public final class com/letta/mobile/ui/settings/ConnectionTest$Testing : com/let
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/settings/CoreNodeDiagnosticsKt {
+	public static final fun rememberCoreNodeDiagnostics (Lkotlinx/coroutines/flow/Flow;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/data/settings/SettingsContribution;
+}
+
 public final class com/letta/mobile/ui/settings/HostAppearanceBindingKt {
 	public static final fun rememberHostAppearanceSettings (Lcom/letta/mobile/data/shellstate/HostAppearance;ZLandroidx/compose/runtime/Composer;II)Lcom/letta/mobile/data/settings/AppearanceSettings;
 }
@@ -7904,6 +7912,10 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsKeys {
 public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
 	public static final fun VoiceSettingsSection (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun VoiceSetupPane (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/letta/mobile/ui/share/DesktopInviteSharingKt {
+	public static final fun rememberDesktopInviteShareLauncher (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/share/LinkShareLauncher;
 }
 
 public final class com/letta/mobile/ui/share/LinkShareLauncher {
@@ -12800,6 +12812,15 @@ public final class com/letta/mobile/ui/theme/tokens/desktop/ShaderLookdevTokens 
 	public final fun getTintPresets ()Ljava/util/List;
 }
 
+public final class com/letta/mobile/ui/window/NucleusWindowScreenshotCaptureKt {
+	public static final fun nativeWindowScreenshotCapture ()Lcom/letta/mobile/ui/window/WindowScreenshotCapture;
+}
+
+public final class com/letta/mobile/ui/window/PhonePreviewKt {
+	public static final fun phonePreviewZoomFor (II)F
+	public static final fun savePhonePreview (Lcom/letta/mobile/ui/window/WindowScreenshotCapture;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class com/letta/mobile/ui/window/SecondaryWindowHost {
 	public abstract fun Window (Lcom/letta/mobile/ui/window/SecondaryWindowSpec;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 }
@@ -12823,5 +12844,9 @@ public final class com/letta/mobile/ui/window/SecondaryWindowSpec {
 	public final fun getTitle ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/ui/window/WindowScreenshotCapture {
+	public abstract fun capturePng (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

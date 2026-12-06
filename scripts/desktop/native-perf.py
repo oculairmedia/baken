@@ -23,9 +23,12 @@ import argparse
 import json
 import os
 import pathlib
+import re
+import statistics
 import subprocess
 import sys
 import time
+from dataclasses import dataclass, replace
 
 import psutil
 
@@ -59,7 +62,7 @@ def cpu_ms(proc: psutil.Process) -> float:
 
 
 def parse_frames(line: str) -> tuple[str, dict[str, float]]:
-    """`frames <phase> count=… p50=… p95=… p99=… max=… jank=… freeze=…` -> (phase, metrics)."""
+    """`frames <phase> count=... p50=... p95=... p99=... max=... jank=... freeze=...` -> (phase, metrics)."""
     _, phase, *pairs = line.split()
     names = {"count": "count", "p50": "p50_ms", "p95": "p95_ms", "p99": "p99_ms", "max": "max_ms", "jank": "jank", "freeze": "freeze"}
     values = {}
@@ -70,25 +73,43 @@ def parse_frames(line: str) -> tuple[str, dict[str, float]]:
     return phase, values
 
 
-def run_once(exe: pathlib.Path, evidence: pathlib.Path, timeout_s: float, extra: list[str]) -> dict:
-    evidence.mkdir(parents=True, exist_ok=True)
-    home = evidence / "home"
-    home.mkdir(exist_ok=True)
-    report = evidence / "perf-report.txt"
+@dataclass(frozen=True)
+class PerfLaunch:
+    exe: pathlib.Path
+    evidence: pathlib.Path
+    timeout: float
+    extra: list[str]
+    home: pathlib.Path
+    env: dict[str, str] | None = None
+
+
+def wait_for_clean_exit(popen: subprocess.Popen) -> None:
+    code = popen.wait(timeout=20)
+    if code != 0:
+        raise RuntimeError(f"the app exited with code {code} after the session finished")
+
+
+def run_once(launch: PerfLaunch) -> dict:
+    launch.evidence.mkdir(parents=True, exist_ok=True)
+    launch.home.mkdir(exist_ok=True)
+    report = launch.evidence / "perf-report.txt"
     report.unlink(missing_ok=True)
-    args = [str(exe), f"-Duser.home={home}", f"-Dletta.desktop.perfReport={report}", f"-Dnucleus.app.id={APP_ID}", *extra]
-    with open(evidence / "stdout.log", "wb") as log:
-        popen = subprocess.Popen(args, cwd=exe.parent, stdout=log, stderr=subprocess.STDOUT)
+    args = [
+        str(launch.exe), f"-Duser.home={launch.home}", f"-Dletta.desktop.perfReport={report}",
+        f"-Dnucleus.app.id={APP_ID}", *launch.extra,
+    ]
+    with open(launch.evidence / "stdout.log", "wb") as log:
+        popen = subprocess.Popen(args, cwd=launch.exe.parent, stdout=log, stderr=subprocess.STDOUT, env=launch.env)
     proc = psutil.Process(popen.pid)
     created_ms = proc.create_time() * 1000.0
     result: dict = {"frames": {}, "memory": {}, "heap": {}}
     seen = 0
     phase_cpu: dict[str, float] = {}
-    deadline = time.monotonic() + timeout_s
+    deadline = time.monotonic() + launch.timeout
     try:
         while True:
             if time.monotonic() > deadline:
-                raise RuntimeError(f"no 'done' in the perf report after {timeout_s:.0f} s")
+                raise RuntimeError(f"no 'done' in the perf report after {launch.timeout:.0f} s")
             lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
             for line in lines[seen:]:
                 word = line.split(" ", 1)[0]
@@ -109,7 +130,7 @@ def run_once(exe: pathlib.Path, evidence: pathlib.Path, timeout_s: float, extra:
                 if line in SAMPLES:
                     result["memory"][SAMPLES[line]] = memory_mb(proc)
                 if line == "done":
-                    popen.wait(timeout=20)
+                    wait_for_clean_exit(popen)
                     return result
             seen = len(lines)
             if popen.poll() is not None:
@@ -147,6 +168,113 @@ def summary_table(metrics: dict[str, float], runs: int, platform: str) -> str:
     return "\n".join(rows) + "\n"
 
 
+def core_identity_launch(launch: PerfLaunch, mode: str) -> PerfLaunch:
+    env = os.environ.copy()
+    env.pop("BAKEN_CORE_NODE", None)
+    args = [arg for arg in launch.extra if arg.split("=", 1)[0] != "-Dbaken.coreNode"]
+    if mode == "identity":
+        args.append("-Dbaken.coreNode=identity")
+    return replace(launch, extra=args, env=env)
+
+
+def core_identity_load_ms(launch: PerfLaunch, mode: str) -> int | None:
+    log = launch.evidence / "stdout.log"
+    output = log.read_text(encoding="utf-8", errors="replace")
+    ready = re.search(r"\[BakenCoreIdentity\] ready libraryLoadMs=(\d+)", output)
+    if bool(ready) != (mode == "identity"):
+        raise RuntimeError(f"unexpected Rust core activation in {mode} launch, see {log}")
+    return int(ready[1]) if ready else None
+
+
+def measure_core_identity_launch(launch: PerfLaunch, mode: str) -> dict[str, float]:
+    result = run_once(core_identity_launch(launch, mode))
+    load_ms = core_identity_load_ms(launch, mode)
+    if mode == "identity" and not core_identity_stores(launch.home):
+        raise RuntimeError("flag-on launch did not persist its diagnostic node and genesis")
+    if mode == "off" and (launch.home / ".letta-mobile" / "core-node").exists():
+        raise RuntimeError("default launch created a Rust core store")
+    print(f"Core identity {mode} launch passed ({launch.evidence.name})")
+    sample = {"first_frame_ms": result["ttff_ms"], "settled_rss_mib": result["memory"]["start"]["ws_mb"]}
+    if load_ms is not None:
+        sample["library_load_ms"] = load_ms
+    return sample
+
+
+def core_identity_stores(home: pathlib.Path) -> dict[str, bytes]:
+    root = home / ".letta-mobile" / "core-node"
+    if not root.is_dir():
+        return {}
+    return {
+        path.name: (path / "genesis-v1.txt").read_bytes()
+        for path in root.iterdir()
+        if path.is_dir() and re.fullmatch(r"[a-f0-9]{64}", path.name) and (path / "node.sqlite").is_file()
+    }
+
+
+def check_core_identity_restarts(launch: PerfLaunch) -> None:
+    initial = core_identity_stores(launch.home)
+    if len(initial) != 1:
+        raise RuntimeError("first opt-in launch did not create exactly one diagnostic store")
+
+    measure_core_identity_launch(replace(launch, evidence=launch.evidence / "core-restart"), "identity")
+    if core_identity_stores(launch.home) != initial:
+        raise RuntimeError("same-key restart changed the diagnostic store or genesis")
+
+    # This is the effect of the desktop vault reset, in the harness's disposable profile.
+    (launch.home / ".letta-mobile" / "iroh-client-identity.enc").unlink()
+    measure_core_identity_launch(replace(launch, evidence=launch.evidence / "core-after-reset"), "identity")
+    check_fresh_core_constellation(initial, core_identity_stores(launch.home))
+
+
+def check_fresh_core_constellation(initial: dict[str, bytes], after_reset: dict[str, bytes]) -> None:
+    fresh = after_reset.keys() - initial.keys()
+    if len(fresh) != 1 or not initial.items() <= after_reset.items():
+        raise RuntimeError("relaunch after vault reset did not create a separate diagnostic constellation")
+    if after_reset[fresh.pop()] in initial.values():
+        raise RuntimeError("relaunch after vault reset reused the previous genesis")
+
+
+def report_core_identity_ab(options: argparse.Namespace, exe: pathlib.Path) -> int:
+    """Compare two launch modes of the same packaged native image."""
+    samples: dict[str, list[dict[str, float]]] = {"off": [], "identity": []}
+    for index in range(options.runs):
+        for mode, runs in samples.items():
+            evidence = options.evidence / f"core-{mode}-{index + 1}"
+            launch = PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home")
+            runs.append(measure_core_identity_launch(launch, mode))
+
+    restart_home = options.evidence / "core-identity-1" / "home"
+    check_core_identity_restarts(PerfLaunch(exe, options.evidence, options.timeout, options.extra, restart_home))
+
+    library_name = "baken_core.dll" if options.platform == "windows" else "libbaken_core.so"
+    library = next(exe.parent.rglob(library_name))
+    sizes = {"native_image_bytes": exe.stat().st_size, "core_library_bytes": library.stat().st_size}
+    off, on = samples["off"], samples["identity"]
+    delta = {
+        key: round(statistics.median(run[key] for run in on) - statistics.median(run[key] for run in off), 2)
+        for key in ("first_frame_ms", "settled_rss_mib")
+    }
+    delta["native_image_bytes"] = 0
+    load_ms = statistics.median(run["library_load_ms"] for run in on)
+    report = dict(platform=options.platform, samples=samples, sizes=sizes, on_minus_off=delta, library_load_ms=load_ms)
+    (options.evidence / "core-identity-ab.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print_core_identity_summary(report, options.runs)
+    return 0
+
+
+def print_core_identity_summary(report: dict, runs: int) -> None:
+    heading = f"### Core identity A/B ({report['platform']}, median of {runs})"
+    table = [heading, "", "| Metric | Value |", "|---|---:|"]
+    table += [f"| {key} (on minus off) | {value} |" for key, value in report["on_minus_off"].items()]
+    table += [f"| baken_core first call (ms) | {report['library_load_ms']} |"]
+    table += [f"| {key} | {value} |" for key, value in report["sizes"].items()]
+    text = "\n".join(table) + "\n"
+    print(text)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(text)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=pathlib.Path)
@@ -155,12 +283,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
+    parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
     options = parser.parse_args(argv)
+    if options.runs < 1:
+        parser.error("--runs must be positive")
 
     exe = options.exe.resolve()
+    if options.core_identity_ab:
+        return report_core_identity_ab(options, exe)
     runs = []
     for index in range(options.runs):
-        result = run_once(exe, options.evidence / f"run-{index + 1}", options.timeout, options.extra)
+        evidence = options.evidence / f"run-{index + 1}"
+        result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home"))
         flat = flatten(result)
         runs.append(flat)
         print(f"run {index + 1}: " + ", ".join(f"{k}={v:g}" for k, v in flat.items() if not k.endswith(".count")))
