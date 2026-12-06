@@ -123,6 +123,7 @@ private fun runDesktopApplication(
             }
             val initiallyVisible = remember { DesktopPreferences.loginWindow.initiallyVisible(NativeDesktopLifecycle) }
             val restoreRequested by activationHandler.restoreRequested.collectAsState()
+            com.letta.mobile.ui.text.WarmDesktopSpellcheck()
             // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
             aotTraining(AOT_TRAINING_SETTLE)
             onDeepLink { uri ->
@@ -141,7 +142,7 @@ private fun runDesktopApplication(
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            CompositionLocalProvider(
+            com.letta.mobile.ui.window.DesktopApplicationMenu(DESKTOP_APP_NAME) { CompositionLocalProvider(
                 LocalDensity provides rememberDesktopDensity(),
                 LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
@@ -206,7 +207,7 @@ private fun runDesktopApplication(
                     DesktopQuickQueryWindow(quickQuery)
                     DebugWindows(graphTunings)
                 }
-            }
+            } }
         }
 }
 

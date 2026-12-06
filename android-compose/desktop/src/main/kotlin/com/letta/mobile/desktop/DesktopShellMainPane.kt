@@ -157,7 +157,7 @@ private fun desktopPageHost(context: DesktopShellContext, frame: DesktopShellFra
             chat = ShellPageContent { _, modifier -> chat(modifier) },
             connected = frame.chatState.hasBackendConnection(),
             settings = desktopSettingsPage(desktopSettingsInputs(context, frame), desktopSettingsActions(context)),
-            plugins = desktopPluginsPage(core.bootstrap.dataBindings.pluginViews),
+            plugins = desktopPluginsPage(core.bootstrap.dataBindings.pluginViews, com.letta.mobile.ui.window.rememberDesktopFileDialogs()),
             slots = DesktopChannelsPageSlots,
         ),
         home = rememberDesktopHomeHost(context, frame),

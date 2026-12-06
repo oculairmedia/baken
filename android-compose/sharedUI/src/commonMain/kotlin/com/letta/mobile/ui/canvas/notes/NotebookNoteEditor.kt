@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.letta.mobile.ui.text.SpellcheckTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,14 +95,16 @@ private fun NoteEditor(session: NotebookNoteSession, modifier: Modifier, framed:
 private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, modifier: Modifier) {
     Column(modifier.padding(LettaDimens.Space.md)) {
         NoteStatus(state)
-        OutlinedTextField(
-            value = state.draft,
-            onValueChange = session::edit,
-            enabled = state.baseline != null,
-            label = { Text(stringResource(Res.string.notebook_note_markdown)) },
-            textStyle = LettaTextStyles.monoBody,
-            modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
-        )
+        SpellcheckTextField(state.draft, session::edit, enabled = state.baseline != null) {
+            OutlinedTextField(
+                value = state.draft,
+                onValueChange = session::edit,
+                enabled = state.baseline != null,
+                label = { Text(stringResource(Res.string.notebook_note_markdown)) },
+                textStyle = LettaTextStyles.monoBody,
+                modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
+            )
+        }
     }
 }
 

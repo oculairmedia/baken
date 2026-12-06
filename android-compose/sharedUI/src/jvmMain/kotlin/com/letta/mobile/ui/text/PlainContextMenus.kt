@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import dev.nucleusframework.application.contextmenu.LocalNativeContextMenu
+import dev.nucleusframework.application.contextmenu.isNativeContextMenuSupported
 
 /**
  * Puts Compose's own right-click and text menus back under [content] when [enabled], drawn in the
@@ -37,3 +39,7 @@ fun PlainContextMenus(enabled: Boolean, content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Whether this window can draw its row and text menus through the native renderer. */
+@Composable
+fun nativeContextMenusActive(): Boolean = LocalNativeContextMenu.current && isNativeContextMenuSupported

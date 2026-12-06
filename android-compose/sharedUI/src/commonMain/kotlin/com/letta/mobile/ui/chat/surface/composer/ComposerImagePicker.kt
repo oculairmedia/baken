@@ -14,9 +14,7 @@ import com.letta.mobile.sharedui.resources.composer_attach_not_an_image
 import com.letta.mobile.sharedui.resources.composer_attach_too_many
 import com.letta.mobile.ui.canvas.prepareCanvasImage
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import com.letta.mobile.ui.window.rememberWindowImagePicker
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -96,16 +94,13 @@ internal fun rememberComposerImagePicker(
     SideEffect { attacher.bind(target) }
     val room = (target.maxAttachments - target.pendingCount).coerceAtLeast(0)
     // Android's multi-select photo picker needs a limit of at least two; extras are dropped below.
-    val launcher = rememberFilePickerLauncher(
-        type = FileKitType.Image,
-        mode = FileKitMode.Multiple(maxItems = room.coerceAtLeast(MinPickerItems)),
-    ) { files: List<PlatformFile>? ->
-        if (files.isNullOrEmpty()) return@rememberFilePickerLauncher
+    val launcher = rememberWindowImagePicker(room.coerceAtLeast(MinPickerItems)) { files ->
+        if (files.isNullOrEmpty()) return@rememberWindowImagePicker
         attacher.attach(files.map(PlatformFile::asImageSource))
     }
     return remember(attacher, launcher, room) {
         {
-            if (room == 0) attacher.reportLimitReached() else launcher.launch()
+            if (room == 0) attacher.reportLimitReached() else launcher()
         }
     }
 }

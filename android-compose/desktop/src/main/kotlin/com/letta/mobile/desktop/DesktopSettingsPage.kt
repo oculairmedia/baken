@@ -33,8 +33,7 @@ import com.letta.mobile.ui.shell.shellSettingsPage
 import com.letta.mobile.ui.shell.pages.plugins.rememberPluginsContributions
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
 import dev.nucleusframework.systemcolor.systemAccentColor
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
+import com.letta.mobile.ui.window.rememberDesktopDirectoryPicker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -113,20 +112,20 @@ private fun rememberLocalRuntimeContributions(inputs: DesktopSettingsInputs, act
     val gitInstall by runtime.gitInstall.collectAsState()
     val uriHandler = LocalUriHandler.current
     var pendingDirectory by remember { mutableStateOf<String?>(null) }
-    val workingDirectoryPicker = rememberDirectoryPickerLauncher(
-        dialogSettings = FileKitDialogSettings(title = "Choose the runtime's default working directory"),
-    ) { directory -> directory?.let { runtime.changeWorkingDirectory(it.file.absolutePath) } }
-    val backendDirectoryPicker = rememberDirectoryPickerLauncher(
-        dialogSettings = FileKitDialogSettings(title = "Choose local backend data directory"),
-    ) { directory -> directory?.let { pendingDirectory = it.file.absolutePath } }
+    val workingDirectoryPicker = rememberDesktopDirectoryPicker("Choose the runtime's default working directory") { directory ->
+        runtime.changeWorkingDirectory(directory.absolutePath)
+    }
+    val backendDirectoryPicker = rememberDesktopDirectoryPicker("Choose local backend data directory") { directory ->
+        pendingDirectory = directory.absolutePath
+    }
     val runtimeActions = LocalRuntimeSectionActions(
         setRunning = runtime::setRunning,
         forceRestart = runtime::forceRestart,
         git = LocalRuntimeGitActions(runtime::recheckGit, runtime::installGit, uriHandler::openUri),
-        directory = LocalRuntimeDirectoryActions({ workingDirectoryPicker.launch() }, runtime::resetWorkingDirectory),
+        directory = LocalRuntimeDirectoryActions(workingDirectoryPicker, runtime::resetWorkingDirectory),
     )
     val directoryActions = LocalBackendDirectorySectionActions(
-        pick = { backendDirectoryPicker.launch() },
+        pick = backendDirectoryPicker,
         confirm = { path ->
             pendingDirectory = null
             actions.localBackendDirectory.onChangeDirectory(path)
