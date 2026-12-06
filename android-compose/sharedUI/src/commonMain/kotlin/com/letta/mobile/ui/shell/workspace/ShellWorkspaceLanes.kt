@@ -91,12 +91,14 @@ internal fun RowScope.ShellWorkspaceLanes(
             }
         }
     }
+    val tabs = LocalPlacementTabs.current
     config.sideLane().forEach { slot ->
         // Keyed by slot so a module keeps its state when the lane is reordered.
         key(slot) {
             when {
                 // The host's pane keeps the size and the dividers it draws for itself.
                 slot.view == ShellViews.SIDE_PANE -> ShellModuleSlot(slot, views)
+                !compact && tabs?.hidden(slot) == true -> PlacementTab(slot, tabs)
                 !compact -> {
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ShellModuleSlot(slot, views, Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight())
@@ -120,7 +122,8 @@ private fun CompactDocumentLayer(
     config: ShellLayoutConfig,
     views: Map<RuntimeViewId, ShellModuleView>,
 ) {
-    val browser = config.sideLane().lastOrNull { it.view == ShellViews.BROWSER }
+    val tabs = LocalPlacementTabs.current
+    val browser = config.sideLane().lastOrNull { it.view == ShellViews.BROWSER && tabs?.hidden(it) != true }
         ?: config.mainLane().lastOrNull { it.view == ShellViews.BROWSER }
     val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
     LaunchedEffect(shown) { if (shown) host.drawer.open = false }
@@ -159,3 +162,18 @@ private fun LettaShellWorkspaceHost.moduleViews(
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )
+
+@Composable
+private fun PlacementTab(slot: ModuleSlot, tabs: ShellPlacementTabs) {
+    val store = LocalBrowserLayout.current
+    Column(Modifier.width(LettaDimens.Pane.sidePanelWidth)) {
+        androidx.compose.material3.TextButton(onClick = { tabs.reveal(slot) }) {
+            androidx.compose.material3.Text(slot.objectRef.orEmpty(), maxLines = 1)
+        }
+        androidx.compose.material3.TextButton(onClick = {
+            if (store?.editBrowser(com.letta.mobile.data.shell.layout.edit.ShellLayoutOp.Remove(com.letta.mobile.data.shell.layout.ShellLanes.SIDE, slot)) == true) {
+                tabs.forget(slot)
+            }
+        }) { androidx.compose.material3.Text("Close") }
+    }
+}
