@@ -1,9 +1,10 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.desktop.data.DesktopPreferences
 import dev.nucleusframework.autolaunch.AutoLaunch
-import dev.nucleusframework.autolaunch.AutoLaunchState
+import com.letta.mobile.data.desktop.lifecycle.DesktopLoginStatus
 import dev.nucleusframework.nativehttp.NativeHttpClient
 import dev.nucleusframework.notification.common.NotificationManager
 import dev.nucleusframework.notification.common.NotificationResult
@@ -60,7 +61,7 @@ internal data class DesktopNucleusState(
     val updateVersion: String? = null,
     val updateProgressPercent: Int = 0,
     val updateMessage: String? = null,
-    val autoLaunchState: AutoLaunchState = AutoLaunchState.UNSUPPORTED,
+    val autoLaunchState: DesktopLoginStatus = DesktopLoginStatus.unavailable,
     val startHiddenAtLogin: Boolean = false,
     val notificationsAvailable: Boolean = false,
     val notificationMessage: String? = null,
@@ -117,8 +118,8 @@ internal class DesktopNucleusController(
             val updateEvent = updater.consumeUpdateEvent()
             mutableState.update {
                 it.copy(
-                    autoLaunchState = AutoLaunch.state(),
-                    startHiddenAtLogin = DesktopPreferences.loginWindow.startHidden,
+                    autoLaunchState = DesktopLoginStatus.current(),
+                    startHiddenAtLogin = LoginWindowPreference(DesktopPreferences.store).startHidden,
                     notificationsAvailable = notificationsInitialized,
                     notificationMessage = if (notificationsInitialized) {
                         null
@@ -206,12 +207,12 @@ internal class DesktopNucleusController(
     fun setAutoLaunch(enabled: Boolean) {
         scope.launch(Dispatchers.IO) {
             if (enabled) AutoLaunch.enable() else AutoLaunch.disable()
-            mutableState.update { it.copy(autoLaunchState = AutoLaunch.state()) }
+            mutableState.update { it.copy(autoLaunchState = DesktopLoginStatus.current()) }
         }
     }
 
     fun setStartHiddenAtLogin(enabled: Boolean) {
-        DesktopPreferences.loginWindow.startHidden = enabled
+        LoginWindowPreference(DesktopPreferences.store).startHidden = enabled
         mutableState.update { it.copy(startHiddenAtLogin = enabled) }
     }
 

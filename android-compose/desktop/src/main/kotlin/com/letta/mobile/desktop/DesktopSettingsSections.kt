@@ -13,7 +13,6 @@ import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
 import com.letta.mobile.desktop.runtime.DesktopGitPlatform
 import com.letta.mobile.desktop.runtime.DesktopGitStatus
-import dev.nucleusframework.autolaunch.AutoLaunchState
 import java.io.File
 
 /*
@@ -332,7 +331,7 @@ internal fun desktopAboutSections(
     readiness: List<DesktopFeatureReadiness>,
 ): List<SettingsSectionModel> = listOf(
     updatesSection(state, actions),
-    autoLaunchSection(state, actions),
+    state.autoLaunchState.settings(state.startHiddenAtLogin, actions.login),
     systemInfoSection(state.system, actions.onRefreshSystemInfo),
     SettingsSectionModel(
         key = "desktop-readiness",
@@ -368,45 +367,6 @@ private fun updateAction(state: DesktopNucleusState, actions: DestinationNucleus
     DesktopUpdatePhase.ReadyToInstall -> SettingsAction("updates-install", "Install and restart", primary = true) { actions.onInstallUpdate() }
     DesktopUpdatePhase.Checking, DesktopUpdatePhase.Downloading -> null
     else -> SettingsAction("updates-check", "Check for updates") { actions.onCheckForUpdates() }
-}
-
-private fun autoLaunchSection(state: DesktopNucleusState, actions: DestinationNucleusActions): SettingsSectionModel {
-    val autoLaunch = state.autoLaunchState
-    val enabled = autoLaunch == AutoLaunchState.ENABLED || autoLaunch == AutoLaunchState.ENABLED_BY_POLICY
-    val externallyLocked = autoLaunch in setOf(AutoLaunchState.DISABLED_BY_USER, AutoLaunchState.DISABLED_BY_POLICY, AutoLaunchState.ENABLED_BY_POLICY)
-    return SettingsSectionModel(
-        key = "desktop-auto-launch",
-        title = "Start at login",
-        rows = buildList {
-            add(
-                SettingsRow.Toggle(
-                    key = "auto-launch",
-                    title = "Launch ${DisplayNames.PRODUCT} when I sign in",
-                    checked = enabled,
-                    supporting = "Nucleus backend: ${autoLaunch.name.lowercase().replace('_', ' ')}",
-                    enabled = autoLaunch != AutoLaunchState.UNSUPPORTED && !externallyLocked,
-                    onChange = actions.onAutoLaunchChanged,
-                ),
-            )
-            add(
-                SettingsRow.Toggle(
-                    key = "start-hidden-at-login",
-                    title = "Start minimized to tray",
-                    checked = state.startHiddenAtLogin,
-                    enabled = enabled,
-                    onChange = actions.onStartHiddenAtLoginChanged,
-                ),
-            )
-            if (externallyLocked) {
-                add(
-                    SettingsRow.Actions(
-                        "auto-launch-actions",
-                        listOf(SettingsAction("auto-launch-open", "Open system startup settings") { actions.onOpenAutoLaunchSettings() }),
-                    ),
-                )
-            }
-        },
-    )
 }
 
 private fun systemInfoSection(system: DesktopSystemSnapshot, onRefresh: () -> Unit) = SettingsSectionModel(
