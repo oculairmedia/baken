@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference
 import com.letta.mobile.ui.components.beam.telemetry.installBeamShaderTelemetry
 import com.letta.mobile.data.canvas.bubble.CanvasBubbleLayout
 import com.letta.mobile.desktop.data.DesktopPreferences
@@ -122,7 +123,7 @@ private fun runDesktopApplication(
                     nucleusScope.onResponsive {}
                 }
             }
-            val initiallyVisible = remember { DesktopPreferences.loginWindow.initiallyVisible(NativeDesktopLifecycle) }
+            val initiallyVisible = remember { LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle) }
             val restoreRequested by activationHandler.restoreRequested.collectAsState()
             PrepareDesktopApplication(activationHandler) { uri ->
                 deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
