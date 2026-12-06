@@ -20,10 +20,17 @@ verify the actual workflow run and attached assets for each release.
 The desktop release build is the GraalVM native image
 ([desktop-graalvm.yml](../.github/workflows/desktop-graalvm.yml), called by
 release.yml): `baken-<version>-win-x64.exe`/`.msi` and the Linux AppImage, each
-launched in CI until its window opens and an Iroh endpoint is up
-(`scripts/desktop/native-smoke.*`). Only these feed `latest.yml`/`beta.yml`, so
-installed apps, JVM ones included, update to native. The JVM distribution below
-is still built and attached as the fallback, with a `-jvm` suffix on every file.
+launched in CI until its window opens and an Iroh endpoint is up.
+The public GitHub release publishes `<channel>.yml` for Windows and
+`<channel>-linux.yml` for Linux, using the `latest`, `alpha` or `beta` channel.
+The NSIS installer ships with its matching `.exe.blockmap`. The AppImage
+carries its own blockmap. The JVM distributions remain attached as `-jvm`
+fallbacks outside the updater feed. Native Windows updates close the running
+process, install the update, and relaunch.
+
+Select `linux_deb` when dispatching the release workflow to include the
+optional native DEB alongside AppImage. It declares the system GStreamer
+plugins used by in-app media playback.
 
 ## Linux x86-64 desktop (Omarchy / Arch)
 

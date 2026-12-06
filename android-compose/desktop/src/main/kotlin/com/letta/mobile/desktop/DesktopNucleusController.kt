@@ -1,15 +1,12 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.update.DesktopUpdatePhase
+import com.letta.mobile.data.update.DesktopUpdater
 import com.letta.mobile.ui.notify.DesktopNotifications
 import com.letta.mobile.ui.notify.nucleusDesktopNotifications
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchState
-import dev.nucleusframework.nativehttp.NativeHttpClient
 import dev.nucleusframework.systeminfo.SystemInfo
-import dev.nucleusframework.updater.NucleusUpdater
-import dev.nucleusframework.updater.UpdateInfo
-import dev.nucleusframework.updater.UpdateResult
-import dev.nucleusframework.updater.provider.GitHubProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,18 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
-
-internal enum class DesktopUpdatePhase {
-    Idle,
-    Checking,
-    Available,
-    Downloading,
-    ReadyToInstall,
-    UpToDate,
-    Unsupported,
-    Failed,
-}
 
 internal data class DesktopSystemSnapshot(
     val available: Boolean = false,
@@ -58,18 +43,6 @@ internal data class DesktopNucleusState(
 )
 
 /**
- * Mirrors the release workflow's updater-channel derivation: alpha/beta keep
- * their own channel files, labels Nucleus doesn't serve (rc, dev, ...) map to
- * beta, and stable versions poll latest.
- */
-internal fun updateChannelFor(version: String): String {
-    val prerelease = version.substringAfter('-', missingDelimiterValue = "")
-    if (prerelease.isEmpty()) return "latest"
-    val label = prerelease.lowercase().takeWhile { it in 'a'..'z' }
-    return if (label == "alpha") "alpha" else "beta"
-}
-
-/**
  * Owns Nucleus runtime state outside composition. The UI renders [state] and
  * forwards actions; native calls and update/network work stay in this class.
  */
@@ -77,23 +50,9 @@ internal class DesktopNucleusController(
     private val scope: CoroutineScope,
     val notifications: DesktopNotifications = nucleusDesktopNotifications(scope, DESKTOP_APP_NAME, LETTA_WINDOWS_AUMID),
 ) {
-    private val updater by lazy {
-        NucleusUpdater {
-            provider = GitHubProvider(owner = "oculairmedia", repo = "baken")
-            httpClient = NativeHttpClient.create()
-            // Nucleus defaults to the "latest" channel, but the release
-            // workflow publishes pre-release metadata to beta.yml/alpha.yml —
-            // a pre-release install must poll its own channel file or it never
-            // sees follow-up pre-releases. currentVersion is auto-detected
-            // from the packaged app before this block runs.
-            channel = updateChannelFor(currentVersion)
-        }
-    }
+    private val updater = DesktopUpdater.create(scope)
     private val mutableState = MutableStateFlow(DesktopNucleusState())
     val state: StateFlow<DesktopNucleusState> = mutableState.asStateFlow()
-
-    private var availableUpdate: UpdateInfo? = null
-    private var downloadedInstaller: File? = null
 
     private val notificationStartup = scope.launch(Dispatchers.IO) {
         val available = notifications.initialize()
@@ -106,89 +65,36 @@ internal class DesktopNucleusController(
     }
 
     init {
+        scope.launch {
+            updater.state.collect { update ->
+                mutableState.update {
+                    it.copy(
+                        updatePhase = update.phase,
+                        updateVersion = update.version,
+                        updateProgressPercent = update.progressPercent,
+                        updateMessage = update.message,
+                    )
+                }
+            }
+        }
         scope.launch(Dispatchers.IO) {
             AutoLaunch.preload()
-            val updateEvent = updater.consumeUpdateEvent()
+            val updateMessage = updater.consumeUpdateMessage()
             mutableState.update {
                 it.copy(
                     autoLaunchState = AutoLaunch.state(),
-                    justUpdatedMessage = updateEvent?.let { event ->
-                        "Updated from ${event.previousVersion} to ${event.newVersion}"
-                    },
+                    justUpdatedMessage = updateMessage,
                 )
             }
             refreshSystemInfo()
         }
     }
 
-    fun checkForUpdates() {
-        if (!updater.isUpdateSupported()) {
-            mutableState.update {
-                it.copy(
-                    updatePhase = DesktopUpdatePhase.Unsupported,
-                    updateMessage = "Updates are managed externally for this build type.",
-                )
-            }
-            return
-        }
-        mutableState.update { it.copy(updatePhase = DesktopUpdatePhase.Checking, updateMessage = null) }
-        scope.launch {
-            when (val result = updater.checkForUpdates()) {
-                is UpdateResult.Available -> {
-                    availableUpdate = result.info
-                    mutableState.update {
-                        it.copy(
-                            updatePhase = DesktopUpdatePhase.Available,
-                            updateVersion = result.info.version,
-                            updateMessage = "Version ${result.info.version} is available.",
-                        )
-                    }
-                }
-                UpdateResult.NotAvailable -> mutableState.update {
-                    it.copy(updatePhase = DesktopUpdatePhase.UpToDate, updateMessage = "$DESKTOP_APP_NAME is up to date.")
-                }
-                is UpdateResult.Error -> mutableState.update {
-                    it.copy(
-                        updatePhase = DesktopUpdatePhase.Failed,
-                        updateMessage = result.exception.message ?: "Update check failed.",
-                    )
-                }
-            }
-        }
-    }
+    fun checkForUpdates() = updater.checkForUpdates()
 
-    fun downloadUpdate() {
-        val info = availableUpdate ?: return
-        mutableState.update {
-            it.copy(updatePhase = DesktopUpdatePhase.Downloading, updateProgressPercent = 0, updateMessage = null)
-        }
-        scope.launch {
-            runCatching {
-                updater.downloadUpdate(info).collect { progress ->
-                    progress.file?.let { downloadedInstaller = it }
-                    mutableState.update { state ->
-                        state.copy(updateProgressPercent = progress.percent.toInt().coerceIn(0, 100))
-                    }
-                }
-            }.onSuccess {
-                mutableState.update {
-                    it.copy(
-                        updatePhase = DesktopUpdatePhase.ReadyToInstall,
-                        updateProgressPercent = 100,
-                        updateMessage = "Download verified with SHA-512 and ready to install.",
-                    )
-                }
-            }.onFailure { error ->
-                mutableState.update {
-                    it.copy(updatePhase = DesktopUpdatePhase.Failed, updateMessage = error.message ?: "Download failed.")
-                }
-            }
-        }
-    }
+    fun downloadUpdate() = updater.downloadUpdate()
 
-    fun installUpdateAndRestart() {
-        downloadedInstaller?.let(updater::installAndRestart)
-    }
+    fun installUpdateAndRestart() = updater.installUpdateAndRestart()
 
     fun setAutoLaunch(enabled: Boolean) {
         scope.launch(Dispatchers.IO) {

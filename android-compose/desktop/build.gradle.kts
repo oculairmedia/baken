@@ -278,11 +278,9 @@ dependencies {
     implementation(libs.filekit.dialogs.compose.jvm)
     implementation(compose.desktop.currentOs)
     implementation(libs.nucleus.application)
-    implementation(libs.nucleus.updater.runtime)
     implementation(libs.nucleus.aot.runtime)
     // GraalVmInitializer, which main() runs first in a native image.
     implementation(libs.nucleus.graalvm.runtime)
-    implementation(libs.nucleus.native.http)
     implementation(libs.nucleus.native.ssl)
     implementation(libs.nucleus.notification.common)
     // The common NotificationManager delegates to the matching per-OS bridge,
@@ -634,11 +632,15 @@ nucleus.application {
 
     nativeDistributions {
         appResourcesRootDir.set(project.layout.buildDirectory.dir("generated/desktop-app-resources"))
+        homepage = "https://github.com/oculairmedia/baken"
         if (providers.gradleProperty("nucleusAllFormats").orNull.toBoolean()) {
             targetFormats(*TargetFormat.entries.toTypedArray())
         } else if (isLinuxHost) {
-            // Nucleus 2.1.5 supports a portable AppImage; Arch needs no deb/rpm conversion.
-            targetFormats(TargetFormat.AppImage)
+            if (providers.gradleProperty("desktopLinuxDeb").orNull.toBoolean()) {
+                targetFormats(TargetFormat.AppImage, TargetFormat.Deb)
+            } else {
+                targetFormats(TargetFormat.AppImage)
+            }
         } else {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
         }
@@ -764,7 +766,12 @@ nucleus.application {
             // Inline chat audio and video play through the system's GStreamer (1.20+ with playbin3 and
             // the base, good, bad and libav plugins); Nucleus media does not bundle it and the AppImage
             // cannot declare it. Without it the cards say what to install instead of offering controls.
-            // A deb, rpm or Flatpak build must depend on those packages.
+            debDepends = listOf(
+                "gstreamer1.0-plugins-base",
+                "gstreamer1.0-plugins-good",
+                "gstreamer1.0-plugins-bad",
+                "gstreamer1.0-libav",
+            )
         }
     }
 }
