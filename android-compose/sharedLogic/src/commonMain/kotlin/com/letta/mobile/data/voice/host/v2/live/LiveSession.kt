@@ -45,6 +45,9 @@ object LiveClientEvents {
     fun cancelResponse(responseId: LiveResponseId? = null): LiveEvent =
         LiveEvent(type = LiveEventType.RESPONSE_CANCEL, responseId = responseId?.value)
 
+    /** The speech the host reported was not the enrolled user: the reply [itemId] (when known) should continue. */
+    fun declineBargeIn(itemId: LiveItemId?): LiveEvent = LiveEvent(type = LiveEventType.BARGE_IN_DECLINED, itemId = itemId?.value)
+
     /** Cancels the host's end proposal. */
     fun cancelEnd(proposalId: EndProposalId): LiveEvent = LiveEvent(type = LiveEventType.END_CANCEL, proposalId = proposalId)
 

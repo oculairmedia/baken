@@ -1,6 +1,9 @@
 import com.letta.mobile.kmp.hostNative
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -220,6 +223,8 @@ kotlin {
         getByName("jvmTest") {
             dependsOn(jvmAndAndroidTest)
             dependencies {
+                // Runs the pinned speaker model in the voice barge-in tests (Android ships onnxruntime-android).
+                implementation(libs.onnxruntime.jvm)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.zxing.javase)
                 implementation(libs.ktor.server.core)
@@ -300,6 +305,28 @@ contractTestFixtures.forEach { (name, fixture, packageName) ->
         }
     }
     kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(generate.map { it.outputs.files.singleFile.parentFile })
+}
+
+// The speaker-verification model the voice barge-in tests run on real audio, resolved (and cached) by Gradle;
+// the tests check its bytes against the app's own pin (SpeakerModels.campPlus) before using it.
+val speakerModel: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies {
+    speakerModel("com.k2fsa.sherpa-onnx:3dspeaker_speech_campplus_sv_en_voxceleb_16k:1@onnx")
+}
+
+abstract class SpeakerModelArgument : CommandLineArgumentProvider {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val model: ConfigurableFileCollection
+
+    override fun asArguments(): Iterable<String> = listOf("-Dletta.speakerModel=${model.singleFile.absolutePath}")
+}
+
+tasks.named<Test>("jvmTest") {
+    jvmArgumentProviders.add(objects.newInstance(SpeakerModelArgument::class.java).apply { model.from(speakerModel) })
 }
 
 // Offline reference tooling reuses the two parity tests and their authoritative renderers.

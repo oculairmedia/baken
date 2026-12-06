@@ -99,6 +99,12 @@ enum class TurnDiscardReason {
      * the tail after it), so it may be the app hearing itself; it is never transcribed.
      */
     OUTPUT_ACTIVE,
+
+    /**
+     * Speech over the app's output that did not sound like the enrolled person (another voice, a TV,
+     * noise): the reply goes on and nothing is transcribed.
+     */
+    OTHER_SPEAKER,
 }
 
 /** Why a turn ended. */

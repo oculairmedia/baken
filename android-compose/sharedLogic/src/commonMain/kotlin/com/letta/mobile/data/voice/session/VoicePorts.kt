@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.choice.WakeWordEnvironment
+import com.letta.mobile.data.voice.speaker.SpeakerModelEnvironment
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,12 @@ interface VoiceAudio {
      * phrase (voice mode then starts only with a press).
      */
     fun wakeWords(): WakeWordEnvironment? = null
+
+    /**
+     * Where the speaker model is cached and run on this platform, or null where it cannot run one
+     * (barge-in then never checks who is speaking).
+     */
+    fun speakerModel(): SpeakerModelEnvironment? = null
 }
 
 /**

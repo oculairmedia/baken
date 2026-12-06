@@ -35,12 +35,17 @@ object ClientStoreEntries {
         "Consent to stream this device's microphone through the host is given on this device for its own microphone",
         "Host audio acknowledgement",
     )
+    val VoiceSpeakerTemplate = deviceFact(
+        "voice.speaker.template",
+        "A biometric voice reference is enrolled on this device from its own microphone and must never leave it",
+        "Enrolled voice for barge-in, encrypted, never backed up or synced",
+    )
 
     /** Every declared entry, in declaration order. */
     val all: List<ClientStoreEntry> = listOf(
         BackendConfigs, ActiveBackendConfig, DesktopBackendConfig, WebBackend, DesktopLocalRuntime, DesktopIrohIdentity,
         NotebookIdentity, AutomationImport, ContextReadings, MascotIdentity, ShellStateMirror, ChannelSyncState, NotificationLaunchTokens,
-        VoiceHostAudioAck,
+        VoiceHostAudioAck, VoiceSpeakerTemplate,
     )
 
     /** The disposable caches, all wiped by [clearAll]. */

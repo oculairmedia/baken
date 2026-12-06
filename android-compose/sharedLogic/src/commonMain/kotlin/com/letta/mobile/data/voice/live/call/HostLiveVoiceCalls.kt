@@ -32,6 +32,8 @@ import com.letta.mobile.data.voice.live.LiveVoiceEvent
 import com.letta.mobile.data.voice.live.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.LiveVoiceSession
 import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.speaker.BargeInGate
+import com.letta.mobile.data.voice.speaker.LiveSpeakerCheck
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 import com.letta.mobile.data.serialization.LettaJson
@@ -40,11 +42,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 
-/** Creates calls only on an advertised voice v2 host. Audio is opened by the driver. */
+/**
+ * Creates calls only on an advertised voice v2 host. Audio is opened by the driver. [bargeInGate] is asked
+ * for each call: with an enrolled voice, the host's speech-started interrupts a playing reply only when
+ * the gate admits the speaker (otherwise the client keeps playing and declines the barge-in).
+ */
 class HostLiveVoiceCalls(
     private val link: HostVoiceLink,
     private val audio: VoiceAudio,
     private val codec: OpusCodec,
+    private val bargeInGate: () -> BargeInGate? = { null },
 ) : LiveVoiceCalls {
     /** Whether the current host advertises the live protocol. */
     val available: Boolean get() = HostVoiceV2Wire.CAPABILITY in link.hostCapabilities
@@ -53,11 +60,22 @@ class HostLiveVoiceCalls(
         if (!available) return null
         val agent = request.agentId?.let(::AgentId)
         val focus = agent?.let { id -> request.conversation?.let { TurnFocus(id, ConversationId(it.value)) } }
-        return LiveVoiceDriver(
-            HostLiveVoiceSession(link, LiveStartRequest(target = TurnTarget(agentId = agent, focus = focus))),
-            FrameAudioCapture(audio::microphone), request.speaker(audio.speaker()), codec,
-            microphoneMuted = request.microphoneMuted,
-        )
+        val host = HostLiveVoiceSession(link, LiveStartRequest(target = TurnTarget(agentId = agent, focus = focus)))
+        val capture = FrameAudioCapture(audio::microphone)
+        val speaker = request.speaker(audio.speaker())
+        val gate = bargeInGate() ?: return LiveVoiceDriver(host, capture, speaker, codec, microphoneMuted = request.microphoneMuted)
+        val check = LiveSpeakerCheck(gate, HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ, BARGE_IN_WINDOW, BARGE_IN_WAIT)
+        val player = PlayingTracker(speaker)
+        val session = VerifiedLiveSession(host, check, { player.playing }, host::declineBargeIn)
+        return LiveVoiceDriver(session, CheckedCapture(capture, check), player, codec, microphoneMuted = request.microphoneMuted)
+    }
+
+    private companion object {
+        /** One second of the call's microphone, pre-roll included, is judged. */
+        const val BARGE_IN_WINDOW = HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ
+
+        /** Judged 640 ms after the host's speech-started, or when the speech stops first. */
+        const val BARGE_IN_WAIT = HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ * 640 / 1_000
     }
 }
 
@@ -115,6 +133,11 @@ internal class HostLiveVoiceSession(private val link: HostVoiceLink, private val
     }
 
     private fun cancelEnd(proposal: EndProposalId?): LiveEvent? = proposal?.let(LiveClientEvents::cancelEnd)
+
+    /** `voice.barge_in.declined`: the speech the host reported over reply [item] was not the enrolled person. */
+    suspend fun declineBargeIn(item: LiveVoiceItemId?) {
+        stream?.send(json.encodeToString(LiveClientEvents.declineBargeIn(item?.let { LiveItemId(it.value) })))
+    }
 
     override suspend fun close() {
         try {

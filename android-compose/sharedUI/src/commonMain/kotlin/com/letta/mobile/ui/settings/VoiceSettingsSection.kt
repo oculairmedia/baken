@@ -200,6 +200,7 @@ private fun VoiceSettingsContent(
         VoiceListeningRow(access, stored.listening)
         VoicePipelineRows(access, stored)
         VoiceInterruptRow(access, stored.interruptBySpeaking)
+        access.speaker?.let { VoiceSpeakerRows(it) }
         if (mode == VoiceSettingsMode.LOCAL) {
             VoiceActionRow(form, keySaved, onSaved)
             form.outcome?.let { NoteRow(SettingsRow.Note(VoiceSettingsKeys.STATUS, SettingsStatus(stringResource(it.message), it.tone))) }

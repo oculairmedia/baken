@@ -9,6 +9,7 @@ import com.letta.mobile.data.voice.endpoint.SpeechTranscript
 import com.letta.mobile.data.voice.endpoint.TranscriptionPurpose
 import com.letta.mobile.data.voice.engine.VoiceEar
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
+import com.letta.mobile.data.voice.speaker.BargeInGate
 import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
 import com.letta.mobile.data.voice.vad.EnergyDetectorConfig
 import com.letta.mobile.data.voice.vad.EnergySpeechDetector
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Turns captured audio into text. Failures are thrown: a
@@ -73,16 +75,29 @@ data class VadEarConfig(
     val partials: LivePartials = LivePartials(),
     /** Offering a turn's words before its end (see [EarlyTurns]); by default only live partial words that already cover a closed turn. */
     val early: EarlyTurns = EarlyTurns(),
+    /**
+     * Who may interrupt the output: asked once per proposed barge-in (speech confirmed while the
+     * output or its tail is active, full duplex only) with the first [bargeInWindow] of that speech,
+     * pre-roll included. A refused barge-in is dropped untranscribed and the output goes on. Null
+     * (no enrolled voice) lets every confirmed barge-in through at once, as before.
+     */
+    val bargeInGate: BargeInGate? = null,
+    /** How much of a proposed barge-in, pre-roll included, [bargeInGate] judges. */
+    val bargeInWindow: Duration = DEFAULT_BARGE_IN_WINDOW,
 ) {
     init {
         require(format.channels == 1) { "The voice-activity ear listens to mono audio" }
         require(!outputTail.isNegative()) { "Negative output tail" }
+        require(bargeInWindow.isPositive()) { "The barge-in window must be positive" }
     }
 
     /** Defaults. */
     companion object {
         /** Twelve 32 ms frames: covers room reverb and the output device's own latency. */
         val DEFAULT_OUTPUT_TAIL: Duration = 384.milliseconds
+
+        /** One second: 160 ms of pre-roll and about 840 ms of the speech that proposed the barge-in. */
+        val DEFAULT_BARGE_IN_WINDOW: Duration = 1.seconds
     }
 
     /** [detectors], or the built-in energy detector at the current [sensitivity] (so a copy with a new one applies it). */
@@ -100,7 +115,8 @@ data class VadEarConfig(
  *
  * Events: [VoiceEarEvent.ListeningStarted] with the first frame, [VoiceEarEvent.InputLevel] per
  * frame, [VoiceEarEvent.SpeechStarted] once speech has lasted the policy's minimum (the barge-in
- * signal; raised thresholds while [setOutputActive] is true), [VoiceEarEvent.PartialTranscript]
+ * signal; raised thresholds while [setOutputActive] is true, and, with a [VadEarConfig.bargeInGate],
+ * only once the gate admits the speaker), [VoiceEarEvent.PartialTranscript]
  * while the turn is heard when [VadEarConfig.partials] is on (see [LivePartials]; never the
  * utterance), [VoiceEarEvent.SpeechEnded] when the turn closes, [VoiceEarEvent.EndOfTurn] after transcription, and [VoiceEarEvent.Failed].
  * With [VadEarConfig.early], [VoiceEarEvent.TentativeEndOfTurn] offers the turn's words before its

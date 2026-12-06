@@ -209,7 +209,10 @@ internal class VoiceEarTelemetry(private val telemetry: VoiceTelemetry) : EarObs
 
     private companion object {
         /** Sounds dropped before they became a turn; a turn that already closed still stands. */
-        val CandidateReasons = setOf(TurnDiscardReason.NO_ONSET, TurnDiscardReason.TOO_LITTLE_VOICE, TurnDiscardReason.OUTPUT_ACTIVE)
+        val CandidateReasons = setOf(
+            TurnDiscardReason.NO_ONSET, TurnDiscardReason.TOO_LITTLE_VOICE, TurnDiscardReason.OUTPUT_ACTIVE,
+            TurnDiscardReason.OTHER_SPEAKER,
+        )
     }
 }
 
