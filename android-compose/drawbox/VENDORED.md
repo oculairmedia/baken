@@ -206,3 +206,10 @@ no change; Letta's desktop passes the native open and closed hand.
 JVM clipboard image decoding and PNG encoding still run in the background, but the callback now
 returns on `Dispatchers.Main` rather than the AWT event thread, which is not Nucleus's UI thread.
 Test: `ClipboardImageDispatchTest`.
+
+### 18. Canvas file drops use the host's window coordinates
+
+The JVM drop adapter reads the Nucleus Tao file payload and preserves its physical pixel
+coordinates. It converts AWT logical coordinates when another host uses the AWT file-list
+adapter. Compose maps the result into the canvas before the shared viewport places the image.
+On Windows the target can start tracking before the drag source returns its paths.
