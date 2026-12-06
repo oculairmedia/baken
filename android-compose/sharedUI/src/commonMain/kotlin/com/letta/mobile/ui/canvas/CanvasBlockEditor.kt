@@ -140,7 +140,10 @@ fun CanvasBlockEditor(
         stateHolder.state.blocks.lastOrNull()?.let { stateHolder.dispatch(FocusBlock(it.id)) }
         focusRequest?.documentId = null
     }
-    val registry = rememberCanvasBlockRegistry()
+    val spellcheck = com.letta.mobile.ui.text.LocalSpellcheckTextFieldWrapper.current
+    val registry = remember(textStates, spellcheck) {
+        CanvasTableBlock.registry().also { if (spellcheck != null) it.bindCanvasSpellcheck(textStates) }
+    }
     val editor: @Composable (Modifier) -> Unit = { editorModifier ->
         CascadeEditor(
             stateHolder = stateHolder,

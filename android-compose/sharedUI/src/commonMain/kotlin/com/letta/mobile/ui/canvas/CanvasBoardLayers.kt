@@ -49,9 +49,7 @@ import io.ak1.drawbox.input.imageDragAndDropTarget
 import io.ak1.drawbox.input.rememberClipboardImageReader
 import io.ak1.drawbox.text.InlineShapeTextEditor
 import io.ak1.drawbox.text.InlineTextEditor
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import com.letta.mobile.ui.window.rememberWindowImagePicker
 
 /** Below the header bar (and its inset), so the storage-fault banner never covers the title or actions. */
 private val STORAGE_FAULT_TOP = CANVAS_CHROME_INSET + CanvasHeaderBarHeight + LettaDimens.Space.sm
@@ -59,13 +57,10 @@ private val STORAGE_FAULT_TOP = CANVAS_CHROME_INSET + CanvasHeaderBarHeight + Le
 /** What the board can add at a point, with the image picker that adds pictures. */
 @Composable
 internal fun boardInsertActions(board: CanvasBoard): BoardInsertActions {
-    val imagePicker = rememberFilePickerLauncher(
-        type = FileKitType.Image,
-        mode = FileKitMode.Multiple(maxItems = CanvasImages.MAX_PICK),
-    ) { files -> board.placePickedFiles(files) }
+    val imagePicker = rememberWindowImagePicker(CanvasImages.MAX_PICK, board::placePickedFiles)
     return board.insertActions { world ->
         board.ui.imagesAt = world
-        imagePicker.launch()
+        imagePicker()
     }
 }
 

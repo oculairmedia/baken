@@ -1,10 +1,15 @@
 package com.letta.mobile.ui.components.picker
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.letta.mobile.ui.components.foundation.LettaDivider
 import com.letta.mobile.ui.components.foundation.LettaInlineSearchField
 import com.letta.mobile.ui.components.foundation.LettaSearchOptions
+import com.letta.mobile.ui.text.SpellcheckTextField
+
+// A search field doubles as a prose prompt in Quick Query.
+internal val LocalPickerPromptSpellcheck = staticCompositionLocalOf { false }
 
 /**
  * The borderless search row pinned at the top of a picker (and the Models sheet), with a hairline
@@ -18,11 +23,13 @@ fun LettaPickerSearchField(
     search: PickerSearch,
     fieldModifier: Modifier = Modifier,
 ) {
-    LettaInlineSearchField(
-        query = query,
-        onQueryChange = onQueryChange,
-        options = LettaSearchOptions(placeholder = search.placeholder, autoFocus = search.autoFocus, fieldModifier = fieldModifier),
-    )
+    SpellcheckTextField(query, onQueryChange, enabled = LocalPickerPromptSpellcheck.current) {
+        LettaInlineSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            options = LettaSearchOptions(placeholder = search.placeholder, autoFocus = search.autoFocus, fieldModifier = fieldModifier),
+        )
+    }
     LettaDivider()
 }
 

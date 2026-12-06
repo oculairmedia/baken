@@ -1,17 +1,13 @@
 package com.letta.mobile.desktop
 
-import com.letta.mobile.data.plugin.catalog.PluginPackageFile
 import com.letta.mobile.data.plugin.catalog.UnavailablePluginCatalog
 import com.letta.mobile.data.plugin.view.PluginViewsModel
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.pages.plugins.PluginsPageBinding
 import com.letta.mobile.ui.shell.pages.plugins.shellPluginsPage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.dialogs.openFilePicker
-import java.io.File
+import com.letta.mobile.ui.window.DesktopFileDialogs
+import com.letta.mobile.ui.window.pickDesktopPluginPackage
 
 /**
  * letta-mobile-cdgpr.9/.8: the desktop's binding of the shared Plugins page: the platform file
@@ -19,21 +15,12 @@ import java.io.File
  * catalog while the host runs plugins, and the persisted live-views switch. Without a model, the
  * page lists nothing and refuses every call. No UI here.
  */
-internal fun desktopPluginsPage(pluginViews: PluginViewsModel?): ShellPageContent<ShellDestination.Plugins> =
+internal fun desktopPluginsPage(
+    pluginViews: PluginViewsModel?,
+    dialogs: DesktopFileDialogs,
+): ShellPageContent<ShellDestination.Plugins> =
     if (pluginViews != null) {
-        shellPluginsPage(pluginViews, ::pickPluginPackage)
+        shellPluginsPage(pluginViews, dialogs::pickDesktopPluginPackage)
     } else {
-        shellPluginsPage(PluginsPageBinding(UnavailablePluginCatalog(), ::pickPluginPackage))
+        shellPluginsPage(PluginsPageBinding(UnavailablePluginCatalog(), dialogs::pickDesktopPluginPackage))
     }
-
-/** The platform file dialog (FileKit), then the chosen file read off it, at most one byte over the page's limit. */
-private suspend fun pickPluginPackage(): PluginPackageFile? {
-    val file: File = FileKit.openFilePicker()?.file ?: return null
-    val name = file.name
-    return withContext(Dispatchers.IO) {
-        file.inputStream().use { input -> PluginPackageFile(name, input.readNBytes(MAX_READ_BYTES)) }
-    }
-}
-
-/** One byte over the page's 16 MiB limit, so the page can say the file is too large. */
-private const val MAX_READ_BYTES = 16 * 1024 * 1024 + 1
