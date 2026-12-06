@@ -1,5 +1,6 @@
-package com.letta.mobile.ui.window
+package com.letta.mobile.ui.window.desktop
 
+import com.letta.mobile.ui.window.DesktopFileDialogs
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test

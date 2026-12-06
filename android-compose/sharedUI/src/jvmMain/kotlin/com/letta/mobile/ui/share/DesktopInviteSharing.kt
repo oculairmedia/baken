@@ -9,6 +9,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboard
+import com.letta.mobile.ui.share.anchor.LocalInviteShareAnchor
 import com.letta.mobile.ui.text.writePlainText
 import dev.nucleusframework.application.LocalNucleusWindow
 import dev.nucleusframework.application.share

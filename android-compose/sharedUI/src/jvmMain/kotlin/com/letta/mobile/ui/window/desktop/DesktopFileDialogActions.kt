@@ -1,6 +1,7 @@
-package com.letta.mobile.ui.window
+package com.letta.mobile.ui.window.desktop
 
 import com.letta.mobile.data.plugin.catalog.PluginPackageFile
+import com.letta.mobile.ui.window.DesktopFileDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

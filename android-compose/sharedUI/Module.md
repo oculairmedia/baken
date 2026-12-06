@@ -464,6 +464,16 @@ The desktop work energy effect keeps one system-awake request per work interval.
 
 The JVM phone preview sizes itself from the primary monitor's logical work area. Its native screenshot port returns PNG bytes for the app's uniquely titled window, where window capture is supported.
 
+The desktop workspace binds FileKit dialogs to its native window; the parent handle remains live until selection or cancellation. The macOS application menu outlives the main window's visibility and invokes the current shell's commands, including the same guarded Quit as the tray.
+
+# Package com.letta.mobile.ui.window.desktop
+
+JVM composition of the desktop window's capabilities and the FileKit actions for plugin installation and transcript export.
+
+# Package com.letta.mobile.ui.share.anchor
+
+The anchor modifier that lets a share button report its position to the desktop window's native share sheet.
+
 # Package com.letta.mobile.ui.document.workspace
 
 The shared DocumentWorkspace composes the existing note editor and bounded reference preview beneath one LettaPageScaffold. Compact controls and a wide presentation rail switch Note/References over one current document without saving on presentation changes. Explicit note operations use the workspace scope, which survives both presentation and compact/wide layout changes; interrupted navigation writes still use the shared session reconciliation barrier. Preview open actions always use the shared controller and its required trusted opener; absent reference support is explicit. Owners must await controller close before unmounting. This composition has no production host route yet; host authorization, browser storage interoperability and compaction raw-ID correction remain activation prerequisites.
