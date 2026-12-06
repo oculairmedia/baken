@@ -52,16 +52,7 @@ internal class KtorVoiceSpeechUpstream(
     },
 ) : VoiceSpeechUpstream {
     private val lifetime = Job()
-    private val sharedClient = engine?.let { HttpClient(it) { configureUpstream() } }
-
-    private fun HttpClientConfig<*>.configureUpstream() {
-        expectSuccess = false
-        followRedirects = false
-        install(HttpTimeout) {
-            connectTimeoutMillis = timeouts.connect.inWholeMilliseconds
-            socketTimeoutMillis = timeouts.firstByte.inWholeMilliseconds
-        }
-    }
+    private val sharedClient = engine?.let { HttpClient(it) { configureUpstream(timeouts) } }
 
     override suspend fun models(target: VoiceUpstreamTarget): List<String> {
         return guarded(timeouts.reachability.inWholeMilliseconds) { withClient(target) { listModels(it, target) } }
@@ -147,7 +138,7 @@ internal class KtorVoiceSpeechUpstream(
             if (sharedClient != null) {
                 block(sharedClient)
             } else {
-                openClient(target.baseUrl) { configureUpstream() }.use {
+                openClient(target.baseUrl) { configureUpstream(timeouts) }.use {
                     ensureActive()
                     block(it)
                 }
@@ -226,5 +217,15 @@ internal class KtorVoiceSpeechUpstream(
         /** A `verbose_json` request refused with these is retried as plain `json`. */
         val FORMAT_REFUSED_STATUSES = setOf(400, 415, 422)
         const val CHUNK_BYTES = 8 * 1024
+    }
+}
+
+/** Applies the same timeout and redirect policy to managed and caller-supplied engines. */
+private fun HttpClientConfig<*>.configureUpstream(timeouts: VoiceUpstreamTimeouts) {
+    expectSuccess = false
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = timeouts.connect.inWholeMilliseconds
+        socketTimeoutMillis = timeouts.firstByte.inWholeMilliseconds
     }
 }
