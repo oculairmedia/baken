@@ -27,6 +27,8 @@ import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.view.RuntimeViewId
 import com.letta.mobile.data.repository.api.SubagentParentScope
 import com.letta.mobile.data.shell.layout.ModuleSlot
+import com.letta.mobile.data.shell.layout.ShellLanes
+import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.SharedNotesPlacement
@@ -177,7 +179,7 @@ private fun PlacementTab(slot: ModuleSlot, tabs: ShellPlacementTabs) {
             androidx.compose.material3.Text(slot.objectRef.orEmpty(), maxLines = 1)
         }
         androidx.compose.material3.TextButton(onClick = {
-            if (store?.editBrowser(com.letta.mobile.data.shell.layout.edit.ShellLayoutOp.Remove(com.letta.mobile.data.shell.layout.ShellLanes.SIDE, slot)) == true) {
+            if (store?.editBrowser(ShellLayoutOp.Remove(ShellLanes.SIDE, slot)) == true) {
                 tabs.forget(slot)
             }
         }) { androidx.compose.material3.Text("Close") }

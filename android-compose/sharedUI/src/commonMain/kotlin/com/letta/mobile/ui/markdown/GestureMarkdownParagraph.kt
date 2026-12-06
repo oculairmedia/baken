@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.elements.MarkdownParagraph
@@ -54,17 +56,12 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type != PointerEventType.Press) continue
-                        val secondary = event.buttons.isSecondaryPressed
-                        val modified = event.buttons.isPrimaryPressed &&
-                            (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed)
-                        if (!secondary && !modified) continue
-                        val change = event.changes.firstOrNull() ?: continue
-                        val annotation = layout?.linkAt(change.position, text) ?: continue
-                        val url = settings.referenceLinkHandler?.find(annotation)?.ifEmpty { annotation } ?: annotation
-                        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) continue
-                        change.consume()
-                        if (secondary) menuUrl = url else background(url)
+                        val change = event.changes.firstOrNull()
+                        val url = change?.let { event.backgroundUrl(layout, it.position, text, settings) }
+                        if (url != null) {
+                            change.consume()
+                            if (event.buttons.isSecondaryPressed) menuUrl = url else background(url)
+                        }
                     }
                 }
             },
@@ -87,4 +84,15 @@ private fun TextLayoutResult.linkAt(point: Offset, text: AnnotatedString): Strin
     } ?: return null
     val link = text.getLinkAnnotations(glyph, glyph + 1).firstOrNull()?.item as? LinkAnnotation.Url
     return link?.url
+}
+
+private fun PointerEvent.backgroundUrl(
+    layout: TextLayoutResult?, point: Offset, text: AnnotatedString, settings: AnnotatorSettings,
+): String? {
+    if (type != PointerEventType.Press) return null
+    val modified = buttons.isPrimaryPressed && (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed)
+    if (!buttons.isSecondaryPressed && !modified) return null
+    val annotation = layout?.linkAt(point, text) ?: return null
+    val url = settings.referenceLinkHandler?.find(annotation)?.ifEmpty { annotation } ?: annotation
+    return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
 }
