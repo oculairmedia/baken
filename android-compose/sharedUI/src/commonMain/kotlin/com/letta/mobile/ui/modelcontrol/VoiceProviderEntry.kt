@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.letta.mobile.data.voice.host.client.HostVoiceState
+import com.letta.mobile.ui.chat.voice.LocalVoiceProviderPage
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.providers.icons.ProviderIdentity
@@ -25,6 +26,7 @@ internal class VoiceProviderEntry(val baseUrl: String?) {
 @Composable
 internal fun rememberVoiceProviderEntry(): VoiceProviderEntry? {
     val access = LocalVoiceSetup.current ?: return null
+    if (LocalVoiceProviderPage.current == null) return null
     val stored by access.store.setup.collectAsState()
     val noHost = remember { MutableStateFlow(HostVoiceState()) }
     val shared = access.shared

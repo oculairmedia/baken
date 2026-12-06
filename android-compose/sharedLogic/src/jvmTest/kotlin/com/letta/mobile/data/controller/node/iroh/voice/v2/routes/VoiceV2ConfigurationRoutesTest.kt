@@ -3,11 +3,18 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
+import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedCall
+import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamOutcome
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.InMemoryVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
+import com.letta.mobile.data.controller.node.iroh.voice.InMemoryVoiceSetupPersistence
+import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState
+import com.letta.mobile.data.voice.host.HostVoiceGrants
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
@@ -15,10 +22,12 @@ import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
@@ -38,12 +47,15 @@ class VoiceV2ConfigurationRoutesTest {
         val router = AdminRpcRouter()
         val conversations = InMemoryVoiceConversations()
         val busy = AtomicBoolean()
-        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(router, devices, busy, conversations) {
-            HostVoiceV2Settings(revision = VoiceSettingsRevision("initial"))
-        }
+        val grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence())
+        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
+            router, devices, busy, VoiceLiveAppServer(conversations), settings = {
+                HostVoiceV2Settings(revision = VoiceSettingsRevision("initial"))
+            }, grants = grants,
+        )
         VoiceTurnCoordinator(devices, backgroundScope, conversations, VoiceTurns { _, _, _, _ ->
             flowOf(VoiceReply.Finished(false))
-        }, { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }, busy).register(router)
+        }, { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }, grants, busy).register(router)
         val context = AdminRpcRequestContext(
             authenticated = true,
             authenticatedEndpointId = "peer",
@@ -66,8 +78,10 @@ class VoiceV2ConfigurationRoutesTest {
         VoiceV2ConfigurationRoutes(directory).register(router)
         VoiceV2DeviceRoutes(devices).register(router)
         VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
-            router, devices, AtomicBoolean(), InMemoryVoiceConversations(),
-        ) { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
+            settings = { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) },
+            grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence()),
+        )
         val admin = AdminRpcRequestContext(
             authenticated = true,
             authenticatedEndpointId = "bootstrap",
@@ -114,5 +128,126 @@ class VoiceV2ConfigurationRoutesTest {
         assertTrue(dispatch(HostVoiceV2Wire.SETTINGS_SET, admin, "initial").contains("\"success\":true"))
         assertTrue(dispatch(HostVoiceV2Wire.SETTINGS_SET, admin, "initial").contains("voice.revision_conflict"))
         assertTrue(dispatch(HostVoiceV2Wire.WAKE_CATALOG, read).contains("\"success\":true"))
+    }
+
+    @Test
+    fun liveStartUsesV1AudioGrantWithoutAV2SettingsFile(@TempDir directory: Path) = runTest {
+        val persistence = InMemoryVoiceSetupPersistence(
+            com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState(
+                setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = true)),
+            ),
+        )
+        val router = AdminRpcRouter()
+        val devices = ActiveVoiceDevices().also { it.select("peer", false) }
+        val grants = VoiceGrantsReader(persistence)
+        val settings = VoiceV2ConfigurationRoutes(directory)
+        settings.register(router)
+        val conversations = InMemoryVoiceConversations()
+        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(conversations),
+            settings = settings::settings, grants = grants,
+        )
+        val context = AdminRpcRequestContext(
+            authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND),
+        )
+        // The client names the agent (contract: a live.start always does), so no v2 settings file is written.
+        val request = buildJsonObject { putJsonObject("target") { put("agent_id", "agent-consent") } }
+        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, request, context))
+        assertTrue(response.contains("\"success\":true"), response)
+        assertTrue(!java.nio.file.Files.exists(directory.resolve("voice-v2-settings.json")))
+    }
+
+    @Test
+    fun liveStartRefusesWhenV1AudioGrantIsFalse(@TempDir directory: Path) = runTest {
+        val router = AdminRpcRouter()
+        val devices = ActiveVoiceDevices().also { it.select("peer", false) }
+        val grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence(
+            com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState(
+                setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = false)),
+            ),
+        ))
+        VoiceV2ConfigurationRoutes(directory).register(router)
+        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(InMemoryVoiceConversations()),
+            settings = { VoiceV2ConfigurationRoutes(directory).settings() }, grants = grants,
+        )
+        val context = AdminRpcRequestContext(
+            authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND),
+        )
+        val response = router.dispatch(AdminRpcInvocation("live-consent", HostVoiceV2Wire.LIVE_START, null, context))
+        assertTrue(response.contains("voice.consent_required"), response)
+    }
+
+    @Test
+    fun audioTurnUsesV1AudioGrantWithoutAV2SettingsFile(@TempDir directory: Path) = runTest {
+        val persistence = InMemoryVoiceSetupPersistence(
+            com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState(
+                setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = true)),
+            ),
+        )
+        val router = AdminRpcRouter()
+        val devices = ActiveVoiceDevices().also { it.select("peer", false) }
+        val grants = VoiceGrantsReader(persistence)
+        val settings = VoiceV2ConfigurationRoutes(directory)
+        settings.register(router)
+        VoiceTurnCoordinator(
+            devices, backgroundScope, InMemoryVoiceConversations(),
+            VoiceTurns { _, _, _, _ -> flowOf(VoiceReply.Finished(false)) },
+            settings::settings, grants, AtomicBoolean(), liveAvailable = false,
+        ).register(router)
+        val events = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        val result = streamTurn(router, "voice-consent", events)
+        assertTrue(result is com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamOutcome.Success)
+        assertTrue(!java.nio.file.Files.exists(directory.resolve("voice-v2-settings.json")))
+    }
+
+    @Test
+    fun audioTurnRefusesWhenV1AudioGrantIsFalse(@TempDir directory: Path) = runTest {
+        val router = AdminRpcRouter()
+        val devices = ActiveVoiceDevices().also { it.select("peer", false) }
+        val grants = VoiceGrantsReader(InMemoryVoiceSetupPersistence(
+            com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState(
+                setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = false)),
+            ),
+        ))
+        val settings = VoiceV2ConfigurationRoutes(directory)
+        VoiceTurnCoordinator(
+            devices, backgroundScope, InMemoryVoiceConversations(),
+            VoiceTurns { _, _, _, _ -> flowOf(VoiceReply.Finished(false)) },
+            settings::settings, grants, AtomicBoolean(), liveAvailable = false,
+        ).register(router)
+        val events = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        val result = streamTurn(router, "voice-consent", events)
+        assertEquals(
+            AdminRpcStreamOutcome.Failure("voice.consent_required"), result,
+        )
+    }
+
+    private suspend fun streamTurn(
+        router: AdminRpcRouter,
+        requestId: String,
+        events: MutableList<kotlinx.serialization.json.JsonObject>,
+    ): AdminRpcStreamOutcome {
+        val payload = buildJsonObject {
+            put("turn_id", "voice-turn-consent")
+            putJsonObject("target") { put("agent_id", "agent-consent") }
+            putJsonObject("input") { put("kind", "text"); put("text", "hello") }
+        }
+        val context = AdminRpcRequestContext(
+            authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND),
+        )
+        val invocation = AdminRpcInvocation(requestId, HostVoiceV2Wire.TURN_START, payload, context)
+        val handler = requireNotNull(router.streamedHandler(invocation))
+        return handler.serve(object : AdminRpcStreamedCall {
+            override val authenticatedEndpointId = "peer"
+            override val grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND)
+            override val pairedDevice = true
+            override val requestId = requestId
+            override val params = payload
+            override suspend fun emit(event: kotlinx.serialization.json.JsonObject) { events += event }
+        })
     }
 }

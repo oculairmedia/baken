@@ -1,12 +1,16 @@
 package com.letta.mobile.data.voice.session
 
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
+import com.letta.mobile.data.voice.audio.AudioFrameFormat
+import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.vad.ear.ScriptedSource
 import com.letta.mobile.data.voice.consent.EndpointOrigin
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.host.HostVoiceWire
@@ -19,10 +23,10 @@ import com.letta.mobile.data.voice.live.FakeCapture
 import com.letta.mobile.data.voice.live.FakeLiveVoiceSession
 import com.letta.mobile.data.voice.live.FakeOpusCodec
 import com.letta.mobile.data.voice.live.FakeTrackingPlayer
-import com.letta.mobile.data.voice.live.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
 import com.letta.mobile.data.voice.live.LiveVoiceConfig
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
-import com.letta.mobile.data.voice.live.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.call.LiveVoiceCallRequest
 import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
 import com.letta.mobile.data.voice.live.call.LiveVoiceSeed
@@ -49,8 +53,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.jsonPrimitive
 
-private class EscalationChat : VoiceChatSession {
+internal class EscalationChat : VoiceChatSession {
     val mutable = MutableStateFlow(VoiceChatState(conversation = VoiceConversationKey("c1")))
     var stops = 0
     override val state: StateFlow<VoiceChatState> = mutable
@@ -61,7 +66,7 @@ private class EscalationChat : VoiceChatSession {
 }
 
 /** One live call's fakes, built by the factory the controller is given. */
-private class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
+internal class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
     val host = FakeLiveVoiceSession()
     val capture = FakeCapture()
     val player = FakeTrackingPlayer()
@@ -75,7 +80,7 @@ private class CallFakes(test: TestScope, request: LiveVoiceCallRequest) {
 
 /** The controller over a host-shared setup, scripted loop engines and a factory of fake live calls. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class EscalationHarness(
+internal class EscalationHarness(
     private val test: TestScope,
     microphoneAllowed: Boolean = true,
     offerCalls: Boolean = true,
@@ -129,6 +134,15 @@ private class EscalationHarness(
     fun settle() = test.runCurrent()
 }
 
+/** Devices that open and say nothing: a microphone with no frames and a speaker that renders nothing. */
+private class SilentAudio : VoiceAudio {
+    override fun microphone(format: AudioFrameFormat): AudioFrameSource = ScriptedSource(emptyList())
+
+    override fun deviceChanges(): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow()
+
+    override fun speaker(): com.letta.mobile.data.voice.audio.AudioPlayer = FakeTrackingPlayer()
+}
+
 private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWire.CAPABILITY)).apply {
     val both = VoiceFixtures.case(HostVoiceWire.SETUP_GET, "listening and speaking available")
     answer = { method, _ ->
@@ -139,6 +153,63 @@ private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWir
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeEscalationTest {
+    @Test
+    fun anEscalationFromATurnStartsTheCallWithThatTurnSoTheHostCanSeedIt() = runTest {
+        val transport = RecordingLiveTransport()
+        val calls = com.letta.mobile.data.voice.live.call.HostLiveVoiceCalls(transport, SilentAudio(), FakeOpusCodec())
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate(LiveVoiceSeed(turn = VoiceTurnRef("turn-7")))
+        h.settle()
+        val start = transport.calls.first { it.first == "voice.v2.live.start" }.second
+        assertEquals("turn-7", start["turn_id"]?.jsonPrimitive?.content)
+        h.controller.stop()
+        h.settle()
+    }
+
+    @Test
+    fun aManualCallStartsWithoutATurn() = runTest {
+        val transport = RecordingLiveTransport()
+        val calls = com.letta.mobile.data.voice.live.call.HostLiveVoiceCalls(transport, SilentAudio(), FakeOpusCodec())
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        val start = transport.calls.first { it.first == "voice.v2.live.start" }.second
+        assertNull(start["turn_id"])
+        h.controller.stop()
+        h.settle()
+    }
+
+    @Test
+    fun whatThePersonSaidOnACallReachesTheWordsVoiceModeShows() = runTest {
+        val transport = RecordingLiveTransport()
+        val calls = LiveVoiceCalls { request ->
+            LiveVoiceDriver(
+                com.letta.mobile.data.voice.live.call.HostLiveVoiceSession(
+                    transport, com.letta.mobile.data.voice.host.v2.live.LiveStartRequest(),
+                ),
+                FakeCapture(), request.speaker(FakeTrackingPlayer()), FakeOpusCodec(),
+                codecDispatcher = StandardTestDispatcher(testScheduler),
+            )
+        }
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        transport.receive("""{"type":"session.created"}""")
+        transport.receive("""{"type":"conversation.item.created","item":{"id":"item_u1","type":"message","role":"user"}}""")
+        h.settle()
+        assertNull(h.controller.partialTranscript.value)
+        transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item_u1","type":"message","role":"user","transcript":"is it raining"}}""",
+        )
+        h.settle()
+        assertEquals(VoiceText("is it raining"), h.controller.partialTranscript.value)
+        h.controller.stop()
+        h.settle()
+    }
+
     @Test
     fun escalationOpensAdminThenLiveStreamAndMovesFramesInBothDirections() = runTest {
         val transport = RecordingLiveTransport()

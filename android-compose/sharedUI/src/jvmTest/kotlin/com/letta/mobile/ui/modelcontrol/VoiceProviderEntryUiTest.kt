@@ -24,10 +24,12 @@ import com.letta.mobile.data.repository.modelcontrol.ProviderManagementState
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
+import com.letta.mobile.ui.chat.voice.LocalVoiceProviderPage
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
 import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.providers.icons.ProviderIconTags
+import com.letta.mobile.ui.settings.VoiceProviderPage
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +57,7 @@ class VoiceProviderEntryUiTest {
             CompositionLocalProvider(
                 LocalVoiceSetup provides access,
                 LocalVoiceSetupPane provides { _ -> Text(PANE_TEXT) },
+                LocalVoiceProviderPage provides { modifier -> VoiceProviderPage(access, modifier) },
             ) {
                 Box(Modifier.size(width.dp, PANE_HEIGHT.dp)) { ProviderSettingsPane(ProviderManagementState(), actions) }
             }

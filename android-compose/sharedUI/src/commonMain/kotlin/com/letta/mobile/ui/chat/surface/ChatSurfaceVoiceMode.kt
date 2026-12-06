@@ -23,6 +23,7 @@ import com.letta.mobile.ui.ambient.AmbientVoiceRole
 import com.letta.mobile.ui.ambient.LocalAmbientVoice
 import com.letta.mobile.ui.chat.surface.composer.voiceAgentColor
 import com.letta.mobile.ui.chat.surface.composer.voiceYouColor
+import com.letta.mobile.ui.chat.session.LiveCallTelemetry
 import com.letta.mobile.ui.chat.session.VoiceModeTelemetry
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
@@ -48,7 +49,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
-        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it) } }
+        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it, LiveCallTelemetry) } }
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
         // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
         val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)

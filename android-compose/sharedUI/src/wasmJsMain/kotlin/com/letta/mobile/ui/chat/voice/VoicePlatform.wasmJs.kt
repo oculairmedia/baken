@@ -4,7 +4,7 @@ import com.letta.mobile.data.voice.audio.opus.OpusCodec
 
 import androidx.compose.runtime.Composable
 import com.letta.mobile.data.voice.session.MicrophoneAccess
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import io.ktor.client.engine.HttpClientEngine
 
 /** Voice mode is not offered on the web yet: no button, no Voice settings. */

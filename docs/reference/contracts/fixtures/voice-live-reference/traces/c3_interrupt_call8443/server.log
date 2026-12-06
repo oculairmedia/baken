@@ -1,0 +1,18 @@
+[95m[OI0I] [0m[95msession closed[0m
+[95m[OI0I] [0m[95mdone with connection[0m
+[93m[QC0S] [0m[93mIncoming connection from 127.0.0.1:35106[0m
+[93m[QC0S] [0m[93maccepted connection[0m
+[93m[QC0S] [0m[93mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 188 system prompt frames in one pass.
+Pinned 188 system prompt frames (max_pinned_frames=512, sliding window 1860 frames).
+[93m[QC0S] [0m[93mdone with system prompts in 453 ms (voice tokens: memory; {"bookkeeping_ms": 313, "transformer_ms": 121, "frames": 188})[0m
+2026-12-05 16:42:27,901 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[93m[QC0S] [0m[93msent handshake bytes[0m
+[93m[QC0S] [0m[93mconnection closed[0m
+2026-12-05 16:43:23,274 - __main__ - INFO - segment summary: {"seg": "37.1", "turn": 37, "kind": "filler", "state": "sent", "tokens": 4, "written": 4, "played": 0, "dropped": 0, "words": 3, "played_words": 0, "frames": [300, 316], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:43:23,275 - __main__ - INFO - segment summary: {"seg": "37.2", "turn": 37, "kind": "answer", "state": "interrupted", "tokens": 25, "written": 16, "played": 0, "dropped": 0, "words": 19, "played_words": 0, "frames": [323, 357], "raw_len": 153, "raw_sha": "190d17d8", "reason": "utterance"}
+2026-12-05 16:43:23,275 - __main__ - INFO - segment summary: {"seg": "37.3", "turn": 37, "kind": "answer", "state": "cancelled", "tokens": 10, "written": 0, "played": 0, "dropped": 0, "words": 9, "played_words": 0, "frames": null, "raw_len": 0, "raw_sha": "", "reason": "utterance"}
+2026-12-05 16:43:23,275 - __main__ - INFO - segment summary: {"seg": "38.1", "turn": 38, "kind": "answer", "state": "sent", "tokens": 18, "written": 18, "played": 0, "dropped": 0, "words": 15, "played_words": 0, "frames": [420, 469], "raw_len": 127, "raw_sha": "ca69e918", "reason": ""}
+2026-12-05 16:43:23,275 - __main__ - INFO - segment summary: {"seg": "38.2", "turn": 38, "kind": "answer", "state": "sent", "tokens": 13, "written": 13, "played": 0, "dropped": 0, "words": 8, "played_words": 0, "frames": [480, 503], "raw_len": 0, "raw_sha": "", "reason": ""}
+2026-12-05 16:43:23,275 - __main__ - INFO - playback acks: {}
+2026-12-05 16:43:23,275 - __main__ - INFO - frame timing: n=680 p50=55.5ms p95=64.6ms p99=66.9ms max=70.6ms over80=0

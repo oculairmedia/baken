@@ -39,9 +39,9 @@ build_runtime() {
         -find 'MSBuild/**/Bin/MSBuild.exe' | head -n 1 | tr -d '\r')"
     export RIVE_PREMAKE_ARGS="--with_rive_text --with_rive_layout --no_gl"
     export PATH="$here/tools:$(dirname "$(cygpath -u "$msbuild")"):$PATH"
-    # path_fiddle (a sample app) fails to link on a plain install; the libraries the bridge links are
-    # what matter, so check for them instead of trusting the exit code.
-    (cd "$runtime/renderer" && ../build/build_rive.sh --toolset=msc release) || true
+    # Upstream forwards arguments after -- to MSBuild as solution targets.
+    # Build only the bridge's libraries, not sample apps such as path_fiddle.
+    (cd "$runtime/renderer" && ../build/build_rive.sh --toolset=msc release -- "${libs[@]}")
     for lib in "${libs[@]}"; do
         [ -f "$runtime/renderer/out/release/$lib.lib" ] || { echo "rive-runtime build did not produce $lib.lib" >&2; exit 1; }
     done

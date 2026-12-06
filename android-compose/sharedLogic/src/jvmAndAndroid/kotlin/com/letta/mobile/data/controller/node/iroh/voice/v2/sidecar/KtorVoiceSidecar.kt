@@ -1,7 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.sidecar
 
-import com.letta.mobile.data.controller.node.iroh.voice.VoiceUpstreamFailure
-import com.letta.mobile.data.controller.node.iroh.voice.VoiceUpstreamWire
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamFailure
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamWire
 import com.letta.mobile.data.controller.node.iroh.voice.v2.core.VoiceV2Refusal
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.audio.PcmChunk

@@ -1,10 +1,12 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.PushedDeviceEvents
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -26,6 +28,7 @@ internal class VoiceV2Routes(
     private val client: AppServerClient?,
     private val live: VoiceLiveRoutes?,
     private val decision: VoiceDecisionModel?,
+    private val grants: VoiceGrantsReader,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
@@ -33,12 +36,16 @@ internal class VoiceV2Routes(
         if (client == null || live == null) return
         val arbiter = AtomicBoolean()
         val conversations = AppServerVoiceConversations(client)
+        val appServerTurns = AppServerVoiceTurns(client, client.events)
         val turns = VoiceTurnCoordinator(
-            devices, scope, conversations, AppServerVoiceTurns(client, client.events),
-            configuration::settings, arbiter, decision, true,
+            devices, scope, conversations, appServerTurns,
+            configuration::settings, grants, arbiter, decision, true,
         )
         turns.register(router)
-        live.register(router, devices, arbiter, conversations, turns::liveSeed, configuration::settings)
+        live.register(
+            router, devices, arbiter, VoiceLiveAppServer(conversations, appServerTurns), turns::liveSeed,
+            configuration::settings, grants,
+        )
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY
     }
 
@@ -51,20 +58,23 @@ internal class VoiceV2Routes(
         fun forHost(
             stateDirectory: Path,
             scope: CoroutineScope,
-            push: suspend (endpointId: String, frame: String) -> Boolean,
-            onConnectionClosed: ((String) -> Unit) -> Unit,
+            push: suspend (endpointId: TransportPeerId, frame: String) -> Boolean,
+            onConnectionClosed: ((TransportPeerId) -> Unit) -> Unit,
             client: AppServerClient? = null,
             live: VoiceLiveRoutes? = null,
         ): AdminRpcRoutes {
             val devices = ActiveVoiceDevices(PushedDeviceEvents(scope, push))
-            onConnectionClosed(devices::connectionClosed)
+            onConnectionClosed { devices.connectionClosed(it.value) }
             val decision = if (client != null && live != null) {
                 val store = ServiceCredentialRoutes.storeForHost(stateDirectory)
                 val engine = CIO.create()
                 scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
                 JevVoiceDecisionModel(engine) { store.snapshot(ServiceId("typesafe-jev")).target }
             } else null
-            return VoiceV2Routes(VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision)
+            return VoiceV2Routes(
+                VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision,
+                VoiceGrantsReader.forHost(stateDirectory),
+            )
         }
     }
 }

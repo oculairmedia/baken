@@ -14,6 +14,11 @@ import com.letta.mobile.data.voice.live.capture.CaptureFormat
 import com.letta.mobile.data.voice.live.capture.CaptureSink
 import com.letta.mobile.data.voice.live.capture.LiveMicrophone
 import com.letta.mobile.data.voice.live.output.LiveOutput
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceRole
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val MS_PER_SECOND = 1000
 
@@ -86,8 +92,16 @@ data class LiveVoiceState(
     val outputLevel: Float = 0f,
     /** The words of the answer in progress, for display only; never log them. */
     val caption: VoiceText? = null,
+    /** The person's words of their last finished turn, as the host transcribed them; display only, never log them. */
+    val transcript: VoiceText? = null,
 ) {
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
+}
+
+/** A finished turn's words: the person's become the transcript, the agent's (as heard) the caption; none or blank change nothing. */
+internal fun LiveVoiceState.withFinishedWords(item: LiveVoiceEvent.ItemDone): LiveVoiceState {
+    val text = item.text?.takeUnless { it.isBlank } ?: return this
+    return if (item.role == LiveVoiceRole.USER) copy(transcript = text) else copy(caption = text)
 }
 
 /** Audio and timing choices of a call. */
@@ -138,6 +152,10 @@ class LiveVoiceDriver(
     private val config: LiveVoiceConfig = LiveVoiceConfig(),
     private val microphoneMuted: StateFlow<Boolean> = MutableStateFlow(false),
     private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Receives the call's timing marks (ids, counts and milliseconds only). */
+    private val trace: (LiveVoiceTiming) -> Unit = {},
+    /** The monotonic clock the marks are timed on. */
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     private sealed interface Input {
         class Host(val event: LiveVoiceEvent) : Input
@@ -230,6 +248,7 @@ class LiveVoiceDriver(
     private inner class Call {
         private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
         private val ledger = PlaybackLedger()
+        private val timings = LiveVoiceTimings(clock, trace)
         private val playback = PlaybackSide()
         private val format = PcmFormat(config.sampleRateHz, 1)
         private val microphone = LiveMicrophone(
@@ -366,12 +385,14 @@ class LiveVoiceDriver(
                 LiveVoiceEvent.SpeechStarted -> {
                     userSpeaking = true
                     thinking = false
+                    mutableState.update { it.copy(transcript = null) }
                     settle(send = true)
                 }
                 LiveVoiceEvent.SpeechStopped -> {
                     userSpeaking = false
                     cancelledResponse = false
                     thinking = true
+                    timings.speechStopped()
                 }
                 else -> Unit
             }
@@ -383,6 +404,7 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDelta -> playback.onAudio(event)
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
+                is LiveVoiceEvent.ItemDone -> mutableState.update { it.withFinishedWords(event) }
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -475,7 +497,7 @@ class LiveVoiceDriver(
                 when (event) {
                     LiveVoiceEvent.Ready, LiveVoiceEvent.SpeechStarted, LiveVoiceEvent.SpeechStopped -> onTurn(event, scope)
                     is LiveVoiceEvent.AudioDelta, is LiveVoiceEvent.AudioDone, is LiveVoiceEvent.TextDelta,
-                    LiveVoiceEvent.ResponseDone, is LiveVoiceEvent.Flush,
+                    LiveVoiceEvent.ResponseDone, is LiveVoiceEvent.Flush, is LiveVoiceEvent.ItemDone,
                     -> onResponse(event)
                     else -> onCallControl(event)
                 }
@@ -504,6 +526,7 @@ class LiveVoiceDriver(
                     thinking || responseActive -> LiveVoicePhase.THINKING
                     else -> LiveVoicePhase.LISTENING
                 }
+                if (ledger.unrendered == 0L) timings.drained(ledger.rendered)
                 publish(phase)
             }
 
@@ -524,11 +547,15 @@ class LiveVoiceDriver(
 
             /** Reports the played and dropped ranges and, with [truncate] (a barge-in), cuts each item short. */
             fun account(resolved: LedgerInterruption, truncate: Boolean) {
-                if (resolved.played.isNotEmpty() || resolved.dropped.isNotEmpty()) {
-                    commands.trySend(LiveVoiceCommand.Playback(resolved.played, resolved.dropped))
-                }
+                val report = ledger.report(resolved.played, resolved.dropped)
+                if (resolved.played.isNotEmpty() || resolved.dropped.isNotEmpty()) commands.trySend(report)
                 if (!truncate) return
-                resolved.cuts.forEach { commands.trySend(LiveVoiceCommand.Truncate(it.item, it.position)) }
+                resolved.cuts.forEach { cut ->
+                    val lost = report.progress.firstOrNull { it.item == cut.item }?.dropped.orEmpty()
+                        .sumOf { it.end.value - it.start.value }
+                    timings.interrupted(cut.item, cut.position.value, lost)
+                    commands.trySend(LiveVoiceCommand.Truncate(cut.item, cut.position))
+                }
                 silenced = silenced + resolved.cuts.map { it.item }
             }
 
@@ -540,10 +567,11 @@ class LiveVoiceDriver(
 
             suspend fun onRendered() {
                 output?.current?.let { ledger.render(it.rendered) }
+                timings.rendered(currentItem, ledger.rendered)
                 val batchFull = ledger.unreported >= config.reportEverySamples
                 val drainedWithUnreported = ledger.unrendered == 0L && ledger.unreported > 0
                 if (batchFull || drainedWithUnreported) {
-                    commands.trySend(LiveVoiceCommand.Playback(ledger.takePlayed(), emptyList()))
+                    commands.trySend(ledger.report(ledger.takePlayed(), emptyList()))
                 }
             }
 
@@ -577,6 +605,7 @@ class LiveVoiceDriver(
                     outcome = LiveVoiceOutcome.Failed(VoiceErrorCode.BAD_RESPONSE)
                     return
                 }
+                if (pcm.isNotEmpty()) timings.delta(event.itemId, pcm.size)
                 acceptPcm(event.itemId, pcm)
             }
 
@@ -591,7 +620,7 @@ class LiveVoiceDriver(
                 }
                 // Audio of a cancelled or truncated response, or inside a flushed range, is counted and dropped.
                 val refused = refusedSamples(pcm.size, cancelledResponse || item in silenced, discardUntil - ledger.streamEnd)
-                if (refused > 0) commands.trySend(LiveVoiceCommand.Playback(emptyList(), listOf(ledger.skip(item, refused))))
+                if (refused > 0) commands.trySend(ledger.report(emptyList(), listOf(ledger.skip(item, refused))))
                 if (refused == pcm.size) return
                 thinking = false
                 responseActive = true

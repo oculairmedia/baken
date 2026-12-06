@@ -22,7 +22,7 @@ import com.letta.mobile.data.voice.responder.SentUtterance
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.responder.VoiceChatState
 import com.letta.mobile.data.voice.session.EndpointVoiceEngineFactory
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.session.VoiceEngineRequest
 import com.letta.mobile.data.voice.session.VoiceEngineSet
 import com.letta.mobile.data.voice.session.VoiceSetup

@@ -1,6 +1,7 @@
-package com.letta.mobile.data.voice.live
+package com.letta.mobile.data.voice.live.port
 
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceText
 
 import com.letta.mobile.data.voice.audio.SamplePosition
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,27 @@ data class LiveVoiceSampleRange(
     val end: SamplePosition,
 ) {
     init { require(start.value >= 0 && end.value >= start.value) }
+}
+
+/** One item's playback report, in the item's own samples (the wire's `output_audio_buffer.progress`). */
+data class LiveVoiceItemProgress(
+    /** The output item. */
+    val item: LiveVoiceItemId,
+    /** Samples of the item the device rendered in all; never decreasing, never above what was received. */
+    val played: SamplePosition,
+    /** Ranges of the item dropped unplayed since the previous report. */
+    val dropped: List<LiveVoiceSampleRange>,
+    /** Samples accepted for playback and not yet rendered. */
+    val buffered: SamplePosition,
+)
+
+/** The speaker of a finished conversation item. */
+enum class LiveVoiceRole {
+    /** The person on the call. */
+    USER,
+
+    /** The agent. */
+    ASSISTANT,
 }
 
 /** Commands on the host's full-duplex session; audio payloads are encoded Opus stream bytes. */
@@ -36,10 +58,15 @@ sealed interface LiveVoiceCommand {
     ) : LiveVoiceCommand
     /** `response.cancel`: cancel the current response. */
     data object CancelResponse : LiveVoiceCommand
-    /** Report output actually played and output discarded since the previous report. */
+    /**
+     * Report output actually played and output discarded since the previous report: [played] and [dropped] in output
+     * stream positions, and [progress] the same report per item, in the item's own samples (`output_audio_buffer.progress`).
+     */
     data class Playback(
         /** Played ranges. */ val played: List<LiveVoiceSampleRange>,
         /** Dropped ranges. */ val dropped: List<LiveVoiceSampleRange>,
+        /** Per item: what was played of it in all, and what of it was dropped now. */
+        val progress: List<LiveVoiceItemProgress> = emptyList(),
     ) : LiveVoiceCommand
     /** Cancel the host's outstanding automatic end proposal. */
     data object CancelAutoEnd : LiveVoiceCommand
@@ -76,6 +103,14 @@ sealed interface LiveVoiceEvent {
     data class Error(/** Stable failure code. */ val code: VoiceErrorCode) : LiveVoiceEvent
     /** The call has ended. */
     data object Ended : LiveVoiceEvent
+    /** `conversation.item.done` of a message: what [role] said in [itemId], as heard; null when nothing was transcribed. */
+    class ItemDone(
+        /** The item. */ val itemId: LiveVoiceItemId,
+        /** Who spoke. */ val role: LiveVoiceRole,
+        /** The words; never log them. */ val text: VoiceText?,
+    ) : LiveVoiceEvent {
+        override fun toString(): String = "ItemDone(itemId=$itemId, role=$role, textLength=${text?.value?.length})"
+    }
 }
 
 /** A host-relayed live call. Events are ordered; closing releases the transport. */

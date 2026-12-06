@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.data.settings.SettingsOption
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
@@ -175,7 +176,7 @@ object SettingsScope {
     fun ChoiceRow(row: SettingsRow.Choice) {
         val lock = LocalSettingsLock.current
         if (LocalProviderSettingsRows.current) {
-            ProviderRowSurface { ProviderListChoice(row, lock) }
+            ProviderRowSurface { ListChoice(row, lock) }
         } else {
             when {
                 row.segmentedOn(LocalLettaHost.current.input) -> SegmentedChoice(row, lock)
@@ -202,13 +203,14 @@ object SettingsScope {
             focus.requestFocus()
             overlays?.showPasteBlockedHint()
         }
-        if (LocalProviderSettingsRows.current) {
-            val scheme = MaterialTheme.colorScheme
+        val providerStyle = LocalProviderSettingsRows.current
+        val scheme = MaterialTheme.colorScheme
+        val field: @Composable () -> Unit = {
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,
-                label = { Text(row.title) },
+                label = if (providerStyle) ({ Text(row.title) }) else null,
                 placeholder = row.placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 isError = problem != null,
                 supportingText = fieldSupport(row, problem),
@@ -217,34 +219,24 @@ object SettingsScope {
                 visualTransformation = if (row.secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = if (row.numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
                 trailingIcon = fieldTrailing(row, FieldExtras(paste, revealed, { revealed = !revealed }, onValueChange, onPasteBlocked)),
-                colors = OutlinedTextFieldDefaults.colors(
+                colors = if (providerStyle) OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = scheme.surfaceContainer,
                     focusedContainerColor = scheme.surfaceContainer,
                     unfocusedBorderColor = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA),
                     focusedBorderColor = scheme.outline,
                     focusedLabelColor = scheme.onSurfaceVariant,
                     cursorColor = scheme.onSurface,
-                ),
+                ) else OutlinedTextFieldDefaults.colors(),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
             )
-            return
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Text(row.title, style = MaterialTheme.typography.labelLarge)
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                placeholder = row.placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                isError = problem != null,
-                supportingText = fieldSupport(row, problem),
-                singleLine = row.lines <= 1,
-                minLines = row.lines.coerceAtLeast(1),
-                visualTransformation = if (row.secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = if (row.numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-                trailingIcon = fieldTrailing(row, FieldExtras(paste, revealed, { revealed = !revealed }, onValueChange, onPasteBlocked)),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
-            )
+        if (providerStyle) {
+            field()
+        } else {
+            Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                Text(row.title, style = MaterialTheme.typography.labelLarge)
+                field()
+            }
         }
     }
 
@@ -486,44 +478,75 @@ private fun RadioChoice(row: SettingsRow.Choice, lock: String?) {
 }
 
 @Composable
-private fun ProviderListChoice(row: SettingsRow.Choice, lock: String?) {
+private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
     val enabled = row.enabled && lock == null
     var open by remember { mutableStateOf(false) }
     val current = row.options.firstOrNull { it.key == row.selected }
+    val interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+    val picker: @Composable () -> Unit = { ChoicePickerWhenOpen(row, open) { open = false } }
+    if (LocalProviderSettingsRows.current) {
+        ProviderListChoice(row, current, lock, interaction, picker)
+    } else {
+        StandardListChoice(row, current, lock, enabled, interaction, picker)
+    }
+}
+
+/** The choice picker while it is open; picking a different option selects it, and any pick or dismissal closes it. */
+@Composable
+private fun ChoicePickerWhenOpen(row: SettingsRow.Choice, open: Boolean, close: () -> Unit) {
+    if (!open) return
+    ChoicePicker(row, onPick = { picked ->
+        close()
+        if (picked != row.selected) row.onSelect(picked)
+    }, onDismiss = close)
+}
+
+/** The Providers page's style: title and detail on the left, a chevron on the right. */
+@Composable
+private fun ProviderListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
     Box {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+            modifier = Modifier.fillMaxWidth().then(interaction)
                 .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(row.title, style = MaterialTheme.typography.bodyLarge)
-                val detail = listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, lock ?: row.supporting ?: current?.description)
-                    .distinct().joinToString(" - ")
+                val detail = providerChoiceDetail(current, lock ?: row.supporting ?: current?.description)
                 if (detail.isNotEmpty()) ProviderHint(detail)
             }
             LettaNavChevron()
         }
-        if (open) {
-            ChoicePicker(row, onPick = { picked ->
-                open = false
-                if (picked != row.selected) row.onSelect(picked)
-            }, onDismiss = { open = false })
-        }
+        picker()
     }
 }
 
+/** The selected option's label and the row's explanation, each once, joined for the Providers page. */
+private fun providerChoiceDetail(current: SettingsOption?, explanation: String?): String =
+    listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, explanation).distinct().joinToString(" - ")
+
+/** The standard settings style: the selected label in the trailing slot. */
 @Composable
-private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
-    val enabled = row.enabled && lock == null
-    var open by remember { mutableStateOf(false) }
-    val current = row.options.firstOrNull { it.key == row.selected }
+private fun StandardListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    enabled: Boolean,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
     SettingsRowFrame(
         tag = SettingsSectionTags.ROW_PREFIX + row.key,
         words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
         enabled = enabled,
-        interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true },
+        interaction = interaction,
     ) {
         Box {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
@@ -534,12 +557,7 @@ private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
                 )
                 LettaNavChevron()
             }
-            if (open) {
-                ChoicePicker(row, onPick = { picked ->
-                    open = false
-                    if (picked != row.selected) row.onSelect(picked)
-                }, onDismiss = { open = false })
-            }
+            picker()
         }
     }
 }
