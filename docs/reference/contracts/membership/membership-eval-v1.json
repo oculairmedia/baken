@@ -17,7 +17,10 @@
       ],
       "expect": {
         "status": { "N1": "active", "N2": "active" },
-        "caps": { "N1": "preset:first_device", "N2": "preset:phone" },
+        "caps": {
+          "N1": ["admin.full", "devices.approve", "node.execute", "node.takeover", "node.replicate", "store", "ui", "catalog", "catalog.write", "approve"],
+          "N2": ["ui", "catalog", "catalog.write", "approve", "store", "node.replicate"]
+        },
         "admins": ["N1"],
         "locked": false,
         "catalog_root": "000102030405060708090a0b0c0d0e0f",

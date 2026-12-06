@@ -77,6 +77,10 @@ class BakenCoreMembershipContractTest {
         assertEquals(expected.text("locked").toBooleanStrict(), membership.locked)
         assertEquals(expected.publicKeyMap("status"), membership.members.associate { it.nodeId to it.status.name.lowercase() })
         assertEquals(expected.publicKeyMap("names"), membership.members.associate { it.nodeId to it.name })
+        val capabilities = expected.getValue("caps").jsonObject.entries.associate { (name, values) ->
+            publicKey(name) to values.jsonArray.map { it.jsonPrimitive.content }.toSet()
+        }
+        assertEquals(capabilities, membership.members.associate { it.nodeId to it.capabilities.toSet() })
         val admins = membership.members.filter { "admin.full" in it.capabilities }.map { it.nodeId }.toSet()
         assertEquals(expected.getValue("admins").jsonArray.map { publicKey(it.jsonPrimitive.content) }.toSet(), admins)
     }
