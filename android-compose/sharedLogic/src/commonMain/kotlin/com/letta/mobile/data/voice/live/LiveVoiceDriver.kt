@@ -408,7 +408,15 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
-                is LiveVoiceEvent.ItemDone -> onItemDone(event)
+                is LiveVoiceEvent.ItemDone -> {
+                    val text = event.text?.takeUnless { it.isBlank }
+                    if (event.role == LiveVoiceRole.USER) {
+                        mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
+                    } else if (text != null && (captionItem == event.itemId || (!cancelledResponse && event.itemId !in silenced))) {
+                        captionItem = event.itemId
+                        mutableState.update { it.copy(caption = text) }
+                    }
+                }
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -449,16 +457,6 @@ class LiveVoiceDriver(
             microphone.stop()
             commands.trySend(LiveVoiceCommand.ClearAudio)
             microphone.restart(scope)?.let { code -> outcome = LiveVoiceOutcome.Failed(code) }
-        }
-
-        private fun onItemDone(event: LiveVoiceEvent.ItemDone) {
-            val text = event.text?.takeUnless { it.isBlank }
-            if (event.role == LiveVoiceRole.USER) {
-                mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
-            } else if (text != null && (captionItem == event.itemId || (!cancelledResponse && event.itemId !in silenced))) {
-                captionItem = event.itemId
-                mutableState.update { it.copy(caption = text) }
-            }
         }
 
         private fun onText(event: LiveVoiceEvent.TextDelta) {
