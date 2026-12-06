@@ -40701,6 +40701,7 @@ public final class com/letta/mobile/data/node/core/CoreDiagnosticsKt {
 
 public final class com/letta/mobile/data/node/core/CoreIdentityProcess {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Ljava/io/File;)V
+	public final fun getDiagnostics ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getNode ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start ()V

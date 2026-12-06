@@ -10,6 +10,7 @@ import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import java.io.File
@@ -24,9 +25,11 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,6 +46,11 @@ class CoreIdentityProcess(
 
     /** Published only after the native node starts with the host's existing identity. */
     val node: StateFlow<CoreNodeHandle?> = running.asStateFlow()
+
+    /** Resolves the read-only diagnostics port only while the native handle is bound. */
+    val diagnostics: Flow<CoreDiagnosticsSource?> = node.map { handle ->
+        handle?.let { active -> CoreDiagnosticsSource { active.readCoreDiagnostics() } }
+    }
 
     /** Starts after the desktop prewarm without waiting for disk or native code on the UI thread. */
     fun start() {

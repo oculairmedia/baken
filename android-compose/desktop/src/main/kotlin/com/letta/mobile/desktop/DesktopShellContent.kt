@@ -26,7 +26,7 @@ import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.desktop.phone.LocalDesktopPhone
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost
 import com.letta.mobile.desktop.core.LocalDesktopCoreIdentity
-import com.letta.mobile.desktop.security.DesktopIrohIdentity
+import com.letta.mobile.desktop.core.resetDesktopIdentity
 import com.letta.mobile.pluginview.ProvidePluginViews
 import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.chat.subagents.BackgroundTasksSidePane
@@ -54,8 +54,6 @@ import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.shell.pages.plugins.ProvidePluginToolPresenters
 import com.letta.mobile.ui.context.FocusedAgentContextCard
 import dev.nucleusframework.core.runtime.Platform
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
 
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
@@ -279,10 +277,7 @@ private fun DesktopShellOverlays(context: DesktopShellContext, frame: DesktopShe
                 onOpenSearchHit = { context.router.openSearchHit(it) },
                 onNewAgent = context.navigator::openNewAgent,
                 onIrohIdentityReset = {
-                    DesktopIrohIdentity.reset()
-                    if (diagnosticCore != null) {
-                        core.chatScope.launch(start = CoroutineStart.UNDISPATCHED) { diagnosticCore.shutdown() }
-                    }
+                    resetDesktopIdentity(diagnosticCore, core.chatScope)
                     core.bootstrap.applyConfig(core.bootstrap.activeConfig)
                 },
             ),
