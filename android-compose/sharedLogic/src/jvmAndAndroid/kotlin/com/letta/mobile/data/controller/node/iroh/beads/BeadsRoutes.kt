@@ -7,7 +7,7 @@ import com.letta.mobile.data.beads.BeadsTransportException
 import com.letta.mobile.data.beads.BeadsUnsupportedOperation
 import com.letta.mobile.data.beads.KtorBeadsBackend
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
-import io.ktor.client.engine.cio.CIO
+import com.letta.mobile.data.transport.http.platformCioEngine
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -91,7 +91,7 @@ class BeadsRouteClient(private val baseUrl: String, private val tokenFile: Strin
         backend ?: run {
             val secret = tokenFile?.let { File(it).readLines().firstOrNull { line -> line.isNotBlank() }?.trim() }
             if (tokenFile != null && secret.isNullOrEmpty()) error("Missing Beads token")
-            val engine = CIO.create()
+            val engine = platformCioEngine(baseUrl)
             var connected = false
             try {
                 KtorBeadsBackend.connect(engine, baseUrl, secret).also {

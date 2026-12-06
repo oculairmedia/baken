@@ -76950,6 +76950,7 @@ public final class com/letta/mobile/data/transport/http/JvmHttpClients {
 	public static final field INSTANCE Lcom/letta/mobile/data/transport/http/JvmHttpClients;
 	public final fun create (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/ktor/client/HttpClient;
 	public static synthetic fun create$default (Lcom/letta/mobile/data/transport/http/JvmHttpClients;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/ktor/client/HttpClient;
+	public final fun engineFactory (Ljava/lang/String;)Lio/ktor/client/engine/HttpClientEngineFactory;
 	public final fun installOsProxy ()Z
 }
 
@@ -79616,6 +79617,7 @@ public final class com/letta/mobile/data/voice/endpoint/SpeechEndpointException 
 public final class com/letta/mobile/data/voice/endpoint/SpeechHttpEngines {
 	public static final field INSTANCE Lcom/letta/mobile/data/voice/endpoint/SpeechHttpEngines;
 	public final fun create ()Lio/ktor/client/engine/HttpClientEngine;
+	public final fun create (Ljava/lang/String;)Lio/ktor/client/engine/HttpClientEngine;
 }
 
 public final class com/letta/mobile/data/voice/endpoint/SpeechOperation : java/lang/Enum {

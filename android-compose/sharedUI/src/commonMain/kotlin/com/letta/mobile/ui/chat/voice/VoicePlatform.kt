@@ -11,7 +11,7 @@ import io.ktor.client.engine.HttpClientEngine
 internal expect val voiceModeSupported: Boolean
 
 /** A fresh HTTP engine for the speech server; only called where [voiceModeSupported]. */
-internal expect fun newSpeechHttpEngine(): HttpClientEngine
+internal expect fun newSpeechHttpEngine(target: String?): HttpClientEngine
 
 /** The platform's microphone and speaker for voice mode, or null where voice mode is not offered. */
 @Composable

@@ -15,8 +15,8 @@ import com.letta.mobile.data.transport.appserver.AppServerWebSocketDial
 import com.letta.mobile.data.transport.appserver.appServerAdminRpcParams
 import com.letta.mobile.data.transport.appserver.applyAppServerFrameLimits
 import com.letta.mobile.data.transport.appserver.openAppServerWebSocket
+import com.letta.mobile.data.transport.http.platformCioHttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -86,7 +86,7 @@ suspend fun openDirectAppServerDial(
     router: (AppServerClient, NativeSlashCommandCatalog) -> AdminRpcRouter = directDialRouter(),
     release: () -> Unit = {},
 ): DirectAppServerDial {
-    val httpClient = directAppServerHttpClient()
+    val httpClient = directAppServerHttpClient(target.serverUrl)
     val releaseAll = {
         httpClient.close()
         release()
@@ -115,7 +115,9 @@ suspend fun openDirectAppServerDial(
  * The HTTP client for direct App Server sockets on Android and the JVM: CIO, because the shared
  * frame ceiling needs an engine that honours `maxFrameSize` (OkHttp refuses it).
  */
-fun directAppServerHttpClient(): HttpClient = HttpClient(CIO) {
+fun directAppServerHttpClient(): HttpClient = directAppServerHttpClient(null)
+
+private fun directAppServerHttpClient(target: String?): HttpClient = platformCioHttpClient(target) {
     install(WebSockets) { applyAppServerFrameLimits() }
 }
 

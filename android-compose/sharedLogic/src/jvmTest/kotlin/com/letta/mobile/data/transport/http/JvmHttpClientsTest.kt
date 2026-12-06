@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.http
 
+import com.letta.mobile.data.voice.endpoint.SpeechHttpEngines
 import dev.nucleusframework.nativessl.NativeTrustManager
 import io.ktor.client.engine.cio.CIOEngineConfig
 import java.net.InetSocketAddress
@@ -21,6 +22,41 @@ class JvmHttpClientsTest {
             val config = client.engine.config as CIOEngineConfig
             assertSame(NativeTrustManager.trustManager, config.https.trustManager)
             assertNull(config.proxy, "a client without a target connects directly")
+        }
+    }
+
+    @Test
+    fun platformClientAndSpeechEnginesUseNativeTrust() {
+        platformCioHttpClient().use { client ->
+            assertSame(NativeTrustManager.trustManager, (client.engine.config as CIOEngineConfig).https.trustManager)
+        }
+        SpeechHttpEngines.create("not a url").use { engine ->
+            val config = engine.config as CIOEngineConfig
+            assertSame(NativeTrustManager.trustManager, config.https.trustManager)
+            assertNull(config.proxy)
+        }
+    }
+
+    @Test
+    fun factoryPassesTheTargetToTheResolverAndPreservesClientConfiguration() {
+        val asked = mutableListOf<URI>()
+        val factory = JvmHttpClients.engineFactory("wss://server.example:8443/ws?token=secret") { uri ->
+            listOf(corporate).also { asked += uri }
+        }
+
+        io.ktor.client.HttpClient(factory) { engine { maxConnectionsCount = 7 } }.use { client ->
+            val config = client.engine.config as CIOEngineConfig
+            assertEquals(corporate, config.proxy)
+            assertEquals(7, config.maxConnectionsCount)
+        }
+        assertEquals(listOf(URI("https://server.example:8443/")), asked)
+    }
+
+    @Test
+    fun unavailableNativeProxyFallsBackToADirectEngine() {
+        val factory = JvmHttpClients.engineFactory("https://server.example") { throw UnsatisfiedLinkError() }
+        factory.create().use { engine ->
+            assertNull(engine.config.proxy)
         }
     }
 
