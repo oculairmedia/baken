@@ -225,7 +225,10 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
             while (true) {
                 val ended = select<VoiceErrorCode?> {
                     frames.onReceiveCatching { onFrameItem(it.getOrNull()) }
-                    memory.commits.onReceive { onCommit() }
+                    memory.commits.onReceive {
+                        apply(tracker.commit(), null)
+                        null
+                    }
                 }
                 if (ended != null) return fail(ended)
             }
@@ -248,11 +251,6 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         null -> VoiceErrorCode.ENGINE_FAILED
     }
 
-    private suspend fun onCommit(): VoiceErrorCode? {
-        apply(tracker.commit(), null)
-        return null
-    }
-
     private suspend fun onFrame(frame: AudioFrame) {
         if (!started) {
             started = true
@@ -273,10 +271,10 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         detector.setOutputActive(guarded)
         val probability = detector.probability(hop.samples)
         val signal = tracker.onHop(HopObservation(probability, hop.end, guarded))
-        if (signal == TurnSignal.Candidate) peakDb = SILENT_DB
-        if (tracker.recording || signal is TurnSignal.Ended) peakDb = maxOf(peakDb, PcmLevels.dbfs(hop.samples))
+        peakDb = updatePeak(peakDb, signal, tracker.recording, hop)
         // Full duplex over the output: a confirmed barge-in is first checked against the enrolled voice.
-        if (signal == TurnSignal.Confirmed && !halfDuplex && guarded) bargeIn.propose()
+        val canBargeIn = !halfDuplex && guarded
+        if (signal == TurnSignal.Confirmed && canBargeIn) bargeIn.propose()
         apply(signal, hop)
         // Acts only between a confirmed start and the end or drop of that turn.
         partials.heard(hop.end.value, tracker.voicedSamples, recorder::tail)
@@ -287,19 +285,13 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
 
     private suspend fun apply(signal: TurnSignal, hop: Hop?) {
         when (signal) {
-            TurnSignal.None -> if (tracker.recording) {
-                record(hop)
-                if (bargeIn.phase == BargeInPhase.VERIFYING && recorder.recorded >= bargeIn.window) verify()
-            }
+            TurnSignal.None -> recordActive(hop, confirmed = false)
             TurnSignal.Candidate -> {
                 bargeIn.reset()
                 recorder.begin()
                 record(hop)
             }
-            TurnSignal.Confirmed -> {
-                record(hop)
-                if (bargeIn.phase != BargeInPhase.VERIFYING) announce() else if (recorder.recorded >= bargeIn.window) verify()
-            }
+            TurnSignal.Confirmed -> recordActive(hop, confirmed = true)
             is TurnSignal.Abandoned -> {
                 bargeIn.reset()
                 partials.turnEnded()
@@ -313,6 +305,16 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
                 record(hop)
                 if (verify()) endTurn(null, signal.reason)
             }
+        }
+    }
+
+    private suspend fun recordActive(hop: Hop?, confirmed: Boolean) {
+        if (!confirmed && !tracker.recording) return
+        record(hop)
+        if (bargeIn.phase == BargeInPhase.VERIFYING) {
+            if (recorder.recorded >= bargeIn.window) verify()
+        } else if (confirmed) {
+            announce()
         }
     }
 
@@ -610,4 +612,9 @@ private fun turnReport(
 ): EarTurnReport {
     val voiced = (tracker.voicedSamples.toDouble() / sampleRateHz).seconds
     return EarTurnReport(voiced, peakDb, detector.noiseFloorDb)
+}
+
+private fun updatePeak(previous: Double, signal: TurnSignal, recording: Boolean, hop: Hop): Double {
+    val peak = if (signal == TurnSignal.Candidate) SILENT_DB else previous
+    return if (recording || signal is TurnSignal.Ended) maxOf(peak, PcmLevels.dbfs(hop.samples)) else peak
 }

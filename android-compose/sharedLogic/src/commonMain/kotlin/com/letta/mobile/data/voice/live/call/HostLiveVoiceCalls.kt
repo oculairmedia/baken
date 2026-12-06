@@ -94,11 +94,15 @@ class HostLiveVoiceCalls(
         session = HostLiveVoiceSession(link, start, trace = marks)
         val capture = FrameAudioCapture(audio::microphone)
         val speaker = request.speaker(audio.speaker())
-        val gate = bargeInGate() ?: return LiveVoiceDriver(session, capture, speaker, codec, microphoneMuted = request.microphoneMuted, trace = marks)
+        val gate = bargeInGate() ?: return LiveVoiceDriver(
+            session, capture, speaker, codec, microphoneMuted = request.microphoneMuted, trace = marks,
+        )
         val check = LiveSpeakerCheck(gate, HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ, BARGE_IN_WINDOW, BARGE_IN_WAIT)
         val player = PlayingTracker(speaker)
         val verified = VerifiedLiveSession(session, check, { player.playing }, session::declineBargeIn)
-        return LiveVoiceDriver(verified, CheckedCapture(capture, check), player, codec, microphoneMuted = request.microphoneMuted, trace = marks)
+        return LiveVoiceDriver(
+            verified, CheckedCapture(capture, check), player, codec, microphoneMuted = request.microphoneMuted, trace = marks,
+        )
     }
 
     private companion object {

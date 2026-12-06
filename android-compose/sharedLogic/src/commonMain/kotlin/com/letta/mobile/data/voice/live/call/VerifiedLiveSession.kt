@@ -7,10 +7,10 @@ import com.letta.mobile.data.voice.audio.AudioPlayer
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.PcmFormat
 import com.letta.mobile.data.voice.audio.PlaybackProgress
-import com.letta.mobile.data.voice.live.LiveVoiceCommand
-import com.letta.mobile.data.voice.live.LiveVoiceEvent
-import com.letta.mobile.data.voice.live.LiveVoiceItemId
-import com.letta.mobile.data.voice.live.LiveVoiceSession
+import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
+import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import com.letta.mobile.data.voice.speaker.LiveSpeakerCheck
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

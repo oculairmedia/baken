@@ -1,5 +1,5 @@
 // Klib ABI Dump
-// Targets: [mingwX64.hostNative, wasmJs]
+// Targets: [linuxX64.hostNative, wasmJs]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -4780,6 +4780,7 @@ final enum class com.letta.mobile.data.voice.host.v2.live/LiveEventType : kotlin
     enum entry AUDIO_CLEAR // com.letta.mobile.data.voice.host.v2.live/LiveEventType.AUDIO_CLEAR|null[0]
     enum entry AUDIO_COMMIT // com.letta.mobile.data.voice.host.v2.live/LiveEventType.AUDIO_COMMIT|null[0]
     enum entry AUDIO_COMMITTED // com.letta.mobile.data.voice.host.v2.live/LiveEventType.AUDIO_COMMITTED|null[0]
+    enum entry BARGE_IN_DECLINED // com.letta.mobile.data.voice.host.v2.live/LiveEventType.BARGE_IN_DECLINED|null[0]
     enum entry END // com.letta.mobile.data.voice.host.v2.live/LiveEventType.END|null[0]
     enum entry ENDED // com.letta.mobile.data.voice.host.v2.live/LiveEventType.ENDED|null[0]
     enum entry END_CANCEL // com.letta.mobile.data.voice.host.v2.live/LiveEventType.END_CANCEL|null[0]
@@ -5327,6 +5328,31 @@ final enum class com.letta.mobile.data.voice.session/VoiceSetupGap : kotlin/Enum
     final fun values(): kotlin/Array<com.letta.mobile.data.voice.session/VoiceSetupGap> // com.letta.mobile.data.voice.session/VoiceSetupGap.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.voice.speaker/EnrollmentProblem : kotlin/Enum<com.letta.mobile.data.voice.speaker/EnrollmentProblem> { // com.letta.mobile.data.voice.speaker/EnrollmentProblem|null[0]
+    enum entry INCONSISTENT // com.letta.mobile.data.voice.speaker/EnrollmentProblem.INCONSISTENT|null[0]
+    enum entry TOO_LOUD // com.letta.mobile.data.voice.speaker/EnrollmentProblem.TOO_LOUD|null[0]
+    enum entry TOO_QUIET // com.letta.mobile.data.voice.speaker/EnrollmentProblem.TOO_QUIET|null[0]
+    enum entry TOO_SHORT // com.letta.mobile.data.voice.speaker/EnrollmentProblem.TOO_SHORT|null[0]
+
+    final val entries // com.letta.mobile.data.voice.speaker/EnrollmentProblem.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.voice.speaker/EnrollmentProblem> // com.letta.mobile.data.voice.speaker/EnrollmentProblem.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.voice.speaker/EnrollmentProblem // com.letta.mobile.data.voice.speaker/EnrollmentProblem.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.voice.speaker/EnrollmentProblem> // com.letta.mobile.data.voice.speaker/EnrollmentProblem.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.voice.speaker/SpeakerVerdict : kotlin/Enum<com.letta.mobile.data.voice.speaker/SpeakerVerdict> { // com.letta.mobile.data.voice.speaker/SpeakerVerdict|null[0]
+    enum entry ENROLLED // com.letta.mobile.data.voice.speaker/SpeakerVerdict.ENROLLED|null[0]
+    enum entry OTHER // com.letta.mobile.data.voice.speaker/SpeakerVerdict.OTHER|null[0]
+    enum entry UNAVAILABLE // com.letta.mobile.data.voice.speaker/SpeakerVerdict.UNAVAILABLE|null[0]
+
+    final val entries // com.letta.mobile.data.voice.speaker/SpeakerVerdict.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.voice.speaker/SpeakerVerdict> // com.letta.mobile.data.voice.speaker/SpeakerVerdict.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.voice.speaker/SpeakerVerdict // com.letta.mobile.data.voice.speaker/SpeakerVerdict.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.voice.speaker/SpeakerVerdict> // com.letta.mobile.data.voice.speaker/SpeakerVerdict.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.data.voice.tone/ToneModule : kotlin/Enum<com.letta.mobile.data.voice.tone/ToneModule> { // com.letta.mobile.data.voice.tone/ToneModule|null[0]
     enum entry EXCITED // com.letta.mobile.data.voice.tone/ToneModule.EXCITED|null[0]
     enum entry FAST // com.letta.mobile.data.voice.tone/ToneModule.FAST|null[0]
@@ -5355,6 +5381,7 @@ final enum class com.letta.mobile.data.voice.vad/TurnDiscardReason : kotlin/Enum
     enum entry NOT_SPEECH // com.letta.mobile.data.voice.vad/TurnDiscardReason.NOT_SPEECH|null[0]
     enum entry NO_ONSET // com.letta.mobile.data.voice.vad/TurnDiscardReason.NO_ONSET|null[0]
     enum entry NO_WORDS // com.letta.mobile.data.voice.vad/TurnDiscardReason.NO_WORDS|null[0]
+    enum entry OTHER_SPEAKER // com.letta.mobile.data.voice.vad/TurnDiscardReason.OTHER_SPEAKER|null[0]
     enum entry OUTPUT_ACTIVE // com.letta.mobile.data.voice.vad/TurnDiscardReason.OUTPUT_ACTIVE|null[0]
     enum entry STOCK_PHRASE // com.letta.mobile.data.voice.vad/TurnDiscardReason.STOCK_PHRASE|null[0]
     enum entry TOO_LITTLE_VOICE // com.letta.mobile.data.voice.vad/TurnDiscardReason.TOO_LITTLE_VOICE|null[0]
@@ -6301,6 +6328,14 @@ abstract fun interface com.letta.mobile.data.voice.session/VoiceEngineFactory { 
 
     abstract fun create(com.letta.mobile.data.voice.session/VoiceEngineRequest): com.letta.mobile.data.voice.session/VoiceEngineSet // com.letta.mobile.data.voice.session/VoiceEngineFactory.create|create(com.letta.mobile.data.voice.session.VoiceEngineRequest){}[0]
     open fun listensOnServer(com.letta.mobile.data.voice.session/VoiceSetup): kotlin/Boolean // com.letta.mobile.data.voice.session/VoiceEngineFactory.listensOnServer|listensOnServer(com.letta.mobile.data.voice.session.VoiceSetup){}[0]
+}
+
+abstract fun interface com.letta.mobile.data.voice.speaker/BargeInGate { // com.letta.mobile.data.voice.speaker/BargeInGate|null[0]
+    abstract suspend fun admits(kotlin/ShortArray): kotlin/Boolean // com.letta.mobile.data.voice.speaker/BargeInGate.admits|admits(kotlin.ShortArray){}[0]
+}
+
+abstract fun interface com.letta.mobile.data.voice.speaker/SpeakerModelFactory { // com.letta.mobile.data.voice.speaker/SpeakerModelFactory|null[0]
+    abstract fun open(kotlin/ByteArray): com.letta.mobile.data.voice.speaker/SpeakerEmbeddingModel // com.letta.mobile.data.voice.speaker/SpeakerModelFactory.open|open(kotlin.ByteArray){}[0]
 }
 
 abstract fun interface com.letta.mobile.data.voice.vad.ear/SpeechTranscriber { // com.letta.mobile.data.voice.vad.ear/SpeechTranscriber|null[0]
@@ -8674,6 +8709,7 @@ abstract interface com.letta.mobile.data.voice.audio.port/VoiceAudio { // com.le
     abstract fun speaker(): com.letta.mobile.data.voice.audio/AudioPlayer // com.letta.mobile.data.voice.audio.port/VoiceAudio.speaker|speaker(){}[0]
     open fun localRecognizer(): com.letta.mobile.data.voice.local/LocalSpeechRecognizer? // com.letta.mobile.data.voice.audio.port/VoiceAudio.localRecognizer|localRecognizer(){}[0]
     open fun speaker(kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.voice.audio/AudioPlayer // com.letta.mobile.data.voice.audio.port/VoiceAudio.speaker|speaker(kotlinx.coroutines.CoroutineScope){}[0]
+    open fun speakerModel(): com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment? // com.letta.mobile.data.voice.audio.port/VoiceAudio.speakerModel|speakerModel(){}[0]
     open fun wakeWords(): com.letta.mobile.data.voice.session.choice/WakeWordEnvironment? // com.letta.mobile.data.voice.audio.port/VoiceAudio.wakeWords|wakeWords(){}[0]
 }
 
@@ -8905,6 +8941,30 @@ abstract interface com.letta.mobile.data.voice.session/MicrophoneAccess { // com
         final val Granted // com.letta.mobile.data.voice.session/MicrophoneAccess.Companion.Granted|{}Granted[0]
             final fun <get-Granted>(): com.letta.mobile.data.voice.session/MicrophoneAccess // com.letta.mobile.data.voice.session/MicrophoneAccess.Companion.Granted.<get-Granted>|<get-Granted>(){}[0]
     }
+}
+
+abstract interface com.letta.mobile.data.voice.speaker/SpeakerEmbeddingModel : kotlin/AutoCloseable { // com.letta.mobile.data.voice.speaker/SpeakerEmbeddingModel|null[0]
+    abstract fun embed(kotlin/FloatArray, kotlin/Int): kotlin/FloatArray // com.letta.mobile.data.voice.speaker/SpeakerEmbeddingModel.embed|embed(kotlin.FloatArray;kotlin.Int){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.speaker/SpeakerTemplates { // com.letta.mobile.data.voice.speaker/SpeakerTemplates|null[0]
+    abstract val template // com.letta.mobile.data.voice.speaker/SpeakerTemplates.template|{}template[0]
+        abstract fun <get-template>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.speaker/SpeakerTemplate?> // com.letta.mobile.data.voice.speaker/SpeakerTemplates.template.<get-template>|<get-template>(){}[0]
+
+    abstract fun clear() // com.letta.mobile.data.voice.speaker/SpeakerTemplates.clear|clear(){}[0]
+    abstract fun save(com.letta.mobile.data.voice.speaker/SpeakerTemplate) // com.letta.mobile.data.voice.speaker/SpeakerTemplates.save|save(com.letta.mobile.data.voice.speaker.SpeakerTemplate){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.speaker/SpeakerVerifier { // com.letta.mobile.data.voice.speaker/SpeakerVerifier|null[0]
+    abstract val modelId // com.letta.mobile.data.voice.speaker/SpeakerVerifier.modelId|{}modelId[0]
+        abstract fun <get-modelId>(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerVerifier.modelId.<get-modelId>|<get-modelId>(){}[0]
+
+    abstract suspend fun embed(kotlin/ShortArray): com.letta.mobile.data.voice.speaker/SpeakerEmbedding? // com.letta.mobile.data.voice.speaker/SpeakerVerifier.embed|embed(kotlin.ShortArray){}[0]
+}
+
+abstract interface com.letta.mobile.data.voice.speaker/SpeakerVerifierSource { // com.letta.mobile.data.voice.speaker/SpeakerVerifierSource|null[0]
+    abstract fun ready(): com.letta.mobile.data.voice.speaker/SpeakerVerifier? // com.letta.mobile.data.voice.speaker/SpeakerVerifierSource.ready|ready(){}[0]
+    abstract suspend fun open(): com.letta.mobile.data.voice.speaker/SpeakerVerifier? // com.letta.mobile.data.voice.speaker/SpeakerVerifierSource.open|open(){}[0]
 }
 
 abstract interface com.letta.mobile.data.voice.vad.ear/EarObserver { // com.letta.mobile.data.voice.vad.ear/EarObserver|null[0]
@@ -29468,6 +29528,37 @@ sealed interface com.letta.mobile.data.voice.session/VoiceModeState { // com.let
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.session/VoiceModeState.WaitingForReply.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.session/VoiceModeState.WaitingForReply.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.voice.session/VoiceModeState.WaitingForReply.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.voice.speaker/EnrollmentStep { // com.letta.mobile.data.voice.speaker/EnrollmentStep|null[0]
+    final class Accepted : com.letta.mobile.data.voice.speaker/EnrollmentStep { // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted|null[0]
+        constructor <init>(kotlin/Int, kotlin/Boolean) // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.<init>|<init>(kotlin.Int;kotlin.Boolean){}[0]
+
+        final val accepted // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.accepted|{}accepted[0]
+            final fun <get-accepted>(): kotlin/Int // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.accepted.<get-accepted>|<get-accepted>(){}[0]
+        final val complete // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.complete|{}complete[0]
+            final fun <get-complete>(): kotlin/Boolean // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.complete.<get-complete>|<get-complete>(){}[0]
+
+        final fun component1(): kotlin/Int // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.component1|component1(){}[0]
+        final fun component2(): kotlin/Boolean // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.component2|component2(){}[0]
+        final fun copy(kotlin/Int = ..., kotlin/Boolean = ...): com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.copy|copy(kotlin.Int;kotlin.Boolean){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.voice.speaker/EnrollmentStep.Accepted.toString|toString(){}[0]
+    }
+
+    final class Rejected : com.letta.mobile.data.voice.speaker/EnrollmentStep { // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected|null[0]
+        constructor <init>(com.letta.mobile.data.voice.speaker/EnrollmentProblem) // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.<init>|<init>(com.letta.mobile.data.voice.speaker.EnrollmentProblem){}[0]
+
+        final val problem // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.problem|{}problem[0]
+            final fun <get-problem>(): com.letta.mobile.data.voice.speaker/EnrollmentProblem // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.problem.<get-problem>|<get-problem>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.voice.speaker/EnrollmentProblem // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.voice.speaker/EnrollmentProblem = ...): com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.copy|copy(com.letta.mobile.data.voice.speaker.EnrollmentProblem){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.voice.speaker/EnrollmentStep.Rejected.toString|toString(){}[0]
     }
 }
 
@@ -76824,7 +76915,7 @@ final class com.letta.mobile.data.voice.host/SpeechContext { // com.letta.mobile
 }
 
 final class com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls : com.letta.mobile.data.voice.live.call/LiveVoiceCalls { // com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls|null[0]
-    constructor <init>(com.letta.mobile.data.voice.host.client/HostVoiceLink, com.letta.mobile.data.voice.audio.port/VoiceAudio, com.letta.mobile.data.voice.audio.opus/OpusCodec, com.letta.mobile.data.voice.live.call/LiveCallTrace = ...) // com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls.<init>|<init>(com.letta.mobile.data.voice.host.client.HostVoiceLink;com.letta.mobile.data.voice.audio.port.VoiceAudio;com.letta.mobile.data.voice.audio.opus.OpusCodec;com.letta.mobile.data.voice.live.call.LiveCallTrace){}[0]
+    constructor <init>(com.letta.mobile.data.voice.host.client/HostVoiceLink, com.letta.mobile.data.voice.audio.port/VoiceAudio, com.letta.mobile.data.voice.audio.opus/OpusCodec, com.letta.mobile.data.voice.live.call/LiveCallTrace = ..., kotlin/Function0<com.letta.mobile.data.voice.speaker/BargeInGate?> = ...) // com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls.<init>|<init>(com.letta.mobile.data.voice.host.client.HostVoiceLink;com.letta.mobile.data.voice.audio.port.VoiceAudio;com.letta.mobile.data.voice.audio.opus.OpusCodec;com.letta.mobile.data.voice.live.call.LiveCallTrace;kotlin.Function0<com.letta.mobile.data.voice.speaker.BargeInGate?>){}[0]
 
     final val available // com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls.available|{}available[0]
         final fun <get-available>(): kotlin/Boolean // com.letta.mobile.data.voice.live.call/HostLiveVoiceCalls.available.<get-available>|<get-available>(){}[0]
@@ -77308,6 +77399,13 @@ final class com.letta.mobile.data.voice.pipeline.factory/HostTriageEngineFactory
     final fun listensOnServer(com.letta.mobile.data.voice.session/VoiceSetup): kotlin/Boolean // com.letta.mobile.data.voice.pipeline.factory/HostTriageEngineFactory.listensOnServer|listensOnServer(com.letta.mobile.data.voice.session.VoiceSetup){}[0]
 }
 
+final class com.letta.mobile.data.voice.pipeline.wake/HostSpeakerModel : com.letta.mobile.data.voice.speaker/SpeakerVerifierSource { // com.letta.mobile.data.voice.pipeline.wake/HostSpeakerModel|null[0]
+    constructor <init>(com.letta.mobile.data.voice.host.client/HostVoiceLink, com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment) // com.letta.mobile.data.voice.pipeline.wake/HostSpeakerModel.<init>|<init>(com.letta.mobile.data.voice.host.client.HostVoiceLink;com.letta.mobile.data.voice.speaker.SpeakerModelEnvironment){}[0]
+
+    final fun ready(): com.letta.mobile.data.voice.speaker/SpeakerVerifier? // com.letta.mobile.data.voice.pipeline.wake/HostSpeakerModel.ready|ready(){}[0]
+    final suspend fun open(): com.letta.mobile.data.voice.speaker/SpeakerVerifier? // com.letta.mobile.data.voice.pipeline.wake/HostSpeakerModel.open|open(){}[0]
+}
+
 final class com.letta.mobile.data.voice.pipeline.wake/HostWakeAssets : com.letta.mobile.data.voice.wake.assets/WakeWordAssets { // com.letta.mobile.data.voice.pipeline.wake/HostWakeAssets|null[0]
     constructor <init>(com.letta.mobile.data.voice.host.client/HostVoiceLink, okio/FileSystem, okio/Path, kotlin/Function0<kotlin/Boolean>, kotlin/Function0<kotlin.collections/List<com.letta.mobile.data.voice.wake.assets/WakeWordAsset>>) // com.letta.mobile.data.voice.pipeline.wake/HostWakeAssets.<init>|<init>(com.letta.mobile.data.voice.host.client.HostVoiceLink;okio.FileSystem;okio.Path;kotlin.Function0<kotlin.Boolean>;kotlin.Function0<kotlin.collections.List<com.letta.mobile.data.voice.wake.assets.WakeWordAsset>>){}[0]
 
@@ -77647,7 +77745,7 @@ final class com.letta.mobile.data.voice.session.migration/VoiceSetupMigration { 
 }
 
 final class com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory : com.letta.mobile.data.voice.session/VoiceEngineFactory { // com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory|null[0]
-    constructor <init>(com.letta.mobile.data.voice.audio.port/VoiceAudio, kotlin/Function0<io.ktor.client.engine/HttpClientEngine>, com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., kotlin/Function0<com.letta.mobile.data.voice.session.choice/SharedEarMicrophone?> = ..., com.letta.mobile.data.voice.live.call/LiveVoiceCalls? = ...) // com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory.<init>|<init>(com.letta.mobile.data.voice.audio.port.VoiceAudio;kotlin.Function0<io.ktor.client.engine.HttpClientEngine>;com.letta.mobile.data.voice.audio.AudioFrameFormat;kotlin.Function0<com.letta.mobile.data.voice.session.choice.SharedEarMicrophone?>;com.letta.mobile.data.voice.live.call.LiveVoiceCalls?){}[0]
+    constructor <init>(com.letta.mobile.data.voice.audio.port/VoiceAudio, kotlin/Function0<io.ktor.client.engine/HttpClientEngine>, com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., kotlin/Function0<com.letta.mobile.data.voice.session.choice/SharedEarMicrophone?> = ..., com.letta.mobile.data.voice.live.call/LiveVoiceCalls? = ..., kotlin/Function1<com.letta.mobile.data.voice.session/VoiceTuning, com.letta.mobile.data.voice.speaker/BargeInGate?> = ...) // com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory.<init>|<init>(com.letta.mobile.data.voice.audio.port.VoiceAudio;kotlin.Function0<io.ktor.client.engine.HttpClientEngine>;com.letta.mobile.data.voice.audio.AudioFrameFormat;kotlin.Function0<com.letta.mobile.data.voice.session.choice.SharedEarMicrophone?>;com.letta.mobile.data.voice.live.call.LiveVoiceCalls?;kotlin.Function1<com.letta.mobile.data.voice.session.VoiceTuning,com.letta.mobile.data.voice.speaker.BargeInGate?>){}[0]
 
     final val liveCalls // com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory.liveCalls|{}liveCalls[0]
         final fun <get-liveCalls>(): com.letta.mobile.data.voice.live.call/LiveVoiceCalls? // com.letta.mobile.data.voice.session/EndpointVoiceEngineFactory.liveCalls.<get-liveCalls>|<get-liveCalls>(){}[0]
@@ -77835,6 +77933,8 @@ final class com.letta.mobile.data.voice.session/VoiceSetupStore { // com.letta.m
             final fun <get-KEY_LIVE_PARTIALS>(): kotlin/String // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_LIVE_PARTIALS.<get-KEY_LIVE_PARTIALS>|<get-KEY_LIVE_PARTIALS>(){}[0]
         final const val KEY_PIPELINE // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_PIPELINE|{}KEY_PIPELINE[0]
             final fun <get-KEY_PIPELINE>(): kotlin/String // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_PIPELINE.<get-KEY_PIPELINE>|<get-KEY_PIPELINE>(){}[0]
+        final const val KEY_SPEAKER_THRESHOLD // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_SPEAKER_THRESHOLD|{}KEY_SPEAKER_THRESHOLD[0]
+            final fun <get-KEY_SPEAKER_THRESHOLD>(): kotlin/String // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_SPEAKER_THRESHOLD.<get-KEY_SPEAKER_THRESHOLD>|<get-KEY_SPEAKER_THRESHOLD>(){}[0]
         final const val KEY_SPEECH_MODEL // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_SPEECH_MODEL|{}KEY_SPEECH_MODEL[0]
             final fun <get-KEY_SPEECH_MODEL>(): kotlin/String // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_SPEECH_MODEL.<get-KEY_SPEECH_MODEL>|<get-KEY_SPEECH_MODEL>(){}[0]
         final const val KEY_SPEECH_SPEED // com.letta.mobile.data.voice.session/VoiceSetupStore.Companion.KEY_SPEECH_SPEED|{}KEY_SPEECH_SPEED[0]
@@ -77849,7 +77949,7 @@ final class com.letta.mobile.data.voice.session/VoiceSetupStore { // com.letta.m
 }
 
 final class com.letta.mobile.data.voice.session/VoiceTuning { // com.letta.mobile.data.voice.session/VoiceTuning|null[0]
-    constructor <init>(com.letta.mobile.data.voice.endpoint/SpeechSpeed = ..., kotlin.time/Duration = ..., kotlin/Boolean? = ..., kotlin.time/Duration? = ...) // com.letta.mobile.data.voice.session/VoiceTuning.<init>|<init>(com.letta.mobile.data.voice.endpoint.SpeechSpeed;kotlin.time.Duration;kotlin.Boolean?;kotlin.time.Duration?){}[0]
+    constructor <init>(com.letta.mobile.data.voice.endpoint/SpeechSpeed = ..., kotlin.time/Duration = ..., kotlin/Boolean? = ..., kotlin.time/Duration? = ..., kotlin/Float = ...) // com.letta.mobile.data.voice.session/VoiceTuning.<init>|<init>(com.letta.mobile.data.voice.endpoint.SpeechSpeed;kotlin.time.Duration;kotlin.Boolean?;kotlin.time.Duration?;kotlin.Float){}[0]
 
     final val earlyTurnPause // com.letta.mobile.data.voice.session/VoiceTuning.earlyTurnPause|{}earlyTurnPause[0]
         final fun <get-earlyTurnPause>(): kotlin.time/Duration? // com.letta.mobile.data.voice.session/VoiceTuning.earlyTurnPause.<get-earlyTurnPause>|<get-earlyTurnPause>(){}[0]
@@ -77857,6 +77957,8 @@ final class com.letta.mobile.data.voice.session/VoiceTuning { // com.letta.mobil
         final fun <get-endOfTurnSilence>(): kotlin.time/Duration // com.letta.mobile.data.voice.session/VoiceTuning.endOfTurnSilence.<get-endOfTurnSilence>|<get-endOfTurnSilence>(){}[0]
     final val livePartials // com.letta.mobile.data.voice.session/VoiceTuning.livePartials|{}livePartials[0]
         final fun <get-livePartials>(): kotlin/Boolean? // com.letta.mobile.data.voice.session/VoiceTuning.livePartials.<get-livePartials>|<get-livePartials>(){}[0]
+    final val speakerThreshold // com.letta.mobile.data.voice.session/VoiceTuning.speakerThreshold|{}speakerThreshold[0]
+        final fun <get-speakerThreshold>(): kotlin/Float // com.letta.mobile.data.voice.session/VoiceTuning.speakerThreshold.<get-speakerThreshold>|<get-speakerThreshold>(){}[0]
     final val speechSpeed // com.letta.mobile.data.voice.session/VoiceTuning.speechSpeed|{}speechSpeed[0]
         final fun <get-speechSpeed>(): com.letta.mobile.data.voice.endpoint/SpeechSpeed // com.letta.mobile.data.voice.session/VoiceTuning.speechSpeed.<get-speechSpeed>|<get-speechSpeed>(){}[0]
 
@@ -77864,10 +77966,147 @@ final class com.letta.mobile.data.voice.session/VoiceTuning { // com.letta.mobil
     final fun component2(): kotlin.time/Duration // com.letta.mobile.data.voice.session/VoiceTuning.component2|component2(){}[0]
     final fun component3(): kotlin/Boolean? // com.letta.mobile.data.voice.session/VoiceTuning.component3|component3(){}[0]
     final fun component4(): kotlin.time/Duration? // com.letta.mobile.data.voice.session/VoiceTuning.component4|component4(){}[0]
-    final fun copy(com.letta.mobile.data.voice.endpoint/SpeechSpeed = ..., kotlin.time/Duration = ..., kotlin/Boolean? = ..., kotlin.time/Duration? = ...): com.letta.mobile.data.voice.session/VoiceTuning // com.letta.mobile.data.voice.session/VoiceTuning.copy|copy(com.letta.mobile.data.voice.endpoint.SpeechSpeed;kotlin.time.Duration;kotlin.Boolean?;kotlin.time.Duration?){}[0]
+    final fun component5(): kotlin/Float // com.letta.mobile.data.voice.session/VoiceTuning.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.voice.endpoint/SpeechSpeed = ..., kotlin.time/Duration = ..., kotlin/Boolean? = ..., kotlin.time/Duration? = ..., kotlin/Float = ...): com.letta.mobile.data.voice.session/VoiceTuning // com.letta.mobile.data.voice.session/VoiceTuning.copy|copy(com.letta.mobile.data.voice.endpoint.SpeechSpeed;kotlin.time.Duration;kotlin.Boolean?;kotlin.time.Duration?;kotlin.Float){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.session/VoiceTuning.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.session/VoiceTuning.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.session/VoiceTuning.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore : com.letta.mobile.data.voice.speaker/SpeakerTemplates { // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore|null[0]
+    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
+
+    final val template // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.template|{}template[0]
+        final fun <get-template>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.speaker/SpeakerTemplate?> // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.template.<get-template>|<get-template>(){}[0]
+
+    final fun clear() // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.clear|clear(){}[0]
+    final fun save(com.letta.mobile.data.voice.speaker/SpeakerTemplate) // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.save|save(com.letta.mobile.data.voice.speaker.SpeakerTemplate){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.Companion|null[0]
+        final const val KEY // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.Companion.KEY|{}KEY[0]
+            final fun <get-KEY>(): kotlin/String // com.letta.mobile.data.voice.speaker.clientstore/SpeakerTemplateStore.Companion.KEY.<get-KEY>|<get-KEY>(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.voice.speaker/LiveSpeakerCheck { // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck|null[0]
+    constructor <init>(com.letta.mobile.data.voice.speaker/BargeInGate, kotlin/Int, kotlin/Int, kotlin/Int) // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.<init>|<init>(com.letta.mobile.data.voice.speaker.BargeInGate;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+
+    final fun heard(kotlin/ShortArray) // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.heard|heard(kotlin.ShortArray){}[0]
+    final fun now() // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.now|now(){}[0]
+    final fun propose(): kotlinx.coroutines/Deferred<kotlin/ShortArray> // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.propose|propose(){}[0]
+    final fun wipe() // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.wipe|wipe(){}[0]
+    final suspend fun admits(kotlin/ShortArray): kotlin/Boolean // com.letta.mobile.data.voice.speaker/LiveSpeakerCheck.admits|admits(kotlin.ShortArray){}[0]
+}
+
+final class com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier : com.letta.mobile.data.voice.speaker/SpeakerVerifier, kotlin/AutoCloseable { // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier|null[0]
+    constructor <init>(com.letta.mobile.data.voice.speaker/SpeakerEmbeddingModel, kotlin/String = ..., kotlinx.coroutines/CoroutineDispatcher = ...) // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.<init>|<init>(com.letta.mobile.data.voice.speaker.SpeakerEmbeddingModel;kotlin.String;kotlinx.coroutines.CoroutineDispatcher){}[0]
+
+    final val modelId // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.modelId|{}modelId[0]
+        final fun <get-modelId>(): kotlin/String // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.modelId.<get-modelId>|<get-modelId>(){}[0]
+
+    final fun close() // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.close|close(){}[0]
+    final suspend fun embed(kotlin/ShortArray): com.letta.mobile.data.voice.speaker/SpeakerEmbedding? // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.embed|embed(kotlin.ShortArray){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.Companion|null[0]
+        final const val MIN_FRAMES // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.Companion.MIN_FRAMES|{}MIN_FRAMES[0]
+            final fun <get-MIN_FRAMES>(): kotlin/Int // com.letta.mobile.data.voice.speaker/ModelSpeakerVerifier.Companion.MIN_FRAMES.<get-MIN_FRAMES>|<get-MIN_FRAMES>(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerEmbedding { // com.letta.mobile.data.voice.speaker/SpeakerEmbedding|null[0]
+    final fun similarity(com.letta.mobile.data.voice.speaker/SpeakerEmbedding): kotlin/Float // com.letta.mobile.data.voice.speaker/SpeakerEmbedding.similarity|similarity(com.letta.mobile.data.voice.speaker.SpeakerEmbedding){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerEmbedding.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker/SpeakerEmbedding.Companion|null[0]
+        final fun mean(kotlin.collections/List<com.letta.mobile.data.voice.speaker/SpeakerEmbedding>): com.letta.mobile.data.voice.speaker/SpeakerEmbedding? // com.letta.mobile.data.voice.speaker/SpeakerEmbedding.Companion.mean|mean(kotlin.collections.List<com.letta.mobile.data.voice.speaker.SpeakerEmbedding>){}[0]
+        final fun normalized(kotlin/FloatArray): com.letta.mobile.data.voice.speaker/SpeakerEmbedding? // com.letta.mobile.data.voice.speaker/SpeakerEmbedding.Companion.normalized|normalized(kotlin.FloatArray){}[0]
+    }
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerEnrollment { // com.letta.mobile.data.voice.speaker/SpeakerEnrollment|null[0]
+    constructor <init>(com.letta.mobile.data.voice.speaker/SpeakerVerifier) // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.<init>|<init>(com.letta.mobile.data.voice.speaker.SpeakerVerifier){}[0]
+
+    final val accepted // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.accepted|{}accepted[0]
+        final fun <get-accepted>(): kotlin/Int // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.accepted.<get-accepted>|<get-accepted>(){}[0]
+    final val complete // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.complete|{}complete[0]
+        final fun <get-complete>(): kotlin/Boolean // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.complete.<get-complete>|<get-complete>(){}[0]
+
+    final fun finish(): com.letta.mobile.data.voice.speaker/SpeakerTemplate? // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.finish|finish(){}[0]
+    final suspend fun add(kotlin/ShortArray): com.letta.mobile.data.voice.speaker/EnrollmentStep // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.add|add(kotlin.ShortArray){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion|null[0]
+        final const val CONSISTENCY // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.CONSISTENCY|{}CONSISTENCY[0]
+            final fun <get-CONSISTENCY>(): kotlin/Float // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.CONSISTENCY.<get-CONSISTENCY>|<get-CONSISTENCY>(){}[0]
+        final const val MAX_CLIPPED // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MAX_CLIPPED|{}MAX_CLIPPED[0]
+            final fun <get-MAX_CLIPPED>(): kotlin/Double // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MAX_CLIPPED.<get-MAX_CLIPPED>|<get-MAX_CLIPPED>(){}[0]
+        final const val MAX_UTTERANCES // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MAX_UTTERANCES|{}MAX_UTTERANCES[0]
+            final fun <get-MAX_UTTERANCES>(): kotlin/Int // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MAX_UTTERANCES.<get-MAX_UTTERANCES>|<get-MAX_UTTERANCES>(){}[0]
+        final const val MIN_PEAK_DB // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_PEAK_DB|{}MIN_PEAK_DB[0]
+            final fun <get-MIN_PEAK_DB>(): kotlin/Double // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_PEAK_DB.<get-MIN_PEAK_DB>|<get-MIN_PEAK_DB>(){}[0]
+        final const val MIN_UTTERANCES // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_UTTERANCES|{}MIN_UTTERANCES[0]
+            final fun <get-MIN_UTTERANCES>(): kotlin/Int // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_UTTERANCES.<get-MIN_UTTERANCES>|<get-MIN_UTTERANCES>(){}[0]
+        final const val MIN_VOICED_MS // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_VOICED_MS|{}MIN_VOICED_MS[0]
+            final fun <get-MIN_VOICED_MS>(): kotlin/Int // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.MIN_VOICED_MS.<get-MIN_VOICED_MS>|<get-MIN_VOICED_MS>(){}[0]
+        final const val VOICED_DB // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.VOICED_DB|{}VOICED_DB[0]
+            final fun <get-VOICED_DB>(): kotlin/Double // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.VOICED_DB.<get-VOICED_DB>|<get-VOICED_DB>(){}[0]
+
+        final fun quality(kotlin/ShortArray): com.letta.mobile.data.voice.speaker/EnrollmentProblem? // com.letta.mobile.data.voice.speaker/SpeakerEnrollment.Companion.quality|quality(kotlin.ShortArray){}[0]
+    }
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerGate : com.letta.mobile.data.voice.speaker/BargeInGate { // com.letta.mobile.data.voice.speaker/SpeakerGate|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.voice.speaker/SpeakerVerifier?>, com.letta.mobile.data.voice.speaker/SpeakerTemplate, kotlin/Float, kotlin/Function1<com.letta.mobile.data.voice.speaker/SpeakerVerdict, kotlin/Unit> = ...) // com.letta.mobile.data.voice.speaker/SpeakerGate.<init>|<init>(kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.voice.speaker.SpeakerVerifier?>;com.letta.mobile.data.voice.speaker.SpeakerTemplate;kotlin.Float;kotlin.Function1<com.letta.mobile.data.voice.speaker.SpeakerVerdict,kotlin.Unit>){}[0]
+
+    final suspend fun admits(kotlin/ShortArray): kotlin/Boolean // com.letta.mobile.data.voice.speaker/SpeakerGate.admits|admits(kotlin.ShortArray){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker/SpeakerGate.Companion|null[0]
+        final const val DEFAULT_THRESHOLD // com.letta.mobile.data.voice.speaker/SpeakerGate.Companion.DEFAULT_THRESHOLD|{}DEFAULT_THRESHOLD[0]
+            final fun <get-DEFAULT_THRESHOLD>(): kotlin/Float // com.letta.mobile.data.voice.speaker/SpeakerGate.Companion.DEFAULT_THRESHOLD.<get-DEFAULT_THRESHOLD>|<get-DEFAULT_THRESHOLD>(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment { // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment|null[0]
+    constructor <init>(okio/FileSystem, okio/Path, com.letta.mobile.data.voice.speaker/SpeakerModelFactory) // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.<init>|<init>(okio.FileSystem;okio.Path;com.letta.mobile.data.voice.speaker.SpeakerModelFactory){}[0]
+
+    final val directory // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.directory|{}directory[0]
+        final fun <get-directory>(): okio/Path // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.directory.<get-directory>|<get-directory>(){}[0]
+    final val fileSystem // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.fileSystem|{}fileSystem[0]
+        final fun <get-fileSystem>(): okio/FileSystem // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.fileSystem.<get-fileSystem>|<get-fileSystem>(){}[0]
+    final val models // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.models|{}models[0]
+        final fun <get-models>(): com.letta.mobile.data.voice.speaker/SpeakerModelFactory // com.letta.mobile.data.voice.speaker/SpeakerModelEnvironment.models.<get-models>|<get-models>(){}[0]
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerTemplate { // com.letta.mobile.data.voice.speaker/SpeakerTemplate|null[0]
+    constructor <init>(kotlin/String, com.letta.mobile.data.voice.speaker/SpeakerEmbedding) // com.letta.mobile.data.voice.speaker/SpeakerTemplate.<init>|<init>(kotlin.String;com.letta.mobile.data.voice.speaker.SpeakerEmbedding){}[0]
+
+    final val embedding // com.letta.mobile.data.voice.speaker/SpeakerTemplate.embedding|{}embedding[0]
+        final fun <get-embedding>(): com.letta.mobile.data.voice.speaker/SpeakerEmbedding // com.letta.mobile.data.voice.speaker/SpeakerTemplate.embedding.<get-embedding>|<get-embedding>(){}[0]
+    final val modelId // com.letta.mobile.data.voice.speaker/SpeakerTemplate.modelId|{}modelId[0]
+        final fun <get-modelId>(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerTemplate.modelId.<get-modelId>|<get-modelId>(){}[0]
+
+    final fun toString(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerTemplate.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.voice.speaker/SpeakerVoice { // com.letta.mobile.data.voice.speaker/SpeakerVoice|null[0]
+    constructor <init>(com.letta.mobile.data.voice.speaker/SpeakerTemplates, com.letta.mobile.data.voice.speaker/SpeakerVerifierSource, kotlin/Function1<com.letta.mobile.data.voice.speaker/SpeakerVerdict, kotlin/Unit> = ...) // com.letta.mobile.data.voice.speaker/SpeakerVoice.<init>|<init>(com.letta.mobile.data.voice.speaker.SpeakerTemplates;com.letta.mobile.data.voice.speaker.SpeakerVerifierSource;kotlin.Function1<com.letta.mobile.data.voice.speaker.SpeakerVerdict,kotlin.Unit>){}[0]
+
+    final val template // com.letta.mobile.data.voice.speaker/SpeakerVoice.template|{}template[0]
+        final fun <get-template>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.speaker/SpeakerTemplate?> // com.letta.mobile.data.voice.speaker/SpeakerVoice.template.<get-template>|<get-template>(){}[0]
+
+    final fun forget() // com.letta.mobile.data.voice.speaker/SpeakerVoice.forget|forget(){}[0]
+    final fun gate(kotlin/Float): com.letta.mobile.data.voice.speaker/BargeInGate? // com.letta.mobile.data.voice.speaker/SpeakerVoice.gate|gate(kotlin.Float){}[0]
+    final fun save(com.letta.mobile.data.voice.speaker/SpeakerTemplate) // com.letta.mobile.data.voice.speaker/SpeakerVoice.save|save(com.letta.mobile.data.voice.speaker.SpeakerTemplate){}[0]
+    final fun warm(kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.voice.speaker/SpeakerVoice.warm|warm(kotlinx.coroutines.CoroutineScope){}[0]
+    final suspend fun enroll(): com.letta.mobile.data.voice.speaker/SpeakerEnrollment? // com.letta.mobile.data.voice.speaker/SpeakerVoice.enroll|enroll(){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion|null[0]
+        final val FORMAT // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): com.letta.mobile.data.voice.audio/AudioFrameFormat // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+        final val UTTERANCE // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion.UTTERANCE|{}UTTERANCE[0]
+            final fun <get-UTTERANCE>(): kotlin.time/Duration // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion.UTTERANCE.<get-UTTERANCE>|<get-UTTERANCE>(){}[0]
+
+        final suspend fun record(com.letta.mobile.data.voice.audio/AudioFrameSource, kotlin.time/Duration = ...): kotlin/ShortArray // com.letta.mobile.data.voice.speaker/SpeakerVoice.Companion.record|record(com.letta.mobile.data.voice.audio.AudioFrameSource;kotlin.time.Duration){}[0]
+    }
 }
 
 final class com.letta.mobile.data.voice.speech/SegmentSizing { // com.letta.mobile.data.voice.speech/SegmentSizing|null[0]
@@ -78063,8 +78302,12 @@ final class com.letta.mobile.data.voice.vad.ear/TranscriptPolicy { // com.letta.
 }
 
 final class com.letta.mobile.data.voice.vad.ear/VadEarConfig { // com.letta.mobile.data.voice.vad.ear/VadEarConfig|null[0]
-    constructor <init>(com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., com.letta.mobile.data.voice.vad/EndOfTurnPolicy = ..., com.letta.mobile.data.voice.vad/VadSensitivity = ..., com.letta.mobile.data.voice.vad/SpeechDetectorFactory? = ..., com.letta.mobile.data.voice.vad.ear/TranscriptPolicy = ..., com.letta.mobile.data.voice.vad.ear/EarObserver = ..., kotlin/Boolean = ..., kotlin.time/Duration = ..., com.letta.mobile.data.voice.vad.ear/LivePartials = ..., com.letta.mobile.data.voice.vad.ear/EarlyTurns = ...) // com.letta.mobile.data.voice.vad.ear/VadEarConfig.<init>|<init>(com.letta.mobile.data.voice.audio.AudioFrameFormat;com.letta.mobile.data.voice.vad.EndOfTurnPolicy;com.letta.mobile.data.voice.vad.VadSensitivity;com.letta.mobile.data.voice.vad.SpeechDetectorFactory?;com.letta.mobile.data.voice.vad.ear.TranscriptPolicy;com.letta.mobile.data.voice.vad.ear.EarObserver;kotlin.Boolean;kotlin.time.Duration;com.letta.mobile.data.voice.vad.ear.LivePartials;com.letta.mobile.data.voice.vad.ear.EarlyTurns){}[0]
+    constructor <init>(com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., com.letta.mobile.data.voice.vad/EndOfTurnPolicy = ..., com.letta.mobile.data.voice.vad/VadSensitivity = ..., com.letta.mobile.data.voice.vad/SpeechDetectorFactory? = ..., com.letta.mobile.data.voice.vad.ear/TranscriptPolicy = ..., com.letta.mobile.data.voice.vad.ear/EarObserver = ..., kotlin/Boolean = ..., kotlin.time/Duration = ..., com.letta.mobile.data.voice.vad.ear/LivePartials = ..., com.letta.mobile.data.voice.vad.ear/EarlyTurns = ..., com.letta.mobile.data.voice.speaker/BargeInGate? = ..., kotlin.time/Duration = ...) // com.letta.mobile.data.voice.vad.ear/VadEarConfig.<init>|<init>(com.letta.mobile.data.voice.audio.AudioFrameFormat;com.letta.mobile.data.voice.vad.EndOfTurnPolicy;com.letta.mobile.data.voice.vad.VadSensitivity;com.letta.mobile.data.voice.vad.SpeechDetectorFactory?;com.letta.mobile.data.voice.vad.ear.TranscriptPolicy;com.letta.mobile.data.voice.vad.ear.EarObserver;kotlin.Boolean;kotlin.time.Duration;com.letta.mobile.data.voice.vad.ear.LivePartials;com.letta.mobile.data.voice.vad.ear.EarlyTurns;com.letta.mobile.data.voice.speaker.BargeInGate?;kotlin.time.Duration){}[0]
 
+    final val bargeInGate // com.letta.mobile.data.voice.vad.ear/VadEarConfig.bargeInGate|{}bargeInGate[0]
+        final fun <get-bargeInGate>(): com.letta.mobile.data.voice.speaker/BargeInGate? // com.letta.mobile.data.voice.vad.ear/VadEarConfig.bargeInGate.<get-bargeInGate>|<get-bargeInGate>(){}[0]
+    final val bargeInWindow // com.letta.mobile.data.voice.vad.ear/VadEarConfig.bargeInWindow|{}bargeInWindow[0]
+        final fun <get-bargeInWindow>(): kotlin.time/Duration // com.letta.mobile.data.voice.vad.ear/VadEarConfig.bargeInWindow.<get-bargeInWindow>|<get-bargeInWindow>(){}[0]
     final val detectors // com.letta.mobile.data.voice.vad.ear/VadEarConfig.detectors|{}detectors[0]
         final fun <get-detectors>(): com.letta.mobile.data.voice.vad/SpeechDetectorFactory? // com.letta.mobile.data.voice.vad.ear/VadEarConfig.detectors.<get-detectors>|<get-detectors>(){}[0]
     final val early // com.letta.mobile.data.voice.vad.ear/VadEarConfig.early|{}early[0]
@@ -78088,6 +78331,8 @@ final class com.letta.mobile.data.voice.vad.ear/VadEarConfig { // com.letta.mobi
 
     final fun component1(): com.letta.mobile.data.voice.audio/AudioFrameFormat // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component1|component1(){}[0]
     final fun component10(): com.letta.mobile.data.voice.vad.ear/EarlyTurns // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component10|component10(){}[0]
+    final fun component11(): com.letta.mobile.data.voice.speaker/BargeInGate? // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component11|component11(){}[0]
+    final fun component12(): kotlin.time/Duration // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component12|component12(){}[0]
     final fun component2(): com.letta.mobile.data.voice.vad/EndOfTurnPolicy // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component2|component2(){}[0]
     final fun component3(): com.letta.mobile.data.voice.vad/VadSensitivity // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.voice.vad/SpeechDetectorFactory? // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component4|component4(){}[0]
@@ -78096,12 +78341,14 @@ final class com.letta.mobile.data.voice.vad.ear/VadEarConfig { // com.letta.mobi
     final fun component7(): kotlin/Boolean // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component7|component7(){}[0]
     final fun component8(): kotlin.time/Duration // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component8|component8(){}[0]
     final fun component9(): com.letta.mobile.data.voice.vad.ear/LivePartials // com.letta.mobile.data.voice.vad.ear/VadEarConfig.component9|component9(){}[0]
-    final fun copy(com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., com.letta.mobile.data.voice.vad/EndOfTurnPolicy = ..., com.letta.mobile.data.voice.vad/VadSensitivity = ..., com.letta.mobile.data.voice.vad/SpeechDetectorFactory? = ..., com.letta.mobile.data.voice.vad.ear/TranscriptPolicy = ..., com.letta.mobile.data.voice.vad.ear/EarObserver = ..., kotlin/Boolean = ..., kotlin.time/Duration = ..., com.letta.mobile.data.voice.vad.ear/LivePartials = ..., com.letta.mobile.data.voice.vad.ear/EarlyTurns = ...): com.letta.mobile.data.voice.vad.ear/VadEarConfig // com.letta.mobile.data.voice.vad.ear/VadEarConfig.copy|copy(com.letta.mobile.data.voice.audio.AudioFrameFormat;com.letta.mobile.data.voice.vad.EndOfTurnPolicy;com.letta.mobile.data.voice.vad.VadSensitivity;com.letta.mobile.data.voice.vad.SpeechDetectorFactory?;com.letta.mobile.data.voice.vad.ear.TranscriptPolicy;com.letta.mobile.data.voice.vad.ear.EarObserver;kotlin.Boolean;kotlin.time.Duration;com.letta.mobile.data.voice.vad.ear.LivePartials;com.letta.mobile.data.voice.vad.ear.EarlyTurns){}[0]
+    final fun copy(com.letta.mobile.data.voice.audio/AudioFrameFormat = ..., com.letta.mobile.data.voice.vad/EndOfTurnPolicy = ..., com.letta.mobile.data.voice.vad/VadSensitivity = ..., com.letta.mobile.data.voice.vad/SpeechDetectorFactory? = ..., com.letta.mobile.data.voice.vad.ear/TranscriptPolicy = ..., com.letta.mobile.data.voice.vad.ear/EarObserver = ..., kotlin/Boolean = ..., kotlin.time/Duration = ..., com.letta.mobile.data.voice.vad.ear/LivePartials = ..., com.letta.mobile.data.voice.vad.ear/EarlyTurns = ..., com.letta.mobile.data.voice.speaker/BargeInGate? = ..., kotlin.time/Duration = ...): com.letta.mobile.data.voice.vad.ear/VadEarConfig // com.letta.mobile.data.voice.vad.ear/VadEarConfig.copy|copy(com.letta.mobile.data.voice.audio.AudioFrameFormat;com.letta.mobile.data.voice.vad.EndOfTurnPolicy;com.letta.mobile.data.voice.vad.VadSensitivity;com.letta.mobile.data.voice.vad.SpeechDetectorFactory?;com.letta.mobile.data.voice.vad.ear.TranscriptPolicy;com.letta.mobile.data.voice.vad.ear.EarObserver;kotlin.Boolean;kotlin.time.Duration;com.letta.mobile.data.voice.vad.ear.LivePartials;com.letta.mobile.data.voice.vad.ear.EarlyTurns;com.letta.mobile.data.voice.speaker.BargeInGate?;kotlin.time.Duration){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.vad.ear/VadEarConfig.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.vad.ear/VadEarConfig.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.vad.ear/VadEarConfig.toString|toString(){}[0]
 
     final object Companion { // com.letta.mobile.data.voice.vad.ear/VadEarConfig.Companion|null[0]
+        final val DEFAULT_BARGE_IN_WINDOW // com.letta.mobile.data.voice.vad.ear/VadEarConfig.Companion.DEFAULT_BARGE_IN_WINDOW|{}DEFAULT_BARGE_IN_WINDOW[0]
+            final fun <get-DEFAULT_BARGE_IN_WINDOW>(): kotlin.time/Duration // com.letta.mobile.data.voice.vad.ear/VadEarConfig.Companion.DEFAULT_BARGE_IN_WINDOW.<get-DEFAULT_BARGE_IN_WINDOW>|<get-DEFAULT_BARGE_IN_WINDOW>(){}[0]
         final val DEFAULT_OUTPUT_TAIL // com.letta.mobile.data.voice.vad.ear/VadEarConfig.Companion.DEFAULT_OUTPUT_TAIL|{}DEFAULT_OUTPUT_TAIL[0]
             final fun <get-DEFAULT_OUTPUT_TAIL>(): kotlin.time/Duration // com.letta.mobile.data.voice.vad.ear/VadEarConfig.Companion.DEFAULT_OUTPUT_TAIL.<get-DEFAULT_OUTPUT_TAIL>|<get-DEFAULT_OUTPUT_TAIL>(){}[0]
     }
@@ -86034,6 +86281,8 @@ final object com.letta.mobile.data.clientstore/ClientStoreEntries { // com.letta
         final fun <get-ShellStateMirror>(): com.letta.mobile.data.clientstore/ClientStoreEntry // com.letta.mobile.data.clientstore/ClientStoreEntries.ShellStateMirror.<get-ShellStateMirror>|<get-ShellStateMirror>(){}[0]
     final val VoiceHostAudioAck // com.letta.mobile.data.clientstore/ClientStoreEntries.VoiceHostAudioAck|{}VoiceHostAudioAck[0]
         final fun <get-VoiceHostAudioAck>(): com.letta.mobile.data.clientstore/ClientStoreEntry // com.letta.mobile.data.clientstore/ClientStoreEntries.VoiceHostAudioAck.<get-VoiceHostAudioAck>|<get-VoiceHostAudioAck>(){}[0]
+    final val VoiceSpeakerTemplate // com.letta.mobile.data.clientstore/ClientStoreEntries.VoiceSpeakerTemplate|{}VoiceSpeakerTemplate[0]
+        final fun <get-VoiceSpeakerTemplate>(): com.letta.mobile.data.clientstore/ClientStoreEntry // com.letta.mobile.data.clientstore/ClientStoreEntries.VoiceSpeakerTemplate.<get-VoiceSpeakerTemplate>|<get-VoiceSpeakerTemplate>(){}[0]
     final val WebBackend // com.letta.mobile.data.clientstore/ClientStoreEntries.WebBackend|{}WebBackend[0]
         final fun <get-WebBackend>(): com.letta.mobile.data.clientstore/ClientStoreEntry // com.letta.mobile.data.clientstore/ClientStoreEntries.WebBackend.<get-WebBackend>|<get-WebBackend>(){}[0]
     final val all // com.letta.mobile.data.clientstore/ClientStoreEntries.all|{}all[0]
@@ -88751,6 +89000,7 @@ final object com.letta.mobile.data.voice.host.v2.live/LiveClientEvents { // com.
     final fun append(kotlin/String): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.append|append(kotlin.String){}[0]
     final fun cancelEnd(com.letta.mobile.data.voice.host.v2.base/EndProposalId): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.cancelEnd|cancelEnd(com.letta.mobile.data.voice.host.v2.base.EndProposalId){}[0]
     final fun cancelResponse(com.letta.mobile.data.voice.host.v2.live/LiveResponseId? = ...): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.cancelResponse|cancelResponse(com.letta.mobile.data.voice.host.v2.live.LiveResponseId?){}[0]
+    final fun declineBargeIn(com.letta.mobile.data.voice.host.v2.live/LiveItemId?): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.declineBargeIn|declineBargeIn(com.letta.mobile.data.voice.host.v2.live.LiveItemId?){}[0]
     final fun progress(com.letta.mobile.data.voice.host.v2.live/LiveItemId, com.letta.mobile.data.voice.host.v2.base/CallSample, kotlin.collections/List<com.letta.mobile.data.voice.host.v2.live/LiveDrop>, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.progress|progress(com.letta.mobile.data.voice.host.v2.live.LiveItemId;com.letta.mobile.data.voice.host.v2.base.CallSample;kotlin.collections.List<com.letta.mobile.data.voice.host.v2.live.LiveDrop>;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
     final fun truncate(com.letta.mobile.data.voice.host.v2.live/LiveItemId, com.letta.mobile.data.voice.host.v2.base/CallSample): com.letta.mobile.data.voice.host.v2.live/LiveEvent // com.letta.mobile.data.voice.host.v2.live/LiveClientEvents.truncate|truncate(com.letta.mobile.data.voice.host.v2.live.LiveItemId;com.letta.mobile.data.voice.host.v2.base.CallSample){}[0]
 }
@@ -88837,6 +89087,16 @@ final object com.letta.mobile.data.voice.session/ListeningChoice { // com.letta.
 
 final object com.letta.mobile.data.voice.session/VoiceEndpointRules { // com.letta.mobile.data.voice.session/VoiceEndpointRules|null[0]
     final fun problem(kotlin/String, kotlin/Boolean): com.letta.mobile.data.voice/VoiceErrorCode? // com.letta.mobile.data.voice.session/VoiceEndpointRules.problem|problem(kotlin.String;kotlin.Boolean){}[0]
+}
+
+final object com.letta.mobile.data.voice.speaker/SpeakerModels { // com.letta.mobile.data.voice.speaker/SpeakerModels|null[0]
+    final const val HOST_MODEL_ID // com.letta.mobile.data.voice.speaker/SpeakerModels.HOST_MODEL_ID|{}HOST_MODEL_ID[0]
+        final fun <get-HOST_MODEL_ID>(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerModels.HOST_MODEL_ID.<get-HOST_MODEL_ID>|<get-HOST_MODEL_ID>(){}[0]
+    final const val MODEL_ID // com.letta.mobile.data.voice.speaker/SpeakerModels.MODEL_ID|{}MODEL_ID[0]
+        final fun <get-MODEL_ID>(): kotlin/String // com.letta.mobile.data.voice.speaker/SpeakerModels.MODEL_ID.<get-MODEL_ID>|<get-MODEL_ID>(){}[0]
+
+    final val campPlus // com.letta.mobile.data.voice.speaker/SpeakerModels.campPlus|{}campPlus[0]
+        final fun <get-campPlus>(): com.letta.mobile.data.voice.wake.assets/WakeWordAsset // com.letta.mobile.data.voice.speaker/SpeakerModels.campPlus.<get-campPlus>|<get-campPlus>(){}[0]
 }
 
 final object com.letta.mobile.data.voice.tone/ToneCues { // com.letta.mobile.data.voice.tone/ToneCues|null[0]
@@ -90210,7 +90470,7 @@ final suspend fun com.letta.mobile.data.transport.appserver/openAppServerWebSock
 final suspend fun com.letta.mobile.ui.chat.render/chatSearchRemoteHits(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>): kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage> // com.letta.mobile.ui.chat.render/chatSearchRemoteHits|chatSearchRemoteHits(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>){}[0]
 final suspend inline fun <#A: kotlin/Any?> com.letta.mobile.util/runCatchingCancellable(kotlin.coroutines/SuspendFunction0<#A>): kotlin/Result<#A> // com.letta.mobile.util/runCatchingCancellable|runCatchingCancellable(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 
-// Targets: [mingwX64.hostNative]
+// Targets: [linuxX64.hostNative]
 final class com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta : kotlinx.atomicfu.locks/SynchronizedObject { // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // com.letta.mobile.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 

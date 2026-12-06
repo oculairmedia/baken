@@ -52,7 +52,7 @@ class SpeakerTemplateStore(private val settings: SecureSettingsStore) : SpeakerT
 
     private fun parse(stored: String): SpeakerTemplate? {
         val parts = stored.split(SEPARATOR)
-        if (parts.size != 3 || parts[0] != VERSION || parts[1] != SpeakerModels.MODEL_ID) return null
+        if (parts.size != 3 || parts.take(2) != listOf(VERSION, SpeakerModels.MODEL_ID)) return null
         val bytes = runCatching { Base64.decode(parts[2]) }.getOrNull() ?: return null
         if (bytes.size != DIMENSIONS * Float.SIZE_BYTES) return null
         val values = FloatArray(DIMENSIONS) { index ->

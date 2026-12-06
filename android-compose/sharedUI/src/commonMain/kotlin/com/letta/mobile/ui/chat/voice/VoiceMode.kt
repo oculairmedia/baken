@@ -35,6 +35,9 @@ import com.letta.mobile.data.voice.speaker.SpeakerVoice
 import com.letta.mobile.data.voice.speaker.clientstore.SpeakerTemplateStore
 import kotlinx.coroutines.flow.StateFlow
 
+/** Host connection and optional enrolled-speaker verification for this device. */
+class VoiceSetupHost(val link: HostVoiceLink, val speaker: SpeakerVoice?)
+
 /**
  * Voice mode's stored setup and its reachability check, shared by the chat (to start) and the
  * Settings page (to edit), with the speech server the host shares with every device ([shared], null
@@ -56,12 +59,13 @@ class VoiceSetupAccess(
     val catalog: (suspend (VoiceSetupDraft) -> SpeechCatalog)? = null,
     /** Optional host routing and device sensitivity settings. */
     val routing: VoiceRoutingSettings? = null,
+    internal val host: VoiceSetupHost? = null,
     /** Whether a draft's server answers: null when it does, else why not. */
-    internal val hostLink: HostVoiceLink? = null,
-    /** The enrolled voice that alone may interrupt replies; null where this platform cannot verify speakers or there is no host. */
-    val speaker: SpeakerVoice? = null,
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
+    internal val hostLink: HostVoiceLink? get() = host?.link
+    val speaker: SpeakerVoice? get() = host?.speaker
+
     /** Host-triage turns, over the same connection as live calls. */
     val hostTurns: HostTurnAccess? by lazy { hostLink?.turnAccess() }
 
@@ -116,7 +120,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
             audio?.speakerModel()?.let { model -> SpeakerVoice(SpeakerTemplateStore(settings), HostSpeakerModel(link, model)) }
         }
         VoiceSetupAccess(
-            store, echoCancelled, local, shared, wakeWords, catalog, hostLink = hostLink, speaker = speaker,
+            store, echoCancelled, local, shared, wakeWords, catalog, host = hostLink?.let { VoiceSetupHost(it, speaker) },
         ) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
