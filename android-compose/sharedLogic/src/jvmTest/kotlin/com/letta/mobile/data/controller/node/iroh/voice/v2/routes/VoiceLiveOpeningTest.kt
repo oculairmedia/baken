@@ -26,7 +26,8 @@ class VoiceLiveOpeningTest {
     @Test
     fun `late delegation is hidden only for a known opening call id`() {
         val added = """{"type":"response.output_item.added","response_id":"greeting","item":{"type":"function_call","call_id":"hidden"}}"""
-        val hidden = """{"type":"response.function_call_arguments.done","call_id":"hidden","name":"delegate_to_chat","arguments":"{\"request\":\"look this up\"}"}"""
+        val hidden = """{"type":"response.function_call_arguments.done","call_id":"hidden","name":"delegate_to_chat"""" +
+            ""","arguments":"{\"request\":\"look this up\"}"}"""
         val visible = hidden.replace("hidden", "visible")
         val frames = listOf(greeting, added, speech, hidden, reply, visible)
         assertEquals(listOf(speech, reply, visible), frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
