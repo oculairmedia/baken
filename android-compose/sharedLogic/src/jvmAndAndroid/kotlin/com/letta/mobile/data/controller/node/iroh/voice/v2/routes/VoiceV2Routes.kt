@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
@@ -57,13 +58,13 @@ internal class VoiceV2Routes(
         fun forHost(
             stateDirectory: Path,
             scope: CoroutineScope,
-            push: suspend (endpointId: String, frame: String) -> Boolean,
-            onConnectionClosed: ((String) -> Unit) -> Unit,
+            push: suspend (endpointId: TransportPeerId, frame: String) -> Boolean,
+            onConnectionClosed: ((TransportPeerId) -> Unit) -> Unit,
             client: AppServerClient? = null,
             live: VoiceLiveRoutes? = null,
         ): AdminRpcRoutes {
             val devices = ActiveVoiceDevices(PushedDeviceEvents(scope, push))
-            onConnectionClosed(devices::connectionClosed)
+            onConnectionClosed { devices.connectionClosed(it.value) }
             val decision = if (client != null && live != null) {
                 val store = ServiceCredentialRoutes.storeForHost(stateDirectory)
                 val engine = CIO.create()

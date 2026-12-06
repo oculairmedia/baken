@@ -22350,7 +22350,7 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint {
 	public final fun getAdminRpcRouter ()Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRouter;
 	public final fun isConversationViewed-LfPRSJk (Ljava/lang/String;)Z
 	public final fun nodeIdHex ()Ljava/lang/String;
-	public final fun pushToPeer (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun pushToPeer-__rHpzM (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start (Lcom/letta/mobile/data/controller/AppServerController;)V
 	public final fun ticketString ()Ljava/lang/String;
@@ -77157,7 +77157,7 @@ public final class com/letta/mobile/data/voice/audio/android/AndroidFrameSource 
 	public fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
 }
 
-public final class com/letta/mobile/data/voice/audio/android/AndroidVoiceAudio : com/letta/mobile/data/voice/session/VoiceAudio {
+public final class com/letta/mobile/data/voice/audio/android/AndroidVoiceAudio : com/letta/mobile/data/voice/audio/port/VoiceAudio {
 	public fun <init> (Landroid/content/Context;Z)V
 	public synthetic fun <init> (Landroid/content/Context;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
@@ -77410,6 +77410,25 @@ public final class com/letta/mobile/data/voice/audio/pcm/WavParse$Refused : com/
 	public final fun getCode ()Lcom/letta/mobile/data/voice/VoiceErrorCode;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/audio/port/VoiceAudio {
+	public abstract fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
+	public fun localRecognizer ()Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
+	public abstract fun microphone (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
+	public abstract fun speaker ()Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public fun wakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
+}
+
+public final class com/letta/mobile/data/voice/audio/port/VoiceAudio$DefaultImpls {
+	public static fun localRecognizer (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;)Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
+	public static fun speaker (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
+	public static fun wakeWords (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;)Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
+}
+
+public final class com/letta/mobile/data/voice/audio/port/VoiceAudioKt {
+	public static final fun getEchoCancelled (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;)Z
 }
 
 public final class com/letta/mobile/data/voice/catalog/SpeechCatalog {
@@ -81496,8 +81515,8 @@ public final class com/letta/mobile/data/voice/live/LiveVoiceTiming {
 }
 
 public final class com/letta/mobile/data/voice/live/call/HostLiveVoiceCalls : com/letta/mobile/data/voice/live/call/LiveVoiceCalls {
-	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lcom/letta/mobile/data/voice/audio/opus/OpusCodec;Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lcom/letta/mobile/data/voice/live/call/LiveVoiceCallRequest;)Lcom/letta/mobile/data/voice/live/LiveVoiceDriver;
 	public final fun getAvailable ()Z
 }
@@ -82061,8 +82080,8 @@ public final class com/letta/mobile/data/voice/pipeline/VoiceHostMouth : com/let
 }
 
 public final class com/letta/mobile/data/voice/pipeline/factory/HostTriageEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
-	public fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/EndpointVoiceEngineFactory;Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
 	public fun getLiveCalls ()Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
@@ -82115,7 +82134,7 @@ public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandby : com/l
 }
 
 public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandbyHolder : com/letta/mobile/data/voice/session/choice/WakeActivations {
-	public fun <init> (Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)V
 	public fun getActivations ()Lkotlinx/coroutines/flow/Flow;
 	public fun listening (Z)V
 	public fun reclaim ()V
@@ -82380,8 +82399,8 @@ public final class com/letta/mobile/data/voice/routing/WakeCatalogEntry {
 }
 
 public final class com/letta/mobile/data/voice/session/EndpointVoiceEngineFactory : com/letta/mobile/data/voice/session/VoiceEngineFactory {
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/audio/port/VoiceAudio;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lcom/letta/mobile/data/voice/session/VoiceEngineRequest;)Lcom/letta/mobile/data/voice/session/VoiceEngineSet;
 	public fun getLiveCalls ()Lcom/letta/mobile/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lcom/letta/mobile/data/voice/session/choice/WakeActivations;
@@ -82410,21 +82429,6 @@ public abstract interface class com/letta/mobile/data/voice/session/MicrophoneAc
 
 public final class com/letta/mobile/data/voice/session/MicrophoneAccess$Companion {
 	public final fun getGranted ()Lcom/letta/mobile/data/voice/session/MicrophoneAccess;
-}
-
-public abstract interface class com/letta/mobile/data/voice/session/VoiceAudio {
-	public abstract fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
-	public fun localRecognizer ()Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
-	public abstract fun microphone (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
-	public abstract fun speaker ()Lcom/letta/mobile/data/voice/audio/AudioPlayer;
-	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
-	public fun wakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
-}
-
-public final class com/letta/mobile/data/voice/session/VoiceAudio$DefaultImpls {
-	public static fun localRecognizer (Lcom/letta/mobile/data/voice/session/VoiceAudio;)Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
-	public static fun speaker (Lcom/letta/mobile/data/voice/session/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/voice/audio/AudioPlayer;
-	public static fun wakeWords (Lcom/letta/mobile/data/voice/session/VoiceAudio;)Lcom/letta/mobile/data/voice/session/choice/WakeWordEnvironment;
 }
 
 public abstract interface class com/letta/mobile/data/voice/session/VoiceChatSessions {
@@ -82606,10 +82610,6 @@ public final class com/letta/mobile/data/voice/session/VoiceModeState$WaitingFor
 	public fun getActive ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/voice/session/VoicePortsKt {
-	public static final fun getEchoCancelled (Lcom/letta/mobile/data/voice/session/VoiceAudio;)Z
 }
 
 public final class com/letta/mobile/data/voice/session/VoicePress : java/lang/Enum {

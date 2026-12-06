@@ -28,7 +28,7 @@ import com.letta.mobile.data.voice.session.VoicePress
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
-import com.letta.mobile.data.voice.session.echoCancelled
+import com.letta.mobile.data.voice.audio.port.echoCancelled
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -46,8 +46,6 @@ class VoiceSetupAccess(
     val localListening: LocalSpeechAvailability = LocalSpeechAvailability.UNAVAILABLE,
     /** The host's shared speech setup, reached over the host connection; null without one. */
     val shared: SharedVoiceSetup? = null,
-    /** The host's turns for the host-triage pipeline, over the same connection; null without one. */
-    val hostTurns: HostTurnAccess? = null,
     /** Where wake-word engines come from on this platform; null where voice mode offers no wake phrase. */
     val wakeWords: WakeWordProvider? = null,
     /** A draft's server's models and voices, asked directly with the key the draft would keep; null where not offered. */
@@ -58,6 +56,9 @@ class VoiceSetupAccess(
     internal val hostLink: HostVoiceLink? = null,
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
+    /** Host-triage turns, over the same connection as live calls. */
+    val hostTurns: HostTurnAccess? by lazy { hostLink?.turnAccess() }
+
     /** Moving this device's own server to the host; null without a host connection. */
     val migration: VoiceSetupMigration? by lazy { shared?.let { VoiceSetupMigration(store, it) } }
 }
@@ -91,7 +92,6 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val echoCancelled = audio?.echoCancelled == true
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
         val shared = hostLink?.let(::SharedVoiceSetup)
-        val hostTurns = hostLink?.turnAccess()
         // The wake phrase is offered only where this platform can run it and a host assigns the phrases.
         val wakeWords = hostLink?.let { link ->
             audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
@@ -99,7 +99,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog, hostLink = hostLink) { draft ->
+        VoiceSetupAccess(store, echoCancelled, local, shared, wakeWords, catalog, hostLink = hostLink) { draft ->
             store.check(draft, newSpeechHttpEngine())
         }
     }

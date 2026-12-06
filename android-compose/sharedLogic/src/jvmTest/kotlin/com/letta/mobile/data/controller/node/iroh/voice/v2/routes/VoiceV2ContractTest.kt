@@ -32,7 +32,7 @@ import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.responder.VoiceChatState
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
 import com.letta.mobile.data.voice.session.MicrophoneAccess
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.session.VoiceChatSessions
 import com.letta.mobile.data.voice.session.VoiceEngineFactory
 import com.letta.mobile.data.voice.session.VoiceEngineRequest

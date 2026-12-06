@@ -1,7 +1,7 @@
 package com.letta.mobile.data.voice.pipeline.wake
 
 import com.letta.mobile.data.voice.activation.VoiceActivationEvent
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.session.choice.WakeActivations
 import com.letta.mobile.data.voice.session.choice.WakeWordProvider
 import kotlinx.coroutines.CoroutineScope

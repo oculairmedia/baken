@@ -175,7 +175,7 @@ object SettingsScope {
     fun ChoiceRow(row: SettingsRow.Choice) {
         val lock = LocalSettingsLock.current
         if (LocalProviderSettingsRows.current) {
-            ProviderRowSurface { ProviderListChoice(row, lock) }
+            ProviderRowSurface { ListChoice(row, lock) }
         } else {
             when {
                 row.segmentedOn(LocalLettaHost.current.input) -> SegmentedChoice(row, lock)
@@ -202,13 +202,14 @@ object SettingsScope {
             focus.requestFocus()
             overlays?.showPasteBlockedHint()
         }
-        if (LocalProviderSettingsRows.current) {
-            val scheme = MaterialTheme.colorScheme
+        val providerStyle = LocalProviderSettingsRows.current
+        val scheme = MaterialTheme.colorScheme
+        val field: @Composable () -> Unit = {
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,
-                label = { Text(row.title) },
+                label = if (providerStyle) ({ Text(row.title) }) else null,
                 placeholder = row.placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 isError = problem != null,
                 supportingText = fieldSupport(row, problem),
@@ -217,34 +218,24 @@ object SettingsScope {
                 visualTransformation = if (row.secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = if (row.numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
                 trailingIcon = fieldTrailing(row, FieldExtras(paste, revealed, { revealed = !revealed }, onValueChange, onPasteBlocked)),
-                colors = OutlinedTextFieldDefaults.colors(
+                colors = if (providerStyle) OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = scheme.surfaceContainer,
                     focusedContainerColor = scheme.surfaceContainer,
                     unfocusedBorderColor = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA),
                     focusedBorderColor = scheme.outline,
                     focusedLabelColor = scheme.onSurfaceVariant,
                     cursorColor = scheme.onSurface,
-                ),
+                ) else OutlinedTextFieldDefaults.colors(),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
             )
-            return
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Text(row.title, style = MaterialTheme.typography.labelLarge)
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                placeholder = row.placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                isError = problem != null,
-                supportingText = fieldSupport(row, problem),
-                singleLine = row.lines <= 1,
-                minLines = row.lines.coerceAtLeast(1),
-                visualTransformation = if (row.secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = if (row.numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-                trailingIcon = fieldTrailing(row, FieldExtras(paste, revealed, { revealed = !revealed }, onValueChange, onPasteBlocked)),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
-            )
+        if (providerStyle) {
+            field()
+        } else {
+            Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                Text(row.title, style = MaterialTheme.typography.labelLarge)
+                field()
+            }
         }
     }
 
@@ -486,25 +477,12 @@ private fun RadioChoice(row: SettingsRow.Choice, lock: String?) {
 }
 
 @Composable
-private fun ProviderListChoice(row: SettingsRow.Choice, lock: String?) {
+private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
     val enabled = row.enabled && lock == null
     var open by remember { mutableStateOf(false) }
     val current = row.options.firstOrNull { it.key == row.selected }
-    Box {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.DropdownList) { open = true }
-                .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(row.title, style = MaterialTheme.typography.bodyLarge)
-                val detail = listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, lock ?: row.supporting ?: current?.description)
-                    .distinct().joinToString(" - ")
-                if (detail.isNotEmpty()) ProviderHint(detail)
-            }
-            LettaNavChevron()
-        }
+    val interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+    val picker: @Composable () -> Unit = {
         if (open) {
             ChoicePicker(row, onPick = { picked ->
                 open = false
@@ -512,33 +490,41 @@ private fun ProviderListChoice(row: SettingsRow.Choice, lock: String?) {
             }, onDismiss = { open = false })
         }
     }
-}
-
-@Composable
-private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
-    val enabled = row.enabled && lock == null
-    var open by remember { mutableStateOf(false) }
-    val current = row.options.firstOrNull { it.key == row.selected }
-    SettingsRowFrame(
-        tag = SettingsSectionTags.ROW_PREFIX + row.key,
-        words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
-        enabled = enabled,
-        interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true },
-    ) {
+    if (LocalProviderSettingsRows.current) {
         Box {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-                Text(
-                    current?.label.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().then(interaction)
+                    .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                    val detail = listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, lock ?: row.supporting ?: current?.description)
+                        .distinct().joinToString(" - ")
+                    if (detail.isNotEmpty()) ProviderHint(detail)
+                }
                 LettaNavChevron()
             }
-            if (open) {
-                ChoicePicker(row, onPick = { picked ->
-                    open = false
-                    if (picked != row.selected) row.onSelect(picked)
-                }, onDismiss = { open = false })
+            picker()
+        }
+    } else {
+        SettingsRowFrame(
+            tag = SettingsSectionTags.ROW_PREFIX + row.key,
+            words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
+            enabled = enabled,
+            interaction = interaction,
+        ) {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                    Text(
+                        current?.label.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LettaNavChevron()
+                }
+                picker()
             }
         }
     }

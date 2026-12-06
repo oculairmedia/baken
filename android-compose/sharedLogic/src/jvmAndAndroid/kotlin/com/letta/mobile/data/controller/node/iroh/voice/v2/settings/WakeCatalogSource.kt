@@ -115,7 +115,9 @@ internal class DirectoryWakeCatalog(private val directory: Path) : WakeCatalogSo
 
     private fun declared(): List<WakeManifestEntry> {
         val path = directory.resolve(CATALOG_FILE)
-        val text = runCatching { if (Files.isRegularFile(path)) Files.readString(path) else null }.getOrNull() ?: return emptyList()
+        val text = runCatching {
+            if (Files.isRegularFile(path)) Files.newBufferedReader(path, Charsets.UTF_8).use { it.readText() } else null
+        }.getOrNull() ?: return emptyList()
         val file = runCatching {
             LettaJson.persisted.decodeFromString(WakeCatalogFile.serializer(), text)
         }.getOrNull() ?: return emptyList()

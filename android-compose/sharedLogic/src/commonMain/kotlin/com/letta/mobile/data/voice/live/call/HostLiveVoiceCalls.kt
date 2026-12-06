@@ -39,7 +39,7 @@ import com.letta.mobile.data.voice.live.LiveVoiceMark
 import com.letta.mobile.data.voice.live.LiveVoiceRole
 import com.letta.mobile.data.voice.live.LiveVoiceSession
 import com.letta.mobile.data.voice.live.LiveVoiceTiming
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
