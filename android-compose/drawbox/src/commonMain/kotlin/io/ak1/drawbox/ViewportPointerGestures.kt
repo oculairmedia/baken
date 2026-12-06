@@ -31,18 +31,38 @@ private class ViewportPointerGestures(
 
     fun handle(event: PointerEvent) {
         val change = event.unconsumedChange() ?: return
-        val intent = viewportPointerIntent(event, change)
-        val isWheel = event.type == PointerEventType.Scroll
-        if (intent == null && !isWheel) return
-
-        if (isWheel && intent is Intent.PanBy && !event.keyboardModifiers.isShiftPressed) {
-            trackWheelPan(change, intent.delta)
+        val intent = if (event.type == PointerEventType.Scroll) {
+            handleWheel(event, change)
         } else {
-            // Native pan includes any OS momentum. A modified wheel event ends the prior burst, too.
+            val nativeIntent = nativeViewportIntent(event.type, change) ?: return
+            // Native pan includes any OS momentum.
             wheelFling.stop()
+            nativeIntent
         }
         intent?.let(onIntent)
         change.consume()
+    }
+
+    private fun handleWheel(event: PointerEvent, change: PointerInputChange): Intent? {
+        val delta = change.scrollDelta
+        val modifiers = event.keyboardModifiers
+        return when {
+            modifiers.isCtrlPressed -> {
+                wheelFling.stop()
+                if (delta.y == 0f) null else Intent.ZoomBy(if (delta.y < 0f) 1.1f else 1f / 1.1f, change.position)
+            }
+            modifiers.isShiftPressed -> {
+                wheelFling.stop()
+                // A shifted wheel may already report a horizontal delta.
+                val sideways = if (delta.x != 0f) delta.x else delta.y
+                Intent.PanBy(Offset(-sideways * 50f, 0f))
+            }
+            else -> {
+                val step = delta * -50f
+                trackWheelPan(change, step)
+                Intent.PanBy(step)
+            }
+        }
     }
 
     private fun trackWheelPan(change: PointerInputChange, step: Offset) {
@@ -60,26 +80,13 @@ private class ViewportPointerGestures(
 
 private fun PointerEvent.unconsumedChange(): PointerInputChange? = changes.firstOrNull()?.takeUnless { it.isConsumed }
 
-private fun viewportPointerIntent(event: PointerEvent, change: PointerInputChange): Intent? = when (event.type) {
+private fun nativeViewportIntent(type: PointerEventType, change: PointerInputChange): Intent? = when (type) {
     // Native pan is already in pixels. Its sign matches scrollDelta, so the viewport moves opposite.
     PointerEventType.PanMove -> Intent.PanBy(-change.panOffset)
     PointerEventType.ScaleChange -> change.scaleFactor.takeIf { it != 1f }?.let {
         Intent.ZoomBy(it, change.position)
     }
-    PointerEventType.Scroll -> wheelViewportIntent(event, change.scrollDelta, change.position)
     else -> null
-}
-
-private fun wheelViewportIntent(event: PointerEvent, delta: Offset, position: Offset): Intent? = when {
-    event.keyboardModifiers.isCtrlPressed -> {
-        if (delta.y == 0f) null else Intent.ZoomBy(if (delta.y < 0f) 1.1f else 1f / 1.1f, position)
-    }
-    event.keyboardModifiers.isShiftPressed -> {
-        // A shifted wheel may already report a horizontal delta.
-        val sideways = if (delta.x != 0f) delta.x else delta.y
-        Intent.PanBy(Offset(-sideways * 50f, 0f))
-    }
-    else -> Intent.PanBy(delta * -50f)
 }
 
 /** A classic wheel reports whole notches on one axis, while a trackpad also reports fractions or both axes. */
