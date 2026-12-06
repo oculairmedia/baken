@@ -6,7 +6,6 @@ import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
-import io.ak1.drawbox.testinput.gestureEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

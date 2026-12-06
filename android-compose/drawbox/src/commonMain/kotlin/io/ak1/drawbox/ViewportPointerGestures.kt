@@ -1,18 +1,28 @@
 package io.ak1.drawbox
 
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.presentation.PanFling
 import kotlin.math.abs
 import kotlin.math.round
 
-/** Board gestures and wheel burst state for one pointer input coroutine. */
-internal class ViewportPointerGestures(
+/** Routes board wheel and native trackpad events for the lifetime of the pointer input coroutine. */
+internal fun Modifier.viewportPointerGestures(wheelFling: PanFling, onIntent: (Intent) -> Unit): Modifier =
+    pointerInput(wheelFling) {
+        val gestures = ViewportPointerGestures(wheelFling, onIntent)
+        awaitPointerEventScope {
+            while (true) gestures.handle(awaitPointerEvent())
+        }
+    }
+
+private class ViewportPointerGestures(
     private val wheelFling: PanFling,
     private val onIntent: (Intent) -> Unit,
 ) {
@@ -49,9 +59,6 @@ internal class ViewportPointerGestures(
 }
 
 private fun PointerEvent.unconsumedChange(): PointerInputChange? = changes.firstOrNull()?.takeUnless { it.isConsumed }
-
-internal fun viewportPointerIntent(event: PointerEvent): Intent? =
-    event.unconsumedChange()?.let { viewportPointerIntent(event, it) }
 
 private fun viewportPointerIntent(event: PointerEvent, change: PointerInputChange): Intent? = when (event.type) {
     // Native pan is already in pixels. Its sign matches scrollDelta, so the viewport moves opposite.

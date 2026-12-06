@@ -4,7 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.letta.mobile.data.memory.graph.MemoryGraphPoint
 import com.letta.mobile.data.memory.graph.MemoryGraphZoomLimits
-import io.ak1.drawbox.testinput.gestureEvent
+import com.letta.mobile.ui.canvas.gestureEvent
 import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertEquals

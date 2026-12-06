@@ -48,7 +48,10 @@ kotlin {
         }
 
         jvmTest {
-            kotlin.srcDir("src/jvmTestFixtures/kotlin")
+            dependencies {
+                implementation(libs.compose.desktop.ui.test)
+                implementation(compose.desktop.currentOs)
+            }
         }
 
         commonTest {

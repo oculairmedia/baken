@@ -176,8 +176,6 @@ kotlin {
         }
 
         jvmTest {
-            // Use the same synthetic Compose pointer events as DrawBox's JVM tests.
-            kotlin.srcDir(rootProject.layout.projectDirectory.dir("drawbox/src/jvmTestFixtures/kotlin"))
             dependencies {
                 // Model-control UI tests and their light/dark render snapshots (letta-mobile-w4q4p.6.1).
                 implementation(libs.compose.desktop.ui.test)
