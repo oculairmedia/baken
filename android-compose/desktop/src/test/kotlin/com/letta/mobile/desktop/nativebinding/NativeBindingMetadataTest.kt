@@ -6,6 +6,7 @@ import com.sun.jna.Structure
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -29,8 +30,11 @@ class NativeBindingMetadataTest {
         Json.parseToJsonElement(text).jsonObject
     }
 
-    private val registered: Set<String> by lazy {
-        metadata.getValue("reflection").jsonArray.mapNotNull { (it.jsonObject["type"] as? JsonPrimitive)?.content }.toSet()
+    private val registered: Map<String, JsonObject> by lazy {
+        metadata.getValue("reflection").jsonArray.mapNotNull { entry ->
+            val record = entry.jsonObject
+            (record["type"] as? JsonPrimitive)?.content?.let { it to record }
+        }.toMap()
     }
 
     private val proxies: Set<String> by lazy {
@@ -43,8 +47,30 @@ class NativeBindingMetadataTest {
     fun everyIrohBindingClassNativeCodeReachesIsRegistered() = assertJnaBindingCovered("computer.iroh.Endpoint")
 
     @Test
-    fun everyRustCoreBindingClassNativeCodeReachesIsRegistered() =
-        assertJnaBindingCovered("com.letta.mobile.core.ffi.RustBuffer")
+    fun everyRustCoreBindingClassNativeCodeReachesIsRegistered() {
+        val pkg = "com.letta.mobile.core.ffi"
+        assertJnaBindingCovered("$pkg.RustBuffer")
+        val classes = classesBeside("$pkg.RustBuffer", pkg)
+        for (name in listOf("RustBuffer", "RustBuffer\$ByValue", "UniffiRustCallStatus")) {
+            assertFlags("$pkg.$name", "jniAccessible", "allPublicFields", "allDeclaredFields", "allDeclaredConstructors")
+        }
+        for (trait in listOf("RuntimeHost", "PlatformHooks", "MembershipListener")) {
+            val callbacks = classes.filter { it.simpleName.startsWith("UniffiCallbackInterface$trait") }
+            assertTrue(callbacks.isNotEmpty(), "no JNA callbacks found for $trait")
+            callbacks.forEach { assertFlags(it.name, "jniAccessible", "allPublicMethods") }
+            assertFlags("$pkg.UniffiVTableCallbackInterface$trait", "jniAccessible", "allPublicFields")
+        }
+        for (name in listOf("IntegrityCheckingUniffiLib", "UniffiLib")) {
+            assertFlags("$pkg.$name", "jniAccessible", "allDeclaredMethods")
+        }
+    }
+
+    private fun assertFlags(name: String, vararg flags: String) {
+        val registration = registered[name] ?: fail("$name is missing from native-image metadata")
+        for (flag in flags) {
+            assertTrue(registration[flag]?.jsonPrimitive?.boolean == true, "$name needs $flag")
+        }
+    }
 
     @Test
     fun everyAutomergeClassIsRegisteredForJni() {
