@@ -228,6 +228,8 @@ internal object UiAuditFixtures {
                 status = "paused",
             ),
         ),
+        // Opened from Ada's panel, as the shell opens it.
+        focusedAgentId = "agent-a",
         canCreate = true,
     )
 

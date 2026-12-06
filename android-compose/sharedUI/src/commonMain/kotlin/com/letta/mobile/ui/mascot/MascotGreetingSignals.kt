@@ -5,6 +5,7 @@ import com.letta.mobile.data.home.greeting.GreetingRunTally
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.presence.AgentActivityKind
 import com.letta.mobile.data.presence.AgentPresence
+import com.letta.mobile.data.presence.RunEdges
 
 /*
  * What the Home greeting reads from an agent's presence, folded here beside the director's own
@@ -29,3 +30,34 @@ internal fun AgentPresence?.greetingMood(): GreetingMood = when {
     dreaming -> GreetingMood.ASLEEP
     else -> GreetingMood.IDLE
 }
+
+/**
+ * What the app knows about [agent], as label/value rows for the greeting's stats card. Edge counts
+ * cover currently tracked conversations; the favourite comes from the app's tool tally.
+ */
+internal fun MascotIdentityRegistry.greetingLiveFacts(agent: AgentId): List<Pair<String, String>> {
+    val now = presence[agent.value]
+    val edges = now?.edges ?: RunEdges.NONE
+    val favourite = toolUses[agent.value].orEmpty().entries
+        .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key })?.key
+    return listOf(
+        "Mood" to now.moodLine(),
+        "Messages" to "${edges.sent} in tracked chats",
+        "Tools used" to "${edges.toolsStarted} calls",
+        "Favourite" to (favourite ?: NOTHING_YET),
+        "Runs" to "${edges.completed} done · ${edges.failed + edges.cancelled} missed",
+    )
+}
+
+/** The mood as a playful line, naming the tool in hand when there is one. */
+private fun AgentPresence?.moodLine(): String = when (greetingMood()) {
+    GreetingMood.WORKING -> this?.toolName?.let { "Busy with $it" } ?: "Hard at work"
+    GreetingMood.THINKING -> "Deep in thought"
+    GreetingMood.WAITING -> "Waiting on you"
+    GreetingMood.ERROR -> "Hit a snag"
+    GreetingMood.ASLEEP -> "Dreaming"
+    GreetingMood.OFFLINE -> "Out of reach"
+    else -> "Taking it easy"
+}
+
+private const val NOTHING_YET = "Nothing yet"

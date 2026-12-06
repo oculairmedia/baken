@@ -1,0 +1,258 @@
+package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
+
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
+import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
+import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.adminError
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
+import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceDelegation
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
+import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
+import com.letta.mobile.data.transport.identity.TransportPeerId
+import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.live.CallStateKind
+import com.letta.mobile.data.voice.host.v2.live.LiveAudioFormat
+import com.letta.mobile.data.voice.host.v2.live.LiveEndRequest
+import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
+import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
+import com.letta.mobile.data.voice.host.v2.live.LiveStateResult
+import com.letta.mobile.data.voice.host.v2.live.LiveTransport
+import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
+import computer.iroh.Connection
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
+import java.util.UUID
+import kotlin.time.TimeSource
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
+
+internal class VoiceLiveAppServer(val conversations: VoiceConversations, val turns: VoiceTurns? = null)
+
+/** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
+internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
+    private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
+        val conversation = CompletableDeferred<ConversationId>()
+        val attached = AtomicBoolean(false)
+        val job = Job()
+    }
+
+    private val client = HttpClient(CIO) { install(WebSockets) }
+    private val current = AtomicReference<Call?>()
+    private lateinit var devices: ActiveVoiceDevices
+    private var turns: VoiceTurns? = null
+    private lateinit var arbiter: AtomicBoolean
+    override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
+
+    init { scope.coroutineContext[Job]?.invokeOnCompletion { client.close() } }
+
+    fun register(
+        router: AdminRpcRouter,
+        registry: ActiveVoiceDevices,
+        busy: AtomicBoolean,
+        appServer: VoiceLiveAppServer,
+        liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>? = { _, _ -> null },
+        settings: suspend () -> HostVoiceV2Settings,
+        grants: VoiceGrantsReader,
+    ) {
+        turns = appServer.turns
+        devices = registry
+        arbiter = busy
+        devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
+        registerStart(router, appServer.conversations, liveSeed, settings, grants)
+        router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
+            val peer = context.voicePeer()
+            val request = voiceParams(LiveEndRequest.serializer(), params)
+            current.get()?.takeIf { it.peer == peer && it.id == request.callId }?.let(::end)
+            JsonObject(emptyMap())
+        }
+        router.registerScoped(HostVoiceV2Wire.LIVE_STATE) { _, context ->
+            val peer = context.voicePeer(IrohPeerCapabilities.CHAT_READ)
+            val call = current.get()?.takeIf { it.peer == peer }
+            val state = when {
+                call == null -> CallStateKind.NONE
+                call.attached.get() -> CallStateKind.LIVE
+                else -> CallStateKind.CONNECTING
+            }
+            voiceWire(LiveStateResult.serializer(), LiveStateResult(call?.id, state))
+        }
+    }
+
+    private fun registerStart(
+        router: AdminRpcRouter,
+        conversations: VoiceConversations,
+        liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>?,
+        settings: suspend () -> HostVoiceV2Settings,
+        grants: VoiceGrantsReader,
+    ) {
+        router.registerScoped(HostVoiceV2Wire.LIVE_START) { params, context ->
+            val peer = context.voicePeer()
+            val epoch = (devices.stand(peer) as? DeviceStand.Active)?.epoch ?: adminError("voice.v2.standby")
+            val request = voiceParams(LiveStartRequest.serializer(), params)
+            val configured = settings()
+            if (!grants.get().audioForTranscription) adminError("voice.consent_required")
+            val seed = request.turnId?.let { turn ->
+                liveSeed(peer, turn) ?: run {
+                    Telemetry.event(TAG, "live.seed", "state" attr "unknown_turn", "turnId" attr turn.value)
+                    adminError("voice.v2.unknown_turn")
+                }
+            }
+            if (seed != null && context.authorizedAgentIds?.contains(seed.first.value) == false) adminError("forbidden")
+            if (request.seedAudio != null) adminError("voice.invalid_request")
+            val target = request.target ?: TurnTarget()
+            val agent = seed?.first ?: voiceTarget(configured, target, context.authorizedAgentIds).toAgentId()
+            if (!arbiter.compareAndSet(false, true)) adminError("voice.busy")
+            val call = Call(peer, epoch, VoiceCallId("call-${UUID.randomUUID()}"), seed?.third, agent)
+            Telemetry.event(
+                TAG, "live.seed", "callId" attr call.id.value, "turnId" attr request.turnId?.value,
+                "state" attr if (seed == null) "absent" else "accepted", "seedChars" attr seed?.third?.length,
+            )
+            current.set(call)
+            var started = false
+            try {
+                val conversation = seed?.second ?: conversations.conversationFor(
+                    agent, target.focus?.takeIf { it.agentId.toAgentId() == agent }?.conversationId?.toConversationId(),
+                )
+                if (!devices.isActive(peer, epoch)) adminError("voice.v2.standby")
+                call.conversation.complete(conversation)
+                scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
+                voiceWire(
+                    LiveStartResult.serializer(),
+                    LiveStartResult(
+                        call.id, agent.toVoiceAgentId(), conversation.toVoiceConversationId(),
+                        LiveTransport(audioFormat = LiveAudioFormat.OPUS),
+                    ),
+                ).also { started = true }
+            } finally {
+                if (!started) end(call)
+            }
+        }
+    }
+
+    private fun end(call: Call) {
+        if (current.compareAndSet(call, null)) {
+            call.job.cancel()
+            arbiter.set(false)
+        }
+    }
+
+    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = current.get()?.let {
+        it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch)
+    } == true
+
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+        val call = current.get()?.takeIf { it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch) } ?: return
+        if (!call.attached.compareAndSet(false, true)) return
+        try {
+            coroutineScope {
+                val relay = launch { relay(connection, call) }
+                val ended = call.job.invokeOnCompletion { relay.cancel() }
+                try { relay.join() } finally { ended.dispose() }
+            }
+        } finally {
+            end(call)
+        }
+    }
+
+    private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
+        val seed = call.seed
+        val started = TimeSource.Monotonic.markNow()
+        val conversation = call.conversation.await()
+        withTimeout(10_000) { connection.acceptBi() }.use { stream ->
+            val session = withTimeout(10_000) { client.webSocketSession(url) }
+            val sendLock = Mutex()
+            suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
+            val delegation = LiveVoiceDelegation(
+                this, call.agent, conversation, turns, { session.send(Frame.Text(it)) }, ::toDevice,
+            )
+            val upload = launch {
+                try {
+                    if (seed != null) {
+                        session.send(Frame.Text(realtimeSeed(seed)))
+                        Telemetry.event(
+                            TAG, "live.seedSent", "callId" attr call.id.value,
+                            "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
+                        )
+                    }
+                    IrohFrameCodec.readAll(stream.recv()) {
+                        if (LiveVoiceDelegation.acceptsDeviceEvent(it)) session.send(Frame.Text(it))
+                    }
+                } finally {
+                    session.cancel()
+                }
+            }
+            val opening = LiveOpeningFilter(seeded = seed != null)
+            try {
+                var answered = false
+                for (frame in session.incoming) if (frame is Frame.Text) {
+                    val raw = frame.readText()
+                    if (opening.drops(raw)) continue
+                    if (!answered && FIRST_RESPONSE.any { it in raw }) {
+                        answered = true
+                        Telemetry.event(
+                            TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (seed != null),
+                            "atMs" attr started.elapsedNow().inWholeMilliseconds,
+                        )
+                    }
+                    if (!delegation.consume(raw)) toDevice(raw)
+                }
+            } finally {
+                if (opening.droppedFrames > 0) {
+                    Telemetry.event(
+                        TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames,
+                    )
+                }
+                delegation.cancel()
+                upload.cancel()
+                session.cancel()
+            }
+        }
+    }
+}
+
+private const val TAG = "VoiceLive"
+
+/** The event types that mean the model began answering; matched on the raw frame, which is never logged. */
+private val FIRST_RESPONSE = listOf("\"response.created\"", "\"response.audio.delta\"")
+
+private fun realtimeSeed(text: String): String = buildJsonObject {
+    put("type", "conversation.item.create")
+    putJsonObject("item") {
+        put("type", "message")
+        put("role", "user")
+        putJsonArray("content") {
+            addJsonObject { put("type", "input_text"); put("text", text) }
+        }
+    }
+}.toString()

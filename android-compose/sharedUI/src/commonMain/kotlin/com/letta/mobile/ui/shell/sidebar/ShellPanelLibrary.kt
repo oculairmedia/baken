@@ -3,10 +3,17 @@ package com.letta.mobile.ui.shell.sidebar
 import com.letta.mobile.ui.components.LocalObjectVerbs
 import com.letta.mobile.ui.components.ObjectVerbMenus
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,11 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.letta.mobile.data.lens.WorkPlayLens
-import com.letta.mobile.ui.components.foundation.LettaChipTab
+import com.letta.mobile.ui.components.choice.LettaSegment
+import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
+import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
-import com.letta.mobile.ui.components.foundation.LettaSectionLabel
+import com.letta.mobile.ui.components.motion.LettaPanelMotion
 import com.letta.mobile.ui.components.list.RosterActions
 import com.letta.mobile.ui.components.list.RosterLayout
 import com.letta.mobile.ui.components.list.RosterList
@@ -28,6 +38,7 @@ import com.letta.mobile.ui.components.list.RosterOptions
 import com.letta.mobile.ui.components.list.RosterRename
 import com.letta.mobile.ui.components.list.RosterRowState
 import com.letta.mobile.ui.components.list.RosterSection
+import com.letta.mobile.ui.components.list.RosterSections
 import com.letta.mobile.ui.components.list.RosterSelection
 import com.letta.mobile.ui.components.list.RosterSpec
 import com.letta.mobile.ui.components.list.rememberRosterListState
@@ -53,30 +64,78 @@ internal sealed interface ShellPanelItem {
 }
 
 /**
- * The panel's two sections: the conversations (their header sits above, with the filter), then
- * the canvases, which end their header with [canvasHeaderEnd] (New canvas) when the host has one.
+ * The library's sections: the conversations (the pinned ones under "Pinned", the rest under the
+ * lens's recent header), then the canvases, which end their header with [canvasHeaderEnd] (New
+ * canvas) when the host has one. With [onJump] and a conversation to scroll past, the first
+ * conversation header ends with the jump to the canvases; [onJump] gets the Canvases header's line.
  */
 internal fun shellPanelSections(
     state: ShellAgentPanelState,
     canvasHeaderEnd: (@Composable () -> Unit)? = null,
-): List<RosterSection<ShellPanelItem>> = listOf(
-    RosterSection(key = "chats", items = state.conversations.map(ShellPanelItem::Chat), emptyHint = "No chats"),
-    RosterSection(
+    onJump: ((line: Int) -> Unit)? = null,
+): List<RosterSection<ShellPanelItem>> {
+    val canvases = RosterSection<ShellPanelItem>(
         key = CANVASES_SECTION,
         items = state.canvases.map(ShellPanelItem::Canvas),
         title = "Canvases",
         emptyHint = "No canvases",
         headerEnd = canvasHeaderEnd,
-    ),
-)
+    )
+    val sections = chatSections(state) + canvases
+    val line = canvasesLine(sections)
+    if (onJump == null || state.conversations.isEmpty() || line < 0) return sections
+    val jump: @Composable () -> Unit = { CanvasJumpButton { onJump(line) } }
+    return listOf(sections.first().copy(headerEnd = jump)) + sections.drop(1)
+}
+
+/**
+ * The conversations in two groups: the pinned ones under "Pinned", then the rest under the lens's
+ * header ("Recent", "Scenes"). A group with no rows is left out, so a caption only ever sits over
+ * rows, except with no conversations at all: then the recent group says there are none.
+ */
+private fun chatSections(state: ShellAgentPanelState): List<RosterSection<ShellPanelItem>> {
+    val (pinned, rest) = state.conversations.map(ShellPanelItem::Chat).partition { it.model.pinned }
+    val recent = RosterSection<ShellPanelItem>(
+        key = CHATS_SECTION,
+        items = rest,
+        title = WorkPlayLens.conversationsHeader(state.mode),
+        emptyHint = "No chats",
+    )
+    val pinnedGroup = RosterSection<ShellPanelItem>(key = PINNED_CHATS_SECTION, items = pinned, title = RosterSections.PINNED_TITLE)
+    return when {
+        pinned.isEmpty() -> listOf(recent)
+        rest.isEmpty() -> listOf(pinnedGroup)
+        else -> listOf(pinnedGroup, recent)
+    }
+}
+
+private const val CHATS_SECTION = "chats"
+private const val PINNED_CHATS_SECTION = "chats-pinned"
 
 /** Where the Canvases header sits in the one list, for the jump; -1 when it is not drawn. */
 internal fun canvasesLine(sections: List<RosterSection<ShellPanelItem>>): Int =
     RosterLayout.of(sections, key = ShellPanelItem::key).lines.indexOfFirst { it.key == "section:$CANVASES_SECTION" }
 
 /**
- * The conversations under their Active / Archived / All filter, then the canvases: one
- * [RosterList]. A pinned or settled chat that moves glides to its place. With a conversation on
+ * The library's place in the panel, filling the height above Settings. While Home is open it gives
+ * way to the page's own recent list (it fades out, and fades quickly back in when an agent opens);
+ * the place stays, so Settings keeps to the bottom.
+ */
+@Composable
+internal fun ShellPanelLibrarySlot(state: ShellAgentPanelState, actions: ShellAgentPanelActions, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        AnimatedVisibility(visible = !state.home, enter = LibraryEnter, exit = LibraryExit) {
+            Column(Modifier.fillMaxSize()) { ShellPanelLibrary(state, actions) }
+        }
+    }
+}
+
+private val LibraryEnter = fadeIn(tween(LettaPanelMotion.FADE_IN_MILLIS))
+private val LibraryExit = fadeOut(tween(LettaPanelMotion.FADE_OUT_MILLIS))
+
+/**
+ * The Active / Archived / All filter, then the conversations (pinned, then recent) and the canvases:
+ * one [RosterList]. A pinned or settled chat that moves glides to its place. With a conversation on
  * screen a canvas pick mounts it for that conversation ([ShellCanvasPicks]: in place in canvas mode,
  * and opened as before too in chat mode); the mounted one is marked current and offers the way back
  * to the conversation's own canvas (the Canvases header offers it when the mounted canvas has no
@@ -88,20 +147,13 @@ internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions:
     val picks = rememberCanvasPicks(actions)
     val canvases = remember(state.canvases, picker) { markMounted(state.canvases, picker) }
     val wayBack = remember(canvases, picker, picks) { strayWayBack(canvases, picker, picks) }
-    val sections = remember(state.conversations, canvases, actions.onNewCanvas, wayBack) {
-        shellPanelSections(state.copy(canvases = canvases), canvasHeaderEnd(actions.onNewCanvas, wayBack))
-    }
     val rosterState = rememberRosterListState()
     val scope = rememberCoroutineScope()
-    LettaSectionLabel(WorkPlayLens.conversationsHeader(state.mode))
-    ShellLibraryFilters(state, actions) {
-        if (state.conversations.isNotEmpty()) {
-            CanvasJumpButton {
-                val line = canvasesLine(sections)
-                if (line >= 0) scope.launch { rosterState.lazy.animateScrollToItem(line) }
-            }
-        }
+    val sections = remember(state.conversations, state.mode, canvases, actions.onNewCanvas, wayBack, rosterState) {
+        val jump: (Int) -> Unit = { line -> scope.launch { rosterState.lazy.animateScrollToItem(line) } }
+        shellPanelSections(state.copy(canvases = canvases), canvasHeaderEnd(actions.onNewCanvas, wayBack), jump)
     }
+    ShellLibraryFilter(state, actions)
     val verbs = LocalObjectVerbs.current
     val ui = remember { ShellConversationListUi() }
     val rows = ShellPanelRows(actions, picks, ui, rememberCanvasMenu(picker, actions))
@@ -122,21 +174,35 @@ internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions:
     ShellConversationDialogs(ui, state.conversations) { conversationRowActions(it, actions) }
 }
 
-/** The Active / Archived / All chips, then [end] (the jump to the canvases). */
+/**
+ * The Active / Archived / All filter: one segmented control across the panel's width, every label
+ * whole. While the Conversations page is open it carries the filter itself, so this one fades away.
+ */
 @Composable
-private fun ShellLibraryFilters(state: ShellAgentPanelState, actions: ShellAgentPanelActions, end: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.padding(start = LettaDimens.Space.xs, top = LettaDimens.Space.hair, bottom = LettaDimens.Space.sm),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ShellArchiveFilter.entries.forEach { filter ->
-            LettaChipTab(text = filter.label, active = state.archiveFilter == filter, onClick = { actions.onArchiveFilterChange(filter) })
-        }
-        Spacer(Modifier.weight(1f))
-        end()
+private fun ColumnScope.ShellLibraryFilter(state: ShellAgentPanelState, actions: ShellAgentPanelActions) {
+    AnimatedVisibility(visible = !state.conversationsPage, enter = FilterEnter, exit = FilterExit) {
+        LettaSegmentedControl(
+            choice = LettaSegmentedChoice(
+                segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) },
+                selected = state.archiveFilter.name,
+                showCheck = false,
+                tagPrefix = ShellAgentPanelTags.FILTER_SEGMENT_PREFIX,
+                compact = true,
+            ),
+            onSelect = { key -> actions.onArchiveFilterChange(ShellArchiveFilter.valueOf(key)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = LettaDimens.Space.xs, bottom = LettaDimens.Space.sm)
+                .testTag(ShellAgentPanelTags.FILTER),
+        )
     }
 }
+
+private val FilterEnter = fadeIn(tween(LettaPanelMotion.FADE_IN_MILLIS)) +
+    expandVertically(tween(LettaPanelMotion.FADE_IN_MILLIS), expandFrom = Alignment.Top)
+private val FilterExit = fadeOut(tween(LettaPanelMotion.FADE_OUT_MILLIS)) +
+    scaleOut(tween(LettaPanelMotion.EXIT_MILLIS, easing = LettaPanelMotion.exitEasing), targetScale = LettaPanelMotion.SCALE_FROM) +
+    shrinkVertically(tween(LettaPanelMotion.EXIT_MILLIS, easing = LettaPanelMotion.exitEasing), shrinkTowards = Alignment.Top)
 
 /** What the library's rows do: the host's actions, the window's canvas picks, and the list's dialogs. */
 private class ShellPanelRows(

@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice
 
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamFailure
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamWire
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import java.net.ConnectException

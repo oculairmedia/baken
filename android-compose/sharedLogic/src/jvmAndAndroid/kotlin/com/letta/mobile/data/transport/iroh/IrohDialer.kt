@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.SyncBudgetPolicy
@@ -313,7 +314,7 @@ internal class IrohDialer(
                 val remoteId = IrohDiagnostics.endpointIdHex(connection.remoteId())
                 if (!isAuthorizedPeer(connection, remoteId)) return
                 connections.add(connection)
-                if (!closed) handler.accept(connection, remoteId)
+                if (!closed) handler.accept(connection, TransportPeerId(remoteId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -333,7 +334,7 @@ internal class IrohDialer(
         }
 
         private fun isAuthorizedPeer(connection: Connection, remoteId: String): Boolean {
-            if (closed || !handler.authorize(remoteId)) {
+            if (closed || !handler.authorize(TransportPeerId(remoteId))) {
                 connection.close(4403L, "peer_not_allowed".encodeToByteArray())
                 return false
             }
