@@ -89,7 +89,7 @@ class CoreIdentityProcess(
         System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
         val (coreId, loadTime) = measureTimedValue { nodeIdOfSecretKey(secret) }
         if (expectedId != coreId) return log("Iroh and core node identities differ")
-        val handle = createNode(secret)
+        val handle = createNode(directory.resolve(coreId), secret)
         try {
             // A quit during FFI start must still leave a node that we can stop deterministically.
             val startedId = withContext(NonCancellable) { handle.start() }
@@ -115,7 +115,7 @@ class CoreIdentityProcess(
         }
     }
 
-    private fun CoroutineScope.createNode(secret: ByteArray): CoreNodeHandle {
+    private fun CoroutineScope.createNode(directory: File, secret: ByteArray): CoreNodeHandle {
         val genesis = CoreGenesisFile(directory).loadOrCreate {
             val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
             signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
@@ -149,4 +149,20 @@ class CoreIdentityProcess(
         const val TAG = "BakenCoreIdentity"
         const val CATALOG_ROOT_BYTES = 16
     }
+}
+
+/** Binds the opted-in diagnostic node to the host process and stops it before returning. */
+suspend fun CoroutineScope.withCoreIdentity(keys: IrohSecretKeyStore, run: (CoreIdentityProcess?) -> Unit) {
+    val requested = CoreNodeLaunch.identityRequested(System.getProperty("baken.coreNode"), System.getenv("BAKEN_CORE_NODE"))
+    val core = if (requested) CoreIdentityProcess(this, keys, File(System.getProperty("user.home"), ".letta-mobile/core-node")) else null
+    try {
+        run(core)
+    } finally {
+        if (core != null) withContext(NonCancellable) { core.shutdown() }
+    }
+}
+
+/** Stops diagnostics before the host resets its identity and reconfigures its connections. */
+fun CoroutineScope.resetCoreIdentity(core: CoreIdentityProcess?, reset: () -> Unit) {
+    CoreNodeLaunch.resetIdentity(this, core?.let { it::shutdown }, reset)
 }

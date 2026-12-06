@@ -13,17 +13,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.data.node.core.CoreIdentityProcess
-import com.letta.mobile.desktop.core.LocalDesktopCoreIdentity
-import com.letta.mobile.desktop.core.desktopCoreIdentity
+import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
+import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
-import com.letta.mobile.ui.mascot.MascotIdentityRegistry
-import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
@@ -32,14 +32,10 @@ import com.letta.mobile.desktop.hidpi.LinuxAwtScale
 import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.launcher.windows.WindowsJumpListManager
 import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
+import dev.nucleusframework.window.tao.WindowExceptionHandlerFactory
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
-import com.letta.mobile.ui.theme.HighContrastPreference
-import com.letta.mobile.ui.theme.LocalHighContrastPreference
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
 /**
@@ -59,6 +55,7 @@ internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.P
 
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
 private val AOT_TRAINING_SETTLE = 15.seconds
+internal val LocalDesktopCoreIdentity = staticCompositionLocalOf<CoreIdentityProcess?> { null }
 
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
     // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
@@ -77,40 +74,26 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        val coreIdentity = desktopCoreIdentity(this)
-        try {
-            startDesktopProcess(args, coreIdentity)
-        } finally {
-            if (coreIdentity != null) withContext(NonCancellable) { coreIdentity.shutdown() }
+        withCoreIdentity(DesktopIrohIdentity::loadOrCreate) { coreIdentity ->
+            com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
+                this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
+                { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
+                { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
+                afterPrewarm = { coreIdentity?.start() },
+            ).start()
+            // Start observability before composing, so it captures startup.
+            com.letta.mobile.data.observability.startKotzillaMonitoring()
+            if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
+                com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
+                return@withCoreIdentity
+            }
+            if (Platform.Current == Platform.Windows) {
+                System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
+                WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
+            }
+            runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity)
         }
     }
-}
-
-private fun CoroutineScope.startDesktopProcess(
-    args: Array<String>,
-    coreIdentity: CoreIdentityProcess?,
-) {
-    com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
-        this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
-        { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
-        { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-        afterPrewarm = { coreIdentity?.start() },
-    ).start()
-    // Kotzilla observability: before any UI composition, so the SDK captures startup too. Android boots it
-    // via ContentProvider; Desktop (and any future WasmJS) call this wrapper. See KotzillaKmpMonitoring.kt.
-    com.letta.mobile.data.observability.startKotzillaMonitoring()
-    // Phone preview (`:desktop:runPhone`, docs/development/phone-preview.md): the same app in a
-    // phone-sized window. Off unless the launch asks for it; the normal launch below is untouched.
-    if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
-        com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
-        return
-    }
-    if (Platform.Current == Platform.Windows) {
-        System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
-        WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
-    }
-    val activationHandler = DesktopWindowActivationHandler()
-    runDesktopApplication(args, activationHandler, coreIdentity)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -138,23 +121,21 @@ private fun runDesktopApplication(
                 activationHandler.showUserThatAppIsRunning()
             }
             var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
-            // Lifted the same way as windowTitle: LettaDesktopApp owns the live
-            // chat/shell state the header needs (identity block + sidebar
-            // toggle), but the header itself renders in the custom title bar,
-            // which is a composition sibling â€” not a descendant â€” of
-            // LettaDesktopApp. See letta-mobile-3arhe.1.
+            // The title bar reads the live identity and sidebar controls from its sibling shell.
             val headerChrome = remember { mutableStateOf<com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState?>(null) }
             val mascots = remember { com.letta.mobile.ui.mascot.MascotIdentityRegistry() }
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
+            val desktopDensity = rememberDesktopDensity() // pointer preference; the window owns platform density
+            val highContrastPref = remember { com.letta.mobile.ui.theme.HighContrastPreference(DesktopPreferences.store) }
             CompositionLocalProvider(
-                LocalDensity provides rememberDesktopDensity(),
+                LocalDensity provides desktopDensity,
                 LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
                 LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
                 LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
-                LocalHighContrastPreference provides remember { HighContrastPreference(DesktopPreferences.store) },
+                com.letta.mobile.ui.theme.LocalHighContrastPreference provides highContrastPref,
                 // The native Rive bridge draws every live mascot; the shared MascotAvatar reads it here,
                 // with the window-owned registry of identities, presence and the pointer.
                 com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,
@@ -178,18 +159,37 @@ private fun runDesktopApplication(
                         state = rememberWindowState(width = DesktopWindowTokens.mainWidth, height = DesktopWindowTokens.mainHeight),
                         header = headerChrome,
                     ) {
-                        val shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
-                            DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
+                        LaunchedEffect(nucleusWindow) {
+                            activationHandler.attach(nucleusWindow)
+                            // Windows 11 standard rounded corners + outline on the
+                            // undecorated frame.
+                            DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
+                            activationHandler.completeHides(nucleusWindow)
                         }
-                        DesktopMainWindowEffects(shell, activationHandler) { link ->
+                        // Unattended launches only (CI smoke, native metadata tracing).
+                        DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
                             deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
                         }
-                        DesktopMainWindowContent(
-                            shell = shell,
-                            mascots = mascots,
-                            onActiveTitleChange = { windowTitle = it },
-                            onHeaderChromeChange = { headerChrome.value = it },
-                        )
+                        // Ctrl+scroll scales app type, persisted across
+                        // launches. Wraps the shell only, so the custom title
+                        // bar (a composition sibling) keeps its fixed chrome
+                        // metrics the way browser zoom leaves the browser's own
+                        // chrome alone.
+                        DesktopChatFontScaleHost {
+                            // Every mascot in the app looks toward the cursor; capture it once, at the root.
+                            MascotCursorCapture(mascots) {
+                            // The minimised chat's mascot size, bar width and reply hold (letta-mobile-zxk2n.29).
+                            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
+                            LettaDesktopApp(
+                                shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
+                                    DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
+                                },
+                                onActiveTitleChange = { windowTitle = it },
+                                onHeaderChromeChange = { headerChrome.value = it },
+                            )
+                            }
+                            }
+                        }
                     }
                     // Spotlight-style floating query bar, summoned by the global
                     // hotkey without raising the main window.
@@ -198,38 +198,6 @@ private fun runDesktopApplication(
                 }
             }
         }
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun DesktopMainWindowEffects(
-    shell: DesktopAppShellBindings,
-    activationHandler: DesktopWindowActivationHandler,
-    onDeepLink: (String) -> Unit,
-) {
-    LaunchedEffect(shell.window) {
-        activationHandler.attach(shell.window)
-        DesktopWindowsChrome.applyStandardChrome(shell.window)
-        activationHandler.completeHides(shell.window)
-    }
-    DesktopUnattendedLaunchEffect(shell.quickQuery, shell.nucleusApplicationScope::exitApplication, onDeepLink)
-}
-
-@Composable
-private fun DesktopMainWindowContent(
-    shell: DesktopAppShellBindings,
-    mascots: MascotIdentityRegistry,
-    onActiveTitleChange: (String) -> Unit,
-    onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit,
-) {
-    // Font scaling applies to shell content. The sibling title bar keeps its fixed chrome metrics.
-    DesktopChatFontScaleHost {
-        MascotCursorCapture(mascots) {
-            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
-                LettaDesktopApp(shell, onActiveTitleChange, onHeaderChromeChange)
-            }
-        }
-    }
 }
 
 @Composable
@@ -267,6 +235,64 @@ private fun DebugWindows(graphTunings: com.letta.mobile.data.memory.graph.Memory
 }
 
 /**
+ * Replaces the default window exception handler with one that writes the full stack trace to the
+ * crash log and survives the render races Compose can recover from. Anything else is rethrown with
+ * a readable message and the crash log's path, and Nucleus's fatal path shows it in a native error
+ * dialog before the app exits.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+internal val CrashReportingExceptionHandlerFactory = WindowExceptionHandlerFactory { _ ->
+    WindowExceptionHandler { throwable ->
+        if (isRecoverableRenderError(throwable)) {
+            // Not fatal, and not ours to die over: the frame was drawn against a scene layer - a
+            // menu, a tooltip, a dialog - that was disposed between the frame being scheduled and
+            // being drawn. Compose draws the next frame against a live scene.
+            //
+            // Counted, not just noticed. Logging once per session answers "did it happen" and
+            // nothing else - not how often, not whether a flash is one dropped frame or twenty in
+            // a row. The count and the gap since the previous drop are what say how bad it is.
+            val dropped = recoverableRenderFrames.incrementAndGet()
+            val now = System.nanoTime()
+            val previous = lastRecoverableRenderFrame.getAndSet(now)
+            val sincePrevious = if (previous == 0L) -1L else (now - previous) / NANOS_PER_MILLI
+            println("RENDER: dropped frame #$dropped" + if (sincePrevious < 0) " (first)" else " (+${sincePrevious}ms)")
+            if (dropped == 1L) {
+                DesktopCrashReporter.logCrash(throwable, context = "recoverable render frame")
+            }
+            return@WindowExceptionHandler
+        }
+        DesktopCrashReporter.logCrash(throwable, context = "window composition")
+        val message = buildString {
+            append(DesktopCrashReporter.userMessage(throwable))
+            append("\n\nA crash log was written to:\n")
+            append(DesktopCrashReporter.crashLogPath())
+        }
+        // Nucleus's fatal-error dialog shows this message.
+        throw IllegalStateException(message, throwable)
+    }
+}
+
+/** How many frames this session has lost to the disposed-layer race. */
+private val recoverableRenderFrames = java.util.concurrent.atomic.AtomicLong(0)
+/** When the last one was, so the gap between drops says whether they cascade. */
+private val lastRecoverableRenderFrame = java.util.concurrent.atomic.AtomicLong(0)
+private const val NANOS_PER_MILLI = 1_000_000L
+/**
+ * True for the render errors the app should survive rather than exit on.
+ *
+ * Compose throws when it measures a scene layer whose root node was disposed after the frame was
+ * scheduled - closing a menu while the screen behind it is replaced is enough. The frame is lost
+ * either way; the only question is whether the app goes with it.
+ *
+ * Deliberately narrow: the owner Compose names, on the one exception type. "is already disposed"
+ * on its own was too broad - a session, a transport or any other object reporting the same phrase
+ * would have been swallowed with it, and an app that hides the faults that matter is worse than
+ * one that exits on a frame it could have survived.
+ */
+internal fun isRecoverableRenderError(throwable: Throwable): Boolean =
+    throwable is IllegalArgumentException &&
+        throwable.message?.contains(DISPOSED_SCENE_OWNER, ignoreCase = true) == true
+/**
  * Nucleus' GraalVmInitializer makes AWT headless whenever the native-image builder ran headless,
  * which it always does, so every native image would start headless. Text fields copy and paste
  * through the AWT system clipboard (Compose's desktop Clipboard), which a headless toolkit refuses
@@ -278,3 +304,5 @@ private fun DebugWindows(graphTunings: com.letta.mobile.data.memory.graph.Memory
 private fun keepWindowsAwtHeadful() {
     if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")
 }
+/** What Compose throws when it measures a scene layer whose root node has gone. */
+private const val DISPOSED_SCENE_OWNER = "RootNodeOwner is already disposed"

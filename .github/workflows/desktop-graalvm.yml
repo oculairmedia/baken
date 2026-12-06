@@ -33,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       core_identity_ab:
-        description: Measure the opt-in core identity path against an off launch of the same native image.
+        description: Measure two native launches per core identity mode instead of one.
         type: boolean
         default: false
       retrace:
@@ -289,17 +289,17 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session --             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
 
       - name: Compare core identity off and on (Windows)
-        if: runner.os == 'Windows' && inputs.core_identity_ab
+        if: runner.os == 'Windows'
         run: |
           python "$GITHUB_WORKSPACE/scripts/desktop/native-perf.py" '${{ steps.native.outputs.exe }}' \
-            "$RUNNER_TEMP/native-perf" --core-identity-ab
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
 
       - name: Compare core identity off and on (Linux)
-        if: runner.os == 'Linux' && inputs.core_identity_ab
+        if: runner.os == 'Linux'
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' \
-            "$RUNNER_TEMP/native-perf" --core-identity-ab
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
 
       - name: Gate the measurements against the perf ratchet
         run: |
