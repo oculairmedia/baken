@@ -2,6 +2,7 @@ package io.ak1.drawbox.input
 
 import androidx.compose.ui.geometry.Size
 import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.awt.image.BufferedImage
@@ -15,11 +16,16 @@ import kotlinx.coroutines.launch
 
 actual fun pasteImageFromClipboard(
     onLoaded: (bytes: ByteArray, intrinsicSize: Size) -> Unit,
+) = pasteImageFromClipboard({ Toolkit.getDefaultToolkit().systemClipboard }, onLoaded)
+
+internal fun pasteImageFromClipboard(
+    clipboard: () -> Clipboard,
+    onLoaded: (bytes: ByteArray, intrinsicSize: Size) -> Unit,
 ) {
     // Re-encoding a large clipboard bitmap can take 100+ ms through ImageIO.
     // Keep it off the UI thread, then deliver the result on Compose's main dispatcher.
     thread(name = "drawbox-clipboard-paste", isDaemon = true) {
-        val clip = Toolkit.getDefaultToolkit().systemClipboard
+        val clip = clipboard()
 
         // Tried-in-order list of flavors that can yield a usable image:
         //
