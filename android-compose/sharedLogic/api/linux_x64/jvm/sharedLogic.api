@@ -40957,6 +40957,24 @@ public final class com/letta/mobile/data/node/embedded/EmbeddedNodeTransportKt {
 	public static final fun embeddedNodeTransport (Lcom/letta/mobile/data/node/carrier/NodeCarrier;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/transport/iroh/IrohChannelTransport;
 }
 
+public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun getConstellationId ()Ljava/lang/String;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getNodeId ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/node/diagnostics/CoreDiagnosticsSource {
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getStatus ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/node/host/AgentMessageDelivery {
 	public static final field INSTANCE Lcom/letta/mobile/data/node/host/AgentMessageDelivery;
 	public final fun defaultAddressStore ()Ljava/io/File;
@@ -41021,24 +41039,6 @@ public final class com/letta/mobile/data/node/host/NodeHostOs : java/lang/Enum {
 public final class com/letta/mobile/data/node/host/NodeHostOs$Companion {
 	public final fun current ()Lcom/letta/mobile/data/node/host/NodeHostOs;
 	public final fun of (Ljava/lang/String;)Lcom/letta/mobile/data/node/host/NodeHostOs;
-}
-
-public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
-	public final fun getConstellationId ()Ljava/lang/String;
-	public final fun getMembers ()Ljava/util/List;
-	public final fun getNodeId ()Ljava/lang/String;
-}
-
-public abstract interface class com/letta/mobile/data/node/diagnostics/CoreDiagnosticsSource {
-	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun getName ()Ljava/lang/String;
-	public final fun getNodeId ()Ljava/lang/String;
-	public final fun getStatus ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/info/NodeAvailability : java/lang/Enum {

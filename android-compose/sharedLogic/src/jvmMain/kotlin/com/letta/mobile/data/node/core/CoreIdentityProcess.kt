@@ -75,8 +75,9 @@ class CoreIdentityProcess(
             // A quit during FFI start must still leave a node that we can stop deterministically.
             val startedId = withContext(NonCancellable) { handle.start() }
             currentCoroutineContext().ensureActive()
-            val membership = handle.membership()
-            if (startedId != expectedId || membership.members.none { it.nodeId == coreId && it.status == MemberStatus.ACTIVE }) {
+            if (startedId != coreId) return log("started core node identity differs")
+            val members = handle.membership().members
+            if (members.none { it.nodeId == coreId && it.status == MemberStatus.ACTIVE }) {
                 return log("diagnostic store does not contain the current identity")
             }
             running.value = handle
