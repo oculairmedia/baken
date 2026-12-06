@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ backup and device transfer. The encrypted settings store (letta_secure_prefs) is never
+  backed up or transferred: it holds the enrolled voice for barge-in (a biometric reference that must
+  stay on this device) and tokens, and its Keystore key does not travel, so a restored copy could not be
+  decrypted anyway. The speaker model cache lives in noBackupFilesDir.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="letta_secure_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="letta_secure_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

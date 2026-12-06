@@ -1,6 +1,14 @@
 package com.letta.mobile.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -19,6 +27,7 @@ import com.letta.mobile.data.voice.catalog.SpeechCatalogSource
 import com.letta.mobile.data.voice.host.client.HostVoiceState
 import com.letta.mobile.data.voice.session.VoiceEndpointRules
 import com.letta.mobile.data.voice.session.VoiceListening
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.session.VoiceSetup
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.sharedui.resources.Res
@@ -31,6 +40,13 @@ import com.letta.mobile.sharedui.resources.voice_settings_key
 import com.letta.mobile.sharedui.resources.voice_settings_key_remove
 import com.letta.mobile.sharedui.resources.voice_settings_key_saved
 import com.letta.mobile.sharedui.resources.voice_settings_listening
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_cascade
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_cascade_help
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_host
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_host_help
+import com.letta.mobile.sharedui.resources.voice_settings_wake_word
+import com.letta.mobile.sharedui.resources.voice_settings_wake_word_help
 import com.letta.mobile.sharedui.resources.voice_settings_listening_automatic
 import com.letta.mobile.sharedui.resources.voice_settings_listening_automatic_help
 import com.letta.mobile.sharedui.resources.voice_settings_listening_local
@@ -53,6 +69,7 @@ import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.chat.voice.voiceErrorText
 import com.letta.mobile.ui.host.LettaPane
 import com.letta.mobile.ui.host.LettaPaneKind
+import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -134,6 +151,22 @@ private class VoiceForm(
  */
 @Composable
 fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier, onSaved: ((ready: Boolean) -> Unit)? = null) {
+    VoiceSettingsContent(access, modifier, onSaved, providerPage = false)
+}
+
+/** The same voice editor in the Providers page's scrolling layout. */
+@Composable
+internal fun VoiceProviderPage(access: VoiceSetupAccess, modifier: Modifier = Modifier) {
+    VoiceSettingsContent(access, modifier, onSaved = null, providerPage = true)
+}
+
+@Composable
+private fun VoiceSettingsContent(
+    access: VoiceSetupAccess,
+    modifier: Modifier,
+    onSaved: ((ready: Boolean) -> Unit)?,
+    providerPage: Boolean,
+) {
     val stored by access.store.setup.collectAsState()
     val shared = access.shared
     val noHost = remember { MutableStateFlow(HostVoiceState()) }
@@ -152,7 +185,7 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
         stringResource(Res.string.voice_settings_title),
         stringResource(Res.string.voice_settings_supporting),
     )
-    SettingsSection(header, modifier) {
+    VoiceSettingsLayout(header, modifier, providerPage) {
         val mode = voiceSettingsMode(stored, host)
         when (mode) {
             VoiceSettingsMode.SHARED -> SharedVoiceRows(access, host, stored, onSaved)
@@ -165,11 +198,38 @@ fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier
         }
         access.routing?.let { VoiceRoutingRows(it) }
         VoiceListeningRow(access, stored.listening)
+        VoicePipelineRows(access, stored)
         VoiceInterruptRow(access, stored.interruptBySpeaking)
+        access.speaker?.let { VoiceSpeakerRows(it) }
         if (mode == VoiceSettingsMode.LOCAL) {
             VoiceActionRow(form, keySaved, onSaved)
             form.outcome?.let { NoteRow(SettingsRow.Note(VoiceSettingsKeys.STATUS, SettingsStatus(stringResource(it.message), it.tone))) }
             VoiceShareRows(access, host, stored)
+        }
+    }
+}
+
+@Composable
+private fun VoiceSettingsLayout(
+    header: SettingsHeader,
+    modifier: Modifier,
+    providerPage: Boolean,
+    content: @Composable SettingsScope.() -> Unit,
+) {
+    if (!providerPage) {
+        SettingsSection(header, modifier, content)
+        return
+    }
+    CompositionLocalProvider(LocalProviderSettingsRows provides true) {
+        Column(
+            modifier = modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md),
+            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        ) {
+            header.supporting?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SettingsScope.content()
         }
     }
 }
@@ -251,6 +311,49 @@ private fun SettingsScope.VoiceListeningRow(access: VoiceSetupAccess, listening:
         onSelect = { picked -> access.store.setListening(VoiceListening.valueOf(picked)) },
     )
     ChoiceRow(row)
+}
+
+/**
+ * Which pipeline sits behind voice mode, and the opt-in wake phrase: the same voice mode, only its engines
+ * change. Both are stored at once, from the next start. The pipeline choice is offered where the host serves
+ * the host-triage contract and this device has its own recogniser; the wake phrase where a wake engine runs.
+ */
+@Composable
+private fun SettingsScope.VoicePipelineRows(access: VoiceSetupAccess, stored: VoiceSetup) {
+    if (access.hostTurns != null && access.localListening.available) {
+        val options = listOf(
+            SettingsOption(
+                VoicePipeline.CASCADE.name, stringResource(Res.string.voice_settings_pipeline_cascade),
+                stringResource(Res.string.voice_settings_pipeline_cascade_help),
+            ),
+            SettingsOption(
+                VoicePipeline.HOST_TRIAGE.name, stringResource(Res.string.voice_settings_pipeline_host),
+                stringResource(Res.string.voice_settings_pipeline_host_help),
+            ),
+        )
+        ChoiceRow(
+            SettingsRow.Choice(
+                key = VoiceSettingsKeys.PIPELINE,
+                title = stringResource(Res.string.voice_settings_pipeline),
+                options = options,
+                selected = stored.pipeline.name,
+                supporting = options.first { it.key == stored.pipeline.name }.description,
+                onSelect = { picked ->
+                    access.store.setPipelineAndWakeWord(VoicePipeline.valueOf(picked), access.store.setup.value.wakeWord)
+                },
+            ),
+        )
+    }
+    if (access.wakeWords != null) {
+        ToggleRow(
+            SettingsRow.Toggle(
+                key = VoiceSettingsKeys.WAKE_WORD,
+                title = stringResource(Res.string.voice_settings_wake_word),
+                checked = stored.wakeWord,
+                supporting = stringResource(Res.string.voice_settings_wake_word_help),
+            ) { checked -> access.store.setPipelineAndWakeWord(access.store.setup.value.pipeline, checked) },
+        )
+    }
 }
 
 @Composable

@@ -99,6 +99,12 @@ enum class TurnDiscardReason {
      * the tail after it), so it may be the app hearing itself; it is never transcribed.
      */
     OUTPUT_ACTIVE,
+
+    /**
+     * Speech over the app's output that did not sound like the enrolled person (another voice, a TV,
+     * noise): the reply goes on and nothing is transcribed.
+     */
+    OTHER_SPEAKER,
 }
 
 /** Why a turn ended. */
@@ -143,6 +149,8 @@ internal class TurnTracker(private val policy: EndOfTurnPolicy, format: AudioFra
     private val bargeIn = maxOf(minVoiced, samplesOf(policy.bargeInSustain))
     private val trailing = samplesOf(policy.trailingSilence)
     private val cap = samplesOf(policy.maxTurn)
+    private var bargeVoiced = 0L
+    private var bargeGap = 0
     private var phase: TurnPhase = TurnPhase.Quiet
 
     /** True while a turn is being recorded (candidate or speaking). */
@@ -179,6 +187,9 @@ internal class TurnTracker(private val policy: EndOfTurnPolicy, format: AudioFra
 
     private fun quiet(observed: HopObservation): TurnSignal {
         if (observed.probability.value < thresholds(observed).enter) return TurnSignal.None
+        bargeVoiced = 0
+        bargeGap = 0
+        countBargeVoice(observed)
         voicedSamples = hop.samples.toLong()
         lastVoiceEnd = observed.end.value
         phase = TurnPhase.Candidate(observed.end.value - hop.samples, observed.end.value)
@@ -192,7 +203,9 @@ internal class TurnTracker(private val policy: EndOfTurnPolicy, format: AudioFra
         if (voiced) countVoice(end)
         val lastVoice = if (voiced) end else current.lastVoice
         if (!stillOpen(current.start, end, voiced, lastVoice)) return abandon()
-        if (voicedSamples >= needed(observed)) {
+        countBargeVoice(observed)
+        val enough = if (observed.outputActive) voiced && bargeVoiced >= bargeIn else voicedSamples >= minVoiced
+        if (enough) {
             phase = TurnPhase.Speaking(current.start, lastVoice)
             return TurnSignal.Confirmed
         }
@@ -213,7 +226,17 @@ internal class TurnTracker(private val policy: EndOfTurnPolicy, format: AudioFra
         return TurnSignal.Abandoned(if (voicedSamples < onset) TurnDiscardReason.NO_ONSET else TurnDiscardReason.TOO_LITTLE_VOICE)
     }
 
-    private fun needed(observed: HopObservation): Long = if (observed.outputActive) bargeIn else minVoiced
+    private fun countBargeVoice(observed: HopObservation) {
+        // Bridge brief syllable gaps, not the ordinary turn's long trailing silence.
+        when {
+            !observed.outputActive -> bargeVoiced = 0
+            observed.probability.value >= policy.echoGuard.exit -> {
+                bargeVoiced += hop.samples
+                bargeGap = 0
+            }
+            ++bargeGap * hop.samples > onsetGap -> bargeVoiced = 0
+        }
+    }
 
     /** Whether a candidate may stay silent for [gap]: the onset gap before its onset, the trailing silence after. */
     private fun bridges(gap: Long): Boolean = gap <= if (voicedSamples < onset) onsetGap else trailing

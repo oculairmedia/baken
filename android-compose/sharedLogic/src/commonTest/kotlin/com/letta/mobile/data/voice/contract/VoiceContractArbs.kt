@@ -1,7 +1,7 @@
 package com.letta.mobile.data.voice.contract
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.host.v2.base.CallSample
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.base.WakeModelId
 import io.kotest.property.Arb
@@ -32,7 +32,7 @@ internal object VoiceContractArbs {
     }
 
     /** An agent id. */
-    val agentId: Arb<AgentId> = token.map { AgentId("agent-$it") }
+    val agentId: Arb<VoiceAgentId> = token.map { VoiceAgentId("agent-$it") }
 
     /** A Realtime item id. */
     val itemId: Arb<String> = token.map { "item_$it" }

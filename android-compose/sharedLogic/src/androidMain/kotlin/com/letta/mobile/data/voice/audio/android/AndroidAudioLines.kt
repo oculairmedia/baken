@@ -97,14 +97,21 @@ internal class AudioRecordInputDevice(
     }
 
     private fun start(record: AudioRecord): PcmInputLine {
-        val ready = record.state == AudioRecord.STATE_INITIALIZED
-        if (ready) context.route(options.device, AudioManager.GET_DEVICES_INPUTS, record::setPreferredDevice, record::release)
-        if (ready) record.startRecording()
-        if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
             throw VoiceAudioException(VoiceErrorCode.UNAVAILABLE)
         }
+        context.route(options.device, AudioManager.GET_DEVICES_INPUTS, record::setPreferredDevice, record::release)
         val attached = AttachedEffects.attach(record.audioSessionId, options.mode)
+        val started = runCatching {
+            record.startRecording()
+            record.recordingState == AudioRecord.RECORDSTATE_RECORDING
+        }.getOrDefault(false)
+        if (!started) {
+            attached.release()
+            record.release()
+            throw VoiceAudioException(VoiceErrorCode.UNAVAILABLE)
+        }
         effects.value = attached.report
         return AudioRecordInputLine(record, attached) { effects.value = CaptureEffects() }
     }
@@ -118,15 +125,15 @@ internal class AttachedEffects(private val active: List<AudioEffect>, val report
         /** Attaches both effects in COMMUNICATION mode when the device offers them; nothing otherwise. */
         fun attach(session: Int, mode: AndroidCaptureMode): AttachedEffects {
             if (mode != AndroidCaptureMode.COMMUNICATION) return AttachedEffects(emptyList(), CaptureEffects())
-            val echo = createIf(AcousticEchoCanceler.isAvailable()) { AcousticEchoCanceler.create(session) }
-            val noise = createIf(NoiseSuppressor.isAvailable()) { NoiseSuppressor.create(session) }
+            val echo = createIf(AcousticEchoCanceler::isAvailable) { AcousticEchoCanceler.create(session) }
+            val noise = createIf(NoiseSuppressor::isAvailable) { NoiseSuppressor.create(session) }
             val enabled = listOfNotNull(echo, noise).filter(::enable)
             (listOfNotNull(echo, noise) - enabled.toSet()).forEach { runCatching { it.release() } }
             return AttachedEffects(enabled, CaptureEffects(echoCanceler = echo in enabled, noiseSuppressor = noise in enabled))
         }
 
-        private fun createIf(available: Boolean, create: () -> AudioEffect?): AudioEffect? =
-            if (available) runCatching(create).getOrNull() else null
+        private fun createIf(available: () -> Boolean, create: () -> AudioEffect?): AudioEffect? =
+            runCatching { if (available()) create() else null }.getOrNull()
 
         private fun enable(effect: AudioEffect): Boolean =
             runCatching { effect.setEnabled(true) == AudioEffect.SUCCESS }.getOrDefault(false)
@@ -198,13 +205,15 @@ private class AudioTrackOutputLine(private val track: AudioTrack, override val f
         track.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
     }
 
-    override fun abort() {
-        runCatching {
-            track.pause()
-            track.flush()
-            track.stop()
-        }
-    }
+    override fun abort() { abortAndPlayed() }
+
+    override fun abortAndPlayed(): Long = runCatching {
+        track.pause()
+        val played = playedFrames()
+        track.flush()
+        track.stop()
+        played
+    }.getOrDefault(0L)
 
     override fun release() {
         track.release()

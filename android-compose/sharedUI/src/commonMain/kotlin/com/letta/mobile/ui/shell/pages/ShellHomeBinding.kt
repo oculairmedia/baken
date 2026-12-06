@@ -18,6 +18,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.DisplayNames
+import com.letta.mobile.data.shell.ShellWorkspaceNavigator
 import com.letta.mobile.util.TimelineOpenTrace
 import com.letta.mobile.data.presence.runningAgentIds
 import com.letta.mobile.data.session.agentRosterOrEmpty
@@ -156,10 +157,7 @@ private fun homeNavigation(graph: SessionRepositoryGraph, host: ShellPageHost): 
     val router = host.navigator
     val workspace = router.state
     // A pick from Home's Recent list is where an open begins, as the drawer's is (open-latency trace).
-    val openConversation = { id: String ->
-        TimelineOpenTrace.requested(ConversationId(id))
-        router.openConversation(ConversationId(id))
-    }
+    val openConversation: (String) -> Unit = router::openFleetConversation
     return HomePageNavigation(
         onSubmitPrompt = { text ->
             val rosterAgent = graph.agentRosterOrEmpty().value.firstOrNull()?.id
@@ -174,4 +172,10 @@ private fun homeNavigation(graph: SessionRepositoryGraph, host: ShellPageHost): 
         onOpenBlock = { workspace.navigate(ShellDestination.Memory()) },
         onA2uiAction = host.home.onA2uiAction,
     )
+}
+
+internal fun ShellWorkspaceNavigator.openFleetConversation(id: String) {
+    val conversation = ConversationId(id)
+    TimelineOpenTrace.requested(conversation)
+    openConversation(conversation)
 }
