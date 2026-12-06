@@ -2,7 +2,6 @@
 
 package com.letta.mobile.ui.settings
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,15 +9,16 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.node.diagnostics.CoreDiagnostics
 import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
 import com.letta.mobile.data.node.diagnostics.CoreMemberDiagnostics
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 
 class CoreNodeDiagnosticsTest {
     @Test
     fun sectionFollowsTheOptionalCoreNodeBinding() = runComposeUiTest {
-        val binding = mutableStateOf<CoreDiagnosticsSource?>(null)
+        val binding = MutableStateFlow<CoreDiagnosticsSource?>(null)
         setContent {
             Frame {
-                rememberCoreNodeDiagnostics(binding.value)?.let { SettingsContributionSection(it) }
+                rememberCoreNodeDiagnostics(binding)?.let { SettingsContributionSection(it) }
             }
         }
 

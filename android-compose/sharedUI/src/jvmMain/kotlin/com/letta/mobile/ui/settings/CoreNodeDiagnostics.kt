@@ -2,6 +2,7 @@ package com.letta.mobile.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,15 +14,18 @@ import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 
 /** A read-only Settings section for an available diagnostic core, using the shared Settings rows. */
 @Composable
-fun rememberCoreNodeDiagnostics(source: CoreDiagnosticsSource?): SettingsContribution? {
+fun rememberCoreNodeDiagnostics(source: Flow<CoreDiagnosticsSource?>?): SettingsContribution? {
     if (source == null) return null
-    var contribution by remember(source) { mutableStateOf<SettingsContribution?>(null) }
-    LaunchedEffect(source) {
+    val diagnostics by source.collectAsState(initial = null)
+    val reader = diagnostics ?: return null
+    var contribution by remember(reader) { mutableStateOf<SettingsContribution?>(null) }
+    LaunchedEffect(reader) {
         contribution = try {
-            source.read().asContribution()
+            reader.read().asContribution()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
