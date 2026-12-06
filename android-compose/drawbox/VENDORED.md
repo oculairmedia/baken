@@ -218,5 +218,6 @@ On Windows the target can start tracking before the drag source returns its path
 
 Compose's native pan deltas move the viewport in the same direction as legacy wheel panning.
 The desktop OS supplies the pan momentum, so native pan stops the canvas's wheel fling. Native
-pinch zooms about the pointer. Scroll and touch events still drive their respective gesture paths.
+pinch zooms about the pointer. The canvas also stops a legacy wheel coast when its parent handles
+a pinch or a Ctrl/Meta-wheel zoom. Scroll and touch events still drive their respective gesture paths.
 Test: `ViewportPointerGestureTest`.
