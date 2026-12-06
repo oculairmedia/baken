@@ -52,10 +52,11 @@ class MemoryFleetGraphLayoutTest {
     @Test
     fun aStarMovesWithTheSparseMotionAndAFleetCoolsWithTheCrowdedOne() {
         val tuning = MemoryGraphTuning()
-        assertEquals(
-            MemoryGraphMotion(tuning.sparseDamping, tuning.sparseMaxSpeed, alphaDecay = 0f, clampVelocity = false),
-            MemoryGraphMotion.forGraph(nodes = 12, edges = 11),
-        )
+        val star = MemoryGraphMotion.forGraph(nodes = 12, edges = 11)
+        assertEquals(tuning.sparseDamping, star.damping)
+        assertEquals(tuning.sparseMaxSpeed, star.maxSpeed)
+        assertTrue(star.alphaDecay > 0f && !star.clampVelocity, "a star cools but does not clamp: $star")
+        assertEquals(0f, MemoryGraphMotion.forGraph(nodes = 12, edges = 11, tuning.copy(sparseCooling = false)).alphaDecay)
         val crowded = MemoryGraphMotion.forGraph(nodes = 300, edges = 600)
         assertEquals(tuning.crowdedDamping, crowded.damping)
         assertEquals(tuning.crowdedMaxSpeed, crowded.maxSpeed)

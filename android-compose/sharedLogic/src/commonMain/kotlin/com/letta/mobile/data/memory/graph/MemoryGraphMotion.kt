@@ -6,7 +6,7 @@ import kotlin.math.pow
 /**
  * How the memory page's live view steps a [MemoryGraphForceField], tuned by how crowded the graph
  * is ([MemoryGraphTuning]'s thresholds). A sparse graph (one agent's star) keeps the sparse
- * friction and per-step cap and never cools, so it moves as it always has; a crowded one (the fleet
+ * friction and per-step cap (cooling too unless [MemoryGraphTuning.sparseCooling] is off); a crowded one (the fleet
  * view: hundreds of label groups and hubs shared by every agent) gets more friction, a lower speed
  * cap that holds velocity too, and d3-force style cooling: alpha decays each step and scales the
  * forces, and the view stops once it falls below [MemoryGraphTuning.alphaMin].
@@ -33,15 +33,23 @@ data class MemoryGraphMotion(
          */
         fun forGraph(nodes: Int, edges: Int, tuning: MemoryGraphTuning = MemoryGraphTuning()): MemoryGraphMotion {
             val t = tuning.crowdednessOf(nodes, edges)
-            if (t == 0f) return MemoryGraphMotion(tuning.sparseDamping, tuning.sparseMaxSpeed, alphaDecay = 0f, clampVelocity = false)
-            val coolingSteps = tuning.coolingFrames.coerceAtLeast(1f)
-            val alphaRatio = (tuning.alphaMin / tuning.alphaStart.coerceAtLeast(tuning.alphaMin)).coerceIn(MIN_RATIO, 1f)
+            if (t == 0f) {
+                val decay = if (tuning.sparseCooling) coolingDecay(tuning) else 0f
+                return MemoryGraphMotion(tuning.sparseDamping, tuning.sparseMaxSpeed, alphaDecay = decay, clampVelocity = false)
+            }
             return MemoryGraphMotion(
                 damping = lerp(tuning.sparseDamping, tuning.crowdedDamping, t),
                 maxSpeed = lerp(tuning.sparseMaxSpeed, tuning.crowdedMaxSpeed, t),
-                alphaDecay = 1f - alphaRatio.toDouble().pow(1.0 / coolingSteps).toFloat(),
+                alphaDecay = coolingDecay(tuning),
                 clampVelocity = true,
             )
+        }
+
+        /** The share of alpha lost per step so it falls from the tuning's start to its minimum over its cooling frames. */
+        private fun coolingDecay(tuning: MemoryGraphTuning): Float {
+            val coolingSteps = tuning.coolingFrames.coerceAtLeast(1f)
+            val alphaRatio = (tuning.alphaMin / tuning.alphaStart.coerceAtLeast(tuning.alphaMin)).coerceIn(MIN_RATIO, 1f)
+            return 1f - alphaRatio.toDouble().pow(1.0 / coolingSteps).toFloat()
         }
 
         private const val MIN_RATIO = 1e-9f
