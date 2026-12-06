@@ -223,7 +223,10 @@ def check_core_identity_restarts(launch: PerfLaunch) -> None:
     # This is the effect of the desktop vault reset, in the harness's disposable profile.
     (launch.home / ".letta-mobile" / "iroh-client-identity.enc").unlink()
     measure_core_identity_launch(replace(launch, evidence=launch.evidence / "core-after-reset"), "identity")
-    after_reset = core_identity_stores(launch.home)
+    check_fresh_core_constellation(initial, core_identity_stores(launch.home))
+
+
+def check_fresh_core_constellation(initial: dict[str, bytes], after_reset: dict[str, bytes]) -> None:
     fresh = after_reset.keys() - initial.keys()
     if len(fresh) != 1 or not initial.items() <= after_reset.items():
         raise RuntimeError("relaunch after vault reset did not create a separate diagnostic constellation")
