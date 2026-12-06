@@ -1,6 +1,6 @@
 # Linux Nucleus hotkey JNI
 
-Nucleus `x11_grab` (2.1.5 through the pinned 3.0.1) discards the process's previous XErrorHandler,
+Nucleus `x11_grab` (2.1.5 through the pinned 3.0.2) discards the process's previous XErrorHandler,
 leaving Xlib's fatal default installed. PR #2233's packaged GDB trace proves
 this makes a later AWT SetInputFocus BadMatch terminate the app.
 
