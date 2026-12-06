@@ -9,6 +9,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -44,16 +46,8 @@ class DesktopNotificationsContractTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun macPromptCanSucceedAfterThePassiveLookupDeadline() = runTest {
-        val requestStarted = CompletableDeferred<Unit>()
-        val decision = CompletableDeferred<Boolean>()
-        val authorization = async {
-            resolveMacNotificationAuthorization(lookup = { AuthorizationStatus.NOT_DETERMINED }) {
-                requestStarted.complete(Unit)
-                decision.await()
-            }
-        }
+        val (authorization, decision) = openMacPrompt()
 
-        requestStarted.await()
         advanceTimeBy(31_000L)
         assertFalse(authorization.isCompleted)
         decision.complete(true)
@@ -71,16 +65,8 @@ class DesktopNotificationsContractTest {
 
     @Test
     fun cancelingMacAuthorizationWhilePromptIsOpenDiscardsALateDecision() = runTest {
-        val requestStarted = CompletableDeferred<Unit>()
-        val decision = CompletableDeferred<Boolean>()
-        val authorization = async {
-            resolveMacNotificationAuthorization(lookup = { AuthorizationStatus.NOT_DETERMINED }) {
-                requestStarted.complete(Unit)
-                decision.await()
-            }
-        }
+        val (authorization, decision) = openMacPrompt()
 
-        requestStarted.await()
         authorization.cancelAndJoin()
         decision.complete(true)
         assertTrue(authorization.isCancelled)
@@ -122,6 +108,24 @@ class DesktopNotificationsContractTest {
         assertNull(handlers.remove(tag))
         assertNull(handlers.register { error("closed callback") })
     }
+
+    private suspend fun CoroutineScope.openMacPrompt(): PendingMacPrompt {
+        val requestStarted = CompletableDeferred<Unit>()
+        val decision = CompletableDeferred<Boolean>()
+        val authorization = async {
+            resolveMacNotificationAuthorization(lookup = { AuthorizationStatus.NOT_DETERMINED }) {
+                requestStarted.complete(Unit)
+                decision.await()
+            }
+        }
+        requestStarted.await()
+        return PendingMacPrompt(authorization, decision)
+    }
+
+    private data class PendingMacPrompt(
+        val authorization: Deferred<Boolean>,
+        val decision: CompletableDeferred<Boolean>,
+    )
 
     private class FakeNotificationStartup(
         private val available: Boolean = true,
