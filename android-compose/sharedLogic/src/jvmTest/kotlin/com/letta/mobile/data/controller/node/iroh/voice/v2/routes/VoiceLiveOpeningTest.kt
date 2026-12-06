@@ -1,0 +1,31 @@
+package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class VoiceLiveOpeningTest {
+    private val session = """{"type":"session.created"}"""
+    private val error = """{"type":"error"}"""
+    private val endProposal = """{"type":"voice.end_proposed"}"""
+    private val speech = """{"type":"input_audio_buffer.speech_started","item_id":"user"}"""
+    private val greeting = """{"type":"response.created","response":{"id":"greeting"}}"""
+    private val item = """{"type":"conversation.item.created","item":{"id":"opening","role":"assistant"}}"""
+    private val audio = """{"type":"response.audio.delta","response_id":"greeting","item_id":"opening"}"""
+    private val transcript = audio.replace("audio.delta", "audio_transcript.delta")
+    private val done = """{"type":"response.done","response":{"id":"greeting"}}"""
+    private val lateItem = item.replace("item.created", "item.done")
+    private val reply = greeting.replace("greeting", "reply")
+
+    @Test
+    fun `unseeded relay drops the opening even when it ends after speech starts`() {
+        val filter = LiveOpeningFilter(seeded = false)
+        val frames = listOf(session, greeting, item, audio, error, endProposal, speech, transcript, done, lateItem, reply)
+        assertEquals(listOf(session, error, endProposal, speech, reply), frames.filterNot(filter::drops))
+    }
+
+    @Test
+    fun `seeded relay delivers the first answer without waiting for speech`() {
+        val frames = listOf(session, greeting, item, audio, transcript, done, lateItem)
+        assertEquals(frames, frames.filterNot(LiveOpeningFilter(seeded = true)::drops))
+    }
+}

@@ -277,6 +277,10 @@ the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `dec
 checks, in order: the device is active (`voice.v2.standby`), the v1 audio consent grant, busy (`voice.busy` while a call or a turn runs, or the adapter
 holds its single session), then mints the backend session.
 
+An unseeded call listens first: the host discards model output that starts before the first
+`input_audio_buffer.speech_started`, including any trailing events for the discarded response or its items. Session,
+error, speech and call lifecycle events still flow immediately. A seeded call can answer the handoff immediately.
+
 For a cold `live.start`, the client always names the agent in `target.agent_id`,
 including before the first reply: use the open chat's agent when there is no reply agent.
 If the client omits the agent, the host falls back to its configured `primaryAgentId`;
