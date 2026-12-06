@@ -41,6 +41,12 @@ kotlin {
             }
         }
 
+        jvmMain {
+            dependencies {
+                implementation(libs.nucleus.window.runtime)
+            }
+        }
+
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
