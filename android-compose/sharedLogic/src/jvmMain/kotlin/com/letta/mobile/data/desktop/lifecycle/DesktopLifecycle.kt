@@ -16,12 +16,15 @@ import java.util.concurrent.atomic.AtomicLong
 /** Host services for the initial window and the live network indicator. */
 interface DesktopLifecycle {
     fun wasStartedAtLogin(): Boolean
+    fun hostMetrics(): DesktopSystemSnapshot
     fun connectivity(): Flow<Boolean?>
 }
 
 /** Nucleus caches the login launch arguments before composing the first window. */
 object NativeDesktopLifecycle : DesktopLifecycle {
     override fun wasStartedAtLogin(): Boolean = AutoLaunch.wasStartedAtLogin(emptyArray())
+
+    override fun hostMetrics(): DesktopSystemSnapshot = readHostMetrics()
 
     override fun connectivity(): Flow<Boolean?> = SystemInfo.connectivityFlow().map { info ->
         info.isConnected.takeUnless { info.level == ConnectivityLevel.UNKNOWN }

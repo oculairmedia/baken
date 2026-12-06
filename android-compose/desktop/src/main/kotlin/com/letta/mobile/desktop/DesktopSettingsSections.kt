@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop
 
 import com.letta.mobile.data.update.DesktopUpdatePhase
+import com.letta.mobile.data.desktop.lifecycle.DesktopSystemSnapshot
 import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
 import com.letta.mobile.data.runtime.LocalRuntimeProviderStatus

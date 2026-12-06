@@ -9,7 +9,7 @@ import com.letta.mobile.data.desktop.lifecycle.DesktopLoginStatus
 import com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference
 import com.letta.mobile.data.update.DesktopUpdatePhase
 import com.letta.mobile.data.update.DesktopUpdater
-import dev.nucleusframework.systeminfo.SystemInfo
+import com.letta.mobile.data.desktop.lifecycle.DesktopSystemSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,21 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
-
-internal data class DesktopSystemSnapshot(
-    val available: Boolean = false,
-    val cpuUsagePercent: Float? = null,
-    val physicalCores: Int? = null,
-    val memoryUsedBytes: Long? = null,
-    val memoryTotalBytes: Long? = null,
-    val gpuName: String? = null,
-    val gpuUsagePercent: Float? = null,
-    val gpuTemperatureCelsius: Float? = null,
-    val cpuTemperatureCelsius: Float? = null,
-    val receivedBytes: Long = 0,
-    val transmittedBytes: Long = 0,
-    val connected: Boolean? = null,
-)
 
 internal data class DesktopNucleusState(
     val updatePhase: DesktopUpdatePhase = DesktopUpdatePhase.Idle,
@@ -126,35 +111,8 @@ internal class DesktopNucleusController(
 
     fun refreshSystemInfo() {
         scope.launch(Dispatchers.IO) {
-            val cpu = SystemInfo.cpuInfo()
-            val memory = SystemInfo.memoryInfo()
-            val gpu = SystemInfo.gpus().firstOrNull()
-            val components = SystemInfo.components()
-            val cpuTemperature = components
-                .filter { it.label.contains("cpu", ignoreCase = true) }
-                .mapNotNull { it.temperature }
-                .takeIf { it.isNotEmpty() }
-                ?.average()
-                ?.toFloat()
-            val networks = SystemInfo.networks()
-            mutableState.update {
-                it.copy(
-                    system = DesktopSystemSnapshot(
-                        available = SystemInfo.isAvailable(),
-                        cpuUsagePercent = cpu?.globalCpuUsage,
-                        physicalCores = cpu?.physicalCoreCount,
-                        memoryUsedBytes = memory?.usedMemory,
-                        memoryTotalBytes = memory?.totalMemory,
-                        gpuName = gpu?.name,
-                        gpuUsagePercent = gpu?.gpuUsage,
-                        gpuTemperatureCelsius = gpu?.temperature,
-                        cpuTemperatureCelsius = cpuTemperature,
-                        receivedBytes = networks.sumOf { network -> network.receivedBytes },
-                        transmittedBytes = networks.sumOf { network -> network.transmittedBytes },
-                        connected = it.system.connected,
-                    ),
-                )
-            }
+            val sampled = NativeDesktopLifecycle.hostMetrics()
+            mutableState.update { it.copy(system = sampled.copy(connected = it.system.connected)) }
         }
     }
 
