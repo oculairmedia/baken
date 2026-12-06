@@ -18,7 +18,6 @@ import com.letta.mobile.ui.chat.surface.ChatSurface
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.devfixtures.FakePluginCatalog
 import com.letta.mobile.ui.devfixtures.FixtureChatSessionPort
-import com.letta.mobile.ui.devfixtures.MicStandIn
 import com.letta.mobile.ui.devfixtures.PhoneFixtures
 import com.letta.mobile.ui.devfixtures.StandInMascotHost
 import com.letta.mobile.ui.mascot.FakeMascotShell
@@ -73,7 +72,7 @@ private fun ShellPageKind.routeName(): String = name.replace(Regex("([a-z])([A-Z
  * floating chrome as [com.letta.mobile.ui.shell.ShellPage] places every page but the chat.
  */
 private fun <D : ShellDestination> paged(chrome: UiAuditChrome, destination: D, page: ShellPageContent<D>): @Composable () -> Unit = {
-    UiAuditShell(chrome) { modifier ->
+    UiAuditShell(chrome.copy(page = destination)) { modifier ->
         page.Content(destination, if (destination.kind == ShellPageKind.Chat) modifier else modifier.belowFloatingChrome())
     }
 }
@@ -145,7 +144,7 @@ internal object UiAuditScreens {
         UiAuditScreen(
             ShellPageKind.Chat, "conversations", "Every conversation across agents, pinned first then by day.", route = "chat-list",
             content = paged(
-                UiAuditChrome("Conversations", section = LensDestination.Conversations),
+                UiAuditChrome("Conversations", section = LensDestination.Conversations, conversationsPage = true),
                 ShellDestination.Chat(),
                 shellConversationsPage(F.conversationsLoaded, F.conversationsActions),
             ),
@@ -153,7 +152,7 @@ internal object UiAuditScreens {
         UiAuditScreen(
             ShellPageKind.Chat, UiAuditStates.EMPTY, "The conversation list before any agent exists.", route = "chat-list",
             content = paged(
-                UiAuditChrome("Conversations", emptyNavigation = true),
+                UiAuditChrome("Conversations", emptyNavigation = true, conversationsPage = true),
                 ShellDestination.Chat(),
                 shellConversationsPage(F.conversationsNoAgents, F.conversationsActions),
             ),
@@ -284,13 +283,13 @@ internal object UiAuditScreens {
     private fun providersAndRuns(): List<UiAuditScreen> = listOf(
         UiAuditScreen(
             ShellPageKind.Providers, UiAuditStates.LOADED, "Provider accounts, API keys and the models the picker shows.",
-            content = framed(UiAuditChrome("Providers")) { modifier ->
+            content = framed(UiAuditChrome("Providers", page = ShellDestination.Providers)) { modifier ->
                 ProviderSettingsPane(ModelControlUiFixtures.managementState(), F.providerActions, modifier)
             },
         ),
         UiAuditScreen(
             ShellPageKind.Providers, UiAuditStates.EMPTY, "Providers with no account connected.",
-            content = framed(UiAuditChrome("Providers")) { modifier -> ProviderSettingsPane(
+            content = framed(UiAuditChrome("Providers", page = ShellDestination.Providers)) { modifier -> ProviderSettingsPane(
                 F.providersEmpty,
                 F.providerActions,
                 modifier,
@@ -363,7 +362,7 @@ private fun ChatPage(presentation: ChatSurfacePresentation, withCanvas: Boolean,
                     presentation = presentation,
                     onIntent = {},
                     host = ChatSurfaceHost(openCanvas = {}, openAgentPane = {}, openAgentSwitcher = {}, showOnCanvas = {}),
-                    platform = ChatSurfacePlatform(showKeyboardHints = true, voiceInput = { _ -> MicStandIn() }),
+                    platform = ChatSurfacePlatform(showKeyboardHints = true),
                     canvas = if (withCanvas) { { _ -> CanvasWorkspace(showTitle = false) } } else null,
                     modifier = modifier,
                 )

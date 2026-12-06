@@ -231,7 +231,7 @@ Small fleet-activity chart components. Consume FleetBarSpark with supplied sampl
 
 # Package com.letta.mobile.ui.host
 
-Pane, overlay and host-container infrastructure with lifecycle/pointer bindings. Provide LettaHost, OverlayHost and InspectorHost and use their container/content seams; LettaMenu is the host's menu container that LettaPopupMenu and every action menu draw in; page business logic and native window ownership stay outside generic pane presentation.
+Pane, overlay and host-container infrastructure with lifecycle/pointer bindings. Provide LettaHost, OverlayHost and InspectorHost and use their container/content seams; LettaMenu is the host's menu container that LettaPopupMenu and every action menu draw in; SystemBackHandler routes the platform's system Back to a surface that folds or steps back (Android only; desktop and web have none); page business logic and native window ownership stay outside generic pane presentation.
 
 # Package com.letta.mobile.ui.host.purpose
 
@@ -348,6 +348,10 @@ Home dashboard and compact/expanded content sections. [HomePage](https://oculair
 The shared page requests fresh backend figures when entered, without repeating on ordinary recomposition. It offers Retry in its error banner and pull-to-refresh on touch hosts; there is no permanent header refresh button. Reconnection refresh belongs to the shared session source.
 
 The page can lead with a greeting (a short line, the Baken mark through [BrandMarkHost](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.shell.pages.home/-brand-mark-host/index.html) and a few agent mascots). Its behaviour is the shared greeting reducer's intents played through each mascot's director; no scripted sequences live here.
+
+# Package com.letta.mobile.ui.shell.pages.home.cast
+
+The greeting's mascot cast: the placement sim behind its own port (guards, corner attractor, held mascots), and the frame-driven motion that eases each mascot to its spot and stops once settled. Internal to Home.
 
 # Package com.letta.mobile.ui.shell.pages.memfs
 

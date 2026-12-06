@@ -139,6 +139,7 @@ internal fun ComposerTextField(
     style: ComposerFieldStyle,
     modifier: Modifier = Modifier,
 ) {
+    LocalComposerLifecycleProbe.current?.invoke()
     val text = model.composer.text
     var fieldValue by remember { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
     LaunchedEffect(text) { fieldValue = reconcileComposerFieldValue(fieldValue, text) }
@@ -309,3 +310,5 @@ private fun FieldPlaceholder(model: ComposerModel, style: ComposerFieldStyle, te
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+internal val LocalComposerLifecycleProbe = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }

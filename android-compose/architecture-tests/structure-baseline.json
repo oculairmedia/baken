@@ -766,7 +766,6 @@
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.data.home",
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.data.model",
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.data.search",
-    "com.letta.mobile.ui.shell.header -> com.letta.mobile.ui.chat.surface",
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.ui.host",
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.ui.search",
     "com.letta.mobile.ui.shell.header -> com.letta.mobile.ui.shell.pages.home",

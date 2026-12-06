@@ -95,7 +95,7 @@ checks it is in the app image and uploads it as the `rive-desktop-bridge-<run>` 
    cd renderer
    export RIVE_PREMAKE_ARGS="--with_rive_text --with_rive_layout --no_gl"
    export PATH="<this dir>/tools:/c/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin:$PATH"
-   ../build/build_rive.sh --toolset=msc release   # ~3 min; path_fiddle fails, the libraries do not
+   ../build/build_rive.sh --toolset=msc release -- rive_pls_renderer rive rive_decoders rive_harfbuzz rive_sheenbidi rive_yoga libpng zlib libjpeg libwebp
    ```
 
 2. Build the bridge. Its defines and CRT must match rive-runtime's generated projects exactly;

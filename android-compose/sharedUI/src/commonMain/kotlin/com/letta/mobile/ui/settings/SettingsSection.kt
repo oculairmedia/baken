@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -19,6 +20,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.data.settings.SettingsOption
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
@@ -48,6 +55,7 @@ import com.letta.mobile.ui.components.choice.LettaSegment
 import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
 import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.foundation.LettaCard
+import com.letta.mobile.ui.components.foundation.LettaControlRow
 import com.letta.mobile.ui.components.foundation.LettaRowLabel
 import com.letta.mobile.ui.components.foundation.LettaToggleRow
 import com.letta.mobile.ui.components.picker.LettaPicker
@@ -72,8 +80,12 @@ import com.letta.mobile.ui.text.writePlainText
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
+import com.letta.mobile.ui.theme.tokens.LettaFieldTokens
 import com.letta.mobile.ui.components.foundation.LettaNavChevron
 import kotlinx.coroutines.launch
+
+/** Uses the Providers page's quieter row and field presentation without changing settings behavior. */
+internal val LocalProviderSettingsRows = staticCompositionLocalOf { false }
 
 /** Test handles of the settings primitives; a row's tag is its prefix plus the row key. */
 object SettingsSectionTags {
@@ -129,12 +141,30 @@ object SettingsScope {
     fun ToggleRow(row: SettingsRow.Toggle) {
         val lock = LocalSettingsLock.current
         val enabled = row.enabled && lock == null
-        LettaToggleRow(
-            label = LettaRowLabel(row.title, lock ?: row.supporting, enabled),
-            checked = row.checked,
-            onCheckedChange = row.onChange,
-            modifier = Modifier.testTag(SettingsSectionTags.ROW_PREFIX + row.key),
-        )
+        val label = LettaRowLabel(row.title, lock ?: row.supporting, enabled)
+        val tag = Modifier.testTag(SettingsSectionTags.ROW_PREFIX + row.key)
+        if (LocalProviderSettingsRows.current) {
+            ProviderRowSurface {
+                LettaControlRow(
+                    label = label,
+                    modifier = tag,
+                    interaction = Modifier.toggleable(row.checked, enabled = enabled, role = Role.Switch, onValueChange = row.onChange),
+                ) {
+                    Switch(
+                        checked = row.checked,
+                        onCheckedChange = null,
+                        enabled = enabled,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.secondary,
+                            checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                            checkedBorderColor = MaterialTheme.colorScheme.secondary,
+                        ),
+                    )
+                }
+            }
+        } else {
+            LettaToggleRow(label = label, checked = row.checked, onCheckedChange = row.onChange, modifier = tag)
+        }
     }
 
     /**
@@ -145,10 +175,14 @@ object SettingsScope {
     @Composable
     fun ChoiceRow(row: SettingsRow.Choice) {
         val lock = LocalSettingsLock.current
-        when {
-            row.segmentedOn(LocalLettaHost.current.input) -> SegmentedChoice(row, lock)
-            row.radioList() -> RadioChoice(row, lock)
-            else -> ListChoice(row, lock)
+        if (LocalProviderSettingsRows.current) {
+            ProviderRowSurface { ListChoice(row, lock) }
+        } else {
+            when {
+                row.segmentedOn(LocalLettaHost.current.input) -> SegmentedChoice(row, lock)
+                row.radioList() -> RadioChoice(row, lock)
+                else -> ListChoice(row, lock)
+            }
         }
     }
 
@@ -169,12 +203,14 @@ object SettingsScope {
             focus.requestFocus()
             overlays?.showPasteBlockedHint()
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Text(row.title, style = MaterialTheme.typography.labelLarge)
+        val providerStyle = LocalProviderSettingsRows.current
+        val scheme = MaterialTheme.colorScheme
+        val field: @Composable () -> Unit = {
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,
+                label = if (providerStyle) ({ Text(row.title) }) else null,
                 placeholder = row.placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 isError = problem != null,
                 supportingText = fieldSupport(row, problem),
@@ -183,8 +219,24 @@ object SettingsScope {
                 visualTransformation = if (row.secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = if (row.numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
                 trailingIcon = fieldTrailing(row, FieldExtras(paste, revealed, { revealed = !revealed }, onValueChange, onPasteBlocked)),
+                colors = if (providerStyle) OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = scheme.surfaceContainer,
+                    focusedContainerColor = scheme.surfaceContainer,
+                    unfocusedBorderColor = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA),
+                    focusedBorderColor = scheme.outline,
+                    focusedLabelColor = scheme.onSurfaceVariant,
+                    cursorColor = scheme.onSurface,
+                ) else OutlinedTextFieldDefaults.colors(),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
             )
+        }
+        if (providerStyle) {
+            field()
+        } else {
+            Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                Text(row.title, style = MaterialTheme.typography.labelLarge)
+                field()
+            }
         }
     }
 
@@ -215,30 +267,55 @@ object SettingsScope {
     fun InfoRow(row: SettingsRow.Info) {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
-        SettingsRowFrame(
-            tag = SettingsSectionTags.ROW_PREFIX + row.key,
-            words = RowWords(row.title, row.supporting),
-            enabled = true,
-            interaction = Modifier.clickable(onClickLabel = COPY_LABEL, role = Role.Button) {
-                scope.launch { clipboard.writePlainText(row.value) }
-            },
-        ) {
-            Text(
-                row.value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = row.tone.color(MaterialTheme.colorScheme.onSurfaceVariant),
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+        val copy = Modifier.clickable(onClickLabel = COPY_LABEL, role = Role.Button) {
+            scope.launch { clipboard.writePlainText(row.value) }
+        }
+        if (LocalProviderSettingsRows.current) {
+            ProviderRowSurface {
+                Column(Modifier.fillMaxWidth().then(copy).testTag(SettingsSectionTags.ROW_PREFIX + row.key)) {
+                    Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        row.value,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = row.tone.color(MaterialTheme.colorScheme.onSurfaceVariant),
+                    )
+                    row.supporting?.let { ProviderHint(it) }
+                }
+            }
+        } else {
+            SettingsRowFrame(
+                SettingsSectionTags.ROW_PREFIX + row.key,
+                RowWords(row.title, row.supporting),
+                enabled = true,
+                interaction = copy,
+            ) {
+                Text(
+                    row.value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = row.tone.color(MaterialTheme.colorScheme.onSurfaceVariant),
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
     }
 
     /** A state with its badge: a dot or glyph and words. */
     @Composable
     fun StatusRow(row: SettingsRow.Status) {
-        SettingsRowFrame(SettingsSectionTags.ROW_PREFIX + row.key, RowWords(row.title, row.supporting), enabled = true) {
-            SettingsStatusBadge(row.status)
+        if (LocalProviderSettingsRows.current) {
+            ProviderRowSurface {
+                Column(Modifier.testTag(SettingsSectionTags.ROW_PREFIX + row.key)) {
+                    Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                    row.supporting?.let { ProviderHint(it) }
+                    SettingsStatusBadge(row.status)
+                }
+            }
+        } else {
+            SettingsRowFrame(SettingsSectionTags.ROW_PREFIX + row.key, RowWords(row.title, row.supporting), enabled = true) {
+                SettingsStatusBadge(row.status)
+            }
         }
     }
 
@@ -322,6 +399,18 @@ object SettingsScope {
     }
 }
 
+@Composable
+private fun ProviderHint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ProviderRowSurface(content: @Composable () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.xs)) { content() }
+    }
+}
+
 /** A button of a [SettingsScope.ActionRow]. */
 data class ActionButton(val key: String, val label: String, val onClick: () -> Unit, val primary: Boolean = false, val enabled: Boolean = true)
 
@@ -393,11 +482,71 @@ private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
     val enabled = row.enabled && lock == null
     var open by remember { mutableStateOf(false) }
     val current = row.options.firstOrNull { it.key == row.selected }
+    val interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+    val picker: @Composable () -> Unit = { ChoicePickerWhenOpen(row, open) { open = false } }
+    if (LocalProviderSettingsRows.current) {
+        ProviderListChoice(row, current, lock, interaction, picker)
+    } else {
+        StandardListChoice(row, current, lock, enabled, interaction, picker)
+    }
+}
+
+/** The choice picker while it is open; picking a different option selects it, and any pick or dismissal closes it. */
+@Composable
+private fun ChoicePickerWhenOpen(row: SettingsRow.Choice, open: Boolean, close: () -> Unit) {
+    if (!open) return
+    ChoicePicker(row, onPick = { picked ->
+        close()
+        if (picked != row.selected) row.onSelect(picked)
+    }, onDismiss = close)
+}
+
+/** The Providers page's style: title and detail on the left, a chevron on the right. */
+@Composable
+private fun ProviderListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
+    Box {
+        Row(
+            modifier = Modifier.fillMaxWidth().then(interaction)
+                .testTag(SettingsSectionTags.ROW_PREFIX + row.key).padding(vertical = LettaDimens.Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(row.title, style = MaterialTheme.typography.bodyLarge)
+                val detail = providerChoiceDetail(current, lock ?: row.supporting ?: current?.description)
+                if (detail.isNotEmpty()) ProviderHint(detail)
+            }
+            LettaNavChevron()
+        }
+        picker()
+    }
+}
+
+/** The selected option's label and the row's explanation, each once, joined for the Providers page. */
+private fun providerChoiceDetail(current: SettingsOption?, explanation: String?): String =
+    listOfNotNull(current?.label?.takeIf { it.isNotBlank() }, explanation).distinct().joinToString(" - ")
+
+/** The standard settings style: the selected label in the trailing slot. */
+@Composable
+private fun StandardListChoice(
+    row: SettingsRow.Choice,
+    current: SettingsOption?,
+    lock: String?,
+    enabled: Boolean,
+    interaction: Modifier,
+    picker: @Composable () -> Unit,
+) {
     SettingsRowFrame(
         tag = SettingsSectionTags.ROW_PREFIX + row.key,
         words = RowWords(row.title, lock ?: row.supporting ?: current?.description),
         enabled = enabled,
-        interaction = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true },
+        interaction = interaction,
     ) {
         Box {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
@@ -408,12 +557,7 @@ private fun ListChoice(row: SettingsRow.Choice, lock: String?) {
                 )
                 LettaNavChevron()
             }
-            if (open) {
-                ChoicePicker(row, onPick = { picked ->
-                    open = false
-                    if (picked != row.selected) row.onSelect(picked)
-                }, onDismiss = { open = false })
-            }
+            picker()
         }
     }
 }

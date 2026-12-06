@@ -50,11 +50,11 @@ import com.letta.mobile.sharedui.resources.subagent_view_tab_external
 import com.letta.mobile.sharedui.resources.subagent_view_tab_subagent
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.session.SubagentViewSessions
-import com.letta.mobile.ui.chat.surface.CanvasBubbleBackHandler
 import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
 import com.letta.mobile.ui.components.tabs.LettaTab
 import com.letta.mobile.ui.components.tabs.LettaTabStrip
 import com.letta.mobile.ui.components.tabs.LettaTabStripActions
+import com.letta.mobile.ui.host.SystemBackHandler
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
@@ -176,7 +176,7 @@ fun SubagentDualViewFrame(
         // All host openers use the same holder; window width determines whether they replace or add.
         SideEffect { binding?.holder?.setCompact(!layout.wide) }
         // Compact: leaving the subagent closes it, including its strip and live session.
-        CanvasBubbleBackHandler(enabled = layout.stripOnTop && state.showsSubagent) { binding?.holder?.closeAll() }
+        SystemBackHandler(enabled = layout.stripOnTop && state.showsSubagent) { binding?.holder?.closeAll() }
         Column(Modifier.fillMaxSize()) {
             if (binding != null && layout.stripOnTop) {
                 SubagentViewStrip(binding, layout, Modifier.padding(top = options.topInset))

@@ -298,7 +298,7 @@ sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohBearerAuthVerifier.kt 6
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeConnection.kt 11
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeConnectionSupport.kt 3
-sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint.kt 7
+sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint.kt 4
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohPairingService.kt 8
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohPeerCapabilities.kt 2
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohRelayedTurnProtocol.kt 2
@@ -329,7 +329,7 @@ sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/repository/MessageRep
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/repository/api/IMessageRepository.kt 14
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/repository/api/MessageDataSources.kt 5
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/repository/iroh/IrohAdminReadRepositories.kt 1
-sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/AutomergeIrohRepoProtocol.kt 4
+sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/AutomergeIrohRepoProtocol.kt 2
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/EngineOwnedSkipTelemetry.kt 2
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/HostEndpointAddressStore.kt 2
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohAgentAddressResolver.kt 4
@@ -343,7 +343,6 @@ sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohPa
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohSubagentRpcClient.kt 3
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohTransportSupport.kt 3
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohTurnDispatcher.kt 4
-sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/NotebookEndpointSession.kt 2
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/ui/chat/render/RenderDiagnostics.kt 16
 sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/PlacementCompiler.kt 3
 sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/PluginViewCalls.kt 1

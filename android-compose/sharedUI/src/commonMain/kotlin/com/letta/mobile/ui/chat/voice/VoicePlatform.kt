@@ -1,8 +1,10 @@
 package com.letta.mobile.ui.chat.voice
 
+import com.letta.mobile.data.voice.audio.opus.OpusCodec
+
 import androidx.compose.runtime.Composable
 import com.letta.mobile.data.voice.session.MicrophoneAccess
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import io.ktor.client.engine.HttpClientEngine
 
 /** Whether this platform offers voice mode: Android and the desktop do, the web does not (yet). */
@@ -21,3 +23,5 @@ internal expect fun rememberVoiceAudio(): VoiceAudio?
  */
 @Composable
 internal expect fun rememberMicrophoneAccess(): MicrophoneAccess
+
+internal expect val liveVoiceCodec: OpusCodec?

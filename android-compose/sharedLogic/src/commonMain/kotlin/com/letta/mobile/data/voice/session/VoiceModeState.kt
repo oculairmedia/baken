@@ -49,6 +49,11 @@ sealed interface VoiceModeState {
     /** There is no conversation to talk in (none open, or it cannot send right now). */
     data object NeedsConversation : VoiceModeState
 
+    /** A live call is opening; the microphone has not started. */
+    data object Connecting : VoiceModeState {
+        override val active: Boolean get() = true
+    }
+
     /** The microphone is open and waiting for the person to speak. */
     data object Listening : VoiceModeState {
         override val active: Boolean get() = true

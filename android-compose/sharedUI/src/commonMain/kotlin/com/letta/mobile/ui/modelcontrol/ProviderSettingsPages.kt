@@ -51,7 +51,6 @@ internal fun AccountsPage(lists: ProviderSettingsLists, context: ProviderPageCon
         connectedSection(lists.connected, context, voice?.takeIf { it.connected })
         otherSection(lists.other, context, voice?.takeUnless { it.connected })
     }
-    VoiceProviderPane(voice)
 }
 
 private fun LazyListScope.accountsSection(accounts: List<ConnectableProvider>, context: ProviderPageContext) {
@@ -88,7 +87,11 @@ private fun LazyListScope.connectedSection(
             onClick = { openConnected(provider, context) },
         )
     }
-    voice?.let { entry -> item("connected-$VOICE_PROVIDER_ID") { VoiceCard(entry, context.state.busy) } }
+    voice?.let { entry ->
+        item("connected-$VOICE_PROVIDER_ID") {
+            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
+        }
+    }
 }
 
 /** A connected card leads to where its connection is managed. */
@@ -112,14 +115,18 @@ private fun LazyListScope.otherSection(other: List<ConnectableProvider>, context
             onClick = { context.actions.management.onConnect(provider) },
         )
     }
-    voice?.let { entry -> item("other-$VOICE_PROVIDER_ID") { VoiceCard(entry, context.state.busy) } }
+    voice?.let { entry ->
+        item("other-$VOICE_PROVIDER_ID") {
+            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
+        }
+    }
 }
 
 /** The speech server's card: its settings open in the Voice pane. */
 @Composable
-private fun VoiceCard(entry: VoiceProviderEntry, busy: Boolean) {
+private fun VoiceCard(entry: VoiceProviderEntry, busy: Boolean, onClick: () -> Unit) {
     val spec = CardSpec(entry.identity.label, VOICE_PROVIDER_ID, entry.description, entry.connected)
-    ProviderCard(spec, enabled = !busy, onClick = entry::open) { ProviderIcon(entry.identity, connected = entry.connected) }
+    ProviderCard(spec, enabled = !busy, onClick = onClick) { ProviderIcon(entry.identity, connected = entry.connected) }
 }
 
 /** The API keys and Custom Endpoints pages share one layout. */

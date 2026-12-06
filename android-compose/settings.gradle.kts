@@ -64,6 +64,20 @@ dependencyResolutionManagement {
                 includeGroup("com.jetbrains.intellij.platform")
             }
         }
+        // The speaker-verification model the voice tests run (3D-Speaker CAM++, Apache-2.0), from the
+        // sherpa-onnx release that publishes its ONNX export. The tests check it against the app's pin.
+        ivy("https://github.com/k2-fsa/sherpa-onnx/releases/download") {
+            name = "sherpa-onnx speaker models"
+            content {
+                includeModule("com.k2fsa.sherpa-onnx", "3dspeaker_speech_campplus_sv_en_voxceleb_16k")
+            }
+            patternLayout {
+                artifact("speaker-recongition-models/[module].[ext]")
+            }
+            metadataSources {
+                artifact()
+            }
+        }
         ivy("https://nodejs.org/dist/") {
             name = "Node.js distributions"
             content {

@@ -72,6 +72,9 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         }
     }
 
+    /** Samples of the turn recorded so far, pre-roll included. */
+    val recorded: Long get() = turnLength.toLong()
+
     /** A copy of the last [max] samples of the turn so far (all of it when shorter); the caller wipes it. */
     fun tail(max: Long): ShortArray {
         val start = (turnLength - max).coerceAtLeast(0).toInt()
