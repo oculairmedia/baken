@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.share
 
+import com.letta.mobile.ui.text.TextClipboard
 import dev.nucleusframework.share.ShareError
 import dev.nucleusframework.share.ShareException
 import dev.nucleusframework.share.ShareItem
@@ -81,6 +82,19 @@ class NucleusShareSheetContractTest : OutgoingShareSheetContract() {
         for ((error, result) in expected) {
             assertEquals(result, recording(supported = true, failWith = error).share(OutgoingShare(text = "x")), "$error")
         }
+    }
+
+    @Test
+    fun pairingWritesTheInviteThroughTheWindowClipboardWhenSharingIsUnsupported() = runTest {
+        val clipboard = TextClipboard()
+        val link = "https://pair/invite"
+        desktopInviteShareLauncher(recording(supported = true), this, "Invite", clipboard).share(link)
+        testScheduler.advanceUntilIdle()
+        assertEquals(emptyList(), clipboard.writes)
+
+        desktopInviteShareLauncher(recording(supported = false), this, "Invite", clipboard).share(link)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(link), clipboard.writes)
     }
 
     @Test

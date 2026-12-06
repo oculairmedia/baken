@@ -207,6 +207,11 @@ JVM clipboard image decoding and PNG encoding still run in the background, but t
 returns on `Dispatchers.Main` rather than the AWT event thread, which is not Nucleus's UI thread.
 Test: `ClipboardImageDispatchTest`.
 
+- Image paste now reads the owning canvas window's Compose clipboard on headless desktop, with
+  a guarded AWT path for headful transfers. The canvas owns the suspending read, so disposing the
+  canvas cancels delivery. Desktop and Android decode off the UI thread. Browser reads finish
+  cleanly when permission is denied or there is no image.
+
 ### 18. Canvas file drops use the host's window coordinates
 
 The JVM drop adapter reads the Nucleus Tao file payload and preserves its physical pixel

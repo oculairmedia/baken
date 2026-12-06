@@ -1,126 +1,99 @@
 package io.ak1.drawbox.input
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
-import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.UnsupportedFlavorException
+import java.awt.datatransfer.Transferable
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import javax.imageio.ImageIO
-import kotlin.concurrent.thread
-import kotlinx.coroutines.CoroutineScope
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-actual fun pasteImageFromClipboard(
-    onLoaded: (bytes: ByteArray, intrinsicSize: Size) -> Unit,
-) = pasteImageFromClipboard({ Toolkit.getDefaultToolkit().systemClipboard }, onLoaded)
+@Composable
+actual fun rememberClipboardImageReader(): suspend () -> ClipboardImage? {
+    val clipboard = LocalClipboard.current
+    return remember(clipboard) { suspend { readJvmClipboardImage(clipboard) } }
+}
 
-internal fun pasteImageFromClipboard(
-    clipboard: () -> Clipboard,
-    onLoaded: (bytes: ByteArray, intrinsicSize: Size) -> Unit,
-) {
-    // Re-encoding a large clipboard bitmap can take 100+ ms through ImageIO.
-    // Keep it off the UI thread, then deliver the result on Compose's main dispatcher.
-    thread(name = "drawbox-clipboard-paste", isDaemon = true) {
-        val clip = clipboard()
-
-        // Tried-in-order list of flavors that can yield a usable image:
-        //
-        // 1. DataFlavor.imageFlavor — the canonical Java path. Most
-        //    screenshot apps and copy-image-from-browser flows expose
-        //    this. AWT decodes to a BufferedImage for us.
-        //
-        // 2. DataFlavor.javaFileListFlavor — Finder / Explorer
-        //    "Copy" on an image file lands on the clipboard as a list of
-        //    File references, not the bitmap. macOS Cmd+Shift+4 → Cmd+C
-        //    also takes this path on some JVMs.
-        //
-        // 3. Custom "image/png" MIME flavor — some browser image-context
-        //    Copy commands expose only the encoded bytes under this MIME.
-        //
-        // If none of the three pan out, log what WAS on the clipboard so
-        // the user can see why a paste was a no-op (instead of silently
-        // doing nothing, which was the v1 behavior and led to a bug
-        // report).
-        val image: BufferedImage = try {
-            tryImageFlavor(clip)
-                ?: tryFileListFlavor(clip)
-                ?: tryPngMimeFlavor(clip)
-                ?: run {
-                    val available = clip.availableDataFlavors
-                        .joinToString(", ") { it.humanPresentableName }
-                    println("[DrawBox] Paste: clipboard had no usable image flavor. Available flavors: [$available]")
-                    return@thread
-                }
-        } catch (e: UnsupportedFlavorException) {
-            return@thread
-        } catch (e: IllegalStateException) {
-            // Another process holds the clipboard; transient AWT failure.
-            return@thread
-        }
-
-        // BufferedImage.TYPE_CUSTOM (which is what some screenshot tools
-        // produce) doesn't survive ImageIO PNG writers cleanly — repaint
-        // into a TYPE_INT_ARGB intermediate so the encoder always sees a
-        // known format.
-        val normalized: BufferedImage =
-            if (image.type == BufferedImage.TYPE_INT_ARGB ||
-                image.type == BufferedImage.TYPE_INT_RGB
-            ) {
-                image
-            } else {
-                BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).apply {
-                    val g = createGraphics()
-                    try {
-                        g.drawImage(image, 0, 0, null)
-                    } finally {
-                        g.dispose()
-                    }
-                }
-            }
-
-        val bytes = ByteArrayOutputStream(64 * 1024).use { out ->
-            if (!ImageIO.write(normalized, "png", out)) return@thread
-            out.toByteArray()
-        }
-        val size = Size(normalized.width.toFloat(), normalized.height.toFloat())
-        CoroutineScope(Dispatchers.Main).launch { onLoaded(bytes, size) }
+@OptIn(ExperimentalComposeUiApi::class)
+internal suspend fun readJvmClipboardImage(
+    clipboard: Clipboard,
+    systemContents: (() -> Transferable?)? = if (GraphicsEnvironment.isHeadless()) null else ::awtClipboardContents,
+): ClipboardImage? {
+    // The Compose clipboard works with Tao's headless AWT configuration. Where a headful
+    // window does not expose an image transfer, AWT may still expose the desktop formats.
+    val entry = clipboardValue { clipboard.getClipEntry()?.nativeClipEntry as? Transferable }
+    return withContext(Dispatchers.IO) {
+        entry?.toClipboardImage() ?: systemContents?.let { read -> clipboardValue(read)?.toClipboardImage() }
     }
 }
 
-private fun tryImageFlavor(clip: java.awt.datatransfer.Clipboard): BufferedImage? {
-    if (!clip.isDataFlavorAvailable(DataFlavor.imageFlavor)) return null
-    return clip.getData(DataFlavor.imageFlavor) as? BufferedImage
-}
+private fun awtClipboardContents(): Transferable? =
+    Toolkit.getDefaultToolkit().systemClipboard.getContents(null)
 
-private fun tryFileListFlavor(clip: java.awt.datatransfer.Clipboard): BufferedImage? {
-    if (!clip.isDataFlavorAvailable(DataFlavor.javaFileListFlavor)) return null
-    @Suppress("UNCHECKED_CAST")
-    val files = clip.getData(DataFlavor.javaFileListFlavor) as? List<File> ?: return null
-    // Pick the first file that decodes as an image. Skip everything else
-    // — pasting a folder or a .txt shouldn't insert a placeholder.
-    return files.firstNotNullOfOrNull { f ->
-        try {
-            ImageIO.read(f)
-        } catch (e: Throwable) {
-            null
-        }
-    }
-}
-
-private fun tryPngMimeFlavor(clip: java.awt.datatransfer.Clipboard): BufferedImage? {
-    // Match any "image/png" MIME flavor regardless of representation
-    // class. AWT exposes browsers' clipboard-image MIME via this path.
-    val pngFlavor = clip.availableDataFlavors.firstOrNull { it.mimeType.startsWith("image/png") }
+private fun Transferable.toClipboardImage(): ClipboardImage? {
+    val image = clipboardValue { readImageFlavor() }
+        ?: clipboardValue { readFileListFlavor() }
+        ?: clipboardValue { readPngFlavor() }
         ?: return null
-    val data = clip.getData(pngFlavor) ?: return null
-    return when (data) {
+    return clipboardValue { image.encodeClipboardImage() }
+}
+
+private fun Transferable.readImageFlavor(): BufferedImage? =
+    if (isDataFlavorSupported(DataFlavor.imageFlavor)) getTransferData(DataFlavor.imageFlavor) as? BufferedImage else null
+
+private fun Transferable.readFileListFlavor(): BufferedImage? {
+    if (!isDataFlavorSupported(DataFlavor.javaFileListFlavor)) return null
+    val files = getTransferData(DataFlavor.javaFileListFlavor) as? List<*> ?: return null
+    return files.asSequence().filterIsInstance<File>().firstNotNullOfOrNull { file -> clipboardValue { ImageIO.read(file) } }
+}
+
+private fun Transferable.readPngFlavor(): BufferedImage? {
+    val flavor = transferDataFlavors.firstOrNull { it.mimeType.startsWith("image/png") } ?: return null
+    return when (val data = getTransferData(flavor)) {
         is BufferedImage -> data
-        is java.io.InputStream -> data.use { ImageIO.read(it) }
-        is ByteArray -> ImageIO.read(java.io.ByteArrayInputStream(data))
+        is InputStream -> data.use { ImageIO.read(it) }
+        is ByteArray -> ByteArrayInputStream(data).use { ImageIO.read(it) }
         else -> null
     }
+}
+
+private fun BufferedImage.encodeClipboardImage(): ClipboardImage? {
+    // Some screenshot tools supply a custom color model. Normalize it for the PNG writer.
+    val normalized = if (type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_RGB) {
+        this
+    } else {
+        BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).apply {
+            val graphics = createGraphics()
+            try {
+                graphics.drawImage(this@encodeClipboardImage, 0, 0, null)
+            } finally {
+                graphics.dispose()
+            }
+        }
+    }
+    return ByteArrayOutputStream(64 * 1024).use { output ->
+        if (!ImageIO.write(normalized, "png", output)) return null
+        ClipboardImage(output.toByteArray(), Size(width.toFloat(), height.toFloat()))
+    }
+}
+
+// A locked or inaccessible clipboard, and unsupported or corrupt data, leave paste unavailable.
+private inline fun <T> clipboardValue(read: () -> T): T? = try {
+    read()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    null
 }
