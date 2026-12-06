@@ -1,6 +1,5 @@
 package com.letta.mobile.data.voice.session
 
-import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoicePhase
@@ -28,11 +27,6 @@ enum class VoiceSetupGap {
      * its microphone audio goes to that server.
      */
     NO_DEVICE_ACK,
-}
-
-/** Display-only words from a live call; never include their content in diagnostics. */
-data class LiveCallWords(val caption: VoiceText?, val transcript: VoiceText?, val awaitingTranscript: Boolean) {
-    override fun toString(): String = "LiveCallWords(awaitingTranscript=$awaitingTranscript)"
 }
 
 /** What the chat bar shows for voice mode. Carries no audio, transcript or address. */

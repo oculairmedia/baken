@@ -1315,3 +1315,7 @@ Coordinates individual voice turns and defines how the host routes and tracks th
 # Package com.letta.mobile.data.transport.identity
 
 Represents peer identities at transport boundaries so callers can pass identities without relying on a specific transport.
+
+# Package com.letta.mobile.data.voice.session.words
+
+Display-only live-call captions and transcripts, with an indicator while transcription is pending. Word content is excluded from diagnostics.
