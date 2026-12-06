@@ -596,18 +596,15 @@ jobs:
       - name: List collected assets
         run: ls -la release-assets
 
-      - name: Generate Nucleus Windows update metadata
+      - name: Prepare native Windows update metadata inputs
+        id: update-metadata
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.android-apk.outputs.tag }}
         run: |
           set -euo pipefail
-          tag="$RELEASE_TAG"
-          version="${tag#v}"
-          # Any hyphen-suffixed pre-release tag publishes to a non-stable
-          # updater channel so its metadata never lands on latest.yml. Nucleus
-          # only serves latest/beta/alpha channel files, so labels it does not
-          # define (rc, hotfix, ...) map to beta.
+          version="${RELEASE_TAG#v}"
+          # Unrecognized prerelease labels map to beta, never latest.
           if [[ "$version" == *-* ]]; then
             prerelease="${version#*-}"
             channel="$(printf '%s' "$prerelease" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z].*//')"
@@ -618,30 +615,33 @@ jobs:
           else
             channel="latest"
           fi
-          release_date="$(date -u +'%Y-%m-%dT%H:%M:%S.000Z')"
-          # Native installers only: the JVM fallback (*-jvm.*) is a manual download, never an update target.
-          mapfile -d '' installers < <(find release-assets/native -type f \( -iname '*.exe' -o -iname '*.msi' \) -print0 | sort -z)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+          # Nucleus scans every file in platform directories, so stage only native
+          # Windows installers; JVM fallbacks and Linux feeds are not update targets.
+          mkdir -p update-input/release-assets-Windows
+          mapfile -d '' installers < <(find release-assets/native -type f \( -iname '*.exe' -o -iname '*.msi' \) ! -iname '*-jvm.exe' ! -iname '*-jvm.msi' -print0 | sort -z)
           if [ "${#installers[@]}" -eq 0 ]; then
-            echo "No Windows installers found for updater metadata" >&2
+            echo "No native Windows installers found for updater metadata" >&2
             exit 1
           fi
-          first_name="$(basename "${installers[0]}")"
-          first_hash="$(openssl dgst -sha512 -binary "${installers[0]}" | openssl base64 -A)"
-          {
-            echo "version: ${version}"
-            echo "files:"
-            for installer in "${installers[@]}"; do
-              name="$(basename "$installer")"
-              hash="$(openssl dgst -sha512 -binary "$installer" | openssl base64 -A)"
-              size="$(stat --printf='%s' "$installer")"
-              echo "  - url: ${name}"
-              echo "    sha512: ${hash}"
-              echo "    size: ${size}"
-            done
-            echo "path: ${first_name}"
-            echo "sha512: ${first_hash}"
-            echo "releaseDate: '${release_date}'"
-          } > "release-assets/${channel}.yml"
+          cp -- "${installers[@]}" update-input/release-assets-Windows/
+
+      - name: Generate Nucleus Windows update metadata
+        id: generate-update-metadata
+        uses: NucleusFramework/Nucleus/.github/actions/generate-update-yml@v3.0.1
+        with:
+          artifacts-path: update-input
+          version: ${{ steps.update-metadata.outputs.version }}
+          channel: ${{ steps.update-metadata.outputs.channel }}
+
+      - name: Collect Windows update metadata
+        shell: bash
+        env:
+          CHANNEL: ${{ steps.update-metadata.outputs.channel }}
+          UPDATE_YML_PATH: ${{ steps.generate-update-metadata.outputs.update-yml-path }}
+        run: cp -- "$UPDATE_YML_PATH/$CHANNEL.yml" release-assets/
 
       - name: Create release with auto-generated notes
         uses: softprops/action-gh-release@v2
