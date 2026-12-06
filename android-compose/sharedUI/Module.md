@@ -265,6 +265,10 @@ Skia frame-pipeline binding for live Rive mascots. [ProvideFrameMascots](https:/
 
 Memory page, graph and block editing components. Use the page/controller and content bindings plus graph callbacks; memory persistence and synchronization remain in sharedLogic, not graph gesture state.
 
+# Package com.letta.mobile.ui.launcher
+
+Desktop launcher integration for attention badges, quicklists, Dock menus and Jump Lists. The host owns a launcher binding for the lifetime of its window.
+
 # Package com.letta.mobile.ui.modelcontrol
 
 Model/provider pickers, settings and sign-in/connection panes, and the Services page (service credentials the host keeps, with forms built from the host's description of each service). Supply picker models, controller actions and provider forms; authentication, credential persistence and model routing remain outside presentation.
@@ -272,6 +276,8 @@ Model/provider pickers, settings and sign-in/connection panes, and the Services 
 # Package com.letta.mobile.ui.notify
 
 Per-agent notification preference controls. Provide [AttentionPrefsRepository](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-prefs-repository/index.html) explicitly or through [LocalAttentionPrefs](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.notify/-local-attention-prefs.html); notification permission requests and operating-system delivery do not belong in these preference controls.
+
+The desktop notification port owns authorization, OS delivery and the lifetime of inline reply callbacks.
 
 # Package com.letta.mobile.ui.pairing
 
@@ -453,6 +459,8 @@ Tokens for node-link graph views drawn on a Canvas (the memory graph): edge stro
 # Package com.letta.mobile.ui.window
 
 Secondary desktop windows (pop-out alerts, developer tools) for shared UI that cannot name the host's window toolkit. A caller describes the window with SecondaryWindowSpec and opens it through LocalSecondaryWindowHost, which the desktop provides; where no host is provided (tests, previews) the local is null and callers draw inside the current window instead.
+
+The desktop work energy effect keeps one system-awake request per work interval.
 
 The JVM phone preview sizes itself from the primary monitor's logical work area. Its native screenshot port returns PNG bytes for the app's uniquely titled window, where window capture is supported.
 

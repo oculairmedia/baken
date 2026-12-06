@@ -12,9 +12,8 @@ import com.letta.mobile.data.notify.AttentionGate
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.data.notify.ApprovalAttentionMonitor
 import com.letta.mobile.data.presence.ConversationRunState
-import dev.nucleusframework.core.runtime.Platform
-import dev.nucleusframework.launcher.windows.WindowsBadgeManager
-import dev.nucleusframework.notification.common.notification
+import com.letta.mobile.ui.launcher.DesktopLauncherIntegration
+import com.letta.mobile.ui.notify.DesktopNotifications
 import dev.nucleusframework.application.NucleusWindow
 import dev.nucleusframework.taskbarprogress.tao.NucleusTaskbarProgress
 import java.util.concurrent.atomic.AtomicLong
@@ -32,9 +31,6 @@ internal data class DesktopAttentionBindings(
     val agentNameFor: (agentId: String) -> String?,
     val agentIdForConversation: (conversationId: String) -> String?,
 )
-
-/** An approval to announce, with the agent's display name when the window knows it. */
-internal data class DesktopApprovalNotice(val event: AttentionEvent.ApprovalNeeded, val agentName: String?)
 
 /**
  * One window's attention policy: the shared [AttentionGate] with "the window has focus" as the
@@ -62,32 +58,27 @@ internal fun rememberDesktopAttention(bindings: DesktopAttentionBindings, window
  * on that conversation. The taskbar attention and badge clear on focus like the finished toast's.
  */
 @Composable
-internal fun ApprovalAttentionEffect(attention: DesktopAttention, onOpen: (conversationId: String) -> Unit) {
+internal fun ApprovalAttentionEffect(
+    attention: DesktopAttention,
+    notifications: DesktopNotifications,
+    launcher: DesktopLauncherIntegration,
+    onOpen: (conversationId: String) -> Unit,
+) {
     val open by rememberUpdatedState(onOpen)
-    LaunchedEffect(attention) {
+    LaunchedEffect(attention, notifications, launcher) {
         ApprovalAttentionMonitor(attention.gate).watch(attention.bindings.runs) { event ->
-            postApprovalToast(DesktopApprovalNotice(event, attention.bindings.agentNameFor(event.agentId))) {
-                open(event.conversationId)
+            withContext(Dispatchers.IO) {
+                notifications.sendNotice(
+                    title = AttentionCopy.approvalTitle(attention.bindings.agentNameFor(event.agentId)),
+                    message = AttentionCopy.approvalBody(event),
+                    onActivated = { open(event.conversationId) },
+                    actionLabel = AttentionCopy.OPEN_ACTION,
+                )
             }
-            NucleusTaskbarProgress.requestAttention(attention.window)
-            if (Platform.Current == Platform.Windows && WindowsBadgeManager.isAvailable) WindowsBadgeManager.setCount(1)
+            if (!attention.window.isFocused) {
+                NucleusTaskbarProgress.requestAttention(attention.window)
+                launcher.showAttention()
+            }
         }
-    }
-}
-
-/**
- * The native toast for [notice]: its body and an Open button both bring the conversation forward;
- * the decision itself is made in the app. Native sends go through OS IPC, so they stay off the UI
- * thread like the controller's other notifications (which also initialize the backend).
- */
-private suspend fun postApprovalToast(notice: DesktopApprovalNotice, onOpen: () -> Unit) {
-    withContext(Dispatchers.IO) {
-        notification(
-            title = AttentionCopy.approvalTitle(notice.agentName),
-            message = AttentionCopy.approvalBody(notice.event),
-            onActivated = onOpen,
-        ) {
-            button(AttentionCopy.OPEN_ACTION) { onOpen() }
-        }.send()
     }
 }
