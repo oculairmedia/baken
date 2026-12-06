@@ -4782,6 +4782,17 @@ public final class com/letta/mobile/ui/input/TouchEchoKt {
 	public static final fun consumeTouchEcho (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
 }
 
+public abstract interface class com/letta/mobile/ui/launcher/DesktopLauncherIntegration : java/lang/AutoCloseable {
+	public abstract fun clearAttention ()V
+	public abstract fun installJumpList ()V
+	public abstract fun showAttention ()V
+	public abstract fun start (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class com/letta/mobile/ui/launcher/DesktopLauncherIntegrationKt {
+	public static final fun nucleusDesktopLauncherIntegration (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/launcher/DesktopLauncherIntegration;
+}
+
 public final class com/letta/mobile/ui/markdown/MarkdownBlock {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -6058,6 +6069,24 @@ public final class com/letta/mobile/ui/notify/AgentNotificationsTags {
 	public static final field INSTANCE Lcom/letta/mobile/ui/notify/AgentNotificationsTags;
 	public static final field SECTION Ljava/lang/String;
 	public static final field SWITCH Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/ui/notify/DesktopNotifications : java/lang/AutoCloseable {
+	public abstract fun getOnActivationFallback ()Lkotlin/jvm/functions/Function0;
+	public abstract fun initialize (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun sendCompletion (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public abstract fun sendNotice (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Ljava/lang/String;)V
+	public static synthetic fun sendNotice$default (Lcom/letta/mobile/ui/notify/DesktopNotifications;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Ljava/lang/String;ILjava/lang/Object;)V
+	public abstract fun sendTest (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Ljava/lang/String;
+	public abstract fun setOnActivationFallback (Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class com/letta/mobile/ui/notify/DesktopNotifications$DefaultImpls {
+	public static synthetic fun sendNotice$default (Lcom/letta/mobile/ui/notify/DesktopNotifications;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Ljava/lang/String;ILjava/lang/Object;)V
+}
+
+public final class com/letta/mobile/ui/notify/DesktopNotificationsKt {
+	public static final fun nucleusDesktopNotifications (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/ui/notify/DesktopNotifications;
 }
 
 public final class com/letta/mobile/ui/pairing/AgentChoice {
@@ -12810,6 +12839,15 @@ public final class com/letta/mobile/ui/theme/tokens/desktop/ShaderLookdevTokens 
 	public final fun getStage-0d7_KjU ()J
 	public final fun getTealRunning-0d7_KjU ()J
 	public final fun getTintPresets ()Ljava/util/List;
+}
+
+public abstract interface class com/letta/mobile/ui/window/DesktopEnergyPolicy {
+	public abstract fun acquireSystemAwake ()Ljava/lang/AutoCloseable;
+	public abstract fun setLightEfficiency (Z)V
+}
+
+public final class com/letta/mobile/ui/window/DesktopWorkEnergyKt {
+	public static final fun DesktopWorkEnergy (ZLcom/letta/mobile/ui/window/DesktopEnergyPolicy;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/letta/mobile/ui/window/NucleusWindowScreenshotCaptureKt {
