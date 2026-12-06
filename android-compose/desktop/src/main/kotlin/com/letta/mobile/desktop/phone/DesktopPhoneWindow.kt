@@ -1,15 +1,14 @@
 package com.letta.mobile.desktop.phone
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import com.letta.mobile.desktop.rememberDesktopWindowState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.desktop.avatar.rive.RiveBridgeNative
 import com.letta.mobile.ui.window.WindowScreenshotCapture
 import com.letta.mobile.ui.window.nativeWindowScreenshotCapture
@@ -29,6 +28,7 @@ import kotlinx.coroutines.delay
  * Two environment variables help scripted runs: `LETTA_PHONE_AUTOSHOT=<seconds>` saves a screenshot
  * that long after the window opens, and `LETTA_PHONE_EXIT_AFTER_SHOT=1` then closes it.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DesktopPhoneWindow(
     state: DesktopPhoneState,
@@ -36,10 +36,8 @@ internal fun DesktopPhoneWindow(
     onCloseRequest: () -> Unit,
     content: @Composable (NucleusWindow) -> Unit,
 ) {
-    val windowState = rememberWindowState(
-        position = WindowPosition(Alignment.Center),
-        size = state.windowSizeFor(landscape = false),
-    )
+    val initialSize = state.windowSizeFor(landscape = false)
+    val windowState = rememberDesktopWindowState(initialSize.width, initialSize.height)
     val title = state.titleSummary(titlePrefix)
     Window(
         onCloseRequest = onCloseRequest,
@@ -50,7 +48,7 @@ internal fun DesktopPhoneWindow(
         LaunchedEffect(Unit) { reportRiveBridge() }
         // The window state's size is the content size on Nucleus, so the phone and its frame fit exactly.
         LaunchedEffect(state.landscape, state.deviceFrame) {
-            windowState.size = state.windowSizeFor(state.landscape)
+            windowState.requestSize(state.windowSizeFor(state.landscape))
         }
         LaunchedEffect(Unit) {
             delay(SHORTCUT_LIST_MILLIS)

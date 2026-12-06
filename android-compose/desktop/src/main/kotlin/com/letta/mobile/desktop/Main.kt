@@ -16,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.WindowExceptionHandler
-import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.collectAsState
+import com.letta.mobile.data.desktop.lifecycle.DesktopStallMonitor
+import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
@@ -110,6 +112,17 @@ private fun runDesktopApplication(
     // installed copy instead of forwarding to it and exiting.
     nucleusApplication(args = args) {
             val nucleusScope = this
+            val watchdog = remember { DesktopStallMonitor(DesktopCrashReporter::logDiagnostic) }
+            androidx.compose.runtime.DisposableEffect(nucleusScope, watchdog) {
+                nucleusScope.onUnresponsive(watchdog::onUnresponsive)
+                nucleusScope.onResponsive(watchdog::onResponsive)
+                onDispose {
+                    nucleusScope.onUnresponsive {}
+                    nucleusScope.onResponsive {}
+                }
+            }
+            val initiallyVisible = remember { DesktopPreferences.loginWindow.initiallyVisible(NativeDesktopLifecycle) }
+            val restoreRequested by activationHandler.restoreRequested.collectAsState()
             // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
             aotTraining(AOT_TRAINING_SETTLE)
             onDeepLink { uri ->
@@ -155,7 +168,8 @@ private fun runDesktopApplication(
                             if (nucleusScope.isQuitting) nucleusScope.exitApplication() else activationHandler.hideWindow()
                         },
                         title = windowTitle,
-                        state = rememberWindowState(width = DesktopWindowTokens.mainWidth, height = DesktopWindowTokens.mainHeight),
+                        state = rememberDesktopWindowState(DesktopWindowTokens.mainWidth, DesktopWindowTokens.mainHeight),
+                        visible = initiallyVisible || restoreRequested,
                         header = headerChrome,
                     ) {
                         LaunchedEffect(nucleusWindow) {

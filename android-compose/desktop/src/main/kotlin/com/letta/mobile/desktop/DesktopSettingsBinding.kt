@@ -27,6 +27,7 @@ internal data class DestinationNucleusActions(
     val onInstallUpdate: () -> Unit,
     val onRefreshSystemInfo: () -> Unit,
     val onAutoLaunchChanged: (Boolean) -> Unit,
+    val onStartHiddenAtLoginChanged: (Boolean) -> Unit,
     val onOpenAutoLaunchSettings: () -> Unit,
     val onTestNotification: () -> Unit,
 )

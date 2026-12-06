@@ -332,7 +332,7 @@ internal fun desktopAboutSections(
     readiness: List<DesktopFeatureReadiness>,
 ): List<SettingsSectionModel> = listOf(
     updatesSection(state, actions),
-    autoLaunchSection(state.autoLaunchState, actions),
+    autoLaunchSection(state, actions),
     systemInfoSection(state.system, actions.onRefreshSystemInfo),
     SettingsSectionModel(
         key = "desktop-readiness",
@@ -370,7 +370,8 @@ private fun updateAction(state: DesktopNucleusState, actions: DestinationNucleus
     else -> SettingsAction("updates-check", "Check for updates") { actions.onCheckForUpdates() }
 }
 
-private fun autoLaunchSection(autoLaunch: AutoLaunchState, actions: DestinationNucleusActions): SettingsSectionModel {
+private fun autoLaunchSection(state: DesktopNucleusState, actions: DestinationNucleusActions): SettingsSectionModel {
+    val autoLaunch = state.autoLaunchState
     val enabled = autoLaunch == AutoLaunchState.ENABLED || autoLaunch == AutoLaunchState.ENABLED_BY_POLICY
     val externallyLocked = autoLaunch in setOf(AutoLaunchState.DISABLED_BY_USER, AutoLaunchState.DISABLED_BY_POLICY, AutoLaunchState.ENABLED_BY_POLICY)
     return SettingsSectionModel(
@@ -385,6 +386,15 @@ private fun autoLaunchSection(autoLaunch: AutoLaunchState, actions: DestinationN
                     supporting = "Nucleus backend: ${autoLaunch.name.lowercase().replace('_', ' ')}",
                     enabled = autoLaunch != AutoLaunchState.UNSUPPORTED && !externallyLocked,
                     onChange = actions.onAutoLaunchChanged,
+                ),
+            )
+            add(
+                SettingsRow.Toggle(
+                    key = "start-hidden-at-login",
+                    title = "Start minimized to tray",
+                    checked = state.startHiddenAtLogin,
+                    enabled = enabled,
+                    onChange = actions.onStartHiddenAtLoginChanged,
                 ),
             )
             if (externallyLocked) {
@@ -411,11 +421,17 @@ private fun systemInfoSection(system: DesktopSystemSnapshot, onRefresh: () -> Un
         SettingsRow.Info(
             "system-network",
             "Network",
-            "${if (system.connected == true) "Online" else "Offline"} · ↓${formatBytes(system.receivedBytes)} ↑${formatBytes(system.transmittedBytes)}",
+            "${connectionLabel(system.connected)} · ↓${formatBytes(system.receivedBytes)} ↑${formatBytes(system.transmittedBytes)}",
         ),
         SettingsRow.Actions("system-actions", listOf(SettingsAction("system-refresh", "Refresh") { onRefresh() })),
     ),
 )
+
+private fun connectionLabel(connected: Boolean?): String = when (connected) {
+    true -> "Online"
+    false -> "Offline"
+    null -> "Unavailable"
+}
 
 private fun gpuLine(system: DesktopSystemSnapshot): String = buildList {
     system.gpuName?.let(::add)

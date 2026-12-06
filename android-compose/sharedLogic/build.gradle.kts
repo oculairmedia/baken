@@ -220,6 +220,8 @@ kotlin {
                 implementation(libs.nucleus.native.http.ktor.get().let { "${it.module}:${it.version}" }) { exclude(group = "io.ktor") }
                 implementation(libs.nucleus.native.ssl)
                 implementation(libs.nucleus.native.proxy)
+                implementation(libs.nucleus.system.info)
+                implementation(libs.nucleus.autolaunch)
             }
         }
 

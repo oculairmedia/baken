@@ -1,5 +1,7 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
+import com.letta.mobile.desktop.data.DesktopPreferences
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchState
 import dev.nucleusframework.nativehttp.NativeHttpClient
@@ -59,6 +61,7 @@ internal data class DesktopNucleusState(
     val updateProgressPercent: Int = 0,
     val updateMessage: String? = null,
     val autoLaunchState: AutoLaunchState = AutoLaunchState.UNSUPPORTED,
+    val startHiddenAtLogin: Boolean = false,
     val notificationsAvailable: Boolean = false,
     val notificationMessage: String? = null,
     val system: DesktopSystemSnapshot = DesktopSystemSnapshot(),
@@ -104,12 +107,18 @@ internal class DesktopNucleusController(
 
     init {
         scope.launch(Dispatchers.IO) {
+            NativeDesktopLifecycle.connectivity().collect { connected ->
+                mutableState.update { it.copy(system = it.system.copy(connected = connected)) }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
             AutoLaunch.preload()
             val notificationsInitialized = initializeNotifications()
             val updateEvent = updater.consumeUpdateEvent()
             mutableState.update {
                 it.copy(
                     autoLaunchState = AutoLaunch.state(),
+                    startHiddenAtLogin = DesktopPreferences.loginWindow.startHidden,
                     notificationsAvailable = notificationsInitialized,
                     notificationMessage = if (notificationsInitialized) {
                         null
@@ -201,6 +210,11 @@ internal class DesktopNucleusController(
         }
     }
 
+    fun setStartHiddenAtLogin(enabled: Boolean) {
+        DesktopPreferences.loginWindow.startHidden = enabled
+        mutableState.update { it.copy(startHiddenAtLogin = enabled) }
+    }
+
     fun openAutoLaunchSettings() {
         AutoLaunch.openSystemSettings()
     }
@@ -232,7 +246,7 @@ internal class DesktopNucleusController(
                         cpuTemperatureCelsius = cpuTemperature,
                         receivedBytes = networks.sumOf { network -> network.receivedBytes },
                         transmittedBytes = networks.sumOf { network -> network.transmittedBytes },
-                        connected = SystemInfo.connectivityInfo()?.isConnected,
+                        connected = it.system.connected,
                     ),
                 )
             }
