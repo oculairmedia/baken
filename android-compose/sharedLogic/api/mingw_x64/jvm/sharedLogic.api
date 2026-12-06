@@ -24359,6 +24359,37 @@ public final class com/letta/mobile/data/controller/registry/RuntimeRegistryExce
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
+public abstract interface class com/letta/mobile/data/desktop/lifecycle/DesktopLifecycle {
+	public abstract fun connectivity ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun wasStartedAtLogin ()Z
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/DesktopStallMonitor {
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public final fun onResponsive ()V
+	public final fun onUnresponsive ()V
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/DesktopWindowRestore {
+	public fun <init> ()V
+	public final fun attach (Lkotlin/jvm/functions/Function0;)V
+	public final fun getRestoreRequested ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun show ()V
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/LoginWindowPreference {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public final fun getStartHidden ()Z
+	public final fun initiallyVisible (Lcom/letta/mobile/data/desktop/lifecycle/DesktopLifecycle;)Z
+	public final fun setStartHidden (Z)V
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/NativeDesktopLifecycle : com/letta/mobile/data/desktop/lifecycle/DesktopLifecycle {
+	public static final field INSTANCE Lcom/letta/mobile/data/desktop/lifecycle/NativeDesktopLifecycle;
+	public fun connectivity ()Lkotlinx/coroutines/flow/Flow;
+	public fun wasStartedAtLogin ()Z
+}
+
 public final class com/letta/mobile/data/desktopshell/ConversationTabCloseResult {
 	public fun <init> (Lcom/letta/mobile/data/desktopshell/ConversationTabsState;Ljava/lang/String;)V
 	public final fun component1 ()Lcom/letta/mobile/data/desktopshell/ConversationTabsState;
