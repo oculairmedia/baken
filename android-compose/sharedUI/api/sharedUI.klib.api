@@ -11545,7 +11545,6 @@ final object com.letta.mobile.ui.schedules/ScheduleRunText { // com.letta.mobile
     final fun dayHeading(kotlinx.datetime/LocalDate, kotlinx.datetime/LocalDate): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.dayHeading|dayHeading(kotlinx.datetime.LocalDate;kotlinx.datetime.LocalDate){}[0]
     final fun describe(com.letta.mobile.data.schedules/ScheduleRun, kotlinx.datetime/TimeZone, kotlin.time/Instant): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.describe|describe(com.letta.mobile.data.schedules.ScheduleRun;kotlinx.datetime.TimeZone;kotlin.time.Instant){}[0]
     final fun describeBand(com.letta.mobile.data.schedules/CalendarBand, kotlin/String?): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.describeBand|describeBand(com.letta.mobile.data.schedules.CalendarBand;kotlin.String?){}[0]
-    final fun emptyDays(kotlinx.datetime/LocalDate, kotlinx.datetime/LocalDate): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.emptyDays|emptyDays(kotlinx.datetime.LocalDate;kotlinx.datetime.LocalDate){}[0]
     final fun longDate(kotlinx.datetime/LocalDate): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.longDate|longDate(kotlinx.datetime.LocalDate){}[0]
     final fun outcome(com.letta.mobile.data.schedules/RunStatus): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.outcome|outcome(com.letta.mobile.data.schedules.RunStatus){}[0]
     final fun runCount(kotlin/Int): kotlin/String // com.letta.mobile.ui.schedules/ScheduleRunText.runCount|runCount(kotlin.Int){}[0]

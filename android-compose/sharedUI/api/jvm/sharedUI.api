@@ -6973,7 +6973,6 @@ public final class com/letta/mobile/ui/schedules/ScheduleRunText {
 	public final fun dayHeading (Lkotlinx/datetime/LocalDate;Lkotlinx/datetime/LocalDate;)Ljava/lang/String;
 	public final fun describe (Lcom/letta/mobile/data/schedules/ScheduleRun;Lkotlinx/datetime/TimeZone;Lkotlin/time/Instant;)Ljava/lang/String;
 	public final fun describeBand (Lcom/letta/mobile/data/schedules/CalendarBand;Ljava/lang/String;)Ljava/lang/String;
-	public final fun emptyDays (Lkotlinx/datetime/LocalDate;Lkotlinx/datetime/LocalDate;)Ljava/lang/String;
 	public final fun longDate (Lkotlinx/datetime/LocalDate;)Ljava/lang/String;
 	public final fun outcome (Lcom/letta/mobile/data/schedules/RunStatus;)Ljava/lang/String;
 	public final fun runCount (I)Ljava/lang/String;
