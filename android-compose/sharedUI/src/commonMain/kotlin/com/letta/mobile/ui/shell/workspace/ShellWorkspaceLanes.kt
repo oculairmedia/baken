@@ -120,11 +120,13 @@ private fun CompactDocumentLayer(
     config: ShellLayoutConfig,
     views: Map<RuntimeViewId, ShellModuleView>,
 ) {
-    val shown = SharedNotesPlacement.overCompactPage(config)
+    val browser = config.sideLane().lastOrNull { it.view == ShellViews.BROWSER }
+        ?: config.mainLane().lastOrNull { it.view == ShellViews.BROWSER }
+    val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
     LaunchedEffect(shown) { if (shown) host.drawer.open = false }
     if (!shown) return
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        ShellModuleSlot(SharedNotesPlacement.SLOT, views, Modifier.fillMaxSize().belowFloatingChrome())
+        ShellModuleSlot(browser ?: SharedNotesPlacement.SLOT, views, Modifier.fillMaxSize().belowFloatingChrome())
     }
 }
 
@@ -151,6 +153,7 @@ private fun LettaShellWorkspaceHost.moduleViews(
     ShellViews.PAGE to { _, modifier -> slots.main(modifier) },
     ShellViews.SIDE_PANE to { _, _ -> slots.sidePane() },
     ShellViews.CANVAS to { slot, modifier -> ShellCanvasModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
+    ShellViews.BROWSER to { slot, modifier -> ShellBrowserModule(slot, modifier) },
     ShellViews.NOTE to { slot, modifier -> ShellNoteModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
     ShellViews.TASKS to { _, modifier -> ShellTasksModule(openConversation(), modifier) },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
