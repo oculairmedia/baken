@@ -174,9 +174,6 @@ private fun runDesktopApplication(
                     ) {
                         LaunchedEffect(nucleusWindow) {
                             activationHandler.attach(nucleusWindow)
-                            // Windows 11 standard rounded corners + outline on the
-                            // undecorated frame.
-                            DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
                             activationHandler.completeHides(nucleusWindow)
                         }
                         // Unattended launches only (CI smoke, native metadata tracing).
