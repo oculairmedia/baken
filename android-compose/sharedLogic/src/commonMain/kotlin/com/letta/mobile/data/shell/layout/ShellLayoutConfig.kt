@@ -63,6 +63,9 @@ object ShellViews {
      */
     val CANVAS = RuntimeViewId("shell.canvas")
 
+    /** A web page, named by its HTTP(S) URL. */
+    val BROWSER = RuntimeViewId("shell.browser")
+
     /** The existing notebook note of a canvas id, sharing its note session; not in the default layout. */
     val NOTE = RuntimeViewId("shell.note")
 

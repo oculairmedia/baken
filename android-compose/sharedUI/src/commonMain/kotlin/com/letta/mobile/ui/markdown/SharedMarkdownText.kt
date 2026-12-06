@@ -4,6 +4,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import com.letta.mobile.ui.shell.workspace.LocalBrowserUriHandler
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -95,6 +98,14 @@ fun SharedMarkdownText(
     isStreaming: Boolean = false,
 ) {
     if (text.isBlank()) return
+    val handler = if (isStreaming) null else LocalBrowserUriHandler.current
+    CompositionLocalProvider(LocalUriHandler provides (handler ?: LocalUriHandler.current)) {
+        RenderSharedMarkdownText(text, paint, modifier, isStreaming)
+    }
+}
+
+@Composable
+private fun RenderSharedMarkdownText(text: String, paint: MarkdownPaint, modifier: Modifier, isStreaming: Boolean) {
     val rich = LocalSharedRichMarkdownRenderer.current
     if (rich != null) {
         rich.Render(text = text, paint = paint, isStreaming = isStreaming, modifier = modifier)

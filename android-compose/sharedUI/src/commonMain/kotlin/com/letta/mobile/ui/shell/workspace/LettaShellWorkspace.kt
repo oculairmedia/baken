@@ -138,6 +138,7 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                                 LocalPanelLane provides remember(state.layout.lanes) { state.layout.lanes.panelLane().map { it.view } },
                                 LocalShellLayoutReset provides rememberShellLayoutReset(),
                                 LocalShellSharedNotes provides sharedNotes,
+                                LocalBrowserLayout provides state.layout.lanesStore,
                                 LocalSharedNotesToggle provides rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
