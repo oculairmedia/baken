@@ -71,7 +71,7 @@ class DesktopLauncherContractTest {
     private class FakeWindowsBadges : WindowsBadges {
         val calls = mutableListOf<String>()
 
-        override fun startPackaged(appId: String): Boolean = true.also { calls += "start:$appId" }
+        override fun startPackaged(aumid: String): Boolean = true.also { calls += "start:$aumid" }
         override fun showPackaged() { calls += "show-packaged" }
         override fun clearPackaged() { calls += "clear-packaged" }
         override fun closePackaged() { calls += "close-packaged" }

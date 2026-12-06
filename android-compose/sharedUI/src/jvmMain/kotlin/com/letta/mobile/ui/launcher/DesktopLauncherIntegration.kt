@@ -34,18 +34,18 @@ interface DesktopLauncherIntegration : AutoCloseable {
 /** Binds native launcher actions, using the live native window handle supplied by [windowHandle]. */
 fun nucleusDesktopLauncherIntegration(
     appName: String,
-    windowsAppId: String,
+    windowsAumid: String,
     windowHandle: () -> Long,
-): DesktopLauncherIntegration = NucleusDesktopLauncherIntegration(appName, windowsAppId, windowHandle)
+): DesktopLauncherIntegration = NucleusDesktopLauncherIntegration(appName, windowsAumid, windowHandle)
 
 private class NucleusDesktopLauncherIntegration(
     private val appName: String,
-    windowsAppId: String,
+    windowsAumid: String,
     windowHandle: () -> Long,
 ) : DesktopLauncherIntegration {
     private val platform = Platform.Current
     private val windows = if (platform == Platform.Windows) {
-        WindowsLauncherAttention(ExecutableRuntime.isAppX(), windowsAppId, windowHandle, NucleusWindowsBadges)
+        WindowsLauncherAttention(ExecutableRuntime.isAppX(), windowsAumid, windowHandle, NucleusWindowsBadges)
     } else {
         null
     }
@@ -109,7 +109,7 @@ private class NucleusDesktopLauncherIntegration(
 }
 
 internal interface WindowsBadges {
-    fun startPackaged(appId: String): Boolean
+    fun startPackaged(aumid: String): Boolean
     fun showPackaged()
     fun clearPackaged()
     fun closePackaged()
@@ -119,7 +119,7 @@ internal interface WindowsBadges {
 
 internal class WindowsLauncherAttention(
     private val packaged: Boolean,
-    private val appId: String,
+    private val aumid: String,
     private val windowHandle: () -> Long,
     private val badges: WindowsBadges,
 ) : AutoCloseable {
@@ -127,7 +127,7 @@ internal class WindowsLauncherAttention(
     private var overlayHandle = 0L
 
     fun start() {
-        if (packaged) packagedStarted = badges.startPackaged(appId)
+        if (packaged) packagedStarted = badges.startPackaged(aumid)
     }
 
     fun show() {
@@ -155,7 +155,7 @@ internal class WindowsLauncherAttention(
 }
 
 private object NucleusWindowsBadges : WindowsBadges {
-    override fun startPackaged(appId: String): Boolean = WindowsBadgeManager.initialize(appId)
+    override fun startPackaged(aumid: String): Boolean = WindowsBadgeManager.initialize(aumid)
     override fun showPackaged() { WindowsBadgeManager.setCount(1) }
     override fun clearPackaged() { WindowsBadgeManager.clear() }
     override fun closePackaged() = WindowsBadgeManager.uninitialize()
