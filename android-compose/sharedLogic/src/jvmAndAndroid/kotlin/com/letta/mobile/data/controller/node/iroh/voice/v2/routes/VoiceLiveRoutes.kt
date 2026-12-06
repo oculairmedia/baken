@@ -212,10 +212,12 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                     session.cancel()
                 }
             }
+            val opening = LiveOpeningFilter(seeded = seed != null)
             try {
                 var answered = false
                 for (frame in session.incoming) if (frame is Frame.Text) {
                     val raw = frame.readText()
+                    if (opening.drops(raw)) continue
                     if (!answered && FIRST_RESPONSE.any { it in raw }) {
                         answered = true
                         Telemetry.event(
@@ -226,6 +228,11 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                     if (!delegation.consume(raw)) toDevice(raw)
                 }
             } finally {
+                if (opening.droppedFrames > 0) {
+                    Telemetry.event(
+                        TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames,
+                    )
+                }
                 delegation.cancel()
                 upload.cancel()
                 session.cancel()
