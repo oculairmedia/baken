@@ -8,7 +8,6 @@ import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.hostWireJson
 import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
 import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechUpstream
-import com.letta.mobile.data.voice.endpoint.SpeechHttpEngines
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import com.letta.mobile.util.Telemetry
@@ -45,7 +44,7 @@ object VoiceEndpointRoutes {
                 FileVoiceKeyStore(stateDirectory.resolve(KEY_FILE)),
                 clock,
             ),
-            upstream = KtorVoiceSpeechUpstream(SpeechHttpEngines.create()),
+            upstream = KtorVoiceSpeechUpstream(),
             inFlight = VoiceInFlight(),
             cores = VoiceCores(
                 files = localBackendDir?.let { dir -> LocalBackendAdminStore(dir) }?.let { store ->

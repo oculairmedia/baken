@@ -114,7 +114,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
             audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
         }
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
-            EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
+            EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine(draft.baseUrl.trim()))
         }
         // The speaker model comes from the host like the wake front end; the enrolled voice stays on this device.
         val speaker = hostLink?.let { link ->
@@ -122,7 +122,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         }
         VoiceSetupAccess(
             store, echoCancelled, local, shared, wakeWords, catalog, host = hostLink?.let { VoiceSetupHost(it, speaker) },
-        ) { draft -> store.check(draft, newSpeechHttpEngine()) }
+        ) { draft -> store.check(draft, newSpeechHttpEngine(draft.baseUrl.trim())) }
     }
 }
 

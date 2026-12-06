@@ -10,7 +10,7 @@ import io.ktor.client.engine.HttpClientEngine
 /** Voice mode is not offered on the web yet: no button, no Voice settings. */
 internal actual val voiceModeSupported: Boolean = false
 
-internal actual fun newSpeechHttpEngine(): HttpClientEngine = throw UnsupportedOperationException("Voice mode is not offered on the web")
+internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = throw UnsupportedOperationException("Voice mode is not offered on the web")
 
 @Composable
 internal actual fun rememberVoiceAudio(): VoiceAudio? = null

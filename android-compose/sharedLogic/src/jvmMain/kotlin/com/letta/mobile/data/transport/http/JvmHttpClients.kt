@@ -1,9 +1,10 @@
 package com.letta.mobile.data.transport.http
 
-import dev.nucleusframework.nativehttp.ktor.installNativeSsl
 import dev.nucleusframework.nativeproxy.NativeProxy
+import dev.nucleusframework.nativessl.NativeTrustManager
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.cio.CIOEngineConfig
 import java.net.Proxy
@@ -18,17 +19,35 @@ import java.net.URISyntaxException
  *
  * CIO takes one proxy per client and speaks HTTP proxies only, so a client without a target, or
  * whose target the operating system sends direct (loopback always is) or through SOCKS only,
- * connects directly. Android builds its clients on OkHttp and never reaches this.
+ * connects directly. Android never reaches this factory.
  */
 object JvmHttpClients {
     /**
      * A CIO client with the operating system's trust and, for [target] (an http, https, ws or wss
      * URL), its proxy; [configure] adds the rest.
      */
-    fun create(target: String? = null, configure: HttpClientConfig<CIOEngineConfig>.() -> Unit = {}): HttpClient = HttpClient(CIO) {
-        installNativeSsl()
-        target?.let { osProxyFor(it) }?.let { proxy -> engine { this.proxy = proxy } }
-        configure()
+    fun create(target: String? = null, configure: HttpClientConfig<CIOEngineConfig>.() -> Unit = {}): HttpClient =
+        HttpClient(engineFactory(target), configure)
+
+    /** A target-bound engine factory for APIs that build and own their own HTTP client. */
+    fun engineFactory(target: String?): HttpClientEngineFactory<CIOEngineConfig> =
+        engineFactory(target) { NativeProxy.javaProxiesFor(it) }
+
+    internal fun engineFactory(
+        target: String?,
+        resolve: (URI) -> List<Proxy>,
+    ): HttpClientEngineFactory<CIOEngineConfig> = object : HttpClientEngineFactory<CIOEngineConfig> {
+        override fun create(block: CIOEngineConfig.() -> Unit) = CIO.create {
+            https {
+                trustManager = try {
+                    NativeTrustManager.trustManager
+                } catch (_: LinkageError) {
+                    null
+                }
+            }
+            target?.let { osProxyFor(it, resolve) }?.let { proxy = it }
+            block()
+        }
     }
 
     /**
@@ -48,7 +67,7 @@ object JvmHttpClients {
      * first of [resolve]'s answers that CIO can use (HTTP or direct), SOCKS ones skipped. A native
      * library that cannot be linked means a direct connection.
      */
-    internal fun osProxyFor(target: String, resolve: (URI) -> List<Proxy> = NativeProxy::javaProxiesFor): Proxy? {
+    internal fun osProxyFor(target: String, resolve: (URI) -> List<Proxy> = { NativeProxy.javaProxiesFor(it) }): Proxy? {
         val query = proxyQueryFor(target) ?: return null
         val answers = try {
             resolve(query)

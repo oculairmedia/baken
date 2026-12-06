@@ -22,7 +22,7 @@ import io.ktor.client.engine.HttpClientEngine
 
 internal actual val voiceModeSupported: Boolean = true
 
-internal actual fun newSpeechHttpEngine(): HttpClientEngine = SpeechHttpEngines.create()
+internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = SpeechHttpEngines.create(target)
 
 /** `AudioRecord` and `AudioTrack` over the application context. */
 @Composable

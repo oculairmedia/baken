@@ -28,7 +28,12 @@ tasks.withType<Test>().configureEach {
 }
 
 // Production scans run in architectureTest; both tasks run in the required CI `test` job.
-val productionScanTests = listOf("*RepositoryArchitectureTest", "*SharedLayeringTest", "*DuplicateCodeRatchetTest")
+val productionScanTests = listOf(
+    "*RepositoryArchitectureTest",
+    "*SharedLayeringTest",
+    "*DuplicateCodeRatchetTest",
+    "*JvmCioPolicyTest",
+)
 
 tasks.test {
     filter {
