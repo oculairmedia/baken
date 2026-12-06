@@ -41,23 +41,23 @@ internal fun consumeChatFontZoom(event: PointerEvent, current: Float, zoomRegion
     val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return null
     if (zoomRegions.contains(change.position)) return null
     val next = when (event.type) {
-        PointerEventType.ScaleChange -> {
-            if (change.scaleFactor == 1f) return null
-            (current * change.scaleFactor).coerceIn(ChatFontScale.MIN, ChatFontScale.MAX)
+        PointerEventType.ScaleChange -> change.scaleFactor.takeUnless { it == 1f }?.let { factor ->
+            (current * factor).coerceIn(ChatFontScale.MIN, ChatFontScale.MAX)
         }
-        PointerEventType.Scroll -> {
-            val modifiers = event.keyboardModifiers
-            if (!modifiers.isCtrlPressed && !modifiers.isMetaPressed) return null
-            val delta = event.changes.fold(0f) { sum, pointer ->
-                if (pointer.isConsumed) sum else sum + pointer.scrollDelta.y
-            }
-            if (abs(delta) < WHEEL_DELTA_EPSILON) return null
-            ChatFontScale.next(ChatFontScale.snap(current), delta)
-        }
-        else -> return null
-    }
+        PointerEventType.Scroll -> wheelFontScale(event, current)
+        else -> null
+    } ?: return null
     event.changes.forEach { it.consume() }
     return next
+}
+
+private fun wheelFontScale(event: PointerEvent, current: Float): Float? {
+    val modifiers = event.keyboardModifiers
+    if (!modifiers.isCtrlPressed && !modifiers.isMetaPressed) return null
+    val delta = event.changes.fold(0f) { sum, pointer ->
+        if (pointer.isConsumed) sum else sum + pointer.scrollDelta.y
+    }
+    return if (abs(delta) < WHEEL_DELTA_EPSILON) null else ChatFontScale.next(ChatFontScale.snap(current), delta)
 }
 
 private const val WHEEL_DELTA_EPSILON = 0.0001f
