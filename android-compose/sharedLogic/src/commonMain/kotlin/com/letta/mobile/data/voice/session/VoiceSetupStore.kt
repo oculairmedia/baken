@@ -21,6 +21,7 @@ import com.letta.mobile.data.voice.endpoint.SpeechTransportPolicy
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
+import com.letta.mobile.data.voice.vad.SpeechThresholds
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,12 @@ data class VoiceTuning(
      */
     val earlyTurnPause: Duration? = null,
 )
+
+// No playback reference is available here: demand a stronger detector score on an unprotected mic.
+internal fun VoiceTuning.turnPolicy(echoCancelled: Boolean): EndOfTurnPolicy {
+    val policy = EndOfTurnPolicy(trailingSilence = endOfTurnSilence)
+    return if (echoCancelled) policy else policy.copy(echoGuard = SpeechThresholds(enter = 0.95f, exit = 0.85f))
+}
 
 /**
  * Whether the server ear requests live partial transcripts from the speech server at [server]: the
