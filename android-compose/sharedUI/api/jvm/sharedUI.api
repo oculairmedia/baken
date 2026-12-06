@@ -2172,8 +2172,8 @@ public final class com/letta/mobile/ui/chat/voice/VoiceModeTags {
 
 public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/ui/chat/voice/VoiceSetupHost;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/ui/chat/voice/VoiceSetupHost;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCatalog ()Lkotlin/jvm/functions/Function2;
 	public final fun getCheck ()Lkotlin/jvm/functions/Function2;
 	public final fun getEchoCancelled ()Z
@@ -2182,8 +2182,16 @@ public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public final fun getMigration ()Lcom/letta/mobile/data/voice/session/migration/VoiceSetupMigration;
 	public final fun getRouting ()Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;
 	public final fun getShared ()Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;
+	public final fun getSpeaker ()Lcom/letta/mobile/data/voice/speaker/SpeakerVoice;
 	public final fun getStore ()Lcom/letta/mobile/data/voice/session/VoiceSetupStore;
 	public final fun getWakeWords ()Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;
+}
+
+public final class com/letta/mobile/ui/chat/voice/VoiceSetupHost {
+	public static final field $stable I
+	public fun <init> (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lcom/letta/mobile/data/voice/speaker/SpeakerVoice;)V
+	public final fun getLink ()Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;
+	public final fun getSpeaker ()Lcom/letta/mobile/data/voice/speaker/SpeakerVoice;
 }
 
 public final class com/letta/mobile/ui/clipboard/AwtClipboardTransfers : com/letta/mobile/ui/clipboard/ClipboardTransfers {
@@ -7867,6 +7875,12 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsKeys {
 	public static final field SHARE Ljava/lang/String;
 	public static final field SHARE_STATUS Ljava/lang/String;
 	public static final field SHARE_WITHOUT_KEY Ljava/lang/String;
+	public static final field SPEAKER Ljava/lang/String;
+	public static final field SPEAKER_ACTIONS Ljava/lang/String;
+	public static final field SPEAKER_CANCEL Ljava/lang/String;
+	public static final field SPEAKER_PROMPT Ljava/lang/String;
+	public static final field SPEAKER_RECORD Ljava/lang/String;
+	public static final field SPEAKER_STATUS Ljava/lang/String;
 	public static final field SPEECH_MODEL Ljava/lang/String;
 	public static final field STATUS Ljava/lang/String;
 	public static final field TEST Ljava/lang/String;

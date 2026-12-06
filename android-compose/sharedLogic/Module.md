@@ -985,6 +985,12 @@ Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: 
 
 Conversational speaker-match decision: a verifier score maps to accept, uncertain or reject. The result only gates intake of a conversational reply and is not accepted by approval, purchase or send paths.
 
+Barge-in by the enrolled voice: on-device, text-independent speaker verification with the pinned CAM++ model (3D-Speaker, Apache-2.0) behind the [SpeakerVerifier](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.speaker/-speaker-verifier/index.html) port (Kaldi filterbank features in common code, the ONNX call per platform). [SpeakerEnrollment](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.speaker/-speaker-enrollment/index.html) turns three to five prompted utterances into one normalised mean embedding, wiping the audio at once; [SpeakerGate](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.speaker/-speaker-gate/index.html) admits a proposed barge-in only when it sounds like that embedding. Off until someone enrolls. An interruption preference, not authentication.
+
+# Package com.letta.mobile.data.voice.speaker.clientstore
+
+The enrolled voice for barge-in, kept on this device only: one versioned embedding (no audio) in the platform's encrypted settings store, excluded from backup and device transfer, and dropped when the speaker model changes.
+
 # Package com.letta.mobile.data.voice.speech
 
 Turns streamed reply text into speakable sentences so speech starts before the reply is complete. Sentence ends respect abbreviations, initials, decimals and list numbers; fenced code is skipped; markdown, links, URLs and HTML are stripped; overlong text is cut at a clause break and the remainder is flushed when the reply completes. Sentences released together (a reply that arrives as a burst) are joined into fewer synthesis requests, except a reply's first segment, which always goes to speech alone.

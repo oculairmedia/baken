@@ -1,5 +1,6 @@
 package com.letta.mobile.data.voice.audio.port
 
+import com.letta.mobile.data.voice.speaker.SpeakerModelEnvironment
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
@@ -40,6 +41,9 @@ interface VoiceAudio {
      * phrase (voice mode then starts only with a press).
      */
     fun wakeWords(): WakeWordEnvironment? = null
+
+    /** Platform support for caching and running the speaker verification model. */
+    fun speakerModel(): SpeakerModelEnvironment? = null
 }
 
 /**

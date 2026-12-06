@@ -30,7 +30,13 @@ import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
 import com.letta.mobile.data.voice.audio.port.echoCancelled
+import com.letta.mobile.data.voice.pipeline.wake.HostSpeakerModel
+import com.letta.mobile.data.voice.speaker.SpeakerVoice
+import com.letta.mobile.data.voice.speaker.clientstore.SpeakerTemplateStore
 import kotlinx.coroutines.flow.StateFlow
+
+/** Host connection and optional enrolled-speaker verification for this device. */
+class VoiceSetupHost(val link: HostVoiceLink, val speaker: SpeakerVoice?)
 
 /**
  * Voice mode's stored setup and its reachability check, shared by the chat (to start) and the
@@ -53,10 +59,13 @@ class VoiceSetupAccess(
     val catalog: (suspend (VoiceSetupDraft) -> SpeechCatalog)? = null,
     /** Optional host routing and device sensitivity settings. */
     val routing: VoiceRoutingSettings? = null,
+    internal val host: VoiceSetupHost? = null,
     /** Whether a draft's server answers: null when it does, else why not. */
-    internal val hostLink: HostVoiceLink? = null,
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
+    internal val hostLink: HostVoiceLink? get() = host?.link
+    val speaker: SpeakerVoice? get() = host?.speaker
+
     /** Host-triage turns, over the same connection as live calls. */
     val hostTurns: HostTurnAccess? by lazy { hostLink?.turnAccess() }
 
@@ -106,9 +115,13 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, wakeWords, catalog, hostLink = hostLink) { draft ->
-            store.check(draft, newSpeechHttpEngine())
+        // The speaker model comes from the host like the wake front end; the enrolled voice stays on this device.
+        val speaker = hostLink?.let { link ->
+            audio?.speakerModel()?.let { model -> SpeakerVoice(SpeakerTemplateStore(settings), HostSpeakerModel(link, model)) }
         }
+        VoiceSetupAccess(
+            store, echoCancelled, local, shared, wakeWords, catalog, host = hostLink?.let { VoiceSetupHost(it, speaker) },
+        ) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
 

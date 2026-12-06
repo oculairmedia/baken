@@ -209,6 +209,12 @@ enum class LiveEventType(
     /** Client extension: the user ended the call. */
     END("voice.end"),
 
+    /**
+     * Client extension: the speech behind the last `speech_started` was not the enrolled user (another voice, a TV); the
+     * client kept playing and asks that the response continue. `item_id` names the reply that was playing.
+     */
+    BARGE_IN_DECLINED("voice.barge_in.declined"),
+
     /** Host: the backend session is ready. */
     SESSION_CREATED("session.created"),
 

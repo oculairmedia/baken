@@ -34,6 +34,7 @@ import com.letta.mobile.data.voice.session.telemetry.TelemetryTranscriber
 import com.letta.mobile.data.voice.session.telemetry.TelemetryVoiceChatSession
 import com.letta.mobile.data.voice.session.telemetry.VoiceEarTelemetry
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetry
+import com.letta.mobile.data.voice.speaker.BargeInGate
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
 import com.letta.mobile.data.voice.vad.ear.LivePartials
 import com.letta.mobile.data.voice.vad.ear.SpeechTranscriber
@@ -190,6 +191,12 @@ class EndpointVoiceEngineFactory(
      */
     private val wake: () -> SharedEarMicrophone? = { null },
     override val liveCalls: LiveVoiceCalls? = null,
+    /**
+     * Who may interrupt a reply by speaking, asked once per session: an enrolled voice's [BargeInGate]
+     * (built at that session's [VoiceTuning.speakerThreshold]), or null (no enrollment) to let every
+     * confirmed barge-in through as before.
+     */
+    private val bargeInGate: (VoiceTuning) -> BargeInGate? = { null },
 ) : VoiceEngineFactory {
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
         // Each session says for itself whether its ear reads the shared microphone; a stale answer from the last one never holds the device.
@@ -318,7 +325,10 @@ class EndpointVoiceEngineFactory(
         val partials = LivePartials(enabled = speech.livePartials, settle = LivePartials.DEFAULT_SETTLE)
         val early = EarlyTurns(pause = request.setup.tuning.earlyTurnPause)
         val observer = VoiceEarTelemetry(telemetry)
-        val earConfig = VadEarConfig(format, policy, observer = observer, halfDuplex = halfDuplex, partials = partials, early = early)
+        val gate = if (halfDuplex) null else bargeInGate(request.setup.tuning)
+        val earConfig = VadEarConfig(
+            format, policy, observer = observer, halfDuplex = halfDuplex, partials = partials, early = early, bargeInGate = gate,
+        )
         return VadVoiceEar(microphone, transcriber, earConfig)
     }
 

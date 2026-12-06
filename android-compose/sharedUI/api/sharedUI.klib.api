@@ -3359,7 +3359,7 @@ final class com.letta.mobile.ui.chat.voice/VoiceModeHandle { // com.letta.mobile
 }
 
 final class com.letta.mobile.ui.chat.voice/VoiceSetupAccess { // com.letta.mobile.ui.chat.voice/VoiceSetupAccess|null[0]
-    constructor <init>(com.letta.mobile.data.voice.session/VoiceSetupStore, kotlin/Boolean = ..., com.letta.mobile.data.voice.local/LocalSpeechAvailability = ..., com.letta.mobile.data.voice.host.client/SharedVoiceSetup? = ..., com.letta.mobile.data.voice.session.choice/WakeWordProvider? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? = ..., com.letta.mobile.data.voice.routing/VoiceRoutingSettings? = ..., com.letta.mobile.data.voice.host.client/HostVoiceLink? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice/VoiceErrorCode?>) // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.<init>|<init>(com.letta.mobile.data.voice.session.VoiceSetupStore;kotlin.Boolean;com.letta.mobile.data.voice.local.LocalSpeechAvailability;com.letta.mobile.data.voice.host.client.SharedVoiceSetup?;com.letta.mobile.data.voice.session.choice.WakeWordProvider?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.catalog.SpeechCatalog>?;com.letta.mobile.data.voice.routing.VoiceRoutingSettings?;com.letta.mobile.data.voice.host.client.HostVoiceLink?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.VoiceErrorCode?>){}[0]
+    constructor <init>(com.letta.mobile.data.voice.session/VoiceSetupStore, kotlin/Boolean = ..., com.letta.mobile.data.voice.local/LocalSpeechAvailability = ..., com.letta.mobile.data.voice.host.client/SharedVoiceSetup? = ..., com.letta.mobile.data.voice.session.choice/WakeWordProvider? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? = ..., com.letta.mobile.data.voice.routing/VoiceRoutingSettings? = ..., com.letta.mobile.ui.chat.voice/VoiceSetupHost? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice/VoiceErrorCode?>) // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.<init>|<init>(com.letta.mobile.data.voice.session.VoiceSetupStore;kotlin.Boolean;com.letta.mobile.data.voice.local.LocalSpeechAvailability;com.letta.mobile.data.voice.host.client.SharedVoiceSetup?;com.letta.mobile.data.voice.session.choice.WakeWordProvider?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.catalog.SpeechCatalog>?;com.letta.mobile.data.voice.routing.VoiceRoutingSettings?;com.letta.mobile.ui.chat.voice.VoiceSetupHost?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.voice.session.VoiceSetupDraft,com.letta.mobile.data.voice.VoiceErrorCode?>){}[0]
 
     final val catalog // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.catalog|{}catalog[0]
         final fun <get-catalog>(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.voice.session/VoiceSetupDraft, com.letta.mobile.data.voice.catalog/SpeechCatalog>? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.catalog.<get-catalog>|<get-catalog>(){}[0]
@@ -3377,10 +3377,21 @@ final class com.letta.mobile.ui.chat.voice/VoiceSetupAccess { // com.letta.mobil
         final fun <get-routing>(): com.letta.mobile.data.voice.routing/VoiceRoutingSettings? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.routing.<get-routing>|<get-routing>(){}[0]
     final val shared // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.shared|{}shared[0]
         final fun <get-shared>(): com.letta.mobile.data.voice.host.client/SharedVoiceSetup? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.shared.<get-shared>|<get-shared>(){}[0]
+    final val speaker // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.speaker|{}speaker[0]
+        final fun <get-speaker>(): com.letta.mobile.data.voice.speaker/SpeakerVoice? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.speaker.<get-speaker>|<get-speaker>(){}[0]
     final val store // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.store|{}store[0]
         final fun <get-store>(): com.letta.mobile.data.voice.session/VoiceSetupStore // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.store.<get-store>|<get-store>(){}[0]
     final val wakeWords // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.wakeWords|{}wakeWords[0]
         final fun <get-wakeWords>(): com.letta.mobile.data.voice.session.choice/WakeWordProvider? // com.letta.mobile.ui.chat.voice/VoiceSetupAccess.wakeWords.<get-wakeWords>|<get-wakeWords>(){}[0]
+}
+
+final class com.letta.mobile.ui.chat.voice/VoiceSetupHost { // com.letta.mobile.ui.chat.voice/VoiceSetupHost|null[0]
+    constructor <init>(com.letta.mobile.data.voice.host.client/HostVoiceLink, com.letta.mobile.data.voice.speaker/SpeakerVoice?) // com.letta.mobile.ui.chat.voice/VoiceSetupHost.<init>|<init>(com.letta.mobile.data.voice.host.client.HostVoiceLink;com.letta.mobile.data.voice.speaker.SpeakerVoice?){}[0]
+
+    final val link // com.letta.mobile.ui.chat.voice/VoiceSetupHost.link|{}link[0]
+        final fun <get-link>(): com.letta.mobile.data.voice.host.client/HostVoiceLink // com.letta.mobile.ui.chat.voice/VoiceSetupHost.link.<get-link>|<get-link>(){}[0]
+    final val speaker // com.letta.mobile.ui.chat.voice/VoiceSetupHost.speaker|{}speaker[0]
+        final fun <get-speaker>(): com.letta.mobile.data.voice.speaker/SpeakerVoice? // com.letta.mobile.ui.chat.voice/VoiceSetupHost.speaker.<get-speaker>|<get-speaker>(){}[0]
 }
 
 final class com.letta.mobile.ui.chat/AgentIdentity { // com.letta.mobile.ui.chat/AgentIdentity|null[0]
@@ -11797,6 +11808,18 @@ final object com.letta.mobile.ui.settings/VoiceSettingsKeys { // com.letta.mobil
         final fun <get-SHARE_STATUS>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SHARE_STATUS.<get-SHARE_STATUS>|<get-SHARE_STATUS>(){}[0]
     final const val SHARE_WITHOUT_KEY // com.letta.mobile.ui.settings/VoiceSettingsKeys.SHARE_WITHOUT_KEY|{}SHARE_WITHOUT_KEY[0]
         final fun <get-SHARE_WITHOUT_KEY>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SHARE_WITHOUT_KEY.<get-SHARE_WITHOUT_KEY>|<get-SHARE_WITHOUT_KEY>(){}[0]
+    final const val SPEAKER // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER|{}SPEAKER[0]
+        final fun <get-SPEAKER>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER.<get-SPEAKER>|<get-SPEAKER>(){}[0]
+    final const val SPEAKER_ACTIONS // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_ACTIONS|{}SPEAKER_ACTIONS[0]
+        final fun <get-SPEAKER_ACTIONS>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_ACTIONS.<get-SPEAKER_ACTIONS>|<get-SPEAKER_ACTIONS>(){}[0]
+    final const val SPEAKER_CANCEL // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_CANCEL|{}SPEAKER_CANCEL[0]
+        final fun <get-SPEAKER_CANCEL>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_CANCEL.<get-SPEAKER_CANCEL>|<get-SPEAKER_CANCEL>(){}[0]
+    final const val SPEAKER_PROMPT // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_PROMPT|{}SPEAKER_PROMPT[0]
+        final fun <get-SPEAKER_PROMPT>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_PROMPT.<get-SPEAKER_PROMPT>|<get-SPEAKER_PROMPT>(){}[0]
+    final const val SPEAKER_RECORD // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_RECORD|{}SPEAKER_RECORD[0]
+        final fun <get-SPEAKER_RECORD>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_RECORD.<get-SPEAKER_RECORD>|<get-SPEAKER_RECORD>(){}[0]
+    final const val SPEAKER_STATUS // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_STATUS|{}SPEAKER_STATUS[0]
+        final fun <get-SPEAKER_STATUS>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEAKER_STATUS.<get-SPEAKER_STATUS>|<get-SPEAKER_STATUS>(){}[0]
     final const val SPEECH_MODEL // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEECH_MODEL|{}SPEECH_MODEL[0]
         final fun <get-SPEECH_MODEL>(): kotlin/String // com.letta.mobile.ui.settings/VoiceSettingsKeys.SPEECH_MODEL.<get-SPEECH_MODEL>|<get-SPEECH_MODEL>(){}[0]
     final const val STATUS // com.letta.mobile.ui.settings/VoiceSettingsKeys.STATUS|{}STATUS[0]
@@ -13830,6 +13853,7 @@ final val com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceCar
 final val com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop|#static{}com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop[0]
 final val com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop|#static{}com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop[0]
 final val com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop|#static{}com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop[0]
+final val com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop|#static{}com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop[0]
 final val com.letta.mobile.ui.chat/ChatColumnMaxWidth // com.letta.mobile.ui.chat/ChatColumnMaxWidth|{}ChatColumnMaxWidth[0]
     final fun <get-ChatColumnMaxWidth>(): androidx.compose.ui.unit/Dp // com.letta.mobile.ui.chat/ChatColumnMaxWidth.<get-ChatColumnMaxWidth>|<get-ChatColumnMaxWidth>(){}[0]
 final val com.letta.mobile.ui.chat/com_letta_mobile_ui_chat_AgentIdentity$stableprop // com.letta.mobile.ui.chat/com_letta_mobile_ui_chat_AgentIdentity$stableprop|#static{}com_letta_mobile_ui_chat_AgentIdentity$stableprop[0]
@@ -14910,6 +14934,7 @@ final fun com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceCar
 final fun com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop_getter|com_letta_mobile_ui_chat_voice_VoiceModeHandle$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop_getter|com_letta_mobile_ui_chat_voice_VoiceModeTags$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop_getter|com_letta_mobile_ui_chat_voice_VoiceSetupAccess$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.chat.voice/com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop_getter|com_letta_mobile_ui_chat_voice_VoiceSetupHost$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.chat.voice/rememberVoiceSetupAccess(com.letta.mobile.data.storage/SecureSettingsStore, com.letta.mobile.data.voice.host.client/HostVoiceLink?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int): com.letta.mobile.ui.chat.voice/VoiceSetupAccess? // com.letta.mobile.ui.chat.voice/rememberVoiceSetupAccess|rememberVoiceSetupAccess(com.letta.mobile.data.storage.SecureSettingsStore;com.letta.mobile.data.voice.host.client.HostVoiceLink?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.chat.voice/voiceErrorText(com.letta.mobile.data.voice/VoiceErrorCode): org.jetbrains.compose.resources/StringResource // com.letta.mobile.ui.chat.voice/voiceErrorText|voiceErrorText(com.letta.mobile.data.voice.VoiceErrorCode){}[0]
 final fun com.letta.mobile.ui.chat/AgentActivityOrb(androidx.compose.ui.unit/Dp, com.letta.mobile.ui.chat/AgentActivity, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.chat/AgentActivityOrb|AgentActivityOrb(androidx.compose.ui.unit.Dp;com.letta.mobile.ui.chat.AgentActivity;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]

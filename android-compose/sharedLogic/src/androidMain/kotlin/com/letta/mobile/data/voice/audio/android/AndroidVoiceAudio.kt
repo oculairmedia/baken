@@ -4,11 +4,14 @@ import android.content.Context
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
 import com.letta.mobile.data.voice.audio.AudioFrameSource
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.audio.android.clientstore.speakerModelCache
 import com.letta.mobile.data.voice.audio.android.clientstore.wakeModelCache
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.choice.WakeWordEnvironment
 import com.letta.mobile.data.voice.audio.port.VoiceAudio
+import com.letta.mobile.data.voice.speaker.AndroidSpeakerModels
+import com.letta.mobile.data.voice.speaker.SpeakerModelEnvironment
 import com.letta.mobile.data.voice.wake.openwakeword.AndroidOpenWakeWordInferenceFactory
 import okio.FileSystem
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 class AndroidVoiceAudio(context: Context, private val devBuild: Boolean = false) : VoiceAudio {
     private val audio = AndroidAudio(context.applicationContext)
     private val models = wakeModelCache(context)
+    private val speakerModels = speakerModelCache(context)
     private val recognizer = androidLocalSpeechRecognizer(context)
 
     override fun microphone(format: AudioFrameFormat): AudioFrameSource =
@@ -40,4 +44,8 @@ class AndroidVoiceAudio(context: Context, private val devBuild: Boolean = false)
     /** Wake models in the app's own disposable wake model cache ([wakeModelCache]), run by ONNX Runtime; dev-only (non-commercial) models only in a dev build. */
     override fun wakeWords(): WakeWordEnvironment =
         WakeWordEnvironment(FileSystem.SYSTEM, models, AndroidOpenWakeWordInferenceFactory, allowDevOnly = devBuild)
+
+    /** The speaker model in a cache outside backup ([speakerModelCache]), run by ONNX Runtime. */
+    override fun speakerModel(): SpeakerModelEnvironment =
+        SpeakerModelEnvironment(FileSystem.SYSTEM, speakerModels, AndroidSpeakerModels)
 }
