@@ -88,6 +88,9 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             }
         }
         VoiceModeState.WaitingForReply -> {
+            // Playback can drain between chunks while the same reply is still active.
+            val text = live?.caption?.value.orEmpty()
+            if (text.isNotEmpty()) return FollowingText(spokenAnnotated(text, text.length, ink, dim), follow = text.length)
             if (live?.awaitingTranscript == true) return Caption(Res.string.voice_status_transcribing)
             val heard = if (live != null) words?.value.orEmpty() else lastHeard
             if (heard.isEmpty()) return Caption(Res.string.voice_status_thinking)

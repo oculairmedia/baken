@@ -33,6 +33,7 @@ import com.letta.mobile.data.voice.audio.port.echoCancelled
 import com.letta.mobile.data.voice.pipeline.wake.HostSpeakerModel
 import com.letta.mobile.data.voice.speaker.SpeakerVoice
 import com.letta.mobile.data.voice.speaker.clientstore.SpeakerTemplateStore
+import com.letta.mobile.data.voice.session.words.LiveCallWords
 import kotlinx.coroutines.flow.StateFlow
 
 /** Host connection and optional enrolled-speaker verification for this device. */
@@ -141,9 +142,9 @@ class VoiceModeHandle internal constructor(
     internal val partialTranscript: StateFlow<VoiceText?> = controller.partialTranscript,
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
+    internal val liveWords: StateFlow<LiveCallWords?> = controller.liveWords,
     private val canCall: () -> Boolean = { false },
 ) {
-    internal val liveWords = controller.liveWords
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 
     /** Whether the person folded the voice card down to its header line; kept across voice sessions. */
