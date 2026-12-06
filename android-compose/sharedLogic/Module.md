@@ -519,13 +519,17 @@ A node that runs inside its host's process and is reached only from it, as the d
 
 The Iroh node carrier. `IrohNodeCarrier` dials a node over QUIC with the stream layout and frame codec nodes already serve (first bi-stream control, second push, every later one an admin_rpc call lane; `frame_part` chunking stays inside the carrier), and `serveIrohNodePeer` serves one accepted Iroh connection to a `NodePeerAcceptor` as the node end of the link. Application close codes and reasons cross unchanged; a connection lost without one is `LOST`.
 
+# Package com.letta.mobile.data.node.diagnostics
+
+Read-only core identity and membership snapshots for presentation. The diagnostics source exposes public identifiers and evaluated member status.
+
 # Package com.letta.mobile.data.node.info
 
 What a node tells a peer about itself and how a peer judges the answer: the `node.info` wire shape (identity, protocol and store format versions, runtime patch set), the service that assembles it from host facts, the handshake that asks for it, and the compatibility rule that turns the answer into a verdict with named reasons. Hosts supply facts through ports; nothing here reads a platform.
 
 # Package com.letta.mobile.data.node.core
 
-The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The app does not compose this node yet; each platform switches to it separately. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
+The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The desktop can activate a loopback-only CoreNodeHandle for identity and membership diagnostics with the identity flag. The diagnostic node uses a separate local store and runs no agents. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
 
 # Package com.letta.mobile.data.pairing
 

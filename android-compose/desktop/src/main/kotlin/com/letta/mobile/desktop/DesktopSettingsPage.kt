@@ -21,11 +21,13 @@ import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.desktop.chat.runDesktopConnectionTest
 import com.letta.mobile.desktop.chat.toSettingsStatus
+import com.letta.mobile.desktop.core.rememberDesktopCoreDiagnosticsSource
 import com.letta.mobile.desktop.data.desktopConfigIdFor
 import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
+import com.letta.mobile.ui.settings.rememberCoreNodeDiagnostics
 import com.letta.mobile.ui.settings.rememberHostAppearanceSettings
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.shellSettingsPage
@@ -93,11 +95,13 @@ private fun desktopContributions(inputs: DesktopSettingsInputs, actions: Desktop
     LiveSystemInfo(actions.nucleus.onRefreshSystemInfo)
     val nucleus = inputs.nucleus
     val about = desktopAboutSections(nucleus, actions.nucleus, inputs.state.featureReadiness)
+    val coreDiagnostics = rememberCoreNodeDiagnostics(rememberDesktopCoreDiagnosticsSource())
     return backend + listOf(
         SettingsContribution(SettingsGroup.Appearance, railSection(inputs.railRecencyDays, actions.onRailRecencyDaysChange)),
         SettingsContribution(SettingsGroup.Appearance, rememberSystemAppearance()),
         SettingsContribution(SettingsGroup.Notifications, desktopNotificationsSection(nucleus, actions.nucleus.onTestNotification)),
-    ) + about.map { SettingsContribution(SettingsGroup.About, it) } + rememberPluginsContributions(actions.pluginViews, actions.onOpenPlugins)
+    ) + about.map { SettingsContribution(SettingsGroup.About, it) } + listOfNotNull(coreDiagnostics) +
+        rememberPluginsContributions(actions.pluginViews, actions.onOpenPlugins)
 }
 
 /** The bundled runtime's sections, with the two folder pickers they open. */

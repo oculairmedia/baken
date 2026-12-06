@@ -15,8 +15,7 @@ import kotlinx.coroutines.flow.Flow
  * that touches the node suspends; every stream is cold, subscribing when collected and cancelling
  * the core's task when the collector goes away. Failures are `CoreException`s from the core.
  *
- * The app does not use this yet: which platforms switch from the Kotlin node to the core is a
- * per-platform decision taken when it is wired into their composition.
+ * Desktop can bind this handle for read-only identity diagnostics alongside its Kotlin node.
  */
 interface CoreNodeHandle : AutoCloseable {
     /** Starts the node (key, store, runtime, transport) and returns its node id, hex. */

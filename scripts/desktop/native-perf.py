@@ -23,6 +23,8 @@ import argparse
 import json
 import os
 import pathlib
+import re
+import statistics
 import subprocess
 import sys
 import time
@@ -147,6 +149,52 @@ def summary_table(metrics: dict[str, float], runs: int, platform: str) -> str:
     return "\n".join(rows) + "\n"
 
 
+def report_core_identity_ab(options: argparse.Namespace, exe: pathlib.Path) -> int:
+    """Compare two launch modes of the same packaged native image."""
+    samples: dict[str, list[dict[str, float]]] = {"off": [], "identity": []}
+    for index in range(options.runs):
+        for mode, runs in samples.items():
+            evidence = options.evidence / f"core-{mode}-{index + 1}"
+            result = run_once(exe, evidence, options.timeout, [*options.extra, f"-Dbaken.coreNode={mode}"])
+            output = (evidence / "stdout.log").read_text(encoding="utf-8", errors="replace")
+            ready = re.search(r"\[BakenCoreIdentity\] ready libraryLoadMs=(\d+)", output)
+            if bool(ready) != (mode == "identity"):
+                raise RuntimeError(f"unexpected Rust core activation in {mode} launch, see {evidence / 'stdout.log'}")
+            store = evidence / "home" / ".letta-mobile" / "core-node"
+            if mode == "off" and store.exists():
+                raise RuntimeError("flag-off launch created a Rust core store")
+            if ready and not all((store / name).is_file() for name in ("node.sqlite", "genesis-v1.txt")):
+                raise RuntimeError("flag-on launch did not persist its diagnostic node and genesis")
+            sample = {"first_frame_ms": result["ttff_ms"], "settled_rss_mib": result["memory"]["start"]["ws_mb"]}
+            if ready:
+                sample["library_load_ms"] = int(ready[1])
+            runs.append(sample)
+
+    library_name = "baken_core.dll" if options.platform == "windows" else "libbaken_core.so"
+    library = next(exe.parent.rglob(library_name))
+    sizes = {"native_image_bytes": exe.stat().st_size, "core_library_bytes": library.stat().st_size}
+    off, on = samples["off"], samples["identity"]
+    delta = {
+        key: round(statistics.median(run[key] for run in on) - statistics.median(run[key] for run in off), 2)
+        for key in ("first_frame_ms", "settled_rss_mib")
+    }
+    delta["native_image_bytes"] = 0
+    load_ms = statistics.median(run["library_load_ms"] for run in on)
+    report = dict(platform=options.platform, samples=samples, sizes=sizes, on_minus_off=delta, library_load_ms=load_ms)
+    (options.evidence / "core-identity-ab.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    heading = f"### Core identity A/B ({options.platform}, median of {options.runs})"
+    table = [heading, "", "| Metric | Value |", "|---|---:|"]
+    table += [f"| {key} (on minus off) | {value} |" for key, value in delta.items()]
+    table += [f"| baken_core first call (ms) | {load_ms} |"]
+    table += [f"| {key} | {value} |" for key, value in sizes.items()]
+    text = "\n".join(table) + "\n"
+    print(text)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=pathlib.Path)
@@ -155,9 +203,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
+    parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
     options = parser.parse_args(argv)
+    if options.runs < 1:
+        parser.error("--runs must be positive")
 
     exe = options.exe.resolve()
+    if options.core_identity_ab:
+        return report_core_identity_ab(options, exe)
     runs = []
     for index in range(options.runs):
         result = run_once(exe, options.evidence / f"run-{index + 1}", options.timeout, options.extra)
