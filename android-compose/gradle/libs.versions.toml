@@ -112,6 +112,7 @@ compose-desktop-material-icons = "1.7.3"
 
 [libraries]
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 androidx-paging-common = { module = "androidx.paging:paging-common", version.ref = "paging" }

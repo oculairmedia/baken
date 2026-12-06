@@ -277,6 +277,11 @@ the base64 24 kHz mono 16-bit WAVE of the utterance, sent **only** when the `dec
 checks, in order: the device is active (`voice.v2.standby`), the v1 audio consent grant, busy (`voice.busy` while a call or a turn runs, or the adapter
 holds its single session), then mints the backend session.
 
+An unseeded call listens first: the host discards only the first model response if it starts before
+`input_audio_buffer.speech_started`, including trailing events for that response and its items. Later responses pass
+immediately even if speech detection is delayed. Session, error, speech and call lifecycle events still flow immediately.
+A seeded call can answer the handoff immediately.
+
 For a cold `live.start`, the client always names the agent in `target.agent_id`,
 including before the first reply: use the open chat's agent when there is no reply agent.
 If the client omits the agent, the host falls back to its configured `primaryAgentId`;
@@ -334,6 +339,7 @@ Client to host:
 | `response.cancel` | `response_id`? | Stop the current response. |
 | `output_audio_buffer.progress` (extension) | `item_id`, `content_index`, `played_sample`, `dropped`: `[{"from","to"}]`, `buffered_sample` | Honest playback report, about every 100 ms of consumed audio and at once on any drop or clear. Optional: without it timeline rows stop at `spoken` and truncation offsets are the client's `audio_end_sample` alone. `dropped` ranges count audio cleared on barge-in as dropped. |
 | `voice.end_cancel` (extension) | `proposal_id` | Cancel the host's end proposal. |
+| `voice.barge_in.declined` (extension) | `item_id`? | **Not the user.** The speech behind the last `speech_started` was not the enrolled user (another voice, a TV); the client kept playing and did not truncate or cancel. The host lets the response continue (see *Verified barge-in*). |
 | `voice.end` (extension) | `reason` | The user ended the call. |
 
 Host to client:
@@ -342,7 +348,7 @@ Host to client:
 | --- | --- | --- |
 | `session.created` | `session: {call_id, input_audio_format, output_audio_format, sample_rate_hz, turn_detection}` | The backend session is ready. **No audio before it.** Sent again on a re-open. |
 | `session.updated` | `session` | The effective configuration. |
-| `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). |
+| `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). A client with an enrolled voice may first verify the speaker; see *Verified barge-in*. |
 | `input_audio_buffer.speech_stopped` | `item_id`, `audio_end_sample` | Server VAD end. |
 | `input_audio_buffer.committed` | `item_id`, `previous_item_id`? | The user's turn became an item. |
 | `conversation.item.created` / `conversation.item.done` | `item` | A timeline row; see items. |
@@ -369,6 +375,20 @@ server already has the transcript and VAD. The server classifies the user's clos
 proposes with `voice.end_proposed` (reasons `user_goodbye`, `idle`, `agent_unavailable`); the host relays it unchanged and may itself
 propose only `device_changed`, which it alone can see. The client sends no utterance for it. A server that never proposes is valid;
 the call then ends when the user ends it. (Revisit: a host-side Jev check on relayed transcript events.) Barge-in decisions (pause, resume, confirm, stale-answer drop) are the backend's.
+
+**Verified barge-in** (extension). A client whose user enrolled their voice (on-device speaker verification; the voice
+never leaves the device) does not clear playback on a `speech_started` heard while reply audio is still playing. It keeps
+playing, judges about 1 s of its own microphone (pre-roll included, waiting at most 640 ms after the event, or less when
+`speech_stopped` arrives first), and then either
+- treats it as the user: clears playback and sends `response.cancel`, `output_audio_buffer.progress` and
+  `conversation.item.truncate` exactly as above; or
+- treats it as someone else: sends `voice.barge_in.declined` with the playing reply's `item_id` and nothing else.
+
+On `voice.barge_in.declined` the host must not cancel or truncate the response on account of that speech: an adapter whose
+backend already paused or flushed for it resumes it; one whose backend cannot resume ignores the event, and the client then
+receives no more audio for that reply (the reply ends with `response.done` as usual). The event is idempotent and is never
+sent for a `speech_started` while nothing plays. A host that does not know it ignores it (unknown events are never fatal),
+which is today's behaviour. Fixture: `fixtures/voice-endpoint-v2/barge-in-declined.json`.
 
 **Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
 Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.

@@ -49,11 +49,17 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     val microphone = rememberMicrophoneAccess()
     val scope = rememberCoroutineScope()
     val handle = remember(sessions, setup, audio, microphone, scope) {
-        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it, LiveCallTelemetry) } }
+        // With an enrolled voice only that voice interrupts replies; its model opens in the background.
+        val speaker = setup.speaker?.also { it.warm(scope) }
+        val gate = { speaker?.gate(setup.store.setup.value.tuning.speakerThreshold) }
+        val calls = setup.hostLink?.let { link -> liveVoiceCodec?.let { HostLiveVoiceCalls(link, audio, it, LiveCallTelemetry, gate) } }
         val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
         // The pipeline behind the one voice loop follows the stored setting; the wake phrase is opt-in.
         val wake = WakeStandbyHolder(setup.wakeWords, audio, scope)
-        val cascade = EndpointVoiceEngineFactory(audio, ::newSpeechHttpEngine, wake = wake::standby, liveCalls = calls)
+        val cascade = EndpointVoiceEngineFactory(
+            audio, ::newSpeechHttpEngine, wake = wake::standby, liveCalls = calls,
+            bargeInGate = { tuning -> speaker?.gate(tuning.speakerThreshold) },
+        )
         val engines = HostTriageEngineFactory(
             cascade, audio, setup.hostTurns ?: com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess { null },
             wake::standby, wake.takeIf { setup.wakeWords != null }, { wake.standby()?.wakeModel() },
