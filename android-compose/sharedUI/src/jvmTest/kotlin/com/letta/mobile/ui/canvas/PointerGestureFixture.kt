@@ -1,4 +1,4 @@
-package io.ak1.drawbox.testinput
+package com.letta.mobile.ui.canvas
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButtons

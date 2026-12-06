@@ -568,12 +568,7 @@ fun DrawBox(
                     }
                 }
             }
-            .pointerInput(Unit) {
-                val gestures = ViewportPointerGestures(wheelFling) { latestOnIntent(it) }
-                awaitPointerEventScope {
-                    while (true) gestures.handle(awaitPointerEvent())
-                }
-            }
+            .viewportPointerGestures(wheelFling) { latestOnIntent(it) }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { screenPos ->

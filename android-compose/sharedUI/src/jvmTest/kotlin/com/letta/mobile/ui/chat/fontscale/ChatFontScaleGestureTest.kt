@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.chat.display.ChatFontScale
 import com.letta.mobile.data.memory.graph.MemoryGraphZoomLimits
 import com.letta.mobile.ui.canvas.WheelZoomRegions
+import com.letta.mobile.ui.canvas.gestureEvent
 import com.letta.mobile.ui.memory.MemoryGraphViewportState
 import com.letta.mobile.ui.memory.handleGraphViewportGesture
-import io.ak1.drawbox.testinput.gestureEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
