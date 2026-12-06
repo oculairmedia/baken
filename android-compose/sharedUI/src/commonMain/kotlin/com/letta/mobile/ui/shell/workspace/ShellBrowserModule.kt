@@ -48,8 +48,10 @@ internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
         override fun openUri(uri: String) {
             val slot = ModuleSlot(ShellViews.BROWSER, uri)
             val layout = store.config.value
-            if (isBrowserUrl(uri) && (slot in layout.sideLane() || slot in layout.mainLane() ||
-                    store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot)))) return
+            if (isBrowserUrl(uri)) {
+                if (slot in layout.sideLane() || slot in layout.mainLane()) return
+                if (store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) return
+            }
             external.openUri(uri)
         }
     }
