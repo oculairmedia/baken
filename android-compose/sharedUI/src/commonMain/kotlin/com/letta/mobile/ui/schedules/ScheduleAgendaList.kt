@@ -79,7 +79,7 @@ private fun AgendaLine(item: AgendaItem, params: ScheduleCalendarParams) {
             Modifier.semantics { heading() },
         )
         is AgendaItem.Empty -> LettaCaption(
-            ScheduleRunText.emptyDays(item.from, item.to),
+            emptyDays(item.from, item.to),
             Modifier.padding(vertical = LettaDimens.Space.sm).testTag(SCHEDULE_AGENDA_EMPTY_DAYS_TAG),
         )
         is AgendaItem.Now -> CalendarNowDivider("Now · ${ScheduleRunText.clock(item.minuteOfDay)}")

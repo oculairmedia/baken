@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -179,12 +178,12 @@ private fun ConversationsFilterRow(filter: ShellArchiveFilter, actions: Conversa
                 segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) },
                 selected = filter.name,
                 showCheck = false,
+                compact = true,
                 tagPrefix = ConversationsPageTags.FILTER_SEGMENT_PREFIX,
             ),
             onSelect = { key -> actions.conversations.onArchiveFilterChange(ShellArchiveFilter.valueOf(key)) },
-            modifier = Modifier.testTag(ConversationsPageTags.FILTER),
+            modifier = Modifier.weight(1f).testTag(ConversationsPageTags.FILTER),
         )
-        Spacer(Modifier.weight(1f))
         LettaRefreshAction(refreshing = false, onRefresh = actions.onReload, modifier = Modifier.testTag(ConversationsPageTags.REFRESH))
     }
 }

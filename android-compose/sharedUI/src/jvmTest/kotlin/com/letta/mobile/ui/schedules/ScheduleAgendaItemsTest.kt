@@ -52,8 +52,8 @@ class ScheduleAgendaItemsTest {
         assertEquals(listOf(friday, monday), items.filterIsInstance<AgendaItem.Heading>().map { it.date })
         assertEquals(listOf(AgendaItem.Empty(saturday, sunday)), items.filterIsInstance<AgendaItem.Empty>())
         assertTrue(items.indexOfFirst { it is AgendaItem.Empty } < items.indexOfFirst { it is AgendaItem.Heading && it.date == monday })
-        assertEquals("Sat 31 – Sun 1 · nothing scheduled", ScheduleRunText.emptyDays(saturday, sunday))
-        assertEquals("Sat 31 · nothing scheduled", ScheduleRunText.emptyDays(saturday, saturday))
+        assertEquals("Sat 31 – Sun 1 · nothing scheduled", emptyDays(saturday, sunday))
+        assertEquals("Sat 31 · nothing scheduled", emptyDays(saturday, saturday))
     }
 
     @Test

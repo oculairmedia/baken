@@ -38,7 +38,6 @@ import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.SharedMaterialTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -103,7 +102,11 @@ class ShellPanelDeclutterGeometryTest {
         segment.assertHolds(text.bounds(), "label $label")
         val layouts = mutableListOf<TextLayoutResult>()
         text.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        assertFalse(layouts.single().hasVisualOverflow, "label $label is cut short")
+        val layout = layouts.single()
+        // Desktop paragraph overflow can flag a fractional-pixel difference. Check the visible glyphs instead.
+        assertEquals(1, layout.lineCount, "label $label should fit on one line")
+        assertEquals(label.length, layout.getLineEnd(0, visibleEnd = true), "label $label is cut short")
+        assertTrue(layout.getLineRight(0) <= layout.size.width + SLACK, "label $label exceeds its width")
     }
 
     @Test
