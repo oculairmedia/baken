@@ -154,17 +154,37 @@ jobs:
             echo "LETTA_RIVE_BRIDGE=$RUNNER_TEMP/rive-out/librive_desktop_bridge.so" >> "$GITHUB_ENV"
           fi
 
+      # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
+      # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
+      # Restore-only (default save-cache: false): desktop.yml's linux-desktop job owns the
+      # ubuntu-22.04 cache entry and saves it from main pushes; dispatch builds never save.
+      - name: Build the Rust core (host library, ffi-release)
+        id: core
+        uses: ./.github/actions/baken-core
+
       - name: Re-trace the reachability metadata (route walk under the agent)
         if: ${{ inputs.retrace }}
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
           set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+          fi
+          probes="$RUNNER_TEMP/trace-probes.txt"
           walk=(./gradlew --no-configuration-cache :desktop:runWithNativeAgent -PnucleusGraalvm=true -ProuteWalk=2500
-            "-PdesktopUserHome=$RUNNER_TEMP/trace-home")
+            "-PdesktopUserHome=$RUNNER_TEMP/trace-home" "-PprobeFile=$probes")
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- "${walk[@]}"
           else
             "${walk[@]}"
           fi
+          if ! grep -q '^done$' "$probes" || ! grep -q '^pass baken-core-identity ' "$probes" ||
+              grep -q '^fail baken-core-identity ' "$probes"; then
+            echo "::error::The metadata agent did not complete the baken_core identity probe"
+            exit 1
+          fi
+          grep '^pass baken-core-identity ' "$probes"
 
       - name: Upload the re-traced metadata
         if: ${{ inputs.retrace }}
@@ -174,13 +194,14 @@ jobs:
           path: android-compose/desktop/src/main/graalvm/reachability-metadata.json
           if-no-files-found: error
 
-      # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
-      # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
-      # Restore-only (default save-cache: false): desktop.yml's linux-desktop job owns the
-      # ubuntu-22.04 cache entry and saves it from main pushes; dispatch builds never save.
-      - name: Build the Rust core (host library, ffi-release)
-        id: core
-        uses: ./.github/actions/baken-core
+      - name: Test generated native-binding metadata on the desktop classpath
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # Desktop test resources also build the Mermaid library with Cargo.
+            msvc_bin="$(dirname "$(command -v cl.exe)")"
+            export PATH="$msvc_bin:$PATH"
+          fi
+          ./gradlew :desktop:test --tests '*NativeBindingMetadataTest'
 
       # electron-builder packs the native app: graalvm-exe/, graalvm-msi/ or graalvm-appimage/ beside graalvm-app/.
       - name: Build the native installers

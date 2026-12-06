@@ -3,6 +3,8 @@ package com.letta.mobile.desktop.probes
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.data.node.core.CoreSliceLaunch
 import com.letta.mobile.data.smoke.NativeProbeRun
 import com.letta.mobile.data.smoke.NativeProbeSet
 import com.letta.mobile.desktop.security.DesktopSecretVaults
@@ -17,6 +19,8 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.UUID
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The desktop's probes of the native paths a user action reaches but no screen does: the clipboard
@@ -31,6 +35,7 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         put("clipboard-text", suspend { clipboardRoundTrip() })
         put("secret-vault", suspend { vaultRoundTrip() })
         put("imageio-png", suspend { pngRoundTrip() })
+        put("baken-core-identity", ::coreIdentity)
         if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })
     }
 
@@ -63,6 +68,19 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         val files = contents.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
         val text = system.getData(DataFlavor.stringFlavor) as? String
         return "image $image files $files text ${text?.length ?: 0} chars"
+    }
+
+    /** Exercises the packaged UniFFI direct mapping, including RustBuffer and callback vtable registration. */
+    private suspend fun coreIdentity(): String = withContext(Dispatchers.IO) {
+        val library = checkNotNull(CoreSliceLaunch.fromSystem().library) { "packaged baken_core is missing" }
+        System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
+        val nodeId = nodeIdOfSecretKey(ByteArray(32))
+        check(nodeId == ZERO_SEED_NODE_ID) { "baken_core returned an unexpected node id for the probe vector" }
+        "known Ed25519 public key"
+    }
+
+    private companion object {
+        const val ZERO_SEED_NODE_ID = "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29"
     }
 
     /** The OS vault the settings store saves secrets through, against a throwaway state directory. */
