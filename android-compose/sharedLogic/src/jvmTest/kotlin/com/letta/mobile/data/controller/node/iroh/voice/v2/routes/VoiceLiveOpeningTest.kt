@@ -17,6 +17,29 @@ class VoiceLiveOpeningTest {
     private val reply = greeting.replace("greeting", "reply")
 
     @Test
+    fun `nested output item id hides a later item completion`() {
+        val added = """{"type":"response.output_item.added","response_id":"greeting","item":{"id":"opening"}}"""
+        val frames = listOf(greeting, added, speech, lateItem, reply)
+        assertEquals(listOf(speech, reply), frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
+    fun `late delegation is hidden only for a known opening call id`() {
+        val added = """{"type":"response.output_item.added","response_id":"greeting","item":{"type":"function_call","call_id":"hidden"}}"""
+        val hidden = """{"type":"response.function_call_arguments.done","call_id":"hidden","name":"delegate_to_chat","arguments":"{\"request\":\"look this up\"}"}"""
+        val visible = hidden.replace("hidden", "visible")
+        val frames = listOf(greeting, added, speech, hidden, reply, visible)
+        assertEquals(listOf(speech, reply, visible), frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
+    fun `speech can interleave before the opening item without hiding the next answer item`() {
+        val replyItem = item.replace("opening", "answer")
+        val frames = listOf(greeting, speech, item, done, reply, replyItem)
+        assertEquals(listOf(speech, reply, replyItem), frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
     fun `unseeded relay drops the opening even when it ends after speech starts`() {
         val filter = LiveOpeningFilter(seeded = false)
         val frames = listOf(session, greeting, item, audio, error, endProposal, speech, transcript, done, lateItem, reply)
