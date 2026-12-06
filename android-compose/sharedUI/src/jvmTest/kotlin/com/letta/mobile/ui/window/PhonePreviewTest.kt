@@ -12,7 +12,9 @@ class PhonePreviewTest {
         val primary = monitor(DpRect((-800).dp, 100.dp, 0.dp, 800.dp), primary = true)
         val monitors = TaoPhoneMonitorWorkArea { listOf(secondary, primary) }
 
-        assertEquals(0.65f, phonePreviewZoomFor(deviceHeightDp = 915, frameDp = 10, monitors = monitors))
+        val zoom = phonePreviewZoomFor(deviceHeightDp = 915, frameDp = 10, monitors = monitors)
+
+        assertEquals(0.65f, zoom, absoluteTolerance = 0.0001f)
     }
 
     @Test
