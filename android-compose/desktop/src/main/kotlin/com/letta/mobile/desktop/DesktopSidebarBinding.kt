@@ -1,7 +1,7 @@
 package com.letta.mobile.desktop
 
 import com.letta.mobile.util.runCatchingCancellable
-import kotlinx.coroutines.CoroutineScope
+
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.data.canvas.CanvasDocument
@@ -118,8 +118,7 @@ internal fun desktopSidebarActions(
     context: DesktopShellContext,
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
     deleteBehavior: ConversationDeleteBehavior,
-    dialogs: DesktopFileDialogs,
-    setFontScale: (Float) -> Unit,
+    chatOptions: ShellChatOptionsActions,
 ): ShellAgentPanelActions {
     val chatController = context.core.chatController
     val management = chatController.conversationManagement
@@ -151,7 +150,7 @@ internal fun desktopSidebarActions(
         onNewCanvas = { canvasShell.createNew(frame.value.focus.selectedAgentId) },
         onCanvasMounted = canvasShell::closeIfShowing,
         conversationMarks = chatController.conversationMarks.rowActions(),
-        chatOptions = desktopChatOptionsActions(chatController, context.core.chatScope, setFontScale, dialogs),
+        chatOptions = chatOptions,
     )
 }
 
@@ -160,15 +159,16 @@ internal fun DesktopConversationMarks.rowActions(): ShellConversationMarkActions
     if (!enabled) null else ShellConversationMarkActions(onSettle = ::setSettled, onSetMarker = ::setMarker, markerChoices = markerChoices)
 
 /** What the Chat options dialog changes on the desktop. */
-private fun desktopChatOptionsActions(
-    controller: DesktopChatController, scope: CoroutineScope, setFontScale: (Float) -> Unit, dialogs: DesktopFileDialogs,
+internal fun DesktopShellContext.desktopChatOptionsActions(
+    dialogs: DesktopFileDialogs, setFontScale: (Float) -> Unit,
 ): ShellChatOptionsActions {
+    val controller = core.chatController
     val marks = controller.conversationMarks
     return ShellChatOptionsActions(
         onDisplayChange = marks::setDisplayOptions,
         onTextSizeChange = { size -> setFontScale(size.fontScale) },
         onAutoPinNewChatsChange = marks::setAutoPinNewChats,
-        onDownloadTranscript = { scope.launch { downloadTranscript(controller, dialogs) } },
+        onDownloadTranscript = { core.chatScope.launch { downloadTranscript(controller, dialogs) } },
     )
 }
 

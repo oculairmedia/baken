@@ -180,7 +180,7 @@ internal fun ComposerTextField(
     }
     SpellcheckTextField(
         value = shown.text,
-        onCorrection = { correction -> if (shown.text == fieldValue.text) applyEdit(fieldValue.withSpellingCorrection(correction)) },
+        onCorrection = { correction -> applyComposerCorrection(shown, fieldValue, correction, applyEdit) },
         enabled = enabled,
     ) {
         BasicTextField(
@@ -213,6 +213,16 @@ internal fun ComposerTextField(
             },
         )
     }
+}
+
+private fun applyComposerCorrection(
+    shown: TextFieldValue,
+    current: TextFieldValue,
+    correction: String,
+    applyEdit: (TextFieldValue) -> Unit,
+) {
+    // A send animation can temporarily hide the draft. Its hidden value is not the spelling target.
+    if (shown.text == current.text) applyEdit(current.withSpellingCorrection(correction))
 }
 
 @Composable
