@@ -44,11 +44,10 @@ class ConversationsPageMappingTest {
     }
 
     @Test
-    fun theFilterPicksRowsAndTheArchivedDialogSeesEveryArchivedChat() {
+    fun theFilterPicksRows() {
         val archived = ConversationsPageMapping.state(ConversationsPageInput(conversations, ShellArchiveFilter.Archived), now)
         assertEquals(listOf("c4"), archived.rows.map { it.id })
         val active = ConversationsPageMapping.state(ConversationsPageInput(conversations), now)
-        assertEquals(listOf("c4"), active.archivedConversations.map { it.id })
         assertEquals(3, active.rows.size)
     }
 

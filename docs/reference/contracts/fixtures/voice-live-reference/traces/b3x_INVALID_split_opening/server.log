@@ -1,0 +1,15 @@
+[92m[VPSY] [0m[92msession closed[0m
+[92m[VPSY] [0m[92mdone with connection[0m
+[94m[FF4B] [0m[94mIncoming connection from 127.0.0.1:50546[0m
+[94m[FF4B] [0m[94mcarryover: (Background, do not mention unless asked: earlier today the user asked you to Help the user choose between tea and coffe[0m
+[94m[FF4B] [0m[94maccepted connection[0m
+[94m[FF4B] [0m[94mvoice prompt: voices/alba.wav (requested: voices/alba.wav)[0m
+Prefilled 226 system prompt frames in one pass.
+Pinned 226 system prompt frames (max_pinned_frames=512, sliding window 1822 frames).
+[94m[FF4B] [0m[94mdone with system prompts in 412 ms (voice tokens: memory; {"bookkeeping_ms": 287, "transformer_ms": 110, "frames": 226})[0m
+[94m[FF4B] [0m[94mseed: {"ok": true, "frames": 96, "kv": 96, "encode_ms": 855, "ms": 1050} (131 chars transcript, route=escalate)[0m
+2026-12-05 16:32:07,415 - __main__ - INFO - tune: patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250
+[94m[FF4B] [0m[94msent handshake bytes[0m
+[94m[FF4B] [0m[94mconnection closed[0m
+2026-12-05 16:32:33,625 - __main__ - INFO - playback acks: {'ok': 256}
+2026-12-05 16:32:33,626 - __main__ - INFO - frame timing: n=326 p50=55.0ms p95=56.6ms p99=58.7ms max=61.3ms over80=0

@@ -20,6 +20,30 @@ object VoiceSettingsKeys {
     /** Which ear voice mode listens with: Automatic, this device only, or the speech server. */
     const val LISTENING: String = "voice-listening"
 
+    /** Which pipeline voice mode runs on: the speech cascade, or the host's triage. Shown where a host serves it. */
+    const val PIPELINE: String = "voice-pipeline"
+
+    /** Whether the wake phrase starts voice mode (opt-in). Shown where a wake engine runs. */
+    const val WAKE_WORD: String = "voice-wake-word"
+
+    /** "Only my voice interrupts": the enrolled voice for barge-in (shown where speakers can be verified). */
+    const val SPEAKER: String = "voice-speaker"
+
+    /** Why the last enrollment recording was not used. */
+    const val SPEAKER_STATUS: String = "voice-speaker-status"
+
+    /** The sentence to read next while setting up the voice. */
+    const val SPEAKER_PROMPT: String = "voice-speaker-prompt"
+
+    /** Record and Cancel while setting up the voice. */
+    const val SPEAKER_ACTIONS: String = "voice-speaker-actions"
+
+    /** Records the next enrollment sentence. */
+    const val SPEAKER_RECORD: String = "voice-speaker-record"
+
+    /** Stops setting up the voice. */
+    const val SPEAKER_CANCEL: String = "voice-speaker-cancel"
+
     /** The Save button. */
     const val SAVE: String = "voice-save"
 

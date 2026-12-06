@@ -2,10 +2,24 @@
 
 package com.letta.mobile.ui.shell.pages
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.home.FleetOverview
+import com.letta.mobile.data.home.FleetRecentConversation
+import com.letta.mobile.data.home.FleetSummary
+import com.letta.mobile.data.home.HomeShortcut
+import com.letta.mobile.ui.shell.pages.conversations.ConversationsPageTags
+import com.letta.mobile.ui.shell.pages.home.HomePageTags
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.backend.SessionPlatform
@@ -21,6 +35,7 @@ import com.letta.mobile.data.skills.SkillsApi
 import com.letta.mobile.data.skills.SkillsCatalogController
 import com.letta.mobile.ui.shell.pages.skills.SkillsPageTags
 import com.letta.mobile.data.shell.CurrentFocus
+import com.letta.mobile.data.shell.CurrentFocusChatMode
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.ui.host.LettaHost
 import com.letta.mobile.ui.host.ProvideLettaHost
@@ -57,6 +72,7 @@ import com.letta.mobile.data.chat.tools.ToolPreviewTarget
 import com.letta.mobile.data.model.UiToolCall
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.desktopshell.ConversationTabsState
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
@@ -99,7 +115,7 @@ class ShellPageDepsParityTest {
     }
 
     @Test
-    fun schedulesChipsFilterTheFleetWithoutMovingFocus() = runComposeUiTest {
+    fun schedulesWithNoAgentStartOnAllAgentsWithoutMovingFocus() = runComposeUiTest {
         val binding = HostSessionBinding(
             platform = SessionPlatform.DESKTOP, config = iroh, appServerClients = HostAppServerClients { null },
         )
@@ -141,8 +157,8 @@ class ShellPageDepsParityTest {
         setContent {
             MaterialTheme { ProvideLettaHost(LettaHost.Pointer) { ShellPage(ShellDestination.Schedules(), deps) } }
         }
-        onNodeWithTag(SchedulesPageTags.agent("a2")).performClick()
-        assertEquals("a2", fleet.state.value.agentFilter)
+        onNodeWithTag(SchedulesPageTags.ALL_AGENTS).assertIsOn().assertIsNotEnabled()
+        assertEquals(null, fleet.state.value.agentFilter)
         assertEquals(null, workspace.currentFocus.agentId)
         scope.cancel()
         graph.close()
@@ -157,23 +173,10 @@ class ShellPageDepsParityTest {
         val graph = provider.current
         val settings = InMemorySecureSettingsStore().withDevicePins()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val source = object : MemoryParitySource {
-            override val state = MutableStateFlow(MemoryParityControllerState(
-                memory = MemoryParityState(selectedAgentId = "a1", selectedAgentName = "Ada"),
-                agents = listOf(MemoryParityAgentOption("a1", "Ada"), MemoryParityAgentOption("a2", "Bo")),
-            ))
-            override fun start() = Unit
-            override fun reload() = Unit
-            override fun selectAgent(agentId: String) {
-                state.value = state.value.copy(memory = state.value.memory.copy(selectedAgentId = agentId))
-            }
-            override fun selectFleet() = Unit
-            override fun close() = Unit
-        }
+        val source = twoAgentMemorySource()
         val memory = MemoryPageController(source, memoryBlocks(), scope, layoutDispatcher = Dispatchers.Unconfined)
         memory.start()
-        val files = memfsSource()
-        val memfs = MemfsPageController(files, scope)
+        val memfs = MemfsPageController(memfsSource(), scope)
         memfs.selectAgent("a1")
         memfs.openFile("system/persona.md")
         memfs.editDraft("Unsaved")
@@ -183,24 +186,39 @@ class ShellPageDepsParityTest {
             skills = ShellLibraryFactory.skills(graph, scope), home = ShellLibraryFactory.home(provider, settings, scope), memfs = memfs,
             scheduleFleet = ShellLibraryFactory.scheduleFleet(graph, scope),
         )
-        val workspace = ShellWorkspaceState().apply { selectFocus(CurrentFocus(pageRoute = "memory", agentId = AgentId("a1"))) }
-        val deps = shellPageDeps(graph, controllers, host(settings, workspace, ShellPageFocus(AgentId("a1"), "Ada")))
+        val workspace = ShellWorkspaceState().apply {
+            selectFocus(CurrentFocus("memory", AgentId("a1"), ConversationId("old-chat"), CurrentFocusChatMode.Exact))
+            tabs = ConversationTabsState(listOf("old-chat", "new-chat"))
+        }
+        val chat = object : ShellChatPort by NoChat {
+            var selected: ConversationId? = ConversationId("old-chat")
+            override val selectedConversation: ConversationId? get() = selected
+            override fun conversations() = listOf(ShellConversationRef(ConversationId("new-chat"), AgentId("a2"), "2026-01-01"))
+            override fun selectConversation(conversation: ConversationId) { selected = conversation }
+        }
+        val pageHost = host(settings, workspace, ShellPageFocus(AgentId("a1"), "Ada"), chat)
+        val deps = shellPageDeps(graph, controllers, pageHost)
         setContent { MaterialTheme { ProvideLettaHost(LettaHost.Pointer) { ShellPage(ShellDestination.Memory(), deps) } } }
-        onNodeWithText("Ada").performClick()
-        onNodeWithText("Bo").performClick()
+        onNodeWithTag("memory_agent_picker").assertDoesNotExist()
+        pageHost.navigator.closeConversationTab(ConversationId("old-chat"))
         waitForIdle()
         assertEquals(AgentId("a1"), workspace.currentFocus.agentId)
         assertEquals("a1", source.state.value.memory.selectedAgentId)
         assertEquals("a1", memfs.state.value.agentId)
+        assertEquals(ConversationId("old-chat"), chat.selected)
         assertEquals(MemfsNavigation.SwitchAgent("a2"), memfs.state.value.pendingNavigation)
+        assertEquals(listOf("old-chat", "new-chat"), workspace.tabs.openConversationIds)
         onNodeWithTag(MemfsPageTags.DISCARD_CANCEL).performClick()
         assertEquals(AgentId("a1"), workspace.currentFocus.agentId)
+        assertEquals(ConversationId("old-chat"), chat.selected)
+        assertEquals(listOf("old-chat", "new-chat"), workspace.tabs.openConversationIds)
         assertEquals("Unsaved", memfs.state.value.editor?.draft)
         onNodeWithTag(MemoryWorkspaceTags.view(MemoryWorkspaceView.Blocks)).performClick()
-        onNodeWithText("Ada").performClick()
-        onNodeWithText("Bo").performClick()
+        pageHost.navigator.closeConversationTab(ConversationId("old-chat"))
         onNodeWithTag(MemfsPageTags.DISCARD_CONFIRM).performClick()
         assertEquals(AgentId("a2"), workspace.currentFocus.agentId)
+        assertEquals(ConversationId("new-chat"), chat.selected)
+        assertEquals(listOf("new-chat"), workspace.tabs.openConversationIds)
         onNodeWithTag(MemoryWorkspaceTags.view(MemoryWorkspaceView.Blocks)).performClick()
         onNodeWithText("Ada").assertDoesNotExist()
         scope.cancel()
@@ -315,6 +333,58 @@ class ShellPageDepsParityTest {
         }
     } as MemfsSource
 
+    @Test
+    fun homeSeeAllOpensFleetConversationsAndSelectingARowOpensChat() = runComposeUiTest {
+        val platform = SessionPlatform.DESKTOP
+        val binding = HostSessionBinding(platform = platform, config = iroh, appServerClients = HostAppServerClients { null })
+        val provider = HostSessionGraphProvider(HostSessionGraphFactory { binding }, platform)
+        val graph = provider.current
+        val settings = InMemorySecureSettingsStore().withDevicePins()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controllers = ShellLibraryControllers(
+            memory = ShellLibraryFactory.memory(provider, scope),
+            schedules = ShellLibraryFactory.schedules(graph, scope),
+            channels = ShellLibraryFactory.channels(provider, scope),
+            tools = ShellLibraryFactory.tools(graph, scope),
+            skills = ShellLibraryFactory.skills(graph, scope),
+            home = ShellLibraryFactory.home(provider, settings, scope),
+            memfs = MemfsPageController(AppServerMemfsSource({ error("no session") }, emptyFlow(), { it }), scope),
+            scheduleFleet = ShellLibraryFactory.scheduleFleet(graph, scope),
+        )
+        val workspace = ShellWorkspaceState().apply { bindSource("test", 1) }
+        val conversation = ConversationId("c-fleet")
+        val agent = AgentId("a-fleet")
+        var selected: ConversationId? = null
+        val chat = object : ShellChatPort by NoChat {
+            override fun conversations() = listOf(ShellConversationRef(conversation, agent, "Queued"))
+            override fun selectConversation(conversation: ConversationId) { selected = conversation }
+        }
+        controllers.home.updateFleet(FleetOverview(
+            summary = FleetSummary(totalAgents = 1, totalConversations = 20),
+            recent = listOf(FleetRecentConversation(conversation.value, agent.value, "Scout", "Fleet chat", "", null, "Queued")),
+        ))
+        val deps = shellPageDeps(graph, controllers, host(settings, workspace, chatPort = chat, connected = true))
+        try {
+            setContent {
+                MaterialTheme { ProvideLettaHost(LettaHost.Pointer) {
+                    ShellPage(workspace.destination, deps, Modifier.size(720.dp, 768.dp))
+                } }
+            }
+            onNodeWithTag(HomePageTags.seeAll(HomeShortcut.CONVERSATIONS)).performScrollTo().performClick()
+            runOnIdle { assertEquals(ShellDestination.Chat(), workspace.destination) }
+            onNodeWithTag(ConversationsPageTags.PAGE).assertExists()
+            onNodeWithTag("waiting").assertDoesNotExist()
+            onNodeWithText("Fleet chat").performClick()
+            runOnIdle {
+                assertEquals(conversation, selected)
+                assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
+            }
+        } finally {
+            scope.cancel()
+            graph.close()
+        }
+    }
+
     private fun registeredFor(platform: SessionPlatform, scope: CoroutineScope): Set<ShellPageKind> {
         val binding = HostSessionBinding(platform = platform, config = iroh, appServerClients = HostAppServerClients { null })
         val provider = HostSessionGraphProvider(HostSessionGraphFactory { binding }, platform)
@@ -339,11 +409,15 @@ class ShellPageDepsParityTest {
         settings: SecureSettingsStore,
         workspace: ShellWorkspaceState = ShellWorkspaceState(),
         focus: ShellPageFocus = ShellPageFocus(agentId = null, agentName = null),
+        chatPort: ShellChatPort = NoChat,
+        connected: Boolean = false,
     ) = ShellPageHost(
-        navigator = ShellWorkspaceNavigator(workspace, NoChat),
+        navigator = ShellWorkspaceNavigator(workspace, chatPort),
         focus = focus,
         pages = ShellHostPages(
-            chat = ShellPageContent { _, _ -> },
+            chat = if (connected) null else ShellPageContent { _, _ -> },
+            connected = connected,
+            fallback = ShellPageContent { _, modifier -> Box(modifier.testTag("waiting")) },
             settings = ShellPageContent { _, _ -> },
             plugins = shellPluginsPage(PluginsPageBinding(UnavailablePluginCatalog())),
         ),
@@ -387,5 +461,20 @@ class ShellPageDepsParityTest {
             ShellPageKind.Projects,
             ShellPageKind.Plugins,
         )
+    }
+
+    /** A memory source showing Ada (a1) selected, with Bo (a2) also listed; selecting an agent updates the selection. */
+    private fun twoAgentMemorySource() = object : MemoryParitySource {
+        override val state = MutableStateFlow(MemoryParityControllerState(
+            memory = MemoryParityState(selectedAgentId = "a1", selectedAgentName = "Ada"),
+            agents = listOf(MemoryParityAgentOption("a1", "Ada"), MemoryParityAgentOption("a2", "Bo")),
+        ))
+        override fun start() = Unit
+        override fun reload() = Unit
+        override fun selectAgent(agentId: String) {
+            state.value = state.value.copy(memory = state.value.memory.copy(selectedAgentId = agentId))
+        }
+        override fun selectFleet() = Unit
+        override fun close() = Unit
     }
 }

@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
+
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 
@@ -210,6 +212,21 @@ class IrohNodeEndpoint(
         )
         connectionRegistry.broadcast(frame) { it.receivesConversationActivity(AgentId(activity.agentId)) }
     }
+
+    /**
+     * Hears each paired peer's connection end (the host's liveness signal for state keyed by a paired peer, such as the
+     * active voice device). Told once per ended connection with the canonical endpoint id; must not block.
+     */
+    fun addConnectionClosedListener(listener: (endpointId: TransportPeerId) -> Unit) {
+        connectionRegistry.connectionClosedListeners += listener
+    }
+
+    /**
+     * Writes [frame] to the stream channel of [endpointId]'s current connection; false when that peer has no live
+     * connection or the write failed. Best effort: it never throws into the caller.
+     */
+    suspend fun pushToPeer(endpointId: TransportPeerId, frame: String): Boolean =
+        connectionRegistry.connections().firstOrNull { it.connectionId == endpointId.value }?.writeFrame(frame) ?: false
 
     /** Whether any connection views [conversation] as registered, so a push to its viewers can be skipped when none do. */
     fun isConversationViewed(conversation: ConversationId): Boolean = connectionRegistry.isViewed(conversation)
@@ -532,6 +549,10 @@ class IrohNodeEndpoint(
             Telemetry.event("IrohNode", "incoming.connected", "remoteEndpointId" attr remoteId)
             val handler = protocolHandlers.firstOrNull { it.alpn.contentEquals(peerAlpn) }
             if (handler != null) {
+                if (offeredAlpn == "/letta/voice-live/1" && appServerConnections[remoteId].orEmpty().none { it.isAuthenticated }) {
+                    connection.close(4401L, "not_authenticated".encodeToByteArray())
+                    return
+                }
                 serveProtocol(handler, connection, remoteId)
                 return
             }
@@ -572,12 +593,13 @@ class IrohNodeEndpoint(
         connection: Connection,
         remoteId: String,
     ) {
-        if (!handler.authorize(remoteId)) {
+        val peer = TransportPeerId(remoteId)
+        if (!handler.authorize(peer)) {
             Telemetry.event("IrohNode", "protocol.rejected", "remoteEndpointId" attr remoteId)
             connection.close(4403L, "protocol_not_authorized".encodeToByteArray())
             return
         }
-        handler.accept(connection, remoteId)
+        handler.accept(connection, peer)
     }
 
     /** Serves an admitted App Server connection as a carrier link ([appServerLinks]), then releases its handle. */
@@ -745,6 +767,6 @@ class IrohNodeEndpoint(
 interface IrohNodeProtocolHandler {
     val alpn: ByteArray
     /** Opt in each remote peer explicitly; an App Server login does not grant notebook access. */
-    fun authorize(remoteEndpointId: String): Boolean
-    suspend fun accept(connection: Connection, remoteEndpointId: String)
+    fun authorize(remoteEndpointId: TransportPeerId): Boolean
+    suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId)
 }

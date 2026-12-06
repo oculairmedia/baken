@@ -9,6 +9,11 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcSendStream
 import com.letta.mobile.data.controller.node.iroh.AdminRpcStreamServer
 import com.letta.mobile.data.controller.node.iroh.AgentScopeGuard
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechCall
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceSpeechUpstream
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceTranscriptionCall
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamTarget
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamWire
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import com.letta.mobile.data.voice.host.HostVoiceGrants
 import java.io.File

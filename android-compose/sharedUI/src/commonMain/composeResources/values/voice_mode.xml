@@ -17,6 +17,7 @@
     <!-- The one-line status strip above the chat bar while voice mode is on. -->
     <string name="voice_status_listening">Listening…</string>
     <string name="voice_status_hearing">Hearing you…</string>
+    <string name="voice_status_transcribing">Transcribing your words…</string>
     <string name="voice_status_thinking">Thinking…</string>
     <string name="voice_status_speaking">Speaking… — talk to interrupt</string>
     <string name="voice_status_speaking_press">Speaking… — press to interrupt</string>
@@ -53,6 +54,9 @@
     <string name="voice_error_unresolved">The speech server's name didn't resolve where the request ran.</string>
     <string name="voice_error_timed_out">The speech server took too long to answer.</string>
     <string name="voice_error_unauthorized">The speech server refused the API key.</string>
+    <string name="voice_error_permission_required">This device is not authorised for voice on this host. Grant it permission in the voice setup on an authorised device.</string>
+    <string name="voice_error_standby">This device isn't the active voice device.</string>
+    <string name="voice_error_busy">The host is busy with another voice call. Try again in a moment.</string>
     <string name="voice_error_insecure">An API key is only sent over https, or to a loopback address on this device (such as localhost or 127.0.0.1).</string>
     <string name="voice_error_invalid">Use a plain http or https address, without a query or a login.</string>
     <string name="voice_error_rejected">The speech server refused the request.</string>
@@ -85,6 +89,30 @@
     <string name="voice_settings_listening_local_unavailable">Not available on this device.</string>
     <string name="voice_settings_listening_server">Speech server</string>
     <string name="voice_settings_listening_server_help">Send recordings to the speech server to be transcribed.</string>
+    <string name="voice_settings_pipeline">Voice pipeline</string>
+    <string name="voice_settings_pipeline_cascade">Speech server</string>
+    <string name="voice_settings_pipeline_cascade_help">Your agent answers each thing you say; a speech server speaks the reply.</string>
+    <string name="voice_settings_pipeline_host">Host triage</string>
+    <string name="voice_settings_pipeline_host_help">This device hears you; your host decides who answers, creates the turn in the conversation and speaks the reply.</string>
+    <string name="voice_settings_wake_word">Start with the wake phrase</string>
+    <string name="voice_settings_wake_word_help">While voice mode is off and the app is open, listen on this device for the wake phrase your host assigned. Nothing leaves the device until it is heard.</string>
+    <string name="voice_settings_speaker">Only my voice interrupts</string>
+    <string name="voice_settings_speaker_off">Off: any speech over a reply can interrupt it. Turn on and read four sentences so a TV or other people do not. Your voice stays on this device.</string>
+    <string name="voice_settings_speaker_on">On: only speech that sounds like you interrupts a reply. Your voice stays on this device, encrypted.</string>
+    <string name="voice_settings_speaker_record">Record</string>
+    <string name="voice_settings_speaker_recording">Listening…</string>
+    <string name="voice_settings_speaker_cancel">Cancel</string>
+    <string name="voice_settings_speaker_prompt">In a quiet room, press Record and read aloud (%1$d of %2$d): “%3$s”</string>
+    <string name="voice_settings_speaker_loading">Getting the voice model from your host…</string>
+    <string name="voice_settings_speaker_unavailable">The voice model is not available from your host right now.</string>
+    <string name="voice_settings_speaker_too_short">Not enough speech was heard. Read the whole sentence.</string>
+    <string name="voice_settings_speaker_too_quiet">That was too quiet. Hold the phone closer.</string>
+    <string name="voice_settings_speaker_too_loud">That was too loud. Hold the phone a little further away.</string>
+    <string name="voice_settings_speaker_inconsistent">That did not sound like the earlier recordings. Try again on your own, in a quiet room.</string>
+    <string name="voice_settings_speaker_phrase_1">The quick brown fox jumps over the lazy dog near the river bank.</string>
+    <string name="voice_settings_speaker_phrase_2">Please remind me to call the dentist tomorrow morning at nine.</string>
+    <string name="voice_settings_speaker_phrase_3">My favourite season is autumn, when the leaves turn red and gold.</string>
+    <string name="voice_settings_speaker_phrase_4">Could you read me the latest messages from the team, slowly?</string>
     <string name="voice_settings_save">Save</string>
     <string name="voice_settings_test">Test</string>
     <string name="voice_settings_testing">Testing…</string>
@@ -150,4 +178,5 @@
     <string name="voice_routing_dev_only">Development only · non-commercial</string>
     <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
     <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
+    <string name="voice_mode_state_connecting">Connecting</string>
 </resources>

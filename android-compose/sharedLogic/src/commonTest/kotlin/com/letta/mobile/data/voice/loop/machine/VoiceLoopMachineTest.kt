@@ -18,6 +18,7 @@ import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.engine.SpeechSegmentId
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.engine.VoiceMouthEvent
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -74,7 +75,9 @@ class VoiceLoopMachineTest {
     @Test
     fun endTurnOutsideListeningDoesNothing() {
         assertTrue(idle.then(LoopInput.EndTurn).effects.isEmpty())
-        assertEquals(listOf<LoopEffect>(LoopEffect.CommitTurn), idle.then(activate, LoopInput.EndTurn).effects)
+        val activation = idle.then(activate)
+        assertEquals(listOf<LoopEffect>(LoopEffect.ClaimMicrophone), activation.effects)
+        assertEquals(listOf<LoopEffect>(LoopEffect.CommitTurn), activation.model.then(LoopInput.EndTurn).effects)
     }
 
     @Test

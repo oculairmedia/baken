@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import com.letta.mobile.ui.shell.pages.home.cast.castGuard
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
@@ -51,7 +52,7 @@ internal fun LazyListScope.homeRecents(page: HomePageScope) {
 /** The RECENT caption; its "See all" link only when there is more than the block shows. */
 @Composable
 private fun RecentsHeader(page: HomePageScope, more: Boolean) {
-    val tag = Modifier.testTag(HomePageTags.RECENTS)
+    val tag = Modifier.castGuard(GUARD_RECENTS).testTag(HomePageTags.RECENTS)
     if (more) {
         SeeAllHeader(RECENT_LABEL, HomeShortcut.CONVERSATIONS, page, tag)
     } else {
@@ -124,3 +125,6 @@ private const val RECENT_LABEL = "Recent"
 private const val COMPACT_RECENT_LIMIT = 6
 private const val WIDE_RECENT_LIMIT = 12
 private const val DAYS_PER_WEEK = 7
+
+/** Recent's heading is guarded: the greeting's mascots never stand over it. */
+private const val GUARD_RECENTS = "home-recents"

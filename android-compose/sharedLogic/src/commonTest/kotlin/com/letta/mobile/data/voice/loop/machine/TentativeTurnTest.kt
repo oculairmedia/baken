@@ -9,6 +9,8 @@ import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.engine.SpeechSegmentId
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.engine.VoiceMouthEvent
+import com.letta.mobile.data.voice.loop.machine.rules.VoiceLoopMachine
+import com.letta.mobile.data.voice.loop.machine.rules.sameWords
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

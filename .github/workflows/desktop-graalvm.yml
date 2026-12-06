@@ -18,6 +18,10 @@ on:
         description: Git ref to build (defaults to the calling ref).
         type: string
         default: ""
+      cold_rive:
+        description: Build the Windows Rive SDK from source without restoring its cache.
+        type: boolean
+        default: false
       native_args:
         description: Extra Gradle properties for the native build (perf A/B runs).
         type: string
@@ -30,6 +34,10 @@ on:
     inputs:
       retrace:
         description: Re-trace reachability metadata with the route walk and upload it.
+        type: boolean
+        default: false
+      cold_rive:
+        description: Build the Windows Rive SDK from source without restoring its cache.
         type: boolean
         default: false
       native_args:
@@ -122,7 +130,7 @@ jobs:
             libgl1 libegl1 libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 libnotify4
 
       - name: Restore the rive-runtime build (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !inputs.cold_rive
         uses: actions/cache/restore@v4
         with:
           path: D:\rb\work\sdk

@@ -32,6 +32,7 @@ import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsActions
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPane
+import com.letta.mobile.ui.modelcontrol.ProviderSettingsPage
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPages
 import com.letta.mobile.ui.modelcontrol.ServiceCredentialActions
 import com.letta.mobile.ui.modelcontrol.ServiceCredentialsBinding
@@ -145,9 +146,13 @@ private fun ProjectSummary.agentIdOrNull(): AgentId? = lettaAgentId?.value?.take
  * Its Services page reads the host's service credentials over [transport]; it
  * shows only while the host keeps them, and nothing of it is stored here.
  */
-fun shellProvidersPage(
+fun shellProvidersPage(session: ModelControlSession, transport: IChannelTransport): ShellPageContent<ShellDestination.Providers> =
+    shellProvidersPage(session, transport) { ProviderSettingsPage.ACCOUNTS }
+
+internal fun shellProvidersPage(
     session: ModelControlSession,
     transport: IChannelTransport,
+    initialPage: () -> ProviderSettingsPage,
 ) = ShellPageContent<ShellDestination.Providers> { _, modifier ->
     val scope = rememberCoroutineScope()
     val controller = remember(session) { session.managementController(scope) }
@@ -155,7 +160,8 @@ fun shellProvidersPage(
     val state by controller.state.collectAsState()
     val actions = remember(controller) { ProviderSettingsActions.bind(controller) }
     val services = rememberServiceCredentials(transport)
-    ProviderSettingsPane(state = state, actions = actions, modifier = modifier, pages = ProviderSettingsPages(services = services))
+    val initial = remember { initialPage() }
+    ProviderSettingsPane(state = state, actions = actions, modifier = modifier, pages = ProviderSettingsPages(initial, services))
 }
 
 /**
