@@ -14,21 +14,26 @@ def channel_for(version: str) -> str:
     return "alpha" if re.match(r"alpha(?:[^a-z]|$)", prerelease.lower()) else "beta"
 
 
-def stage(native: Path, output: Path, release_tag: str) -> dict[str, str]:
-    version = release_tag.removeprefix("v")
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?", version):
-        raise ValueError(f"invalid desktop release version: {release_tag!r}")
+def windows_installers(assets: list[Path], extension: str) -> list[Path]:
+    return [path for path in assets if path.suffix.lower() == extension and not path.stem.lower().endswith("-jvm")]
 
-    assets = sorted(path for path in native.iterdir() if path.is_file())
-    exe = [path for path in assets if path.suffix.lower() == ".exe" and not path.stem.lower().endswith("-jvm")]
-    msi = [path for path in assets if path.suffix.lower() == ".msi" and not path.stem.lower().endswith("-jvm")]
+
+def required_blockmap(installer: Path) -> Path:
+    sidecar = installer.with_name(installer.name + ".blockmap")
+    if not sidecar.is_file() or sidecar.stat().st_size == 0:
+        raise ValueError(f"missing or empty NSIS blockmap: {sidecar.name}")
+    return sidecar
+
+
+def windows_assets(assets: list[Path]) -> list[Path]:
+    exe = windows_installers(assets, ".exe")
+    msi = windows_installers(assets, ".msi")
     if not exe or not msi:
         raise ValueError("expected the native NSIS and MSI installers")
-    maps = [path.with_name(path.name + ".blockmap") for path in exe]
-    for sidecar in maps:
-        if not sidecar.is_file() or sidecar.stat().st_size == 0:
-            raise ValueError(f"missing or empty NSIS blockmap: {sidecar.name}")
+    return exe + msi + [required_blockmap(path) for path in exe]
 
+
+def linux_assets(native: Path, assets: list[Path], release_tag: str) -> tuple[list[Path], str]:
     appimage = native / f"baken-{release_tag}-linux-x64.AppImage"
     if not appimage.is_file():
         raise ValueError(f"missing native AppImage: {appimage.name}")
@@ -38,13 +43,25 @@ def stage(native: Path, output: Path, release_tag: str) -> dict[str, str]:
     deb_asset = deb[0].as_posix() if deb else ""
     if "\n" in deb_asset or "\r" in deb_asset:
         raise ValueError("invalid native DEB path")
+    return [appimage] + deb, deb_asset
 
-    for platform, files in (("Windows", exe + msi + maps), ("Linux", [appimage] + deb)):
-        platform_dir = output / f"release-assets-{platform}"
-        platform_dir.mkdir(parents=True)
-        for path in files:
-            shutil.copyfile(path, platform_dir / path.name)
 
+def copy_assets(files: list[Path], destination: Path) -> None:
+    destination.mkdir(parents=True)
+    for path in files:
+        shutil.copyfile(path, destination / path.name)
+
+
+def stage(native: Path, output: Path, release_tag: str) -> dict[str, str]:
+    version = release_tag.removeprefix("v")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?", version):
+        raise ValueError(f"invalid desktop release version: {release_tag!r}")
+
+    assets = sorted(path for path in native.iterdir() if path.is_file())
+    windows = windows_assets(assets)
+    linux, deb_asset = linux_assets(native, assets, release_tag)
+    copy_assets(windows, output / "release-assets-Windows")
+    copy_assets(linux, output / "release-assets-Linux")
     return {"version": version, "channel": channel_for(version), "deb_asset": deb_asset}
 
 
