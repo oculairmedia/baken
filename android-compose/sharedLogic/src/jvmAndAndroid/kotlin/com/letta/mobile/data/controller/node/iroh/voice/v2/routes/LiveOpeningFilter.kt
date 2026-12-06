@@ -8,7 +8,9 @@ import kotlinx.serialization.json.JsonObject
 /** One per sidecar stream. Remember hidden IDs so a late completion cannot expose the opening. */
 internal class LiveOpeningFilter(private val seeded: Boolean) {
     private var heardSpeech = false
-    private val hiddenResponses = mutableSetOf<String>()
+    private var firstResponseSeen = false
+    private var hiddenResponse: String? = null
+    private var awaitingOpeningItem = false
     private val hiddenItems = mutableSetOf<String>()
     var droppedFrames = 0
         private set
@@ -17,33 +19,42 @@ internal class LiveOpeningFilter(private val seeded: Boolean) {
         if (seeded) return false
         val event = parseObject(raw) ?: return false
         val type = event.voiceString("type") ?: return false
+        val openingItem = awaitingOpeningItem && type == "conversation.item.created"
+        awaitingOpeningItem = false
         val dropped = when {
             type == "input_audio_buffer.speech_started" -> {
                 heardSpeech = true
                 false
             }
-            type.startsWith("response.") -> dropsResponse(event)
-            type.startsWith("conversation.item.") -> dropsItem(event)
+            type.startsWith("response.") -> dropsResponse(type, event)
+            type.startsWith("conversation.item.") -> dropsItem(event, openingItem)
             else -> false
         }
         if (dropped) droppedFrames++
         return dropped
     }
 
-    private fun dropsResponse(event: JsonObject): Boolean {
+    private fun dropsResponse(type: String, event: JsonObject): Boolean {
         val responseId = event.voiceString("response_id") ?: (event["response"] as? JsonObject)?.voiceString("id")
-        val itemId = event.voiceString("item_id")
-        if (heardSpeech && responseId !in hiddenResponses && itemId !in hiddenItems) return false
-        responseId?.let(hiddenResponses::add)
-        itemId?.let(hiddenItems::add)
+        if (type == "response.created" && !firstResponseSeen) {
+            firstResponseSeen = true
+            if (!heardSpeech && responseId != null) {
+                hiddenResponse = responseId
+                // The adapter emits the assistant item's creation immediately after response.created.
+                awaitingOpeningItem = true
+            }
+        }
+        if (responseId == null || responseId != hiddenResponse) return false
+        event.voiceString("item_id")?.let(hiddenItems::add)
         return true
     }
 
-    private fun dropsItem(event: JsonObject): Boolean {
+    private fun dropsItem(event: JsonObject, openingItem: Boolean): Boolean {
         val item = event["item"] as? JsonObject
         val itemId = event.voiceString("item_id") ?: item?.voiceString("id")
-        val output = item?.voiceString("role") == "assistant" || item?.voiceString("type") == "function_call"
-        val dropped = itemId in hiddenItems || event.voiceString("response_id") in hiddenResponses || (!heardSpeech && output)
+        val responseId = event.voiceString("response_id")
+        val dropped = itemId in hiddenItems || (responseId != null && responseId == hiddenResponse) ||
+            (openingItem && item?.voiceString("role") == "assistant")
         if (dropped) itemId?.let(hiddenItems::add)
         return dropped
     }

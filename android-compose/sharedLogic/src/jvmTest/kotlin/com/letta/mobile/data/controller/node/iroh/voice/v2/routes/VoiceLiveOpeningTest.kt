@@ -24,6 +24,28 @@ class VoiceLiveOpeningTest {
     }
 
     @Test
+    fun `answer creation passes before the delayed speech event`() {
+        val frames = listOf(session, greeting, done, reply, speech)
+        assertEquals(listOf(session, reply, speech), frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
+    fun `the entire second response passes even before speech is reported`() {
+        val replyItem = item.replace("opening", "answer")
+        val replyAudio = audio.replace("greeting", "reply").replace("opening", "answer")
+        val replyDone = done.replace("greeting", "reply")
+        val answer = listOf(reply, replyItem, replyAudio, replyDone, replyItem.replace("item.created", "item.done"))
+        val frames = listOf(greeting, item, audio, transcript, done) + answer + listOf(lateItem, speech)
+        assertEquals(answer + speech, frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
+    fun `first response passes when speech was already reported`() {
+        val frames = listOf(session, speech, reply)
+        assertEquals(frames, frames.filterNot(LiveOpeningFilter(seeded = false)::drops))
+    }
+
+    @Test
     fun `seeded relay delivers the first answer without waiting for speech`() {
         val frames = listOf(session, greeting, item, audio, transcript, done, lateItem)
         assertEquals(frames, frames.filterNot(LiveOpeningFilter(seeded = true)::drops))
