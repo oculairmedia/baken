@@ -155,15 +155,21 @@ def measure_core_identity_launch(exe: pathlib.Path, evidence: pathlib.Path, opti
     ready = re.search(r"\[BakenCoreIdentity\] ready libraryLoadMs=(\d+)", output)
     if bool(ready) != (mode == "identity"):
         raise RuntimeError(f"unexpected Rust core activation in {mode} launch, see {evidence / 'stdout.log'}")
-    store = evidence / "home" / ".letta-mobile" / "core-node"
-    if mode == "off" and store.exists():
-        raise RuntimeError("flag-off launch created a Rust core store")
-    if ready and not all((store / name).is_file() for name in ("node.sqlite", "genesis-v1.txt")):
-        raise RuntimeError("flag-on launch did not persist its diagnostic node and genesis")
+    check_core_identity_store(evidence, enabled=bool(ready))
     sample = {"first_frame_ms": result["ttff_ms"], "settled_rss_mib": result["memory"]["start"]["ws_mb"]}
     if ready:
         sample["library_load_ms"] = int(ready[1])
     return sample
+
+
+def check_core_identity_store(evidence: pathlib.Path, *, enabled: bool) -> None:
+    store = evidence / "home" / ".letta-mobile" / "core-node"
+    if not enabled:
+        if store.exists():
+            raise RuntimeError("flag-off launch created a Rust core store")
+        return
+    if not all((store / name).is_file() for name in ("node.sqlite", "genesis-v1.txt")):
+        raise RuntimeError("flag-on launch did not persist its diagnostic node and genesis")
 
 
 def report_core_identity_ab(options: argparse.Namespace, exe: pathlib.Path) -> int:
