@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop
 
 import androidx.compose.material3.Typography
+import com.letta.mobile.ui.window.rememberDesktopWindowState
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable

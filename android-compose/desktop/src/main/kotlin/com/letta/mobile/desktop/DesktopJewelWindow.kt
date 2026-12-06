@@ -22,11 +22,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.nucleusframework.window.tao.v2.WindowState
-import dev.nucleusframework.window.tao.v2.WindowScreenProvider
-import dev.nucleusframework.window.tao.v2.WindowBoundsProvider
-import dev.nucleusframework.window.tao.v2.WindowPositionProvider
-import dev.nucleusframework.window.tao.v2.WindowSizeProvider
-import dev.nucleusframework.window.tao.v2.rememberWindowState
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import dev.nucleusframework.window.newFullscreenControls
 import com.letta.mobile.desktop.touch.recordTouchOrigin
@@ -41,15 +36,13 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.shell.workspace.barHeight
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.rememberHostDark
+import com.letta.mobile.ui.window.rememberDesktopDecoratedWindowStyle
 import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusDecoratedWindowScope
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
 import dev.nucleusframework.window.BasicTitleBar
 import dev.nucleusframework.window.NucleusDecoratedWindowTheme
 import dev.nucleusframework.window.TitleBarLayoutPolicy
-import dev.nucleusframework.window.styling.DecoratedWindowColors
-import dev.nucleusframework.window.styling.DecoratedWindowMetrics
-import dev.nucleusframework.window.styling.DecoratedWindowStyle
 import dev.nucleusframework.window.styling.TitleBarColors
 import dev.nucleusframework.window.styling.TitleBarMetrics
 import dev.nucleusframework.window.styling.TitleBarStyle
@@ -81,9 +74,8 @@ internal fun DesktopJewelWindow(
         val windowIcon = remember { BakenAppIcon.painter() }
         val ingress = remember { DesktopImageIngressRouter() }
         DesktopMaterialTheme {
-            val colorScheme = MaterialTheme.colorScheme
             val titleBarStyle = rememberDesktopTitleBarStyle(header)
-            val windowStyle = remember(colorScheme) { decoratedWindowStyle(colorScheme) }
+            val windowStyle = rememberDesktopDecoratedWindowStyle()
             NucleusDecoratedWindowTheme(isDark = dark, windowStyle = windowStyle, titleBarStyle = titleBarStyle) {
                 DecoratedWindow(
                     onCloseRequest = onCloseRequest,
@@ -184,23 +176,4 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
         border = if (tabbed) Color.Transparent else colorScheme.outlineVariant,
     ),
     metrics = TitleBarMetrics(height = height),
-)
-private fun decoratedWindowStyle(colorScheme: ColorScheme) = DecoratedWindowStyle(
-    colors = DecoratedWindowColors(
-        border = colorScheme.outlineVariant,
-        borderInactive = colorScheme.outlineVariant,
-        background = colorScheme.surfaceContainerLow,
-    ),
-    metrics = DecoratedWindowMetrics(borderWidth = 1.dp),
-)
-
-/** The v2 bridge delegates placement to the compositor on native Wayland. */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-internal fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWindowState(
-    initialScreenProvider = WindowScreenProvider.Primary,
-    initialBoundsProvider = WindowBoundsProvider(
-        sizeProvider = WindowSizeProvider.Fixed(width, height),
-        positionProvider = WindowPositionProvider.CenteredInScreenBounds,
-    ),
 )
