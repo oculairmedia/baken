@@ -24,6 +24,7 @@ import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
+import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
@@ -127,15 +128,13 @@ private fun runDesktopApplication(
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            val desktopDensity = rememberDesktopDensity() // pointer preference; the window owns platform density
-            val highContrastPref = remember { com.letta.mobile.ui.theme.HighContrastPreference(DesktopPreferences.store) }
             CompositionLocalProvider(
-                LocalDensity provides desktopDensity,
+                LocalDensity provides rememberDesktopDensity(),
                 LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
                 LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
                 LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
-                com.letta.mobile.ui.theme.LocalHighContrastPreference provides highContrastPref,
+                com.letta.mobile.ui.theme.LocalHighContrastPreference provides remember { HighContrastPreference(DesktopPreferences.store) },
                 // The native Rive bridge draws every live mascot; the shared MascotAvatar reads it here,
                 // with the window-owned registry of identities, presence and the pointer.
                 com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,
