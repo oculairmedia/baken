@@ -17,6 +17,6 @@ class MemoryGraphTuningClipboardTest {
         actions.onCopy()
         testScheduler.advanceUntilIdle()
 
-        assertEquals(listOf(MemoryGraphTunings.kotlinSource(tunings.current.value)), clipboard.writes)
+        assertEquals(MemoryGraphTunings.kotlinSource(tunings.current.value), clipboard.writes.single())
     }
 }

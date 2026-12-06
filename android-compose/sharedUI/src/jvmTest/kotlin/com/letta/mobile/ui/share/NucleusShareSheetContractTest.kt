@@ -94,7 +94,7 @@ class NucleusShareSheetContractTest : OutgoingShareSheetContract() {
 
         desktopInviteShareLauncher(recording(supported = false), this, "Invite", clipboard).share(link)
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf(link), clipboard.writes)
+        assertEquals(link, clipboard.writes.single())
     }
 
     @Test
