@@ -30,6 +30,7 @@ import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
+import com.letta.mobile.ui.window.desktopWindowExceptionHandlerFactory
 import dev.nucleusframework.application.NucleusApplicationScope
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
@@ -55,6 +56,13 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
+@OptIn(ExperimentalComposeUiApi::class)
+internal val CrashReportingExceptionHandlerFactory = desktopWindowExceptionHandlerFactory(
+    logCrash = DesktopCrashReporter::logCrash,
+    userMessage = DesktopCrashReporter::userMessage,
+    crashLogPath = DesktopCrashReporter::crashLogPath,
+)
+
 private const val LINUX_APP_ID = "ca.oculair.meridian.desktop"
 internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.PRODUCT
 
