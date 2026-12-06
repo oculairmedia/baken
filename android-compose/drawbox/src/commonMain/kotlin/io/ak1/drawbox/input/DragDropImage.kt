@@ -22,10 +22,8 @@ import androidx.compose.ui.geometry.Size
  * subsequent placements so they don't perfectly overlap.
  *
  * Per-platform behavior:
- * - **JVM (Desktop)**: Hooks `Modifier.dragAndDropTarget` and reads
- *   `event.awtTransferable.getTransferData(DataFlavor.javaFileListFlavor)`.
- *   Image MIME sniffing via [io.ak1.drawbox.decodeImageBitmap] isn't run —
- *   we just attempt `ImageIO.read` and skip files that can't be decoded.
+ * - **JVM (Desktop)**: Reads file paths from the Tao payload or AWT file list and maps the
+ *   drop point to local canvas pixels. ImageIO reads the header to skip unsupported files.
  * - **Web (WasmJS / JS)**: Out of scope for this PR. The Compose
  *   Multiplatform drag-drop API doesn't surface a stable web payload
  *   yet; tracked separately.
@@ -45,7 +43,7 @@ expect fun Modifier.imageDragAndDropTarget(
  *   the same formats.
  * @property intrinsicSize source pixel dimensions, used by the host to
  *   preserve aspect ratio when sizing the placed element.
- * @property dropPositionScreen the drop point in *screen* pixels — the
+ * @property dropPositionScreen the drop point in canvas-local pixels — the
  *   host translates to world coords via `viewport.screenToWorld(...)`
  *   before dispatching the insert intent.
  */

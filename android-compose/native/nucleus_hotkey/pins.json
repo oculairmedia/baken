@@ -1,7 +1,7 @@
 {
-  "version": "3.0.1",
-  "commit": "583497f9f597bbd9a85cd6b09b0dc61d69d22d43",
-  "jar_sha256": "bb83f0beb17b63ddf71f99dd0f4cbba2b237f69e5a858af0088888c0e7462627",
+  "version": "3.0.2",
+  "commit": "0f2ad8a7b0318ebca255213c875100b87fcfffc7",
+  "jar_sha256": "bcbac63decf92f313ad548c9fb1a5feec4cdb408683d0617b201137364c6e537",
   "files": {
     "global-hotkey/src/main/native/linux/nucleus_global_hotkey_linux.c": "2962e01255e012e599c8bd8e768b2d036902a507c7572f0bdd43be5c72c8767c",
     "global-hotkey/src/main/native/linux/nucleus_hotkey_keys.h": "fbd1b1e9d72202c7240e1a24dadff06252e1f4ea8b0583c0ec5bd2e659bc9436",

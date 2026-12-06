@@ -177,6 +177,52 @@ class AppServerTurnEngineTurnBoundaryTest {
         }
     }
 
+    @Test
+    fun lateRunlessTurnFinishedOfAnIdleEndedTurnDoesNotEndTheNextTurn() = runTest {
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client)
+        engine.runTurn(command).test {
+            awaitStarted()
+            client.emit(run1.assistantDelta())
+            // The idle loop status ends turn 1 before its turn_finished arrives.
+            client.emit(TestLoopState.WaitingOnInput.frame())
+            assertEquals(RuntimeRunStatus.Completed, awaitTerminalDraft().runLifecycleStatus())
+            awaitComplete()
+        }
+        engine.runTurn(secondCommand).test {
+            awaitStarted()
+            // Turn 1's turn_finished, naming no run, arrives only now.
+            client.emit(noRun.turnFinished(1))
+            advanceTimeBy(SETTLE_WINDOW_PASSED_MS)
+            expectNoEvents()
+            client.emit(run2.assistantDelta())
+            assertEquals("run-2", awaitItem().runId?.value)
+            client.emit(noRun.turnFinished(2))
+            assertEquals(RuntimeRunStatus.Completed, awaitTerminalDraft().runLifecycleStatus())
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun runlessTurnFinishedStillEndsATurnThatOwesNoEarlierTerminal() = runTest {
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client)
+        engine.runTurn(command).test {
+            awaitStarted()
+            client.emit(run1.assistantDelta())
+            client.emit(run1.turnFinished(1))
+            assertEquals(RuntimeRunStatus.Completed, awaitTerminalDraft().runLifecycleStatus())
+            awaitComplete()
+        }
+        engine.runTurn(secondCommand).test {
+            awaitStarted()
+            // Turn 1 already got its turn_finished: a run-less one with no delta before it is turn 2's own.
+            client.emit(noRun.turnFinished(2))
+            assertEquals(RuntimeRunStatus.Completed, awaitTerminalDraft().runLifecycleStatus())
+            awaitComplete()
+        }
+    }
+
     private fun TestScope.engine(client: TurnEngineTestStreamClient) = AppServerTurnEngine(
         client = client,
         turnIdleTimeoutMs = 600_000,
@@ -197,6 +243,7 @@ class AppServerTurnEngineTurnBoundaryTest {
         const val SETTLE_WINDOW_PASSED_MS = 5_000L
         val run1 = TestRun("run-1")
         val run2 = TestRun("run-2")
+        val noRun = TestRun(null)
         val command = TurnCommand(
             backendId = BackendId("backend-1"),
             runtimeId = RuntimeId("runtime-1"),
