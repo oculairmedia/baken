@@ -408,7 +408,7 @@ class LiveVoiceDriver(
                 is LiveVoiceEvent.AudioDone -> playback.onAudioDone(event.itemId)
                 is LiveVoiceEvent.TextDelta -> onText(event)
                 // A finished turn's words: the person's become the transcript, the agent's (as heard) the caption.
-                is LiveVoiceEvent.ItemDone -> playback.onItemDone(event)
+                is LiveVoiceEvent.ItemDone -> finalWords.onItemDone(event)
                 LiveVoiceEvent.ResponseDone -> playback.onResponseDone()
                 is LiveVoiceEvent.Flush -> {
                     discardUntil = maxOf(discardUntil, event.range.end.value)
@@ -483,7 +483,9 @@ class LiveVoiceDriver(
             mutableState.update { it.copy(outputLevel = 0f) }
         }
 
-        private inner class PlaybackSide {
+        private val finalWords = FinalWords()
+
+        private inner class FinalWords {
             fun onItemDone(event: LiveVoiceEvent.ItemDone) {
                 val text = event.text?.takeUnless { it.isBlank }
                 if (event.role == LiveVoiceRole.USER) {
@@ -496,7 +498,9 @@ class LiveVoiceDriver(
                 captionItem = event.itemId
                 mutableState.update { it.copy(caption = text) }
             }
+        }
 
+        private inner class PlaybackSide {
             suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
                 decoderItem?.let { activeItem ->
                     silenced = silenced + activeItem
