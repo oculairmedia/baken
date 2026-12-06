@@ -52,9 +52,15 @@ detekt {
 
 // The Rust core's combined library (core-ffi, ffi-release profile). When it is built, the tests that
 // cross the bridge find it through JNA; everywhere else (CI's Kotlin jobs) they skip themselves.
-val bakenCoreLibraryDir: File? = (providers.gradleProperty("bakenCoreLibraryDir").orNull?.let(::file)
+val configuredBakenCoreLibraryDir = providers.systemProperty("bakenCore.libraryDir")
+    .orElse(providers.gradleProperty("bakenCoreLibraryDir"))
+    .orNull
+val bakenCoreLibraryDir: File? = (configuredBakenCoreLibraryDir?.let(::file)
     ?: rootDir.resolve("../core/target/ffi-release"))
     .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so", "libbaken_core.dylib").any { dir.resolve(it).isFile } }
+require(configuredBakenCoreLibraryDir == null || bakenCoreLibraryDir != null) {
+    "bakenCore.libraryDir was set but does not contain a built baken_core library"
+}
 
 // Forward the opt-in flag for live Iroh suites that need the public relay or address lookup.
 // The loopback suites bind with relays disabled and run by default; a suite that must reach

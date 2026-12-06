@@ -1,0 +1,177 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.AddMemberRequest
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.InProcessNetwork
+import com.letta.mobile.core.ffi.MemberPreset
+import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.SignedMembershipOp
+import com.letta.mobile.core.ffi.Transport
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.core.ffi.signAddMemberOp
+import com.letta.mobile.core.ffi.signGenesisOp
+import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
+import java.io.File
+import java.nio.file.Path
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.io.TempDir
+
+/** Exercises the real core through Kotlin using the same membership vectors the Rust suites consume. */
+class BakenCoreMembershipContractTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private val vectors by lazy { fixture("membership-ops-v1.json") }
+    private val keys by lazy { vectors.objects("keys").associateBy { it.text("name") } }
+    private val operations by lazy { vectors.objects("vectors").associateBy { it.text("name") } }
+    private val bootstrapCase by lazy {
+        fixture("membership-eval-v1.json").objects("cases").single { it.text("name") == "genesis_and_phone" }
+    }
+    private val constellation by lazy { vectors.text("constellation") }
+
+    @BeforeTest
+    fun requireLibrary() {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi with the ffi-release profile")
+    }
+
+    @Test
+    fun bothIrohLibrariesDeriveTheFixturePublicKeys() {
+        for ((name, key) in keys) {
+            val seed = key.text("seed").hexToByteArray()
+            val expected = key.text("public")
+            assertEquals(expected, IrohNodeIdentity.nodeIdHexFromSecretBytes(seed), "$name Kotlin Iroh public key")
+            assertEquals(expected, nodeIdOfSecretKey(seed), "$name Rust core public key")
+        }
+    }
+
+    @Test
+    fun signingAndRosterMatchTheSharedFixtures() = runBlocking {
+        val descriptors = bootstrapCase.objects("ops")
+        val genesis = signGenesis(descriptors.single { it.text("kind") == "genesis" })
+        val add = signAdd(descriptors.single { it.text("kind") == "add" }, genesis.opId)
+        assertSignedVector(genesis, "genesis")
+        assertSignedVector(add, "add")
+
+        val membership = readMembership("bootstrap", listOf(genesis.envelope, add.envelope))
+        val expected = bootstrapCase.getValue("expect").jsonObject
+        assertEquals(genesis.opId, membership.constellation)
+        assertEquals(listOf(add.opId), membership.heads)
+        assertEquals(expected.text("label"), membership.label)
+        assertEquals(expected.text("locked").toBooleanStrict(), membership.locked)
+        assertEquals(expected.publicKeyMap("status"), membership.members.associate { it.nodeId to it.status.name.lowercase() })
+        assertEquals(expected.publicKeyMap("names"), membership.members.associate { it.nodeId to it.name })
+        val admins = membership.members.filter { "admin.full" in it.capabilities }.map { it.nodeId }.toSet()
+        assertEquals(expected.getValue("admins").jsonArray.map { publicKey(it.jsonPrimitive.content) }.toSet(), admins)
+    }
+
+    @Test
+    fun invalidMembershipEnvelopesCannotChangeTheRoster() = runBlocking {
+        val all = operations.values.map { it.text("envelope").hexToByteArray() }
+        val baseline = readMembership("base", all)
+        for (vector in vectors.objects("invalid")) {
+            val name = vector.text("name")
+            val ops = all + listOf(vector.text("envelope").hexToByteArray())
+            when (val stage = vector.text("stage")) {
+                "decode" -> assertFailsWith<CoreException.InvalidArgument>(name) {
+                    readMembership(name, ops)
+                }
+                "insert" -> assertEquals(baseline, readMembership(name, ops), name)
+                "authorize" -> {
+                    // It joined the DAG with its complete ancestry, but cannot mutate the effective roster.
+                    val actual = readMembership(name, ops)
+                    assertNotEquals(baseline.heads, actual.heads, name)
+                    assertEquals(baseline, actual.copy(heads = baseline.heads), name)
+                }
+                else -> error("Unexpected invalid fixture stage: $stage")
+            }
+        }
+    }
+
+    private fun signGenesis(op: JsonObject): SignedMembershipOp {
+        assertEquals("preset:first_device", op.text("caps_add"))
+        val request = GenesisRequest(
+            op.text("name"), op.text("label"), op.text("catalog_root").hexToByteArray(), op.text("ts_ms").toULong(),
+        )
+        return signGenesisOp(seed(op.text("issuer")), request)
+    }
+
+    private fun signAdd(op: JsonObject, genesisId: String): SignedMembershipOp {
+        assertEquals("preset:phone", op.text("caps_add"))
+        val resolved = mapOf("genesis" to genesisId)
+        val request = AddMemberRequest(
+            constellation = genesisId,
+            parents = op.getValue("parents").jsonArray.map { resolved.getValue(it.jsonPrimitive.content) },
+            subject = publicKey(op.text("subject")),
+            preset = MemberPreset.Phone(execution = false),
+            name = op.text("name"),
+            tsMs = op.text("ts_ms").toULong(),
+        )
+        return signAddMemberOp(seed(op.text("issuer")), request)
+    }
+
+    private fun assertSignedVector(actual: SignedMembershipOp, name: String) {
+        val expected = operations.getValue(name)
+        assertEquals(expected.text("op_id"), actual.opId, name)
+        assertContentEquals(expected.text("envelope").hexToByteArray(), actual.envelope, name)
+    }
+
+    private suspend fun CoroutineScope.readMembership(name: String, ops: List<ByteArray>): MembershipView {
+        val backend = directory.resolve(name).resolve("backend").toFile().apply { mkdirs() }
+        val opts = NodeOptions(
+            backendDir = backend.path,
+            dataDir = backend.parentFile.resolve("node").path,
+            `class` = NodeClass.DESKTOP,
+            appVersion = "contract-test",
+            workerThreads = 1u,
+            constellation = constellation,
+            membershipOps = ops,
+            tickMs = 1_000uL,
+            watchDebounceMs = 250uL,
+        )
+        return InProcessNetwork().use { network ->
+            val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed("N1")), PlatformSignals(), this)
+            UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks).use { node ->
+                try {
+                    node.start()
+                    node.membership()
+                } finally {
+                    node.stop()
+                }
+            }
+        }
+    }
+
+    private fun seed(name: String) = keys.getValue(name).text("seed").hexToByteArray()
+
+    private fun publicKey(name: String) = keys.getValue(name).text("public")
+
+    private fun JsonObject.publicKeyMap(field: String) =
+        getValue(field).jsonObject.mapKeys { publicKey(it.key) }.mapValues { it.value.jsonPrimitive.content }
+
+    private fun JsonObject.text(field: String) = getValue(field).jsonPrimitive.content
+
+    private fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }
+
+    private fun fixture(name: String): JsonObject {
+        val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .first { File(it, "scripts/ci/check-wire-contracts.py").isFile }
+        return Json.parseToJsonElement(File(root, "docs/reference/contracts/membership/$name").readText()).jsonObject
+    }
+}

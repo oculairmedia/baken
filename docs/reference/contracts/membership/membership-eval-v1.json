@@ -10,6 +10,23 @@
   },
   "cases": [
     {
+      "name": "genesis_and_phone",
+      "ops": [
+        { "op": "genesis", "kind": "genesis", "issuer": "N1", "caps_add": "preset:first_device", "catalog_root": "000102030405060708090a0b0c0d0e0f", "name": "desk", "label": "home", "ts_ms": 1764158400000 },
+        { "op": "add", "kind": "add", "issuer": "N1", "parents": ["genesis"], "subject": "N2", "caps_add": "preset:phone", "name": "phone", "ts_ms": 1764158400001 }
+      ],
+      "expect": {
+        "status": { "N1": "active", "N2": "active" },
+        "caps": { "N1": "preset:first_device", "N2": "preset:phone" },
+        "admins": ["N1"],
+        "locked": false,
+        "catalog_root": "000102030405060708090a0b0c0d0e0f",
+        "names": { "N1": "desk", "N2": "phone" },
+        "label": "home"
+      },
+      "rejections": {}
+    },
+    {
       "name": "linear_chain",
       "ops": [
         { "op": "g", "kind": "genesis", "issuer": "N1", "caps_add": "preset:first_device", "catalog_root": "R0", "name": "first", "label": "home" },
