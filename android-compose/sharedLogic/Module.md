@@ -1270,7 +1270,7 @@ Chat-session binding that prevents stopping a run after a conversation change.
 
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.core
 
-Defines how the host identifies voice conversations and authorizes peers to use them.
+Identifies and authorizes voice peers and defines voice v2 refusals. `VoiceConversations` in the turn package selects conversations for voice turns.
 
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
 
