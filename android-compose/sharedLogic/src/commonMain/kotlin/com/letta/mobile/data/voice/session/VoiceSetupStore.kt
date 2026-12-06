@@ -20,6 +20,7 @@ import com.letta.mobile.data.voice.endpoint.SpeechSpeed
 import com.letta.mobile.data.voice.endpoint.SpeechTransportPolicy
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.session.choice.VoicePipeline
+import com.letta.mobile.data.voice.speaker.SpeakerGate
 import com.letta.mobile.data.voice.vad.EndOfTurnPolicy
 import com.letta.mobile.data.voice.vad.SpeechThresholds
 import com.letta.mobile.data.voice.vad.ear.EarlyTurns
@@ -48,7 +49,17 @@ data class VoiceTuning(
      * the person talks past still reaches the conversation as a message whose run is stopped.
      */
     val earlyTurnPause: Duration? = null,
-)
+    /**
+     * With an enrolled voice, how alike (cosine similarity of speaker embeddings, 0..1) speech over a
+     * reply must sound to the enrolled voice to interrupt it. Higher refuses more TV and other people
+     * and, in a noisy room, more of the person too.
+     */
+    val speakerThreshold: Float = SpeakerGate.DEFAULT_THRESHOLD,
+) {
+    init {
+        require(speakerThreshold in 0f..1f) { "Speaker threshold outside 0..1" }
+    }
+}
 
 // No playback reference is available here: demand a stronger detector score on an unprotected mic.
 internal fun VoiceTuning.turnPolicy(echoCancelled: Boolean): EndOfTurnPolicy {
@@ -364,6 +375,9 @@ class VoiceSetupStore(
         /** The pause after which the server ear offers a turn's words early, in milliseconds; absent is off. */
         const val KEY_EARLY_TURN_PAUSE_MS: String = "voice.earlyTurnPauseMs"
 
+        /** Stored [VoiceTuning.speakerThreshold] (0..1); absent is the default. */
+        const val KEY_SPEAKER_THRESHOLD: String = "voice.speakerThreshold"
+
         /** Whether to use this device's own speech server even where the host shares one. */
         const val KEY_DEVICE_ONLY: String = "voice.endpoint.deviceOnly"
 
@@ -424,7 +438,9 @@ private fun readTuning(settings: SecureSettingsStore): VoiceTuning {
     val partials = settings.getString(VoiceSetupStore.KEY_LIVE_PARTIALS)?.toBooleanStrictOrNull()
     val early = settings.getString(VoiceSetupStore.KEY_EARLY_TURN_PAUSE_MS)?.toLongOrNull()?.milliseconds
         ?.coerceIn(EarlyTurns.MIN_PAUSE, EndOfTurnPolicy.MAX_TRAILING_SILENCE)
-    return VoiceTuning(speed, silence ?: EndOfTurnPolicy.DEFAULT_TRAILING_SILENCE, partials, early)
+    val speaker = settings.getString(VoiceSetupStore.KEY_SPEAKER_THRESHOLD)?.toFloatOrNull()?.takeIf { it in 0f..1f }
+        ?: SpeakerGate.DEFAULT_THRESHOLD
+    return VoiceTuning(speed, silence ?: EndOfTurnPolicy.DEFAULT_TRAILING_SILENCE, partials, early, speaker)
 }
 
 /** The grants stored as `PAYLOAD origin` lines. */

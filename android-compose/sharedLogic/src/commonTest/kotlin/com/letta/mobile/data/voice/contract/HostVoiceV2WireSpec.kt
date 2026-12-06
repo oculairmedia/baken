@@ -56,6 +56,16 @@ class HostVoiceV2WireSpec : FunSpec({
         )
     }
 
+    test("a declined barge-in is the documented client event, naming the reply that kept playing") {
+        val event = com.letta.mobile.data.voice.host.v2.live.LiveClientEvents.declineBargeIn(
+            com.letta.mobile.data.voice.host.v2.live.LiveItemId("item-1"),
+        )
+        LettaJson.wire.encodeToString(LiveEvent.serializer(), event) shouldBe
+            """{"type":"voice.barge_in.declined","item_id":"item-1"}"""
+        LettaJson.wire.decodeFromString(LiveEvent.serializer(), """{"type":"voice.barge_in.declined"}""").type shouldBe
+            LiveEventType.BARGE_IN_DECLINED
+    }
+
     test("sample positions are never negative") {
         shouldThrow<IllegalArgumentException> { CallSample(-1) }
         checkAll(VoiceContractArbs.sample) { (it.value >= 0) shouldBe true }
