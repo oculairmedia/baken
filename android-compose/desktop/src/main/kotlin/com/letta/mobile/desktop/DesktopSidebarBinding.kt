@@ -35,7 +35,7 @@ import com.letta.mobile.ui.shell.sidebar.ShellSidebarMapping
 import com.letta.mobile.ui.shell.sidebar.closeIfShowing
 import com.letta.mobile.ui.shell.sidebar.shellSectionIcon
 import com.letta.mobile.ui.window.DesktopFileDialogs
-import com.letta.mobile.ui.window.saveMarkdownTranscript
+import com.letta.mobile.ui.window.desktop.saveMarkdownTranscript
 import kotlin.time.Clock
 
 

@@ -1,8 +1,8 @@
-package com.letta.mobile.ui.canvas
+package com.letta.mobile.ui.text
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import com.letta.mobile.ui.text.SpellcheckTextField
 import io.github.linreal.cascade.editor.core.Block
 import io.github.linreal.cascade.editor.core.BlockContent
 import io.github.linreal.cascade.editor.core.BlockType
@@ -35,12 +35,13 @@ private class SpellcheckedCanvasBlock(
         callbacks: BlockCallbacks,
     ) {
         val text = block.content as? BlockContent.Text
-        if (text == null || !isFocused) {
+        if (text == null) {
             renderer.Render(block, isSelected, isFocused, modifier, callbacks)
             return
         }
         // TextBlockField uses this same state. Cascade's observers persist the edit and maintain spans.
-        val field = textStates.getOrCreate(block.id, text.text)
+        // Keep the wrapper mounted across focus changes so the underlying field keeps its input session.
+        val field = remember(textStates, block.id) { textStates.getOrCreate(block.id, text.text) }
         SpellcheckTextField(field) { renderer.Render(block, isSelected, isFocused, modifier, callbacks) }
     }
 }

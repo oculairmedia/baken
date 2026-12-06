@@ -11854,8 +11854,14 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceSearch {
 	public final fun getSources ()Lcom/letta/mobile/ui/shell/header/UnifiedSearchSources;
 }
 
+public final class com/letta/mobile/ui/text/DesktopSpellcheckKt {
+	public static final fun DesktopPromptSpellcheck (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun WarmDesktopSpellcheck (Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class com/letta/mobile/ui/text/PlainContextMenusKt {
 	public static final fun PlainContextMenus (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun nativeContextMenusActive (Landroidx/compose/runtime/Composer;I)Z
 }
 
 public final class com/letta/mobile/ui/text/QuoteSink {
@@ -12867,9 +12873,30 @@ public final class com/letta/mobile/ui/theme/tokens/desktop/ShaderLookdevTokens 
 	public final fun getTintPresets ()Ljava/util/List;
 }
 
+public final class com/letta/mobile/ui/window/DesktopApplicationMenuActions {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class com/letta/mobile/ui/window/DesktopApplicationMenuKt {
+	public static final fun BindDesktopApplicationMenu (Lcom/letta/mobile/ui/window/DesktopApplicationMenuActions;Landroidx/compose/runtime/Composer;I)V
+	public static final fun DesktopApplicationMenu (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public abstract interface class com/letta/mobile/ui/window/DesktopEnergyPolicy {
 	public abstract fun acquireSystemAwake ()Ljava/lang/AutoCloseable;
 	public abstract fun setLightEfficiency (Z)V
+}
+
+public abstract interface class com/letta/mobile/ui/window/DesktopFileDialogs {
+	public abstract fun openDirectory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun openFile (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun saveFile (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/window/DesktopFileDialogsKt {
+	public static final fun rememberDesktopDirectoryPicker (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function0;
+	public static final fun rememberDesktopFileDialogs (Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/window/DesktopFileDialogs;
 }
 
 public final class com/letta/mobile/ui/window/DesktopWorkEnergyKt {
@@ -12912,5 +12939,14 @@ public final class com/letta/mobile/ui/window/SecondaryWindowSpec {
 
 public abstract interface class com/letta/mobile/ui/window/WindowScreenshotCapture {
 	public abstract fun capturePng (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/window/desktop/DesktopFileDialogActionsKt {
+	public static final fun pickDesktopPluginPackage (Lcom/letta/mobile/ui/window/DesktopFileDialogs;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun saveMarkdownTranscript (Lcom/letta/mobile/ui/window/DesktopFileDialogs;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/window/desktop/DesktopWindowCapabilitiesKt {
+	public static final fun DesktopWindowCapabilities (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 

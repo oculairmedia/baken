@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.share
+package com.letta.mobile.ui.share.anchor
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
