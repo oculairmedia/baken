@@ -92,6 +92,7 @@ private fun DesktopShellNucleusEffects(context: DesktopShellContext, frame: Desk
             // paths do, or the editor branch keeps rendering over Settings.
             onOpenSettings = { context.navigator.navigate(DesktopDestination.Settings) },
             onQuickQuery = context.shell.quickQuery::open,
+            onNewConversation = { context.overlays.newConversation = true },
         ),
     )
 }

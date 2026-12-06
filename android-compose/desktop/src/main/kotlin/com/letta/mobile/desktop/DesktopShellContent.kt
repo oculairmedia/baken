@@ -50,6 +50,9 @@ import com.letta.mobile.ui.shell.workspace.ShellWorkspaceNavigation
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceNavigationActions
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceOverlayData
 import com.letta.mobile.ui.text.PlainContextMenus
+import com.letta.mobile.ui.text.nativeContextMenusActive
+import com.letta.mobile.ui.window.DesktopFileDialogs
+import com.letta.mobile.ui.window.rememberDesktopFileDialogs
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.shell.pages.plugins.ProvidePluginToolPresenters
 import com.letta.mobile.ui.context.FocusedAgentContextCard
@@ -57,7 +60,6 @@ import dev.nucleusframework.core.runtime.Platform
 
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
-    // The window's scope runs each live view's teardown, which outlives the board that removed it.
     val scope = rememberCoroutineScope()
     val host = remember(scope) { WebViewPluginViewHost(scope) }
     ProvidePluginToolPresenters(pluginViews) {
@@ -65,7 +67,6 @@ private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composabl
     }
 }
 
-/** Binds desktop state and verbs to the shared workspace; the title bar hosts its header and phone preview its drawer. */
 @Composable
 internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader) {
     val layout = context.core.layout
@@ -77,6 +78,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
     val fontScaleSetter = rememberUpdatedState(LocalDesktopChatFontScaleSetter.current)
     val hoistedHeader = rememberUpdatedState(header.onHoisted)
     val shortcuts = rememberDesktopShortcuts(context, frame)
+    val dialogs = rememberDesktopFileDialogs()
     val onWindowWidthChanged: (Float) -> Unit = { if (phone == null) layout.controller.dispatch(ShellLayoutEvent.WindowWidthChanged(it)) }
     CompositionLocalProvider(
         LocalDesktopPermissionModeSettings provides context.core.bootstrap.dataBindings.permissionModeSettings,
@@ -86,8 +88,8 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellTaskRegistry provides context.panels.subagents.repository,
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
-        val windowsMenus = Platform.Current == Platform.Windows
-        PlainContextMenus(enabled = windowsMenus) { ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
+        PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
+            ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
                 state = LettaShellWorkspaceState(
                     header = header.state,
@@ -97,12 +99,12 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                 host = com.letta.mobile.ui.shell.workspace.rememberShellWorkspaceHost(
                     frame,
                     listOf(
-                        context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior,
+                        context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior, dialogs,
                         context.core.chatController.conversationMarks.markerChoices,
                     ),
                 ) { currentFrame ->
                     LettaShellWorkspaceHost(
-                        desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, fontScaleSetter),
+                        desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, fontScaleSetter, dialogs),
                         desktopWorkspaceSlots(context, currentFrame),
                         ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
                         drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
@@ -152,7 +154,6 @@ private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: Deskto
 
 private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<DesktopShellFrame>) = LettaShellWorkspaceSlots(
     main = { modifier -> Row(modifier) { DesktopShellMainPane(context, frame.value) } },
-    // letta-mobile-3io8k: model, context meter and Compact under the agent's name.
     agentCard = {
         val currentFrame = frame.value
         val window = rememberDesktopContextWindow(context, currentFrame)
@@ -166,7 +167,6 @@ private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<Des
     },
 )
 
-/** The rail (the recents cut, expanding into the library) and the agent panel, bound to the window. */
 @Composable
 private fun desktopWorkspaceNavigation(context: DesktopShellContext, frame: DesktopShellFrame): ShellWorkspaceNavigation {
     val navigator = context.navigator
@@ -222,6 +222,7 @@ private fun desktopWorkspaceActions(
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
     deleteBehavior: androidx.compose.runtime.State<com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior>,
     fontScaleSetter: androidx.compose.runtime.State<(Float) -> Unit>,
+    dialogs: DesktopFileDialogs,
 ): ShellWorkspaceNavigationActions {
     val navigator = context.navigator
     return ShellWorkspaceNavigationActions(
@@ -231,11 +232,10 @@ private fun desktopWorkspaceActions(
                 navigator.railExpanded = false
                 context.router.openAgent(AgentId(agentId))
             },
-            // Contacts-style picker over the persistent-agent roster: agent creation lives inside it.
             onNewSession = { context.overlays.newConversation = true },
             onAgentSettings = { navigator.editAgentId = AgentId(it) },
         ),
-        panel = desktopSidebarActions(context, frame, deleteBehavior.value) { fontScaleSetter.value(it) },
+        panel = desktopSidebarActions(context, frame, deleteBehavior.value, dialogs) { fontScaleSetter.value(it) },
         onRailDismiss = { navigator.railExpanded = false },
         onBack = { context.router.back() },
         onForward = { context.router.forward() },

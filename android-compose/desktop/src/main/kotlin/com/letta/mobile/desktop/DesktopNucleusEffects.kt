@@ -124,8 +124,8 @@ internal fun subagentWorkProgress(statuses: List<String>): Double? {
 internal data class DesktopNucleusEffectActions(
     val onOpenCommandPalette: () -> Unit,
     val onOpenSettings: () -> Unit,
-    /** Summon the floating quick-query bar (global hotkey), without raising the main window. */
     val onQuickQuery: () -> Unit,
+    val onNewConversation: () -> Unit,
     val prepareQuit: suspend () -> Boolean = { true },
 )
 
@@ -200,29 +200,26 @@ internal fun DesktopNucleusEffects(
     val activate = remember(window) { { activateDesktopWindow(window) } }
     val attention = rememberDesktopAttention(bindings.attention, window)
 
-    // Route toast clicks that no longer match an in-memory reply handler
-    // (toasts posted by a previous process instance, still in the Action
-    // Center) to plain window activation instead of a silent no-op.
+    // Notifications surviving a restart still activate the window.
     DisposableEffect(bindings.controller, window) {
         bindings.controller.onToastActivationFallback = activate
         onDispose { bindings.controller.onToastActivationFallback = null }
     }
 
-    DesktopTray(
-        isAgentWorking = state.isAgentWorking,
-        actions = DesktopTrayActions(
-            onShow = activate,
-            onOpenSettings = {
-                activate()
-                actions.onOpenSettings()
-            },
-            onCheckForUpdates = bindings.controller::checkForUpdates,
-            onQuit = rememberShellQuit(actions.prepareQuit, exit = bindings.applicationScope::exitApplication) {
-                bindings.controller.notifyFailure("A note could not be saved. Save or copy it, or Quit again to discard it.", activate)
-                activate()
-            },
-        ),
+    val trayActions = DesktopTrayActions(
+        onShow = activate,
+        onOpenSettings = { activate(); actions.onOpenSettings() },
+        onCheckForUpdates = bindings.controller::checkForUpdates,
+        onQuit = rememberShellQuit(actions.prepareQuit, exit = bindings.applicationScope::exitApplication) {
+            bindings.controller.notifyFailure("A note could not be saved. Save or copy it, or Quit again to discard it.", activate)
+            activate()
+        },
     )
+    DesktopTray(isAgentWorking = state.isAgentWorking, actions = trayActions)
+    com.letta.mobile.ui.window.BindDesktopApplicationMenu(com.letta.mobile.ui.window.DesktopApplicationMenuActions(
+        trayActions.onOpenSettings, trayActions.onCheckForUpdates, { activate(); actions.onNewConversation() },
+        actions.onQuickQuery, trayActions.onQuit,
+    ))
 
     DesktopIntegrationLifecycleEffect(
         window = window,

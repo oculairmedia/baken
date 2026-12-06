@@ -171,7 +171,7 @@ internal fun DesktopQuickQueryWindow(coordinator: DesktopQuickQueryCoordinator) 
         ) {
             DesktopJewelTheme {
                 DesktopMaterialTheme {
-                    QuickQueryBinding(coordinator)
+                    com.letta.mobile.ui.text.DesktopPromptSpellcheck { QuickQueryBinding(coordinator) }
                 }
             }
         }
