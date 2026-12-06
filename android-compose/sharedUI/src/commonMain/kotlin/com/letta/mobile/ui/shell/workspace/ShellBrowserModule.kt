@@ -18,8 +18,8 @@ import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditResult
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEdits
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
+import com.letta.mobile.ui.markdown.LocalBrowserUriHandler
 
-internal val LocalBrowserUriHandler = staticCompositionLocalOf<UriHandler?> { null }
 internal val LocalBrowserLayout = staticCompositionLocalOf<ShellLayoutConfigStore?> { null }
 
 internal expect fun browserPaneSupported(): Boolean
