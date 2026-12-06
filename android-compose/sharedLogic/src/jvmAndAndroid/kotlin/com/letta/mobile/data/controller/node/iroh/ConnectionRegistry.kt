@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import kotlinx.coroutines.sync.Mutex
@@ -219,7 +220,7 @@ class ConnectionRegistry {
             removeSubscriptionsLocked(registration)
             true
         }
-        if (ended) connectionClosedListeners.forEach { runCatching { it(registration.endpointId) } }
+        if (ended) connectionClosedListeners.forEach { runCatching { it(TransportPeerId(registration.endpointId)) } }
     }
 
     /**
@@ -227,7 +228,7 @@ class ConnectionRegistry {
      * CURRENT connection generation is released (a superseded generation's release is silent). This is the host's
      * liveness signal for state keyed by a paired peer; it needs no heartbeat. A listener must not block.
      */
-    val connectionClosedListeners: MutableCollection<(endpointId: String) -> Unit> = java.util.concurrent.CopyOnWriteArrayList()
+    val connectionClosedListeners: MutableCollection<(endpointId: TransportPeerId) -> Unit> = java.util.concurrent.CopyOnWriteArrayList()
 
     /** Snapshot of viewers for a conversation (defensive copy — safe to iterate + write outside the lock). */
     suspend fun viewersFor(conversationId: String): Set<ViewerHandle> = mutex.withLock {

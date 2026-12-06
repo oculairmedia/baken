@@ -94,6 +94,7 @@ interface IChannelTransport {
     /** Opens the host's separate live voice connection, when supported. */
     suspend fun openLiveVoiceStream(alpn: String): com.letta.mobile.data.voice.host.client.LiveVoiceStream? = null
 
+    /** Feature IDs advertised by the connected host, or empty when no capabilities are available. */
     val hostCapabilities: Set<String> get() = emptySet()
 
     /**

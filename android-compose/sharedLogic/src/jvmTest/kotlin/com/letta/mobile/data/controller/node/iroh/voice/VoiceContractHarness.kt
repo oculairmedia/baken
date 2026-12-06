@@ -8,6 +8,8 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcSendStream
 import com.letta.mobile.data.controller.node.iroh.AdminRpcStreamServer
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.VoiceUpstreamTimeouts
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope

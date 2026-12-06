@@ -18,7 +18,7 @@ import com.letta.mobile.data.voice.pipeline.TriageResponder
 import com.letta.mobile.data.voice.pipeline.VoiceHostMouth
 import com.letta.mobile.data.voice.session.choice.SharedEarMicrophone
 import com.letta.mobile.data.voice.session.EndpointVoiceEngineFactory
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.session.VoiceEngineFactory
 import com.letta.mobile.data.voice.session.VoiceEngineRequest
 import com.letta.mobile.data.voice.session.VoiceEngineSet

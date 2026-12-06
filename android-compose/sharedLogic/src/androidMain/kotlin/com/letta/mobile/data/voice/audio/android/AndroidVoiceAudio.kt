@@ -8,7 +8,7 @@ import com.letta.mobile.data.voice.audio.android.clientstore.wakeModelCache
 import com.letta.mobile.data.voice.local.LocalSpeechRecognizer
 import com.letta.mobile.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import com.letta.mobile.data.voice.session.choice.WakeWordEnvironment
-import com.letta.mobile.data.voice.session.VoiceAudio
+import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.wake.openwakeword.AndroidOpenWakeWordInferenceFactory
 import okio.FileSystem
 import kotlinx.coroutines.CoroutineScope

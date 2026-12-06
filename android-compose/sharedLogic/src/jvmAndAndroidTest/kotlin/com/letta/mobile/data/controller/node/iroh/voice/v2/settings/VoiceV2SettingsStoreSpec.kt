@@ -1,11 +1,11 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
 
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2SettingsWrite
 import com.letta.mobile.data.voice.host.v2.WakeAssignment
 import com.letta.mobile.data.voice.host.v2.WakeCatalogEntry
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.WakeModelId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -14,8 +14,8 @@ import io.kotest.matchers.shouldNotBe
 import java.nio.file.Files
 import java.nio.file.Path
 
-private val AGENT_A = AgentId("agent-a")
-private val AGENT_B = AgentId("agent-b")
+private val AGENT_A = VoiceAgentId("agent-a")
+private val AGENT_B = VoiceAgentId("agent-b")
 
 /** A catalog of fixed models, for the store's validation. */
 private class FixedCatalog(models: List<WakeModelId>) : WakeCatalogSource {
@@ -41,7 +41,7 @@ private fun withStore(body: suspend (VoiceV2SettingsStore, Path) -> Unit): suspe
 
 private suspend fun refusal(block: suspend () -> Unit): String = shouldThrow<AdminRpcClientError> { block() }.message.orEmpty()
 
-private fun route(model: Int, agent: AgentId) = WakeAssignment(agent, MODELS[model])
+private fun route(model: Int, agent: VoiceAgentId) = WakeAssignment(agent, MODELS[model])
 
 /** The laws of the host's v2 settings store. */
 internal class VoiceV2SettingsStoreSpec : FunSpec({
@@ -74,7 +74,7 @@ internal class VoiceV2SettingsStoreSpec : FunSpec({
             val before = store.get()
             val unknown = listOf(WakeAssignment(AGENT_A, WakeModelId("unknown")))
             refusal { store.set(HostVoiceV2SettingsWrite(wakeAssignments = unknown)) } shouldBe "voice.invalid_request"
-            val many = (0..HostVoiceV2Wire.MAX_WAKE_ASSIGNMENTS).map { route(it, AgentId("agent-$it")) }
+            val many = (0..HostVoiceV2Wire.MAX_WAKE_ASSIGNMENTS).map { route(it, VoiceAgentId("agent-$it")) }
             refusal { store.set(HostVoiceV2SettingsWrite(wakeAssignments = many)) } shouldBe "voice.invalid_request"
             refusal { store.set(HostVoiceV2SettingsWrite(primaryAgentId = AGENT_A, clearPrimaryAgent = true)) } shouldBe
                 "voice.invalid_request"

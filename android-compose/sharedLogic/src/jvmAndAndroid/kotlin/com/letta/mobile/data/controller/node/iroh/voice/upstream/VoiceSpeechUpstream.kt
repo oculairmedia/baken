@@ -1,4 +1,4 @@
-package com.letta.mobile.data.controller.node.iroh.voice
+package com.letta.mobile.data.controller.node.iroh.voice.upstream
 
 import com.letta.mobile.data.voice.endpoint.SpeechTranscript
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode

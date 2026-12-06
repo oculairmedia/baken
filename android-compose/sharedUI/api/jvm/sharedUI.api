@@ -1680,8 +1680,8 @@ public final class com/letta/mobile/ui/chat/subagents/SubagentRingsState {
 
 public final class com/letta/mobile/ui/chat/subagents/SubagentRosterListKt {
 	public static final field SUBAGENT_ROSTER_EMPTY_TAG Ljava/lang/String;
-	public static final fun SubagentRoster (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
-	public static final fun SubagentRosterList (Lcom/letta/mobile/data/subagents/SubagentRoster;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Ljava/util/Set;Landroidx/compose/runtime/Composer;II)V
+	public static final fun SubagentRoster (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun SubagentRosterList (Lcom/letta/mobile/data/subagents/SubagentRoster;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Ljava/util/Set;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun openWith (Lcom/letta/mobile/data/subagents/SubagentRosterItem;Lkotlin/jvm/functions/Function2;)V
 	public static final fun statusWord (Lcom/letta/mobile/data/subagents/SubagentRosterStatus;)Ljava/lang/String;
 	public static final fun subtitle (Lcom/letta/mobile/data/subagents/SubagentRosterItem;)Ljava/lang/String;
@@ -1893,19 +1893,18 @@ public final class com/letta/mobile/ui/chat/surface/ChatSurfacePlatform {
 	public static final field $stable I
 	public static final field Companion Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform$Companion;
 	public fun <init> ()V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lkotlin/jvm/functions/Function3;
-	public final fun component2 ()Lkotlin/jvm/functions/Function3;
-	public final fun component3 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Lkotlin/jvm/functions/Function2;
 	public final fun component4 ()Lkotlin/jvm/functions/Function2;
-	public final fun component5 ()Lkotlin/jvm/functions/Function2;
-	public final fun component6 ()Lkotlin/jvm/functions/Function1;
+	public final fun component5 ()Lkotlin/jvm/functions/Function1;
+	public final fun component6-D9Ej5fM ()F
 	public final fun component7-D9Ej5fM ()F
-	public final fun component8-D9Ej5fM ()F
-	public final fun component9 ()Lcom/letta/mobile/ui/chat/surface/ChatImageActions;
-	public final fun copy-Wz_maDc (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;)Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;
-	public static synthetic fun copy-Wz_maDc$default (Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;
+	public final fun component8 ()Lcom/letta/mobile/ui/chat/surface/ChatImageActions;
+	public final fun copy-8NU2Mmk (Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;)Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;
+	public static synthetic fun copy-8NU2Mmk$default (Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;Lkotlin/jvm/functions/Function3;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;FFLcom/letta/mobile/ui/chat/surface/ChatImageActions;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCanvasOverlay ()Lkotlin/jvm/functions/Function2;
 	public final fun getImageActions ()Lcom/letta/mobile/ui/chat/surface/ChatImageActions;
@@ -1915,7 +1914,6 @@ public final class com/letta/mobile/ui/chat/surface/ChatSurfacePlatform {
 	public final fun getTimelineOverlay ()Lkotlin/jvm/functions/Function2;
 	public final fun getTimelineOverlayReserve-D9Ej5fM ()F
 	public final fun getTopChromeInset-D9Ej5fM ()F
-	public final fun getVoiceInput ()Lkotlin/jvm/functions/Function3;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2174,8 +2172,8 @@ public final class com/letta/mobile/ui/chat/voice/VoiceModeTags {
 
 public final class com/letta/mobile/ui/chat/voice/VoiceSetupAccess {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/pipeline/factory/HostTurnAccess;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;ZLcom/letta/mobile/data/voice/local/LocalSpeechAvailability;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;Lcom/letta/mobile/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/voice/routing/VoiceRoutingSettings;Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCatalog ()Lkotlin/jvm/functions/Function2;
 	public final fun getCheck ()Lkotlin/jvm/functions/Function2;
 	public final fun getEchoCancelled ()Z
@@ -2800,7 +2798,7 @@ public final class com/letta/mobile/ui/components/foundation/LettaSearchOptions 
 }
 
 public final class com/letta/mobile/ui/components/foundation/LettaSectionLabelKt {
-	public static final fun LettaSectionHeader (Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/Integer;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LettaSectionHeader (Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/Integer;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun LettaSectionLabel (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
 	public static final fun lettaSectionTitle (Ljava/lang/String;Ljava/lang/Integer;)Ljava/lang/String;
 }
@@ -2981,18 +2979,20 @@ public final class com/letta/mobile/ui/components/list/RosterModelKt {
 public final class com/letta/mobile/ui/components/list/RosterOptions {
 	public static final field $stable I
 	public fun <init> ()V
-	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/layout/PaddingValues;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2-HP02gXA ()Ljava/lang/String;
 	public final fun component3 ()I
 	public final fun component4-D9Ej5fM ()F
 	public final fun component5 ()Landroidx/compose/foundation/layout/PaddingValues;
-	public final fun copy-DnFNvyA (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;)Lcom/letta/mobile/ui/components/list/RosterOptions;
-	public static synthetic fun copy-DnFNvyA$default (Lcom/letta/mobile/ui/components/list/RosterOptions;ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;ILjava/lang/Object;)Lcom/letta/mobile/ui/components/list/RosterOptions;
+	public final fun component6 ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun copy-6SDgpyo (ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/layout/PaddingValues;)Lcom/letta/mobile/ui/components/list/RosterOptions;
+	public static synthetic fun copy-6SDgpyo$default (Lcom/letta/mobile/ui/components/list/RosterOptions;ZLjava/lang/String;IFLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/layout/PaddingValues;ILjava/lang/Object;)Lcom/letta/mobile/ui/components/list/RosterOptions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColumns ()I
 	public final fun getContentPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getHeaderLabelPadding ()Landroidx/compose/foundation/layout/PaddingValues;
 	public final fun getLoading ()Z
 	public final fun getSpacing-D9Ej5fM ()F
 	public final fun getTestTag-HP02gXA ()Ljava/lang/String;
@@ -8845,9 +8845,10 @@ public final class com/letta/mobile/ui/shell/pages/ShellHomeHost {
 
 public final class com/letta/mobile/ui/shell/pages/ShellHostPages {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/pages/channels/ChannelsPageSlots;Lcom/letta/mobile/ui/shell/ShellPageContent;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/pages/channels/ChannelsPageSlots;Lcom/letta/mobile/ui/shell/ShellPageContent;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/pages/channels/ChannelsPageSlots;Lcom/letta/mobile/ui/shell/ShellPageContent;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/ShellPageContent;Lcom/letta/mobile/ui/shell/pages/channels/ChannelsPageSlots;Lcom/letta/mobile/ui/shell/ShellPageContent;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getChat ()Lcom/letta/mobile/ui/shell/ShellPageContent;
+	public final fun getConnected ()Z
 	public final fun getFallback ()Lcom/letta/mobile/ui/shell/ShellPageContent;
 	public final fun getPlugins ()Lcom/letta/mobile/ui/shell/ShellPageContent;
 	public final fun getSettings ()Lcom/letta/mobile/ui/shell/ShellPageContent;
@@ -9055,15 +9056,17 @@ public abstract interface class com/letta/mobile/ui/shell/pages/channels/Channel
 public final class com/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun component2 ()Lkotlin/jvm/functions/Function0;
 	public final fun component3 ()Lkotlin/jvm/functions/Function0;
 	public final fun component4 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;
+	public final fun component5 ()Z
+	public final fun copy (Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Z)Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZILjava/lang/Object;)Lcom/letta/mobile/ui/shell/pages/conversations/ConversationsPageActions;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBrowseOnly ()Z
 	public final fun getConversations ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun getOnCreateAgent ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnReload ()Lkotlin/jvm/functions/Function0;
@@ -11065,17 +11068,19 @@ public final class com/letta/mobile/ui/shell/sidebar/ShellConversationRenameKt {
 
 public final class com/letta/mobile/ui/shell/sidebar/ShellConversationRowActions {
 	public static final field $stable I
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;Z)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lkotlin/jvm/functions/Function0;
 	public final fun component2 ()Lkotlin/jvm/functions/Function0;
 	public final fun component3 ()Lkotlin/jvm/functions/Function1;
 	public final fun component4 ()Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;
 	public final fun component5 ()Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;
 	public final fun component6 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;
+	public final fun component7 ()Z
+	public final fun copy (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;Z)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;Lkotlin/jvm/functions/Function1;ZILjava/lang/Object;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowActions;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowArchive ()Z
 	public final fun getDeleteBehavior ()Lcom/letta/mobile/data/chat/runtime/ConversationDeleteBehavior;
 	public final fun getMarks ()Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarkActions;
 	public final fun getOnArchiveToggle ()Lkotlin/jvm/functions/Function0;

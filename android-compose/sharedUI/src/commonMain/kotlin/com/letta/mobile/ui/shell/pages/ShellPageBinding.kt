@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.memory.MemoryParityControllerState
@@ -25,11 +26,13 @@ import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.ui.shell.EmptyShellPage
 import com.letta.mobile.ui.chat.tools.ProvideToolStepExpansions
 import com.letta.mobile.ui.chat.voice.LocalOpenVoiceSettings
+import com.letta.mobile.ui.chat.voice.LocalVoiceProviderPage
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
 import com.letta.mobile.ui.chat.voice.LocalVoiceSetupPane
 import com.letta.mobile.ui.chat.voice.VoiceSetupAccess
 import com.letta.mobile.ui.chat.voice.rememberVoiceSetupAccess
 import com.letta.mobile.ui.modelcontrol.ProviderSettingsPage
+import com.letta.mobile.ui.settings.VoiceProviderPage
 import com.letta.mobile.ui.settings.VoiceSetupPane
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.ShellPageDeps
@@ -171,9 +174,11 @@ private fun shellPageDeps(
 private fun ProvideVoiceSetup(voice: VoiceSetupAccess?, openVoice: (() -> Unit)? = null, content: @Composable () -> Unit) {
     if (voice == null) return content()
     val pane = remember(voice) { voiceSetupPane(voice) }
+    val providerPage = remember(voice) { voiceProviderPage(voice) }
     CompositionLocalProvider(
         LocalVoiceSetup provides voice,
         LocalVoiceSetupPane provides pane,
+        LocalVoiceProviderPage provides providerPage,
         LocalOpenVoiceSettings provides openVoice,
         content = content,
     )
@@ -198,6 +203,10 @@ internal class VoiceProviderDestination(private val navigator: ShellWorkspaceNav
 
 private fun voiceSetupPane(voice: VoiceSetupAccess): @Composable (onDone: (Boolean) -> Unit) -> Unit =
     { onDone -> VoiceSetupPane(voice, onDone) }
+
+/** The Voice editor in the Providers page's layout, which the Providers pane draws without knowing Settings. */
+private fun voiceProviderPage(voice: VoiceSetupAccess): @Composable (Modifier) -> Unit =
+    { modifier -> VoiceProviderPage(voice, modifier) }
 
 /** [content] whose memory tool steps open the Memory view over [controllers], for the focused agent. */
 @Composable

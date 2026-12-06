@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.device
 
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.iroh.hostWireJson
 import com.letta.mobile.data.voice.host.v2.DeviceFrame
 import com.letta.mobile.util.Telemetry
@@ -15,12 +16,12 @@ import kotlinx.coroutines.launch
  */
 internal class PushedDeviceEvents(
     private val scope: CoroutineScope,
-    private val push: suspend (endpointId: String, frame: String) -> Boolean,
+    private val push: suspend (endpointId: TransportPeerId, frame: String) -> Boolean,
 ) : DeviceEventSink {
     override fun deliver(transition: DeviceTransition) {
         val frame = frame(transition)
         scope.launch {
-            val delivered = runCatching { push(transition.peer, frame) }.getOrDefault(false)
+            val delivered = runCatching { push(TransportPeerId(transition.peer), frame) }.getOrDefault(false)
             Telemetry.event(
                 "VoiceHost", "device_event.pushed",
                 "standing" attr transition.standing.wire,

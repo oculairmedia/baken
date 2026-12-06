@@ -1,10 +1,10 @@
 package com.letta.mobile.data.voice.contract
 
-import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
+import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
-import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceQuestion
 import com.letta.mobile.data.voice.host.v2.turn.VoiceQuestionKind
 import io.kotest.core.spec.style.FunSpec
@@ -23,7 +23,7 @@ import io.kotest.matchers.shouldBe
  * the same request twice stays complete.
  */
 abstract class VoiceDecisionModelContract(newModel: () -> VoiceDecisionModel) : FunSpec({
-    val agent = AgentId("agent-a")
+    val agent = VoiceAgentId("agent-a")
     val questions = listOf(
         VoiceQuestion("addressed", VoiceQuestionKind.SCORE, "Is the speaker talking to the assistant?"),
         VoiceQuestion("lookup", VoiceQuestionKind.YES_NO, "Does the request need current facts?"),

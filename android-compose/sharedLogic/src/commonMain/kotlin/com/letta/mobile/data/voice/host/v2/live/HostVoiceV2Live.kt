@@ -1,11 +1,11 @@
 package com.letta.mobile.data.voice.host.v2.live
 
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.host.v2.base.CallSample
 import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.base.VoiceConversationId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.base.WireEnumSerializer
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
@@ -47,9 +47,9 @@ data class LiveStartResult(
     /** The call. */
     @SerialName("call_id") val callId: VoiceCallId,
     /** The agent on the call. */
-    @SerialName("agent_id") val agentId: AgentId,
+    @SerialName("agent_id") val agentId: VoiceAgentId,
     /** The conversation the call's turns are written to. */
-    @SerialName("conversation_id") val conversationId: ConversationId,
+    @SerialName("conversation_id") val conversationId: VoiceConversationId,
     /** The live stream. */
     @SerialName("transport") val transport: LiveTransport = LiveTransport(),
 )
