@@ -32,7 +32,7 @@ val productionScanTests = listOf(
     "*RepositoryArchitectureTest",
     "*SharedLayeringTest",
     "*DuplicateCodeRatchetTest",
-    "*JvmCioPolicyTest",
+    "*JvmCioFactoryIsolationTest",
 )
 
 tasks.test {
