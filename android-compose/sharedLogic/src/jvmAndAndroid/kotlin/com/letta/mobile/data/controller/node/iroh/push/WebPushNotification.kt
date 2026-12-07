@@ -8,10 +8,12 @@ import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.push.wire.WebPushCard
 import com.letta.mobile.data.runtime.PendingApprovalDetails
 import com.letta.mobile.data.runtime.TurnRuntimeKey
+import com.letta.mobile.data.serialization.LettaJson
 import java.security.MessageDigest
 import java.util.Base64
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlinx.serialization.encodeToString
 
 /** One bounded card and the policy needed to deliver it. */
 internal class WebPushNotification private constructor(
@@ -69,3 +71,40 @@ private fun approvalTopic(agentId: String, conversationId: String): String {
 
 // 16 bytes encode as 22 URL-safe characters, below RFC 8030's 32-character limit.
 private const val TOPIC_HASH_BYTES = 16
+
+/** Fits the serialized card without changing the IDs used for deep links and deduplication. */
+internal fun WebPushCard.encodeBounded(): ByteArray? {
+    encodeWithinBudget()?.let { return it }
+    return when (this) {
+        is WebPushCard.ApprovalNeeded -> copy(agentName = null, toolName = null).encodeWithinBudget()
+        is WebPushCard.TurnReply -> copy(agentName = null, conversationSummary = null).encodeReplyPreview()
+    }
+}
+
+private fun WebPushCard.TurnReply.encodeReplyPreview(): ByteArray? {
+    encodeWithinBudget()?.let { return it }
+    var fitted = copy(preview = "").encodeWithinBudget() ?: return null
+    var low = 0
+    var high = preview.length
+    // JSON escaping can make a UTF-8 prefix larger on the wire than it was in the journal.
+    while (low <= high) {
+        val middle = low + (high - low) / 2
+        val end = preview.codePointBoundary(middle)
+        val encoded = copy(preview = preview.substring(0, end) + "…").encodeWithinBudget()
+        if (encoded == null) {
+            high = middle - 1
+        } else {
+            low = middle + 1
+            fitted = encoded
+        }
+    }
+    return fitted
+}
+
+private fun String.codePointBoundary(index: Int): Int =
+    if (index in 1 until length && this[index - 1].isHighSurrogate() && this[index].isLowSurrogate()) index - 1 else index
+
+private fun WebPushCard.encodeWithinBudget(): ByteArray? =
+    LettaJson.wire.encodeToString(this).encodeToByteArray().takeIf { it.size <= MAX_PAYLOAD_BYTES }
+
+private const val MAX_PAYLOAD_BYTES = 1_500
