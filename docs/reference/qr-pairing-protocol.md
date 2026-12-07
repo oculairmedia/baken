@@ -148,6 +148,8 @@ A paired Baken host can advertise `push_notifications_v1` on an authenticated se
 
 The paired Iroh wrapper serves these methods when its app runtime and pairing store are available. The desktop process-local runtime has no inbound pairing listener. The host uses the distributor’s HTTPS endpoint to deliver encrypted reply and approval cards. In Automatic mode the phone keeps its existing background service until the host acknowledges the subscription. Operator-required proxy routes that cannot pin the verified destination leave the phone on fallback.
 
+A host operator can opt in to a private distributor by setting `BAKEN_WEB_PUSH_LAN_HOSTS` to a comma-separated list of exact HTTPS hostnames. Enrollment and delivery check the same list. Loopback, link-local and multicast addresses remain unavailable.
+
 ## 12. Tracking
 
 Original design: `letta-mobile-7b9on`, parent `letta-mobile-sixv8`.
