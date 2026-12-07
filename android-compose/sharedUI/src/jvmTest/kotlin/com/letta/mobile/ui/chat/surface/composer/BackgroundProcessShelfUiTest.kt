@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
+import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
 import com.letta.mobile.ui.chat.surface.setPointerContent
@@ -25,6 +27,42 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BackgroundProcessShelfUiTest {
+    @Test
+    fun mixedInventoryDeduplicatesAgentTaskAndOpensExactDispatch() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val stops = mutableListOf<String>()
+        val processes = mutableStateOf(listOf(AppServerBackgroundProcess("task", "agent_task")))
+        val entries = mutableStateOf(listOf(SubagentEntry("call", "Review change", status = "running", taskId = "task")))
+        setPointerContent {
+            MaterialTheme {
+                ProvideComposerSubagents("conversation", entries.value) {
+                    ChatComposerPanel(ComposerInputs(
+                        actions = RecordingChatActions(),
+                        composer = ChatComposerUiState(
+                            backgroundProcesses = processes.value.toImmutableList(),
+                            stopScopedBackgroundProcess = { stops += it },
+                        ),
+                        host = ChatSurfaceHost(openSubagent = { call, _, _ -> opened += call }),
+                    ))
+                }
+            }
+        }
+        onNodeWithText("1 task running").performClick()
+        onNodeWithText("Review change").performClick()
+        runOnIdle { assertEquals(listOf("call"), opened) }
+        onNodeWithContentDescription("Stop process task").performClick()
+        onNodeWithText("Stop", useUnmergedTree = true).performClick()
+        runOnIdle {
+            assertEquals(listOf("task"), stops)
+            assertEquals(listOf("call"), opened)
+            processes.value = emptyList()
+        }
+        onNodeWithText("1 task running").assertExists()
+        onNodeWithContentDescription("Stop process task").assertDoesNotExist()
+        runOnIdle { entries.value = entries.value.map { it.copy(status = "completed") } }
+        onNodeWithText("1 task running").assertDoesNotExist()
+    }
+
     @Test
     fun confirmedStopKeepsTheRowUntilTheHostRemovesIt() = runComposeUiTest {
         val snapshots = mutableStateOf(listOf(
@@ -98,7 +136,7 @@ class BackgroundProcessShelfUiTest {
             }
         }
         val draft = onNodeWithTag(ComposerTestTags.INPUT)
-        draft.performClick()
+        draft.requestFocus().assertIsFocused()
         val toggle = onNodeWithText("1 task running")
         toggle.performTouchInput { click() }
         draft.assertIsFocused().assertTextEquals("draft")

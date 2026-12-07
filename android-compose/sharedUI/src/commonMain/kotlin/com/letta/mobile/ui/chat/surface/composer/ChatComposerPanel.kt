@@ -249,7 +249,7 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
         },
         modifier = Modifier.widthIn(max = ChatColumnMaxWidth),
     )
-    if (model.composer.backgroundProcesses.isEmpty()) {
+    if (model.composer.backgroundProcesses.isEmpty() && LocalComposerSubagents.current.isEmpty()) {
         SideEffect { parts.remove(PART_SHELF) }
     } else {
         key(model.uiState.agentId, model.uiState.conversationState) {
@@ -257,6 +257,7 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
                 modifier = Modifier.measuredAs(parts, PART_SHELF),
                 processes = model.composer.backgroundProcesses,
                 onStop = model.composer.stopScopedBackgroundProcess,
+                openSubagent = model.host.openSubagent,
                 // An agent task's id is its subagent's task id: the page's subagent view finds it by that.
                 onOpen = model.host.openSubagent?.let { open -> { process -> open(process.id, null, process.description.orEmpty()) } },
             )

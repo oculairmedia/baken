@@ -608,13 +608,17 @@ class ChatComposerPanelUiTest {
         setPointerContent {
             Panel(
                 ComposerInputs(
-                    composer = ready().copy(backgroundProcesses = persistentListOf(process)),
+                    composer = ready().copy(
+                        backgroundProcesses = persistentListOf(process),
+                        stopScopedBackgroundProcess = { actions.stoppedProcesses += it },
+                    ),
                     actions = actions,
                 ),
             )
         }
 
         onNodeWithTag("background_process_shelf").assertExists()
+        onNodeWithText("1 task running").performClick()
         onNodeWithText("npm run build").assertExists()
         onNodeWithContentDescription("Stop process proc-1").performClick()
         onNodeWithText("Stop").performClick()

@@ -41,10 +41,14 @@ internal fun RunningCard(
     item: SubagentRosterItem,
     onOpenConversation: OpenSubagentConversation?,
     onDismiss: ((SubagentRosterItem) -> Unit)?,
+    onOpen: (() -> Unit)? = null,
+    trailingAction: @Composable () -> Unit = {},
 ) {
     var expanded by remember(item.key) { mutableStateOf(false) }
     val canExpand = item.activity.size > 1
-    val expandToggle = if (canExpand) {
+    val expandToggle = if (onOpen != null) {
+        Modifier.lettaClickable(role = Role.Button, target = LettaClickTarget.Inline, onClick = onOpen)
+    } else if (canExpand) {
         Modifier.lettaClickable(role = Role.Button, target = LettaClickTarget.Inline, onClick = { expanded = !expanded })
     } else {
         Modifier
@@ -69,6 +73,7 @@ internal fun RunningCard(
             visibleLines.forEach { line -> ActivityLine(line) }
             CardActions(item, onOpenConversation, onDismiss)
         }
+        trailingAction()
     }
 }
 

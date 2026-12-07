@@ -52,7 +52,7 @@ import com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewFrame
 import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
-import com.letta.mobile.ui.chat.subagents.backgroundTasksLauncherReserve
+import com.letta.mobile.ui.chat.surface.composer.ProvideComposerSubagents
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
 import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
 import com.letta.mobile.ui.haptics.LocalHaptics
@@ -179,11 +179,6 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
         // The rings show on the canvas too: subagent activity stays in sight in canvas mode.
         subagentRings = { SharedChatSubagentRings(subagentSheet, currentSubagents, params.dualNavigation(dualView)) },
         topChromeInset = params.topChromeInset,
-        // While the floating tasks launcher shows, the timeline rests below its band: the orb
-        // hangs from the chrome inset and must not cover the prompt bubble at the list's top.
-        timelineOverlayReserve = backgroundTasksLauncherReserve(
-            showing = params.navigation.onOpenBackgroundTasks != null && currentSubagents.barState.runningCount > 0,
-        ),
     )
     // letta-mobile-bglj6.1.16: the shared rows render markdown through the designsystem
     // renderer the legacy chat used (highlighted code fences + copy, KaTeX, Mermaid,
@@ -194,21 +189,23 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     SharedChatPageLocals(hapticsEnabled = params.hapticsEnabled) {
         SharedChatWorkspaceFilesBox(params.session.workspaceFiles, port, modifier) {
             SubagentDualViewFrame(dualView, Modifier.fillMaxSize(), params.dualViewOptions(appearance, host)) { parentModifier ->
-                ChatSurface(
-                    port = port,
-                    presentation = presentation,
-                    onIntent = onIntent,
-                    host = host,
-                    modifier = parentModifier.fillMaxSize(),
-                    appearance = appearance,
-                    platform = platform,
-                    pagedTimeline = params.pagedTimeline,
-                    canvas = canvas,
-                    dockGeometry = dockGeometry,
-                    onDockGeometryChange = { dockGeometry = it },
-                    recents = params.recentInteractions,
-                    voiceSessions = params.session.voiceSessions,
-                )
+                ProvideComposerSubagents(target.conversationId, rosterEntries) {
+                    ChatSurface(
+                        port = port,
+                        presentation = presentation,
+                        onIntent = onIntent,
+                        host = host,
+                        modifier = parentModifier.fillMaxSize(),
+                        appearance = appearance,
+                        platform = platform,
+                        pagedTimeline = params.pagedTimeline,
+                        canvas = canvas,
+                        dockGeometry = dockGeometry,
+                        onDockGeometryChange = { dockGeometry = it },
+                        recents = params.recentInteractions,
+                        voiceSessions = params.session.voiceSessions,
+                    )
+                }
             }
             SharedChatSubagentSheet(
                 state = subagentSheet,
@@ -343,7 +340,6 @@ private fun rememberAndroidChatSurfacePlatform(
     onComposerHeightChange: ((Dp) -> Unit)?,
     subagentRings: @Composable () -> Unit,
     topChromeInset: Dp,
-    timelineOverlayReserve: Dp,
 ): ChatSurfacePlatform {
     val currentOnComposerHeight by rememberUpdatedState(onComposerHeightChange)
     val reportsComposerHeight = onComposerHeightChange != null
@@ -353,7 +349,7 @@ private fun rememberAndroidChatSurfacePlatform(
     val context = LocalContext.current
     val hasBackground = pageBackground != null
     val imageActions = rememberAndroidImageActions(context)
-    return remember(hasBackground, reportsComposerHeight, topChromeInset, timelineOverlayReserve, imageActions) {
+    return remember(hasBackground, reportsComposerHeight, topChromeInset, imageActions) {
         ChatSurfacePlatform(
             pageBackground = if (hasBackground) {
                 { content -> currentBackground?.invoke(content) ?: content() }
@@ -363,7 +359,6 @@ private fun rememberAndroidChatSurfacePlatform(
             // Touch first: the composer's keyboard-shortcut strip is desktop chrome.
             showKeyboardHints = false,
             topChromeInset = topChromeInset,
-            timelineOverlayReserve = timelineOverlayReserve,
             timelineOverlay = { currentOverlay() },
             canvasOverlay = { currentOverlay() },
             onComposerHeightChange = if (reportsComposerHeight) {
