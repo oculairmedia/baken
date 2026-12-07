@@ -22,8 +22,12 @@ class LettaUnifiedPushService : PushService(), PushIngress {
     override fun handle(content: ByteArray, decrypted: Boolean, instance: String) {
         // The connector may deliver on its executor or drain queued callbacks on service connection.
         // Finish the bounded local publication before returning; ingress does not call the network.
-        if (decrypted && runCatching { backgroundDelivery.allowsIncomingPush() }.getOrDefault(false)) {
-            processor.handle(content, decrypted, instance)
+        if (!decrypted) {
+            processor.handle(EMPTY_PAYLOAD, decrypted = false, instance = instance)
+            return
+        }
+        if (runCatching { backgroundDelivery.allowsIncomingPush() }.getOrDefault(false)) {
+            processor.handle(content, decrypted = true, instance = instance)
         }
     }
 
@@ -35,4 +39,8 @@ class LettaUnifiedPushService : PushService(), PushIngress {
     override fun onUnregistered(instance: String) = transport.lost(PushInstance(instance))
 
     override fun onTempUnavailable(instance: String) = transport.temporarilyUnavailable(PushInstance(instance))
+
+    private companion object {
+        val EMPTY_PAYLOAD = ByteArray(0)
+    }
 }
