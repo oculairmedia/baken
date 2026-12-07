@@ -17,13 +17,27 @@ tag="NativeProbe"
 
 adb wait-for-device
 adb install -r -g "$apk" >/dev/null
+if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell wm dismiss-keyguard
+fi
 adb logcat -c
-adb shell am start -W -n "$package/$activity" >/dev/null
+trace="$(mktemp)"
+adb logcat -v raw -s "$tag:W" >"$trace" &
+reader=$!
+cleanup() {
+  kill "$reader" 2>/dev/null || true
+  wait "$reader" 2>/dev/null || true
+  rm -f -- "$trace"
+}
+trap cleanup EXIT
+adb shell am start -W -n "$package/$activity"
 
 deadline=$((SECONDS + timeout_s))
 report=""
 while (( SECONDS < deadline )); do
-  report="$(adb logcat -d -s "$tag:W" -v raw | grep -E '^(pass|fail|done)' || true)"
+  # A configuration change can recreate the activity during emulator startup.
+  report="$(awk '/^begin$/ { lines=""; next } /^(start |pass |fail |done$)/ { lines=lines $0 "\n" } END { printf "%s", lines }' "$trace")"
   if grep -qx 'done' <<<"$report"; then break; fi
   sleep 3
 done
@@ -35,6 +49,8 @@ fi
 
 if ! grep -qx 'done' <<<"$report"; then
   echo "error: the probes did not finish within ${timeout_s}s; app log follows" >&2
+  adb shell pidof "$package" || true
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingLockscreen' >&2 || true
   adb logcat -d -v brief | grep -E "AndroidRuntime|$tag|FATAL|UnsatisfiedLink|NoClassDefFound|NoSuchField|NoSuchMethod" | tail -n 80 >&2 || true
   exit 1
 fi

@@ -3,6 +3,7 @@ package com.letta.mobile.probes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -17,7 +18,11 @@ import java.io.File
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 
 /**
@@ -27,22 +32,30 @@ import kotlinx.coroutines.withContext
  * Android's own clipboard and secret store. CI starts this activity, waits for `done` under [TAG] in
  * logcat and fails on any `fail` line (scripts/android/release-probes.sh).
  *
- * The probes start once the window has focus: Android only lets the focused app read the clipboard.
- * Lines go out at warning level because the release rules strip Log.v/d/i.
+ * Only the clipboard probe needs window focus. Each result is logged at warning level because
+ * the release rules strip Log.v/d/i.
  */
 class NativeProbeActivity : ComponentActivity() {
-    private var started = false
+    private val focused = MutableStateFlow(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Log.w(TAG, "begin")
+        lifecycleScope.launch {
+            val platform = AndroidPlatformProbes(applicationContext) {
+                withTimeout(30.seconds) { focused.first { it } }
+            }
+            NativeProbeRun.runAll(listOf(platform, BindingProbes), mapOf("iroh-ready" to suspend { irohReady() })) { line ->
+                ensureActive()
+                Log.w(TAG, line)
+            }
+            finish()
+        }
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus || started) return
-        started = true
-        lifecycleScope.launch {
-            val sets = listOf(AndroidPlatformProbes(applicationContext), BindingProbes)
-            val results = NativeProbeRun.runAll(sets, mapOf("iroh-ready" to suspend { irohReady() }))
-            NativeProbeRun.reportLines(results).forEach { Log.w(TAG, it) }
-            finish()
-        }
+        focused.value = hasFocus
     }
 
     /** Binds a relay-free endpoint and waits for its first native-to-Kotlin callback. */
@@ -68,7 +81,10 @@ class NativeProbeActivity : ComponentActivity() {
  * preferences under the app's master key, as EncryptedPrefsHelper saves secrets, in a file of the
  * probe's own that it deletes afterwards).
  */
-private class AndroidPlatformProbes(private val context: Context) : NativeProbeSet {
+private class AndroidPlatformProbes(
+    private val context: Context,
+    private val awaitClipboardFocus: suspend () -> Unit,
+) : NativeProbeSet {
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
 
     override fun probes(): Map<String, suspend () -> String> = mapOf(
@@ -77,6 +93,7 @@ private class AndroidPlatformProbes(private val context: Context) : NativeProbeS
     )
 
     private suspend fun clipboardRoundTrip(): String = withContext(Dispatchers.Main) {
+        awaitClipboardFocus()
         val before = readText()
         val token = "letta-native-probe-${UUID.randomUUID()}"
         clipboard.setPrimaryClip(ClipData.newPlainText("native-probe", token))

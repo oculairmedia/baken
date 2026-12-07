@@ -22,7 +22,14 @@ class NativeProbeRunTest {
             override fun probes(): Map<String, suspend () -> String> = mapOf("a" to suspend { "1" }, "b" to suspend { error("broken") })
         }
 
-        val results = NativeProbeRun.runAll(listOf(first), mapOf("c" to suspend { "3" }))
+        val lines = mutableListOf<String>()
+        val results = NativeProbeRun.runAll(listOf(first), mapOf("c" to suspend { "3" }), lines::add)
+
+        assertEquals(
+            listOf("start a", "pass a 1", "start b", "fail b java.lang.IllegalStateException: broken", "start c", "pass c 3", "done"),
+            lines,
+        )
+        assertEquals(NativeProbeRun.reportLines(results), lines.filterNot { it.startsWith("start ") })
 
         assertEquals(listOf("a", "b", "c"), results.map { it.name })
         assertEquals(listOf(true, false, true), results.map { it.passed })
