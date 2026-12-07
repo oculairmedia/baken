@@ -4,6 +4,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -28,6 +31,9 @@ import kotlinx.coroutines.flow.first
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
+
+internal val LocalBrowserUriHandler = staticCompositionLocalOf<UriHandler?> { null }
+internal val LocalBackgroundLink = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /**
  * A host-supplied markdown renderer for the shared chat page.
@@ -95,6 +101,18 @@ fun SharedMarkdownText(
     isStreaming: Boolean = false,
 ) {
     if (text.isBlank()) return
+    val handler = if (isStreaming) null else LocalBrowserUriHandler.current
+    val background = if (isStreaming) null else LocalBackgroundLink.current
+    CompositionLocalProvider(
+        LocalUriHandler provides (handler ?: LocalUriHandler.current),
+        LocalBackgroundLink provides background,
+    ) {
+        RenderSharedMarkdownText(text, paint, modifier, isStreaming)
+    }
+}
+
+@Composable
+private fun RenderSharedMarkdownText(text: String, paint: MarkdownPaint, modifier: Modifier, isStreaming: Boolean) {
     val rich = LocalSharedRichMarkdownRenderer.current
     if (rich != null) {
         rich.Render(text = text, paint = paint, isStreaming = isStreaming, modifier = modifier)
