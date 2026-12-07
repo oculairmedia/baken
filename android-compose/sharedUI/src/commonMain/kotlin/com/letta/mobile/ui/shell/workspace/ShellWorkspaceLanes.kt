@@ -26,7 +26,10 @@ import androidx.compose.ui.Modifier
 import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.view.RuntimeViewId
 import com.letta.mobile.data.repository.api.SubagentParentScope
+import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.layout.ModuleSlot
+import com.letta.mobile.data.shell.layout.ShellLanes
+import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.SharedNotesPlacement
@@ -69,12 +72,16 @@ internal fun RowScope.ShellWorkspaceLanes(
     val config = state.layout.lanes
     val modules = LocalShellModules.current
     val openConversation by rememberUpdatedState(state.navigation.openConversation)
-    val views = remember(host, modules) { host.moduleViews(modules) { openConversation } }
+    val chatPage by rememberUpdatedState(state.navigation.page is ShellDestination.Chat)
+    val views = remember(host, modules) { host.moduleViews(modules, { chatPage }) { openConversation } }
     val chat = remember(config) { config.chatLane() }
     val chatLane = remember(chat) { chat.map { it.view to it.objectRef } }
     val chatContent: @Composable (Int, Modifier) -> Unit = remember(chat, views) {
         { index, modifier -> ShellModuleSlot(chat[index], views, modifier) }
     }
+    val tabs = LocalPlacementTabs.current
+    // The compact frame owns placement for its overlay as well as the chat links beneath it.
+    val laneTabs = if (compact && tabs == null) rememberPlacementTabs(LocalBrowserLayout.current) else tabs
     InspectorFrame(Modifier.weight(1f).fillMaxHeight(), host = inspectors) {
         Column(Modifier.fillMaxSize()) {
             // Reserved for the shell: no layout holds this view, so no edit can move, remove or cover it.
@@ -82,12 +89,13 @@ internal fun RowScope.ShellWorkspaceLanes(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val room = if (compact) 1 else (maxWidth / LettaDimens.Pane.sidePanelWidth).toInt()
                 CompositionLocalProvider(
+                    LocalPlacementTabs provides laneTabs,
                     LocalChatLane provides chatLane,
                     LocalChatModuleContent provides chatContent,
                 ) {
                     MainLane(config.mainLane(room), views)
+                    if (compact) CompactDocumentLayer(host, config, views)
                 }
-                if (compact) CompactDocumentLayer(host, config, views)
             }
         }
     }
@@ -97,6 +105,7 @@ internal fun RowScope.ShellWorkspaceLanes(
             when {
                 // The host's pane keeps the size and the dividers it draws for itself.
                 slot.view == ShellViews.SIDE_PANE -> ShellModuleSlot(slot, views)
+                !compact && tabs?.hidden(slot) == true -> PlacementTab(slot, tabs)
                 !compact -> {
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ShellModuleSlot(slot, views, Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight())
@@ -120,11 +129,17 @@ private fun CompactDocumentLayer(
     config: ShellLayoutConfig,
     views: Map<RuntimeViewId, ShellModuleView>,
 ) {
-    val shown = SharedNotesPlacement.overCompactPage(config)
+    val tabs = LocalPlacementTabs.current
+    val browsers = (config.mainLane() + config.sideLane()).filter {
+        it.view == ShellViews.BROWSER && tabs?.hidden(it) != true
+    }
+    val browser = tabs?.selected(browsers) ?: browsers.lastOrNull()
+    val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
     LaunchedEffect(shown) { if (shown) host.drawer.open = false }
     if (!shown) return
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        ShellModuleSlot(SharedNotesPlacement.SLOT, views, Modifier.fillMaxSize().belowFloatingChrome())
+        val slot = browser ?: SharedNotesPlacement.SLOT
+        key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }
     }
 }
 
@@ -146,13 +161,32 @@ private fun MainLane(slots: List<ModuleSlot>, views: Map<RuntimeViewId, ShellMod
  */
 private fun LettaShellWorkspaceHost.moduleViews(
     modules: ShellModules,
+    chatPage: () -> Boolean,
     openConversation: () -> SubagentParentScope?,
 ): Map<RuntimeViewId, ShellModuleView> = modules.views + mapOf(
-    ShellViews.PAGE to { _, modifier -> slots.main(modifier) },
+    ShellViews.PAGE to { _, modifier ->
+        if (chatPage()) ProvideShellBrowserLinks { slots.main(modifier) } else slots.main(modifier)
+    },
     ShellViews.SIDE_PANE to { _, _ -> slots.sidePane() },
     ShellViews.CANVAS to { slot, modifier -> ShellCanvasModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
+    ShellViews.BROWSER to { slot, modifier -> ShellBrowserModule(slot, modifier) },
     ShellViews.NOTE to { slot, modifier -> ShellNoteModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
     ShellViews.TASKS to { _, modifier -> ShellTasksModule(openConversation(), modifier) },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )
+
+@Composable
+private fun PlacementTab(slot: ModuleSlot, tabs: ShellPlacementTabs) {
+    val store = LocalBrowserLayout.current
+    Column(Modifier.width(LettaDimens.Pane.sidePanelWidth)) {
+        androidx.compose.material3.TextButton(onClick = { tabs.reveal(slot) }) {
+            androidx.compose.material3.Text(slot.objectRef.orEmpty(), maxLines = 1)
+        }
+        androidx.compose.material3.TextButton(onClick = {
+            if (store?.editBrowser(ShellLayoutOp.Remove(ShellLanes.SIDE, slot)) == true) {
+                tabs.forget(slot)
+            }
+        }) { androidx.compose.material3.Text("Close") }
+    }
+}
