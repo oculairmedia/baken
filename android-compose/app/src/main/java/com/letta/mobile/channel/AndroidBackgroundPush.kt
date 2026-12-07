@@ -106,17 +106,20 @@ class AndroidBackgroundPush @Inject constructor(
         val fallback = needsFallback()
         val changed = lastFallback != fallback
         lastFallback = fallback
-        if (changed) {
-            if (fallback) {
-                heartbeat.schedule()
-                ChatPushAlarmScheduler.schedule(context)
-            } else {
+        if (!fallback) {
+            if (changed) {
                 ChatPushAlarmScheduler.cancel(context)
                 heartbeat.cancel()
                 context.stopService(Intent(context, ChatPushService::class.java))
             }
+            return
         }
-        if (fallback && (activityResumed || (changed && appStarted()))) {
+        if (changed) {
+            heartbeat.schedule()
+            ChatPushAlarmScheduler.schedule(context)
+        }
+        val enabledWhileForeground = changed && appStarted()
+        if (activityResumed || enabledWhileForeground) {
             ChatPushService.start(context, scheduleRecoveryAlarm = false)
         }
     }

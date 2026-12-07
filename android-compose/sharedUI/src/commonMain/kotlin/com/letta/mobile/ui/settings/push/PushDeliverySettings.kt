@@ -40,12 +40,19 @@ fun pushSettingsContributions(settings: BackgroundDeliverySettings, batterySecti
         }, settings.transport::syncNow)
     }
     val state = PushDeliverySettingsState(mode, status, choices, settings.transport.selectedDistributorId(), allowed)
-    val needsExemption = mode == BackgroundPushPreference.AlwaysConnected ||
-        (mode == BackgroundPushPreference.Auto && status is PushTransportStatus.Unavailable)
     return buildList {
         add(SettingsContribution(SettingsGroup.Notifications, pushDeliverySection(state, actions)))
-        if (settings.canRequestBatteryExemption && allowed && status !is PushTransportStatus.Active && needsExemption) {
+        if (settings.canRequestBatteryExemption && state.needsBatteryExemption()) {
             add(SettingsContribution(SettingsGroup.Notifications, batterySection()))
         }
+    }
+}
+
+private fun PushDeliverySettingsState.needsBatteryExemption(): Boolean {
+    if (!notificationsAllowed || status is PushTransportStatus.Active) return false
+    return when (mode) {
+        BackgroundPushPreference.Auto -> status is PushTransportStatus.Unavailable
+        BackgroundPushPreference.AlwaysConnected -> true
+        BackgroundPushPreference.Disabled -> false
     }
 }
