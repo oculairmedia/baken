@@ -20,13 +20,19 @@ test("socket diagnostics are bounded and keep approved reference metadata", asyn
   emit(invalidJson);
   emit(new FailedBlob(["synthetic audio"]));
   emit(new FailedBlob(["synthetic audio"]));
-  emit(new ArrayBuffer(1024 * 1024 + 1));
+  const payload = JSON.stringify({ text: "x".repeat(1024 * 1024) });
+  const encoded = new TextEncoder().encode(payload);
+  const valid = new Uint8Array(encoded.length + 1);
+  valid[0] = 7;
+  valid.set(encoded, 1);
+  emit(new Blob([valid]));
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(window.__ref.wsUrls[0].url, "wss://socket.example.test/voice?text_seed=42");
   const events = window.__ref.events.filter(({ kind }) => kind === "ws_frame_error");
-  assert.equal(events.length, 3);
-  assert.equal(events.map(({ reason }) => reason).sort().join(","), "invalid_json,read_failed,too_large");
+  assert.equal(events.length, 2);
+  assert.equal(events.map(({ reason }) => reason).sort().join(","), "invalid_json,read_failed");
   assert.ok(events.every((event) => Object.keys(event).sort().join(",") === "id,kind,reason,t"));
-  assert.equal(window.__ref.json.length, 0);
+  assert.equal(window.__ref.json.length, 1);
+  assert.equal(window.__ref.json[0].d.text.length, 1024 * 1024);
 });

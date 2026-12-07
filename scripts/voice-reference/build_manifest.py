@@ -8,7 +8,7 @@ Read-only with respect to every service and source tree it pins (hashes files, r
 import hashlib, json, os, socket, subprocess, sys
 from pathlib import Path
 
-from reference_paths import descendant
+from reference_paths import descendant, media_path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -93,7 +93,7 @@ for h in hist:
 
 inputs = {}
 for name, meta in INPUTS.items():
-    source = descendant(input_dir, name)
+    source = media_path(input_dir, name)
     inputs[name] = {"store_path": os.path.join(STORE, "inputs", name), "sha256": sha(source), **meta}
 
 # ---------------- runs ----------------

@@ -33,7 +33,12 @@ GROUP_GAP_MS = 8000   # quiet that ends the reply to this turn (later audio is r
 
 def opt(k, d=None):
     a = sys.argv
-    return a[a.index(k) + 1] if k in a else d
+    if k not in a:
+        return d
+    index = a.index(k) + 1
+    if index == len(a) or a[index].startswith("--"):
+        raise SystemExit(f"{k} requires a value")
+    return a[index]
 
 
 def wav_write(path, pcm_f32, sr_in, sr_out=24000):
