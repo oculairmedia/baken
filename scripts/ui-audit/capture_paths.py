@@ -11,12 +11,12 @@ def captured_path(path: Path, root: Path) -> Path:
 
 
 def read_manifest(path: Path, capture_root: Path | None) -> dict:
-    if capture_root is None:
-        return json.loads(path.read_text(encoding="utf-8"))
-    capture = captured_path(path.parent, capture_root.resolve())
-    manifest_path = captured_path(capture / path.name, capture)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    check_capture_images(manifest, capture)
+    capture = path.parent.resolve()
+    if capture_root is not None:
+        capture = captured_path(capture, capture_root.resolve())
+    manifest = read_json(capture / path.name, capture)
+    if capture_root is not None:
+        check_capture_images(manifest, capture)
     return manifest
 
 
@@ -36,6 +36,9 @@ def check_capture_image(name: Path, capture: Path, images: Path) -> None:
 
 
 def read_review(path: Path, reviews_root: Path | None) -> dict:
-    if reviews_root is not None:
-        path = captured_path(path, reviews_root.resolve())
-    return json.loads(path.read_text(encoding="utf-8"))
+    root = reviews_root if reviews_root is not None else path.parent
+    return read_json(path, root.resolve())
+
+
+def read_json(path: Path, root: Path) -> dict:
+    return json.loads(captured_path(path, root).read_text(encoding="utf-8"))

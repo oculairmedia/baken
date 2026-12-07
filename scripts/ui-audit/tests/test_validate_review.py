@@ -103,7 +103,30 @@ class CapturedPathsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             read_manifest(capture_manifest, capture)
 
-    def test_review_root_applies_only_to_automatically_selected_reviews(self) -> None:
+    def test_explicit_manifest_can_be_digested_without_image_files(self) -> None:
+        standalone = self.root / "standalone.json"
+        data = manifest()
+        standalone.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(read_manifest(standalone, None), data)
+        with self.assertRaisesRegex(ValueError, "Missing capture image"):
+            read_manifest(standalone, self.root)
+
+    def test_explicit_files_reject_leaf_links_outside_their_parent(self) -> None:
+        selected = self.root / "chosen"
+        selected.mkdir()
+        outside = self.root / "elsewhere.json"
+        outside.write_text("{}", encoding="utf-8")
+        alias = selected / "chosen.json"
+        try:
+            alias.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        for reader in (read_manifest, read_review):
+            with self.subTest(reader=reader.__name__):
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    reader(alias, None)
+
+    def test_explicit_review_is_allowed_and_automated_reviews_stay_inside_their_root(self) -> None:
         reviews = self.root / "reviews"
         reviews.mkdir()
         outside = self.root / "explicit-review.json"
