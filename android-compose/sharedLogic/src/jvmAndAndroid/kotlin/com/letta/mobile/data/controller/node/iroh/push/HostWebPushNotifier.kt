@@ -7,8 +7,10 @@ import com.letta.mobile.data.controller.node.iroh.feed.JournalKey
 import com.letta.mobile.data.controller.node.iroh.feed.mayReadFeed
 import com.letta.mobile.data.controller.node.iroh.feed.reply.SettledJournalReply
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.runtime.PendingApprovalDetails
 import com.letta.mobile.data.runtime.TurnRuntimeKey
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
@@ -26,12 +28,12 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 internal class PushPeerDirectory(
-    val current: (String) -> PairedPeer?,
+    val current: (TransportPeerId) -> PairedPeer?,
     val list: () -> List<PairedPeer>,
 )
 
 internal fun interface PushActiveViewer {
-    suspend fun isViewing(peerEndpointId: String, conversationId: String): Boolean
+    suspend fun isViewing(peerEndpointId: TransportPeerId, conversationId: ConversationId): Boolean
 }
 
 /** Deliveries are queued on the node's lifetime, with a separate bounded queue for each paired device. */
@@ -101,9 +103,7 @@ internal class HostWebPushNotifier(
         val token = PushApprovalToken(runtime, detail.approvalId)
         if (token in seen) return true
         val notification = WebPushNotification.approval(runtime, detail) ?: return true
-        if (!offer(notification)) return false
-        seen += token
-        return true
+        return offer(notification).also { queued -> if (queued) seen += token }
     }
 
     private fun CoroutineScope.fanOut(
@@ -150,8 +150,8 @@ internal class HostWebPushNotifier(
     private suspend fun deliver(delivery: PushDelivery) {
         isolate("send") {
             val (subscription, notification, payload) = delivery
-            val peerId = subscription.peerEndpointId
-            if (viewing.isViewing(peerId, notification.card.conversationId)) return@isolate
+            val peerId = TransportPeerId(subscription.peerEndpointId)
+            if (viewing.isViewing(peerId, ConversationId(notification.card.conversationId))) return@isolate
             if (!mayDeliver(delivery)) return@isolate
             val result = withTimeoutOrNull(10.seconds) {
                 val options = WebPushDeliveryOptions(notification.ttlSeconds, notification.topic, WebPushUrgency.High)
@@ -173,7 +173,7 @@ internal class HostWebPushNotifier(
         val (subscription, notification) = delivery
         if (notification.approval?.isParked(approvals.value) == false) return false
         if (host.subscriptions.get(subscription.peerEndpointId) != subscription) return false
-        val peer = peers.current(subscription.peerEndpointId)
+        val peer = peers.current(TransportPeerId(subscription.peerEndpointId))
         if (peer == null || peer.pairedAtMs != subscription.pairingGeneration) {
             host.subscriptions.deleteIfCurrent(subscription)
             return false

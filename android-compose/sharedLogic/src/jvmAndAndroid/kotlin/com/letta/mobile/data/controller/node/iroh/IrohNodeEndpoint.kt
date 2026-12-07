@@ -235,9 +235,9 @@ class IrohNodeEndpoint(
     fun conversationViewers(): ConversationViewers = { conversation -> connectionRegistry.viewersFor(conversation.value) }
 
     /** Whether the current authenticated connection has selected this conversation, rather than merely following it. */
-    internal suspend fun peerViewsConversation(peerEndpointId: String, conversationId: String): Boolean =
-        connectionRegistry.viewersFor(conversationId).any {
-            it.connectionId == peerEndpointId && (it as? IrohViewerHandle)?.currentConversation?.invoke() == conversationId
+    internal suspend fun peerViewsConversation(peerEndpointId: TransportPeerId, conversationId: ConversationId): Boolean =
+        connectionRegistry.viewersFor(conversationId.value).any {
+            it.connectionId == peerEndpointId.value && (it as? IrohViewerHandle)?.currentConversation?.invoke() == conversationId.value
         }
 
     /**

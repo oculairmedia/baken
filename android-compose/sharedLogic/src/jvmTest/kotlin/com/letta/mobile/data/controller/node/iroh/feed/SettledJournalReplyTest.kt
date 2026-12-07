@@ -1,6 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh.feed
 
 import com.letta.mobile.data.controller.node.iroh.feed.reply.SettledJournalReply
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.RunId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -23,8 +25,8 @@ class SettledJournalReplyTest : FeedJournalTestBase() {
 
         val (key, reply) = received.single()
         assertEquals(Conv.default.key, key)
-        assertEquals("logical-42", reply.messageId)
-        assertEquals("run-1", reply.runId)
+        assertEquals(MessageId("logical-42"), reply.messageId)
+        assertEquals(RunId("run-1"), reply.runId)
         assertEquals("First and last", reply.preview)
     }
 
@@ -70,7 +72,7 @@ class SettledJournalReplyTest : FeedJournalTestBase() {
         writer.append(Delta("""{"message_type":"assistant_message","id":"message-42","content":"A reply"}"""))
         writer.close(true)
 
-        assertEquals("message-42", received.single().messageId)
+        assertEquals(MessageId("message-42"), received.single().messageId)
     }
 
     private fun assistant(text: String) =

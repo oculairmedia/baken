@@ -13,6 +13,7 @@ import com.letta.mobile.data.feed.wire.FeedPage
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import java.io.IOException
@@ -116,7 +117,7 @@ class FeedJournalStore internal constructor(
 
     private inner class JournalWriter(private val key: JournalKey, private val turn: JournalTurn) : TurnJournalWriter {
         private var opened = false
-        private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(turn.value) }
+        private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(MessageId(turn.value)) }
 
         /** The turn was closed here: a later detachment note must not reopen it. */
         private var finished = false

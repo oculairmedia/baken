@@ -35,7 +35,7 @@ internal class NodeWebPush(
         host.routes.register(router)
         val notifier = HostWebPushNotifier(
             host,
-            PushPeerDirectory(pairing::peer, pairing::listPeers),
+            PushPeerDirectory({ pairing.peer(it.value) }, pairing::listPeers),
             PushActiveViewer(endpoint::peerViewsConversation),
             connection.controller.pendingApprovals,
         )

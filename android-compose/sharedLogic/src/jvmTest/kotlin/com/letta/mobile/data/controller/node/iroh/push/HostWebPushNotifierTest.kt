@@ -6,6 +6,8 @@ import com.letta.mobile.data.controller.node.iroh.feed.JournalKey
 import com.letta.mobile.data.controller.node.iroh.feed.reply.SettledJournalReply
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.RunId
 import com.letta.mobile.data.push.wire.WebPushCard
 import com.letta.mobile.data.runtime.PendingApprovalDetails
 import com.letta.mobile.data.runtime.TurnRuntimeKey
@@ -97,7 +99,7 @@ class HostWebPushNotifierTest {
         val notifier = fixture.start(this)
         val preview = ("😀" + '\u0001'.toString().repeat(12)).repeat(32)
         val approval = PendingApprovalDetails("request-1", "tool-1", "\"".repeat(800))
-        notifier.onSettledReply(KEY, SettledJournalReply("message-1", "run-1", preview))
+        notifier.onSettledReply(KEY, SettledJournalReply(MessageId("message-1"), RunId("run-1"), preview))
         fixture.approvals.value = mapOf(TurnRuntimeKey("agent-a", "conv-a") to listOf(approval))
         runCurrent()
 
@@ -121,7 +123,7 @@ class HostWebPushNotifierTest {
         fixture.subscribe("phone")
         val notifier = fixture.start(this)
 
-        notifier.onSettledReply(KEY, SettledJournalReply("m".repeat(1_500), "run-1", "A reply"))
+        notifier.onSettledReply(KEY, SettledJournalReply(MessageId("m".repeat(1_500)), RunId("run-1"), "A reply"))
         runCurrent()
 
         assertTrue(fixture.deliveries.isEmpty())
@@ -201,8 +203,8 @@ class HostWebPushNotifierTest {
 
         fun start(scope: TestScope) = HostWebPushNotifier(
             host,
-            PushPeerDirectory(peers::get) { peers.values.toList() },
-            PushActiveViewer { peer, conversation -> views[peer] == conversation },
+            PushPeerDirectory({ peers[it.value] }) { peers.values.toList() },
+            PushActiveViewer { peer, conversation -> views[peer.value] == conversation.value },
             approvals,
         ).also { it.start(scope.backgroundScope, StandardTestDispatcher(scope.testScheduler)) }
 
@@ -233,7 +235,7 @@ class HostWebPushNotifierTest {
 
     private companion object {
         val KEY = JournalKey(AgentId("agent-a"), ConversationId("conv-a"))
-        val REPLY = SettledJournalReply("message-1", "run-1", "A reply")
+        val REPLY = SettledJournalReply(MessageId("message-1"), RunId("run-1"), "A reply")
     }
 }
 

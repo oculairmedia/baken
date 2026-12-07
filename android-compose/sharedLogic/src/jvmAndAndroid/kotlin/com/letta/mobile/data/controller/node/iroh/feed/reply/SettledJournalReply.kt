@@ -1,28 +1,30 @@
 package com.letta.mobile.data.controller.node.iroh.feed.reply
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.RunId
 import com.letta.mobile.data.push.wire.WebPushCardBudget
 import com.letta.mobile.data.runtime.messageText
 import com.letta.mobile.data.runtime.stringField
 import kotlinx.serialization.json.JsonObject
 
 /** The latest visible assistant message from a turn, before the journal can compact or omit its body. */
-internal class SettledJournalReply(val messageId: String, val runId: String?, val preview: String) {
-    fun withRunId(runId: String) = SettledJournalReply(messageId, runId, preview)
+internal class SettledJournalReply(val messageId: MessageId, val runId: RunId?, val preview: String) {
+    fun withRunId(runId: RunId) = SettledJournalReply(messageId, runId, preview)
 }
 
 /** Folds cumulative assistant snapshots by replacement and never retains other message bodies. */
-internal class JournalReplyPreview(private val turnId: String) {
+internal class JournalReplyPreview(private val fallbackMessageId: MessageId) {
     private var assistant: SettledJournalReply? = null
-    private var runId: String? = null
+    private var runId: RunId? = null
 
     fun observe(delta: JsonObject) {
-        val observedRunId = delta.stringField("run_id")
+        val observedRunId = delta.stringField("run_id")?.let(::RunId)
         runId = observedRunId ?: runId
         if (delta.stringField("message_type") != "assistant_message") return
         val content = runCatching { delta.messageText() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return
         // The host adds this same identity to stored rows when the turn settles. Its raw stream
         // id and the history row id come from different namespaces.
-        val id = delta.stringField("logical_message_id") ?: delta.stringField("id") ?: turnId
+        val id = (delta.stringField("logical_message_id") ?: delta.stringField("id"))?.let(::MessageId) ?: fallbackMessageId
         assistant = SettledJournalReply(id, observedRunId ?: runId, WebPushCardBudget.fitPreview(content))
     }
 

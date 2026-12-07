@@ -26,9 +26,9 @@ internal class WebPushNotification private constructor(
         fun reply(key: JournalKey, summary: SettledJournalReply) = WebPushNotification(
             card = WebPushCard.TurnReply(
                 agentId = key.agentId.value,
-                conversationId = key.notificationConversation(),
-                messageId = summary.messageId,
-                runId = summary.runId,
+                conversationId = key.notificationConversation().value,
+                messageId = summary.messageId.value,
+                runId = summary.runId?.value,
                 preview = summary.preview,
             ),
             ttlSeconds = 1.days.inWholeSeconds.toInt(),
@@ -44,12 +44,12 @@ internal class WebPushNotification private constructor(
             return WebPushNotification(
                 card = WebPushCard.ApprovalNeeded(
                     agentId = key.agentId.value,
-                    conversationId = conversation,
+                    conversationId = conversation.value,
                     requestId = details.approvalId,
                     toolName = details.toolName,
                 ),
                 ttlSeconds = 1.hours.inWholeSeconds.toInt(),
-                topic = approvalTopic(key.agentId.value, conversation),
+                topic = approvalTopic(key.agentId, conversation),
                 approval = PushApprovalToken(runtime, details.approvalId),
             )
         }
@@ -58,15 +58,16 @@ internal class WebPushNotification private constructor(
 
 internal data class PushApprovalToken(val runtime: TurnRuntimeKey, val approvalId: String)
 
-private fun JournalKey.notificationConversation(): String =
+private fun JournalKey.notificationConversation(): ConversationId =
     if (conversationId.value == IdFormats.DEFAULT_CONVERSATION_ID) {
-        IdFormats.defaultConversationIdFor(agentId.value)
+        ConversationId(IdFormats.defaultConversationIdFor(agentId.value))
     } else {
-        conversationId.value
+        conversationId
     }
 
-private fun approvalTopic(agentId: String, conversationId: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest("$agentId\u0000$conversationId".encodeToByteArray())
+private fun approvalTopic(agentId: AgentId, conversationId: ConversationId): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("${agentId.value}\u0000${conversationId.value}".encodeToByteArray())
     return Base64.getUrlEncoder().withoutPadding().encodeToString(digest.copyOf(TOPIC_HASH_BYTES))
 }
 
