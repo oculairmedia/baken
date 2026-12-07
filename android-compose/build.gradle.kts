@@ -38,6 +38,11 @@ plugins {
     alias(libs.plugins.kotzilla) apply false
 }
 
+// Lock the dependencies used by the root reporting tasks.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 // Aggregate portable APIs; generated output stays under ignored build/.
 dependencies {
     add("dokka", project(":sharedLogic"))
