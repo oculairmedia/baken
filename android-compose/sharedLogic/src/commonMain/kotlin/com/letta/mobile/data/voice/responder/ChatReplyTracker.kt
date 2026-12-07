@@ -18,7 +18,7 @@ import com.letta.mobile.data.voice.VoiceText
  */
 internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientMessageId) {
     private val conversation: VoiceConversationKey? = start.conversation
-    private val spokenLengths = mutableMapOf<VoiceRowKey, Int>()
+    private val forwardedText = mutableMapOf<VoiceRowKey, String>()
     private val endedParts = mutableSetOf<VoiceRowKey>()
 
     /** The sent message's own row has appeared in the conversation. */
@@ -59,7 +59,7 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
      */
     fun partEnded(state: VoiceChatState): Boolean {
         val rows = ownRows(state, ownRuns(state))
-        val ended = rows.dropLast(1).filter { it.key in spokenLengths && it.key !in endedParts }
+        val ended = rows.dropLast(1).filter { it.key in forwardedText && it.key !in endedParts }
         endedParts += ended.map { it.key }
         return ended.isNotEmpty()
     }
@@ -70,12 +70,14 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         if (runs.isEmpty()) emptyList() else state.rows.filter { row -> row.runId?.let { it in runs } == true }
 
     private fun newText(row: VoiceChatRow): String? {
-        val spoken = spokenLengths[row.key]
+        val previous = forwardedText[row.key]
         val content = row.text.value
-        if (content.length <= (spoken ?: 0)) return null
-        val separator = if (spoken == null && spokenLengths.isNotEmpty()) MESSAGE_SEPARATOR else ""
-        spokenLengths[row.key] = content.length
-        return separator + content.substring(spoken ?: 0)
+        val prefix = previous.orEmpty()
+        // Once forwarded, text may already be playing. Only a true append can extend it safely.
+        if (content.length <= prefix.length || !content.startsWith(prefix)) return null
+        val separator = if (previous == null && forwardedText.isNotEmpty()) MESSAGE_SEPARATOR else ""
+        forwardedText[row.key] = content
+        return separator + content.substring(prefix.length)
     }
 
     private companion object {
