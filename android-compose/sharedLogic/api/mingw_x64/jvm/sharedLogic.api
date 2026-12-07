@@ -60264,6 +60264,7 @@ public final class com/letta/mobile/data/smoke/NativeProbeRun {
 	public final fun reportLines (Ljava/util/List;)Ljava/util/List;
 	public final fun requestedReport ()Ljava/io/File;
 	public final fun runAll (Ljava/util/List;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun runAll (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/smoke/NativeProbeSet {

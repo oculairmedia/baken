@@ -30,7 +30,21 @@ object NativeProbeRun {
 
     /** Runs every probe of every set in order, then [extra]; a probe that throws fails alone. */
     suspend fun runAll(sets: List<NativeProbeSet>, extra: Map<String, suspend () -> String>): List<NativeProbeResult> =
-        (sets.flatMap { it.probes().entries } + extra.entries).map { (name, block) -> probe(name, block) }
+        runAll(sets, extra) {}
+
+    /** Emits each start and result as it happens and emits done after the last probe. */
+    suspend fun runAll(
+        sets: List<NativeProbeSet>,
+        extra: Map<String, suspend () -> String>,
+        emit: (String) -> Unit,
+    ): List<NativeProbeResult> {
+        val results = (sets.flatMap { it.probes().entries } + extra.entries).map { (name, block) ->
+            emit("start $name")
+            probe(name, block).also { emit(it.reportLine()) }
+        }
+        emit("done")
+        return results
+    }
 
     /** Runs one probe: what it read, or the error with its root cause, where a missing registration usually names itself. */
     suspend fun probe(name: String, block: suspend () -> String): NativeProbeResult =
@@ -41,7 +55,10 @@ object NativeProbeRun {
 
     /** `pass|fail <name> <detail>` per probe, then `done`, so a reader knows the run finished. */
     fun reportLines(results: List<NativeProbeResult>): List<String> =
-        results.map { "${if (it.passed) "pass" else "fail"} ${it.name} ${it.detail.lineSequence().first()}" } + "done"
+        results.map { it.reportLine() } + "done"
+
+    private fun NativeProbeResult.reportLine(): String =
+        "${if (passed) "pass" else "fail"} $name ${detail.lineSequence().first()}"
 
     /** Writes [reportLines] to [file], the report the desktop native smoke reads. */
     fun report(file: File, results: List<NativeProbeResult>) {
