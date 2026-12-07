@@ -11535,6 +11535,26 @@ public final class com/letta/mobile/ui/shell/workspace/ShellFloatingChromeKt {
 	public static final fun underFloatingChrome-3ABfNKs (Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;F)Lcom/letta/mobile/ui/chat/surface/ChatSurfacePlatform;
 }
 
+public final class com/letta/mobile/ui/shell/workspace/ShellHistoryControls {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Lkotlin/jvm/functions/Function0;
+	public final fun component4 ()Lkotlin/jvm/functions/Function0;
+	public final fun copy (ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCanGoBack ()Z
+	public final fun getCanGoForward ()Z
+	public final fun getOnBack ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnForward ()Lkotlin/jvm/functions/Function0;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/ui/shell/workspace/ShellLayoutController {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/data/desktopshell/ShellLayoutStore;Lcom/letta/mobile/data/shell/layout/ShellLayoutConfigStore;)V
@@ -11674,8 +11694,8 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderKt {
 public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;
 	public final fun component3 ()Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;
@@ -11683,9 +11703,11 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState
 	public final fun component5 ()Lcom/letta/mobile/ui/shell/header/SearchSlot;
 	public final fun component6 ()Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;
 	public final fun component7 ()Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;
-	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;
+	public final fun component8 ()Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;Ljava/lang/String;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;Lcom/letta/mobile/ui/shell/workspace/ShellSidebarControl;Lcom/letta/mobile/ui/shell/header/SearchSlot;Lcom/letta/mobile/ui/shell/workspace/ShellConversationTabs;Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHistory ()Lcom/letta/mobile/ui/shell/workspace/ShellHistoryControls;
 	public final fun getIdentity ()Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarState;
 	public final fun getIdentityActions ()Lcom/letta/mobile/ui/shell/nowactive/NowActiveBarActions;
 	public final fun getMinimal ()Lcom/letta/mobile/ui/shell/workspace/ShellMinimalHeader;
@@ -11699,6 +11721,8 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderState
 
 public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderTags {
 	public static final field $stable I
+	public static final field HISTORY_BACK Ljava/lang/String;
+	public static final field HISTORY_FORWARD Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceHeaderTags;
 	public static final field MENU_BUTTON Ljava/lang/String;
 	public static final field SIDEBAR_TOGGLE Ljava/lang/String;
@@ -11727,15 +11751,19 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceLayout {
 
 public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ZZ)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;
 	public final fun component2 ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;
 	public final fun component3 ()Lcom/letta/mobile/data/repository/api/SubagentParentScope;
 	public final fun component4 ()Lcom/letta/mobile/data/shell/ShellDestination;
-	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ZZ)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;Lcom/letta/mobile/ui/shell/rail/ShellLibraryRailState;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;Lcom/letta/mobile/data/repository/api/SubagentParentScope;Lcom/letta/mobile/data/shell/ShellDestination;ZZILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCanGoBack ()Z
+	public final fun getCanGoForward ()Z
 	public final fun getOpenConversation ()Lcom/letta/mobile/data/repository/api/SubagentParentScope;
 	public final fun getPage ()Lcom/letta/mobile/data/shell/ShellDestination;
 	public final fun getPanel ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;
@@ -11747,20 +11775,18 @@ public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigation 
 public final class com/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;
 	public final fun component2 ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun component3 ()Lkotlin/jvm/functions/Function0;
 	public final fun component4 ()Lkotlin/jvm/functions/Function0;
 	public final fun component5 ()Lkotlin/jvm/functions/Function0;
-	public final fun component6 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
+	public final fun copy (Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getOnBack ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnForward ()Lkotlin/jvm/functions/Function0;
-	public final fun getOnNavigate ()Lkotlin/jvm/functions/Function1;
 	public final fun getOnRailDismiss ()Lkotlin/jvm/functions/Function0;
 	public final fun getPanel ()Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelActions;
 	public final fun getRail ()Lcom/letta/mobile/ui/shell/rail/ShellAgentRailActions;
