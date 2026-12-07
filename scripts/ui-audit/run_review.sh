@@ -8,12 +8,16 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 bash "${here}/fetch_capture.sh" "${1:-}"
-digest="$(python3 "${here}/validate_review.py" --manifest "${here}/.capture/manifest.json" --digest)"
+capture="${here}/.capture"
+validator=(python3 "${here}/validate_review.py" --capture-root "${capture}" --manifest "${capture}/manifest.json")
+digest="$("${validator[@]}" --digest)"
 review="${here}/reviews/$(date +%F).json"
+[[ ! -L "${here}/reviews" && ! -L "${review}" ]] || { echo "review output is a symbolic link" >&2; exit 1; }
 
-claude -p "$(cat "${here}/review_prompt.txt")
+prompt="$(cat "${here}/review_prompt.txt")"
+claude -p "${prompt}
 
-The capture is unpacked in ${here}/.capture (manifest.json and png/). Its manifestDigest is ${digest}.
-Write the review to ${review}." --permission-mode acceptEdits
+The capture is unpacked in ${capture}. Its manifestDigest is ${digest}.
+Open only the PNGs listed in the validated manifest. Write the review to ${review}." --permission-mode acceptEdits
 
-python3 "${here}/validate_review.py" --manifest "${here}/.capture/manifest.json" "${review}"
+"${validator[@]}" --reviews-root "${here}/reviews" -- "${review}"

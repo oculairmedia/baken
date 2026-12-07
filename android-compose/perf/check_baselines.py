@@ -50,7 +50,8 @@ def _delta_pct(observed: float, baseline: float | None) -> float | None:
 
 def _iter_measurements(outputs_dir: pathlib.Path) -> Iterable[dict]:
     """Yield individual benchmark entries from androidx.benchmark JSON files."""
-    files = sorted(outputs_dir.rglob("*-benchmarkData.json"))
+    root = outputs_dir.resolve()
+    files = sorted(root.rglob("*-benchmarkData.json"))
     if not files:
         raise FileNotFoundError(
             f"No *-benchmarkData.json files found under {outputs_dir}. "
@@ -58,7 +59,10 @@ def _iter_measurements(outputs_dir: pathlib.Path) -> Iterable[dict]:
         )
     for path in files:
         try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            resolved = path.resolve()
+            if not resolved.is_relative_to(root):
+                raise ValueError(f"Benchmark output is outside {root}: {path}")
+            payload = json.loads(resolved.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             raise SystemExit(f"[check_baselines] {path}: {exc}") from exc
         for bench in payload.get("benchmarks", []):
@@ -337,7 +341,7 @@ def main(argv: list[str]) -> int:
             summary_json_path=args.summary_json,
             summary_md_path=args.summary_md,
         )
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
 

@@ -132,21 +132,69 @@ def validate(review: dict, manifest: dict) -> list[str]:
     return errors
 
 
-def main(argv: list[str]) -> int:
+def captured_path(path: Path, root: Path) -> Path:
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise ValueError(f"Path is outside {root}: {path}")
+    return resolved
+
+
+def read_manifest(path: Path, capture_root: Path | None) -> dict:
+    if capture_root is None:
+        return json.loads(path.read_text(encoding="utf-8"))
+    capture = captured_path(path.parent, capture_root.resolve())
+    manifest_path = captured_path(capture / path.name, capture)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    check_capture_images(manifest, capture)
+    return manifest
+
+
+def check_capture_images(manifest: dict, capture: Path) -> None:
+    images = captured_path(capture / "png", capture)
+    for screen in manifest["screens"]:
+        name = Path(screen["png"])
+        if name.is_absolute() or name.parts[:1] != ("png",) or name.suffix != ".png":
+            raise ValueError(f"Expected a capture-relative PNG: {name}")
+        if not captured_path(capture / name, images).is_file():
+            raise ValueError(f"Missing capture image: {name}")
+
+
+def read_review(path: Path, reviews_root: Path | None) -> dict:
+    if reviews_root is not None:
+        path = captured_path(path, reviews_root.resolve())
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--digest", action="store_true", help="print the manifest digest and exit")
     parser.add_argument("reviews", nargs="*", type=Path)
+    parser.add_argument("--capture-root", type=Path, help="confine an extracted manifest and its PNGs")
+    parser.add_argument("--reviews-root", type=Path, help="confine reviews selected by an automated caller")
     args = parser.parse_args(argv)
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    if not args.digest and not args.reviews:
+        parser.error("give at least one review")
+    return args
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    try:
+        return check(args)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+def check(args: argparse.Namespace) -> int:
+    manifest = read_manifest(args.manifest, args.capture_root)
     if args.digest:
         print(manifest_digest(manifest))
         return 0
-    if not args.reviews:
-        parser.error("give at least one review")
     failed = False
     for path in args.reviews:
-        errors = validate(json.loads(path.read_text(encoding="utf-8")), manifest)
+        errors = validate(read_review(path, args.reviews_root), manifest)
         if errors:
             failed = True
             print(f"{path}: {len(errors)} problem(s)")

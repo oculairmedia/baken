@@ -27,6 +27,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from gen_scene import scene_output                 # noqa: E402
+from pull_editor import project_scene              # noqa: E402
 import timeline                                    # noqa: E402
 import xsheet                                      # noqa: E402
 from rig.chart import Chart, classify, profile     # noqa: E402
@@ -57,6 +58,24 @@ class SceneOutput(unittest.TestCase):
                 scene_output(None, shipping, debug=True)
             with self.assertRaisesRegex(SystemExit, "cannot overwrite the shipping scene"):
                 scene_output(shipping, shipping, debug=True)
+
+
+class EditorProject(unittest.TestCase):
+    def test_project_scene_is_confined_to_its_selected_directory(self):
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "project"
+            project.mkdir()
+            scene = project / "scene.rml"
+            scene.write_text("<Artboard />", encoding="utf-8")
+            self.assertEqual(project_scene(project), scene.resolve())
+            outside = Path(directory) / "unrelated.rml"
+            scene.replace(outside)
+            try:
+                scene.symlink_to(outside)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"symlinks unavailable: {error}")
+            with self.assertRaisesRegex(ValueError, "within"):
+                project_scene(project)
 
 
 class CubicEase(unittest.TestCase):
