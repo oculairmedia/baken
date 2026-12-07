@@ -119,6 +119,7 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
+        NodeWebPush(config, ports, scope, feedJournal).install(router, endpoint, connection, extras.pairingService)
         // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
         // endpoint's connections end and pushes each standing change to its peer.
         VoiceV2Routes.forHost(

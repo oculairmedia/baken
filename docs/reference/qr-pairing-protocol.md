@@ -148,6 +148,8 @@ The `push_notifications_v1` contract defines enrollment after pairing. A phone t
 
 A host advertises the capability only when it mounts the enrollment routes and can deliver encrypted cards. The desktop process-local runtime has no inbound pairing listener. These RPCs and the JVM sender are the foundation for the paired-wrapper integration. Host fanout, Android registration, and the background-service handoff are delivered in the subsequent changes.
 
+A host operator can opt in to a private distributor by setting `BAKEN_WEB_PUSH_LAN_HOSTS` to a comma-separated list of exact HTTPS hostnames. Enrollment and delivery check the same list. Loopback, link-local and multicast addresses remain unavailable.
+
 ## 12. Tracking
 
 Original design: `letta-mobile-7b9on`, parent `letta-mobile-sixv8`.

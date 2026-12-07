@@ -23654,6 +23654,11 @@ public final class com/letta/mobile/data/controller/node/iroh/push/HostVapidKeyS
 	public static synthetic fun sender$default (Lcom/letta/mobile/data/controller/node/iroh/push/HostVapidKeyStore;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushEndpointValidator;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSender;
 }
 
+public final class com/letta/mobile/data/controller/node/iroh/push/JvmWebPushHostFactory : com/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory {
+	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/JvmWebPushHostFactory;
+	public fun open (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHost;
+}
+
 public final class com/letta/mobile/data/controller/node/iroh/push/PushRoutes {
 	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/PushRoutes;
 	public final fun forHost (Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushEndpointValidator;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
@@ -23687,6 +23692,14 @@ public final class com/letta/mobile/data/controller/node/iroh/push/WebPushEndpoi
 	public fun <init> ()V
 	public fun <init> (Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushHost {
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSender;)V
+}
+
+public abstract interface class com/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory {
+	public abstract fun open (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHost;
 }
 
 public abstract interface class com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult {
@@ -40551,13 +40564,14 @@ public abstract interface class com/letta/mobile/data/node/NodeLog {
 }
 
 public final class com/letta/mobile/data/node/NodePorts {
-	public fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getHttpClients ()Lcom/letta/mobile/data/node/AppServerHttpClients;
 	public final fun getLog ()Lcom/letta/mobile/data/node/NodeLog;
 	public final fun getProcessIdentity ()Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;
 	public final fun getRuntimePatches ()Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;
 	public final fun getToolsSocket ()Lcom/letta/mobile/data/node/NodeToolsSocket;
+	public final fun getWebPush ()Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;
 }
 
 public abstract interface class com/letta/mobile/data/node/NodeToolsSocket {

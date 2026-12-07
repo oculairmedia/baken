@@ -3,6 +3,7 @@ package com.letta.mobile.data.node.embedded
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.node.JvmAppServerHttpClients
 import com.letta.mobile.data.node.NodeAdminConfig
+import com.letta.mobile.data.controller.node.iroh.push.JvmWebPushHostFactory
 import com.letta.mobile.data.node.NodeConfig
 import com.letta.mobile.data.node.NodeEndpointConfig
 import com.letta.mobile.data.node.NodeLog
@@ -81,6 +82,7 @@ open class BundledRuntimeNode(
         log = TaggedFileLog(logFile),
         processIdentity = bindings.processIdentity(ownedProcess),
         toolsSocket = NodeToolsSocket.None,
+        webPush = JvmWebPushHostFactory,
     )
 
     private class TaggedFileLog(private val file: File) : NodeLog {
