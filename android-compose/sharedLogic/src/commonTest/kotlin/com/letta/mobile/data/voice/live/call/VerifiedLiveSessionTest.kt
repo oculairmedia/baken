@@ -114,7 +114,7 @@ class VerifiedLiveSessionTest {
         assertTrue(rig.host.sent.none { it === LiveVoiceCommand.CancelResponse })
         assertTrue(rig.host.truncations.isEmpty())
         assertEquals(listOf<LiveVoiceItemId?>(ITEM), rig.declined, "the host is told to let the reply continue")
-        assertEquals(listOf(ITEM to "OTHER"), rig.decisions)
+        assertEquals(listOf<Pair<LiveVoiceItemId?, String>>(ITEM to "OTHER"), rig.decisions)
         assertEquals(LiveVoicePhase.SPEAKING, rig.driver.state.value.phase)
         rig.finish()
     }
@@ -133,7 +133,7 @@ class VerifiedLiveSessionTest {
         assertTrue(rig.host.sent.any { it === LiveVoiceCommand.CancelResponse })
         assertEquals(listOf(ITEM to 400L), rig.host.truncations, "truncated at what was actually played")
         assertTrue(rig.declined.isEmpty())
-        assertEquals(listOf(ITEM to "ENROLLED"), rig.decisions)
+        assertEquals(listOf<Pair<LiveVoiceItemId?, String>>(ITEM to "ENROLLED"), rig.decisions)
         assertEquals(1_600, rig.gate.judged.single(), "judged on the 100 ms window, resampled to the model's 16 kHz")
         rig.finish()
     }
@@ -150,7 +150,7 @@ class VerifiedLiveSessionTest {
         assertTrue(rig.speaker.playing)
         rig.speak(ENROLLED, 1)
 
-        assertEquals(listOf(ITEM to "UNAVAILABLE"), rig.decisions)
+        assertEquals(listOf<Pair<LiveVoiceItemId?, String>>(ITEM to "UNAVAILABLE"), rig.decisions)
         assertTrue(rig.host.sent.any { it === LiveVoiceCommand.CancelResponse })
         assertEquals(listOf(ITEM to 400L), rig.host.truncations)
         rig.finish()
