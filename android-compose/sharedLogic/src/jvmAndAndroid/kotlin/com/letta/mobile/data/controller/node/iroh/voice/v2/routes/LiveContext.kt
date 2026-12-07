@@ -13,6 +13,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -93,13 +94,18 @@ internal class LiveContextPreparation(
         selection: LiveEvidenceSelection,
         mayRead: () -> Boolean,
     ): LiveContext? {
-        val snapshot = rows.read(mayRead)?.takeIf { it.size in 1..8 } ?: return null
-        if (!mayRead()) return null
+        val snapshot = readSnapshot(rows, mayRead) ?: return null
         val spans = parseTranscript(snapshot) ?: return null
         val evidence = selection.select(spans, mayRead) ?: return null
-        if (!sameSnapshot(rows, snapshot, mayRead)) return null
-        return LiveContext(request, digest(snapshot.toString()), evidence, mayRead)
+        return if (sameSnapshot(rows, snapshot, mayRead)) {
+            LiveContext(request, digest(snapshot.toString()), evidence, mayRead)
+        } else {
+            null
+        }
     }
+
+    private suspend fun readSnapshot(rows: LiveTranscriptReader, mayRead: () -> Boolean): JsonArray? =
+        rows.read(mayRead)?.takeIf { it.size in 1..8 }?.takeIf { mayRead() }
 
     private suspend fun sameSnapshot(rows: LiveTranscriptReader, snapshot: JsonArray, mayRead: () -> Boolean): Boolean {
         if (!mayRead()) return false
@@ -126,8 +132,7 @@ internal data class TranscriptSpan(val role: TranscriptRole, val message: Messag
 
 /** Unsupported rows are ignored. A malformed user or assistant row invalidates the handoff. */
 private fun parseTranscript(snapshot: JsonArray): List<TranscriptSpan>? = buildList {
-    for (value in snapshot.asReversed()) {
-        val row = value as? JsonObject ?: continue
+    for (row in snapshot.asReversed().filterIsInstance<JsonObject>()) {
         val role = transcriptRole(row) ?: continue
         val message = row.string("id")?.takeIf(idPattern::matches) ?: return null
         val text = transcriptText(row)?.takeIf { it.length <= 1024 } ?: return null
@@ -145,9 +150,8 @@ private fun transcriptRole(row: JsonObject): TranscriptRole? =
 private fun transcriptText(row: JsonObject): String? {
     row.string("content")?.let { return it }
     val parts = row["content"] as? JsonArray ?: return null
-    return parts.map { part ->
-        val obj = part as? JsonObject ?: return null
-        if (obj.string("type") != "text") return null
-        obj.string("text") ?: return null
-    }.joinToString("\n")
+    return parts.map { textPart(it) ?: return null }.joinToString("\n")
 }
+
+private fun textPart(part: JsonElement): String? =
+    (part as? JsonObject)?.takeIf { it.string("type") == "text" }?.string("text")

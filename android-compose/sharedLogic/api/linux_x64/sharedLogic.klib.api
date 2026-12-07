@@ -5589,6 +5589,7 @@ final enum class com.letta.mobile.data.voice/VoiceErrorCode : kotlin/Enum<com.le
     enum entry BUSY // com.letta.mobile.data.voice/VoiceErrorCode.BUSY|null[0]
     enum entry CANCELLED // com.letta.mobile.data.voice/VoiceErrorCode.CANCELLED|null[0]
     enum entry CAPTURE_EXPIRED // com.letta.mobile.data.voice/VoiceErrorCode.CAPTURE_EXPIRED|null[0]
+    enum entry DEVICE_NOT_SELECTED // com.letta.mobile.data.voice/VoiceErrorCode.DEVICE_NOT_SELECTED|null[0]
     enum entry ENGINE_FAILED // com.letta.mobile.data.voice/VoiceErrorCode.ENGINE_FAILED|null[0]
     enum entry INSECURE_TRANSPORT // com.letta.mobile.data.voice/VoiceErrorCode.INSECURE_TRANSPORT|null[0]
     enum entry INVALID_ENDPOINT // com.letta.mobile.data.voice/VoiceErrorCode.INVALID_ENDPOINT|null[0]
@@ -6315,7 +6316,7 @@ abstract fun interface com.letta.mobile.data.voice.pipeline/TriageContext { // c
         final val Primary // com.letta.mobile.data.voice.pipeline/TriageContext.Companion.Primary|{}Primary[0]
             final fun <get-Primary>(): com.letta.mobile.data.voice.pipeline/TriageContext // com.letta.mobile.data.voice.pipeline/TriageContext.Companion.Primary.<get-Primary>|<get-Primary>(){}[0]
 
-        final fun of(kotlin/Function0<com.letta.mobile.data.voice.host.client.turn/HostTurnTarget>): com.letta.mobile.data.voice.pipeline/TriageContext // com.letta.mobile.data.voice.pipeline/TriageContext.Companion.of|of(kotlin.Function0<com.letta.mobile.data.voice.host.client.turn.HostTurnTarget>){}[0]
+        final fun of(kotlin/Boolean = ..., kotlin/Function0<com.letta.mobile.data.voice.host.client.turn/HostTurnTarget>): com.letta.mobile.data.voice.pipeline/TriageContext // com.letta.mobile.data.voice.pipeline/TriageContext.Companion.of|of(kotlin.Boolean;kotlin.Function0<com.letta.mobile.data.voice.host.client.turn.HostTurnTarget>){}[0]
     }
 }
 
@@ -75557,12 +75558,14 @@ final class com.letta.mobile.data.voice.host.client.turn/HostTurnException : kot
 }
 
 final class com.letta.mobile.data.voice.host.client.turn/HostTurnRequest { // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest|null[0]
-    constructor <init>(com.letta.mobile.data.voice/VoiceTurnRef, com.letta.mobile.data.voice/VoiceText, com.letta.mobile.data.voice.host.client.turn/HostTurnTarget = ..., com.letta.mobile.data.voice/VoiceTurnRef? = ..., com.letta.mobile.data.voice.audio/AudioClip? = ...) // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.<init>|<init>(com.letta.mobile.data.voice.VoiceTurnRef;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.host.client.turn.HostTurnTarget;com.letta.mobile.data.voice.VoiceTurnRef?;com.letta.mobile.data.voice.audio.AudioClip?){}[0]
+    constructor <init>(com.letta.mobile.data.voice/VoiceTurnRef, com.letta.mobile.data.voice/VoiceText, com.letta.mobile.data.voice.host.client.turn/HostTurnTarget = ..., com.letta.mobile.data.voice/VoiceTurnRef? = ..., com.letta.mobile.data.voice.audio/AudioClip? = ..., kotlin/Boolean = ...) // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.<init>|<init>(com.letta.mobile.data.voice.VoiceTurnRef;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.host.client.turn.HostTurnTarget;com.letta.mobile.data.voice.VoiceTurnRef?;com.letta.mobile.data.voice.audio.AudioClip?;kotlin.Boolean){}[0]
 
     final val audio // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.audio|{}audio[0]
         final fun <get-audio>(): com.letta.mobile.data.voice.audio/AudioClip? // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.audio.<get-audio>|<get-audio>(){}[0]
     final val followUpOf // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.followUpOf|{}followUpOf[0]
         final fun <get-followUpOf>(): com.letta.mobile.data.voice/VoiceTurnRef? // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.followUpOf.<get-followUpOf>|<get-followUpOf>(){}[0]
+    final val selectDevice // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.selectDevice|{}selectDevice[0]
+        final fun <get-selectDevice>(): kotlin/Boolean // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.selectDevice.<get-selectDevice>|<get-selectDevice>(){}[0]
     final val target // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.target|{}target[0]
         final fun <get-target>(): com.letta.mobile.data.voice.host.client.turn/HostTurnTarget // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.target.<get-target>|<get-target>(){}[0]
     final val text // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.text|{}text[0]
@@ -75575,7 +75578,8 @@ final class com.letta.mobile.data.voice.host.client.turn/HostTurnRequest { // co
     final fun component3(): com.letta.mobile.data.voice.host.client.turn/HostTurnTarget // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.voice/VoiceTurnRef? // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.component4|component4(){}[0]
     final fun component5(): com.letta.mobile.data.voice.audio/AudioClip? // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.component5|component5(){}[0]
-    final fun copy(com.letta.mobile.data.voice/VoiceTurnRef = ..., com.letta.mobile.data.voice/VoiceText = ..., com.letta.mobile.data.voice.host.client.turn/HostTurnTarget = ..., com.letta.mobile.data.voice/VoiceTurnRef? = ..., com.letta.mobile.data.voice.audio/AudioClip? = ...): com.letta.mobile.data.voice.host.client.turn/HostTurnRequest // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.copy|copy(com.letta.mobile.data.voice.VoiceTurnRef;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.host.client.turn.HostTurnTarget;com.letta.mobile.data.voice.VoiceTurnRef?;com.letta.mobile.data.voice.audio.AudioClip?){}[0]
+    final fun component6(): kotlin/Boolean // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.component6|component6(){}[0]
+    final fun copy(com.letta.mobile.data.voice/VoiceTurnRef = ..., com.letta.mobile.data.voice/VoiceText = ..., com.letta.mobile.data.voice.host.client.turn/HostTurnTarget = ..., com.letta.mobile.data.voice/VoiceTurnRef? = ..., com.letta.mobile.data.voice.audio/AudioClip? = ..., kotlin/Boolean = ...): com.letta.mobile.data.voice.host.client.turn/HostTurnRequest // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.copy|copy(com.letta.mobile.data.voice.VoiceTurnRef;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.host.client.turn.HostTurnTarget;com.letta.mobile.data.voice.VoiceTurnRef?;com.letta.mobile.data.voice.audio.AudioClip?;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.host.client.turn/HostTurnRequest.toString|toString(){}[0]
