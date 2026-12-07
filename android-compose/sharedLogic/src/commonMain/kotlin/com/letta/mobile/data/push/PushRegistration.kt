@@ -1,5 +1,7 @@
 package com.letta.mobile.data.push
 
+import com.letta.mobile.data.model.IrohServerAddress
+import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import kotlinx.serialization.Serializable
 
@@ -23,4 +25,10 @@ class PushRegistration(
 
     /** Only the saved and confirmed instance is allowed to display notifications. */
     fun accepts(instance: String): Boolean = acknowledged && endpoint != null && this.instance == instance
+}
+
+/** Resolves push host identity from a remote Iroh config, independent of its dial hints. */
+fun LettaConfig.pushHost(): String? {
+    if (mode != LettaConfig.Mode.SELF_HOSTED) return null
+    return runCatching { IrohServerAddress.parse(serverUrl).endpointIdHex }.getOrNull()
 }

@@ -1,8 +1,6 @@
 package com.letta.mobile.channel.push
 
 import android.os.Build
-import com.letta.mobile.data.model.IrohServerAddress
-import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.push.IrohAdminRpcPushClient
 import com.letta.mobile.data.push.PushDistributorInfo
 import com.letta.mobile.data.push.PushHostConnection
@@ -13,6 +11,7 @@ import com.letta.mobile.data.push.PushTransportStatus
 import com.letta.mobile.data.push.PushTransport
 import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.push.PushCallbackQueue
+import com.letta.mobile.data.push.pushHost
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
@@ -165,11 +164,6 @@ class AndroidPushTransport @Inject constructor(
 
     private companion object {
         val RPC_DEADLINE = 5.seconds
-    }
-
-    private fun LettaConfig.pushHost(): String? {
-        if (mode != LettaConfig.Mode.SELF_HOSTED) return null
-        return runCatching { IrohServerAddress.parse(serverUrl).endpointIdHex }.getOrNull()
     }
 
     private fun SessionGraph.isConnectedTo(host: String): Boolean =
