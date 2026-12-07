@@ -134,7 +134,7 @@ def validate(review: dict, manifest: dict) -> list[str]:
     return errors
 
 
-def parse_args(argv: list[str]) -> argparse.Namespace:
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--digest", action="store_true", help="print the manifest digest and exit")
@@ -142,25 +142,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--capture-root", type=Path, help="confine an extracted manifest and its PNGs")
     parser.add_argument("--reviews-root", type=Path, help="confine reviews selected by an automated caller")
     args = parser.parse_args(argv)
-    if not args.digest and not args.reviews:
-        parser.error("give at least one review")
-    return args
-
-
-def main(argv: list[str]) -> int:
-    args = parse_args(argv)
-    try:
-        return check(args)
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        print(error, file=sys.stderr)
-        return 1
-
-
-def check(args: argparse.Namespace) -> int:
     manifest = read_manifest(args.manifest, args.capture_root)
     if args.digest:
         print(manifest_digest(manifest))
         return 0
+    if not args.reviews:
+        parser.error("give at least one review")
     failed = False
     for path in args.reviews:
         errors = validate(read_review(path, args.reviews_root), manifest)
@@ -175,4 +162,7 @@ def check(args: argparse.Namespace) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(str(error))
