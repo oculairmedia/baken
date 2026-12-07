@@ -189,7 +189,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     SharedChatPageLocals(hapticsEnabled = params.hapticsEnabled) {
         SharedChatWorkspaceFilesBox(params.session.workspaceFiles, port, modifier) {
             SubagentDualViewFrame(dualView, Modifier.fillMaxSize(), params.dualViewOptions(appearance, host)) { parentModifier ->
-                ProvideComposerSubagents(target.conversationId, rosterEntries, host.openSubagent) {
+                ProvideComposerSubagents(target.conversationId?.let(::ConversationId), rosterEntries, host.openSubagent) {
                     ChatSurface(
                         port = port,
                         presentation = presentation,

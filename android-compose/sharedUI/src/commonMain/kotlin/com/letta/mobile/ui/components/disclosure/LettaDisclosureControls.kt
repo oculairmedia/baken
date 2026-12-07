@@ -83,6 +83,23 @@ fun LettaDisclosureHeader(
     )
 }
 
+/** A disclosure that keeps the current text-field focus on pointer activation. */
+@Composable
+internal fun LettaFocusPreservingDisclosureHeader(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    DisclosureRow(
+        disclosure = LineDisclosure(expanded = expanded, onToggle = onToggle),
+        modifier = modifier,
+        style = StandaloneHeaderStyle,
+        preservePointerFocus = true,
+        content = content,
+    )
+}
+
 /** A standalone header: the default gap and chevron, the platform's minimum touch height. */
 private val StandaloneHeaderStyle = DisclosureRowStyle(minHeight = LettaControlTokens.minTouchTarget)
 
