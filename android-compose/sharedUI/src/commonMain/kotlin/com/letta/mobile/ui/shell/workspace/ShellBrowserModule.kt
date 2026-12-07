@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.workspace
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,8 @@ import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditResult
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEdits
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
+import com.letta.mobile.ui.host.InspectorSheet
+import com.letta.mobile.ui.host.LocalSheetHandlesOwnBack
 import com.letta.mobile.ui.markdown.LocalBrowserUriHandler
 import com.letta.mobile.ui.markdown.LocalBackgroundLink
 
@@ -119,28 +122,41 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     val compact = LocalCompactBrowser.current
     val address = remember(url) { BrowserAddress(url) }
     val share = rememberBrowserShare()
-    Column(modifier) {
-        val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
-        val close: (() -> Unit)? = store?.let {
-            { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
-        }
-        if (compact && close != null) BrowserDismissHandle(close)
-        FlowRow(Modifier.fillMaxWidth()) {
-            if (compact) {
-                CompactBrowserActions(address, external::openUri, share)
-            } else if (url != null) {
-                TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
-            }
-            if (store != null) {
-                val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
-                TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
-                if (close != null) TextButton(onClick = close) { Text("Close") }
-            }
-        }
-        if (url != null && browserPaneSupported()) {
-            CompositionLocalProvider(LocalBrowserAddress provides address) {
-                LocalBrowserPane.current(url, Modifier.fillMaxWidth().weight(1f), close)
-            }
-        } else Text("Browser unavailable")
+    val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
+    val close: (() -> Unit)? = store?.let {
+        { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
     }
+    val move: (() -> Unit)? = store?.let {
+        val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
+        val moveSlot: () -> Unit = { it.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }
+        moveSlot
+    }
+    if (compact && close != null) {
+        CompositionLocalProvider(LocalSheetHandlesOwnBack provides (share != null && url != null && browserPaneSupported())) {
+            InspectorSheet("Browser", close, testTag = "browser-inspector-sheet", actions = {
+                CompactBrowserActions(address, external::openUri, share)
+                if (move != null) TextButton(onClick = move) { Text("Move") }
+            }) {
+                BrowserModuleContent(url, address, close, Modifier.fillMaxSize())
+            }
+        }
+        return
+    }
+    Column(modifier) {
+        FlowRow(Modifier.fillMaxWidth()) {
+            if (url != null) TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
+            if (move != null) TextButton(onClick = move) { Text("Move") }
+            if (close != null) TextButton(onClick = close) { Text("Close") }
+        }
+        BrowserModuleContent(url, address, close, Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+@Composable
+private fun BrowserModuleContent(url: String?, address: BrowserAddress, close: (() -> Unit)?, modifier: Modifier) {
+    if (url != null && browserPaneSupported()) {
+        CompositionLocalProvider(LocalBrowserAddress provides address) {
+            LocalBrowserPane.current(url, modifier, close)
+        }
+    } else Text("Browser unavailable")
 }

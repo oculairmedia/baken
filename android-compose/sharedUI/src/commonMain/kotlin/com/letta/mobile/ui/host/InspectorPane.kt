@@ -182,8 +182,22 @@ private fun DockedInspector(spec: InspectorSpec) {
 
 @Composable
 private fun SheetInspector(spec: InspectorSpec) {
-    LettaPane(LettaPaneKind.Sheet, onDismiss = spec.onClose, testTag = spec.testTag, modifier = spec.modifier) {
-        LettaSidePaneHeader(title = spec.title, onClose = spec.onClose, actions = spec.actions, modifier = Modifier.fillMaxWidth())
-        spec.content(this)
+    InspectorSheet(spec.title, spec.onClose, spec.modifier, spec.testTag, spec.actions, content = spec.content)
+}
+
+internal val LocalSheetHandlesOwnBack = staticCompositionLocalOf { false }
+
+@Composable
+internal fun InspectorSheet(
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LettaPane(LettaPaneKind.Sheet, onDismiss = onClose, testTag = testTag, modifier = modifier) {
+        LettaSidePaneHeader(title = title, onClose = onClose, actions = actions, modifier = Modifier.fillMaxWidth())
+        content()
     }
 }

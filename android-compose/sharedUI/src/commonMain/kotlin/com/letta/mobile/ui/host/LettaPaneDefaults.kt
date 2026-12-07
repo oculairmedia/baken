@@ -64,6 +64,7 @@ object LettaPaneDefaults {
 @Composable
 private fun SheetContainer(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
     val purpose = spec.purpose
+    val handlesBack = LocalSheetHandlesOwnBack.current
     ModalBottomSheet(
         onDismissRequest = spec.onDismiss,
         // A form or a required question does not swipe away or close on a scrim tap.
@@ -72,7 +73,7 @@ private fun SheetContainer(spec: PaneSpec, content: @Composable ColumnScope.() -
             confirmValueChange = { it != SheetValue.Hidden || purpose.dismissesOnOutside },
         ),
         modifier = spec.modifier.then(LocalPaneWindowSemantics.current).testTag(LettaPaneTags.SHEET),
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = purpose.dismissesOnKey),
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = purpose.dismissesOnKey && !handlesBack),
     ) {
         Column(modifier = Modifier.navigationBarsPadding().then(rememberPaneFocus(spec.keyDismiss())).tagged(spec.testTag)) {
             PaneTitle(spec.title)
