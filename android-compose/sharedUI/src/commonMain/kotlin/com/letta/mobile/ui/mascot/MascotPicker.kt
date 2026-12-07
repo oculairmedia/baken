@@ -73,7 +73,9 @@ fun MascotPicker(
     val shown = draggedRotation?.let { identity.copy(rotationDegrees = it) } ?: identity
     Column(modifier, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
         MascotChoiceRows("Shape", MascotShape.entries, LettaSurfaceSizes.mascotPickerTile) { shape, cell ->
-            MascotShapeChoice(shape, shown, accent, cell) { onChange(shown.copy(shape = shape)) }
+            val candidate = shown.copy(shape = shape)
+            val selectionBorder = accent.takeIf { shape == shown.shape }
+            MascotShapeChoice(candidate, selectionBorder, cell) { onChange(candidate) }
         }
         MascotChoiceRows("Colour", MascotPalette.ALL, LettaDimens.Control.minTouchTarget) { argb, cell ->
             MascotColorChoice(argb, shown, cell) { onChange(shown.copy(argb = argb)) }
@@ -148,13 +150,12 @@ private fun <T> MascotChoiceRows(
 
 @Composable
 private fun MascotShapeChoice(
-    shape: MascotShape,
-    identity: MascotIdentity,
-    accent: Color,
+    candidate: MascotIdentity,
+    selectionBorder: Color?,
     modifier: Modifier,
     onSelect: () -> Unit,
 ) {
-    val selected = shape == identity.shape
+    val selected = selectionBorder != null
     Box(
         modifier
             .height(LettaSurfaceSizes.mascotPickerTile)
@@ -166,7 +167,7 @@ private fun MascotShapeChoice(
             )
             .border(
                 if (selected) LettaDimens.Space.hair else 0.dp,
-                if (selected) accent else Color.Transparent,
+                selectionBorder ?: Color.Transparent,
                 MaterialTheme.shapes.medium,
             )
             .selectable(
@@ -174,7 +175,7 @@ private fun MascotShapeChoice(
                 onClick = onSelect,
                 role = Role.RadioButton,
             )
-            .semantics { contentDescription = shape.name.lowercase().replace('_', ' ') },
+            .semantics { contentDescription = candidate.shape.name.lowercase().replace('_', ' ') },
         contentAlignment = Alignment.Center,
     ) {
         // letta-mobile-0bvjw: the option is the character itself, paused - the same Rive scene the
@@ -182,11 +183,15 @@ private fun MascotShapeChoice(
         // picking. The silhouette stays only for hosts with no renderer, where it is the honest
         // fallback rather than a second source of truth; there the turn is applied by Compose,
         // since only Rive rotates the real body.
-        val candidate = identity.copy(shape = shape)
         if (mascotCandidateAvailable(candidate)) {
             MascotCandidate(candidate, size = LettaDimens.Space.xxl * MASCOT_TILE_OVERSCALE)
         } else {
-            MascotShapeGlyph(shape, identity.argb, LettaDimens.Space.xxl, Modifier.rotate(identity.rotationDegrees.toFloat()))
+            MascotShapeGlyph(
+                candidate.shape,
+                candidate.argb,
+                LettaDimens.Space.xxl,
+                Modifier.rotate(candidate.rotationDegrees.toFloat()),
+            )
         }
     }
 }
