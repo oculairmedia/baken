@@ -531,6 +531,14 @@ What a node tells a peer about itself and how a peer judges the answer: the `nod
 
 The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The desktop can activate a loopback-only CoreNodeHandle for identity and membership diagnostics with the identity flag. The diagnostic node uses a separate local store and runs no agents. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
 
+# Package com.letta.mobile.data.push
+
+The shared paired-host client wraps Web Push configuration, subscription registration and deletion over the existing admin RPC invoker.
+
+# Package com.letta.mobile.data.push.wire
+
+The versioned, encrypted notification cards, paired enrollment wire schema and UTF-8 preview budget used by the host and receiver.
+
 # Package com.letta.mobile.data.pairing
 
 Pair-invite parsing, flow state, device access and paired-host storage ports. Scanned data moves through explicit invite/session states before becoming a stored connection. Keep scanners, QR drawing and platform storage outside pairing state; provide effects through [PairingRedeemer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-pairing-redeemer/index.html), [PairedHostStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-paired-host-store/index.html), [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-qr-encoder/index.html) and [BackendConfigSink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-backend-config-sink/index.html).
@@ -1136,6 +1144,10 @@ The host side of the pinned-agents v1 contract: one ordered list of pinned agent
 # Package com.letta.mobile.data.controller.node.iroh.shellstate
 
 The host side of the shell-state v1 contract: one versioned document of shell and user state shared by every paired device. `ShellStateRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers `shell.state.get` and `shell.state.propose` and advertises `shell_state_v1`. The document, its revision and each entry's own revision live in `shell-state.json`, replaced by a rename and readable only by the host's user; a host that never stored one answers an empty document at revision 0. `shell.state.propose` is an all-or-nothing compare-and-set against each touched entry's expected revision, so writers of different entries never conflict, and it records the serving connection as the actor, never a value the caller sent. A file that does not decode, or is of a newer schema, is refused with `state_unreadable` and kept, never reset. `ShellStatePublisher` pushes each accepted change as a `shell_state_updated` frame with the whole document to every connection `ViewerHandle.receivesShellStateEvents` allows. Telemetry carries methods, outcomes, revisions and counts, never keys or values. The package depends on the iroh router package, never the reverse.
+
+# Package com.letta.mobile.data.controller.node.iroh.push
+
+Host-only Web Push delivery and enrollment. The paired admin routes own one registration per device and retain no endpoint or key material in logs. Owner-only files persist enrollment and the VAPID identity. JVM delivery encrypts the card and binds the connection to a validated numeric destination while preserving the original TLS and HTTP authority.
 
 # Package com.letta.mobile.data.controller.node.iroh.servicecredentials
 

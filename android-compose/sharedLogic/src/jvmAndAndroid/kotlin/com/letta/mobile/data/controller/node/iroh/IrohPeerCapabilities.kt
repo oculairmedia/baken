@@ -3,6 +3,7 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.canvas.mount.wire.CanvasMountWire
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.plugin.catalog.PluginAdminRpc
+import com.letta.mobile.data.push.wire.WebPushWire
 import com.letta.mobile.data.secrets.wire.SecretRequestRouteWire
 import com.letta.mobile.data.transport.appserver.WorkspaceRelayAccess
 import com.letta.mobile.data.transport.appserver.WorkspaceRelayMethod
@@ -175,7 +176,7 @@ object IrohPeerCapabilities {
         method in BEADS_WRITE_METHODS -> BEADS_WRITE
         method in WRAPPER_RECORD_READ_METHODS -> CHAT_READ
         method in WRAPPER_RECORD_WRITE_METHODS -> WORKACTIVITY_REPORT
-        method in CHAT_READ_METHODS -> CHAT_READ
+        method in CHAT_READ_METHODS || method in WebPushWire.METHODS -> CHAT_READ
         // letta-mobile-bzvro.37: the workspace relay's explicit allowlist.
         method in WorkspaceRelayMethod.methods -> forWorkspaceMethod(requireNotNull(WorkspaceRelayMethod.forMethod(method)))
         // P0.5 (audit): read-only server metadata (providers, goals, groups,
