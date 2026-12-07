@@ -95,6 +95,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Shared-module layering ratchet](architecture/shared-layering-ratchet.md)
 - [Timeline history snapshot and reconcile policy](architecture/timeline-rest-snapshot-policy.md)
 - [Typed ids and the id ratchets](architecture/typed-ids-and-id-ratchets.md)
+- [Encrypted Web Push for paired Baken phones](architecture/webpush_notifications_brief.md)
 
 ### deploy
 
