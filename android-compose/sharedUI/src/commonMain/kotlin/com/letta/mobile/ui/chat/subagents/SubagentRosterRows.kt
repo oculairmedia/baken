@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.data.subagents.SubagentRosterItem
 import com.letta.mobile.data.subagents.SubagentRosterStatus
@@ -212,9 +214,40 @@ fun ProvideComposerSubagents(
         projectSubagentRoster(scoped, Clock.System.now().toEpochMilliseconds()).running.map { item ->
             ComposerTaskRow(item.key, setOfNotNull(item.toolCallId, entriesByKey[item.key]?.taskId)) { stop ->
                 val onOpen = open?.let { action -> { action(item.toolCallId, item.childAgentId, item.title) } }
-                RunningCard(item, onOpenConversation = null, onDismiss = null, onOpen = onOpen, trailingAction = stop)
+                ComposerSubagentRow(item, onOpen, stop)
             }
         }
     }
     ProvideComposerTaskRows(rows, content)
+}
+
+/** A compact shelf entry; the full roster and todo sheet remain the details surfaces. */
+@Composable
+private fun ComposerSubagentRow(
+    item: SubagentRosterItem,
+    onOpen: (() -> Unit)?,
+    trailingAction: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag("composer_task_${item.key}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).semantics { stateDescription = statusWord(item.status) }.then(
+                if (onOpen == null) Modifier else Modifier.lettaClickable(
+                    role = Role.Button,
+                    onClickLabel = "Open task details",
+                    target = LettaClickTarget.Inline,
+                    onClick = onOpen,
+                ),
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        ) {
+            RosterStatusGlyph(item.status)
+            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+        }
+        trailingAction()
+    }
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,15 +27,18 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.ui.components.disclosure.LettaDisclosureHeader
-import com.letta.mobile.ui.components.row.LettaHangingRow
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
-import com.letta.mobile.ui.components.foundation.LettaChip
 import com.letta.mobile.ui.components.foundation.LettaClickTarget
 import com.letta.mobile.ui.chat.ChatColumnMaxWidth
 import com.letta.mobile.ui.host.LettaConfirmPane
 import com.letta.mobile.ui.host.LettaConfirmRequest
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.icons.LettaIcons
+import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.ui.components.foundation.StatusGlyph
+import com.letta.mobile.ui.components.line.StatusTone
+import com.letta.mobile.ui.components.foundation.lettaClickable
+import androidx.compose.ui.semantics.Role
 
 /** The shared composer shelf for active App Server `device_status.background_processes`. */
 @Composable
@@ -72,7 +74,7 @@ internal fun RunningTasksDisclosure(
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (expanded) {
-            LazyColumn(Modifier.heightIn(max = 176.dp).padding(horizontal = LettaDimens.Space.sm)) {
+            LazyColumn(Modifier.heightIn(max = 176.dp)) {
                 items(remaining, key = { "process:${it.id}" }) { process ->
                     BackgroundProcessItem(
                         process = process,
@@ -105,22 +107,20 @@ private fun BackgroundProcessItem(
     val description = process.description?.lineSequence()?.firstOrNull()
         ?.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
         ?.trim()?.take(80)?.takeIf { it.isNotEmpty() }
-    LettaHangingRow(
-        modifier = modifier.padding(vertical = LettaDimens.Space.xs),
-        leading = { Text(kindLabel, style = MaterialTheme.typography.labelSmall) },
-    ) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
+            modifier = Modifier.weight(1f).testTag("process_item_${process.id}").then(
+                if (onClick == null) Modifier else Modifier.lettaClickable(
+                    role = Role.Button, target = LettaClickTarget.Inline, onClick = onClick,
+                ),
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
-            LettaChip(
-                text = description ?: kindLabel,
-                target = LettaClickTarget.Inline,
-                onClick = onClick,
-                modifier = Modifier.weight(1f).testTag("process_item_${process.id}"),
-            )
-            ProcessStopControl(process.id, onStop)
+            StatusGlyph(tone = StatusTone.Working, contentDescription = "$kindLabel running", size = LettaDimens.Control.icon)
+            Text(description ?: kindLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
         }
+        ProcessStopControl(process.id, onStop)
     }
 }
 

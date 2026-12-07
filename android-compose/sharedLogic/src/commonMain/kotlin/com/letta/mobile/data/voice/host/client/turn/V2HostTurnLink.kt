@@ -41,13 +41,24 @@ import kotlin.io.encoding.Base64
 class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
     override fun startTurn(request: HostTurnRequest): Flow<HostTurnItem> = flow {
         val decoder = FrameDecoder()
+        var terminal = false
         try {
+            if (request.selectDevice) {
+                val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", false) })
+                if (!selection.success) throw HostTurnException(codeOf(selection.error))
+            }
             link.stream(TURN_START, paramsOf(request)).collect { frame ->
+                if (terminal) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)
                 when (frame.text("type")) {
                     STREAM_FRAME -> decoder.frame(frame).forEach { emit(it) }
-                    RESPONSE -> emit(decoder.response(frame))
+                    RESPONSE -> {
+                        val result = decoder.response(frame)
+                        terminal = true
+                        emit(result)
+                    }
                 }
             }
+            if (!terminal) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: HostTurnException) {
@@ -149,8 +160,8 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
         }
 
         private fun accepted(frame: JsonObject): List<HostTurnItem> {
-            val agent = frame.text("agent_id") ?: return emptyList()
-            val conversation = frame.text("conversation_id") ?: return emptyList()
+            val agent = frame.text("agent_id")?.takeIf { it.isNotBlank() } ?: throw bad()
+            val conversation = frame.text("conversation_id")?.takeIf { it.isNotBlank() } ?: throw bad()
             return listOf(HostTurnItem.Accepted(HostAgentRef(agent), HostConversationRef(conversation), frame.flag("duplicate")))
         }
 
@@ -205,6 +216,7 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
             "quick_action" -> TurnEnd.QUICK_ACTION
             "escalated" -> TurnEnd.ESCALATED
             "agent_unavailable" -> TurnEnd.AGENT_UNAVAILABLE
+            null, "" -> throw bad()
             else -> TurnEnd.ANSWERED
         }
 
@@ -226,7 +238,7 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
 
         /** The voice loop's code for a failed response's `error`: the contract's v2 codes first, then v1's (and the transport's). */
         fun codeOf(error: String?): VoiceErrorCode = when (error) {
-            "voice.v2.standby" -> VoiceErrorCode.BUSY
+            "voice.v2.standby" -> VoiceErrorCode.DEVICE_NOT_SELECTED
             "voice.v2.no_target" -> VoiceErrorCode.UNAVAILABLE
             "voice.v2.unknown_phrase", "voice.v2.unknown_model", UNKNOWN_TURN -> VoiceErrorCode.REJECTED
             "voice.v2.call_ended" -> VoiceErrorCode.CANCELLED

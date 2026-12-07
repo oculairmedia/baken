@@ -18,8 +18,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toAwtImage
+import java.io.File
+import javax.imageio.ImageIO
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
 import com.letta.mobile.data.model.SubagentEntry
+import com.letta.mobile.data.model.SubagentActivitySnapshot
 import com.letta.mobile.ui.chat.subagents.ProvideComposerSubagents
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
@@ -28,6 +37,41 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BackgroundProcessShelfUiTest {
+    @Test
+    fun twoLongTasksStaySingleLineAndOpenTheirOwnDetails() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val entries = listOf(
+            SubagentEntry("first", "Review the very long first running task description for a narrow phone", status = "running",
+                subagentAgentId = "parent", activity = SubagentActivitySnapshot(lines = listOf("secret tool command")), totalTokens = 1000),
+            SubagentEntry("second", "Review the very long second running task description for a narrow phone", status = "running",
+                parentAgentId = "parent", activity = SubagentActivitySnapshot(lines = listOf("another tool command"))),
+        )
+        setPointerContent {
+            MaterialTheme {
+                ProvideComposerSubagents("conversation", entries, { id, _, _ -> opened += id }) {
+                    BackgroundProcessShelf(emptyList(), {}, Modifier.width(280.dp))
+                }
+            }
+        }
+        val toggle = onNodeWithText("2 tasks running")
+        toggle.performClick()
+        val first = onNodeWithTag("composer_task_first")
+        val second = onNodeWithTag("composer_task_second")
+        val firstBounds = first.getUnclippedBoundsInRoot()
+        val secondBounds = second.getUnclippedBoundsInRoot()
+        onNodeWithText("secret tool command", substring = true).assertDoesNotExist()
+        onNodeWithText("another tool command", substring = true).assertDoesNotExist()
+        kotlin.test.assertEquals(firstBounds.left, secondBounds.left, "nested tasks must not indent in the shelf")
+        kotlin.test.assertTrue(firstBounds.bottom - firstBounds.top <= 48.dp, "first task must fit one compact row: $firstBounds")
+        kotlin.test.assertTrue(secondBounds.bottom - secondBounds.top <= 48.dp, "second task must fit one compact row: $secondBounds")
+        kotlin.test.assertTrue(secondBounds.top >= firstBounds.bottom)
+        ImageIO.write(onNodeWithTag("background_process_shelf").captureToImage().toAwtImage(), "png", File("/tmp/pr2902-single-line.png"))
+        onNodeWithText(entries[1].description).performClick()
+        runOnIdle { assertEquals(listOf("second"), opened) }
+        toggle.performClick()
+        first.assertDoesNotExist()
+        second.assertDoesNotExist()
+    }
     @Test
     fun mixedInventoryDeduplicatesAgentTaskAndOpensExactDispatch() = runComposeUiTest {
         val opened = mutableListOf<String>()

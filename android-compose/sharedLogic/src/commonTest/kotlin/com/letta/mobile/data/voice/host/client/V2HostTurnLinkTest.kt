@@ -38,9 +38,88 @@ class V2HostTurnLinkTest : FunSpec({
     val pcm = Base64.encode(ByteArray(8) { 1 })
     val request = HostTurnRequest(VoiceTurnRef("voice-1"), VoiceText("what is up"))
 
+
     fun link(frames: List<JsonObject>, host: FakeHostVoiceLink = FakeHostVoiceLink()): Pair<V2HostTurnLink, FakeHostVoiceLink> {
         host.frames = { flowOf(*frames.toTypedArray()) }
         return V2HostTurnLink(host) to host
+    }
+
+    test("an empty stream is not a completed turn") {
+        val (turns, _) = link(emptyList())
+        shouldThrow<HostTurnException> { turns.startTurn(request).toList() }.code shouldBe VoiceErrorCode.BAD_RESPONSE
+    }
+
+    test("device admission preserves owner and call contention across explicit and passive turns") {
+        for (owner in listOf<String?>(null, "desktop", "phone")) {
+            for (explicit in listOf(false, true)) {
+                for (callBusy in listOf(false, true)) {
+                    var selected = owner
+                    val host = FakeHostVoiceLink().apply {
+                        answer = { method, params ->
+                            method shouldBe "voice.v2.device.select"
+                            params["takeover"]!!.jsonPrimitive.content shouldBe "false"
+                            if (selected == null || selected == "desktop") {
+                                selected = "desktop"
+                                HostVoiceReply(success = true)
+                            } else HostVoiceReply(success = false, error = "voice.v2.standby")
+                        }
+                        frames = {
+                            flowOf(when {
+                                selected != "desktop" -> failed("voice.v2.standby")
+                                callBusy -> failed("voice.busy")
+                                else -> done("answered")
+                            })
+                        }
+                    }
+                    val turns = V2HostTurnLink(host)
+                    val acceptedDevice = owner == "desktop" || (owner == null && explicit)
+                    if (!acceptedDevice || callBusy) {
+                        val error = shouldThrow<HostTurnException> {
+                            turns.startTurn(request.copy(selectDevice = explicit)).toList()
+                        }
+                        error.code shouldBe if (acceptedDevice) VoiceErrorCode.BUSY else VoiceErrorCode.DEVICE_NOT_SELECTED
+                    } else {
+                        turns.startTurn(request.copy(selectDevice = explicit)).toList() shouldContainExactly
+                            listOf(HostTurnItem.Done(TurnEnd.ANSWERED))
+                    }
+                    if (owner == "phone") selected shouldBe "phone"
+                    if (!explicit) selected shouldBe owner
+                }
+            }
+        }
+    }
+
+    test("malformed known acceptance and terminal frames fail closed") {
+        listOf(
+            listOf(stream(0, "accepted"), done("answered")),
+            listOf(frame("""{"type":"admin_rpc_response","success":true,"result":{}}""")),
+        ).forEach { frames ->
+            val (turns, _) = link(frames)
+            shouldThrow<HostTurnException> { turns.startTurn(request).toList() }.code shouldBe VoiceErrorCode.BAD_RESPONSE
+        }
+    }
+
+    test("explicit turns select without takeover before each utterance") {
+        val host = FakeHostVoiceLink().apply {
+            answer = { _, params ->
+                params["takeover"]!!.jsonPrimitive.content shouldBe "false"
+                HostVoiceReply(success = true)
+            }
+        }
+        val (turns, _) = link(listOf(done("answered")), host)
+        repeat(2) { turns.startTurn(request.copy(selectDevice = true)).toList() }
+        host.methods() shouldContainExactly listOf(
+            "voice.v2.device.select", "voice.v2.turn.start", "voice.v2.device.select", "voice.v2.turn.start",
+        )
+    }
+
+    test("a refused selection never starts or retries a turn") {
+        val host = FakeHostVoiceLink().apply {
+            answer = { _, _ -> HostVoiceReply(success = false, error = "voice.v2.standby") }
+        }
+        val (turns, _) = link(listOf(done("answered")), host)
+        shouldThrow<HostTurnException> { turns.startTurn(request.copy(selectDevice = true)).toList() }
+        host.methods() shouldContainExactly listOf("voice.v2.device.select")
     }
 
     test("an answered turn is decoded frame by frame, then done") {
@@ -131,7 +210,7 @@ class V2HostTurnLinkTest : FunSpec({
 
     test("a failed response becomes the voice loop's code for its error string") {
         mapOf(
-            "voice.v2.standby" to VoiceErrorCode.BUSY,
+            "voice.v2.standby" to VoiceErrorCode.DEVICE_NOT_SELECTED,
             "voice.v2.no_target" to VoiceErrorCode.UNAVAILABLE,
             "voice.consent_required" to VoiceErrorCode.PERMISSION_REQUIRED,
             "voice.busy" to VoiceErrorCode.BUSY,
