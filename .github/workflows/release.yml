@@ -613,7 +613,7 @@ jobs:
 
       - name: Generate Nucleus Windows and Linux update metadata
         id: generate-update-metadata
-        uses: NucleusFramework/Nucleus/.github/actions/generate-update-yml@v3.0.2
+        uses: NucleusFramework/Nucleus/.github/actions/generate-update-yml@0f2ad8a7b0318ebca255213c875100b87fcfffc7 # v3.0.2
         with:
           artifacts-path: update-input
           version: ${{ steps.update-metadata.outputs.version }}
