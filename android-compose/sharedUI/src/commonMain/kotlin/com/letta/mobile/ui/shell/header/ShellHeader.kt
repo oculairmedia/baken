@@ -108,6 +108,18 @@ fun ShellHeader(
     search: SearchSlot? = null,
     controls: HeaderControls = HeaderControls(),
 ) {
+    ShellHeaderWithLeadingControls(title, modifier, search, controls, leading = null)
+}
+
+/** Leading workspace controls stay visible while the rest of the header shows inline search. */
+@Composable
+internal fun ShellHeaderWithLeadingControls(
+    title: HeaderTitle,
+    modifier: Modifier,
+    search: SearchSlot?,
+    controls: HeaderControls,
+    leading: (@Composable () -> Unit)?,
+) {
     val touch = LocalLettaHost.current.input == LettaInput.Touch
     val mode = rememberHeaderSearchMode(search, touch)
     Row(
@@ -117,11 +129,12 @@ fun ShellHeader(
             .testTag(ShellHeaderTags.HEADER),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leading?.invoke()
         val bar = mode.openBar
         if (bar != null) {
             ShellHeaderSearchBar(bar, onClose = mode::close)
         } else {
-            HeaderContent(title, controls) { HeaderSearchAffordance(search, mode, touch) }
+            HeaderContent(title, controls, hasLeadingControls = leading != null) { HeaderSearchAffordance(search, mode, touch) }
         }
     }
 }
@@ -164,10 +177,16 @@ private fun HeaderSearchAffordance(search: SearchSlot?, mode: HeaderSearchMode, 
 
 /** The header at rest: nav, title, the free width, the search affordance, then the actions. */
 @Composable
-private fun RowScope.HeaderContent(title: HeaderTitle, controls: HeaderControls, searchAffordance: @Composable () -> Unit) {
-    HeaderNavSlot(controls.nav)
-    // After a nav control the title keeps a small gap from it; with none it starts on the page gutter.
-    val titleStart = if (controls.nav == HeaderNav.None) 0.dp else LettaDimens.Space.xs
+private fun RowScope.HeaderContent(
+    title: HeaderTitle,
+    controls: HeaderControls,
+    hasLeadingControls: Boolean,
+    searchAffordance: @Composable () -> Unit,
+) {
+    val hasNavControl = controls.nav != HeaderNav.None
+    if (hasNavControl || !hasLeadingControls) HeaderNavSlot(controls.nav)
+    // A bare header uses the page gutter; controls use a small gap before the title.
+    val titleStart = if (hasLeadingControls || hasNavControl) LettaDimens.Space.xs else 0.dp
     if (title is HeaderTitle.Custom && title.fill) {
         HeaderTitleSlot(title, titleStart)
     } else {

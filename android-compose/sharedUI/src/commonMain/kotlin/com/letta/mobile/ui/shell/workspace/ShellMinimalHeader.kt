@@ -24,8 +24,7 @@ import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.header.HeaderAction
 import com.letta.mobile.ui.shell.header.HeaderControls
 import com.letta.mobile.ui.shell.header.HeaderTitle
-import com.letta.mobile.ui.shell.header.SearchSlot
-import com.letta.mobile.ui.shell.header.ShellHeader
+import com.letta.mobile.ui.shell.header.ShellHeaderWithLeadingControls
 import com.letta.mobile.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -43,9 +42,8 @@ data class ShellMinimalHeader(
 
 @Composable
 internal fun ShellMinimalWorkspaceHeader(
+    state: ShellWorkspaceHeaderState,
     minimal: ShellMinimalHeader,
-    title: String?,
-    search: SearchSlot?,
     modifier: Modifier = Modifier,
 ) {
     // The minimal header is the compact window's: hoisted into a desktop title bar it sits outside
@@ -53,12 +51,13 @@ internal fun ShellMinimalWorkspaceHeader(
     // its title takes the compact page's gutter even over a wide window's phone preview.
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
-            ShellHeader(
+            ShellHeaderWithLeadingControls(
+                leading = { ShellHistoryButtons(state.history) },
                 title = minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
-                    ?: HeaderTitle.Text(title ?: Brand.NAME),
+                    ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
-                search = search,
+                search = state.search,
                 controls = HeaderControls(actions = listOf(HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) })),
             )
         }
