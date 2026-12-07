@@ -33,16 +33,15 @@ use core_placement::pipeline::{
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
 use core_projection::lint::SecretScanner;
-use core_projection::materialize::install;
-use core_projection::{
-    BackendWatcher, Gitoxide, Materialized, Materializer, NodeGitConfig, StoreExporter, diff_lines,
-};
+use core_projection::{BackendWatcher, Gitoxide, Materialized, StoreExporter, diff_lines};
 use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce};
 use crate::node::{Inner, NodeError};
+
+mod target_projection;
 
 /// Checkpoint after this many entries (E4).
 const CHECKPOINT_EVERY_ENTRIES: u64 = 500;
@@ -1305,7 +1304,7 @@ impl<S: Store + 'static> Actor<S> {
         let source = self.target.as_ref()?.source;
         match action {
             TargetAction::Materialize { checkpoint } => {
-                let matches = self.materialize_staging(checkpoint).unwrap_or(false);
+                let matches = self.materialize_staging(checkpoint).await.unwrap_or(false);
                 Some(TargetEvent::Materialized { matches })
             }
             TargetAction::SendVerified(checkpoint) => {
@@ -1356,20 +1355,7 @@ impl<S: Store + 'static> Actor<S> {
                 }
             }
             TargetAction::TakeOver => {
-                let (staging, materialized) = {
-                    let target = self.target.as_mut()?;
-                    (target.staging.clone(), target.materialized.take()?)
-                };
-                let backend = self.inner.config.backend_dir.clone();
-                let installed = tokio::task::spawn_blocking(move || {
-                    install(&staging, &backend, &materialized)?;
-                    let _ = std::fs::remove_dir_all(staging);
-                    Ok::<_, core_projection::ProjectionError>(())
-                })
-                .await;
-                if matches!(installed, Ok(Ok(()))) {
-                    let _ = self.become_holder().await;
-                }
+                self.install_verified_target().await;
                 None
             }
             TargetAction::DiscardStaging => {
@@ -1390,40 +1376,50 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    /// Materializes the canonical line up to `checkpoint` into staging and compares it with the
-    /// checkpoint's manifest and refs.
-    fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
-        let line = self.inner.canonical(self.log_id, Some(checkpoint.seq))?;
-        let expected = match line.last() {
-            Some((pos, Payload::Checkpoint(cp))) if *pos == checkpoint => cp.clone(),
-            _ => return Ok(false),
+    async fn install_verified_target(&mut self) {
+        let Some((staging, checked)) = self.target.as_mut().and_then(|target| {
+            target
+                .materialized
+                .take()
+                .map(|checked| (target.staging.clone(), checked))
+        }) else {
+            return;
         };
+        let backend = self.inner.config.backend_dir.clone();
+        let installed = tokio::task::spawn_blocking(move || {
+            target_projection::install_stage(&staging, &backend, &checked)
+        })
+        .await;
+        if matches!(installed, Ok(Ok(()))) {
+            let _ = self.become_holder().await;
+        }
+    }
+
+    /// Materializes the canonical line through its checkpoint while the actor awaits the result.
+    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
         let staging = self
             .target
             .as_ref()
             .ok_or(NodeError::Stopped)?
             .staging
             .clone();
-        if staging.exists() {
-            std::fs::remove_dir_all(&staging).map_err(|e| NodeError::Refused(e.to_string()))?;
-        }
-        let materializer = Materializer::new(
-            Gitoxide,
-            NodeGitConfig {
-                hooks_path: Some(self.inner.config.hooks_dir()),
-            },
-        );
-        let materialized = materializer.materialize(line.iter().map(|(_, p)| p), &staging)?;
-        let verdict = materialized.verify(&expected);
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
+        let checked = tokio::task::spawn_blocking(move || {
+            target_projection::stage_checkpoint(&inner, log_id, &staging, checkpoint)
+        })
+        .await
+        .map_err(|_| NodeError::Stopped)??;
+        let Some(checked) = checked else {
+            return Ok(false);
+        };
         let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
-        target.materialized = Some(materialized);
-        match verdict {
-            Ok(()) => Ok(true),
-            Err(mismatch) => {
-                target.mismatch = Some(mismatch);
-                Ok(false)
-            }
+        target.materialized = Some(checked.materialized);
+        if let Some(mismatch) = checked.mismatch {
+            target.mismatch = Some(mismatch);
+            return Ok(false);
         }
+        Ok(true)
     }
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----
@@ -1534,20 +1530,7 @@ impl<S: Store + 'static> Actor<S> {
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
         tokio::task::spawn_blocking(move || {
-            if staging.exists() {
-                std::fs::remove_dir_all(&staging).map_err(|e| NodeError::Refused(e.to_string()))?;
-            }
-            let line = inner.canonical(log_id, None)?;
-            let materializer = Materializer::new(
-                Gitoxide,
-                NodeGitConfig {
-                    hooks_path: Some(inner.config.hooks_dir()),
-                },
-            );
-            let materialized = materializer.materialize(line.iter().map(|(_, p)| p), &staging)?;
-            install(&staging, &inner.config.backend_dir, &materialized)?;
-            let _ = std::fs::remove_dir_all(staging);
-            Ok::<_, NodeError>(())
+            target_projection::install_canonical_stage(&inner, log_id, &staging)
         })
         .await
         .map_err(|_| NodeError::Stopped)??;
