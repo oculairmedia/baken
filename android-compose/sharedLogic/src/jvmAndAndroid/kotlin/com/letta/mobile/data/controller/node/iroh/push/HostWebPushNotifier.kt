@@ -9,7 +9,6 @@ import com.letta.mobile.data.controller.node.iroh.feed.reply.SettledJournalReply
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.runtime.PendingApprovalDetails
 import com.letta.mobile.data.runtime.TurnRuntimeKey
-import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.encodeToString
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -105,8 +103,7 @@ internal class HostWebPushNotifier(
         notification: WebPushNotification,
         outboxes: MutableMap<String, DeviceOutbox>,
     ) = isolate("fanout") {
-        val payload = LettaJson.wire.encodeToString(notification.card).encodeToByteArray()
-        if (payload.size > MAX_PAYLOAD_BYTES) {
+        val payload = notification.card.encodeBounded() ?: run {
             Telemetry.event(TAG, "event.payload_too_large")
             return@isolate
         }
@@ -219,4 +216,3 @@ private const val MAX_DEVICES = 64
 private const val PENDING_NOTIFICATIONS = 32
 private const val PENDING_PER_DEVICE = 8
 private const val MAX_TRACKED_APPROVALS = 256
-private const val MAX_PAYLOAD_BYTES = 1_500

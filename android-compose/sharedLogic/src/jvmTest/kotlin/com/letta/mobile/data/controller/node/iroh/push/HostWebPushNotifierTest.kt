@@ -16,6 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.encodeToString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -87,6 +88,43 @@ class HostWebPushNotifierTest {
         assertEquals(topic, fixture.deliveries.last().topic)
         assertTrue(topic.matches(Regex("[A-Za-z0-9_-]{1,32}")))
         assertTrue(fixture.deliveries.all { it.ttlSeconds == 3_600 })
+    }
+
+    @Test
+    fun oversizedOptionalTextDoesNotDropRepliesOrApprovals() = runTest {
+        val fixture = Fixture()
+        fixture.subscribe("phone")
+        val notifier = fixture.start(this)
+        val preview = ("😀" + '\u0001'.toString().repeat(12)).repeat(32)
+        val approval = PendingApprovalDetails("request-1", "tool-1", "\"".repeat(800))
+        notifier.onSettledReply(KEY, SettledJournalReply("message-1", "run-1", preview))
+        fixture.approvals.value = mapOf(TurnRuntimeKey("agent-a", "conv-a") to listOf(approval))
+        runCurrent()
+
+        val cards = fixture.deliveries.map { it.card }
+        val reply = cards.filterIsInstance<WebPushCard.TurnReply>().single()
+        assertEquals("message-1", reply.messageId)
+        assertEquals("run-1", reply.runId)
+        assertEquals("conv-a", reply.conversationId)
+        assertTrue(reply.preview.endsWith("…") && preview.startsWith(reply.preview.dropLast(1)))
+        assertFalse(reply.preview.dropLast(1).last().isHighSurrogate())
+        val card = cards.filterIsInstance<WebPushCard.ApprovalNeeded>().single()
+        assertEquals("request-1", card.requestId)
+        assertEquals("agent-a", card.agentId)
+        assertNull(card.toolName)
+        assertTrue(cards.all { LettaJson.wire.encodeToString(it).encodeToByteArray().size <= 1_500 })
+    }
+
+    @Test
+    fun aCardWithAnOversizedIdentifierIsDroppedWithoutRewritingIt() = runTest {
+        val fixture = Fixture()
+        fixture.subscribe("phone")
+        val notifier = fixture.start(this)
+
+        notifier.onSettledReply(KEY, SettledJournalReply("m".repeat(1_500), "run-1", "A reply"))
+        runCurrent()
+
+        assertTrue(fixture.deliveries.isEmpty())
     }
 
     @Test
