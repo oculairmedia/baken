@@ -8,8 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
-import com.letta.mobile.channel.push.AndroidBackgroundPush
-import com.letta.mobile.channel.push.AndroidPushTransport
+import com.letta.mobile.data.push.PushTransport
 import com.letta.mobile.data.clientstore.BackgroundPushPreferences
 import com.letta.mobile.data.push.PushTransportStatus
 import com.letta.mobile.data.push.policy.BackgroundPushPreference
@@ -97,7 +96,7 @@ class ChatPushAlarmReceiverTest {
     private fun bindDelivery(mode: BackgroundPushPreference, status: PushTransportStatus) {
         val settings = InMemorySecureSettingsStore()
         BackgroundPushPreferences(settings).set(mode)
-        val transport = mockk<AndroidPushTransport>()
+        val transport = mockk<PushTransport>()
         every { transport.status } returns MutableStateFlow(status)
         val delivery = AndroidBackgroundPush(context, transport, settings, mockk(), mockk())
         every { context.backgroundPushController() } returns delivery

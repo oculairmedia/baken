@@ -49,7 +49,6 @@ class AndroidApprovalAttention @Inject constructor(
     }
 }
 
-/** Looking at [conversationId] means the app is started and that conversation is the visible one. */
 internal fun foregroundFocus(
     tracker: CurrentConversationTracker,
     appStarted: () -> Boolean = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
