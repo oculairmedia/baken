@@ -54,6 +54,8 @@ internal fun rememberPlacementTabs(store: ShellLayoutConfigStore?): ShellPlaceme
 
 internal expect fun browserPaneSupported(): Boolean
 
+internal val LocalBrowserSupport = staticCompositionLocalOf<() -> Boolean> { ::browserPaneSupported }
+
 @Composable
 internal expect fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?)
 
@@ -76,31 +78,29 @@ internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
     val store = LocalBrowserLayout.current
     val external = LocalUriHandler.current
     val tabs = LocalPlacementTabs.current
-    if (store == null || !browserPaneSupported()) {
-        content()
-        return
-    }
+    val supported = LocalBrowserSupport.current()
     val handler = object : UriHandler {
         override fun openUri(uri: String) {
+            if (!isBrowserUrl(uri)) return external.openUri(uri)
+            if (store == null || !supported) {
+                println("ShellBrowser external: ${if (store == null) "missing_layout" else "unsupported_provider"}")
+                return external.openUri(uri)
+            }
             val slot = ModuleSlot(ShellViews.BROWSER, uri)
             val layout = store.config.value
-            if (isBrowserUrl(uri)) {
-                if (slot in layout.sideLane() || slot in layout.mainLane()) {
-                    tabs?.reveal(slot)
-                    return
-                }
-                if (store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) {
-                    tabs?.reveal(slot)
-                    return
-                }
+            val existing = slot in layout.sideLane() || slot in layout.mainLane()
+            if (existing || store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) {
+                tabs?.reveal(slot)
+                return
             }
+            println("ShellBrowser external: placement_rejected")
             external.openUri(uri)
         }
     }
-    val background: ((String) -> Unit)? = tabs?.let { placement ->
+    val background: ((String) -> Unit)? = tabs?.takeIf { supported && store != null }?.let { placement ->
         { uri ->
             val slot = ModuleSlot(ShellViews.BROWSER, uri)
-            if (isBrowserUrl(uri) && store.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot))) placement.add(slot)
+            if (isBrowserUrl(uri) && store?.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot)) == true) placement.add(slot)
         }
     }
     CompositionLocalProvider(
