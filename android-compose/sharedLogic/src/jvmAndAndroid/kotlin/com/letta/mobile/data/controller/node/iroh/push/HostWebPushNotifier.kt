@@ -87,16 +87,23 @@ internal class HostWebPushNotifier(
         approvals.collect { snapshot ->
             seen.removeAll { !it.isParked(snapshot) }
             for ((runtime, details) in snapshot) {
-                for (detail in details) {
-                    if (seen.size == MAX_TRACKED_APPROVALS) return@collect
-                    val token = PushApprovalToken(runtime, detail.approvalId)
-                    if (token in seen) continue
-                    val notification = WebPushNotification.approval(runtime, detail) ?: continue
-                    if (!offer(notification)) return@collect
-                    seen += token
-                }
+                if (!details.all { offerNewApproval(runtime, it, seen) }) break
             }
         }
+    }
+
+    private fun offerNewApproval(
+        runtime: TurnRuntimeKey,
+        detail: PendingApprovalDetails,
+        seen: MutableSet<PushApprovalToken>,
+    ): Boolean {
+        if (seen.size == MAX_TRACKED_APPROVALS) return false
+        val token = PushApprovalToken(runtime, detail.approvalId)
+        if (token in seen) return true
+        val notification = WebPushNotification.approval(runtime, detail) ?: return true
+        if (!offer(notification)) return false
+        seen += token
+        return true
     }
 
     private fun CoroutineScope.fanOut(

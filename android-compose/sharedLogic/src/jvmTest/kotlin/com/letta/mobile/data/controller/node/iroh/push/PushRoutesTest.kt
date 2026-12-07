@@ -128,7 +128,7 @@ class PushRoutesTest {
             listOf(InetAddress.getByAddress(byteArrayOf(8, 8, 4, 4)))
         })
         val router = AdminRpcRouter().also {
-            jvmPushEnrollmentRoutes(key, store, generations::get, validator, transport).register(it)
+            PushRoutes.forHost(key, store, generations::get, jvmPushEnrollmentPolicy(validator, transport)).register(it)
         }
         for (target in listOf(origin, pinned)) {
             proxiedTarget = target
