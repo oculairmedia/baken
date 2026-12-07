@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.chat.fontscale
 
+import com.letta.mobile.ui.input.zoomFactorOrNull
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -41,7 +42,7 @@ internal fun consumeChatFontZoom(event: PointerEvent, current: Float, zoomRegion
     val change = event.changes.firstOrNull()?.takeUnless { it.isConsumed } ?: return null
     if (zoomRegions.contains(change.position)) return null
     val next = when (event.type) {
-        PointerEventType.ScaleChange -> change.scaleFactor.takeUnless { it == 1f }?.let { factor ->
+        PointerEventType.ScaleChange -> change.zoomFactorOrNull()?.let { factor ->
             (current * factor).coerceIn(ChatFontScale.MIN, ChatFontScale.MAX)
         }
         PointerEventType.Scroll -> wheelFontScale(event, current)

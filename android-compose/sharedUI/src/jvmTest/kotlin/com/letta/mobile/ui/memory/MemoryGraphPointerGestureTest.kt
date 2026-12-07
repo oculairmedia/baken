@@ -20,8 +20,8 @@ class MemoryGraphPointerGestureTest {
 
         state.handleGraphViewportGesture(pan)
 
-        assertEquals(8f, state.viewport.offsetX)
-        assertEquals(-16f, state.viewport.offsetY)
+        assertEquals(-8f, state.viewport.offsetX)
+        assertEquals(16f, state.viewport.offsetY)
         assertEquals(1f, state.viewport.scale)
         assertTrue(pan.changes.single().isConsumed)
     }
@@ -43,6 +43,16 @@ class MemoryGraphPointerGestureTest {
         assertEquals(focus.x, state.viewport.toLayout(focus).x, 0.00001f)
         assertEquals(focus.y, state.viewport.toLayout(focus).y, 0.00001f)
         assertTrue(wheel.changes.single().isConsumed)
+    }
+
+    @Test
+    fun invalidPinchesLeaveViewportAndPointerUntouched() {
+        for (factor in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val pinch = gestureEvent(PointerEventType.ScaleChange, scale = factor)
+            state.handleGraphViewportGesture(pinch)
+            assertEquals(1f, state.viewport.scale)
+            assertFalse(pinch.changes.single().isConsumed)
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.phone.playground
 
+import com.letta.mobile.ui.window.fitPhonePreviewWindow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -285,10 +286,7 @@ private fun playgroundWindowSize(panes: Int): DpSize {
     val width = LIST_WIDTH.value + panes * (paneWidth + GAP_DP) + GAP_DP
     val height = device.heightDp * zoom + FRAME.value * 2 + LABEL_HEIGHT.value + GAP_DP * 2 + TITLE_BAR_DP
     // Never larger than the usable screen; the panes shrink to fit whatever the window is.
-    val usable = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
-    val maxWidth = usable?.width?.toFloat() ?: width
-    val maxHeight = usable?.height?.toFloat() ?: height
-    return DpSize(minOf(width, maxWidth).dp, minOf(height, maxHeight).dp)
+    return fitPhonePreviewWindow(DpSize(width.dp, height.dp))
 }
 
 private const val MAX_PANES = 3
