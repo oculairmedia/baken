@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.compositionLocalOf
@@ -143,7 +144,8 @@ internal fun ComposerTextField(
 ) {
     LocalComposerLifecycleProbe.current?.invoke()
     val text = model.composer.text
-    var fieldValue by remember { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
+    val fieldState = remember { mutableStateOf(TextFieldValue(text, selection = TextRange(text.length))) }
+    var fieldValue by fieldState
     LaunchedEffect(text) { fieldValue = reconcileComposerFieldValue(fieldValue, text) }
     // letta-mobile-bglj6.1.23: greyed and unfocusable while the owner takes no input (legacy canSendMessages).
     val enabled = model.composer.acceptsInput
@@ -161,23 +163,8 @@ internal fun ComposerTextField(
     }
     // A keyboard send (IME action, Enter) launches the flight like the bar's button does.
     val sendFromKeyboard = composerKeyboardSend(model)
-    // The mascot being typed to listens to the cadence (letta-mobile-te3n1.1); only the primary field counts.
-    val mascots = LocalMascotRegistry.current
-    val (pasteError, textError) = composerTextErrors()
+    val applyEdit = composerFieldEdit(model, fieldState, primary)
     val shown = fieldShownBesideFlight(LocalSendFlight.current?.flight, fieldValue)
-    val applyEdit: (TextFieldValue) -> Unit = applyEdit@{ next ->
-        rejectedTextMessage(fieldValue, next.text, pasteError, textError)?.let {
-            return@applyEdit model.actions.reportComposerError(it)
-        }
-        fieldValue = next
-        if (next.text != text) {
-            model.actions.updateComposerText(next.text)
-            if (model.composer.error == pasteError || model.composer.error == textError) {
-                model.actions.clearComposerError()
-            }
-            if (primary) mascots.noteComposerKeystroke()
-        }
-    }
     SpellcheckTextField(
         value = shown.text,
         onCorrection = { correction -> applyComposerCorrection(shown, fieldValue, correction, applyEdit) },
@@ -212,6 +199,31 @@ internal fun ComposerTextField(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun composerFieldEdit(
+    model: ComposerModel,
+    fieldState: MutableState<TextFieldValue>,
+    primary: Boolean,
+): (TextFieldValue) -> Unit {
+    val text = model.composer.text
+    // Only the primary composer sends keystrokes to the mascot.
+    val mascots = LocalMascotRegistry.current
+    val (pasteError, textError) = composerTextErrors()
+    return applyEdit@{ next ->
+        rejectedTextMessage(fieldState.value, next.text, pasteError, textError)?.let {
+            return@applyEdit model.actions.reportComposerError(it)
+        }
+        fieldState.value = next
+        if (next.text != text) {
+            model.actions.updateComposerText(next.text)
+            if (model.composer.error == pasteError || model.composer.error == textError) {
+                model.actions.clearComposerError()
+            }
+            if (primary) mascots.noteComposerKeystroke()
+        }
     }
 }
 

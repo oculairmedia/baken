@@ -36,7 +36,10 @@ internal class NucleusDesktopUpdater(
         verifiedInstaller = null
         stateFlow.value = DesktopUpdateState(DesktopUpdatePhase.Checking)
         if (!updater.isUpdateSupported()) {
-            stateFlow.value = DesktopUpdateState(DesktopUpdatePhase.Unsupported, message = "Updates are managed externally for this build type.")
+            stateFlow.value = DesktopUpdateState(
+                DesktopUpdatePhase.Unsupported,
+                message = "Updates are managed externally for this build type.",
+            )
             return@launchAction
         }
 

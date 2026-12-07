@@ -23,7 +23,11 @@ class DesktopLoginStatus private constructor(private val autoLaunch: AutoLaunchS
 
     fun settings(startHidden: Boolean, actions: DesktopLoginActions): SettingsSectionModel {
         val enabled = autoLaunch == AutoLaunchState.ENABLED || autoLaunch == AutoLaunchState.ENABLED_BY_POLICY
-        val externallyLocked = autoLaunch in setOf(AutoLaunchState.DISABLED_BY_USER, AutoLaunchState.DISABLED_BY_POLICY, AutoLaunchState.ENABLED_BY_POLICY)
+        val externallyLocked = autoLaunch in setOf(
+            AutoLaunchState.DISABLED_BY_USER,
+            AutoLaunchState.DISABLED_BY_POLICY,
+            AutoLaunchState.ENABLED_BY_POLICY,
+        )
         return SettingsSectionModel(
             key = "desktop-auto-launch",
             title = "Start at login",

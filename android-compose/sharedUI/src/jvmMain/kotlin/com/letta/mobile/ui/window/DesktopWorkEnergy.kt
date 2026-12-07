@@ -5,15 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import dev.nucleusframework.energymanager.AwakeMode
 import dev.nucleusframework.energymanager.EnergyManager
 
-/** Energy requests for one active interval of desktop agent work. */
-interface DesktopEnergyPolicy {
-    /** Acquires an independent system-only request, closed when the work interval ends. */
-    fun acquireSystemAwake(): AutoCloseable
-
-    /** Enables or disables the light idle efficiency setting. */
-    fun setLightEfficiency(enabled: Boolean)
-}
-
 private object NucleusDesktopEnergyPolicy : DesktopEnergyPolicy {
     override fun acquireSystemAwake(): AutoCloseable = EnergyManager.acquireAwake(AwakeMode.SYSTEM_ONLY)
 
