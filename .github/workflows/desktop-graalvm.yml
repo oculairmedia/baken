@@ -234,17 +234,17 @@ jobs:
           NATIVE_ARGS: ${{ inputs.native_args }}
           BUILD_LINUX_DEB: ${{ inputs.linux_deb }}
         run: |
+          gradle_args=(--no-configuration-cache)
+          properties=(-PnucleusGraalvm=true)
           if [ "$RUNNER_OS" = "Windows" ]; then
             # Git Bash puts its own /usr/bin/link (coreutils) ahead of MSVC's link.exe, and cargo's
             # MSVC target then links the native Rust crates with it. MSVC's tool directory goes first.
             msvc_bin="$(dirname "$(command -v cl.exe)")"
             export PATH="$msvc_bin:$PATH"
+            tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
             read -r -a ab <<< "${NATIVE_ARGS:-}"
-            ./gradlew --no-configuration-cache :desktop:packageGraalvmExe :desktop:packageGraalvmMsi \
-              -PnucleusGraalvm=true "${ab[@]}"
           else
             tasks=(:desktop:packageGraalvmAppImage)
-            properties=(-PnucleusGraalvm=true)
             if [ "$BUILD_LINUX_DEB" = "true" ]; then
               tasks+=(:desktop:packageGraalvmDeb)
               properties+=(-PdesktopLinuxDeb=true)
@@ -263,37 +263,21 @@ jobs:
             rm -f -- "$args_file"
 
             # Finish JVM compilation and metadata in a single-use process before the native builder.
-            gradle_args=(--no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process)
+            gradle_args+=(--no-daemon -Pkotlin.compiler.execution.strategy=in-process)
             ./gradlew "${gradle_args[@]}" --max-workers=2 "-Dorg.gradle.jvmargs=$LINUX_NATIVE_PREP_JVM_ARGS" \
               :desktop:packageUberJarForCurrentOS :desktop:resolveGraalvmReachabilityMetadata \
               "${properties[@]}" "${ab[@]}"
 
-            native_memory_snapshot() {
-              date -u
-              awk '/^(MemAvailable|SwapFree):/' /proc/meminfo
-              if [[ -r /sys/fs/cgroup/memory.events ]]; then
-                cat /sys/fs/cgroup/memory.events
-              fi
-              ps -e -o pid,ppid,rss,comm --sort=-rss | sed -n '1,9p'
-              ps -eww -o args= | awk '/[o]rg.jetbrains.kotlin.daemon.KotlinCompileDaemon/{n++} END{print "Kotlin compiler daemons:", n+0}'
-            }
-            native_memory_snapshot
-            (while sleep 30; do native_memory_snapshot; done) &
+            vmstat -w 30 &
             monitor=$!
-            trap 'kill "$monitor" 2>/dev/null || true' EXIT
+            trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
 
-            # Caller-supplied nativeImageArgs replaces the default instead of receiving two heap limits.
-            native_limits=('-PnativeImageArgs=-J-Xmx9g --parallelism=2')
-            for arg in "${ab[@]}"; do
-              if [[ "$arg" == -PnativeImageArgs=* || "$arg" == nativeImageArgs=* ]]; then
-                native_limits=()
-                break
-              fi
-            done
+            # A caller's -PnativeImageArgs takes precedence over this packaging default.
+            export ORG_GRADLE_PROJECT_nativeImageArgs='-J-Xmx9g --parallelism=2'
             package_jvm='-Xmx2560m -XX:MaxMetaspaceSize=1024m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED'
-            ./gradlew "${gradle_args[@]}" --max-workers=1 "-Dorg.gradle.jvmargs=$package_jvm" \
-              "${tasks[@]}" "${properties[@]}" "${native_limits[@]}" "${ab[@]}"
+            gradle_args+=(--max-workers=1 "-Dorg.gradle.jvmargs=$package_jvm")
           fi
+          ./gradlew "${gradle_args[@]}" "${tasks[@]}" "${properties[@]}" "${ab[@]}"
 
       - name: Locate the native build
         id: native
