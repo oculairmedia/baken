@@ -1,5 +1,6 @@
 package com.letta.mobile.cli.process
 
+import com.letta.mobile.data.controller.node.iroh.push.JvmWebPushHostFactory
 import com.letta.mobile.data.node.JvmAppServerHttpClients
 import com.letta.mobile.data.node.NodeLog
 import com.letta.mobile.data.node.NodePorts
@@ -33,4 +34,5 @@ internal fun hostNodePorts(
     processIdentity = bindings.processIdentity(identitySource),
     toolsSocket = toolsSocket,
     runtimePatches = runtimePatches,
+    webPush = JvmWebPushHostFactory,
 )

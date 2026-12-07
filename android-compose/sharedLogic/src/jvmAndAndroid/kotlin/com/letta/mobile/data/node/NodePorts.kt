@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node
 
+import com.letta.mobile.data.controller.node.iroh.push.WebPushHostFactory
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import com.letta.mobile.data.subagents.AppServerProcessIdentity
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -52,6 +53,7 @@ fun interface AppServerHttpClients {
  * @property toolsSocket the local tools listener, [NodeToolsSocket.None] where there is none.
  * @property runtimePatches where the node reads the runtime patch set its App Server applied; unknown
  *   on hosts that do not see the App Server's boot output.
+ * @property webPush where a paired host opens its Web Push transport, absent on hosts without one.
  */
 class NodePorts(
     val httpClients: AppServerHttpClients,
@@ -59,4 +61,5 @@ class NodePorts(
     val processIdentity: AppServerProcessIdentity = AppServerProcessIdentity { null },
     val toolsSocket: NodeToolsSocket = NodeToolsSocket.None,
     val runtimePatches: RuntimePatchSetSource = RuntimePatchSetSource.Unknown,
+    val webPush: WebPushHostFactory? = null,
 )

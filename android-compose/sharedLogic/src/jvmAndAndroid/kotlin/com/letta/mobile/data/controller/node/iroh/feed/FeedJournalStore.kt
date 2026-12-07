@@ -6,6 +6,8 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.controller.node.iroh.InitiatorReplay
 import com.letta.mobile.data.controller.node.iroh.TurnJournal
 import com.letta.mobile.data.controller.node.iroh.TurnJournalWriter
+import com.letta.mobile.data.controller.node.iroh.feed.reply.JournalReplyPreview
+import com.letta.mobile.data.controller.node.iroh.feed.reply.SettledJournalReply
 import com.letta.mobile.data.feed.wire.FeedCursor
 import com.letta.mobile.data.feed.wire.FeedPage
 import com.letta.mobile.data.model.AgentId
@@ -63,6 +65,9 @@ class FeedJournalStore internal constructor(
      */
     @Volatile internal var onAppended: (JournalKey, Long) -> Unit = { _, _ -> }
 
+    /** A live settled reply, published outside the journal lock. This callback must not block. */
+    @Volatile internal var onSettledReply: ((JournalKey, SettledJournalReply) -> Unit)? = null
+
     private val editor = FeedLogEditor(files, retention, FeedEpoch(epoch))
     private val pager = FeedPager(FeedEpoch(epoch))
     private val logs = FeedLogCache(retention.maxLoadedLogs, floors, editor)
@@ -111,6 +116,7 @@ class FeedJournalStore internal constructor(
 
     private inner class JournalWriter(private val key: JournalKey, private val turn: JournalTurn) : TurnJournalWriter {
         private var opened = false
+        private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(turn.value) }
 
         /** The turn was closed here: a later detachment note must not reopen it. */
         private var finished = false
@@ -124,6 +130,7 @@ class FeedJournalStore internal constructor(
                     val head = heldLog().headSeq.value
                     val log = openLocked()
                     editor.append(log, turn, delta)
+                    if (onSettledReply != null) reply.observe(delta)
                     logs.touch(log)
                     logs.trim()
                     head
@@ -145,16 +152,25 @@ class FeedJournalStore internal constructor(
         }
 
         override fun close(terminalObserved: Boolean) = guarded("close") {
-            val before = synchronized(lock) {
-                if (!opened) return@synchronized null
+            val (before, settled) = synchronized(lock) {
+                if (!opened) return@guarded
+                val log = heldLog()
+                val head = log.headSeq.value
+                val firstClose = !finished
                 opened = false
                 finished = true
-                val head = heldLog().headSeq.value
-                editor.close(heldLog(), turn, TurnEnd(terminalObserved))
+                val settledTerminal = terminalObserved || log.turns[turn]?.terminalObserved == true
+                editor.close(log, turn, TurnEnd(terminalObserved))
                 afterTurnEnded()
-                head
+                val summary = if (firstClose && onSettledReply != null && settledTerminal) {
+                    reply.settled()
+                } else {
+                    null
+                }
+                head to summary
             }
-            before?.let { onAppended(key, it) }
+            onAppended(key, before)
+            settled?.let { onSettledReply?.invoke(key, it) }
         }
 
         /** The log this writer works on; once the turn is open it is pinned in the cache by its running turn, so it is the same instance throughout. */
