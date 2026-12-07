@@ -192,9 +192,9 @@ class HostWebPushNotifierTest {
         private val host = WebPushHost(
             routes = { },
             subscriptions = store,
-            sender = WebPushSender { subscription, payload, ttl, topic, _ ->
+            sender = WebPushSender { subscription, payload, options ->
                 val card = LettaJson.wire.decodeFromString<WebPushCard>(payload.decodeToString())
-                deliveries += RecordedDelivery(subscription.peerEndpointId, card, ttl, topic)
+                deliveries += RecordedDelivery(subscription.peerEndpointId, card, options.ttlSeconds, options.topic)
                 result(subscription)
             },
         )

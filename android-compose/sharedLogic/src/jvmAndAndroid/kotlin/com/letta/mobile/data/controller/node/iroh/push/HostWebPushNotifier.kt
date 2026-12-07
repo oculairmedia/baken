@@ -154,7 +154,8 @@ internal class HostWebPushNotifier(
             if (viewing.isViewing(peerId, notification.card.conversationId)) return@isolate
             if (!mayDeliver(delivery)) return@isolate
             val result = withTimeoutOrNull(10.seconds) {
-                host.sender.send(subscription, payload, notification.ttlSeconds, notification.topic, WebPushUrgency.High)
+                val options = WebPushDeliveryOptions(notification.ttlSeconds, notification.topic, WebPushUrgency.High)
+                host.sender.send(subscription, payload, options)
             }
             when (result) {
                 WebPushSendResult.Delivered -> Telemetry.event(TAG, "subscription.delivered")
