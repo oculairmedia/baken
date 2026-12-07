@@ -34,7 +34,7 @@ pub enum FieldKind {
 }
 
 static ABSOLUTE_PATH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z]:[\\/]|^\\\\|^/(home|Users|root|var|tmp|opt|etc|mnt|data)/|file://")
+    Regex::new(r"^(?:[A-Za-z]:[\\/]|\\\\|/(?:home|Users|root|var|tmp|opt|etc|mnt|data)/)")
         .expect("valid regex")
 });
 
@@ -89,7 +89,7 @@ pub fn check_str(text: &str, kind: FieldKind) -> Option<&'static str> {
     if kind == FieldKind::Prose {
         return None;
     }
-    if ABSOLUTE_PATH.is_match(text) {
+    if ABSOLUTE_PATH.is_match(text) || text.contains("file://") {
         return Some("absolute_path");
     }
     if kind == FieldKind::Structural && RUN.find_iter(text).any(|run| entropy(run.as_str()) > 4.5) {
@@ -192,6 +192,16 @@ mod tests {
             Some("absolute_path")
         );
         assert_eq!(check_str(r"fix C:\foo", FieldKind::Prose), None);
+        assert_eq!(
+            check_str(r"\\server\share", FieldKind::Id),
+            Some("absolute_path")
+        );
+        assert_eq!(
+            check_str("prefix file://x", FieldKind::Id),
+            Some("absolute_path")
+        );
+        assert_eq!(check_str(r"prefix C:\foo", FieldKind::Id), None);
+        assert_eq!(check_str("prefix /home/me", FieldKind::Id), None);
     }
 
     #[test]
