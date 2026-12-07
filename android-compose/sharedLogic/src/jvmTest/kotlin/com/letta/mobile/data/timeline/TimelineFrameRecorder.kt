@@ -206,13 +206,23 @@ internal class TimelineFrameRecorder private constructor(
     /** Scrolls to the oldest edge, as a reader would, until Paging holds every settled page. */
     suspend fun readAllSettledPages() {
         step = "read older"
-        var held = -1
-        while (presenter.size != held) {
-            held = presenter.size
-            if (held > 0) presenter[held - 1]
-            settleUi()
-            presenter.awaitIdle()
+        // The previous generation may already be exhausted while a reconcile is still being presented.
+        val newestIdentity = newestPageIdentities().lastOrNull()
+        awaitCondition({
+            "older history did not finish: newest=$newestIdentity, size=${presenter.size}, " +
+                "loadStates=${presenter.loadStateFlow.value}, lastFrame=${frames.lastOrNull()}"
+        }) {
+            val states = presenter.loadStateFlow.value
+            val newestPresented = newestIdentity == null || presenter.snapshot().items.any {
+                it.identity.value == newestIdentity || newestIdentity in it.liveNames
+            }
+            val exhausted = states != null && states.refresh is LoadState.NotLoading &&
+                (states.append as? LoadState.NotLoading)?.endOfPaginationReached == true
+            val oldestIndex = presenter.size - 1
+            if (newestPresented && !exhausted && oldestIndex >= 0) presenter[oldestIndex]
+            newestPresented && exhausted
         }
+        record()
     }
 
     /** The settled keys Paging holds now, newest first, as the list keys them before the guard. */
