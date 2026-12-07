@@ -123,6 +123,8 @@ class ShellWorkspaceHistoryTest {
         mount(harness)
         onNodeWithTag(ShellAgentPanelTags.PANEL).assertWidthIsEqualTo(LettaDimens.Pane.agentPanelWidth)
         val chatPage = onNodeWithTag(PageTag).getUnclippedBoundsInRoot()
+        val backBounds = onNodeWithTag(Back).getUnclippedBoundsInRoot()
+        val forwardBounds = onNodeWithTag(Forward).getUnclippedBoundsInRoot()
 
         runOnIdle { harness.navigator.navigate(ShellDestination.Providers) }
 
@@ -136,6 +138,8 @@ class ShellWorkspaceHistoryTest {
             "Providers starts at ${providersPage.left}, Chat at ${chatPage.left}",
         )
         assertEquals(chatPage.right, providersPage.right)
+        assertEquals(backBounds, onNodeWithTag(Back).getUnclippedBoundsInRoot())
+        assertEquals(forwardBounds, onNodeWithTag(Forward).getUnclippedBoundsInRoot())
 
         onNodeWithTag(Back).performClick()
         onNodeWithTag(ShellAgentPanelTags.PANEL).assertWidthIsEqualTo(LettaDimens.Pane.agentPanelWidth)

@@ -228,7 +228,7 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
     val base = state.header.copy(
         history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
     )
-    if (!fit.compact) return if (fit.panelFits && !onAppWidePage()) base else base.copy(sidebar = null)
+    if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
     val railActions = host.actions.rail
     val currentDrawer = drawer
     // Retain callbacks across frames with the same navigation instead of capturing WorkspaceFrame.
