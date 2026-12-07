@@ -96,13 +96,7 @@ internal fun DesktopJewelWindow(
                         style = titleBarStyle,
                         layoutPolicy = TitleBarLayoutPolicy.FillCenter,
                     ) {
-                        CompositionLocalProvider(LocalLettaHost provides lettaHost) {
-                            DesktopTitleBarHeader(
-                                title = title,
-                                header = header,
-                                modifier = Modifier.fillMaxWidth().padding(start = LettaDimens.Space.sm),
-                            )
-                        }
+                        DesktopHostedTitleBarHeader(title, header, lettaHost)
                     }
                     // The window's own scope runs what a menu item chose: a popup is dismissed by
                     // being removed, so the action cannot belong to the popup.
@@ -138,6 +132,12 @@ internal fun DesktopJewelWindow(
                 }
             }
         }
+    }
+}
+@Composable
+private fun DesktopHostedTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, host: LettaHost) {
+    CompositionLocalProvider(LocalLettaHost provides host) {
+        DesktopTitleBarHeader(title, header, Modifier.fillMaxWidth().padding(start = LettaDimens.Space.sm))
     }
 }
 /** Always leaves an unobstructed title-bar lane for native window dragging. */

@@ -265,7 +265,10 @@ private fun LinkActions(invite: MintedPairInvite, toggle: LinkToggle?, onShare: 
             )
         }
         onShare?.let { share ->
-            TextButton(onClick = { share(invite.pairLink) }, modifier = Modifier.testTag(PairingTags.INVITE_SHARE).then(LocalInviteShareAnchor.current)) {
+            TextButton(
+                onClick = { share(invite.pairLink) },
+                modifier = Modifier.testTag(PairingTags.INVITE_SHARE).then(LocalInviteShareAnchor.current),
+            ) {
                 LettaIcon(LettaIcons.Share, contentDescription = null)
                 Text(PairingStrings.SHARE_LINK)
             }
