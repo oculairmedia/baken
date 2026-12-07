@@ -2,9 +2,7 @@ package com.letta.mobile.startup
 
 import android.app.Application
 import android.util.Log
-import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.di.DefaultDispatcher
-import dagger.Lazy
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,13 +20,11 @@ import javax.inject.Singleton
 class AppStartupCoordinator @Inject constructor(
     private val actions: AppStartupActions,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
-    private val pushTransport: Lazy<PushTransportStartup>,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     fun start(application: Application) {
         scope.launch {
-            pushTransport.get().start(scope)
             runStartupTasks(application)
         }
         // Its own coroutine: it follows the host until the process ends, so it must not hold up the tasks above.
@@ -69,8 +65,8 @@ class AppStartupCoordinator @Inject constructor(
         AppStartupTask("debug performance monitor") {
             actions.installDebugPerformanceMonitor(application)
         },
-        AppStartupTask("channel heartbeat scheduling") {
-            actions.scheduleChannelHeartbeat()
+        AppStartupTask("background notifications") {
+            actions.startBackgroundNotifications(scope)
         },
     )
 

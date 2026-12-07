@@ -1,9 +1,6 @@
 package com.letta.mobile.startup
 
 import android.app.Application
-import com.letta.mobile.data.push.PushTransportStartup
-import dagger.Lazy
-import io.mockk.every
 import com.letta.mobile.util.Telemetry
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -34,9 +31,6 @@ class AppStartupCoordinatorTest {
     }
 
     private val application = mockk<Application>(relaxed = true)
-    private val pushTransport = mockk<Lazy<PushTransportStartup>>().also { lazy ->
-        every { lazy.get() } returns mockk(relaxed = true)
-    }
 
     @Before
     fun setUp() {
@@ -51,7 +45,7 @@ class AppStartupCoordinatorTest {
     @Test
     fun runStartupTasksRunsTasksInExplicitOrder() = runTest {
         val actions = FakeStartupActions()
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.runStartupTasks(application)
 
@@ -61,9 +55,9 @@ class AppStartupCoordinatorTest {
     @Test
     fun runStartupTasksContainsNonRequiredTaskFailuresAndContinues() = runTest {
         val actions = FakeStartupActions(
-            failure = StartupFailure("channel heartbeat scheduling", IllegalStateException("boom")),
+            failure = StartupFailure("background notifications", IllegalStateException("boom")),
         )
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.runStartupTasks(application)
 
@@ -71,7 +65,7 @@ class AppStartupCoordinatorTest {
         assertTrue(
             Telemetry.snapshot().any {
                 it.tag == "AppStartup" &&
-                    it.name == "channel_heartbeat_scheduling:failed" &&
+                    it.name == "background_notifications:failed" &&
                     it.throwable is IllegalStateException
             },
         )
@@ -82,7 +76,7 @@ class AppStartupCoordinatorTest {
         val actions = FakeStartupActions(
             failure = StartupFailure("production jank monitor", CancellationException("cancelled")),
         )
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         try {
             coordinator.runStartupTasks(application)
@@ -110,7 +104,7 @@ class AppStartupCoordinatorTest {
         // including the settings / EncryptedSharedPreferences warm-up, must be deferred
         // to the startup dispatcher rather than invoked inline (letta-mobile-wyo3p).
         val actions = FakeStartupActions()
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.start(application)
 
@@ -123,7 +117,7 @@ class AppStartupCoordinatorTest {
     fun settingsWarmupDoesNotQueueBehindTheOrderedStartupTasks() = runTest {
         val databaseGate = CompletableDeferred<Unit>()
         val actions = FakeStartupActions(databaseGate = databaseGate)
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.start(application)
         runCurrent()
@@ -141,7 +135,7 @@ class AppStartupCoordinatorTest {
     fun startFollowsTheHostBesideTheStartupTasksWithoutHoldingThemUp() = runTest {
         val follow = CompletableDeferred<Unit>()
         val actions = FakeStartupActions(followGate = follow)
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.start(application)
         advanceUntilIdle()
@@ -155,7 +149,7 @@ class AppStartupCoordinatorTest {
     @Test
     fun aFailureToFollowTheHostIsContainedAndDoesNotStopTheStartupTasks() = runTest {
         val actions = FakeStartupActions(followFailure = IllegalStateException("no transport"))
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
 
         coordinator.start(application)
         advanceUntilIdle()
@@ -204,7 +198,7 @@ class AppStartupCoordinatorTest {
         override suspend fun installDebugPerformanceMonitor(application: Application) =
             record("debug performance monitor")
 
-        override suspend fun scheduleChannelHeartbeat() = record("channel heartbeat scheduling")
+        override fun startBackgroundNotifications(scope: kotlinx.coroutines.CoroutineScope) = record("background notifications")
 
         private fun record(name: String) {
             calls += name
@@ -227,7 +221,7 @@ class AppStartupCoordinatorTest {
             "automation auth bootstrap",
             "production jank monitor",
             "debug performance monitor",
-            "channel heartbeat scheduling",
+            "background notifications",
         )
     }
 }

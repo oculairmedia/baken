@@ -307,6 +307,10 @@ Agenda, week, month and history views, and the calendar primitives they are buil
 
 Reusable search scaffold, models and anchored/inline wrappers. Supply search models, result sections and selection callbacks to the shared wrappers; backend queries and navigation effects remain caller-owned.
 
+# Package com.letta.mobile.ui.settings.push
+
+Shared settings rows show background notification availability and let users select a delivery mode and installed distributor.
+
 # Package com.letta.mobile.ui.settings
 
 Settings sections, search, rows and backend-connection presentation. Desktop can supply an optional read-only Rust core membership section. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.

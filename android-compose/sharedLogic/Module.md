@@ -474,6 +474,10 @@ Provider-management JSON models, codec, errors and domain mappers. Wire normaliz
 
 Validation of model handles for configuration/runtime flows. Syntactic validity is distinct from a model actually being installed or reachable. Keep reachability and installation claims outside syntactic validation; callers apply [ModelHandleValidator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.modelvalidation/-model-handle-validator/index.html) before their own backend capability checks.
 
+# Package com.letta.mobile.data.push.policy
+
+Phone delivery policy selects the background transport and exposes its status to the shared notification settings.
+
 # Package com.letta.mobile.data.notify
 
 Proactive result actions are shared presentation policy; requesting a reply microphone is separate from delivery and playback.

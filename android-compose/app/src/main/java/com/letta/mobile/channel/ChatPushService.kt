@@ -1,5 +1,7 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.platform.push.backgroundPushController
+
 import com.letta.mobile.util.attr
 import android.Manifest
 import android.app.Notification
@@ -7,7 +9,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import androidx.lifecycle.LifecycleService
-import androidx.lifecycle.lifecycleScope
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -21,7 +22,6 @@ import com.letta.mobile.MainActivity
 import ca.oculair.meridian.R
 import com.letta.mobile.util.Telemetry
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -44,9 +44,6 @@ class ChatPushService : LifecycleService() {
      */
     @Inject lateinit var deps: ChatPushServiceDependencies
 
-    // LifecycleService owns this scope and cancels it at onDestroy, so the service no longer
-    // holds a root scope whose cancellation depends on remembering to do it by hand.
-    private val scope get() = lifecycleScope
     private val channelNotificationPublisher get() = deps.channelNotificationPublisher
 
     override fun onBind(intent: Intent): IBinder? {
@@ -56,6 +53,10 @@ class ChatPushService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!backgroundPushController().needsFallback()) {
+            stopSelf()
+            return
+        }
         // letta-mobile-50p2: foreground promotion can fail (e.g. FGS quota
         // exhausted on Android 14+ for older service types, or transient
         // BG-restriction states). Swallow the failure — the service still
@@ -66,7 +67,6 @@ class ChatPushService : LifecycleService() {
         if (!foregrounded) {
             Log.w(TAG, "Foreground promotion failed; running as background service")
         }
-        scope.launch { deps.approvalAttention.watch() }
         Telemetry.event(
             "ChatPushService", "created",
             "foregrounded" attr foregrounded.toString(),
@@ -76,6 +76,10 @@ class ChatPushService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // LifecycleService dispatches its lifecycle events from these super calls.
         super.onStartCommand(intent, flags, startId)
+        if (!backgroundPushController().needsFallback()) {
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         // letta-mobile-jmzq.5: track service restarts (Android may restart after
         // being killed, onStartCommand fires without onCreate in that case).
         Telemetry.event(
