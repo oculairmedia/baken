@@ -126,9 +126,9 @@ private fun List<Int>.isV6ProtocolAssignment(): Boolean {
 }
 
 private fun List<Int>.isV6Documentation(): Boolean {
-    val (a, b, c, d) = this
+    val (a, b, c) = this
     return when (a) {
-        0x20 -> b == 0x01 && c == 0x0d && d == 0xb8
+        0x20 -> b == 0x01 && c == 0x0d && this[3] == 0xb8
         0x3f -> b == 0xff
         else -> false
     }
