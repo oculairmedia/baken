@@ -9,13 +9,16 @@ object JvmWebPushHostFactory : WebPushHostFactory {
     override fun open(stateDirectory: Path, pairing: IrohPairingService): WebPushHost {
         val keys = HostVapidKeyStore(stateDirectory)
         val subscriptions = FilePushSubscriptionStore(stateDirectory)
+        val allowedHosts = System.getenv("BAKEN_WEB_PUSH_LAN_HOSTS").orEmpty()
+            .split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+        val validator = WebPushEndpointValidator(allowHosts = allowedHosts)
         return WebPushHost(
             routes = PushRoutes.forHost(keys.vapidPublicKeyBase64Url, subscriptions, { id ->
                 pairing.peer(id)?.takeIf { IrohPeerCapabilities.isAllowed(it.capabilities, IrohPeerCapabilities.CHAT_READ) }
                     ?.pairedAtMs
-            }),
+            }, validator),
             subscriptions = subscriptions,
-            sender = keys.sender(),
+            sender = keys.sender(validator),
         )
     }
 }
