@@ -59,6 +59,7 @@ private suspend fun postWithCio(request: PinnedWebPushRequest, headers: Map<Stri
         engine {
             if (proxy != null) throw UnsupportedWebPushProxy()
             https.serverName = request.serverName
+            https.trustManager = pushEndpointTrustManager(request.serverName, https.build().trustManager)
         }
     }.use { client ->
         client.preparePost(request.connectionUrl) {

@@ -74,7 +74,7 @@ private class HostPushRoutes(
                     endpointUrl = request.endpointUrl,
                     p256dh = request.p256dh,
                     auth = request.auth,
-                    deviceLabel = request.deviceLabel?.take(MAX_LABEL_LENGTH),
+                    deviceLabel = request.deviceLabel?.let(::boundedDeviceLabel),
                     updatedAtMs = System.currentTimeMillis(),
                     registrationId = UUID.randomUUID().toString(),
                     pairingGeneration = generation,
@@ -102,6 +102,12 @@ private fun decodeRequest(params: JsonObject?): WebPushSubscriptionRequest {
     } catch (_: SerializationException) {
         adminError("invalid_request")
     }
+}
+
+private fun boundedDeviceLabel(label: String): String {
+    if (label.length <= MAX_LABEL_LENGTH) return label
+    val end = if (label[MAX_LABEL_LENGTH - 1].isHighSurrogate()) MAX_LABEL_LENGTH - 1 else MAX_LABEL_LENGTH
+    return label.substring(0, end)
 }
 
 private val subscriptionFields = setOf("endpointUrl", "p256dh", "auth", "deviceLabel")

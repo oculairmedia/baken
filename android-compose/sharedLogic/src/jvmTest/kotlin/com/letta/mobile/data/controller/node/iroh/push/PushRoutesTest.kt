@@ -84,6 +84,18 @@ class PushRoutesTest {
     }
 
     @Test
+    fun enrollmentKeepsWholeCharactersWithinTheLabelLimit() = runTest {
+        val store = FilePushSubscriptionStore(directory)
+        val router = router(store)
+        val prefix = "a".repeat(126)
+        for ((label, expected) in listOf(prefix + "👋!" to prefix + "👋", prefix + "b👋" to prefix + "b")) {
+            val params = JsonObject(subscription() + ("deviceLabel" to JsonPrimitive(label)))
+            router.call(WebPushWire.SUBSCRIPTION_SET, owner, params).assertSuccess()
+            assertEquals(expected, FilePushSubscriptionStore(directory).get("owner-endpoint")?.deviceLabel)
+        }
+    }
+
+    @Test
     fun malformedKeysEndpointsAndRevocationDuringValidationAreRefused() = runTest {
         val store = FilePushSubscriptionStore(directory)
         val router = router(store)

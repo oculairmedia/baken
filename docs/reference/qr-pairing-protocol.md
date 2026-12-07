@@ -144,9 +144,9 @@ new feature, not a documentation promise about the existing HMAC implementation.
 
 ## Web Push after pairing
 
-A paired Baken host can advertise `push_notifications_v1` on an authenticated session. Android reads the host’s public VAPID key through `push.config.get`, registers with its chosen UnifiedPush distributor, and returns its subscription through `push.subscription.set`. The host assigns the subscription to the authenticated peer. The phone can withdraw it with `push.subscription.delete`. A new QR invite is unnecessary.
+The `push_notifications_v1` contract defines enrollment after pairing. A phone that sees the capability on its authenticated session can read the host’s VAPID public key with `push.config.get`, register with its UnifiedPush distributor, and submit the subscription with `push.subscription.set`. The host assigns it to the authenticated peer. The phone can withdraw it with `push.subscription.delete` using its existing pairing.
 
-The paired Iroh wrapper serves these methods when its app runtime and pairing store are available. The desktop process-local runtime has no inbound pairing listener. The host uses the distributor’s HTTPS endpoint to deliver encrypted reply and approval cards. In Automatic mode the phone keeps its existing background service until the host acknowledges the subscription. Operator-required proxy routes that cannot pin the verified destination leave the phone on fallback.
+A host advertises the capability only when it mounts the enrollment routes and can deliver encrypted cards. The desktop process-local runtime has no inbound pairing listener. These RPCs and the JVM sender are the foundation for the paired-wrapper integration. Host fanout, Android registration, and the background-service handoff are delivered in the subsequent changes.
 
 ## 12. Tracking
 
