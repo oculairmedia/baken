@@ -7523,8 +7523,8 @@ abstract interface com.letta.mobile.data.push/PushTransport { // com.letta.mobil
 abstract interface com.letta.mobile.data.push/PushTransportRegistrar { // com.letta.mobile.data.push/PushTransportRegistrar|null[0]
     abstract fun availableDistributors(): kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo> // com.letta.mobile.data.push/PushTransportRegistrar.availableDistributors|availableDistributors(){}[0]
     abstract fun defaultDistributorId(): kotlin/String? // com.letta.mobile.data.push/PushTransportRegistrar.defaultDistributorId|defaultDistributorId(){}[0]
-    abstract fun register(kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.push/PushTransportRegistrar.register|register(kotlin.String;kotlin.String;kotlin.String){}[0]
-    abstract fun unregister(kotlin/String) // com.letta.mobile.data.push/PushTransportRegistrar.unregister|unregister(kotlin.String){}[0]
+    abstract fun register(com.letta.mobile.data.push/PushDistributorInfo, kotlin/String, com.letta.mobile.data.push/PushInstance) // com.letta.mobile.data.push/PushTransportRegistrar.register|register(com.letta.mobile.data.push.PushDistributorInfo;kotlin.String;com.letta.mobile.data.push.PushInstance){}[0]
+    abstract fun unregister(com.letta.mobile.data.push/PushInstance) // com.letta.mobile.data.push/PushTransportRegistrar.unregister|unregister(com.letta.mobile.data.push.PushInstance){}[0]
 }
 
 abstract interface com.letta.mobile.data.repository.api/AgentIrohSource { // com.letta.mobile.data.repository.api/AgentIrohSource|null[0]
@@ -82061,6 +82061,17 @@ final value class com.letta.mobile.data.node.carrier/NodePeerIdentity { // com.l
     }
 }
 
+final value class com.letta.mobile.data.notify/NotificationHost { // com.letta.mobile.data.notify/NotificationHost|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.notify/NotificationHost.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.notify/NotificationHost.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.notify/NotificationHost.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.notify/NotificationHost.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.notify/NotificationHost.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.notify/NotificationHost.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.pairing.join/ComparisonCode { // com.letta.mobile.data.pairing.join/ComparisonCode|null[0]
     final val digits // com.letta.mobile.data.pairing.join/ComparisonCode.digits|{}digits[0]
         final fun <get-digits>(): kotlin/String // com.letta.mobile.data.pairing.join/ComparisonCode.digits.<get-digits>|<get-digits>(){}[0]
@@ -90583,7 +90594,7 @@ final fun (com.letta.mobile.data.objectverbs/ObjectRef.Companion).com.letta.mobi
 final fun (com.letta.mobile.data.objectverbs/ObjectRef.Companion).com.letta.mobile.data.objectverbs.refs/shortcut(com.letta.mobile.data.home.shortcut/HomeShortcut): com.letta.mobile.data.objectverbs/ObjectRef // com.letta.mobile.data.objectverbs.refs/shortcut|shortcut@com.letta.mobile.data.objectverbs.ObjectRef.Companion(com.letta.mobile.data.home.shortcut.HomeShortcut){}[0]
 final fun (com.letta.mobile.data.plugin/PluginOrigin).com.letta.mobile.data.plugin.view/covers(com.letta.mobile.data.plugin.view/ViewLink): kotlin/Boolean // com.letta.mobile.data.plugin.view/covers|covers@com.letta.mobile.data.plugin.PluginOrigin(com.letta.mobile.data.plugin.view.ViewLink){}[0]
 final fun (com.letta.mobile.data.presence/ActiveTurnState).com.letta.mobile.data.presence/identity(): com.letta.mobile.data.presence/ActiveTurnIdentity? // com.letta.mobile.data.presence/identity|identity@com.letta.mobile.data.presence.ActiveTurnState(){}[0]
-final fun (com.letta.mobile.data.push.wire/WebPushCard.TurnReply).com.letta.mobile.data.push/replyNotification(kotlin/String): com.letta.mobile.data.channel/NotificationDeliveryCandidate // com.letta.mobile.data.push/replyNotification|replyNotification@com.letta.mobile.data.push.wire.WebPushCard.TurnReply(kotlin.String){}[0]
+final fun (com.letta.mobile.data.push.wire/WebPushCard.TurnReply).com.letta.mobile.data.push/replyNotification(com.letta.mobile.data.model/HostId): com.letta.mobile.data.channel/NotificationDeliveryCandidate // com.letta.mobile.data.push/replyNotification|replyNotification@com.letta.mobile.data.push.wire.WebPushCard.TurnReply(com.letta.mobile.data.model.HostId){}[0]
 final fun (com.letta.mobile.data.repository.api/ISettingsRepository).com.letta.mobile.data.push/activePushHost(): kotlin/String? // com.letta.mobile.data.push/activePushHost|activePushHost@com.letta.mobile.data.repository.api.ISettingsRepository(){}[0]
 final fun (com.letta.mobile.data.repository.api/ISettingsRepository).com.letta.mobile.data.repository/activeBackendUsesChannel(): kotlin/Boolean // com.letta.mobile.data.repository/activeBackendUsesChannel|activeBackendUsesChannel@com.letta.mobile.data.repository.api.ISettingsRepository(){}[0]
 final fun (com.letta.mobile.data.repository.api/ISubagentRepository).com.letta.mobile.data.repository.api/dismissAction(com.letta.mobile.data.repository.api/SubagentParentScope?): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/SubagentEntry, kotlin/Result<kotlin/Unit>>? // com.letta.mobile.data.repository.api/dismissAction|dismissAction@com.letta.mobile.data.repository.api.ISubagentRepository(com.letta.mobile.data.repository.api.SubagentParentScope?){}[0]
@@ -90798,7 +90809,7 @@ final fun com.letta.mobile.data.model/lettaJson(kotlin/Function1<kotlinx.seriali
 final fun com.letta.mobile.data.model/parseAgentTodos(kotlin/String, kotlin/String): kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>? // com.letta.mobile.data.model/parseAgentTodos|parseAgentTodos(kotlin.String;kotlin.String){}[0]
 final fun com.letta.mobile.data.model/parseSkillEnvelope(kotlin/String?): com.letta.mobile.data.model/SkillEnvelopeInfo? // com.letta.mobile.data.model/parseSkillEnvelope|parseSkillEnvelope(kotlin.String?){}[0]
 final fun com.letta.mobile.data.model/themePresetNamed(kotlin/String?): com.letta.mobile.data.model/ThemePreset // com.letta.mobile.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
-final fun com.letta.mobile.data.notify/notificationKeyOnHost(kotlin/String, kotlin/String?): kotlin/String // com.letta.mobile.data.notify/notificationKeyOnHost|notificationKeyOnHost(kotlin.String;kotlin.String?){}[0]
+final fun com.letta.mobile.data.notify/notificationKeyOnHost(kotlin/String, com.letta.mobile.data.notify/NotificationHost?): kotlin/String // com.letta.mobile.data.notify/notificationKeyOnHost|notificationKeyOnHost(kotlin.String;com.letta.mobile.data.notify.NotificationHost?){}[0]
 final fun com.letta.mobile.data.pairing.join/browserDisplayName(kotlin/String): kotlin/String // com.letta.mobile.data.pairing.join/browserDisplayName|browserDisplayName(kotlin.String){}[0]
 final fun com.letta.mobile.data.pairing/isBrowserJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing/isBrowserJoinCode|isBrowserJoinCode(kotlin.String){}[0]
 final fun com.letta.mobile.data.pins.shared/channelAgentPinsLink(com.letta.mobile.data.transport.api/IChannelTransport): com.letta.mobile.data.pins.shared/AgentPinsLink // com.letta.mobile.data.pins.shared/channelAgentPinsLink|channelAgentPinsLink(com.letta.mobile.data.transport.api.IChannelTransport){}[0]
