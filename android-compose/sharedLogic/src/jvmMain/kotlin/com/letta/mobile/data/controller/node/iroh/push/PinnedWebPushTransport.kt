@@ -1,35 +1,13 @@
 package com.letta.mobile.data.controller.node.iroh.push
 
 import com.letta.mobile.data.transport.http.JvmHttpClients
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.preparePost
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.content.ByteArrayContent
-import java.net.IDN
-
-/** Only the numeric dial address is changed. The original authority remains the VAPID, TLS and HTTP identity. */
-internal class PinnedWebPushRequest(resolved: ResolvedWebPushEndpoint) {
-    val originUrl = resolved.uri.toString()
-    val vapidAudience = buildString {
-        append("https://")
-        append(IDN.toUnicode(resolved.uri.host.lowercase()))
-        val port = resolved.uri.port
-        if (port > 0 && port != 443) append(':').append(port)
-    }
-    val serverName = resolved.uri.host.removeSurrounding("[", "]")
-    val authority = resolved.uri.rawAuthority
-    val connectionUrl: String = buildString {
-        val address = resolved.addresses.first()
-        append("https://")
-        append(if (':' in address) "[$address]" else address)
-        if (resolved.uri.port != -1) append(':').append(resolved.uri.port)
-        append(resolved.uri.rawPath.ifEmpty { "/" })
-        resolved.uri.rawQuery?.let { append('?').append(it) }
-    }
-}
+import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun interface PinnedWebPushTransport {
     suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int
@@ -37,39 +15,67 @@ internal fun interface PinnedWebPushTransport {
 
 internal class CioPinnedWebPushTransport(
     private val hasProxy: (String) -> Boolean = JvmHttpClients::hasConfiguredProxy,
+    private val probe: suspend (PinnedWebPushRequest) -> Unit = ::probeTcpConnection,
     private val send: PinnedWebPushTransport = PinnedWebPushTransport(::postWithCio),
 ) : PinnedWebPushTransport {
     // CIO would address a proxy by the numeric authority, so this transport requires a direct route.
     fun allowsRoute(request: PinnedWebPushRequest): Boolean =
         !hasProxy(request.originUrl) && !hasProxy(request.connectionUrl)
 
-    override suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int {
+    override suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int =
+        withTimeoutOrNull(WEB_PUSH_TIMEOUT_MS) { postToValidatedAddresses(request, headers, body) }
+            ?: throw SocketTimeoutException("Web Push delivery deadline exceeded")
+
+    private suspend fun postToValidatedAddresses(
+        request: PinnedWebPushRequest,
+        headers: Map<String, String>,
+        body: ByteArray,
+    ): Int {
+        var attempt = request
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            postToAddress(attempt, headers, body)?.let { return it }
+            attempt = attempt.nextAddress()
+        }
+    }
+
+    private suspend fun postToAddress(
+        request: PinnedWebPushRequest,
+        headers: Map<String, String>,
+        body: ByteArray,
+    ): Int? {
         if (!allowsRoute(request)) throw UnsupportedWebPushProxy()
-        return send.post(request, headers, body)
+        if (request.hasNextAddress && !canConnect(request)) return null
+        return postOrSkipUnreachableAddress(request, headers, body)
+    }
+
+    private suspend fun postOrSkipUnreachableAddress(
+        request: PinnedWebPushRequest,
+        headers: Map<String, String>,
+        body: ByteArray,
+    ): Int? = try {
+        send.post(request, headers, body)
+    } catch (failure: IOException) {
+        // CIO's TCP-only timeout is a JVM ConnectException. Generic errors after the
+        // actual request starts could be reads or writes, so only typed dial errors retry.
+        val connectFailed = failure is ConnectException || failure is NoRouteToHostException
+        if (!connectFailed || !request.hasNextAddress) throw failure
+        null
+    }
+
+    // A non-final candidate costs an extra TCP handshake if reachable. This checks the numeric route
+    // without TLS or HTTP, so even an untyped socket error can advance safely before any body is sent.
+    private suspend fun canConnect(request: PinnedWebPushRequest): Boolean = try {
+        withTimeoutOrNull(FALLBACK_CONNECT_TIMEOUT_MS) {
+            probe(request)
+            true
+        } ?: false
+    } catch (_: IOException) {
+        false
     }
 }
 
 internal class UnsupportedWebPushProxy : IllegalStateException()
 
-private suspend fun postWithCio(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int =
-    JvmHttpClients.create(request.originUrl) {
-        followRedirects = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = WEB_PUSH_TIMEOUT_MS
-            connectTimeoutMillis = WEB_PUSH_TIMEOUT_MS
-            socketTimeoutMillis = WEB_PUSH_TIMEOUT_MS
-        }
-        engine {
-            if (proxy != null) throw UnsupportedWebPushProxy()
-            https.serverName = request.serverName
-            https.trustManager = pushEndpointTrustManager(request.serverName, https.build().trustManager)
-        }
-    }.use { client ->
-        client.preparePost(request.connectionUrl) {
-            header(HttpHeaders.Host, request.authority)
-            headers.forEach { (name, value) -> if (name != HttpHeaders.ContentType) header(name, value) }
-            setBody(ByteArrayContent(body, ContentType.Application.OctetStream))
-        }.execute { response -> response.status.value }
-    }
-
-private const val WEB_PUSH_TIMEOUT_MS = 10_000L
+internal const val WEB_PUSH_TIMEOUT_MS = 10_000L
+internal const val FALLBACK_CONNECT_TIMEOUT_MS = 3_000L
