@@ -31,6 +31,11 @@ import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaDivider
 import androidx.compose.ui.semantics.Role
+import com.letta.mobile.ui.components.foundation.LettaMenuItem
+import com.letta.mobile.ui.text.nativeContextMenusActive
+import dev.nucleusframework.application.contextmenu.ContextMenuIcon
+import dev.nucleusframework.application.contextmenu.NucleusContextMenuDivider
+import dev.nucleusframework.application.contextmenu.NucleusContextMenuItem
 
 /**
  * The desktop pointer host: the shared pointer containers and hover tooltips ([LettaHost.Pointer]) plus
@@ -41,9 +46,31 @@ fun LettaHost.Companion.desktopPointer(timeLabel: (String) -> String): LettaHost
     alert = { spec, content -> AlertWindow(spec, content) },
     hoverCard = pointerHoverCard(timeLabel),
     rowMenu = { items, content ->
-        ContextMenuArea(items = { items.filter { it.enabled }.map { ContextMenuItem(it.label, it.onClick) } }) { content() }
+        val native = nativeContextMenusActive()
+        ContextMenuArea(items = { desktopContextMenuItems(items, native) }) { content() }
     },
 )
+
+internal fun desktopContextMenuItems(items: List<LettaMenuItem>, native: Boolean): List<ContextMenuItem> =
+    if (native) {
+        buildList {
+            items.forEachIndexed { index, item ->
+                if (index == items.lastIndex && index > 0 && item.icon == LettaIcons.Delete) add(NucleusContextMenuDivider)
+                add(item.toNativeContextMenuItem())
+            }
+        }
+    } else {
+        items.filter { it.enabled }.map { ContextMenuItem(it.label, it.onClick) }
+    }
+
+private fun LettaMenuItem.toNativeContextMenuItem(): ContextMenuItem {
+    val nativeIcon = when (icon) {
+        LettaIcons.Copy -> ContextMenuIcon.Copy
+        LettaIcons.Delete -> ContextMenuIcon.Delete
+        else -> null
+    }
+    return NucleusContextMenuItem(label = label, enabled = enabled, icon = nativeIcon, onClick = onClick)
+}
 
 /**
  * An alert as a real, separate desktop window: it pops out of the app rather than dimming the page.

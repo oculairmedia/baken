@@ -284,6 +284,7 @@ nucleus-energy-manager = { module = "dev.nucleusframework:nucleus.energy-manager
 nucleus-media-control = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleus" }
 nucleus-linux-hidpi = { module = "dev.nucleusframework:nucleus.linux-hidpi", version.ref = "nucleus" }
 nucleus-tray = { module = "dev.nucleusframework:nucleus.tray", version.ref = "nucleus" }
+nucleus-menu-macos = { module = "dev.nucleusframework:nucleus.menu-macos", version.ref = "nucleus" }
 nucleus-screen-capture = { module = "dev.nucleusframework:nucleus.screen-capture", version.ref = "nucleus" }
 nucleus-webview = { module = "dev.nucleusframework:nucleus.webview", version.ref = "nucleus" }
 

@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
+import com.letta.mobile.ui.text.SpellcheckTextField
+import com.letta.mobile.ui.text.withSpellingCorrection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.sharedui.resources.Res
@@ -162,47 +164,65 @@ internal fun ComposerTextField(
     // The mascot being typed to listens to the cadence (letta-mobile-te3n1.1); only the primary field counts.
     val mascots = LocalMascotRegistry.current
     val (pasteError, textError) = composerTextErrors()
-    BasicTextField(
-        value = fieldShownBesideFlight(LocalSendFlight.current?.flight, fieldValue),
-        onValueChange = onValueChange@{ next ->
-            rejectedTextMessage(fieldValue, next.text, pasteError, textError)?.let {
-                return@onValueChange model.actions.reportComposerError(it)
+    val shown = fieldShownBesideFlight(LocalSendFlight.current?.flight, fieldValue)
+    val applyEdit: (TextFieldValue) -> Unit = applyEdit@{ next ->
+        rejectedTextMessage(fieldValue, next.text, pasteError, textError)?.let {
+            return@applyEdit model.actions.reportComposerError(it)
+        }
+        fieldValue = next
+        if (next.text != text) {
+            model.actions.updateComposerText(next.text)
+            if (model.composer.error == pasteError || model.composer.error == textError) {
+                model.actions.clearComposerError()
             }
-            fieldValue = next
-            if (next.text != text) {
-                model.actions.updateComposerText(next.text)
-                if (model.composer.error == pasteError || model.composer.error == textError) {
-                    model.actions.clearComposerError()
-                }
-                if (primary) mascots.noteComposerKeystroke()
-            }
-        },
+            if (primary) mascots.noteComposerKeystroke()
+        }
+    }
+    SpellcheckTextField(
+        value = shown.text,
+        onCorrection = { correction -> applyComposerCorrection(shown, fieldValue, correction, applyEdit) },
         enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = style.minHeight, max = style.maxHeight)
-            .testTag(style.testTag)
-            .then(primaryFieldTargets(primary))
-            .focusRequester(focusRequester)
-            // Only the primary field speaks for the page: the outgoing one losing focus to it is not "unfocused".
-            .onFocusChanged { focus.report(it) }
-            .onPreviewKeyEvent { event -> composerKeyHandled(event, model, sendFromKeyboard) },
-        textStyle = textStyle,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        singleLine = style.singleLine,
-        maxLines = style.maxLines,
-        keyboardOptions = style.keyboardOptions(),
-        keyboardActions = KeyboardActions(onSend = { sendFromKeyboard() }),
-        onTextLayout = { caret?.onLayout(it) },
-        decorationBox = { inner ->
-            // Centred in the field's height, so a one-line bar's text sits mid-bar, not at its top.
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = style.textAlignment) {
-                if (fieldValue.text.isEmpty()) FieldPlaceholder(model, style, textStyle)
-                // The inner text's own coordinates, so the caret lands in the window where it is drawn.
-                Box(caretPlacement(caret)) { inner() }
-            }
-        },
-    )
+    ) {
+        BasicTextField(
+            value = shown,
+            onValueChange = applyEdit,
+            enabled = enabled,
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = style.minHeight, max = style.maxHeight)
+                .testTag(style.testTag)
+                .then(primaryFieldTargets(primary))
+                .focusRequester(focusRequester)
+                // Only the primary field speaks for the page: the outgoing one losing focus to it is not "unfocused".
+                .onFocusChanged { focus.report(it) }
+                .onPreviewKeyEvent { event -> composerKeyHandled(event, model, sendFromKeyboard) },
+            textStyle = textStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            singleLine = style.singleLine,
+            maxLines = style.maxLines,
+            keyboardOptions = style.keyboardOptions(),
+            keyboardActions = KeyboardActions(onSend = { sendFromKeyboard() }),
+            onTextLayout = { caret?.onLayout(it) },
+            decorationBox = { inner ->
+                // Centred in the field's height, so a one-line bar's text sits mid-bar, not at its top.
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = style.textAlignment) {
+                    if (fieldValue.text.isEmpty()) FieldPlaceholder(model, style, textStyle)
+                    // The inner text's own coordinates, so the caret lands in the window where it is drawn.
+                    Box(caretPlacement(caret)) { inner() }
+                }
+            },
+        )
+    }
+}
+
+private fun applyComposerCorrection(
+    shown: TextFieldValue,
+    current: TextFieldValue,
+    correction: String,
+    applyEdit: (TextFieldValue) -> Unit,
+) {
+    // A send animation can temporarily hide the draft. Its hidden value is not the spelling target.
+    if (shown.text == current.text) applyEdit(current.withSpellingCorrection(correction))
 }
 
 @Composable

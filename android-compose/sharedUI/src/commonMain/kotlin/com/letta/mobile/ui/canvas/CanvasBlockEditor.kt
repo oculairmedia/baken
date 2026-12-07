@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import com.letta.mobile.data.canvas.CanvasSession
+import com.letta.mobile.ui.text.rememberSpellcheckedBlockRegistry
 import com.letta.mobile.data.canvas.CanvasTextStyle
 import com.letta.mobile.data.model.CanvasActorId
 import com.letta.mobile.data.model.CanvasNoteId
@@ -140,7 +141,7 @@ fun CanvasBlockEditor(
         stateHolder.state.blocks.lastOrNull()?.let { stateHolder.dispatch(FocusBlock(it.id)) }
         focusRequest?.documentId = null
     }
-    val registry = rememberCanvasBlockRegistry()
+    val registry = rememberSpellcheckedBlockRegistry(textStates, CanvasTableBlock::registry)
     val editor: @Composable (Modifier) -> Unit = { editorModifier ->
         CascadeEditor(
             stateHolder = stateHolder,

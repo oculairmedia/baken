@@ -59,8 +59,7 @@ internal fun LettaDesktopApp(
     shell: DesktopAppShellBindings,
     onActiveTitleChange: (String) -> Unit = {},
     onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit = {},
-) {
-    // Launch on the fleet dashboard while no conversation is selected.
+) = com.letta.mobile.ui.window.desktop.DesktopWindowCapabilities {
     DisposableEffect(Unit) { installDesktopMemoryPressure().let { onDispose(it::close) } }
     val navigator = rememberShellWorkspaceState(ShellDestination.Home)
     val context = rememberDesktopShellContext(shell, navigator)

@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import com.letta.mobile.ui.components.foundation.LettaIconButton
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.picker.LettaPickerContent
 import com.letta.mobile.ui.components.picker.LettaPickerSpec
+import com.letta.mobile.ui.components.picker.LocalPickerPromptSpellcheck
 import com.letta.mobile.ui.components.picker.PickMode
 import com.letta.mobile.ui.components.picker.PickerCallbacks
 import com.letta.mobile.ui.components.picker.PickerItem
@@ -85,30 +87,32 @@ fun QuickQueryPanel(sources: UnifiedSearchSources, ambientContext: String?, acti
         spec = PaneSpec(onDismiss = actions.onClose, size = PaneSize(width = Dp.Infinity), modifier = QuickQueryInset),
         tag = CommandPaletteTags.QUICK_QUERY,
     ) {
-        LettaPickerContent(
-            spec = LettaPickerSpec(
-                sections = sections,
-                query = query,
-                mode = PickMode.Command,
-                filterLocally = false,
-                search = PickerSearch(QUICK_QUERY_PLACEHOLDER),
-                tags = PaletteTags,
-            ),
-            callbacks = PickerCallbacks(
-                onQuery = { query = it },
-                onPick = { picked ->
-                    picked.hit()?.let(actions.onOpen)
-                    actions.onClose()
-                },
-                onDismiss = actions.onClose,
-                onKey = { event, highlighted -> handleQuickQueryKey(event, highlighted, submit) },
-            ),
-            slots = PickerSlots(
-                leading = { PaletteRowLeading(it.value) },
-                header = { QuickQueryHeader(chips, kept) { includeContext = false } },
-                footer = { QuickQueryFooter() },
-            ),
-        )
+        CompositionLocalProvider(LocalPickerPromptSpellcheck provides true) {
+            LettaPickerContent(
+                spec = LettaPickerSpec(
+                    sections = sections,
+                    query = query,
+                    mode = PickMode.Command,
+                    filterLocally = false,
+                    search = PickerSearch(QUICK_QUERY_PLACEHOLDER),
+                    tags = PaletteTags,
+                ),
+                callbacks = PickerCallbacks(
+                    onQuery = { query = it },
+                    onPick = { picked ->
+                        picked.hit()?.let(actions.onOpen)
+                        actions.onClose()
+                    },
+                    onDismiss = actions.onClose,
+                    onKey = { event, highlighted -> handleQuickQueryKey(event, highlighted, submit) },
+                ),
+                slots = PickerSlots(
+                    leading = { PaletteRowLeading(it.value) },
+                    header = { QuickQueryHeader(chips, kept) { includeContext = false } },
+                    footer = { QuickQueryFooter() },
+                ),
+            )
+        }
     }
 }
 

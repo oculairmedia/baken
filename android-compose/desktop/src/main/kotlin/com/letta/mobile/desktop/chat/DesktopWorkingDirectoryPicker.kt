@@ -25,8 +25,7 @@ import com.letta.mobile.ui.chat.session.ChatWorkingDirectory
 import com.letta.mobile.ui.runtime.LocalAgentDefaults
 import com.letta.mobile.ui.shell.pages.workspace.WorkingDirectoryPicker
 import com.letta.mobile.ui.shell.pages.workspace.WorkingDirectoryPickerHost
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
+import com.letta.mobile.ui.window.rememberDesktopDirectoryPicker
 import java.awt.Desktop
 import java.io.File
 import java.io.IOException
@@ -86,15 +85,15 @@ internal fun rememberDesktopWorkingDirectoryPicker(onChosen: (String) -> Unit): 
         )
     }
     DisposableEffect(controller) { onDispose { controller.dismiss() } }
-    val systemDialog = rememberDirectoryPickerLauncher(
-        dialogSettings = FileKitDialogSettings(title = "Choose working directory"),
-    ) { directory -> directory?.let { controller.choose(it.file.absolutePath) } }
+    val systemDialog = rememberDesktopDirectoryPicker("Choose working directory") { directory ->
+        controller.choose(directory.absolutePath)
+    }
     return remember(controller, isLocal, systemDialog) {
         DesktopWorkingDirectoryPicker(
             controller = controller,
             host = WorkingDirectoryPickerHost(
                 openInFileManager = if (isLocal) ::showInFileManager else null,
-                pickWithSystemDialog = if (isLocal) ({ systemDialog.launch() }) else null,
+                pickWithSystemDialog = systemDialog.takeIf { isLocal },
             ),
         )
     }

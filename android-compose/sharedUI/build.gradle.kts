@@ -163,6 +163,9 @@ kotlin {
                 // Native Tao cursors (TaoPointerIcons): the Nucleus window maps only a handful of AWT
                 // cursors, so grab, not-allowed and the resize cursors come from its own icon set.
                 implementation(libs.nucleus.window.runtime)
+                implementation(libs.nucleus.application)
+                implementation(libs.filekit.dialogs)
+                implementation(libs.nucleus.menu.macos)
                 implementation(libs.nucleus.screen.capture)
             }
         }

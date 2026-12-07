@@ -84,6 +84,7 @@ internal fun DesktopJewelWindow(
                     icon = windowIcon,
                     minimumSize = MinimumWindowSize,
                     onPreviewKeyEvent = ingress::onPreviewKeyEvent,
+                    nativeContextMenu = true,
                 ) {
                     // letta-mobile-ckmub.3.1: panes, tooltips and row menus as a pointer window draws them.
                     // The title bar gets the host too, so the header search's pane opens as a pointer popover.

@@ -1,7 +1,7 @@
 package com.letta.mobile.desktop
 
 import com.letta.mobile.util.runCatchingCancellable
-import kotlinx.coroutines.CoroutineScope
+
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.data.canvas.CanvasDocument
@@ -34,6 +34,8 @@ import com.letta.mobile.ui.shell.sidebar.ShellSidebarInput
 import com.letta.mobile.ui.shell.sidebar.ShellSidebarMapping
 import com.letta.mobile.ui.shell.sidebar.closeIfShowing
 import com.letta.mobile.ui.shell.sidebar.shellSectionIcon
+import com.letta.mobile.ui.window.DesktopFileDialogs
+import com.letta.mobile.ui.window.desktop.saveMarkdownTranscript
 import kotlin.time.Clock
 
 
@@ -116,7 +118,7 @@ internal fun desktopSidebarActions(
     context: DesktopShellContext,
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
     deleteBehavior: ConversationDeleteBehavior,
-    setFontScale: (Float) -> Unit,
+    chatOptions: ShellChatOptionsActions,
 ): ShellAgentPanelActions {
     val chatController = context.core.chatController
     val management = chatController.conversationManagement
@@ -148,7 +150,7 @@ internal fun desktopSidebarActions(
         onNewCanvas = { canvasShell.createNew(frame.value.focus.selectedAgentId) },
         onCanvasMounted = canvasShell::closeIfShowing,
         conversationMarks = chatController.conversationMarks.rowActions(),
-        chatOptions = desktopChatOptionsActions(chatController, context.core.chatScope, setFontScale),
+        chatOptions = chatOptions,
     )
 }
 
@@ -157,22 +159,23 @@ internal fun DesktopConversationMarks.rowActions(): ShellConversationMarkActions
     if (!enabled) null else ShellConversationMarkActions(onSettle = ::setSettled, onSetMarker = ::setMarker, markerChoices = markerChoices)
 
 /** What the Chat options dialog changes on the desktop. */
-private fun desktopChatOptionsActions(
-    controller: DesktopChatController, scope: CoroutineScope, setFontScale: (Float) -> Unit,
+internal fun DesktopShellContext.desktopChatOptionsActions(
+    dialogs: DesktopFileDialogs, setFontScale: (Float) -> Unit,
 ): ShellChatOptionsActions {
+    val controller = core.chatController
     val marks = controller.conversationMarks
     return ShellChatOptionsActions(
         onDisplayChange = marks::setDisplayOptions,
         onTextSizeChange = { size -> setFontScale(size.fontScale) },
         onAutoPinNewChatsChange = marks::setAutoPinNewChats,
-        onDownloadTranscript = { scope.launch { downloadTranscript(controller) } },
+        onDownloadTranscript = { core.chatScope.launch { downloadTranscript(controller, dialogs) } },
     )
 }
 
-private suspend fun downloadTranscript(controller: DesktopChatController) {
+private suspend fun downloadTranscript(controller: DesktopChatController, dialogs: DesktopFileDialogs) {
     val options = controller.conversationMarks.displayOptions.value
     val transcript = DesktopTranscriptExport.transcriptOf(controller.state.value, options) ?: return
-    runCatchingCancellable { DesktopTranscriptExport.save(transcript) }
+    runCatchingCancellable { dialogs.saveMarkdownTranscript(transcript.fileName, transcript.markdown) }
         .onFailure { controller.conversationManagement.reportError("Couldn't save the transcript: ${it.message ?: it::class.simpleName}") }
 }
 

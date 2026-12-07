@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.text.BasicTextField
+import com.letta.mobile.ui.text.SpellcheckTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -203,15 +204,18 @@ private fun NoteTitleField(session: CanvasSession, document: CanvasSceneDocument
         if (title.isEmpty()) {
             Text("Title", style = style, color = onCard.copy(alpha = NOTE_TITLE_PLACEHOLDER_ALPHA))
         }
-        BasicTextField(
-            value = title,
-            onValueChange = { title = it.replace('\n', ' ') },
-            singleLine = true,
-            textStyle = style,
-            cursorBrush = SolidColor(onCard),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Note title" },
-        )
+        val rename: (String) -> Unit = { title = it.replace('\n', ' ') }
+        SpellcheckTextField(title, rename) {
+            BasicTextField(
+                value = title,
+                onValueChange = rename,
+                singleLine = true,
+                textStyle = style,
+                cursorBrush = SolidColor(onCard),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Note title" },
+            )
+        }
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.letta.mobile.ui.share.anchor.LocalInviteShareAnchor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -264,7 +265,7 @@ private fun LinkActions(invite: MintedPairInvite, toggle: LinkToggle?, onShare: 
             )
         }
         onShare?.let { share ->
-            TextButton(onClick = { share(invite.pairLink) }, modifier = Modifier.testTag(PairingTags.INVITE_SHARE)) {
+            TextButton(onClick = { share(invite.pairLink) }, modifier = Modifier.testTag(PairingTags.INVITE_SHARE).then(LocalInviteShareAnchor.current)) {
                 LettaIcon(LettaIcons.Share, contentDescription = null)
                 Text(PairingStrings.SHARE_LINK)
             }

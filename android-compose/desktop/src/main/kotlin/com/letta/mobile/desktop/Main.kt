@@ -26,6 +26,7 @@ import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
 import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
+import dev.nucleusframework.application.NucleusApplicationScope
 import dev.nucleusframework.application.SingleInstanceRestoreEffect
 import dev.nucleusframework.application.aotTraining
 import dev.nucleusframework.application.nucleusApplication
@@ -110,16 +111,8 @@ private fun runDesktopApplication(
     // installed copy instead of forwarding to it and exiting.
     nucleusApplication(args = args) {
             val nucleusScope = this
-            // Packaging's AOT training run opens the window, lets startup settle, and exits itself.
-            aotTraining(AOT_TRAINING_SETTLE)
-            onDeepLink { uri ->
+            PrepareDesktopApplication(activationHandler) { uri ->
                 deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
-                activationHandler.showUserThatAppIsRunning()
-            }
-            // A second launch with no deep link (desktop/Start Menu icon while
-            // the primary is hidden to the tray) must still restore the window.
-            SingleInstanceRestoreEffect {
-                activationHandler.showUserThatAppIsRunning()
             }
             var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
             // The title bar reads the live identity and sidebar controls from its sibling shell.
@@ -128,7 +121,7 @@ private fun runDesktopApplication(
             // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
             val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
             val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            CompositionLocalProvider(
+            com.letta.mobile.ui.window.DesktopApplicationMenu(DESKTOP_APP_NAME) { CompositionLocalProvider(
                 LocalDensity provides rememberDesktopDensity(),
                 LocalDesktopCoreIdentity provides coreIdentity,
                 com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
@@ -190,13 +183,24 @@ private fun runDesktopApplication(
                             }
                         }
                     }
-                    // Spotlight-style floating query bar, summoned by the global
-                    // hotkey without raising the main window.
                     DesktopQuickQueryWindow(quickQuery)
                     DebugWindows(graphTunings)
                 }
-            }
+            } }
         }
+}
+
+@Composable
+private fun NucleusApplicationScope.PrepareDesktopApplication(
+    activation: DesktopWindowActivationHandler, onLink: (java.net.URI) -> Unit,
+) {
+    com.letta.mobile.ui.text.WarmDesktopSpellcheck()
+    aotTraining(AOT_TRAINING_SETTLE)
+    onDeepLink { uri ->
+        onLink(uri)
+        activation.showUserThatAppIsRunning()
+    }
+    SingleInstanceRestoreEffect { activation.showUserThatAppIsRunning() }
 }
 
 @Composable
