@@ -1,13 +1,17 @@
 """Confine capture-derived references to an operator-selected directory."""
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
+import re
 from tempfile import NamedTemporaryFile
+
+
+INVALID_COMPONENT = re.compile(r"[/\\:]")
 
 
 def descendant(root: Path, *parts: str) -> Path:
     """Resolve one descendant and follow only links that remain inside the root."""
     for part in parts:
-        if part in ("", ".", "..") or "/" in part or "\\" in part or ":" in part:
+        if part in ("", ".", "..") or INVALID_COMPONENT.search(part):
             raise ValueError("invalid capture path component")
     return resolve_inside(root, root.joinpath(*parts))
 
@@ -27,13 +31,18 @@ def resolve_inside(root: Path, path: Path) -> Path:
     return path
 
 
-@contextmanager
 def run_output(root: Path, name: str):
     """Replace a flat run artifact without writing through an existing filesystem link."""
     path = descendant(root, name)
     if (root / name).is_symlink():
         raise ValueError("run output cannot be a symbolic link")
-    with NamedTemporaryFile(dir=root, delete=False) as file:
+    return atomic_output(path)
+
+
+@contextmanager
+def atomic_output(path: Path):
+    """Commit a completed output beside its destination without following the final component."""
+    with NamedTemporaryFile(dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
     try:
         yield temporary
