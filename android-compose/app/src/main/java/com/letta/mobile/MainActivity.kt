@@ -30,6 +30,7 @@ import android.widget.Toast
 import com.letta.mobile.channel.ChatPushService
 import com.letta.mobile.data.model.AppTheme
 import com.letta.mobile.data.model.ThemePreset
+import com.letta.mobile.data.push.activePushHost
 import com.letta.mobile.debug.AutomationAuthBootstrap
 import com.letta.mobile.debug.TouchDispatchDiagnostics
 import com.letta.mobile.debug.debugRootPointerObserver
@@ -66,7 +67,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    /** Entry-point collaborators live on [MainActivityDependencies] via constructor injection. */
     @Inject
     lateinit var deps: MainActivityDependencies
 
@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ProfileCaptureKeyguardHelper.allowProfileCaptureLaunch(this)
         importAutomationPayloadFromLaunchIntent()
-        launchTarget.value = PairLinkLaunchTarget.consume(intent, this)
+        launchTarget.value = PairLinkLaunchTarget.consume(intent, this, settingsRepository::activePushHost)
         enableEdgeToEdge()
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         importAutomationPayloadFromLaunchIntent()
-        launchTarget.value = PairLinkLaunchTarget.consume(intent, this)
+        launchTarget.value = PairLinkLaunchTarget.consume(intent, this, settingsRepository::activePushHost)
     }
 
     private fun importAutomationPayloadFromLaunchIntent() {

@@ -2,6 +2,8 @@
 # Add a family here, then delete the matching literals from module build files.
 # Do not bump versions in the same change that only relocates coordinates.
 [versions]
+unifiedpush-connector = "3.3.6"
+unifiedpush-embedded-fcm = "3.1.0"
 onnxruntime = "1.22.0"
 okio = "3.18.1"
 dokka = "2.2.0"
@@ -112,6 +114,8 @@ compose-desktop-material3 = "1.13.0"
 compose-desktop-material-icons = "1.7.3"
 
 [libraries]
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush-connector" }
+unifiedpush-embedded-fcm = { module = "org.unifiedpush.android:embedded-fcm-distributor", version.ref = "unifiedpush-embedded-fcm" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

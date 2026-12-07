@@ -18,12 +18,21 @@ class IrohAdminRpcPushClient(private val rpc: AdminRpcInvoker) {
 
     suspend fun set(request: WebPushSubscriptionRequest) {
         val params = LettaJson.adminRpc.encodeToJsonElement(WebPushSubscriptionRequest.serializer(), request) as JsonObject
-        rpc.invoke(WebPushWire.SUBSCRIPTION_SET, params)
+        try {
+            rpc.invoke(WebPushWire.SUBSCRIPTION_SET, params)
+        } catch (refusal: ModelControlException) {
+            if (refusal.message in EndpointRefusals) throw PushEndpointRejected()
+            throw refusal
+        }
     }
 
     suspend fun delete() {
         rpc.invoke(WebPushWire.SUBSCRIPTION_DELETE, EmptyParams)
     }
 }
+
+internal class PushEndpointRejected : Exception("The host rejected the current push endpoint.")
+
+private val EndpointRefusals = setOf("push.subscription.unsupported_proxy", "invalid_request")
 
 private val EmptyParams = JsonObject(emptyMap())

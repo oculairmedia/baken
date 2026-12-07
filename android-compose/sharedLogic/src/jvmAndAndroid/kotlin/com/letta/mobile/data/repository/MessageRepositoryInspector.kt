@@ -3,6 +3,7 @@ package com.letta.mobile.data.repository
 import com.letta.mobile.data.model.ApprovalRequestMessage
 import com.letta.mobile.data.model.ApprovalResponseMessage
 import com.letta.mobile.data.model.AssistantMessage
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.ErrorMessage
 import com.letta.mobile.data.model.EventMessage
 import com.letta.mobile.data.model.HiddenReasoningMessage
@@ -16,10 +17,13 @@ import com.letta.mobile.data.model.ToolReturnMessage
 import com.letta.mobile.data.model.UnknownMessage
 import com.letta.mobile.data.model.UsageStatistics
 import com.letta.mobile.data.model.UserMessage
+import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
+import com.letta.mobile.data.timeline.TimelineTransport
 import kotlinx.serialization.json.JsonPrimitive
 
 private data class InspectorEnvelope(
     val id: String,
+    val logicalMessageId: String?,
     val messageType: String,
     val date: String?,
     val runId: String?,
@@ -37,6 +41,7 @@ private data class InspectorEnvelope(
             otid = otid,
             summary = summary,
             detailLines = baseDetails + extraDetails,
+            logicalMessageId = logicalMessageId,
         )
 }
 
@@ -49,6 +54,7 @@ private fun LettaMessage.inspectorEnvelope(): InspectorEnvelope {
     }
     return InspectorEnvelope(
         id = id,
+        logicalMessageId = logicalMessageId,
         messageType = messageType,
         date = date,
         runId = runId,
@@ -208,3 +214,16 @@ private fun UsageStatistics.toUsageInspector(envelope: InspectorEnvelope): Conve
             stepCount?.let { add("Step Count" to it.toString()) }
         },
     )
+
+/** Reads inspector rows through the selected session's timeline transport. */
+fun timelineInspectorMessages(transport: TimelineTransport): IConversationInspectorMessageRepository =
+    object : IConversationInspectorMessageRepository {
+        override suspend fun fetchConversationInspectorMessages(conversationId: ConversationId): List<ConversationInspectorMessage> =
+            transport.listConversationMessages(conversationId, limit = 200, order = "asc").map { it.toInspectorMessage() }
+
+        override suspend fun fetchLatestConversationInspectorMessages(
+            conversationId: ConversationId,
+            limit: Int,
+        ): List<ConversationInspectorMessage> =
+            transport.listConversationMessages(conversationId, limit = limit, order = "desc").map { it.toInspectorMessage() }
+    }

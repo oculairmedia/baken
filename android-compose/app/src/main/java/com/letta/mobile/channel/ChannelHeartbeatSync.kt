@@ -1,16 +1,19 @@
 package com.letta.mobile.channel
 
 import androidx.work.ListenableWorker
+import com.letta.mobile.data.channel.notification.HeartbeatReads
 import com.letta.mobile.data.channel.NotificationCandidatePhase
 import com.letta.mobile.data.channel.NotificationCandidateSource
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
+import com.letta.mobile.data.channel.notification.NotificationSessions
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.repository.ConversationInspectorMessage
-import com.letta.mobile.data.repository.api.IAllConversationsRepository
+import com.letta.mobile.data.notify.NotificationHost
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
-import com.letta.mobile.data.repository.api.IAgentRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,105 +21,101 @@ import javax.inject.Singleton
 @Singleton
 class ChannelHeartbeatSync @Inject constructor(
     private val settingsRepository: ISettingsRepository,
-    private val messageRepository: IConversationInspectorMessageRepository,
-    private val agentRepository: IAgentRepository,
+    private val sessions: NotificationSessions,
     private val syncStateStore: IChannelSyncStateStore,
     private val notificationDeliveryCoordinator: NotificationDeliveryCoordinator,
-    // letta-mobile data-efficiency Phase4 (M1): heartbeat reads its
-    // conversation list from the shared cache that ChatPushService already
-    // keeps warm, instead of issuing an independent
-    // GET /v1/conversations every 15 minutes.
-    private val allConversationsRepository: IAllConversationsRepository,
 ) {
     suspend fun run(): ListenableWorker.Result {
         if (settingsRepository.getActiveConfig().first() == null) {
             return ListenableWorker.Result.success()
         }
 
-        // letta-mobile data-efficiency Phase4 (M1): the 15-minute heartbeat
-        // reads its conversation list from the shared cache that
-        // ChatPushService already keeps warm. Falls back to a refresh if
-        // the cache is stale (no ChatPushService in the foreground, or it's
-        // been > 60s since the last refresh). refresh() failure retries the
-        // worker instead of silently running against an empty list.
-        val conversations = if (allConversationsRepository.hasFreshConversations(maxAgeMs = 60_000)) {
-            allConversationsRepository.conversations.value
-        } else {
-            val refreshed = runCatching { allConversationsRepository.refresh() }
-            if (refreshed.isFailure) {
-                return ListenableWorker.Result.retry()
-            }
-            allConversationsRepository.conversations.value
-        }
-        if (conversations.isEmpty()) {
-            return ListenableWorker.Result.success()
-        }
-
-        // Wire diet (letta-mobile-hxxlz): the heartbeat only needs id→name to
-        // label notifications, so pull the slim `{id, name, description}`
-        // projection instead of refreshAgents()'s full agents payload
-        // (~9.6MB every 15 minutes). Full-object consumers keep their own
-        // fat refresh paths; on slim failure fall back to whatever full
-        // agents are already cached.
-        val agentNames = runCatching { agentRepository.listAgentSummaries() }
-            .map { summaries -> summaries.associate { it.id.value to it.name } }
-            .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
-
-        conversations.forEach { conversation ->
-            processConversation(conversation, agentNames[conversation.agentId.value].orEmpty())
-        }
-
+        val read = sessions.heartbeat() ?: return ListenableWorker.Result.retry()
+        val conversations = read.loadConversations() ?: return ListenableWorker.Result.retry()
+        if (conversations.isNotEmpty()) notifyConversations(read, conversations)
         return ListenableWorker.Result.success()
     }
 
+    private suspend fun notifyConversations(read: HeartbeatReads, conversations: List<Conversation>) {
+        val agentNames = read.agentNames()
+        for (conversation in conversations) {
+            if (!read.isCurrent()) break
+            processConversation(read, conversation, agentNames[conversation.agentId.value].orEmpty())
+        }
+    }
+
+    private suspend fun HeartbeatReads.loadConversations(): List<Conversation>? {
+        val repository = conversations
+        val loaded = repository.hasFreshConversations(maxAgeMs = 60_000) || runCatching { repository.refresh() }.isSuccess
+        if (!loaded) return null
+        return repository.conversations.value
+    }
+
+    private suspend fun HeartbeatReads.agentNames(): Map<String, String> {
+        val agentRepository = agents
+        // Request only labels for notifications; use cached agents if the summary request fails.
+        return runCatching { agentRepository.listAgentSummaries() }
+            .map { summaries -> summaries.associate { it.id.value to it.name } }
+            .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
+    }
+
     private suspend fun processConversation(
+        read: HeartbeatReads,
         conversation: Conversation,
         agentName: String,
     ) {
-        val lastActivityAt = conversation.lastMessageAt ?: conversation.updatedAt ?: conversation.createdAt ?: return
-        val conversationId = conversation.id.value
-        val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationId)
+        val lastActivityAt = conversation.lastActivityAt ?: return
+        val host = read.hostId?.let(::NotificationHost)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, host))
+        val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
             return
         }
 
-        val scan = try {
-            scanForLatestNotifiable(conversation.id, previousProcessedAt)
-        } catch (_: Exception) {
-            return
-        }
-
+        val scan = read.scanConversation(conversation.id, previousProcessedAt)?.takeIf { read.isCurrent() } ?: return
         if (previousProcessedAt == null) {
-            syncStateStore.setProcessedLastActivityAt(conversationId, lastActivityAt)
-            scan.latestNotifiable?.id?.let { syncStateStore.setLastNotifiedMessageId(conversationId, it) }
+            syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
+            scan.latestNotifiable?.notificationId()?.let { syncStateStore.setLastNotifiedMessageId(conversationKey, it) }
             return
         }
 
-        scan.latestNotifiable?.let { latestNotifiable ->
-            notificationDeliveryCoordinator.submit(
-                NotificationDeliveryCandidate(
-                    conversationId = conversationId,
-                    agentId = conversation.agentId.value,
-                    agentName = agentName,
-                    conversationSummary = conversation.summary,
-                    messageId = latestNotifiable.id,
-                    runId = latestNotifiable.runId,
-                    source = NotificationCandidateSource.HeartbeatFallback,
-                    phase = NotificationCandidatePhase.Settled,
-                    previewText = latestNotifiable.summary,
-                    isFinal = true,
-                ),
-            )
+        scan.latestNotifiable?.let { submitNotification(read, conversation, agentName, it) }
+        // A capped scan may leave the gap unsettled. Keep its baseline so the next heartbeat retries.
+        if (scan.latestNotifiable != null || scan.coveredGap) {
+            syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
+        }
+    }
+
+    private suspend fun HeartbeatReads.scanConversation(id: ConversationId, baseline: String?): NotifiableScan? =
+        try {
+            scanForLatestNotifiable(messages, id, baseline)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
 
-        // Only advance the baseline once the scan has actually settled the
-        // unprocessed gap; a capped scan that found nothing may still have a
-        // notifiable buried under deeper chatter, and jumping the baseline
-        // over it would skip that message permanently (the next heartbeat
-        // retries instead).
-        if (scan.latestNotifiable != null || scan.coveredGap) {
-            syncStateStore.setProcessedLastActivityAt(conversationId, lastActivityAt)
-        }
+    private fun submitNotification(
+        read: HeartbeatReads,
+        conversation: Conversation,
+        agentName: String,
+        latest: ConversationInspectorMessage,
+    ) {
+        notificationDeliveryCoordinator.submit(
+            NotificationDeliveryCandidate(
+                conversationId = conversation.id.value,
+                agentId = conversation.agentId.value,
+                agentName = agentName,
+                conversationSummary = conversation.summary,
+                messageId = latest.notificationId(),
+                runId = latest.runId,
+                source = NotificationCandidateSource.HeartbeatFallback,
+                phase = NotificationCandidatePhase.Settled,
+                previewText = latest.summary,
+                isFinal = true,
+                hostId = read.hostId,
+            ),
+        )
     }
 
     /**
@@ -127,6 +126,7 @@ class ChannelHeartbeatSync @Inject constructor(
      * the conversation start is reached, or [MAX_SCAN_PAGES] bounds the cost.
      */
     private suspend fun scanForLatestNotifiable(
+        messageRepository: IConversationInspectorMessageRepository,
         conversationId: ConversationId,
         previousProcessedAt: String?,
     ): NotifiableScan {
@@ -162,6 +162,8 @@ class ChannelHeartbeatSync @Inject constructor(
         val coveredGap: Boolean,
     )
 
+    private val Conversation.lastActivityAt: String? get() = lastMessageAt ?: updatedAt ?: createdAt
+
     private fun ConversationInspectorMessage.isNotifiable(): Boolean {
         if (summary.isBlank()) {
             return false
@@ -196,3 +198,5 @@ class ChannelHeartbeatSync @Inject constructor(
         )
     }
 }
+
+private fun ConversationInspectorMessage.notificationId(): String = logicalMessageId?.takeIf(String::isNotBlank) ?: id

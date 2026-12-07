@@ -101,6 +101,19 @@ class AttentionEventsTest {
     }
 
     @Test
+    fun approvalIdentityIsIndependentAcrossBoundHosts() {
+        val gate = AttentionGate(prefs = { AttentionPrefs() }, focus = { false })
+        val legacy = AttentionEvent.ApprovalNeeded("a1", "c1", "ap-1", "Bash")
+        val first = legacy.copy(hostId = "host-a")
+        val second = legacy.copy(hostId = "host-b")
+
+        assertEquals("approval:ap-1", legacy.dedupKey)
+        assertIs<AttentionDecision.Post>(gate.decide(first))
+        assertIs<AttentionDecision.Post>(gate.decide(second))
+        assertEquals(AttentionDecision.Suppress(AttentionSuppression.Duplicate), gate.decide(first))
+    }
+
+    @Test
     fun anApprovalFirstSeenWhileLookingNeverPostsLater() {
         var attending = true
         val gate = AttentionGate(prefs = { AttentionPrefs() }, focus = { attending })

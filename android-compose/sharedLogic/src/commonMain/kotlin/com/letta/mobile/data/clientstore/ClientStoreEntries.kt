@@ -19,6 +19,11 @@ object ClientStoreEntries {
     val NotebookIdentity = bootstrap("notebook-identity", "This device's notebook peer id")
     val AutomationImport = bootstrap("letta_automation", "A debug build's one-shot backend config import")
 
+    internal val AndroidPushRegistration = bootstrap(
+        "android.web_push.v1",
+        "Android distributor association and host acknowledgement needed to authorize cold delivery",
+    )
+
     // Disposable caches.
     val ContextReadings = cache("context_readings_v1", "Context token readings the host recomputes")
     val MascotIdentity = cacheFamily("agent.", "Avatar style per agent, cached from the host's agent metadata")
@@ -49,7 +54,8 @@ object ClientStoreEntries {
     /** Every declared entry, in declaration order. */
     val all: List<ClientStoreEntry> = listOf(
         BackendConfigs, ActiveBackendConfig, DesktopBackendConfig, WebBackend, DesktopLocalRuntime, DesktopIrohIdentity,
-        NotebookIdentity, AutomationImport, ContextReadings, MascotIdentity, ShellStateMirror, ChannelSyncState, NotificationLaunchTokens,
+        NotebookIdentity, AutomationImport, AndroidPushRegistration, ContextReadings, MascotIdentity, ShellStateMirror,
+        ChannelSyncState, NotificationLaunchTokens,
         DesktopLoginWindow, VoiceHostAudioAck, VoiceSpeakerTemplate,
     )
 

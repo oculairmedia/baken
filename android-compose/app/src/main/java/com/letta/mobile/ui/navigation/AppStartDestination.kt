@@ -8,6 +8,7 @@ import com.letta.mobile.AppLaunchTarget
 import com.letta.mobile.NotificationNavigationTarget
 import com.letta.mobile.PairLinkLaunchTarget
 import com.letta.mobile.ShareLaunchTarget
+import com.letta.mobile.data.push.pushHost
 import com.letta.mobile.data.repository.LastChatSelection
 import com.letta.mobile.data.session.SessionGraph
 import com.letta.mobile.data.shell.ShellDestination
@@ -41,15 +42,15 @@ internal fun initializeAndroidFocus(workspace: ShellWorkspaceState, inputs: Curr
 /** A launch the workspace takes once it is up ([target]), and how it hands back that it did. */
 internal class AndroidShellLaunch(val target: AppLaunchTarget?, val onConsumed: () -> Unit, val openPairingScan: () -> Unit) {
     /** This launch as a new focus entry on [source]: a notification opens exactly its conversation. */
-    fun focusInputs(source: String): CurrentFocusInputs? {
-        val chat = target as? NotificationNavigationTarget ?: return null
+    fun focusInputs(source: String, graphHost: String? = null): CurrentFocusInputs? {
+        val chat = (target as? NotificationNavigationTarget)?.takeIf { it.isFor(graphHost) } ?: return null
         return CurrentFocusInputs(source, deepLink = ShellDestination.Chat(chat.agentId, chat.conversationId).entrySnapshot(source))
     }
 
     /** Arbitrates this launch's entry on [source] through [bind] while composing, before any page or effect starts. */
     @Composable
     fun BindFocus(workspace: ShellWorkspaceState, graph: SessionGraph, source: String, bind: (CurrentFocusInputs?) -> Unit) {
-        val entry = remember(target, source) { focusInputs(source) }
+        val entry = remember(target, source) { focusInputs(source, graph.capturedConfig?.pushHost()) }
         remember(workspace, source, graph.id, entry) { bind(entry) }
     }
 }

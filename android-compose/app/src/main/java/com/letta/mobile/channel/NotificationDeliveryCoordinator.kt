@@ -10,6 +10,8 @@ import com.letta.mobile.data.channel.NotificationDelivery
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
 import com.letta.mobile.data.channel.NotificationDeliveryDecision
 import com.letta.mobile.data.channel.NotificationSuppressionReason
+import com.letta.mobile.data.notify.NotificationHost
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.util.Telemetry
 import javax.inject.Inject
@@ -24,14 +26,13 @@ import javax.inject.Singleton
  * suppression, notification-reply stream suppression, duplicate suppression,
  * streaming preview gating, publisher invocation, and heartbeat dedupe state.
  *
- * Source semantics:
- * - [NotificationCandidateSource.TimelineIngestion] is the live timeline/SSE
- *   path. Submit settled server events only.
+
+ * - [NotificationCandidateSource.TimelineIngestion] delivers settled timeline/SSE messages.
+
  * - [NotificationCandidateSource.NotificationReplyStream] is a response caused
  *   by a notification RemoteInput reply.
  * - [NotificationCandidateSource.HeartbeatFallback] is the periodic polling
- *   fallback. It shares the same duplicate state as realtime delivery so it can
- *   fill gaps without republishing messages already delivered by another path.
+ *   fallback. Producers bound to the same host share its duplicate history.
  */
 @Singleton
 class NotificationDeliveryCoordinator @Inject constructor(
@@ -40,72 +41,49 @@ class NotificationDeliveryCoordinator @Inject constructor(
     private val publisher: IChannelNotificationPublisher,
     private val attentionPrefs: AttentionPrefsRepository,
 ) : NotificationDelivery {
-    override fun submit(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision {
+    @Synchronized
+    override fun submit(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision =
+        decide(candidate).also { candidate.recordDecision(it) }
+
+    private fun decide(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision {
         val notificationId = candidate.notificationIdentity
-            ?: return candidate.suppressed(NotificationSuppressionReason.MissingIdentity)
+            ?: return NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.MissingIdentity)
 
         val previewText = NotificationContentSanitizer.sanitizePreview(candidate.previewText)
 
-        if (previewText.fallbackApplied && candidate.awaitsFinal) {
-            return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
-        }
+        candidate.preflight(previewText.fallbackApplied)?.let { return it }
 
-        // letta-mobile-bzvro.27: a muted agent posts nothing.
-        if (attentionPrefs.prefs.value.isMuted(candidate.agentId)) {
-            return candidate.suppressed(NotificationSuppressionReason.MutedAgent, notificationId)
-        }
-
-        if (currentConversationTracker.current == candidate.conversationId) {
-            return candidate.suppressed(NotificationSuppressionReason.ForegroundConversation, notificationId)
-        }
-
-        if (candidate.awaitsFinal) {
-            return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
-        }
-
-        if (syncStateStore.getLastNotifiedMessageId(candidate.conversationId) == notificationId) {
-            return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
+        val host = candidate.hostId?.let(::NotificationHost)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, host))
+        if (syncStateStore.wasNotified(conversationKey, notificationId)) {
+            return NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.DuplicateNotification)
         }
 
         val published = publisher.publish(candidate.toChannelNotification(notificationId, previewText.text))
-        if (!published) {
-            return candidate.suppressed(NotificationSuppressionReason.PublishRejected, notificationId)
+        return if (published) {
+            syncStateStore.setLastNotifiedMessageId(conversationKey, notificationId)
+            NotificationDeliveryDecision.Published(notificationId)
+        } else NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.PublishRejected)
+    }
+
+    private fun NotificationDeliveryCandidate.preflight(fallbackPreview: Boolean): NotificationDeliveryDecision? =
+        when {
+            fallbackPreview && awaitsFinal -> NotificationDeliveryDecision.Deferred(NotificationDeferralReason.AwaitingFinalPreview)
+            attentionPrefs.prefs.value.isMuted(agentId) -> NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.MutedAgent)
+            currentConversationTracker.current == conversationId ->
+                NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.ForegroundConversation)
+            awaitsFinal -> NotificationDeliveryDecision.Deferred(NotificationDeferralReason.AwaitingFinalPreview)
+            else -> null
         }
-        syncStateStore.setLastNotifiedMessageId(candidate.conversationId, notificationId)
-        return candidate.published(notificationId)
-    }
 
-    private fun NotificationDeliveryCandidate.published(notificationId: String): NotificationDeliveryDecision.Published {
-        Telemetry.event(
-            "NotificationDelivery",
-            "published",
-            attrs = telemetryAttrs(notificationId),
-        )
-        return NotificationDeliveryDecision.Published(notificationId)
-    }
-
-    private fun NotificationDeliveryCandidate.deferred(
-        reason: NotificationDeferralReason,
-        notificationId: String?,
-    ): NotificationDeliveryDecision.Deferred {
-        Telemetry.event(
-            "NotificationDelivery",
-            "deferred",
-            attrs = telemetryAttrs(notificationId) + arrayOf("reason" attr reason.name),
-        )
-        return NotificationDeliveryDecision.Deferred(reason)
-    }
-
-    private fun NotificationDeliveryCandidate.suppressed(
-        reason: NotificationSuppressionReason,
-        notificationId: String? = null,
-    ): NotificationDeliveryDecision.Suppressed {
-        Telemetry.event(
-            "NotificationDelivery",
-            "suppressed",
-            attrs = telemetryAttrs(notificationId) + arrayOf("reason" attr reason.name),
-        )
-        return NotificationDeliveryDecision.Suppressed(reason)
+    private fun NotificationDeliveryCandidate.recordDecision(decision: NotificationDeliveryDecision) {
+        val (event, reason) = when (decision) {
+            is NotificationDeliveryDecision.Published -> "published" to null
+            is NotificationDeliveryDecision.Deferred -> "deferred" to decision.reason.name
+            is NotificationDeliveryDecision.Suppressed -> "suppressed" to decision.reason.name
+        }
+        val attrs = telemetryAttrs(notificationIdentity)
+        Telemetry.event("NotificationDelivery", event, attrs = if (reason == null) attrs else attrs + ("reason" attr reason))
     }
 
     /** Telemetry attributes, rendered as text so the list stays one concrete type. */
@@ -136,6 +114,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
             conversationSummary = conversationSummary,
             messageId = notificationId,
             messagePreview = previewText,
+            hostId = hostId,
         )
 }
 
