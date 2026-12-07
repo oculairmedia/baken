@@ -29,14 +29,15 @@ data class WebPushSubscription(
     override fun toString(): String = "WebPushSubscription(redacted)"
 }
 
+/** Expiration, replacement behavior, and priority requested from the push distributor. */
+data class WebPushDeliveryOptions(val ttlSeconds: Int, val topic: String?, val urgency: WebPushUrgency)
+
 /** Delivers one encrypted card to a push subscription. */
 fun interface WebPushSender {
     suspend fun send(
         subscription: WebPushSubscription,
         payload: ByteArray,
-        ttlSeconds: Int,
-        topic: String?,
-        urgency: WebPushUrgency,
+        options: WebPushDeliveryOptions,
     ): WebPushSendResult
 }
 

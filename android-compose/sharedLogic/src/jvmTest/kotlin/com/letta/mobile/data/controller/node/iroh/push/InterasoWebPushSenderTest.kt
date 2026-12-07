@@ -60,7 +60,8 @@ class InterasoWebPushSenderTest {
             assertContentEquals(bytes, decryptPush(encrypted, recipient, auth))
             201
         }
-        assertEquals(WebPushSendResult.Delivered, sender.send(subscription, bytes, 120, "thread", WebPushUrgency.High))
+        val options = WebPushDeliveryOptions(120, "thread", WebPushUrgency.High)
+        assertEquals(WebPushSendResult.Delivered, sender.send(subscription, bytes, options))
     }
 
     @Test
@@ -70,7 +71,7 @@ class InterasoWebPushSenderTest {
                 error("A proxy route must never call the HTTP transport")
             }
             val sender = InterasoWebPushSender(VapidKeys.generate(), validator, transport)
-            val outcome = sender.send(subscription, byteArrayOf(42), 60, null, WebPushUrgency.Normal)
+            val outcome = sender.send(subscription, byteArrayOf(42), WebPushDeliveryOptions(60, null, WebPushUrgency.Normal))
             assertEquals(WebPushSendResult.TransientFailure(null, "unsupported_proxy"), outcome)
         }
     }
@@ -79,10 +80,11 @@ class InterasoWebPushSenderTest {
     fun unexpectedResponsesStayRedactedAndExpiredResourcesAreClassifiedSeparately() = runTest {
         var status = 410
         val sender = InterasoWebPushSender(VapidKeys.generate(), validator) { _, _, _ -> status }
-        assertEquals(WebPushSendResult.SubscriptionExpired, sender.send(subscription, byteArrayOf(42), 60, null, WebPushUrgency.Low))
+        val options = WebPushDeliveryOptions(60, null, WebPushUrgency.Low)
+        assertEquals(WebPushSendResult.SubscriptionExpired, sender.send(subscription, byteArrayOf(42), options))
         status = 302
         val response = assertIs<WebPushSendResult.TransientFailure>(
-            sender.send(subscription, byteArrayOf(42), 60, null, WebPushUrgency.Low),
+            sender.send(subscription, byteArrayOf(42), options),
         )
         assertEquals(302, response.statusCode)
         assertFalse(response.toString().contains(endpoint))

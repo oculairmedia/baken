@@ -33,6 +33,18 @@ class WebPushEndpointValidatorTest {
     }
 
     @Test
+    fun ipv6SpecialUseAssignmentsStayDeniedWhileNearbyGlobalAddressesRemainUsable() {
+        listOf("2001::1", "2001:1ff::1", "2001:db8::1", "2002::1", "3fff::1").forEach { ip ->
+            val validator = WebPushEndpointValidator(resolve = { listOf(InetAddress.getByName(ip)) })
+            assertNull(validator.resolveEndpoint(ENDPOINT), ip)
+        }
+        listOf("2001:200::1", "2001:db9::1", "3ffe::1").forEach { ip ->
+            val validator = WebPushEndpointValidator(resolve = { listOf(InetAddress.getByName(ip)) })
+            assertNotNull(validator.resolveEndpoint(ENDPOINT), ip)
+        }
+    }
+
+    @Test
     fun lanOptInIsExactAndCannotEnableLinkLocalDestinations() {
         val lan = InetAddress.getByName("192.168.1.20")
         val validator = WebPushEndpointValidator(setOf("push.example.test")) { listOf(lan) }

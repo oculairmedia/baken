@@ -86,9 +86,8 @@ private class HostPushRoutes(
     }
 
     private fun pairedCaller(context: AdminRpcRequestContext): Pair<String, Long> {
-        if (!context.authenticated || !context.pairedDevice ||
-            !IrohPeerCapabilities.isAllowed(context.grantedCapabilities, IrohPeerCapabilities.CHAT_READ)
-        ) {
+        if (!context.authenticated || !context.pairedDevice) adminError("authz.denied")
+        if (!IrohPeerCapabilities.isAllowed(context.grantedCapabilities, IrohPeerCapabilities.CHAT_READ)) {
             adminError("authz.denied")
         }
         val peer = context.authenticatedEndpointId?.takeIf { it.isNotBlank() } ?: adminError("authz.denied")
