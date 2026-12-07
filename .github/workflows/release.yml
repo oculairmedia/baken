@@ -31,6 +31,10 @@ on:
         description: "Tag to release (must already exist, e.g. v1.2.3)"
         required: true
         type: string
+      linux_deb:
+        description: Include the optional native Linux DEB alongside the AppImage.
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -242,6 +246,7 @@ jobs:
   desktop-native:
     uses: ./.github/workflows/desktop-graalvm.yml
     with:
+      linux_deb: ${{ inputs.linux_deb == true }}
       ref: ${{ github.event.inputs.tag || github.ref }}
 
   # The JVM fallback installers, published beside the native ones with a -jvm suffix.
@@ -546,6 +551,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [android-apk, desktop-native, desktop-installers, linux-desktop, server-wrapper]
     steps:
+      - name: Check out release tooling
+        uses: actions/checkout@v4
+
       - name: Download APK artifacts
         uses: actions/download-artifact@v4
         with:
@@ -596,39 +604,14 @@ jobs:
       - name: List collected assets
         run: ls -la release-assets
 
-      - name: Prepare native Windows update metadata inputs
+      - name: Prepare native update metadata inputs
         id: update-metadata
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.android-apk.outputs.tag }}
-        run: |
-          set -euo pipefail
-          version="${RELEASE_TAG#v}"
-          # Unrecognized prerelease labels map to beta, never latest.
-          if [[ "$version" == *-* ]]; then
-            prerelease="${version#*-}"
-            channel="$(printf '%s' "$prerelease" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z].*//')"
-            case "$channel" in
-              alpha|beta) ;;
-              *) channel="beta" ;;
-            esac
-          else
-            channel="latest"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+        run: python3 scripts/desktop/stage-update-feed.py release-assets/native update-input "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
-          # Nucleus scans every file in platform directories, so stage only native
-          # Windows installers; JVM fallbacks and Linux feeds are not update targets.
-          mkdir -p update-input/release-assets-Windows
-          mapfile -d '' installers < <(find release-assets/native -type f \( -iname '*.exe' -o -iname '*.msi' \) ! -iname '*-jvm.exe' ! -iname '*-jvm.msi' -print0 | sort -z)
-          if [ "${#installers[@]}" -eq 0 ]; then
-            echo "No native Windows installers found for updater metadata" >&2
-            exit 1
-          fi
-          cp -- "${installers[@]}" update-input/release-assets-Windows/
-
-      - name: Generate Nucleus Windows update metadata
+      - name: Generate Nucleus Windows and Linux update metadata
         id: generate-update-metadata
         uses: NucleusFramework/Nucleus/.github/actions/generate-update-yml@v3.0.2
         with:
@@ -636,12 +619,12 @@ jobs:
           version: ${{ steps.update-metadata.outputs.version }}
           channel: ${{ steps.update-metadata.outputs.channel }}
 
-      - name: Collect Windows update metadata
+      - name: Collect Windows and Linux update metadata
         shell: bash
         env:
           CHANNEL: ${{ steps.update-metadata.outputs.channel }}
           UPDATE_YML_PATH: ${{ steps.generate-update-metadata.outputs.update-yml-path }}
-        run: cp -- "$UPDATE_YML_PATH/$CHANNEL.yml" release-assets/
+        run: cp -- "$UPDATE_YML_PATH/$CHANNEL.yml" "$UPDATE_YML_PATH/$CHANNEL-linux.yml" release-assets/
 
       - name: Create release with auto-generated notes
         uses: softprops/action-gh-release@v2
@@ -654,7 +637,9 @@ jobs:
           files: |
             release-assets/*.apk
             release-assets/native/*.exe
+            release-assets/native/*.exe.blockmap
             release-assets/native/*.msi
+            ${{ steps.update-metadata.outputs.deb_asset }}
             release-assets/native/*.AppImage
             release-assets/native/*.AppImage.sha256
             release-assets/exe/*.exe

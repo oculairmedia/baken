@@ -44,8 +44,20 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         for asset in ['release-assets/native/*.exe', 'release-assets/native/*.msi', 'release-assets/native/*.AppImage']:
             self.assertIn(asset, release)
         self.assertIn('uses: ./.github/workflows/desktop-graalvm.yml', release)
-        self.assertIn('find release-assets/native -type f', release)
-        self.assertIn('Generate Nucleus Windows update metadata', release)
+        self.assertIn(
+            'python3 scripts/desktop/stage-update-feed.py release-assets/native update-input "$RELEASE_TAG"',
+            release,
+        )
+        self.assertIn('Generate Nucleus Windows and Linux update metadata', release)
+        self.assertIn('artifacts-path: update-input', release)
+        self.assertIn('"$UPDATE_YML_PATH/$CHANNEL.yml" "$UPDATE_YML_PATH/$CHANNEL-linux.yml" release-assets/', release)
+        self.assertIn('release-assets/native/*.exe.blockmap', release)
+        self.assertIn("$_.BaseName + '-jvm' + $_.Extension", release)
+        self.assertIn('baken-${ARTIFACT_TAG}-linux-x64-jvm.AppImage', release)
+
+        native = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
+        self.assertIn('$blockmap = "$($installer.FullName).blockmap"', native)
+        self.assertIn('Copy-Item -LiteralPath $blockmap -Destination $out', native)
         self.assertIn('dbus-run-session -- bash ../scripts/desktop/linux-package-smoke.sh', release)
 
 

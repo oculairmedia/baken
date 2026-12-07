@@ -220,12 +220,15 @@ kotlin {
                 implementation(libs.nucleus.native.http.ktor.get().let { "${it.module}:${it.version}" }) { exclude(group = "io.ktor") }
                 implementation(libs.nucleus.native.ssl)
                 implementation(libs.nucleus.native.proxy)
+                implementation(libs.nucleus.native.http)
+                implementation(libs.nucleus.updater.runtime)
             }
         }
 
         getByName("jvmTest") {
             dependsOn(jvmAndAndroidTest)
             dependencies {
+                implementation(libs.nucleus.updater.testing)
                 // Runs the pinned speaker model in the voice barge-in tests (Android ships onnxruntime-android).
                 implementation(libs.onnxruntime.jvm)
                 implementation(libs.ktor.client.cio)
