@@ -119,15 +119,18 @@ process.once('exit', () => {
 });
 process.execPath = appProcess;
 
-os.tmpdir = function tmpdir() { return '/tmp'; }; // safeGetenv('TMPDIR') is refused under AT_SECURE
-// These path comparisons model Android denying writes to the simulated /tmp.
-// The runner can still write within its own smoke sandbox under that path.
-const sandboxTmp = process.env.TMPDIR && path.resolve(process.env.TMPDIR);
+// Under AT_SECURE Android ignores TMPDIR. The smoke runner mounts a writable app
+// directory separately; a generic process temp setting cannot grant that exception.
+const deviceTmp = '/tmp';
+os.tmpdir = function tmpdir() { return deviceTmp; };
+const appTmp = process.env.LETTA_ANDROID_RUNTIME_TMPDIR;
+const sandboxTmp = appTmp && path.isAbsolute(appTmp) ? path.resolve(appTmp) : null;
 function underTmp(prefix) {
   if (typeof prefix !== 'string') return false;
   const requested = path.resolve(prefix);
-  if (requested !== '/tmp' && !requested.startsWith('/tmp/')) return false;
-  return !sandboxTmp || !requested.startsWith(sandboxTmp + path.sep);
+  if (requested !== deviceTmp && !requested.startsWith(deviceTmp + path.sep)) return false;
+  if (!sandboxTmp || sandboxTmp === deviceTmp) return true;
+  return !requested.startsWith(sandboxTmp + path.sep);
 }
 const tmpDenied = (prefix) => Object.assign(new Error(`EACCES: permission denied, mkdtemp '${prefix}XXXXXX'`), { code: 'EACCES', errno: -13, syscall: 'mkdtemp' });
 const nativeMkdtempSync = fs.mkdtempSync;

@@ -21,6 +21,8 @@ test('Android uses an app-owned temp directory and cleans up its private ART sta
     const os = require('node:os');
     const path = require('node:path');
     const executable = process.execPath;
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'scratch-'));
+    fs.rmdirSync(scratch);
     console.log(JSON.stringify({
       tmp: os.tmpdir(), executable,
       dirMode: fs.statSync(path.dirname(executable)).mode & 0o777,
