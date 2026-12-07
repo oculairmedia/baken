@@ -178,7 +178,7 @@ impl GitBackend for Gitoxide {
         let algo = algo_of(&repo)?;
         for object in objects {
             let kind = kind_of(object.kind)?;
-            let expected = git_oid(algo, &kind.to_string(), &object.content);
+            let expected = git_oid(algo, &kind.to_string(), &object.content).map_err(op)?;
             if expected != object.oid {
                 return Err(GitError::Operation(format!(
                     "object id {} does not match its content",

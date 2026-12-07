@@ -40,7 +40,7 @@ pub struct Chain {
 
 fn object(kind: u8, name: &str, content: Vec<u8>) -> GitObject {
     GitObject {
-        oid: git_oid(GitAlgo::Sha1, name, &content),
+        oid: git_oid(GitAlgo::Sha1, name, &content).expect("valid fixture object"),
         kind,
         content,
     }
