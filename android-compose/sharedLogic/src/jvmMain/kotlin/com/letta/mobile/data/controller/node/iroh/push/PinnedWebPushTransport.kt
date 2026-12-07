@@ -1,0 +1,58 @@
+package com.letta.mobile.data.controller.node.iroh.push
+
+import com.letta.mobile.data.transport.http.JvmHttpClients
+import io.ktor.client.request.header
+import io.ktor.client.request.preparePost
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.content.ByteArrayContent
+
+/** Only the numeric dial address is changed. The original authority remains the VAPID, TLS and HTTP identity. */
+internal class PinnedWebPushRequest(resolved: ResolvedWebPushEndpoint) {
+    val originUrl = resolved.uri.toString()
+    val serverName = resolved.uri.host.removeSurrounding("[", "]")
+    val authority = resolved.uri.rawAuthority
+    val connectionUrl: String = buildString {
+        val address = resolved.addresses.first()
+        append("https://")
+        append(if (':' in address) "[$address]" else address)
+        if (resolved.uri.port != -1) append(':').append(resolved.uri.port)
+        append(resolved.uri.rawPath.ifEmpty { "/" })
+        resolved.uri.rawQuery?.let { append('?').append(it) }
+    }
+}
+
+internal fun interface PinnedWebPushTransport {
+    suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int
+}
+
+internal class CioPinnedWebPushTransport(
+    private val hasProxy: (String) -> Boolean = JvmHttpClients::hasConfiguredProxy,
+    private val send: PinnedWebPushTransport = PinnedWebPushTransport(::postWithCio),
+) : PinnedWebPushTransport {
+    override suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int {
+        // CIO would use proxy absolute-form with the numeric authority, so fail rather than bypassing policy.
+        if (hasProxy(request.originUrl) || hasProxy(request.connectionUrl)) throw UnsupportedWebPushProxy()
+        return send.post(request, headers, body)
+    }
+}
+
+internal class UnsupportedWebPushProxy : IllegalStateException()
+
+private suspend fun postWithCio(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int =
+    JvmHttpClients.create(request.originUrl) {
+        followRedirects = false
+        engine {
+            if (proxy != null) throw UnsupportedWebPushProxy()
+            requestTimeout = 10_000
+            endpoint.connectTimeout = 10_000
+            https.serverName = request.serverName
+        }
+    }.use { client ->
+        client.preparePost(request.connectionUrl) {
+            header(HttpHeaders.Host, request.authority)
+            headers.forEach { (name, value) -> if (name != HttpHeaders.ContentType) header(name, value) }
+            setBody(ByteArrayContent(body, ContentType.Application.OctetStream))
+        }.execute { response -> response.status.value }
+    }
