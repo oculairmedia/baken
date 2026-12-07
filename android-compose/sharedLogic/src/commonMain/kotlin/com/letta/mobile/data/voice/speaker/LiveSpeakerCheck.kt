@@ -65,7 +65,9 @@ class LiveSpeakerCheck(
     }
 
     /** Whether the gate admits [window] (at [sampleRateHz]), resampled to the speaker model's rate; [window] is wiped. */
-    suspend fun admits(window: ShortArray): Boolean {
+    suspend fun admits(window: ShortArray): Boolean = verdict(window) != SpeakerVerdict.OTHER
+
+    internal suspend fun verdict(window: ShortArray): SpeakerVerdict {
         val resampled = if (sampleRateHz == SpeakerFeatures.SAMPLE_RATE_HZ) {
             window.copyOf()
         } else {
@@ -74,7 +76,11 @@ class LiveSpeakerCheck(
         }
         window.fill(0)
         return try {
-            gate.admits(resampled)
+            when {
+                gate is SpeakerGate -> gate.verdict(resampled)
+                gate.admits(resampled) -> SpeakerVerdict.ENROLLED
+                else -> SpeakerVerdict.OTHER
+            }
         } finally {
             resampled.fill(0)
         }

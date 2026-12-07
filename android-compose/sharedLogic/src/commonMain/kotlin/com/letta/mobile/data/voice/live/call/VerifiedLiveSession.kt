@@ -12,6 +12,7 @@ import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
 import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.port.LiveVoiceSession
 import com.letta.mobile.data.voice.speaker.LiveSpeakerCheck
+import com.letta.mobile.data.voice.speaker.SpeakerVerdict
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -35,6 +36,7 @@ internal class VerifiedLiveSession(
     private val inner: LiveVoiceSession,
     private val check: LiveSpeakerCheck,
     private val playing: () -> Boolean,
+    private val decision: (LiveVoiceItemId?, String) -> Unit = { _, _ -> },
     private val decline: suspend (LiveVoiceItemId?) -> Unit,
 ) : LiveVoiceSession {
     private val state = MutableStateFlow(CheckState.IDLE)
@@ -51,14 +53,18 @@ internal class VerifiedLiveSession(
                         val window = check.propose()
                         val reply = item
                         launch {
-                            val admitted = check.admits(window.await())
+                            val verdict = check.verdict(window.await())
                             val prior = state.getAndUpdate { CheckState.IDLE }
-                            if (!admitted) return@launch decline(reply)
+                            decision(reply, verdict.name)
+                            if (verdict == SpeakerVerdict.OTHER) return@launch decline(reply)
                             send(LiveVoiceEvent.SpeechStarted)
                             if (prior == CheckState.CHECKING_STOPPED) send(LiveVoiceEvent.SpeechStopped)
                         }
                     }
-                    else -> send(event)
+                    else -> {
+                        decision(item, "NO_PLAYBACK")
+                        send(event)
+                    }
                 }
                 LiveVoiceEvent.SpeechStopped -> if (state.compareAndSet(CheckState.CHECKING, CheckState.CHECKING_STOPPED)) {
                     check.now()

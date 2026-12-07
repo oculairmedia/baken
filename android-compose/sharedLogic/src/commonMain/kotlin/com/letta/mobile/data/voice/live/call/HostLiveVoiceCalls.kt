@@ -1,5 +1,8 @@
 package com.letta.mobile.data.voice.live.call
 
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
+
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
@@ -89,17 +92,18 @@ class HostLiveVoiceCalls(
             turnId = request.seed.turn?.let { VoiceTurnId(it.value) },
             target = TurnTarget(agentId = agent, focus = focus),
         )
+        val gate = bargeInGate()
         lateinit var session: HostLiveVoiceSession
         val marks: (LiveVoiceTiming) -> Unit = { timing -> trace.mark(session.callId, timing) }
-        session = HostLiveVoiceSession(link, start, trace = marks)
+        session = HostLiveVoiceSession(link, start, trace = marks, checksSpeaker = gate != null)
         val capture = FrameAudioCapture(audio::microphone)
         val speaker = request.speaker(audio.speaker())
-        val gate = bargeInGate() ?: return LiveVoiceDriver(
+        if (gate == null) return LiveVoiceDriver(
             session, capture, speaker, codec, microphoneMuted = request.microphoneMuted, trace = marks,
         )
         val check = LiveSpeakerCheck(gate, HostVoiceV2Wire.LIVE_SAMPLE_RATE_HZ, BARGE_IN_WINDOW, BARGE_IN_WAIT)
         val player = PlayingTracker(speaker)
-        val verified = VerifiedLiveSession(session, check, { player.playing }, session::declineBargeIn)
+        val verified = VerifiedLiveSession(session, check, { player.playing }, session::speechDecision, session::declineBargeIn)
         return LiveVoiceDriver(
             verified, CheckedCapture(capture, check), player, codec, microphoneMuted = request.microphoneMuted, trace = marks,
         )
@@ -127,6 +131,7 @@ internal class HostLiveVoiceSession(
     private val setupTimeout: Duration = 10.seconds,
     private val answerTimeout: Duration = 20.seconds,
     private val trace: (LiveVoiceTiming) -> Unit = {},
+    private val checksSpeaker: Boolean = false,
 ) : LiveVoiceSession {
     /** The host's id of the call, once `live.start` answered and until the call is closed. */
     var callId: VoiceCallId? = null
@@ -155,7 +160,16 @@ internal class HostLiveVoiceSession(
         )
         val frames = connection.frames.map { json.decodeFromString<LiveEvent>(it) }
             .staged(stages, onPassed = { mark(it) }, onFailed = { mark(LiveVoiceMark.FAILED, it.name) })
+        var reply: LiveVoiceItemId? = null
         frames.collect { wire ->
+            if (wire.type == LiveEventType.RESPONSE_AUDIO_DELTA) reply = wire.itemId?.let(::LiveVoiceItemId)
+            if (wire.type == LiveEventType.SPEECH_STARTED) {
+                Telemetry.event(
+                    "VoiceMode", "live.speechStarted", "callId" attr callId?.value,
+                    "itemId" attr reply?.value, "speechItemId" attr wire.itemId,
+                )
+                if (!checksSpeaker) speechDecision(reply, "NO_GATE")
+            }
             if (wire.type == LiveEventType.END_PROPOSED) proposal = wire.proposalId
             wire.item?.takeIf { it.type == ItemType.FUNCTION_CALL }?.let { row ->
                 trace(LiveVoiceTiming(
@@ -168,6 +182,10 @@ internal class HostLiveVoiceSession(
             }
             wire.toDriverEvent()?.let { emit(it) }
         }
+    }
+
+    fun speechDecision(item: LiveVoiceItemId?, code: String) {
+        Telemetry.event("VoiceMode", "live.speechDecision", "callId" attr callId?.value, "itemId" attr item?.value, "code" attr code)
     }
 
     private suspend fun start(): LiveStartResult {

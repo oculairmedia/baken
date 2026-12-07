@@ -25,10 +25,12 @@ class SpeakerGate(
     private val threshold: Float,
     private val onVerdict: (SpeakerVerdict) -> Unit = {},
 ) : BargeInGate {
-    override suspend fun admits(samples: ShortArray): Boolean {
+    override suspend fun admits(samples: ShortArray): Boolean = verdict(samples) != SpeakerVerdict.OTHER
+
+    internal suspend fun verdict(samples: ShortArray): SpeakerVerdict {
         val verdict = judge(samples)
         onVerdict(verdict)
-        return verdict != SpeakerVerdict.OTHER
+        return verdict
     }
 
     /** Defaults. */
