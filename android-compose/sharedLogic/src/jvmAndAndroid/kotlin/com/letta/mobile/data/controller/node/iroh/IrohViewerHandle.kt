@@ -92,6 +92,11 @@ internal class IrohViewerHandle(
     @Volatile
     var currentConversation: () -> String? = { null }
 
+    internal fun bindViewerScope(context: () -> AdminRpcRequestContext, selected: () -> String?) {
+        adminContextGate = { context().takeIf { it.authenticated } }
+        currentConversation = { selected().takeIf { adminContextGate()?.pairedDevice == true } }
+    }
+
     override fun receivesAgentEvents(): Boolean = agentEventsGate()
 
     override fun receivesConversationActivity(agentId: AgentId): Boolean =
