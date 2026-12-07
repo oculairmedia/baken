@@ -44,7 +44,8 @@ class PushSettingsActions(
 
 fun pushDeliverySection(state: PushDeliverySettingsState, actions: PushSettingsActions): SettingsSectionModel {
     val rows = buildList {
-        add(SettingsRow.Status("push-state", "Delivery", SettingsStatus(deliveryLabel(state.mode, state.status, state.notificationsAllowed))))
+        val label = deliveryLabel(state.mode, state.status, state.notificationsAllowed)
+        add(SettingsRow.Status("push-state", "Delivery", SettingsStatus(label)))
         add(SettingsRow.Choice(
             "push-mode", "Background delivery",
             BackgroundPushPreference.entries.map { SettingsOption(it.name, it.label()) },
@@ -58,9 +59,10 @@ fun pushDeliverySection(state: PushDeliverySettingsState, actions: PushSettingsA
             ))
         }
         add(SettingsRow.Actions("push-sync-actions", listOf(
-            SettingsAction("push-sync", "Re-sync push", enabled = state.notificationsAllowed && state.mode != BackgroundPushPreference.Disabled) {
-                actions.sync()
-            },
+            SettingsAction(
+                "push-sync", "Re-sync push",
+                enabled = state.notificationsAllowed && state.mode != BackgroundPushPreference.Disabled,
+            ) { actions.sync() },
         )))
     }
     return SettingsSectionModel("push-delivery", "Notification delivery", rows = rows)

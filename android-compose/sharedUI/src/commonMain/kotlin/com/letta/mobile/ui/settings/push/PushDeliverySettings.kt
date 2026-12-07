@@ -22,7 +22,10 @@ import kotlinx.coroutines.launch
 
 /** Rows for platforms that can register with a background notification distributor. */
 @Composable
-fun pushSettingsContributions(settings: BackgroundDeliverySettings, batterySection: () -> SettingsSectionModel): List<SettingsContribution> {
+fun pushSettingsContributions(
+    settings: BackgroundDeliverySettings,
+    batterySection: () -> SettingsSectionModel,
+): List<SettingsContribution> {
     val mode by settings.preference.collectAsState()
     val status by settings.transport.status.collectAsState()
     val allowed by settings.notificationPermission.collectAsState()
