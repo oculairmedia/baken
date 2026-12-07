@@ -266,7 +266,9 @@ class ShellWorkspaceHistoryTest {
     private fun ComposeUiTest.assertCompactWithoutColumns() {
         onNodeWithTag(LettaShellWorkspaceTags.COMPACT).assertExists()
         onNodeWithTag(Toggle).assertDoesNotExist()
-        onNodeWithTag(ShellAgentPanelTags.PANEL).assertDoesNotExist()
+        val page = onNodeWithTag(PageTag).getUnclippedBoundsInRoot()
+        val drawerPanel = onNodeWithTag(ShellAgentPanelTags.PANEL).getUnclippedBoundsInRoot()
+        assertTrue(drawerPanel.right <= page.left, "the closed drawer overlaps the page at $drawerPanel")
         onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).assertExists()
         onNodeWithTag(Back).assertIsDisplayed().assertIsNotEnabled()
         onNodeWithTag(Forward).assertIsDisplayed().assertIsNotEnabled()
