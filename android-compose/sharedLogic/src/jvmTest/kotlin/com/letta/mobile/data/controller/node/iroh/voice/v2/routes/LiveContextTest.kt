@@ -135,4 +135,29 @@ class LiveContextTest {
         val prepared = LiveContextPreparation(request, { true }).prepare(slow.evidenceSelection(request.agent)) { rows }
         assertEquals(baseline.frame(), prepared?.frame())
     }
+
+    @Test fun revocationAfterRowsPreventsJevAndRevocationDuringJevPreventsRelease() = runTest {
+        var grants = allowed
+        var judgements = 0
+        val model = object : VoiceDecisionModel {
+            override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement {
+                judgements++
+                delay(1)
+                grants = allowed.copy(authorizedConversationIds = setOf("other-chat"))
+                return VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(0.95) })
+            }
+        }
+        val prepared = LiveContextPreparation(request, { request.mayRead(grants) })
+        assertNull(prepared.prepare(model.evidenceSelection(request.agent)) {
+            grants = allowed.copy(grantedCapabilities = emptySet())
+            rows
+        })
+        assertEquals(0, judgements)
+
+        grants = allowed
+        var reads = 0
+        assertNull(prepared.prepare(model.evidenceSelection(request.agent)) { reads++; rows })
+        assertEquals(1, judgements)
+        assertEquals(1, reads)
+    }
 }
