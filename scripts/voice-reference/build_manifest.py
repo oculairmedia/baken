@@ -8,7 +8,7 @@ Read-only with respect to every service and source tree it pins (hashes files, r
 import hashlib, json, os, socket, subprocess, sys
 from pathlib import Path
 
-from reference_paths import descendant, media_path
+from reference_paths import atomic_output, descendant, media_path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -84,17 +84,21 @@ INPUTS = {
     "interrupt_bargein_24k.wav": {"role": "barge-in utterance", "transcript": "Wait, which one has less caffeine?", "transcript_source": "TTS input text; author-checked"},
     "mic_interrupt_bargein_48k.wav": {"role": "virtual mic, barge-in", "derived_from": "interrupt_bargein_24k.wav"},
 }
-hist = json.loads(descendant(input_dir, "history.json").read_text(encoding="utf-8"))
-for h in hist:
-    name = h["wav"]
-    if not isinstance(name, str) or not name.endswith(".wav"):
-        raise ValueError("history requires a WAV filename")
-    INPUTS[name] = {"role": "history turn (b2)", "transcript": h["text"], "transcript_source": "TTS input text; author-checked"}
+def input_entries(input_dir: Path):
+    entries = INPUTS.copy()
+    history = json.loads(descendant(input_dir, "history.json").read_text(encoding="utf-8"))
+    for item in history:
+        name = item["wav"]
+        if not isinstance(name, str) or not name.endswith(".wav"):
+            raise ValueError("history requires a WAV filename")
+        entries[name] = {
+            "role": "history turn (b2)", "transcript": item["text"], "transcript_source": "TTS input text; author-checked",
+        }
+    return {
+        name: {"store_path": os.path.join(STORE, "inputs", name), "sha256": sha(media_path(input_dir, name)), **meta}
+        for name, meta in entries.items()
+    }
 
-inputs = {}
-for name, meta in INPUTS.items():
-    source = media_path(input_dir, name)
-    inputs[name] = {"store_path": os.path.join(STORE, "inputs", name), "sha256": sha(source), **meta}
 
 # ---------------- runs ----------------
 RUNS = {
@@ -111,22 +115,32 @@ RUNS = {
     "c3_interrupt_call8443": {"case": "interruption", "path": "8443 manual call, barge-in fired at 84000 rendered samples @24 kHz after the first audible reply frame", "status": "reference"},
     "c3x_INVALID_late_arm": {"case": "interruption", "status": "INVALID trigger (armed after the reply finished; fired on a later unprompted line); kept for transparency"},
 }
-runs = {}
-for name, meta in RUNS.items():
-    d = descendant(run_dir, name)
-    if not d.is_dir():
-        continue
-    t = json.loads(descendant(d, "trace.json").read_text(encoding="utf-8"))
-    media_paths = sorted(p for p in d.iterdir() if p.suffix in (".wav", ".s16") or p.name == "capture.json")
-    runs[name] = {
+def run_entries(run_dir: Path):
+    runs = {}
+    for name, meta in RUNS.items():
+        directory = descendant(run_dir, name)
+        if directory.is_dir():
+            runs[name] = run_entry(directory, name, meta)
+    return runs
+
+
+def run_entry(directory, name, meta):
+    trace = json.loads(descendant(directory, "trace.json").read_text(encoding="utf-8"))
+    return {
         **meta,
         "trace": f"traces/{name}/trace.json",
-        "timeline_ms": {k: (v.get("delta_ms") if "delta_ms" in v else "MISSING") for k, v in t["timeline"].items()},
-        "machine_verdict": t.get("verdict", {}).get("machine"),
+        "timeline_ms": {key: value.get("delta_ms", "MISSING") for key, value in trace["timeline"].items()},
+        "machine_verdict": trace.get("verdict", {}).get("machine"),
         "human_listen": "REQUIRED (not yet done)",
-        "stt_check": t.get("stt_check", {}).get("reply_rendered"),
-        "store": {f"runs/{name}/{p.name}": sha(descendant(d, p.name)) for p in media_paths},
+        "stt_check": trace.get("stt_check", {}).get("reply_rendered"),
+        "store": run_media(directory, name),
     }
+
+
+def run_media(directory: Path, name: str):
+    paths = sorted(path for path in directory.iterdir() if path.suffix in (".wav", ".s16") or path.name == "capture.json")
+    return {f"runs/{name}/{path.name}": sha(descendant(directory, path.name)) for path in paths}
+
 
 # ---------------- pinned components ----------------
 hf_wt = f"{PP}/wt-handsfree"
@@ -212,10 +226,11 @@ manifest = {
         "python3 scripts/voice-reference/trace.py <out> [--expect-topic tea,coffee]   # needs numpy",
         "python3 scripts/voice-reference/build_manifest.py",
     ],
-    "inputs": inputs,
-    "runs": runs,
+    "inputs": input_entries(input_dir),
+    "runs": run_entries(run_dir),
     "tools": {k: pin(os.path.join(HERE, k)) for k in ("run.mjs", "instrument.js", "trace.py", "build_manifest.py", "reference_paths.py", "reference_stt.py")},
 }
 # The manifest destination is explicitly operator-selected, independently of the capture store.
-Path(OUT).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+with atomic_output(Path(OUT)) as manifest_output:
+    manifest_output.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
 print(OUT)
