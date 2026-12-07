@@ -1,7 +1,5 @@
 package com.letta.mobile.ui.chat.surface.composer
 
-import com.letta.mobile.data.model.process.ProcessId
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -26,6 +24,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Box
@@ -230,19 +229,8 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
         model.composer.permissionMode?.let { state -> ComposerPermissionModeNoteRow(state) }
         ComposerAgentMentionChips(model.composer.text, actions::updateComposerText)
     }
-    if (model.composer.backgroundProcesses.isEmpty()) {
-        SideEffect { parts.remove(PART_SHELF) }
-    } else {
-        BackgroundProcessShelf(
-            modifier = Modifier.measuredAs(parts, PART_SHELF),
-            processes = model.composer.backgroundProcesses,
-            onStop = { actions.stopBackgroundProcess(ProcessId(it)) },
-            // An agent task's id is its subagent's task id: the page's subagent view finds it by that.
-            onOpen = model.host.openSubagent?.let { open -> { process -> open(process.id, null, process.description.orEmpty()) } },
-        )
-    }
     ComposerSuggestions(model.composer, model.decisions.autocomplete, actions)
-    // The queue last: one row docked just above the prompt bar (and the voice card behind it).
+    // Keep the queue and task disclosure in the standard above-card stack.
     QueuedSendsPanel(
         queue = model.uiState.sendQueue,
         actions = remember(actions, model.composer.text) {
@@ -261,6 +249,19 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
         },
         modifier = Modifier.widthIn(max = ChatColumnMaxWidth),
     )
+    if (model.composer.backgroundProcesses.isEmpty()) {
+        SideEffect { parts.remove(PART_SHELF) }
+    } else {
+        key(model.uiState.agentId, model.uiState.conversationState) {
+            RunningTasksDisclosure(
+                modifier = Modifier.measuredAs(parts, PART_SHELF),
+                processes = model.composer.backgroundProcesses,
+                onStop = model.composer.stopScopedBackgroundProcess,
+                // An agent task's id is its subagent's task id: the page's subagent view finds it by that.
+                onOpen = model.host.openSubagent?.let { open -> { process -> open(process.id, null, process.description.orEmpty()) } },
+            )
+        }
+    }
 }
 
 private const val PART_COMPOSER = "composer"

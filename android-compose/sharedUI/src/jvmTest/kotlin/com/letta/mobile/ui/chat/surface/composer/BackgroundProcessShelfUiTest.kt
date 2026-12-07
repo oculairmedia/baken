@@ -2,15 +2,16 @@
 
 package com.letta.mobile.ui.chat.surface.composer
 
-import com.letta.mobile.data.model.process.ProcessId
-import com.letta.mobile.ui.chat.session.ChatActions
 import com.letta.mobile.ui.chat.session.ChatComposerUiState
-import com.letta.mobile.ui.chat.surface.RecordingChatActions
 import kotlinx.collections.immutable.toImmutableList
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,18 +31,18 @@ class BackgroundProcessShelfUiTest {
             AppServerBackgroundProcess("q", type = "agent_task", description = "reflection"),
         ))
         val stops = mutableListOf<String>()
-        val actions = object : ChatActions by RecordingChatActions() {
-            override fun stopBackgroundProcess(processId: ProcessId) { stops += processId.value }
-        }
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
-                    composer = ChatComposerUiState(backgroundProcesses = snapshots.value.toImmutableList()),
-                    actions = actions,
+                    composer = ChatComposerUiState(
+                        backgroundProcesses = snapshots.value.toImmutableList(),
+                        stopScopedBackgroundProcess = { stops += it },
+                    ),
                 ))
             }
         }
-        onNodeWithText("Background processes", substring = true).assertDoesNotExist()
+        onNodeWithTag("process_item_p").assertDoesNotExist()
+        onNodeWithText("2 tasks running").performClick()
         onNodeWithTag("process_item_p").assertExists()
         onNodeWithTag("process_item_q").assertExists()
         onNodeWithContentDescription("Stop process p").performClick()
@@ -63,17 +64,17 @@ class BackgroundProcessShelfUiTest {
             AppServerBackgroundProcess("t", type = "agent_task", description = "audit"),
         ))
         val stops = mutableListOf<String>()
-        val actions = object : ChatActions by RecordingChatActions() {
-            override fun stopBackgroundProcess(processId: ProcessId) { stops += processId.value }
-        }
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
-                    composer = ChatComposerUiState(backgroundProcesses = snapshots.value.toImmutableList()),
-                    actions = actions,
+                    composer = ChatComposerUiState(
+                        backgroundProcesses = snapshots.value.toImmutableList(),
+                        stopScopedBackgroundProcess = { stops += it },
+                    ),
                 ))
             }
         }
+        onNodeWithText("2 tasks running").performClick()
         onNodeWithTag("process_item_m").assertHasNoClickAction()
         onNodeWithTag("process_item_t").assertHasNoClickAction()
         // The trailing close button is still the one way to stop, confirm and all.
@@ -84,24 +85,46 @@ class BackgroundProcessShelfUiTest {
     }
 
     @Test
+    fun bashWithoutScopedControlHasNoStopAndPreservesDraftFocus() = runComposeUiTest {
+        setPointerContent {
+            MaterialTheme {
+                ChatComposerPanel(ComposerInputs(composer = ChatComposerUiState(
+                    text = "draft",
+                    backgroundProcesses = listOf(AppServerBackgroundProcess("b", "bash", "sleep 3\nsecond line")).toImmutableList(),
+                )))
+            }
+        }
+        val draft = onNodeWithTag(ComposerTestTags.INPUT)
+        draft.performClick()
+        val toggle = onNodeWithText("1 task running")
+        toggle.performTouchInput { click() }
+        draft.assertIsFocused().assertTextEquals("draft")
+        onNodeWithText("sleep 3").assertExists()
+        onNodeWithContentDescription("Stop process b").assertDoesNotExist()
+        toggle.performTouchInput { click() }
+        draft.assertIsFocused().assertTextEquals("draft")
+        onNodeWithText("sleep 3").assertDoesNotExist()
+    }
+
+    @Test
     fun anAgentTaskChipBodyOpensItsSubagentAndNeverStops() = runComposeUiTest {
         val snapshots = mutableStateOf(listOf(
             AppServerBackgroundProcess("t", type = "agent_task", description = "audit"),
         ))
         val stops = mutableListOf<String>()
         val opened = mutableListOf<String>()
-        val actions = object : ChatActions by RecordingChatActions() {
-            override fun stopBackgroundProcess(processId: ProcessId) { stops += processId.value }
-        }
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
-                    composer = ChatComposerUiState(backgroundProcesses = snapshots.value.toImmutableList()),
-                    actions = actions,
+                    composer = ChatComposerUiState(
+                        backgroundProcesses = snapshots.value.toImmutableList(),
+                        stopScopedBackgroundProcess = { stops += it },
+                    ),
                     host = ChatSurfaceHost(openSubagent = { call, _, _ -> opened += call }),
                 ))
             }
         }
+        onNodeWithText("1 task running").performClick()
         onNodeWithTag("process_item_t").performClick()
         runOnIdle {
             assertEquals(listOf("t"), opened)
