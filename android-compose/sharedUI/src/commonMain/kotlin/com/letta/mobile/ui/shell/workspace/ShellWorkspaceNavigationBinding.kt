@@ -75,6 +75,8 @@ fun ShellWorkspaceState.workspaceNavigation(
         panel = drawer.panel.copy(agent = drawer.panel.agent.copy(identity = drawer.panel.agent.agentId?.let(identities::get))),
         openConversation = openConversation(),
         page = page,
+        canGoBack = navigationHistory.canGoBack,
+        canGoForward = navigationHistory.canGoForward,
     )
 }
 
@@ -117,7 +119,6 @@ fun ShellWorkspaceNavigator.workspaceNavigationActions(
         onRailDismiss = { state.railExpanded = false },
         onBack = { back() },
         onForward = { forward() },
-        onNavigate = { destination -> navigate(destination) },
     )
 }
 
