@@ -35,8 +35,7 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Every row stacked above the prompt bar keeps the stack's one gap ([LettaDimens.Space.sm]) to what
- * sits below it: the background-process chips to the queued row, or to the bar when nothing is
- * queued; the queued row to the bar. On the pointer card, the Touch bar and the canvas dock.
+ * sits below it: the queued row to the background-process disclosure, and the disclosure to the bar. On the pointer card, the Touch bar and the canvas dock.
  */
 class ComposerStackSpacingUiTest {
     private val processes = persistentListOf(AppServerBackgroundProcess(id = "bash_1048", type = "bash", description = "bash_1048"))
@@ -73,13 +72,13 @@ class ComposerStackSpacingUiTest {
             }
         }
         waitForIdle()
-        val chip = onNodeWithTag("process_item_bash_1048", useUnmergedTree = true).getBoundsInRoot()
+        val chip = onNodeWithTag("background_process_shelf", useUnmergedTree = true).getBoundsInRoot()
         val bar = onNodeWithTag(case.barTag, useUnmergedTree = true).getBoundsInRoot()
         val label = "${case.name}, queued=$queued"
         if (queued) {
             val row = onNodeWithTag(QueuedSendsPanelTestTags.PANEL, useUnmergedTree = true).getBoundsInRoot()
-            assertGap("$label: chips to queued row", chip, row.top)
-            assertGap("$label: queued row to bar", row, bar.top)
+            assertGap("$label: queue to disclosure", row, chip.top)
+            assertGap("$label: disclosure to bar", chip, bar.top)
         } else {
             assertGap("$label: chips to bar", chip, bar.top)
         }
