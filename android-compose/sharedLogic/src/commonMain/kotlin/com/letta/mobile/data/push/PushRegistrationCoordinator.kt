@@ -26,7 +26,7 @@ class PushRegistrationCoordinator(
     private val newInstance: () -> PushInstance,
 ) {
     private val mutex = Mutex()
-    private val mutableStatus = MutableStateFlow<PushTransportStatus>(PushTransportStatus.Unconfigured)
+    private val mutableStatus = MutableStateFlow<PushTransportStatus>(PushTransportStatus.Resolving)
     val status = mutableStatus.asStateFlow()
 
     /** A cold ingress needs a still-saved host and the exact host-acknowledged instance. */
@@ -44,6 +44,9 @@ class PushRegistrationCoordinator(
     /** Withdraws removed hosts and refreshes the active host when an authenticated connection exists. */
     suspend fun synchronize(host: NodePeerIdentity?, savedHosts: Set<NodePeerIdentity>, connection: PushHostConnection?) = mutex.withLock {
         val saved = store.read()
+        if (mutableStatus.value == PushTransportStatus.Resolving) {
+            resolveInitialStatus(saved, host?.takeIf { it in savedHosts })
+        }
         val removed = saved.registrations - savedHosts.map(NodePeerIdentity::value).toSet()
         if (removed.isNotEmpty()) {
             store.save(PushRegistrationState(saved.enabled, saved.distributorId, saved.registrations - removed.keys))
@@ -53,6 +56,12 @@ class PushRegistrationCoordinator(
             }
         }
         refresh(host, connection)
+    }
+
+    private fun resolveInitialStatus(saved: PushRegistrationState, host: NodePeerIdentity?) {
+        // Decide from durable state before any host RPC or distributor cleanup can delay startup.
+        val existing = host?.takeIf { saved.enabled }?.value?.let(saved.registrations::get)
+        mutableStatus.value = existing?.activeStatus ?: PushTransportStatus.Unconfigured
     }
 
     private suspend fun refresh(host: NodePeerIdentity?, connection: PushHostConnection?) {

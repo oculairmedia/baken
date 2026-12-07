@@ -81,6 +81,7 @@ private fun deliveryLabel(mode: BackgroundPushPreference, status: PushTransportS
         val name = if (status.isEmbeddedFcm) "Google Web Push" else status.distributorName
         "$name · encrypted"
     }
+    status == PushTransportStatus.Resolving -> "Checking push registration…"
     status == PushTransportStatus.Registering -> "Registering · fallback background service"
     else -> "Fallback background service"
 }

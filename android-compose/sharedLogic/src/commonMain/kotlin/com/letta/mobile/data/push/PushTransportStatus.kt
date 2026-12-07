@@ -6,6 +6,8 @@ import kotlinx.coroutines.CoroutineScope
 
 /** Notification transport availability for the current host. */
 sealed interface PushTransportStatus {
+    /** The current host's saved acknowledgement has not been read yet. */
+    data object Resolving : PushTransportStatus
     data object Unconfigured : PushTransportStatus
     data object Registering : PushTransportStatus
     data class Active(val distributorName: String, val isEmbeddedFcm: Boolean) : PushTransportStatus

@@ -27,10 +27,12 @@ class LettaUnifiedPushServiceTest {
 
         receiver.handle(content, decrypted = false, instance = "current")
         receiver.handle(content, decrypted = true, instance = "current")
-        verify(exactly = 0) { ingress.handle(any(), any(), any()) }
+        verify(exactly = 1) { ingress.handle(match { it.isEmpty() }, false, "current") }
+        verify(exactly = 0) { ingress.handle(any(), true, any()) }
 
         receiver.handle(content, decrypted = true, instance = "current")
         verify(exactly = 1) { ingress.handle(content, true, "current") }
+        verify(exactly = 2) { ingress.handle(any(), any(), any()) }
         verify(exactly = 2) { delivery.allowsIncomingPush() }
     }
 }
