@@ -53,7 +53,7 @@ class IrohAdminOwnershipMatrixTest {
         // Browser sign-in routes are registered by the node composition beside the pairing service.
         val joinMethods = com.letta.mobile.data.pairing.join.JoinAdminWire.METHODS
         val conditional = CanvasMountWire.METHODS + secretMethods + voiceMethods + pinsMethods + shellStateMethods +
-            serviceMethods + feedMethods + joinMethods
+            serviceMethods + feedMethods + joinMethods + com.letta.mobile.data.push.wire.WebPushWire.METHODS
         val declared = allDeclared.filterNot { it.startsWith("beads.") || it in conditional }.toSet()
 
         assertEquals(operations.size, allDeclared.size, "Duplicate method rows in the ownership matrix")
@@ -100,6 +100,15 @@ class IrohAdminOwnershipMatrixTest {
             val rows = allDeclared.filter { it.startsWith(prefix) }.toSet()
             assertEquals(methods, rows, "Conditional $prefix routes need ownership decisions")
         }
+    }
+
+    @Test
+    fun conditionalWebPushRoutesAllHaveOwnershipDecisions() {
+        assertEquals(
+            com.letta.mobile.data.push.wire.WebPushWire.METHODS,
+            operations.map { it.requiredString("method") }.filter { it.startsWith("push.") }.toSet(),
+            "Conditional push routes must all have ownership decisions",
+        )
     }
 
     @Test

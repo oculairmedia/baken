@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.AppServerControllerState
+import com.letta.mobile.data.controller.node.iroh.push.pushContractRoutes
 import com.letta.mobile.data.plugin.host.PluginHostFixture
 import com.letta.mobile.data.storage.InMemoryAssetStore
 import com.letta.mobile.data.runtime.ConversationRowsSource
@@ -65,7 +66,10 @@ class WireContractsTest {
         }
     }
 
-    private val contextKeys = setOf("authenticated", "authorized_conversation_ids", "authorized_agent_ids", "authenticated_endpoint_id")
+    private val contextKeys = setOf(
+        "authenticated", "authorized_conversation_ids", "authorized_agent_ids", "authenticated_endpoint_id",
+        "paired_device", "granted_capabilities",
+    )
 
     @Test
     fun everyFixtureMatchesTheRealHandlerExactly() = runTest {
@@ -78,7 +82,7 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
-                    "messages", "subagent_stop",
+                    "messages", "subagent_stop", "web_push_enrolled",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
                 require("controller_state" in host)
@@ -100,6 +104,9 @@ class WireContractsTest {
                                 ?.map { it.jsonPrimitive.content }?.toSet(),
                             authorizedAgentIds = context["authorized_agent_ids"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet(),
                             authenticatedEndpointId = context["authenticated_endpoint_id"]?.jsonPrimitive?.content,
+                            pairedDevice = context["paired_device"]?.jsonPrimitive?.boolean ?: false,
+                            grantedCapabilities = context["granted_capabilities"]?.jsonArray
+                                ?.map { it.jsonPrimitive.content }?.toSet().orEmpty(),
                         ),
                     )
                     // letta-mobile-wisqe.2: the router resolves the owner of every conversation an agent-scoped case
@@ -444,10 +451,10 @@ class WireContractsTest {
                     permissionModes = PermissionModePublisher(plugins.scope),
                 ),
             )
-            // The production wrapper registers the voice, pins, shell state, service credential and feed routes on the
-            // built router; so does this host.
+            // Register the same optional route families as the production wrapper.
             listOf(
                 voiceRoutes(dir), pinsRoutes(host), shellStateRoutes(host), serviceCredentialRoutes(dir), feedRoutes(host, dir),
+                pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
             ).forEach { it.register(router) }
             block(router)
         } finally {

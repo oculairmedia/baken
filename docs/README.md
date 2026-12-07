@@ -361,6 +361,18 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Projection v1: the letta-code store as log payloads, and back \(R2\)](reference/contracts/projection/projection-v1.md)
 
+### reference/contracts/push.config.get
+
+- [push.config.get: Web Push configuration v1](reference/contracts/push.config.get/config-v1.md)
+
+### reference/contracts/push.subscription.delete
+
+- [push.subscription.delete: Web Push removal v1](reference/contracts/push.subscription.delete/subscription-v1.md)
+
+### reference/contracts/push.subscription.set
+
+- [push.subscription.set: Web Push enrollment v1](reference/contracts/push.subscription.set/subscription-v1.md)
+
 ### reference/contracts/reflection.get
 
 - [reflection.get: Reflection Settings v2](reference/contracts/reflection.get/settings-v2.md)
