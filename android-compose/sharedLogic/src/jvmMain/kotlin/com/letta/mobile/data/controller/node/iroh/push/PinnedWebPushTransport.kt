@@ -1,16 +1,24 @@
 package com.letta.mobile.data.controller.node.iroh.push
 
 import com.letta.mobile.data.transport.http.JvmHttpClients
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.ByteArrayContent
+import java.net.IDN
 
 /** Only the numeric dial address is changed. The original authority remains the VAPID, TLS and HTTP identity. */
 internal class PinnedWebPushRequest(resolved: ResolvedWebPushEndpoint) {
     val originUrl = resolved.uri.toString()
+    val vapidAudience = buildString {
+        append("https://")
+        append(IDN.toUnicode(resolved.uri.host.lowercase()))
+        val port = resolved.uri.port
+        if (port > 0 && port != 443) append(':').append(port)
+    }
     val serverName = resolved.uri.host.removeSurrounding("[", "]")
     val authority = resolved.uri.rawAuthority
     val connectionUrl: String = buildString {
@@ -43,10 +51,13 @@ internal class UnsupportedWebPushProxy : IllegalStateException()
 private suspend fun postWithCio(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int =
     JvmHttpClients.create(request.originUrl) {
         followRedirects = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = WEB_PUSH_TIMEOUT_MS
+            connectTimeoutMillis = WEB_PUSH_TIMEOUT_MS
+            socketTimeoutMillis = WEB_PUSH_TIMEOUT_MS
+        }
         engine {
             if (proxy != null) throw UnsupportedWebPushProxy()
-            requestTimeout = 10_000
-            endpoint.connectTimeout = 10_000
             https.serverName = request.serverName
         }
     }.use { client ->
@@ -56,3 +67,5 @@ private suspend fun postWithCio(request: PinnedWebPushRequest, headers: Map<Stri
             setBody(ByteArrayContent(body, ContentType.Application.OctetStream))
         }.execute { response -> response.status.value }
     }
+
+private const val WEB_PUSH_TIMEOUT_MS = 10_000L

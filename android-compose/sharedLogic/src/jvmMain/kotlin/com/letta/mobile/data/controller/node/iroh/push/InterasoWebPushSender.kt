@@ -28,10 +28,11 @@ internal class InterasoWebPushSender(
                 ?: return@withContext WebPushSendResult.TransientFailure(null, "invalid_endpoint")
             val p256dh = requireNotNull(decodePushPublicKey(subscription.p256dh))
             val auth = requireNotNull(decodePushKey(subscription.auth, 16))
+            val request = PinnedWebPushRequest(endpoint)
             val headers = webPush.getHeaders(
-                endpoint.uri.toString(), options.ttlSeconds, options.topic, WebPush.Urgency.valueOf(options.urgency.name),
+                request.vapidAudience, options.ttlSeconds, options.topic, WebPush.Urgency.valueOf(options.urgency.name),
             )
-            val status = transport.post(PinnedWebPushRequest(endpoint), headers, webPush.getBody(payload, p256dh, auth))
+            val status = transport.post(request, headers, webPush.getBody(payload, p256dh, auth))
             classify(status)
         } catch (cancelled: CancellationException) {
             throw cancelled
