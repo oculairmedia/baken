@@ -374,3 +374,38 @@ fn bad_arguments_are_invalid_and_a_bad_key_fails_start() {
     ));
     assert!(!node.is_running());
 }
+
+#[test]
+fn invalid_data_directory_is_reported_when_start_is_polled_from_a_foreign_executor() {
+    use std::future::Future as _;
+    use std::task::{Context, Poll, Waker};
+
+    let constellation = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let file = dir.path().join("not-a-directory");
+    std::fs::write(&file, b"file").expect("write blocking file fixture");
+    let mut options = options(dir.path(), &constellation.id, vec![constellation.genesis]);
+    options.data_dir = file.to_string_lossy().into_owned();
+    let node = CoreNode::new(
+        options,
+        Transport::InProcess {
+            network: InProcessNetwork::new(),
+        },
+        Arc::new(IdleHost),
+        Hooks::new(1),
+    )
+    .expect("node");
+
+    // The first poll must be able to submit the disk work without an entered Tokio runtime.
+    assert!(tokio::runtime::Handle::try_current().is_err());
+    let mut start = std::pin::pin!(node.start());
+    let result = match start.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(result) => result,
+        Poll::Pending => tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("executor to await the store worker")
+            .block_on(start),
+    };
+    assert!(matches!(result, Err(CoreError::Store { detail }) if detail.starts_with("data dir:")));
+    assert!(!node.is_running());
+}
