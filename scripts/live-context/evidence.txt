@@ -1,0 +1,7 @@
+voice-live vad: Silero unavailable (model file missing); using energy + stationarity
+VoiceLiveRoutes live.context.prepared callId=call-fixture revision=a4f0963afe6ece1f1af682f65b03ba9c6a33854435d8dd3368a19d32f2e056af digest=d0aec1ee2b6174467d072eb2c586b544fd6037838d1be6953262a09a0f24c20d
+call 1 call-2ffbd6e79526 opened
+VoiceLiveRoutes live.context.sent callId=call-fixture revision=a4f0963afe6ece1f1af682f65b03ba9c6a33854435d8dd3368a19d32f2e056af digest=d0aec1ee2b6174467d072eb2c586b544fd6037838d1be6953262a09a0f24c20d
+live.context.applied callId=call-fixture revision=a4f0963afe6ece1f1af682f65b03ba9c6a33854435d8dd3368a19d32f2e056af digest=d0aec1ee2b6174467d072eb2c586b544fd6037838d1be6953262a09a0f24c20d
+call 1 call-2ffbd6e79526 ended reason=None dur_ms=558 {"upstream_handshake_ms": 5, "held": 1, "created_ms": 57} {"replies": 0, "completed": 0, "incomplete": 0, "cancelled": 0, "truncates": 0, "user_turns": 0, "flushes": 0, "acks": 0, "in_packets": 0, "out_packets": 0, "suppressed_packets": 0, "stt_ok": 0, "stt_fail": 0, "barge_paused": 0, "barge_resumed": 0, "barge_confirmed": 0, "barge_declined_ignored": 0, "declined_turns": 0, "stt_partial_ok": 0, "stt_partial_fail": 0, "stt_partial_cancelled": 0, "partial_deltas": 0, "delegations": 0, "delegation_dupes": 0, "delegation_answers": 0, "delegation_errors": 0, "wait_entered": 0, "wait_wakes": 0, "wait_packets": 0} cuts={}
+Upstream prompt: fixture persona preserved; Linux before Windows; no seed_prefill
