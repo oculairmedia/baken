@@ -7,24 +7,39 @@ import sys
 from verify_artifacts import confined
 
 
-def verify_matrix(root: Path) -> None:
-    root = root.resolve()
-    proofs = {}
-    for mode in ("linux", "windows", "android"):
-        proof = root / mode / "proof.json"
-        proofs[mode] = json.loads(confined(proof, root).read_text(encoding="utf-8"))
-        if proofs[mode]["mode"] != mode:
-            raise SystemExit(f"Wrong proof mode: {proof}")
+TARGETS = {
+    "linux": ({"linux-x86-64"}, "Linux ABI proof missing"),
+    "windows": ({"win32-x86-64"}, "Windows ABI proof missing"),
+    "android": ({"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}, "Android ABI matrix incomplete"),
+}
+
+
+def read_proof(root: Path, mode: str) -> dict:
+    proof = root / mode / "proof.json"
+    payload = json.loads(confined(proof, root).read_text(encoding="utf-8"))
+    if payload["mode"] != mode:
+        raise SystemExit(f"Wrong proof mode: {proof}")
+    return payload
+
+
+def check_parity(proofs: dict) -> None:
     for field in ("generated_kotlin_sha256", "cargo_lock_sha256"):
         values = {mode: proof[field] for mode, proof in proofs.items()}
         if len(set(values.values())) != 1:
             raise SystemExit(f"Native artifact parity failed for {field}: {values}")
-    if set(proofs["android"]["natives"]) != {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}:
-        raise SystemExit("Android ABI matrix incomplete")
-    if set(proofs["linux"]["natives"]) != {"linux-x86-64"}:
-        raise SystemExit("Linux ABI proof missing")
-    if set(proofs["windows"]["natives"]) != {"win32-x86-64"}:
-        raise SystemExit("Windows ABI proof missing")
+
+
+def check_abis(proofs: dict) -> None:
+    for mode, (abis, message) in TARGETS.items():
+        if set(proofs[mode]["natives"]) != abis:
+            raise SystemExit(message)
+
+
+def verify_matrix(root: Path) -> None:
+    root = root.resolve()
+    proofs = {mode: read_proof(root, mode) for mode in TARGETS}
+    check_parity(proofs)
+    check_abis(proofs)
     print("Generated Kotlin and Cargo lock match Linux, Windows, and all Android ABIs")
 
 
