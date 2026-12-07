@@ -17,18 +17,20 @@ internal fun pushEndpointTrustManager(host: String, trusted: X509TrustManager): 
     }
 
 private fun X509Certificate.identifies(host: String): Boolean {
-    if (':' in host || host.all { it in '0'..'9' || it == '.' }) {
+    if (':' in host || NUMERIC_HOST.matches(host)) {
         // The JDK compares IP subject alternative names as address bytes, including compressed IPv6.
         return X509CertSelector().apply { addSubjectAlternativeName(IP_ADDRESS, host) }.match(this)
     }
     val name = host.lowercase()
     val suffix = name.substringAfter('.', "")
     val wildcard = if ('.' in suffix) "*.$suffix" else null
-    return subjectAlternativeNames.orEmpty().any { entry ->
-        val dnsName = (entry.getOrNull(1) as? String)?.lowercase()
-        entry.firstOrNull() == DNS_NAME && dnsName != null && (dnsName == name || dnsName == wildcard)
-    }
+    val permitted = setOfNotNull(name, wildcard)
+    return subjectAlternativeNames.orEmpty().asSequence()
+        .filter { it.firstOrNull() == DNS_NAME }
+        .mapNotNull { it.getOrNull(1) as? String }
+        .any { it.lowercase() in permitted }
 }
 
+private val NUMERIC_HOST = Regex("[0-9.]+")
 private const val DNS_NAME = 2
 private const val IP_ADDRESS = 7
