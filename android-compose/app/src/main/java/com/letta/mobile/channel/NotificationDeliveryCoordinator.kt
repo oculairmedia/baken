@@ -1,5 +1,6 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.util.attr
 import com.letta.mobile.util.TelemetryValue
 import com.letta.mobile.data.channel.CurrentConversationTracker
@@ -46,35 +47,29 @@ class NotificationDeliveryCoordinator @Inject constructor(
 
         val previewText = NotificationContentSanitizer.sanitizePreview(candidate.previewText)
 
-        if (previewText.fallbackApplied && candidate.awaitsFinal) {
-            return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
-        }
+        candidate.preflight(notificationId, previewText.fallbackApplied)?.let { return it }
 
-        // letta-mobile-bzvro.27: a muted agent posts nothing.
-        if (attentionPrefs.prefs.value.isMuted(candidate.agentId)) {
-            return candidate.suppressed(NotificationSuppressionReason.MutedAgent, notificationId)
-        }
-
-        if (currentConversationTracker.current == candidate.conversationId) {
-            return candidate.suppressed(NotificationSuppressionReason.ForegroundConversation, notificationId)
-        }
-
-        if (candidate.awaitsFinal) {
-            return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
-        }
-
-        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, candidate.hostId))
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, candidate.hostId?.let(::NodePeerIdentity)))
         if (syncStateStore.wasNotified(conversationKey, notificationId)) {
             return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
         }
 
         val published = publisher.publish(candidate.toChannelNotification(notificationId, previewText.text))
-        if (!published) {
-            return candidate.suppressed(NotificationSuppressionReason.PublishRejected, notificationId)
-        }
-        syncStateStore.setLastNotifiedMessageId(conversationKey, notificationId)
-        return candidate.published(notificationId)
+        return if (published) {
+            syncStateStore.setLastNotifiedMessageId(conversationKey, notificationId)
+            candidate.published(notificationId)
+        } else candidate.suppressed(NotificationSuppressionReason.PublishRejected, notificationId)
     }
+
+    private fun NotificationDeliveryCandidate.preflight(notificationId: String, fallbackPreview: Boolean): NotificationDeliveryDecision? =
+        when {
+            fallbackPreview && awaitsFinal -> deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
+            attentionPrefs.prefs.value.isMuted(agentId) -> suppressed(NotificationSuppressionReason.MutedAgent, notificationId)
+            currentConversationTracker.current == conversationId ->
+                suppressed(NotificationSuppressionReason.ForegroundConversation, notificationId)
+            awaitsFinal -> deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
+            else -> null
+        }
 
     private fun NotificationDeliveryCandidate.published(notificationId: String): NotificationDeliveryDecision.Published {
         Telemetry.event(

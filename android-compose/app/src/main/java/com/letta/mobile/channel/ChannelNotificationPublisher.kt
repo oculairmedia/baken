@@ -1,5 +1,6 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.util.attr
 import android.Manifest
 import android.app.NotificationChannel
@@ -93,7 +94,7 @@ class ChannelNotificationPublisher @Inject constructor(
         )
 
         val content = resolveContent(notification)
-        val conversationKey = notificationKeyOnHost(notification.conversationId, notification.hostId)
+        val conversationKey = notificationKeyOnHost(notification.conversationId, notification.hostId?.let(::NodePeerIdentity))
         val notificationId = notificationIdForConversation(conversationKey)
         val notificationTag = notificationTagForConversation(conversationKey)
 

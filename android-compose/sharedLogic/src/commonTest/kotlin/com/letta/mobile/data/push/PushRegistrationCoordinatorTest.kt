@@ -185,8 +185,10 @@ class PushRegistrationCoordinatorTest {
         val unregistered = mutableListOf<String>()
         override fun availableDistributors() = listOf(PushDistributorInfo("embedded", "Embedded", true))
         override fun defaultDistributorId() = "embedded"
-        override fun register(distributorId: String, vapidPublicKey: String, instance: String) { registered += instance }
-        override fun unregister(instance: String) { unregistered += instance }
+        override fun register(distributor: PushDistributorInfo, vapidPublicKey: String, instance: PushInstance) {
+            registered += instance.value
+        }
+        override fun unregister(instance: PushInstance) { unregistered += instance.value }
     }
 
     private companion object {

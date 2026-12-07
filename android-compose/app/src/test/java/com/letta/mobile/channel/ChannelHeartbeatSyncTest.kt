@@ -1,5 +1,6 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import androidx.work.ListenableWorker
 import com.letta.mobile.data.channel.CurrentConversationTracker
 import com.letta.mobile.data.channel.notification.HeartbeatReads
@@ -104,13 +105,13 @@ class ChannelHeartbeatSyncTest {
                 conversationId = "conv-1",
                 messageId = "logical-assistant-2",
                 preview = "Already delivered",
-            ).replyNotification(host),
+            ).replyNotification(NodePeerIdentity(host)),
         )
 
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        val conversationKey = ChannelSyncKey(notificationKeyOnHost("conv-1", host))
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost("conv-1", NodePeerIdentity(host)))
         assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId(conversationKey))
         assertEquals(1, fixture.publisher.published.size)
         assertEquals(host, fixture.publisher.published.single().hostId)
@@ -318,7 +319,8 @@ class ChannelHeartbeatSyncTest {
         )
 
         val sessions = mockk<NotificationSessions>()
-        every { sessions.heartbeat() } returns HeartbeatReads(hostId, allConversationsRepository, agentRepository, messageRepository, isCurrent)
+        every { sessions.heartbeat() } returns
+            HeartbeatReads(hostId, allConversationsRepository, agentRepository, messageRepository, isCurrent)
         val sync = ChannelHeartbeatSync(settingsRepository, sessions, stateStore, coordinator)
 
         return Fixture(

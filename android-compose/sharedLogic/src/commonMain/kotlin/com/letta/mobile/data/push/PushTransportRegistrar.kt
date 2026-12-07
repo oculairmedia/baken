@@ -4,8 +4,8 @@ package com.letta.mobile.data.push
 interface PushTransportRegistrar {
     fun availableDistributors(): List<PushDistributorInfo>
     fun defaultDistributorId(): String?
-    fun register(distributorId: String, vapidPublicKey: String, instance: String)
-    fun unregister(instance: String)
+    fun register(distributor: PushDistributorInfo, vapidPublicKey: String, instance: PushInstance)
+    fun unregister(instance: PushInstance)
 }
 
 /** Chooses an available preference, then a system/external distributor, then embedded FCM. */

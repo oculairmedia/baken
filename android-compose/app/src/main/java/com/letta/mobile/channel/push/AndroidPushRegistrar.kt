@@ -1,5 +1,6 @@
 package com.letta.mobile.channel.push
 
+import com.letta.mobile.data.push.PushInstance
 import android.content.Context
 import android.os.Build
 import android.content.pm.PackageManager
@@ -27,19 +28,18 @@ class AndroidPushRegistrar @Inject constructor(
         else -> UnifiedPush.getSavedDistributor(context)
     }
 
-    override fun register(distributorId: String, vapidPublicKey: String, instance: String) {
-        UnifiedPush.saveDistributor(context, distributorId)
-        UnifiedPush.register(context, instance = instance, messageForDistributor = DisplayNames.PRODUCT, vapid = vapidPublicKey)
+    override fun register(distributor: PushDistributorInfo, vapidPublicKey: String, instance: PushInstance) {
+        UnifiedPush.saveDistributor(context, distributor.id)
+        UnifiedPush.register(context, instance = instance.value, messageForDistributor = DisplayNames.PRODUCT, vapid = vapidPublicKey)
     }
 
-    override fun unregister(instance: String) = UnifiedPush.unregister(context, instance)
+    override fun unregister(instance: PushInstance) = UnifiedPush.unregister(context, instance.value)
 
     internal fun subscription(endpoint: PushEndpoint): WebPushSubscriptionRequest? {
         val keys = endpoint.pubKeySet ?: return null
         val url = endpoint.url.takeUnless(String::isBlank) ?: return null
         val publicKey = keys.pubKey.takeUnless(String::isBlank) ?: return null
-        val auth = keys.auth.takeUnless(String::isBlank) ?: return null
-        return WebPushSubscriptionRequest(url, publicKey, auth, Build.MODEL)
+        return keys.auth.takeUnless(String::isBlank)?.let { WebPushSubscriptionRequest(url, publicKey, it, Build.MODEL) }
     }
 
     @Suppress("DEPRECATION")

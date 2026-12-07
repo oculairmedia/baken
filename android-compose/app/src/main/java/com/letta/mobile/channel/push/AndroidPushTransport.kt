@@ -72,7 +72,7 @@ class AndroidPushTransport @Inject constructor(
             combine(settings.activeConfig, settings.configs, connection, refresh) { _, _, _, _ -> Unit }.collect {
                 runSafely {
                     val savedHosts = settings.configs.value.mapNotNull { it.pushHost()?.let(::NodePeerIdentity) }.toSet()
-                    coordinator.synchronize(activeHost(), savedHosts, currentConnection())
+                    coordinator.synchronize(activeHost, savedHosts, currentConnection())
                 }
             }
         }
@@ -82,7 +82,7 @@ class AndroidPushTransport @Inject constructor(
     override fun syncNow() { refresh.update { it + 1 } }
 
     /** Reads the distributor list for the Android setting. */
-    override fun selectedDistributorId(): String? = coordinator.selectedDistributorId(activeHost())
+    override fun selectedDistributorId(): String? = coordinator.selectedDistributorId(activeHost)
 
     override fun availableDistributors(): List<PushDistributorInfo> = registrar.availableDistributors()
 
@@ -108,16 +108,16 @@ class AndroidPushTransport @Inject constructor(
 
     internal fun endpoint(instance: PushInstance, endpoint: PushEndpoint) = invalidate(instance) {
         val request = registrar.subscription(endpoint)
-        coordinator.endpoint(instance, request, activeHost())
+        coordinator.endpoint(instance, request, activeHost)
         if (request != null) syncNow()
     }
 
     internal fun lost(instance: PushInstance) = invalidate(instance) {
-        coordinator.lost(instance, activeHost(), currentConnection())
+        coordinator.lost(instance, activeHost, currentConnection())
     }
 
     internal fun temporarilyUnavailable(instance: PushInstance) = invalidate(instance) {
-        coordinator.temporarilyUnavailable(instance, activeHost())
+        coordinator.temporarilyUnavailable(instance, activeHost)
     }
 
     private fun invalidate(instance: PushInstance, action: suspend () -> Unit) {
@@ -132,19 +132,19 @@ class AndroidPushTransport @Inject constructor(
         }
     }
 
-    private fun activeHost(): NodePeerIdentity? = settings.get().activeConfig.value?.pushHost()?.let(::NodePeerIdentity)
+    private val activeHost: NodePeerIdentity? get() = settings.get().activeConfig.value?.pushHost()?.let(::NodePeerIdentity)
 
     private fun currentConnection(): PushHostConnection? {
-        val host = activeHost() ?: return null
+        val host = activeHost ?: return null
         val manager = sessions.get()
         val graph = manager.current
         if (!graph.isConnectedTo(host)) return null
         val transport = graph.channelTransport
         val pinned = AdminRpcInvoker.overTransport { transport }
         val guarded = AdminRpcInvoker { method, params ->
-            check(activeHost() == host && manager.current === graph && graph.isConnectedTo(host))
+            check(activeHost == host && manager.current === graph && graph.isConnectedTo(host))
             val result = withTimeoutOrNull(RPC_DEADLINE) { RpcResult(pinned.invoke(method, params)) }
-            check(result != null && activeHost() == host && manager.current === graph && graph.isConnectedTo(host))
+            check(result != null && activeHost == host && manager.current === graph && graph.isConnectedTo(host))
             result.value
         }
         return PushHostConnection(host, transport.hostCapabilities, IrohAdminRpcPushClient(guarded))

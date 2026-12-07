@@ -32,8 +32,8 @@ import org.junit.Test
 class NotificationSessionsTest {
     @Test
     fun liveAndPushedApprovalsShareTheVerifiedHostIdentityAcrossGraphSwitches() = runTest {
-        val first = Graph("a")
-        val second = Graph("b")
+        val first = GraphFixture("a")
+        val second = GraphFixture("b")
         val graphs = MutableStateFlow(first.graph)
         val active = MutableStateFlow<LettaConfig?>(first.config)
         val saved = MutableStateFlow(listOf(first.config, second.config))
@@ -76,7 +76,7 @@ class NotificationSessionsTest {
         )
     }
 
-    private class Graph(id: String) {
+    private class GraphFixture(id: String) {
         val host = id.repeat(64)
         val config = LettaConfig("config-$id", LettaConfig.Mode.SELF_HOSTED, "iroh://$host")
         val frames = MutableSharedFlow<ServerFrame>(extraBufferCapacity = 4)

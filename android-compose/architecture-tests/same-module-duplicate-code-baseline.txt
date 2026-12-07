@@ -2,7 +2,7 @@
 # Shrink-only: lower or delete stale counts; consolidate new duplicates. Seeded at c232d5fc1.
 android-compose/app/src/debug/java/com/letta/mobile/debug/AutomationAuthBootstrap.kt|android-compose/app/src/release/java/com/letta/mobile/debug/AutomationAuthBootstrap.kt 45
 android-compose/app/src/debug/java/com/letta/mobile/performance/DebugPerformanceMonitor.kt|android-compose/app/src/main/java/com/letta/mobile/performance/ProductionJankStatsMonitor.kt 12
-android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt|android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt 9
+android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt|android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt 8
 android-compose/app/src/main/java/com/letta/mobile/channel/ChatPushService.kt|android-compose/app/src/main/java/com/letta/mobile/runtime/local/LocalLettaCodeService.kt 28
 android-compose/app/src/main/java/com/letta/mobile/runtime/local/AndroidNetworkBridge.kt|android-compose/app/src/main/java/com/letta/mobile/runtime/local/OnDeviceOpenAiBridge.kt 72
 android-compose/appserver-testkit/src/commonMain/kotlin/com/letta/mobile/appserver/AppServerSmokeRunner.kt|android-compose/appserver-testkit/src/commonMain/kotlin/com/letta/mobile/appserver/AppServerSmokeRunner.kt 20

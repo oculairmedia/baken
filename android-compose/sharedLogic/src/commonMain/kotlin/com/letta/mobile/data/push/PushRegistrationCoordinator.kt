@@ -49,7 +49,7 @@ class PushRegistrationCoordinator(
             store.save(PushRegistrationState(saved.enabled, saved.distributorId, saved.registrations - removed.keys))
             removed.values.forEach { registration ->
                 connection?.takeIf { it.host.value == registration.host }?.let { attempt { it.client.delete() } }
-                attempt { registrar.unregister(registration.instance) }
+                attempt { registrar.unregister(PushInstance(registration.instance)) }
             }
         }
         refresh(host, connection)
@@ -70,22 +70,19 @@ class PushRegistrationCoordinator(
     }
 
     private suspend fun refreshConnected(connection: PushHostConnection, existing: PushRegistration?) {
-        if (!connection.advertisesPush) {
-            markUnsupported(existing)
-            return
+        val config = if (connection.advertisesPush) {
+            attempt { connection.client.config() } ?: run {
+                mutableStatus.value = existing?.activeStatus
+                    ?: PushTransportStatus.Unavailable("Could not check host push support.")
+                return
+            }
+        } else null
+        if (config?.canRegister() == true) {
+            configure(connection, existing, config)
+        } else {
+            retire(existing)
+            mutableStatus.value = PushTransportStatus.HostUnsupported("This host does not support Web Push.")
         }
-        val config = attempt { connection.client.config() }
-        when {
-            config == null -> mutableStatus.value = existing?.activeStatus
-                ?: PushTransportStatus.Unavailable("Could not check host push support.")
-            config.canRegister() -> configure(connection, existing, config)
-            else -> markUnsupported(existing)
-        }
-    }
-
-    private suspend fun markUnsupported(existing: PushRegistration?) {
-        retire(existing)
-        mutableStatus.value = PushTransportStatus.HostUnsupported("This host does not support Web Push.")
     }
 
     private suspend fun configure(connection: PushHostConnection, existing: PushRegistration?, config: WebPushConfigResponse) {
@@ -114,12 +111,12 @@ class PushRegistrationCoordinator(
     private suspend fun retire(registration: PushRegistration?) {
         if (registration == null) return
         store.save(store.read().replace(registration.host, null))
-        attempt { registrar.unregister(registration.instance) }
+        attempt { registrar.unregister(PushInstance(registration.instance)) }
     }
 
     private suspend fun register(registration: PushRegistration) {
         mutableStatus.value = PushTransportStatus.Registering
-        if (attempt { registrar.register(registration.distributor.id, registration.vapid, registration.instance) } == null) {
+        if (attempt { registrar.register(registration.distributor, registration.vapid, PushInstance(registration.instance)) } == null) {
             mutableStatus.value = PushTransportStatus.Unavailable("Could not register the push distributor.")
         }
     }
@@ -186,7 +183,7 @@ class PushRegistrationCoordinator(
         val saved = store.read()
         val retained = saved.registrations.filterValues { it.distributor.id == distributor.id }
         store.save(PushRegistrationState(saved.enabled, distributor.id, retained))
-        (saved.registrations - retained.keys).values.forEach { attempt { registrar.unregister(it.instance) } }
+        (saved.registrations - retained.keys).values.forEach { attempt { registrar.unregister(PushInstance(it.instance)) } }
         if (retained.size != saved.registrations.size) mutableStatus.value = PushTransportStatus.Registering
     }
 
@@ -199,7 +196,7 @@ class PushRegistrationCoordinator(
         if (!enabled) {
             mutableStatus.value = PushTransportStatus.Unconfigured
             if (connection != null && connection.host.value in saved.registrations) attempt { connection.client.delete() }
-            saved.registrations.values.forEach { attempt { registrar.unregister(it.instance) } }
+            saved.registrations.values.forEach { attempt { registrar.unregister(PushInstance(it.instance)) } }
         }
     }
 }

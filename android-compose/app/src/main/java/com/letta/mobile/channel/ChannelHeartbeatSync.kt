@@ -1,5 +1,6 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import androidx.work.ListenableWorker
 import com.letta.mobile.data.channel.notification.HeartbeatReads
 import com.letta.mobile.data.channel.NotificationCandidatePhase
@@ -31,13 +32,16 @@ class ChannelHeartbeatSync @Inject constructor(
 
         val read = sessions.heartbeat() ?: return ListenableWorker.Result.retry()
         val conversations = read.loadConversations() ?: return ListenableWorker.Result.retry()
-        if (conversations.isEmpty()) return ListenableWorker.Result.success()
+        if (conversations.isNotEmpty()) notifyConversations(read, conversations)
+        return ListenableWorker.Result.success()
+    }
+
+    private suspend fun notifyConversations(read: HeartbeatReads, conversations: List<Conversation>) {
         val agentNames = read.agentNames()
         for (conversation in conversations) {
             if (!read.isCurrent()) break
             processConversation(read, conversation, agentNames[conversation.agentId.value].orEmpty())
         }
-        return ListenableWorker.Result.success()
     }
 
     private suspend fun HeartbeatReads.loadConversations(): List<Conversation>? {
@@ -53,7 +57,6 @@ class ChannelHeartbeatSync @Inject constructor(
         return runCatching { agentRepository.listAgentSummaries() }
             .map { summaries -> summaries.associate { it.id.value to it.name } }
             .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
-
     }
 
     private suspend fun processConversation(
@@ -62,14 +65,13 @@ class ChannelHeartbeatSync @Inject constructor(
         agentName: String,
     ) {
         val lastActivityAt = conversation.lastActivityAt ?: return
-        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, read.hostId))
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, read.hostId?.let(::NodePeerIdentity)))
         val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
             return
         }
 
-        val scan = read.scanConversation(conversation.id, previousProcessedAt) ?: return
-        if (!read.isCurrent()) return
+        val scan = read.scanConversation(conversation.id, previousProcessedAt)?.takeIf { read.isCurrent() } ?: return
         if (previousProcessedAt == null) {
             syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
             scan.latestNotifiable?.notificationId()?.let { syncStateStore.setLastNotifiedMessageId(conversationKey, it) }
@@ -77,11 +79,7 @@ class ChannelHeartbeatSync @Inject constructor(
         }
 
         scan.latestNotifiable?.let { submitNotification(read, conversation, agentName, it) }
-        // Only advance the baseline once the scan has actually settled the
-        // unprocessed gap; a capped scan that found nothing may still have a
-        // notifiable buried under deeper chatter, and jumping the baseline
-        // over it would skip that message permanently (the next heartbeat
-        // retries instead).
+        // A capped scan may leave the gap unsettled. Keep its baseline so the next heartbeat retries.
         if (scan.latestNotifiable != null || scan.coveredGap) {
             syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
         }
