@@ -257,7 +257,7 @@ class AgentEditorPageTest {
 
     @Test
     fun mascotDoneReturnsToTheEditorWithoutSavingTheForm() = runComposeUiTest {
-        val backend = RecordingBackend()
+        val backend = RecordingBackend(ada, listOf(search))
         editor(backend, AgentEditorMode.Edit("a-1"))
         row("mascot").performScrollTo().performClick()
         onNodeWithTag(AgentEditorPageTags.MASCOT_PANE).assertExists()
