@@ -229,7 +229,8 @@ impl CoreNode {
     /// # Errors
     ///
     /// [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
-    /// [`CoreError::Store`], [`CoreError::Transport`] when the endpoint cannot bind.
+    /// [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
+    /// locked, and [`CoreError::Transport`] when the endpoint cannot bind.
     pub async fn start(&self) -> Result<String, CoreError> {
         let lifecycle = Arc::clone(&self.lifecycle).lock_owned().await;
         if self.current().is_ok() {

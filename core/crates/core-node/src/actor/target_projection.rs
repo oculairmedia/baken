@@ -8,6 +8,7 @@ use core_projection::{
 };
 use core_store::{LogId, Store};
 
+use crate::backend_lease::BackendJobs;
 use crate::node::{Inner, NodeError};
 
 /// A checkpoint projection and the mismatch, if its on-disk contents differ.
@@ -58,6 +59,12 @@ pub(super) fn install_stage(
     install(staging, backend, materialized)?;
     let _ = std::fs::remove_dir_all(staging);
     Ok(())
+}
+
+pub(super) async fn discard_stage(jobs: &BackendJobs, staging: PathBuf) {
+    if let Ok(job) = jobs.spawn(move || std::fs::remove_dir_all(staging)) {
+        let _ = job.await;
+    }
 }
 
 fn clear_staging(staging: &Path) -> Result<(), NodeError> {

@@ -315,6 +315,36 @@ async fn two_iroh_nodes_on_loopback_connect_and_replicate_membership() {
     .await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn joined_stop_releases_backend_while_stopped_core_handle_lives() {
+    let membership = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let new_node = || {
+        CoreNode::new(
+            options(dir.path(), &membership.id, vec![membership.genesis.clone()]),
+            Transport::InProcess {
+                network: Arc::clone(&network),
+            },
+            Arc::new(IdleHost),
+            Hooks::new(1),
+        )
+        .expect("construct node")
+    };
+    let first = new_node();
+    let replacement = new_node();
+    let id = first.start().await.expect("start first node");
+    assert!(matches!(
+        replacement.start().await,
+        Err(CoreError::Refused { .. })
+    ));
+    first.stop().await.expect("joined stop");
+
+    assert_eq!(replacement.start().await.expect("start replacement"), id);
+    assert!(!first.is_running());
+    replacement.stop().await.expect("stop replacement");
+}
+
 #[test]
 fn bad_arguments_are_invalid_and_a_bad_key_fails_start() {
     let constellation = constellation();

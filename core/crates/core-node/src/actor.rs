@@ -387,43 +387,47 @@ impl<S: Store + 'static> Actor<S> {
         let log_id = self.log_id;
         let tx = self.tx.clone();
         let subagents = self.subagents.clone();
-        let holder = tokio::task::spawn_blocking(move || {
-            let line = inner.canonical(log_id, None)?;
-            let bindings = inner
-                .store
-                .bindings()
-                .bindings()?
-                .into_iter()
-                .map(|(_, value)| value);
-            let backend = &inner.config.backend_dir;
-            std::fs::create_dir_all(backend).map_err(|e| NodeError::Refused(e.to_string()))?;
-            let mut exporter = StoreExporter::new(
-                backend,
-                Gitoxide,
-                record.agent_id.as_str(),
-                SecretScanner::new(bindings),
-            );
-            for sub in &subagents {
-                exporter.add_subagent(sub.as_str());
-            }
-            exporter.seed(line.iter().map(|(_, p)| p))?;
-            let feed_heads = feed_heads(&line);
-            let watcher = BackendWatcher::start(backend, inner.config.watch_debounce, move |_| {
-                let _ = tx.send(Command::Changed);
-            })
-            .ok();
-            let _ = std::fs::create_dir_all(inner.config.hooks_dir());
-            Ok::<_, NodeError>(Holder {
-                exporter,
-                epoch: record.epoch,
-                feed_heads,
-                since_checkpoint: 0,
-                checkpoint_due_ms: None,
-                _watcher: watcher,
-            })
-        })
-        .await
-        .map_err(|_| NodeError::Stopped)??;
+        let holder = self
+            .inner
+            .backend_jobs
+            .spawn(move || {
+                let line = inner.canonical(log_id, None)?;
+                let bindings = inner
+                    .store
+                    .bindings()
+                    .bindings()?
+                    .into_iter()
+                    .map(|(_, value)| value);
+                let backend = &inner.config.backend_dir;
+                std::fs::create_dir_all(backend).map_err(|e| NodeError::Refused(e.to_string()))?;
+                let mut exporter = StoreExporter::new(
+                    backend,
+                    Gitoxide,
+                    record.agent_id.as_str(),
+                    SecretScanner::new(bindings),
+                );
+                for sub in &subagents {
+                    exporter.add_subagent(sub.as_str());
+                }
+                exporter.seed(line.iter().map(|(_, p)| p))?;
+                let feed_heads = feed_heads(&line);
+                let watcher =
+                    BackendWatcher::start(backend, inner.config.watch_debounce, move |_| {
+                        let _ = tx.send(Command::Changed);
+                    })
+                    .ok();
+                let _ = std::fs::create_dir_all(inner.config.hooks_dir());
+                Ok::<_, NodeError>(Holder {
+                    exporter,
+                    epoch: record.epoch,
+                    feed_heads,
+                    since_checkpoint: 0,
+                    checkpoint_due_ms: None,
+                    _watcher: watcher,
+                })
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
         self.inner.host.start(&runtime).await?;
         self.holder = Some(holder);
         self.write_checkpoint()
@@ -1360,7 +1364,11 @@ impl<S: Store + 'static> Actor<S> {
             }
             TargetAction::DiscardStaging => {
                 if let Some(target) = &self.target {
-                    let _ = tokio::fs::remove_dir_all(&target.staging).await;
+                    target_projection::discard_stage(
+                        &self.inner.backend_jobs,
+                        target.staging.clone(),
+                    )
+                    .await;
                 }
                 None
             }
@@ -1386,11 +1394,14 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let backend = self.inner.config.backend_dir.clone();
-        let installed = tokio::task::spawn_blocking(move || {
-            target_projection::install_stage(&staging, &backend, &checked)
-        })
-        .await;
-        if matches!(installed, Ok(Ok(()))) {
+        let Ok(job) = self
+            .inner
+            .backend_jobs
+            .spawn(move || target_projection::install_stage(&staging, &backend, &checked))
+        else {
+            return;
+        };
+        if matches!(job.await, Ok(Ok(()))) {
             let _ = self.become_holder().await;
         }
     }
@@ -1405,11 +1416,14 @@ impl<S: Store + 'static> Actor<S> {
             .clone();
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
-        let checked = tokio::task::spawn_blocking(move || {
-            target_projection::stage_checkpoint(&inner, log_id, &staging, checkpoint)
-        })
-        .await
-        .map_err(|_| NodeError::Stopped)??;
+        let checked = self
+            .inner
+            .backend_jobs
+            .spawn(move || {
+                target_projection::stage_checkpoint(&inner, log_id, &staging, checkpoint)
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
         let Some(checked) = checked else {
             return Ok(false);
         };
@@ -1529,11 +1543,11 @@ impl<S: Store + 'static> Actor<S> {
         let staging = self.staging_dir();
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
-        tokio::task::spawn_blocking(move || {
-            target_projection::install_canonical_stage(&inner, log_id, &staging)
-        })
-        .await
-        .map_err(|_| NodeError::Stopped)??;
+        self.inner
+            .backend_jobs
+            .spawn(move || target_projection::install_canonical_stage(&inner, log_id, &staging))?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
         self.become_holder().await.map(|_| ())
     }
 
@@ -1558,7 +1572,8 @@ impl<S: Store + 'static> Actor<S> {
                     self.start_probe();
                 }
                 TargetRecovery::Nothing => {
-                    let _ = tokio::fs::remove_dir_all(self.staging_dir()).await;
+                    target_projection::discard_stage(&self.inner.backend_jobs, self.staging_dir())
+                        .await;
                 }
             },
         }
