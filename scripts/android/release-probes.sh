@@ -35,10 +35,12 @@ adb shell am start -W -n "$package/$activity"
 
 deadline=$((SECONDS + timeout_s))
 report=""
+reader_ended=0
 while (( SECONDS < deadline )); do
+  kill -0 "$reader" 2>/dev/null || reader_ended=1
   # A configuration change can recreate the activity during emulator startup.
   report="$(awk '/^begin$/ { lines=""; next } /^(start |pass |fail |done$)/ { lines=lines $0 "\n" } END { printf "%s", lines }' "$trace")"
-  if grep -qx 'done' <<<"$report"; then break; fi
+  if grep -qx 'done' <<<"$report" || (( reader_ended )); then break; fi
   sleep 3
 done
 
@@ -48,6 +50,10 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
 fi
 
 if ! grep -qx 'done' <<<"$report"; then
+  if (( reader_ended )); then
+    echo "error: adb logcat stopped before the probe run reported done" >&2
+    exit 1
+  fi
   echo "error: the probes did not finish within ${timeout_s}s; app log follows" >&2
   adb shell pidof "$package" || true
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingLockscreen' >&2 || true
