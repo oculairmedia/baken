@@ -269,6 +269,10 @@ class IrohPairingService(
         revocationListeners += listener
     }
 
+    internal fun removeRevocationListener(listener: (String) -> Unit) {
+        revocationListeners -= listener
+    }
+
     /** Prune expired invites so abandoned secrets do not accumulate. */
     fun pruneExpired() {
         invites.pruneExpired(nowMs())

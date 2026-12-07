@@ -88,6 +88,10 @@ internal class IrohViewerHandle(
     @Volatile
     var adminContextGate: () -> AdminRpcRequestContext? = { null }
 
+    /** The currently selected conversation, which can differ from the other conversations this peer follows. */
+    @Volatile
+    var currentConversation: () -> String? = { null }
+
     override fun receivesAgentEvents(): Boolean = agentEventsGate()
 
     override fun receivesConversationActivity(agentId: AgentId): Boolean =
