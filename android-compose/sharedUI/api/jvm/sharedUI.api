@@ -1569,6 +1569,10 @@ public final class com/letta/mobile/ui/chat/subagents/BackgroundTasksTags {
 	public static final field TOGGLE Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/chat/subagents/ComposerSubagentsKt {
+	public static final fun ProvideComposerSubagents-SeTumJU (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class com/letta/mobile/ui/chat/subagents/ExternalAgentBadgeKt {
 	public static final field EXTERNAL_AGENT_BADGE_TAG Ljava/lang/String;
 	public static final fun ExternalAgentBadge (Lcom/letta/mobile/data/subagents/SubagentIdentity;Landroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
@@ -2090,6 +2094,18 @@ public final class com/letta/mobile/ui/chat/surface/timeline/rows/TimelineRender
 
 public abstract interface class com/letta/mobile/ui/chat/surface/timeline/rows/TimelineRenderSink {
 	public abstract fun record (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;)V
+}
+
+public final class com/letta/mobile/ui/chat/taskslots/ComposerTaskRow {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function3;)V
+	public final fun getContent ()Lkotlin/jvm/functions/Function3;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getProcessIds ()Ljava/util/Set;
+}
+
+public final class com/letta/mobile/ui/chat/taskslots/ComposerTaskRowsKt {
+	public static final fun ProvideComposerTaskRows (Ljava/util/List;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
 public final class com/letta/mobile/ui/chat/tools/ToolPresentersKt {
