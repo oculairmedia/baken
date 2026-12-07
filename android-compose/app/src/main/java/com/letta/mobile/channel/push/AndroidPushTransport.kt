@@ -56,7 +56,7 @@ class AndroidPushTransport @Inject constructor(
     }
     override val status: StateFlow<PushTransportStatus> get() = coordinator.status
 
-    private val invalidating = ConcurrentHashMap<PushInstance, Any>()
+    private val invalidating = ConcurrentHashMap<PushInstance, InvalidationToken>()
     private val started = AtomicBoolean()
     @Volatile private var allowIngress = true
     private val refresh = MutableStateFlow(0)
@@ -123,7 +123,7 @@ class AndroidPushTransport @Inject constructor(
     private fun invalidate(instance: PushInstance, action: suspend () -> Unit) {
         synchronized(invalidating) {
             // Only successful processing of the latest callback can reopen ingress for this instance.
-            val token = Any()
+            val token = InvalidationToken()
             invalidating[instance] = token
             callbacks.enqueue {
                 action()
@@ -159,6 +159,8 @@ class AndroidPushTransport @Inject constructor(
             Telemetry.event("WebPush", "registrationFailed")
         }
     }
+
+    private class InvalidationToken
 
     private class RpcResult(val value: JsonElement?)
 
