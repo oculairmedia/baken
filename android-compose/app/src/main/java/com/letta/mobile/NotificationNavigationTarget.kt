@@ -2,12 +2,16 @@ package com.letta.mobile
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 
 data class NotificationNavigationTarget(
     val agentId: String,
     val conversationId: String,
     val agentName: String? = null,
+    val hostId: String? = null,
 ) : AppLaunchTarget {
+    internal fun isFor(activeHostId: String?): Boolean = hostId == null || hostId == activeHostId
+
     /**
      * letta-mobile-by4vm.31: the intent carries only an opaque single-use token issued by
      * [NotificationLaunchTokens]; the agent/conversation never travel as extras.
@@ -17,10 +21,14 @@ data class NotificationNavigationTarget(
         return Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_LAUNCH_TOKEN, token)
+            // PendingIntent matches data, but not extras. Two host-scoped taps must never replace one another.
+            if (hostId != null) data = Uri.fromParts(TOKEN_SCHEME, token, null)
         }
     }
 
     companion object {
+        private const val TOKEN_SCHEME = "letta-notification"
+
         const val EXTRA_LAUNCH_TOKEN = "notification_launch_token"
 
         /** Automation-only raw extras (device scripts); see [com.letta.mobile.debug.AutomationImportGate]. */
@@ -41,6 +49,7 @@ data class NotificationNavigationTarget(
             val token = intent.getStringExtra(EXTRA_LAUNCH_TOKEN)
             if (token != null) {
                 intent.removeExtra(EXTRA_LAUNCH_TOKEN)
+                if (intent.data?.scheme == TOKEN_SCHEME) intent.data = null
                 return NotificationLaunchTokens.redeem(context, token)
             }
             return if (automationExtrasEnabled) fromAutomationExtras(intent) else null

@@ -13,6 +13,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.letta.mobile.NotificationNavigationTarget
+import com.letta.mobile.data.notify.NotificationHost
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import ca.oculair.meridian.R
 import com.letta.mobile.util.Telemetry
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +28,7 @@ data class ChannelNotification(
     val conversationSummary: String?,
     val messageId: String,
     val messagePreview: String,
+    val hostId: String? = null,
 )
 
 data class ChannelNotificationContent(
@@ -81,6 +84,7 @@ class ChannelNotificationPublisher @Inject constructor(
             agentId = notification.agentId,
             conversationId = notification.conversationId,
             agentName = notification.agentName.takeIf { it.isNotBlank() },
+            hostId = notification.hostId,
         )
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -90,8 +94,9 @@ class ChannelNotificationPublisher @Inject constructor(
         )
 
         val content = resolveContent(notification)
-        val notificationId = notificationIdForConversation(notification.conversationId)
-        val notificationTag = notificationTagForConversation(notification.conversationId)
+        val conversationKey = notificationKeyOnHost(notification.conversationId, notification.hostId?.let(::NotificationHost))
+        val notificationId = notificationIdForConversation(conversationKey)
+        val notificationTag = notificationTagForConversation(conversationKey)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -110,7 +115,6 @@ class ChannelNotificationPublisher @Inject constructor(
                 "ChannelNotificationPublisher", "publishFailed", t,
                 "conversationId" attr notification.conversationId,
                 "messageId" attr notification.messageId,
-                "notificationTag" attr notificationTag,
                 "notificationId" attr notificationId,
                 "rawPreviewLength" attr content.preview.rawLength,
                 "normalizedPreviewLength" attr content.preview.normalizedLength,
@@ -123,7 +127,6 @@ class ChannelNotificationPublisher @Inject constructor(
             "ChannelNotificationPublisher", "published",
             "conversationId" attr notification.conversationId,
             "messageId" attr notification.messageId,
-            "notificationTag" attr notificationTag,
             "notificationId" attr notificationId,
             "rawPreviewLength" attr content.preview.rawLength,
             "normalizedPreviewLength" attr content.preview.normalizedLength,

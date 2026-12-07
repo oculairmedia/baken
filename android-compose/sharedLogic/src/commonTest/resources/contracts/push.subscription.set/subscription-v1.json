@@ -1,0 +1,141 @@
+{
+  "method": "push.subscription.set",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/push/PushRoutes.kt",
+  "capability": "push_notifications_v1",
+  "required_capability": "chat.read",
+  "streamed": false,
+  "cases": [
+    {
+      "name": "paired reader enrolls a valid distributor endpoint",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "endpointUrl": "https://push.example.test/subscription",
+        "p256dh": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+        "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        "deviceLabel": "Fixture phone"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": null
+      }
+    },
+    {
+      "name": "a peer cannot select someone else's enrollment",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "endpointUrl": "https://push.example.test/subscription",
+        "p256dh": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+        "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        "deviceLabel": "Fixture phone",
+        "peerEndpointId": "another-phone"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "private distributor answers require an allowlisted host",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "endpointUrl": "https://private.example.test/push",
+        "p256dh": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+        "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        "deviceLabel": "Fixture phone"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "malformed encryption key is rejected",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "endpointUrl": "https://push.example.test/subscription",
+        "p256dh": "not-a-point",
+        "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        "deviceLabel": "Fixture phone"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "revoked pairing is rejected",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "revoked-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "endpointUrl": "https://push.example.test/subscription",
+        "p256dh": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+        "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+        "deviceLabel": "Fixture phone"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "authz.denied"
+      }
+    }
+  ]
+}

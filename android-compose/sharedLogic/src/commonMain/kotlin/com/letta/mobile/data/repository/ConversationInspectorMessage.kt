@@ -9,4 +9,5 @@ data class ConversationInspectorMessage(
     val otid: String?,
     val summary: String,
     val detailLines: List<Pair<String, String>> = emptyList(),
+    val logicalMessageId: String? = null,
 )

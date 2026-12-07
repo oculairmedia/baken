@@ -1,6 +1,7 @@
 package com.letta.mobile.channel
 
 import android.content.Context
+import com.letta.mobile.platform.push.backgroundPushController
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.hilt.EntryPoint
@@ -13,6 +14,7 @@ class ChannelHeartbeatWorker(
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
+        if (!applicationContext.backgroundPushController().needsFallback()) return Result.success()
         val entryPoint = EntryPointAccessors.fromApplication(
             applicationContext,
             ChannelHeartbeatWorkerEntryPoint::class.java,

@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -29,6 +32,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,13 +72,11 @@ fun MascotPicker(
     var draggedRotation by remember(identity) { mutableStateOf<Int?>(null) }
     val shown = draggedRotation?.let { identity.copy(rotationDegrees = it) } ?: identity
     Column(modifier, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
-        Text("Shape", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MascotChoiceRows(MascotShape.entries.toList(), columns = 4) { shape ->
-            MascotShapeChoice(shape, shown, accent) { onChange(shown.copy(shape = shape)) }
+        MascotChoiceRows("Shape", MascotShape.entries, LettaSurfaceSizes.mascotPickerTile) { shape, cell ->
+            MascotShapeChoice(shape, shown, accent, cell) { onChange(shown.copy(shape = shape)) }
         }
-        Text("Colour", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MascotChoiceRows(MascotPalette.ALL, columns = 5) { argb ->
-            MascotColorChoice(argb, shown) { onChange(shown.copy(argb = argb)) }
+        MascotChoiceRows("Colour", MascotPalette.ALL, LettaDimens.Control.minTouchTarget) { argb, cell ->
+            MascotColorChoice(argb, shown, cell) { onChange(shown.copy(argb = argb)) }
         }
         MascotRotationChoice(
             rotationDegrees = shown.rotationDegrees,
@@ -91,20 +94,23 @@ fun MascotPicker(
 
 @Composable
 private fun MascotRotationChoice(rotationDegrees: Int, onDrag: (Int) -> Unit, onRelease: () -> Unit) {
-    Text(
-        "Rotation $rotationDegrees°",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    val positions = MascotIdentity.FULL_TURN / MASCOT_ROTATION_STEP
-    LettaSlider(
-        value = snapRotation(rotationDegrees).toFloat(),
-        onValueChange = { degrees -> onDrag(snapRotation(degrees.toInt())) },
-        onValueChangeFinished = onRelease,
-        valueRange = 0f..(MascotIdentity.FULL_TURN - MASCOT_ROTATION_STEP).toFloat(),
-        steps = positions - 2,
-        modifier = Modifier.semantics { contentDescription = "rotation" },
-    )
+    Column {
+        Text(
+            "Rotation $rotationDegrees°",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val positions = MascotIdentity.FULL_TURN / MASCOT_ROTATION_STEP
+        LettaSlider(
+            value = snapRotation(rotationDegrees).toFloat(),
+            onValueChange = { degrees -> onDrag(snapRotation(degrees.toInt())) },
+            onValueChangeFinished = onRelease,
+            valueRange = 0f..(MascotIdentity.FULL_TURN - MASCOT_ROTATION_STEP).toFloat(),
+            steps = positions - 2,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "rotation" },
+        )
+    }
 }
 
 /** [degrees] to the nearest slider position, folded into one turn. */
@@ -115,14 +121,26 @@ fun snapRotation(degrees: Int): Int {
 
 @Composable
 private fun <T> MascotChoiceRows(
+    title: String,
     items: List<T>,
-    columns: Int,
-    content: @Composable (T) -> Unit,
+    minCellWidth: Dp,
+    content: @Composable (T, Modifier) -> Unit,
 ) {
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
-        items.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
-                row.forEach { content(it) }
+    val gap = LettaDimens.Space.sm
+    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+        val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+        val capacity = ((maxWidth + gap) / (minCellWidth * scale + gap)).toInt().coerceIn(1, items.size)
+        // Balance rows instead of leaving a couple of choices alone on the last line.
+        val rowCount = (items.size + capacity - 1) / capacity
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            var start = 0
+            repeat(rowCount) { index ->
+                val count = items.size / rowCount + if (index < items.size % rowCount) 1 else 0
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    items.subList(start, start + count).forEach { content(it, Modifier.weight(1f)) }
+                }
+                start += count
             }
         }
     }
@@ -133,12 +151,13 @@ private fun MascotShapeChoice(
     shape: MascotShape,
     identity: MascotIdentity,
     accent: Color,
+    modifier: Modifier,
     onSelect: () -> Unit,
 ) {
     val selected = shape == identity.shape
     Box(
-        Modifier
-            .size(LettaSurfaceSizes.mascotPickerTile)
+        modifier
+            .height(LettaSurfaceSizes.mascotPickerTile)
             .clip(MaterialTheme.shapes.medium)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(
@@ -155,7 +174,7 @@ private fun MascotShapeChoice(
                 onClick = onSelect,
                 role = Role.RadioButton,
             )
-            .semantics { contentDescription = shape.name.lowercase() },
+            .semantics { contentDescription = shape.name.lowercase().replace('_', ' ') },
         contentAlignment = Alignment.Center,
     ) {
         // letta-mobile-0bvjw: the option is the character itself, paused - the same Rive scene the
@@ -177,14 +196,30 @@ private fun MascotShapeChoice(
 private fun MascotColorChoice(
     argb: Int,
     identity: MascotIdentity,
+    modifier: Modifier,
     onSelect: () -> Unit,
 ) {
     val selected = argb == identity.argb
-    val hex = argb.toUInt().toString(16).padStart(8, '0')
-    LettaColorSwatch(
-        LettaSwatch(color = Color(argb), selected = selected, name = "colour $hex", size = LettaDimens.Control.iconButton),
-        onClick = onSelect,
-    )
+    val name = when (argb) {
+        MascotPalette.WHITE -> "White"
+        MascotPalette.BROWN -> "Brown"
+        MascotPalette.RED -> "Red"
+        MascotPalette.ORANGE -> "Orange"
+        MascotPalette.AMBER -> "Amber"
+        MascotPalette.GREEN -> "Green"
+        MascotPalette.TEAL -> "Teal"
+        MascotPalette.BLUE -> "Blue"
+        MascotPalette.PURPLE -> "Purple"
+        MascotPalette.PINK -> "Pink"
+        MascotPalette.GREY -> "Grey"
+        else -> "Colour #${argb.toUInt().toString(16).takeLast(6)}"
+    }
+    Box(modifier.height(LettaDimens.Control.minTouchTarget), contentAlignment = Alignment.Center) {
+        LettaColorSwatch(
+            LettaSwatch(color = Color(argb), selected = selected, name = name, size = LettaDimens.Control.iconButtonLg),
+            onClick = onSelect,
+        )
+    }
 }
 
 /** A mascot body as a flat silhouette in its colour - the identity at a glance, no renderer needed. */

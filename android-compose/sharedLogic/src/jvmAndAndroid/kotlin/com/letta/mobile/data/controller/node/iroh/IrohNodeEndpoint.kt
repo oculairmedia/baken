@@ -234,6 +234,12 @@ class IrohNodeEndpoint(
     /** The live viewers of each conversation, for pushes that must reach only that conversation's viewers. */
     fun conversationViewers(): ConversationViewers = { conversation -> connectionRegistry.viewersFor(conversation.value) }
 
+    /** Whether the current authenticated connection has selected this conversation, rather than merely following it. */
+    internal suspend fun peerViewsConversation(peerEndpointId: TransportPeerId, conversationId: ConversationId): Boolean =
+        connectionRegistry.viewersFor(conversationId.value).any {
+            it.connectionId == peerEndpointId.value && (it as? IrohViewerHandle)?.currentConversation?.invoke() == conversationId.value
+        }
+
     /**
      * Wires [publisher] to this endpoint. Its
      * `subagents_updated` frames go to the connections viewing the frame's

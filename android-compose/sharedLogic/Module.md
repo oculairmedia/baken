@@ -474,6 +474,10 @@ Provider-management JSON models, codec, errors and domain mappers. Wire normaliz
 
 Validation of model handles for configuration/runtime flows. Syntactic validity is distinct from a model actually being installed or reachable. Keep reachability and installation claims outside syntactic validation; callers apply [ModelHandleValidator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.modelvalidation/-model-handle-validator/index.html) before their own backend capability checks.
 
+# Package com.letta.mobile.data.push.policy
+
+Phone delivery policy selects the background transport and exposes its status to the shared notification settings.
+
 # Package com.letta.mobile.data.notify
 
 Proactive result actions are shared presentation policy; requesting a reply microphone is separate from delivery and playback.
@@ -530,6 +534,14 @@ What a node tells a peer about itself and how a peer judges the answer: the `nod
 # Package com.letta.mobile.data.node.core
 
 The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The desktop can activate a loopback-only CoreNodeHandle for identity and membership diagnostics with the identity flag. The diagnostic node uses a separate local store and runs no agents. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
+
+# Package com.letta.mobile.data.push
+
+The shared paired-host client wraps Web Push configuration, subscription registration and deletion over the existing admin RPC invoker.
+
+# Package com.letta.mobile.data.push.wire
+
+The versioned, encrypted notification cards, paired enrollment wire schema and UTF-8 preview budget used by the host and receiver.
 
 # Package com.letta.mobile.data.pairing
 
@@ -1137,6 +1149,10 @@ The host side of the pinned-agents v1 contract: one ordered list of pinned agent
 
 The host side of the shell-state v1 contract: one versioned document of shell and user state shared by every paired device. `ShellStateRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers `shell.state.get` and `shell.state.propose` and advertises `shell_state_v1`. The document, its revision and each entry's own revision live in `shell-state.json`, replaced by a rename and readable only by the host's user; a host that never stored one answers an empty document at revision 0. `shell.state.propose` is an all-or-nothing compare-and-set against each touched entry's expected revision, so writers of different entries never conflict, and it records the serving connection as the actor, never a value the caller sent. A file that does not decode, or is of a newer schema, is refused with `state_unreadable` and kept, never reset. `ShellStatePublisher` pushes each accepted change as a `shell_state_updated` frame with the whole document to every connection `ViewerHandle.receivesShellStateEvents` allows. Telemetry carries methods, outcomes, revisions and counts, never keys or values. The package depends on the iroh router package, never the reverse.
 
+# Package com.letta.mobile.data.controller.node.iroh.push
+
+Host-only Web Push delivery and enrollment. The paired admin routes own one registration per device and retain no endpoint or key material in logs. Owner-only files persist enrollment and the VAPID identity. JVM delivery encrypts the card and binds the connection to a validated numeric destination while preserving the original TLS and HTTP authority.
+
 # Package com.letta.mobile.data.controller.node.iroh.servicecredentials
 
 The host side of the service-credentials v1 contract: the credentials of the non-LLM services the system calls, held on the host and write-only over the wire. `ServiceCredentialRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers the four `service.credential.*` methods and advertises `service_credentials_v1`. Settings without secrets (address override, declared settings, revision, last test) live in a JSON file; secrets live in one file only the host's user may read, written through `IrohSecretKeyStores.writeOwnerOnly` and bound to the origin they were entered for, behind `ServiceSecretStore`. A service is a `ServiceDescriptor` (data) plus a `ServiceAdapter` whose connection test sends only a fixed synthetic request; `TypeSafeJevAdapter` is the first. Nothing here logs or reports a secret, an address or any text. The package depends on the iroh router package, never the reverse, and never on voice code.
@@ -1144,6 +1160,10 @@ The host side of the service-credentials v1 contract: the credentials of the non
 # Package com.letta.mobile.data.controller.node.iroh.feed
 
 The host side of the conversation-feed v1 contract (`docs/reference/contracts/conversation-feed-v1.md`): a durable, per-conversation journal of turn events and the one method that reads it. `FeedJournalStore` keeps one JSON-lines file per conversation (and one `epoch` file) in the host's state directory, stamps every entry with the host start's epoch and a per-conversation seq that keeps growing across restarts, and replaces the in-memory ring that parked a detached turn for its initiator's redial. It records what the host observed and invents no terminal: a turn it never saw end is closed with `terminal_observed: false`. Retention is bounded by entries and bytes per conversation (finished turns drop first), by a directory ceiling (least recently used files go first, never one with a running turn) and by the number of conversations held in memory; an oversized payload is stored as a pointer; a corrupt file is logged and reset, never a crash. `FeedPusher` pushes each journal write to the connections viewing its conversation as `feed_delta` frames (one per conversation per frame budget, nothing while nobody views it, each viewer authorized per frame like `feed.subscribe`). `FeedRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers `feed.subscribe` and advertises `conversation_feed_v1`, and authorizes each request against the peer's conversation scope and the owning agent's scope.
+
+# Package com.letta.mobile.data.controller.node.iroh.feed.reply
+
+Folds assistant snapshots into a bounded preview for settled-turn notifications. The host prefers the logical message identity shared with stored history so other transports can suppress duplicate notifications.
 
 # Package com.letta.mobile.data.feed.wire
 

@@ -3,6 +3,8 @@ package com.letta.mobile.ui.screens.config
 import com.letta.mobile.util.attr
 import android.content.ClipData
 import android.content.ClipboardManager
+import com.letta.mobile.platform.push.backgroundPushController
+import com.letta.mobile.ui.settings.push.pushSettingsContributions
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,11 +39,7 @@ import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.shellSettingsPage
 import com.letta.mobile.util.Telemetry
 
-/**
- * The workspace's Settings page (letta-mobile-ckmub.3.12, ckmub.2): the shared SettingsPage, bound to the
- * settings view model, the model-file picker, battery optimization and Android's own screens. The page
- * owns its insets and draws every row; a saved backend closes it ([onBack]).
- */
+/** Binds Android's services to the shared Settings page. */
 internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDestinations) =
     ShellPageContent<ShellDestination.Settings> { destination, modifier ->
     val viewModel: ConfigViewModel = hiltViewModel()
@@ -73,7 +71,9 @@ internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDesti
         chat = viewModel.chat,
         notifications = NotificationSettings(LocalAttentionPrefs.current),
         onOpenProviders = destinations.onProviders,
-        contributions = androidSettingsContributions(uiState, inputs),
+        contributions = androidSettingsContributions(uiState, inputs) + pushSettingsContributions(context.backgroundPushController()) {
+            backgroundDeliverySection(inputs.battery.exempt, inputs.battery.requestExemption)
+        },
     )
     val backends by viewModel.backends.collectAsStateWithLifecycle()
     val saved = SavedBackends(

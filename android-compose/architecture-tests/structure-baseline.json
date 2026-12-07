@@ -1,6 +1,5 @@
 {
   "cyclicImportEdges": [
-    "com.letta.mobile -> com.letta.mobile.channel",
     "com.letta.mobile -> com.letta.mobile.debug",
     "com.letta.mobile -> com.letta.mobile.startup",
     "com.letta.mobile -> com.letta.mobile.ui.navigation",

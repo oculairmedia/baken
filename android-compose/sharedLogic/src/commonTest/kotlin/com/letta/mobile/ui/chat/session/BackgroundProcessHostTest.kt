@@ -37,15 +37,17 @@ class BackgroundProcessHostTest {
         val calls = mutableListOf<Pair<AppServerRuntimeScope, String>>()
         val host = backgroundProcessHost(backgroundScope, frames, MutableStateFlow(runtime)) { target, id -> calls += target to id }
         runCurrent()
-        frames.emit(snapshot("""[{"id":"p","description":"worker"}]"""))
+        frames.emit(snapshot("""[{"id":"p","type":"bash","description":"sleep 3"}]"""))
         runCurrent()
         val port = TimelineChatSessionPort(FakeTimelineChatSession(), TimelineChatTarget("a", "Ada", "c"), backgroundScope,
             TimelineChatSessionOptions(backgroundProcesses = host))
         backgroundScope.launch { port.composer.collect {} }
         runCurrent()
         assertEquals(listOf("p"), port.composer.value.backgroundProcesses.map { it.id })
-        port.actions.stopBackgroundProcess(ProcessId("p"))
-        port.actions.stopBackgroundProcess(ProcessId("p"))
+        val stop = requireNotNull(port.composer.value.stopScopedBackgroundProcess)
+        stop("not-in-snapshot")
+        stop("p")
+        stop("p")
         runCurrent()
         assertEquals(listOf(runtime to "p"), calls)
         runCurrent()

@@ -1,7 +1,16 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.data.model.HostId
 import androidx.work.ListenableWorker
 import com.letta.mobile.data.channel.CurrentConversationTracker
+import com.letta.mobile.data.channel.notification.HeartbeatReads
+import com.letta.mobile.data.channel.notification.NotificationSessions
+import com.letta.mobile.data.notify.NotificationHost
+import com.letta.mobile.data.notify.notificationKeyOnHost
+import com.letta.mobile.data.push.replyNotification
+import com.letta.mobile.data.push.wire.WebPushCard
+import io.mockk.every
+import io.mockk.mockk
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationCountEstimate
@@ -33,8 +42,8 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
-        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
+        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertTrue(fixture.publisher.published.isEmpty())
     }
 
@@ -59,15 +68,16 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertEquals(1, fixture.publisher.published.size)
         assertEquals("assistant-2", fixture.publisher.published.single().messageId)
         assertEquals("A proactive ping", fixture.publisher.published.single().messagePreview)
     }
 
     @Test
-    fun `heartbeat fallback does not duplicate message already notified by realtime coordinator path`() = runTest {
-        val fixture = createFixture()
+    fun heartbeatDoesNotDuplicateTheScopedLogicalMessageDeliveredByWebPush() = runTest {
+        val host = "host-a"
+        val fixture = createFixture(hostId = host)
         fixture.sync.run()
         fixture.conversations.clear()
         fixture.conversations += listOf(
@@ -79,15 +89,33 @@ class ChannelHeartbeatSyncTest {
             )
         )
         fixture.messagesByConversation["conv-1"] = listOf(
-            ConversationInspectorMessage(id = "assistant-2", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Already delivered"),
+            ConversationInspectorMessage(
+                id = "stored-assistant-2",
+                messageType = "assistant_message",
+                date = null,
+                runId = null,
+                stepId = null,
+                otid = null,
+                summary = "Already delivered",
+                logicalMessageId = "logical-assistant-2",
+            ),
         )
-        fixture.stateStore.setLastNotifiedMessageId("conv-1", "assistant-2")
+        fixture.coordinator.submit(
+            WebPushCard.TurnReply(
+                agentId = "agent-1",
+                conversationId = "conv-1",
+                messageId = "logical-assistant-2",
+                preview = "Already delivered",
+            ).replyNotification(HostId(host)),
+        )
 
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
-        assertTrue(fixture.publisher.published.isEmpty())
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost("conv-1", NotificationHost(host)))
+        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId(conversationKey))
+        assertEquals(1, fixture.publisher.published.size)
+        assertEquals(host, fixture.publisher.published.single().hostId)
     }
 
     @Test
@@ -111,8 +139,8 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("2026-04-10T10:06:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
-        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("2026-04-10T10:06:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
+        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertTrue(fixture.publisher.published.isEmpty())
     }
 
@@ -207,8 +235,8 @@ class ChannelHeartbeatSyncTest {
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(listOf("assistant-buried"), fixture.publisher.published.map { it.messageId })
-        assertEquals("assistant-buried", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
-        assertEquals("2026-04-10T10:05:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
+        assertEquals("assistant-buried", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
+        assertEquals("2026-04-10T10:05:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
         // The scan widened past the first full window to reach the message.
         val limits = fixture.messageRepository.latestFetchLimits
         assertTrue(limits.size >= 2)
@@ -242,10 +270,10 @@ class ChannelHeartbeatSyncTest {
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertTrue(fixture.publisher.published.isEmpty())
-        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
+        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
     }
 
-    private fun createFixture(): Fixture {
+    private fun createFixture(hostId: String? = null, isCurrent: () -> Boolean = { true }): Fixture {
         val conversationApi = FakeConversationApi()
         val messageRepository = FakeConversationInspectorMessageRepository()
         val agentRepository = FakeAgentRepository()
@@ -291,14 +319,10 @@ class ChannelHeartbeatSyncTest {
             attentionPrefs = com.letta.mobile.testutil.FakeAttentionPrefs(),
         )
 
-        val sync = ChannelHeartbeatSync(
-            settingsRepository = settingsRepository,
-            messageRepository = messageRepository,
-            agentRepository = agentRepository,
-            syncStateStore = stateStore,
-            notificationDeliveryCoordinator = coordinator,
-            allConversationsRepository = allConversationsRepository,
-        )
+        val sessions = mockk<NotificationSessions>()
+        every { sessions.heartbeat() } returns
+            HeartbeatReads(hostId, allConversationsRepository, agentRepository, messageRepository, isCurrent)
+        val sync = ChannelHeartbeatSync(settingsRepository, sessions, stateStore, coordinator)
 
         return Fixture(
             sync,
@@ -308,6 +332,7 @@ class ChannelHeartbeatSyncTest {
             messageRepository.messagesByConversation,
             agentRepository,
             messageRepository,
+            coordinator,
         )
     }
 
@@ -319,6 +344,7 @@ class ChannelHeartbeatSyncTest {
         val messagesByConversation: MutableMap<String, List<ConversationInspectorMessage>>,
         val agentRepository: FakeAgentRepository,
         val messageRepository: FakeConversationInspectorMessageRepository,
+        val coordinator: NotificationDeliveryCoordinator,
     )
 }
 

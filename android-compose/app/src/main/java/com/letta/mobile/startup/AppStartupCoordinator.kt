@@ -33,15 +33,7 @@ class AppStartupCoordinator @Inject constructor(
         }
     }
 
-    /**
-     * Runs the startup work; [start] calls this on the background dispatcher.
-     *
-     * [criticalPathWarmups] start first and run concurrently with the ordered
-     * [startupTasks]: they build singletons the first Activity frame needs, so they
-     * must not queue behind unrelated work (letta-mobile-wyo3p). `UNDISPATCHED`
-     * makes each warm-up begin before the ordered tasks; it only runs until the
-     * warm-up's first suspension (its switch to the IO dispatcher).
-     */
+    /** Critical warmups start concurrently with the ordered tasks, without delaying the first Activity. */
     suspend fun runStartupTasks(application: Application): Unit = coroutineScope {
         criticalPathWarmups().forEach { task ->
             launch(start = CoroutineStart.UNDISPATCHED) { runTask(task) }
@@ -73,8 +65,8 @@ class AppStartupCoordinator @Inject constructor(
         AppStartupTask("debug performance monitor") {
             actions.installDebugPerformanceMonitor(application)
         },
-        AppStartupTask("channel heartbeat scheduling") {
-            actions.scheduleChannelHeartbeat()
+        AppStartupTask("background notifications") {
+            actions.startBackgroundNotifications(scope)
         },
     )
 

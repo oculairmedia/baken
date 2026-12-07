@@ -49,6 +49,7 @@ class ReadOnlySubagentSessionPort(
         placeholder = notice,
         contextUsage = composer.contextUsage,
         backgroundProcesses = composer.backgroundProcesses,
+        stopScopedBackgroundProcess = composer.stopScopedBackgroundProcess,
     )
 
     private fun readOnly(capabilities: ChatSurfaceCapabilities): ChatSurfaceCapabilities = capabilities.copy(

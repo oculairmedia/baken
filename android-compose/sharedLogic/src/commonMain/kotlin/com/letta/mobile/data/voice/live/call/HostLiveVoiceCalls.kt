@@ -241,7 +241,7 @@ private val fixedClientEvents: Map<LiveVoiceCommand, LiveEvent> = mapOf(
  */
 private fun liveError(code: String?): VoiceErrorCode = when (code) {
     "forbidden", "voice.consent_required" -> VoiceErrorCode.PERMISSION_REQUIRED
-    "voice.v2.standby" -> VoiceErrorCode.BUSY
+    "voice.v2.standby" -> VoiceErrorCode.DEVICE_NOT_SELECTED
     "voice.busy" -> VoiceErrorCode.BUSY
     else -> HostVoiceV2ErrorCode.fromWire(code)?.voiceCode ?: HostVoiceErrorCode.fromWire(code).voiceCode
 }

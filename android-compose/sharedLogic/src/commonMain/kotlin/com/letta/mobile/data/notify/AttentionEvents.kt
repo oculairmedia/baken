@@ -20,8 +20,9 @@ sealed interface AttentionEvent {
         /** The approval request's id; replays and resyncs of the same request carry the same one. */
         val requestId: String,
         val toolName: String?,
+        val hostId: String? = null,
     ) : AttentionEvent {
-        override val dedupKey: String get() = "approval:$requestId"
+        override val dedupKey: String get() = "approval:" + notificationKeyOnHost(requestId, hostId?.let(::NotificationHost))
     }
 
     /**

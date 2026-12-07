@@ -21,6 +21,8 @@ data object PairLinkLaunchTarget : AppLaunchTarget {
      * is handed over (in memory) it is cleared from the intent, so recreating the
      * activity cannot replay it.
      */
-    fun consume(intent: Intent, context: Context): AppLaunchTarget? =
-        fromIntent(intent)?.also { intent.data = null } ?: AppLaunchTarget.fromIntent(intent, context)
+    fun consume(intent: Intent, context: Context, activeNotificationHost: () -> String? = { null }): AppLaunchTarget? =
+        fromIntent(intent)?.also { intent.data = null } ?: AppLaunchTarget.fromIntent(intent, context)?.takeIf {
+            it !is NotificationNavigationTarget || it.hostId == null || it.isFor(activeNotificationHost())
+        }
 }

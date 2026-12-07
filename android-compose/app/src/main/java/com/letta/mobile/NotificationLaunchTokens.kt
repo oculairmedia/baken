@@ -18,6 +18,7 @@ object NotificationLaunchTokens {
     private const val KEY_AGENT_ID = "agentId"
     private const val KEY_CONVERSATION_ID = "conversationId"
     private const val KEY_AGENT_NAME = "agentName"
+    private const val KEY_HOST_ID = "hostId"
     private const val KEY_ISSUED_AT = "issuedAt"
 
     @Synchronized
@@ -28,6 +29,7 @@ object NotificationLaunchTokens {
             .put(KEY_AGENT_ID, target.agentId)
             .put(KEY_CONVERSATION_ID, target.conversationId)
             .put(KEY_AGENT_NAME, target.agentName)
+            .put(KEY_HOST_ID, target.hostId)
             .put(KEY_ISSUED_AT, System.nanoTime())
         val evicted = oldestBeyondCapacity(prefs)
         prefs.edit(commit = true) {
@@ -70,6 +72,7 @@ object NotificationLaunchTokens {
             agentId = json.getString(KEY_AGENT_ID),
             conversationId = json.getString(KEY_CONVERSATION_ID),
             agentName = json.optString(KEY_AGENT_NAME).takeIf { it.isNotBlank() },
+            hostId = json.optString(KEY_HOST_ID).takeIf { it.isNotBlank() },
         )
     }.getOrNull()?.takeIf { it.agentId.isNotBlank() && it.conversationId.isNotBlank() }
 }

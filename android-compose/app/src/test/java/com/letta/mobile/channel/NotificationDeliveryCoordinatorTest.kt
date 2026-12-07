@@ -209,6 +209,21 @@ class NotificationDeliveryCoordinatorTest {
         )
     }
 
+    @Test
+    fun theSameMessageOnTwoHostsDoesNotSuppressEitherNotification() {
+        val fixture = createFixture()
+        val first = candidate().copy(source = NotificationCandidateSource.WebPush, hostId = "host-a")
+        val second = first.copy(hostId = "host-b")
+
+        assertEquals(NotificationDeliveryDecision.Published("message-1"), fixture.coordinator.submit(first))
+        assertEquals(NotificationDeliveryDecision.Published("message-1"), fixture.coordinator.submit(second))
+        assertEquals(
+            NotificationDeliveryDecision.Suppressed(NotificationSuppressionReason.DuplicateNotification),
+            fixture.coordinator.submit(first),
+        )
+        assertEquals(listOf("host-a", "host-b"), fixture.publisher.published.map { it.hostId })
+    }
+
     private fun createFixture(
         currentConversationId: String? = null,
         notified: MutableMap<String, String> = mutableMapOf(),

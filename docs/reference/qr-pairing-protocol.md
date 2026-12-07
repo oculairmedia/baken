@@ -142,6 +142,14 @@ Live camera/deep-link entry, host readiness, network reachability and store pers
 must be checked in the intended deployment. Public envelope signatures would be a
 new feature, not a documentation promise about the existing HMAC implementation.
 
+## Web Push after pairing
+
+The `push_notifications_v1` contract defines enrollment after pairing. A phone that sees the capability on its authenticated session can read the host’s VAPID public key with `push.config.get`, register with its UnifiedPush distributor, and submit the subscription with `push.subscription.set`. The host assigns it to the authenticated peer. The phone can withdraw it with `push.subscription.delete` using its existing pairing.
+
+A host advertises the capability only when it mounts the enrollment routes and can deliver encrypted cards. The desktop process-local runtime has no inbound pairing listener. The paired Iroh wrapper mounts the routes when its app runtime and pairing store are available. It sends encrypted reply and approval cards to eligible subscribers. On Android, Automatic mode keeps the existing background service until the host acknowledges the distributor registration. A route that cannot honor both proxy policy and address pinning leaves the phone on fallback.
+
+A host operator can opt in to a private distributor by setting `BAKEN_WEB_PUSH_LAN_HOSTS` to a comma-separated list of exact HTTPS hostnames. Enrollment and delivery check the same list. Loopback, link-local and multicast addresses remain unavailable.
+
 ## 12. Tracking
 
 Original design: `letta-mobile-7b9on`, parent `letta-mobile-sixv8`.

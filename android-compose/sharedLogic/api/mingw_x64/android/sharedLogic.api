@@ -14468,6 +14468,7 @@ public final class com/letta/mobile/data/channel/NotificationCandidateSource : j
 	public static final field HeartbeatFallback Lcom/letta/mobile/data/channel/NotificationCandidateSource;
 	public static final field NotificationReplyStream Lcom/letta/mobile/data/channel/NotificationCandidateSource;
 	public static final field TimelineIngestion Lcom/letta/mobile/data/channel/NotificationCandidateSource;
+	public static final field WebPush Lcom/letta/mobile/data/channel/NotificationCandidateSource;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/channel/NotificationCandidateSource;
 	public static fun values ()[Lcom/letta/mobile/data/channel/NotificationCandidateSource;
@@ -14485,9 +14486,11 @@ public abstract interface class com/letta/mobile/data/channel/NotificationDelive
 }
 
 public final class com/letta/mobile/data/channel/NotificationDeliveryCandidate {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;Z)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;ZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Z
+	public final fun component11 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -14496,13 +14499,14 @@ public final class com/letta/mobile/data/channel/NotificationDeliveryCandidate {
 	public final fun component7 ()Lcom/letta/mobile/data/channel/NotificationCandidateSource;
 	public final fun component8 ()Lcom/letta/mobile/data/channel/NotificationCandidatePhase;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;Z)Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;ZLjava/lang/String;)Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/channel/NotificationCandidateSource;Lcom/letta/mobile/data/channel/NotificationCandidatePhase;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentName ()Ljava/lang/String;
 	public final fun getConversationId ()Ljava/lang/String;
 	public final fun getConversationSummary ()Ljava/lang/String;
+	public final fun getHostId ()Ljava/lang/String;
 	public final fun getMessageId ()Ljava/lang/String;
 	public final fun getNotificationIdentity ()Ljava/lang/String;
 	public final fun getPhase ()Lcom/letta/mobile/data/channel/NotificationCandidatePhase;
@@ -18525,6 +18529,12 @@ public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions {
 public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions$Companion {
 }
 
+public final class com/letta/mobile/data/clientstore/BackgroundPushPreferences {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public final fun getPreference ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun set (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;)V
+}
+
 public final class com/letta/mobile/data/clientstore/ClientStoreEntries {
 	public static final field INSTANCE Lcom/letta/mobile/data/clientstore/ClientStoreEntries;
 	public final fun clearAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -18596,6 +18606,12 @@ public final class com/letta/mobile/data/clientstore/HostAppearanceOverKt {
 	public static final fun hostAppearanceOver (Lcom/letta/mobile/data/session/SessionRepositoryGraphProvider;Lcom/letta/mobile/data/storage/SecureSettingsStore;)Lcom/letta/mobile/data/shellstate/HostAppearance;
 	public static final fun hostAppearanceOver (Lcom/letta/mobile/data/shellstate/shared/ShellStateLink;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/shellstate/LegacyAppearance;)Lcom/letta/mobile/data/shellstate/HostAppearance;
 	public static synthetic fun hostAppearanceOver$default (Lcom/letta/mobile/data/shellstate/shared/ShellStateLink;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/shellstate/LegacyAppearance;ILjava/lang/Object;)Lcom/letta/mobile/data/shellstate/HostAppearance;
+}
+
+public final class com/letta/mobile/data/clientstore/SecurePushRegistrationStore : com/letta/mobile/data/push/PushRegistrationStore {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public fun read ()Lcom/letta/mobile/data/push/PushRegistrationState;
+	public fun save (Lcom/letta/mobile/data/push/PushRegistrationState;)V
 }
 
 public final class com/letta/mobile/data/clientstore/ShellStateCacheStore : com/letta/mobile/data/clientstore/DisposableCache, com/letta/mobile/data/shellstate/ShellStateSnapshotCache {
@@ -23584,6 +23600,144 @@ public final class com/letta/mobile/data/controller/node/iroh/pins/AgentPinsRout
 	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsRoutes;
 	public final fun forHost (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsPublisher;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 	public final fun forOnDeviceHost (Ljava/nio/file/Path;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/FilePushSubscriptionStore : com/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore {
+	public fun <init> (Ljava/nio/file/Path;)V
+	public fun delete (Ljava/lang/String;)Z
+	public fun deleteIfCurrent (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;)Z
+	public fun get (Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;
+	public fun list ()Ljava/util/List;
+	public fun upsert (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;)V
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/PushRoutes {
+	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/PushRoutes;
+	public final fun forHost (Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushEndpointValidator;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+	public static synthetic fun forHost$default (Lcom/letta/mobile/data/controller/node/iroh/push/PushRoutes;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushEndpointValidator;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+}
+
+public abstract interface class com/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore {
+	public abstract fun delete (Ljava/lang/String;)Z
+	public abstract fun deleteIfCurrent (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;)Z
+	public abstract fun get (Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;
+	public abstract fun list ()Ljava/util/List;
+	public abstract fun upsert (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;)V
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushDeliveryOptions {
+	public fun <init> (ILjava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public final fun copy (ILjava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushDeliveryOptions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushDeliveryOptions;ILjava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushDeliveryOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTopic ()Ljava/lang/String;
+	public final fun getTtlSeconds ()I
+	public final fun getUrgency ()Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushEndpointValidator {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushHost {
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/push/PushSubscriptionStore;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSender;)V
+}
+
+public abstract interface class com/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory {
+	public abstract fun open (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHost;
+}
+
+public abstract interface class com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult {
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$Delivered : com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult {
+	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$Delivered;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$SubscriptionExpired : com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult {
+	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$SubscriptionExpired;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$TransientFailure : com/letta/mobile/data/controller/node/iroh/push/WebPushSendResult {
+	public fun <init> (Ljava/lang/Integer;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/Integer;Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$TransientFailure;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$TransientFailure;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSendResult$TransientFailure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getStatusCode ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/controller/node/iroh/push/WebPushSender {
+	public abstract fun send (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;[BLcom/letta/mobile/data/controller/node/iroh/push/WebPushDeliveryOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushSubscription {
+	public static final field Companion Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()J
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;J)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuth ()Ljava/lang/String;
+	public final fun getDeviceLabel ()Ljava/lang/String;
+	public final fun getEndpointUrl ()Ljava/lang/String;
+	public final fun getP256dh ()Ljava/lang/String;
+	public final fun getPairingGeneration ()J
+	public final fun getPeerEndpointId ()Ljava/lang/String;
+	public final fun getRegistrationId ()Ljava/lang/String;
+	public final fun getUpdatedAtMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/controller/node/iroh/push/WebPushSubscription$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushSubscription;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushSubscription$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/controller/node/iroh/push/WebPushUrgency : java/lang/Enum {
+	public static final field High Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public static final field Low Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public static final field Normal Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public static final field VeryLow Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
+	public static fun values ()[Lcom/letta/mobile/data/controller/node/iroh/push/WebPushUrgency;
 }
 
 public final class com/letta/mobile/data/controller/node/iroh/records/FileWrapperRecordStore : com/letta/mobile/data/controller/node/iroh/records/WrapperRecordStore {
@@ -40184,13 +40338,14 @@ public abstract interface class com/letta/mobile/data/node/NodeLog {
 }
 
 public final class com/letta/mobile/data/node/NodePorts {
-	public fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/AppServerHttpClients;Lcom/letta/mobile/data/node/NodeLog;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/node/NodeToolsSocket;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getHttpClients ()Lcom/letta/mobile/data/node/AppServerHttpClients;
 	public final fun getLog ()Lcom/letta/mobile/data/node/NodeLog;
 	public final fun getProcessIdentity ()Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;
 	public final fun getRuntimePatches ()Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;
 	public final fun getToolsSocket ()Lcom/letta/mobile/data/node/NodeToolsSocket;
+	public final fun getWebPush ()Lcom/letta/mobile/data/controller/node/iroh/push/WebPushHostFactory;
 }
 
 public abstract interface class com/letta/mobile/data/node/NodeToolsSocket {
@@ -41109,17 +41264,20 @@ public abstract interface class com/letta/mobile/data/notify/AttentionEvent {
 }
 
 public final class com/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded : com/letta/mobile/data/notify/AttentionEvent {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getAgentId ()Ljava/lang/String;
 	public fun getConversationId ()Ljava/lang/String;
 	public fun getDedupKey ()Ljava/lang/String;
+	public final fun getHostId ()Ljava/lang/String;
 	public final fun getRequestId ()Ljava/lang/String;
 	public final fun getToolName ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -41192,6 +41350,24 @@ public final class com/letta/mobile/data/notify/AttentionSuppression : java/lang
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static fun values ()[Lcom/letta/mobile/data/notify/AttentionSuppression;
+}
+
+public final class com/letta/mobile/data/notify/NotificationHost {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/notify/NotificationHost;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/NotificationKeysKt {
+	public static final fun notificationKeyOnHost-IqRGi8c (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/notify/StoredAttentionPrefs : com/letta/mobile/data/notify/AttentionPrefsRepository {
@@ -47485,6 +47661,474 @@ public final class com/letta/mobile/data/projects/SettingsStoreProjectPinStore :
 public final class com/letta/mobile/data/projects/SettingsStoreProjectPinStore$Companion {
 }
 
+public final class com/letta/mobile/data/push/IrohAdminRpcPushClient {
+	public fun <init> (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;)V
+	public final fun config (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun delete (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun set (Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/push/PushCallbackQueue {
+	public fun <init> ()V
+	public final fun enqueue (Lkotlin/jvm/functions/Function1;)V
+	public final fun start (Lkotlinx/coroutines/CoroutineScope;)V
+}
+
+public final class com/letta/mobile/data/push/PushCardDeliveryKt {
+	public static final fun decodePushCard ([BZ)Lcom/letta/mobile/data/push/wire/WebPushCard;
+	public static final fun replyNotification-7tKwJZI (Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;Ljava/lang/String;)Lcom/letta/mobile/data/channel/NotificationDeliveryCandidate;
+}
+
+public final class com/letta/mobile/data/push/PushDistributorInfo {
+	public static final field Companion Lcom/letta/mobile/data/push/PushDistributorInfo$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Z)Lcom/letta/mobile/data/push/PushDistributorInfo;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/PushDistributorInfo;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/push/PushDistributorInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isEmbeddedFcm ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/push/PushDistributorInfo$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushDistributorInfo$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/PushDistributorInfo;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/PushDistributorInfo;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/PushDistributorInfo$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/PushHostConnection {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Lcom/letta/mobile/data/push/IrohAdminRpcPushClient;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getClient ()Lcom/letta/mobile/data/push/IrohAdminRpcPushClient;
+	public final fun getHost--sylO0U ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/push/PushIngress {
+	public abstract fun handle ([BZLjava/lang/String;)V
+}
+
+public final class com/letta/mobile/data/push/PushInstance {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/push/PushInstance;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushRegistration {
+	public static final field Companion Lcom/letta/mobile/data/push/PushRegistration$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/push/PushDistributorInfo;Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/push/PushDistributorInfo;Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accepts (Ljava/lang/String;)Z
+	public final fun acknowledge ()Lcom/letta/mobile/data/push/PushRegistration;
+	public final fun getAcknowledged ()Z
+	public final fun getDistributor ()Lcom/letta/mobile/data/push/PushDistributorInfo;
+	public final fun getEndpoint ()Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getInstance ()Ljava/lang/String;
+	public final fun getVapid ()Ljava/lang/String;
+	public final fun matches (Ljava/lang/String;Lcom/letta/mobile/data/push/PushDistributorInfo;)Z
+	public final fun withEndpoint (Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;)Lcom/letta/mobile/data/push/PushRegistration;
+}
+
+public final synthetic class com/letta/mobile/data/push/PushRegistration$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushRegistration$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/PushRegistration;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/PushRegistration;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/PushRegistration$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/push/PushRegistrationAuthorizer {
+	public abstract fun authorizedHost (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushRegistrationCoordinator {
+	public fun <init> (Lcom/letta/mobile/data/push/PushRegistrationStore;Lcom/letta/mobile/data/push/PushTransportRegistrar;Lkotlin/jvm/functions/Function0;)V
+	public final fun accepts-iJdkxN8 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun endpoint-a8Emm9A (Ljava/lang/String;Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun lost-HbTvVKs (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/push/PushHostConnection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun select (Lcom/letta/mobile/data/push/PushDistributorInfo;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun selectedDistributorId-icOPPZU (Ljava/lang/String;)Ljava/lang/String;
+	public final fun setEnabled (ZLcom/letta/mobile/data/push/PushHostConnection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun synchronize-GqGtfhE (Ljava/lang/String;Ljava/util/Set;Lcom/letta/mobile/data/push/PushHostConnection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun temporarilyUnavailable-RPY-zew (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/push/PushRegistrationKt {
+	public static final fun activePushHost (Lcom/letta/mobile/data/repository/api/ISettingsRepository;)Ljava/lang/String;
+	public static final fun pushHost (Lcom/letta/mobile/data/model/LettaConfig;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushRegistrationState {
+	public static final field Companion Lcom/letta/mobile/data/push/PushRegistrationState$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLjava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDistributorId ()Ljava/lang/String;
+	public final fun getEnabled ()Z
+	public final fun getRegistrations ()Ljava/util/Map;
+	public final fun replace (Ljava/lang/String;Lcom/letta/mobile/data/push/PushRegistration;)Lcom/letta/mobile/data/push/PushRegistrationState;
+}
+
+public final synthetic class com/letta/mobile/data/push/PushRegistrationState$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushRegistrationState$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/PushRegistrationState;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/PushRegistrationState;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/PushRegistrationState$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/push/PushRegistrationStore {
+	public abstract fun read ()Lcom/letta/mobile/data/push/PushRegistrationState;
+	public abstract fun save (Lcom/letta/mobile/data/push/PushRegistrationState;)V
+}
+
+public abstract interface class com/letta/mobile/data/push/PushTransport {
+	public abstract fun availableDistributors ()Ljava/util/List;
+	public abstract fun getStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun selectDistributor (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun selectedDistributorId ()Ljava/lang/String;
+	public abstract fun setEnabled (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun syncNow ()V
+}
+
+public abstract interface class com/letta/mobile/data/push/PushTransportRegistrar {
+	public abstract fun availableDistributors ()Ljava/util/List;
+	public abstract fun defaultDistributorId ()Ljava/lang/String;
+	public abstract fun register-2LJpXV0 (Lcom/letta/mobile/data/push/PushDistributorInfo;Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun unregister-dN9MwPw (Ljava/lang/String;)V
+}
+
+public final class com/letta/mobile/data/push/PushTransportRegistrarKt {
+	public static final fun selectPushDistributor (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/push/PushDistributorInfo;
+}
+
+public abstract interface class com/letta/mobile/data/push/PushTransportStartup {
+	public abstract fun start (Lkotlinx/coroutines/CoroutineScope;)V
+}
+
+public abstract interface class com/letta/mobile/data/push/PushTransportStatus {
+}
+
+public final class com/letta/mobile/data/push/PushTransportStatus$Active : com/letta/mobile/data/push/PushTransportStatus {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/letta/mobile/data/push/PushTransportStatus$Active;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/PushTransportStatus$Active;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/push/PushTransportStatus$Active;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDistributorName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isEmbeddedFcm ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushTransportStatus$HostUnsupported : com/letta/mobile/data/push/PushTransportStatus {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/push/PushTransportStatus$HostUnsupported;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/PushTransportStatus$HostUnsupported;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/push/PushTransportStatus$HostUnsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushTransportStatus$Registering : com/letta/mobile/data/push/PushTransportStatus {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushTransportStatus$Registering;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushTransportStatus$Unavailable : com/letta/mobile/data/push/PushTransportStatus {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/push/PushTransportStatus$Unavailable;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/PushTransportStatus$Unavailable;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/push/PushTransportStatus$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/PushTransportStatus$Unconfigured : com/letta/mobile/data/push/PushTransportStatus {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushTransportStatus$Unconfigured;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/push/policy/BackgroundDeliverySettings {
+	public abstract fun distributors (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getCanRequestBatteryExemption ()Z
+	public abstract fun getNotificationPermission ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getPreference ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getTransport ()Lcom/letta/mobile/data/push/PushTransport;
+	public abstract fun select (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;)V
+}
+
+public final class com/letta/mobile/data/push/policy/BackgroundPushPreference : java/lang/Enum {
+	public static final field AlwaysConnected Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static final field Auto Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static final field Disabled Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static fun values ()[Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+}
+
+public final class com/letta/mobile/data/push/policy/BackgroundPushPreferenceKt {
+	public static final fun shouldRunForegroundPushService (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Z)Z
+}
+
+public abstract interface class com/letta/mobile/data/push/policy/PhoneBackgroundDelivery : com/letta/mobile/data/push/policy/BackgroundDeliverySettings {
+	public abstract fun allowsIncomingPush ()Z
+	public abstract fun needsFallback ()Z
+	public abstract fun reconcile (Z)V
+	public static synthetic fun reconcile$default (Lcom/letta/mobile/data/push/policy/PhoneBackgroundDelivery;ZILjava/lang/Object;)V
+	public abstract fun start (Lkotlinx/coroutines/CoroutineScope;)V
+}
+
+public final class com/letta/mobile/data/push/policy/PhoneBackgroundDelivery$DefaultImpls {
+	public static synthetic fun reconcile$default (Lcom/letta/mobile/data/push/policy/PhoneBackgroundDelivery;ZILjava/lang/Object;)V
+}
+
+public final class com/letta/mobile/data/push/policy/PushDeliverySettingsKt {
+	public static final fun pushDeliverySection (Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;Lcom/letta/mobile/data/push/policy/PushSettingsActions;)Lcom/letta/mobile/data/settings/SettingsSectionModel;
+}
+
+public final class com/letta/mobile/data/push/policy/PushDeliverySettingsState {
+	public fun <init> (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;Z)V
+	public final fun component1 ()Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public final fun component2 ()Lcom/letta/mobile/data/push/PushTransportStatus;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun copy (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;Z)Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDistributors ()Ljava/util/List;
+	public final fun getMode ()Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public final fun getNotificationsAllowed ()Z
+	public final fun getSelectedDistributorId ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/letta/mobile/data/push/PushTransportStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/policy/PushSettingsActions {
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public final fun getChangeDistributor ()Lkotlin/jvm/functions/Function1;
+	public final fun getChangeMode ()Lkotlin/jvm/functions/Function1;
+	public final fun getSync ()Lkotlin/jvm/functions/Function0;
+}
+
+public abstract interface class com/letta/mobile/data/push/wire/WebPushCard {
+	public static final field Companion Lcom/letta/mobile/data/push/wire/WebPushCard$Companion;
+	public abstract fun getAgentId ()Ljava/lang/String;
+	public abstract fun getAgentName ()Ljava/lang/String;
+	public abstract fun getConversationId ()Ljava/lang/String;
+	public abstract fun getV ()I
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded : com/letta/mobile/data/push/wire/WebPushCard {
+	public static final field Companion Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded$Companion;
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAgentId ()Ljava/lang/String;
+	public fun getAgentName ()Ljava/lang/String;
+	public fun getConversationId ()Ljava/lang/String;
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getToolName ()Ljava/lang/String;
+	public fun getV ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCard$ApprovalNeeded$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCard$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCard$TurnReply : com/letta/mobile/data/push/wire/WebPushCard {
+	public static final field Companion Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply$Companion;
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAgentId ()Ljava/lang/String;
+	public fun getAgentName ()Ljava/lang/String;
+	public fun getConversationId ()Ljava/lang/String;
+	public final fun getConversationSummary ()Ljava/lang/String;
+	public final fun getMessageId ()Ljava/lang/String;
+	public final fun getPreview ()Ljava/lang/String;
+	public final fun getRunId ()Ljava/lang/String;
+	public fun getV ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/push/wire/WebPushCard$TurnReply$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/wire/WebPushCard$TurnReply;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCard$TurnReply$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushCardBudget {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushCardBudget;
+	public final fun fitPreview (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun fitPreview$default (Lcom/letta/mobile/data/push/wire/WebPushCardBudget;Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushConfigResponse {
+	public static final field Companion Lcom/letta/mobile/data/push/wire/WebPushConfigResponse$Companion;
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/letta/mobile/data/push/wire/WebPushConfigResponse;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/wire/WebPushConfigResponse;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/push/wire/WebPushConfigResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSupported ()Z
+	public final fun getVapidPublicKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/push/wire/WebPushConfigResponse$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushConfigResponse$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/wire/WebPushConfigResponse;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/wire/WebPushConfigResponse;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushConfigResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushSubscriptionRequest {
+	public static final field Companion Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuth ()Ljava/lang/String;
+	public final fun getDeviceLabel ()Ljava/lang/String;
+	public final fun getEndpointUrl ()Ljava/lang/String;
+	public final fun getP256dh ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/push/wire/WebPushSubscriptionRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/push/wire/WebPushSubscriptionRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushSubscriptionRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/push/wire/WebPushWire {
+	public static final field CAPABILITY Ljava/lang/String;
+	public static final field CONFIG_GET Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/push/wire/WebPushWire;
+	public static final field SUBSCRIPTION_DELETE Ljava/lang/String;
+	public static final field SUBSCRIPTION_SET Ljava/lang/String;
+	public final fun getMETHODS ()Ljava/util/Set;
+}
+
 public final class com/letta/mobile/data/repository/ActiveConfigSettingsRepository : com/letta/mobile/data/repository/api/ISettingsRepository {
 	public fun <init> (Lcom/letta/mobile/data/model/LettaConfig;)V
 	public fun clearAllData (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -47813,8 +48457,8 @@ public final class com/letta/mobile/data/repository/ConversationChangeObservatio
 }
 
 public final class com/letta/mobile/data/repository/ConversationInspectorMessage {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
@@ -47823,12 +48467,14 @@ public final class com/letta/mobile/data/repository/ConversationInspectorMessage
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDate ()Ljava/lang/String;
 	public final fun getDetailLines ()Ljava/util/List;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getLogicalMessageId ()Ljava/lang/String;
 	public final fun getMessageType ()Ljava/lang/String;
 	public final fun getOtid ()Ljava/lang/String;
 	public final fun getRunId ()Ljava/lang/String;
@@ -48073,6 +48719,10 @@ public final class com/letta/mobile/data/repository/LastChatSelectionStorage {
 	public final fun deserialize (Ljava/lang/String;)Lcom/letta/mobile/data/repository/LastChatSelection;
 	public final fun fenceIdentity (Lcom/letta/mobile/data/repository/LastChatSelection;Ljava/lang/String;)Lcom/letta/mobile/data/repository/LastChatSelection;
 	public final fun serialize (Lcom/letta/mobile/data/repository/LastChatSelection;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/repository/MessageRepositoryInspectorKt {
+	public static final fun timelineInspectorMessages (Lcom/letta/mobile/data/timeline/TimelineTransport;)Lcom/letta/mobile/data/repository/api/IConversationInspectorMessageRepository;
 }
 
 public final class com/letta/mobile/data/repository/PaginationConstants {
@@ -85795,8 +86445,8 @@ public final class com/letta/mobile/ui/chat/session/ChatComposerHostInputs {
 
 public final class com/letta/mobile/ui/chat/session/ChatComposerUiState {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component11 ()Lkotlinx/collections/immutable/ImmutableList;
@@ -85805,6 +86455,7 @@ public final class com/letta/mobile/ui/chat/session/ChatComposerUiState {
 	public final fun component14 ()Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;
 	public final fun component15 ()Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;
 	public final fun component16 ()Lkotlinx/collections/immutable/ImmutableList;
+	public final fun component17 ()Lkotlin/jvm/functions/Function1;
 	public final fun component2 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Z
@@ -85813,8 +86464,8 @@ public final class com/letta/mobile/ui/chat/session/ChatComposerUiState {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()I
 	public final fun component9 ()Lcom/letta/mobile/data/attachment/AttachmentLimits;
-	public final fun copy (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;)Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;
+	public final fun copy (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILcom/letta/mobile/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/ui/chat/session/ChatModelUiState;Lcom/letta/mobile/data/context/ContextWindowUsageState;Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/session/ChatComposerUiState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcceptsInput ()Z
 	public final fun getAttachmentLimits ()Lcom/letta/mobile/data/attachment/AttachmentLimits;
@@ -85831,6 +86482,7 @@ public final class com/letta/mobile/ui/chat/session/ChatComposerUiState {
 	public final fun getModel ()Lcom/letta/mobile/ui/chat/session/ChatModelUiState;
 	public final fun getPermissionMode ()Lcom/letta/mobile/ui/chat/session/ChatPermissionModeUiState;
 	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getStopScopedBackgroundProcess ()Lkotlin/jvm/functions/Function1;
 	public final fun getText ()Ljava/lang/String;
 	public final fun getWorkingDirectory ()Lcom/letta/mobile/ui/chat/session/ChatWorkingDirectoryUiState;
 	public fun hashCode ()I

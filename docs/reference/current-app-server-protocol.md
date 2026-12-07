@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 63528bef8639a3ce3aace2a6b83177ef2a35258d7bc7d7b6459f9c098584dbd9 | 6037b48e26e5e4a5583e3337dbb6c396b962d813 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | aff66d2430af60d4f06f55a03512f79ce7441649042087d812bcb9a1f4c4e8fd | fe190d5ad7ff7a6e72be086c6a92028f808e1451 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1810edb5684a793611c88144c93a7d79d3f85cac0363b5a2e610498c9f85b0b9 | afc563dee22a296d962e8149a657e0a4d13bbf0a |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 8b56983a48cf380cd51e7a54d3c852d3ac70b93300468170af6037a2bdc6179b | 0e17045be62c5513c09d719781721d382d5f2bba |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,7 +299,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (204 methods)
+## Admin ownership (207 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
@@ -308,14 +308,14 @@ These are declared ownership decisions, not newly observed production execution.
 | app&#95;server&#95;v2 | 62 |
 | beads&#95;service | 21 |
 | capability&#95;gated&#95;unsupported | 17 |
-| controller&#95;native | 77 |
+| controller&#95;native | 80 |
 | local&#95;backend&#95;store | 9 |
 | plugin&#95;host | 10 |
 | vibesync&#95;service | 8 |
 
 | Fallback | Method count |
 | --- | --- |
-| deny&#95;fail&#95;closed | 87 |
+| deny&#95;fail&#95;closed | 90 |
 | none | 117 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
@@ -458,6 +458,9 @@ These are declared ownership decisions, not newly observed production execution.
 | provider.connect | app&#95;server&#95;v2 | none | admin&#95;write | ProviderAdminHandlers.kt | connect&#95;provider |
 | provider.disconnect | app&#95;server&#95;v2 | none | admin&#95;write | ProviderAdminHandlers.kt | disconnect&#95;provider |
 | provider.list | app&#95;server&#95;v2 | none | admin&#95;read | ProviderAdminHandlers.kt | list&#95;connect&#95;providers |
+| push.config.get | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | PushRoutes.kt | push&#95;notifications&#95;v1 |
+| push.subscription.delete | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | PushRoutes.kt | push&#95;notifications&#95;v1 |
+| push.subscription.set | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | PushRoutes.kt | push&#95;notifications&#95;v1 |
 | reflection.get | app&#95;server&#95;v2 | none | admin&#95;read | ReflectionAdminHandlers.kt | get&#95;reflection&#95;settings |
 | reflection.run | app&#95;server&#95;v2 | none | admin&#95;write | ReflectionAdminHandlers.kt | execute&#95;command |
 | reflection.set | app&#95;server&#95;v2 | none | admin&#95;write | ReflectionAdminHandlers.kt | set&#95;reflection&#95;settings |

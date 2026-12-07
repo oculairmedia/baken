@@ -7943,6 +7943,10 @@ public final class com/letta/mobile/ui/settings/VoiceSettingsSectionKt {
 	public static final fun VoiceSetupPane (Lcom/letta/mobile/ui/chat/voice/VoiceSetupAccess;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/settings/push/PushDeliverySettingsKt {
+	public static final fun pushSettingsContributions (Lcom/letta/mobile/data/push/policy/BackgroundDeliverySettings;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)Ljava/util/List;
+}
+
 public final class com/letta/mobile/ui/share/DesktopInviteSharingKt {
 	public static final fun rememberDesktopInviteShareLauncher (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/share/LinkShareLauncher;
 }

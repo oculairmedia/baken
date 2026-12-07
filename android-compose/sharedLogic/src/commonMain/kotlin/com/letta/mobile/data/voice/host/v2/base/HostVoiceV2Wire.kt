@@ -231,7 +231,7 @@ enum class HostVoiceV2ErrorCode(
     val voiceCode: VoiceErrorCode,
 ) {
     /** This device is not the active one; select it first. */
-    STANDBY("voice.v2.standby", false, VoiceErrorCode.BUSY),
+    STANDBY("voice.v2.standby", false, VoiceErrorCode.DEVICE_NOT_SELECTED),
 
     /** No agent could be resolved: no primary agent set and none named. */
     NO_TARGET("voice.v2.no_target", false, VoiceErrorCode.UNAVAILABLE),

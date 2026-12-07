@@ -307,6 +307,10 @@ Agenda, week, month and history views, and the calendar primitives they are buil
 
 Reusable search scaffold, models and anchored/inline wrappers. Supply search models, result sections and selection callbacks to the shared wrappers; backend queries and navigation effects remain caller-owned.
 
+# Package com.letta.mobile.ui.settings.push
+
+Shared settings rows show background notification availability and let users select a delivery mode and installed distributor.
+
 # Package com.letta.mobile.ui.settings
 
 Settings sections, search, rows and backend-connection presentation. Desktop can supply an optional read-only Rust core membership section. Extend through [SettingsContribution](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.settings/-settings-contribution/index.html) and supplied settings models/actions; secure storage, connection establishment and platform permission effects remain behind those bindings.
@@ -487,3 +491,7 @@ The request card and the secure form of the secret-input flow. The shell draws t
 # Package com.letta.mobile.ui.chat.commands
 
 Page-lifetime binding of shared host slash-command submission. Hosts supply their current graph and runtime through `SlashCommandBinding`; `rememberSlashCommandSessionPort` retains one command session as the existing composer changes presentation.
+
+# Package com.letta.mobile.ui.chat.taskslots
+
+Presentation slots for scoped task rows supplied to the shared composer.

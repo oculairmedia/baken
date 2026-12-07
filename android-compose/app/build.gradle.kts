@@ -532,6 +532,12 @@ dependencies {
     // DataStore + Encrypted SharedPreferences
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.security.crypto)
+    implementation(libs.unifiedpush.connector) {
+        // AndroidX Security already supplies Tink Android; the connector imports its shared API.
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation(libs.unifiedpush.embedded.fcm)
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
 
     // Splash Screen
     implementation(libs.androidx.core.splashscreen)
