@@ -1,0 +1,3 @@
+# Silent live context v1
+
+Optional first WebSocket text frame, never a seed. The Baken host alone sends it. The call, agent, conversation, and revision must match the four colon-separated ASCII identifiers in the X-Baken-Live-Context handshake header. IDs are 1–128 characters from [A-Za-z0-9_-]. Evidence is already rendered by Baken, max 1024 UTF-8 bytes, no truncation; the adapter appends it as one JSON string after the configured persona. Missing or invalid payload uses the existing unseeded path; a normal seed takes precedence. Correlate SHA-256 over the exact UTF-8 evidence, call and revision, with no evidence in logs. Only enable on the isolated trusted adapter endpoint; production prompt URL logging is not certified.
