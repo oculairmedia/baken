@@ -109,19 +109,18 @@ class CompactBrowserSelectionTest {
         }
         onNodeWithText(a).assertIsDisplayed()
         onNodeWithText(c).assertDoesNotExist()
-        assertBrowserSlots(store, startInMain, slotA, slotB, ModuleSlot(ShellViews.BROWSER, c))
+        val slots = listOf(slotA, slotB, ModuleSlot(ShellViews.BROWSER, c))
+        val mainCount = if (startInMain) 1 else 0
+        assertBrowserSlots(store, expectedMain = slots.take(mainCount), expectedSide = slots.drop(mainCount))
     }
 
     private fun assertBrowserSlots(
         store: ShellLayoutConfigStore,
-        startInMain: Boolean,
-        slotA: ModuleSlot,
-        slotB: ModuleSlot,
-        slotC: ModuleSlot,
+        expectedMain: List<ModuleSlot>,
+        expectedSide: List<ModuleSlot>,
     ) {
         val config = store.config.value
-        val expectedSide = if (startInMain) listOf(slotB, slotC) else listOf(slotA, slotB, slotC)
         assertEquals(expectedSide, config.sideLane().filter { it.view == ShellViews.BROWSER })
-        assertEquals(if (startInMain) listOf(slotA) else emptyList(), config.mainLane().filter { it.view == ShellViews.BROWSER })
+        assertEquals(expectedMain, config.mainLane().filter { it.view == ShellViews.BROWSER })
     }
 }

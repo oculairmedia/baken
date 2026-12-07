@@ -89,10 +89,14 @@ private fun TextLayoutResult.linkAt(point: Offset, text: AnnotatedString): Strin
 private fun PointerEvent.backgroundUrl(
     layout: TextLayoutResult?, point: Offset, text: AnnotatedString, settings: AnnotatorSettings,
 ): String? {
-    if (type != PointerEventType.Press) return null
-    val modified = buttons.isPrimaryPressed && (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed)
-    if (!buttons.isSecondaryPressed && !modified) return null
+    if (!opensBackgroundLink()) return null
     val annotation = layout?.linkAt(point, text) ?: return null
     val url = settings.referenceLinkHandler?.find(annotation)?.ifEmpty { annotation } ?: annotation
     return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+}
+
+private fun PointerEvent.opensBackgroundLink(): Boolean {
+    if (type != PointerEventType.Press) return false
+    val modified = buttons.isPrimaryPressed && (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed)
+    return buttons.isSecondaryPressed || modified
 }
