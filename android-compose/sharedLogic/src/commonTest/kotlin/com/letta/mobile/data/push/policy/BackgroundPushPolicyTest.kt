@@ -1,6 +1,8 @@
 package com.letta.mobile.data.push.policy
 
 import com.letta.mobile.data.clientstore.BackgroundPushPreferences
+import com.letta.mobile.data.clientstore.ClientStoreEntries
+import com.letta.mobile.data.clientstore.ClientStoreKind
 import com.letta.mobile.data.push.PushTransportStatus
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import kotlin.test.Test
@@ -31,11 +33,20 @@ class BackgroundPushPolicyTest {
     }
 
     @Test
-    fun disabledModeSurvivesProcessRestart() {
+    fun storedModeSelectsBackgroundTransportBeforeTheHostIsAvailable() {
         val store = InMemorySecureSettingsStore()
         val settings = BackgroundPushPreferences(store)
         assertEquals(BackgroundPushPreference.Auto, settings.preference.value)
-        settings.set(BackgroundPushPreference.Disabled)
-        assertEquals(BackgroundPushPreference.Disabled, BackgroundPushPreferences(store).preference.value)
+        val entry = ClientStoreEntries.declarationOf("android.push.delivery-mode")
+        assertEquals(ClientStoreKind.ConnectionBootstrap, entry?.kind)
+        for (mode in BackgroundPushPreference.entries) {
+            settings.set(mode)
+            val restored = BackgroundPushPreferences(store).preference.value
+            assertEquals(mode, restored)
+            assertEquals(
+                mode != BackgroundPushPreference.Disabled,
+                shouldRunForegroundPushService(restored, PushTransportStatus.Unconfigured, hasNotificationPermission = true),
+            )
+        }
     }
 }

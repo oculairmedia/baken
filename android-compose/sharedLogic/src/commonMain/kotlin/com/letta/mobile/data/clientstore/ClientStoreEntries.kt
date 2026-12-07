@@ -24,6 +24,11 @@ object ClientStoreEntries {
         "Android distributor association and host acknowledgement needed to authorize cold delivery",
     )
 
+    internal val AndroidPushPreference = bootstrap(
+        "android.push.delivery-mode",
+        "Whether and how Android may connect for background delivery before a host session exists",
+    )
+
     // Disposable caches.
     val ContextReadings = cache("context_readings_v1", "Context token readings the host recomputes")
     val MascotIdentity = cacheFamily("agent.", "Avatar style per agent, cached from the host's agent metadata")
@@ -35,11 +40,6 @@ object ClientStoreEntries {
     val NotificationLaunchTokens = cache("letta_notification_launch_tokens", "Targets of notification taps not yet opened")
 
     // Device facts.
-    internal val AndroidPushPreference = deviceFact(
-        "android.push.delivery-mode",
-        "The system grants background execution and notification permissions separately on each Android installation",
-        "Background delivery mode for this phone",
-    )
     internal val DesktopLoginWindow = deviceFact(
         "desktop.startMinimizedAtLogin",
         "The OS can launch the desktop at sign-in before any host is connected, and visibility is local to this installation",
@@ -59,8 +59,9 @@ object ClientStoreEntries {
     /** Every declared entry, in declaration order. */
     val all: List<ClientStoreEntry> = listOf(
         BackendConfigs, ActiveBackendConfig, DesktopBackendConfig, WebBackend, DesktopLocalRuntime, DesktopIrohIdentity,
-        NotebookIdentity, AutomationImport, AndroidPushRegistration, ContextReadings, MascotIdentity, ShellStateMirror,
-        ChannelSyncState, NotificationLaunchTokens, AndroidPushPreference, DesktopLoginWindow, VoiceHostAudioAck, VoiceSpeakerTemplate,
+        NotebookIdentity, AutomationImport, AndroidPushRegistration, AndroidPushPreference, ContextReadings,
+        MascotIdentity, ShellStateMirror, ChannelSyncState, NotificationLaunchTokens, DesktopLoginWindow, VoiceHostAudioAck,
+        VoiceSpeakerTemplate,
     )
 
     /** The disposable caches, all wiped by [clearAll]. */
