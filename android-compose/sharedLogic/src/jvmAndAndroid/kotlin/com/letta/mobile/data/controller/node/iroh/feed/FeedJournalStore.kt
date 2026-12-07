@@ -130,7 +130,7 @@ class FeedJournalStore internal constructor(
                     val head = heldLog().headSeq.value
                     val log = openLocked()
                     editor.append(log, turn, delta)
-                    if (onSettledReply != null) reply.observe(delta)
+                    observeReply(delta)
                     logs.touch(log)
                     logs.trim()
                     head
@@ -159,18 +159,23 @@ class FeedJournalStore internal constructor(
                 val firstClose = !finished
                 opened = false
                 finished = true
-                val settledTerminal = terminalObserved || log.turns[turn]?.terminalObserved == true
+                val summary = settledReply(log, firstClose, terminalObserved)
                 editor.close(log, turn, TurnEnd(terminalObserved))
                 afterTurnEnded()
-                val summary = if (firstClose && onSettledReply != null && settledTerminal) {
-                    reply.settled()
-                } else {
-                    null
-                }
                 head to summary
             }
             onAppended(key, before)
             settled?.let { onSettledReply?.invoke(key, it) }
+        }
+
+        private fun observeReply(delta: JsonObject) {
+            if (onSettledReply != null) reply.observe(delta)
+        }
+
+        private fun settledReply(log: FeedLog, firstClose: Boolean, terminalObserved: Boolean): SettledJournalReply? {
+            if (!firstClose || onSettledReply == null) return null
+            val settledTerminal = terminalObserved || log.turns[turn]?.terminalObserved == true
+            return if (settledTerminal) reply.settled() else null
         }
 
         /** The log this writer works on; once the turn is open it is pinned in the cache by its running turn, so it is the same instance throughout. */

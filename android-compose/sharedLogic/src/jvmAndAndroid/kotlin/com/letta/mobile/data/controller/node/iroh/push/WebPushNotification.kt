@@ -36,7 +36,8 @@ internal class WebPushNotification private constructor(
         )
 
         fun approval(runtime: TurnRuntimeKey, details: PendingApprovalDetails): WebPushNotification? {
-            if (runtime.agentId.isBlank() || runtime.conversationId.isBlank() || details.approvalId.isBlank()) return null
+            if (details.approvalId.isBlank()) return null
+            if (runtime.agentId.isBlank() || runtime.conversationId.isBlank()) return null
             val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
             if (key.agentId.value != runtime.agentId) return null
             val conversation = key.notificationConversation()
@@ -101,8 +102,10 @@ private fun WebPushCard.TurnReply.encodeReplyPreview(): ByteArray? {
     return fitted
 }
 
-private fun String.codePointBoundary(index: Int): Int =
-    if (index in 1 until length && this[index - 1].isHighSurrogate() && this[index].isLowSurrogate()) index - 1 else index
+private fun String.codePointBoundary(index: Int): Int {
+    if (index !in 1 until length) return index
+    return if (Character.isSurrogatePair(this[index - 1], this[index])) index - 1 else index
+}
 
 private fun WebPushCard.encodeWithinBudget(): ByteArray? =
     LettaJson.wire.encodeToString(this).encodeToByteArray().takeIf { it.size <= MAX_PAYLOAD_BYTES }
