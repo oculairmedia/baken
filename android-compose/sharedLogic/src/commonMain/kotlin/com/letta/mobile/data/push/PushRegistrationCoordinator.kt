@@ -163,10 +163,11 @@ class PushRegistrationCoordinator(
     /** A temporary distributor outage enables fallback without destroying the registration. */
     suspend fun temporarilyUnavailable(instance: PushInstance, activeHost: NodePeerIdentity?) = mutex.withLock {
         val saved = store.read()
-        val registration = activeHost?.value?.let(saved.registrations::get) ?: return@withLock
-        if (registration.instance != instance.value) return@withLock
+        val registration = saved.registrations.values.firstOrNull { it.instance == instance.value } ?: return@withLock
         store.save(saved.replace(registration.host, registration.withEndpoint(null)))
-        mutableStatus.value = PushTransportStatus.Unavailable("The distributor is temporarily unavailable.")
+        if (registration.host == activeHost?.value) {
+            mutableStatus.value = PushTransportStatus.Unavailable("The distributor is temporarily unavailable.")
+        }
     }
 
     /** Invalidates only the current instance, so a late distributor event cannot revoke its replacement. */

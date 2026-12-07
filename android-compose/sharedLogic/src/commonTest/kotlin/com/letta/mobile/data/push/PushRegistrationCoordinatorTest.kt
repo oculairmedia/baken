@@ -106,6 +106,24 @@ class PushRegistrationCoordinatorTest {
     }
 
     @Test
+    fun aDistributorOutageForAnInactiveHostRevokesItsSavedAcknowledgement() = runTest {
+        val fixture = Fixture()
+        val instance = PushInstance("instance-1")
+        fixture.sync()
+        fixture.coordinator.endpoint(instance, Endpoint, Host)
+        fixture.sync()
+        val otherHost = NodePeerIdentity("other-host")
+        fixture.coordinator.synchronize(otherHost, setOf(Host, otherHost), connection = null)
+
+        fixture.coordinator.temporarilyUnavailable(instance, otherHost)
+
+        assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
+        assertFalse(fixture.restart().accepts(Host, instance))
+        fixture.sync(connection = null)
+        assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
+    }
+
+    @Test
     fun disablingPersistsTheIngressFence() = runTest {
         val fixture = Fixture()
         fixture.sync()

@@ -56,7 +56,7 @@ class AndroidPushTransport @Inject constructor(
     }
     override val status: StateFlow<PushTransportStatus> get() = coordinator.status
 
-    private val invalidating = ConcurrentHashMap<PushInstance, Int>()
+    private val invalidating = ConcurrentHashMap<PushInstance, Any>()
     private val started = AtomicBoolean()
     @Volatile private var allowIngress = true
     private val refresh = MutableStateFlow(0)
@@ -122,12 +122,12 @@ class AndroidPushTransport @Inject constructor(
 
     private fun invalidate(instance: PushInstance, action: suspend () -> Unit) {
         synchronized(invalidating) {
-            invalidating.merge(instance, 1, Int::plus)
+            // Only successful processing of the latest callback can reopen ingress for this instance.
+            val token = Any()
+            invalidating[instance] = token
             callbacks.enqueue {
                 action()
-                synchronized(invalidating) {
-                    invalidating.computeIfPresent(instance) { _, pending -> (pending - 1).takeIf { it > 0 } }
-                }
+                invalidating.remove(instance, token)
             }
         }
     }
