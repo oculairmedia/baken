@@ -1,18 +1,10 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.ui.notify.DesktopNotifications
+import com.letta.mobile.ui.notify.nucleusDesktopNotifications
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchState
 import dev.nucleusframework.nativehttp.NativeHttpClient
-import dev.nucleusframework.notification.common.NotificationManager
-import dev.nucleusframework.notification.common.NotificationResult
-import dev.nucleusframework.notification.common.notification
-import dev.nucleusframework.notification.windows.DismissalReason
-import dev.nucleusframework.notification.windows.ShortcutPolicy
-import dev.nucleusframework.notification.windows.ToastNotificationListener
-import dev.nucleusframework.notification.windows.WindowsNotificationCenter
-import dev.nucleusframework.notification.windows.toast
-import java.util.concurrent.ConcurrentHashMap
-import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.systeminfo.SystemInfo
 import dev.nucleusframework.updater.NucleusUpdater
 import dev.nucleusframework.updater.UpdateInfo
@@ -83,6 +75,7 @@ internal fun updateChannelFor(version: String): String {
  */
 internal class DesktopNucleusController(
     private val scope: CoroutineScope,
+    val notifications: DesktopNotifications = nucleusDesktopNotifications(scope, DESKTOP_APP_NAME, LETTA_WINDOWS_AUMID),
 ) {
     private val updater by lazy {
         NucleusUpdater {
@@ -102,20 +95,23 @@ internal class DesktopNucleusController(
     private var availableUpdate: UpdateInfo? = null
     private var downloadedInstaller: File? = null
 
+    private val notificationStartup = scope.launch(Dispatchers.IO) {
+        val available = notifications.initialize()
+        mutableState.update {
+            it.copy(
+                notificationsAvailable = available,
+                notificationMessage = if (available) null else "Desktop notifications are unavailable.",
+            )
+        }
+    }
+
     init {
         scope.launch(Dispatchers.IO) {
             AutoLaunch.preload()
-            val notificationsInitialized = initializeNotifications()
             val updateEvent = updater.consumeUpdateEvent()
             mutableState.update {
                 it.copy(
                     autoLaunchState = AutoLaunch.state(),
-                    notificationsAvailable = notificationsInitialized,
-                    notificationMessage = if (notificationsInitialized) {
-                        null
-                    } else {
-                        "Windows could not initialize the native notification identity."
-                    },
                     justUpdatedMessage = updateEvent?.let { event ->
                         "Updated from ${event.previousVersion} to ${event.newVersion}"
                     },
@@ -243,194 +239,29 @@ internal class DesktopNucleusController(
     // Compose/Swing main thread like the other native calls in this class.
     fun sendTestNotification(onActivated: () -> Unit) {
         scope.launch(Dispatchers.IO) {
-            val result = notification(
-                title = DESKTOP_APP_NAME,
-                message = "Native notifications are connected.",
-                onActivated = onActivated,
-                onFailed = {
-                    mutableState.update {
-                        it.copy(notificationMessage = "Windows rejected the test notification.")
-                    }
-                },
-            ).send()
-            mutableState.update {
-                it.copy(
-                    notificationMessage = when (result) {
-                        is NotificationResult.Success -> "Test notification sent to Windows."
-                        is NotificationResult.Failure -> "Notification failed: ${result.reason}"
-                    },
-                )
+            mutableState.update { it.copy(notificationMessage = null) }
+            val message = notifications.sendTest(onActivated) {
+                mutableState.update { it.copy(notificationMessage = "The system rejected the test notification.") }
             }
+            mutableState.update { it.copy(notificationMessage = it.notificationMessage ?: message) }
         }
     }
 
-    /**
-     * Completion toast carrying the agent's actual reply (truncated) instead
-     * of a generic line, plus a reply affordance. On Windows the toast has an
-     * inline text box (Google Messages-style: type and send without opening
-     * the app) via the platform toast DSL; elsewhere the cross-platform API
-     * only supports buttons, so Reply opens the conversation instead.
-     *
-     * [onReply] receives the typed inline text, or null when the user clicked
-     * the toast body / a plain Reply button (open the conversation).
-     */
-    fun notifyAgentFinished(
-        agentName: String,
-        replyPreview: String?,
-        onReply: (String?) -> Unit,
-    ) {
+    fun notifyAgentFinished(agentName: String, replyPreview: String?, onReply: (String?) -> Unit) {
         scope.launch(Dispatchers.IO) {
             val message = replyPreview?.takeIf { it.isNotBlank() } ?: "Your agent finished responding."
-            if (Platform.Current == Platform.Windows && WindowsNotificationCenter.isAvailable) {
-                showWindowsReplyToast(agentName, message, onReply)
-            } else {
-                notification(
-                    title = agentName,
-                    message = message,
-                    onActivated = { onReply(null) },
-                ) {
-                    button("Reply") { onReply(null) }
-                }.send()
-            }
-        }
-    }
-
-    private fun showWindowsReplyToast(
-        agentName: String,
-        message: String,
-        onReply: (String?) -> Unit,
-    ) {
-        val tag = "letta-finished-${toastTagCounter.incrementAndGet()}"
-        toastReplyHandlers[tag] = onReply
-        evictStaleReplyHandlers()
-        val content = toast {
-            visual {
-                text(agentName)
-                text(message)
-            }
-            actions {
-                textBox(
-                    id = TOAST_REPLY_INPUT_ID,
-                    placeholder = "Reply to $agentName…",
-                )
-                button(
-                    content = "Reply",
-                    arguments = TOAST_REPLY_ARGUMENT,
-                    inputId = TOAST_REPLY_INPUT_ID,
-                )
-            }
-        }
-        // The callback reports the show's result and fires with a null error on SUCCESS too:
-        // dropping the handler unconditionally here made every inline reply a no-op.
-        WindowsNotificationCenter.show(content, tag, TOAST_GROUP) { error ->
-            if (error != null) toastReplyHandlers.remove(tag)
-        }
-    }
-
-    private val toastReplyHandlers = ConcurrentHashMap<String, (String?) -> Unit>()
-    private val toastTagCounter = java.util.concurrent.atomic.AtomicLong()
-
-    /**
-     * Activation fallback for a toast whose tag has no registered handler.
-     * Reply handlers live in THIS process's memory, so any toast posted before
-     * the last restart (still sitting in the Action Center) can never match —
-     * without a fallback, clicking it silently did nothing. Any click on any
-     * Letta toast should at minimum bring the app forward.
-     */
-    @Volatile
-    var onToastActivationFallback: (() -> Unit)? = null
-
-    /**
-     * Handlers now survive TIMED_OUT (Action-Center clicks arrive after it),
-     * so never-clicked toasts would otherwise accumulate forever. Tags carry a
-     * monotonic counter — evict the oldest beyond the cap; a notification that
-     * old has scrolled out of the Action Center anyway.
-     */
-    private fun evictStaleReplyHandlers() {
-        val excess = toastReplyHandlers.size - MAX_PENDING_TOAST_HANDLERS
-        if (excess <= 0) return
-        toastReplyHandlers.keys
-            .sortedBy { it.substringAfterLast('-').toLongOrNull() ?: Long.MAX_VALUE }
-            .take(excess)
-            .forEach(toastReplyHandlers::remove)
-    }
-
-    private val windowsToastListener = object : ToastNotificationListener {
-        override fun onActivated(tag: String, group: String, arguments: String, userInputs: Map<String, String>) {
-            val handler = toastReplyHandlers.remove(tag)
-            println("[toast] onActivated tag=$tag handler=${handler != null} args='$arguments' inputs=${userInputs.keys}")
-            if (handler != null) {
-                handler(userInputs[TOAST_REPLY_INPUT_ID]?.takeIf { it.isNotBlank() })
-            } else {
-                // No handler: the toast predates this process (handlers are
-                // in-memory), so the click can't be routed to a conversation —
-                // but it must still bring the app forward. Silently ignoring
-                // it is how "clicking the notification does nothing" happens.
-                onToastActivationFallback?.invoke()
-            }
-        }
-
-        override fun onDismissed(tag: String, group: String, reason: DismissalReason) {
-            // TIMED_OUT is not a terminal dismissal: the banner has slid into
-            // the Action Center, where the user can STILL click it — and that
-            // late click arrives as onActivated with this same tag. Removing
-            // the handler here made every notification-pane click a silent
-            // no-op (banners time out after ~5s, so this was the COMMON path,
-            // not an edge case). Handlers parked for never-clicked toasts are
-            // bounded by the eviction in showWindowsReplyToast.
-            if (reason == DismissalReason.TIMED_OUT) return
-            toastReplyHandlers.remove(tag)
-        }
-
-        override fun onFailed(tag: String, group: String, errorCode: Int) {
-            toastReplyHandlers.remove(tag)
+            notifications.sendCompletion(agentName, message, onReply)
         }
     }
 
     fun notifyFailure(message: String, onActivated: () -> Unit) {
         scope.launch(Dispatchers.IO) {
-            notification(
-                title = "$DESKTOP_APP_NAME needs attention",
-                message = message,
-                onActivated = onActivated,
-            ).send()
+            notifications.sendNotice("$DESKTOP_APP_NAME needs attention", message, onActivated)
         }
     }
 
-    /**
-     * Releases the native notification wiring. Without this a replaced
-     * controller leaves its toast listener registered (duplicate deliveries)
-     * and its pending reply handlers alive.
-     */
     fun close() {
-        if (Platform.Current == Platform.Windows) {
-            runCatching { WindowsNotificationCenter.removeListener(windowsToastListener) }
-        }
-        toastReplyHandlers.clear()
-    }
-
-    private fun initializeNotifications(): Boolean {
-        val initialized = if (Platform.Current == Platform.Windows) {
-            WindowsNotificationCenter.initialize(
-                aumid = LETTA_WINDOWS_AUMID,
-                appName = DESKTOP_APP_NAME,
-                shortcutPolicy = ShortcutPolicy.REQUIRE_CREATE,
-            ).also { ok ->
-                // Inline-reply toasts route their typed text back through this
-                // listener (tag → pending handler).
-                if (ok) WindowsNotificationCenter.addListener(windowsToastListener)
-            }
-        } else {
-            NotificationManager.isAvailable()
-        }
-        // Marks the common dispatcher initialized after the Windows backend has
-        // established the explicit AUMID and Start Menu shortcut.
-        NotificationManager.initialize()
-        return initialized && NotificationManager.isAvailable()
+        notificationStartup.cancel()
+        notifications.close()
     }
 }
-
-private const val TOAST_REPLY_INPUT_ID = "letta-toast-reply"
-private const val TOAST_REPLY_ARGUMENT = "letta-reply"
-private const val TOAST_GROUP = "letta-agent-finished"
-private const val MAX_PENDING_TOAST_HANDLERS = 64

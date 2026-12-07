@@ -13,14 +13,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.application.NucleusApplicationScope
-import dev.nucleusframework.energymanager.EnergyManager
 import dev.nucleusframework.globalhotkey.GlobalHotKeyManager
 import dev.nucleusframework.globalhotkey.HotKeyModifier
-import dev.nucleusframework.launcher.macos.DockMenuItem
-import dev.nucleusframework.launcher.macos.MacOsDockMenu
-import dev.nucleusframework.launcher.windows.JumpListItem
-import dev.nucleusframework.launcher.windows.WindowsBadgeManager
-import dev.nucleusframework.launcher.windows.WindowsJumpListManager
 import dev.nucleusframework.media.control.MediaControlEvent
 import dev.nucleusframework.media.control.MediaControlService
 import dev.nucleusframework.media.control.MediaMetadata
@@ -35,7 +29,10 @@ import com.letta.mobile.ui.icons.BakenMark
 import com.letta.mobile.data.model.UiMessage
 import java.awt.event.KeyEvent
 import kotlinx.coroutines.flow.filter
+import com.letta.mobile.ui.launcher.DesktopLauncherIntegration
+import com.letta.mobile.ui.launcher.nucleusDesktopLauncherIntegration
 import com.letta.mobile.ui.shell.rememberShellQuit
+import com.letta.mobile.ui.window.DesktopWorkEnergy
 import androidx.compose.ui.platform.LocalClipboard
 import com.letta.mobile.data.smoke.UnattendedLaunch
 import com.letta.mobile.data.smoke.BindingProbes
@@ -199,13 +196,16 @@ internal fun DesktopNucleusEffects(
     val window = bindings.window
     val activate = remember(window) { { activateDesktopWindow(window) } }
     val attention = rememberDesktopAttention(bindings.attention, window)
+    val launcher = remember(window) {
+        nucleusDesktopLauncherIntegration(DESKTOP_APP_NAME, LETTA_WINDOWS_AUMID) { window.unsafe.taoWindow?.nativeHandle ?: 0L }
+    }
 
     // Route toast clicks that no longer match an in-memory reply handler
     // (toasts posted by a previous process instance, still in the Action
     // Center) to plain window activation instead of a silent no-op.
     DisposableEffect(bindings.controller, window) {
-        bindings.controller.onToastActivationFallback = activate
-        onDispose { bindings.controller.onToastActivationFallback = null }
+        bindings.controller.notifications.onActivationFallback = activate
+        onDispose { bindings.controller.notifications.onActivationFallback = null }
     }
 
     DesktopTray(
@@ -227,11 +227,11 @@ internal fun DesktopNucleusEffects(
     DesktopIntegrationLifecycleEffect(
         window = window,
         agentName = state.agentName,
-        onActivate = activate,
         actions = actions,
+        launcher = launcher,
     )
     AgentWorkEffect(window, state)
-    ApprovalAttentionEffect(attention) { conversationId ->
+    ApprovalAttentionEffect(attention, bindings.controller.notifications, launcher) { conversationId ->
         activate()
         bindings.onOpenConversation(conversationId)
     }
@@ -246,6 +246,7 @@ internal fun DesktopNucleusEffects(
             allowsTurnDone = attention::allowsTurnDone,
         ),
         state = state,
+        launcher = launcher,
     )
     AgentFailureEffect(
         bindings = AgentFailureBindings(window, bindings.controller, activate),
@@ -257,28 +258,35 @@ internal fun DesktopNucleusEffects(
 private fun DesktopIntegrationLifecycleEffect(
     window: NucleusWindow,
     agentName: String,
-    onActivate: () -> Unit,
     actions: DesktopNucleusEffectActions,
+    launcher: DesktopLauncherIntegration,
 ) {
-    DisposableEffect(window) {
+    DisposableEffect(window, launcher) {
         GlobalHotKeyManager.initialize()
         val hotKey = registerQuickSwitcher(actions.onQuickQuery)
-        configureLauncherMenus(onShow = onActivate, onOpenSettings = actions.onOpenSettings)
-        configureMediaControls(agentName = agentName, onActivate = onActivate)
+        val activate = { activateDesktopWindow(window) }
+        launcher.start(onShow = activate, onOpenSettings = actions.onOpenSettings)
+        configureMediaControls(agentName = agentName, onActivate = activate)
 
         onDispose {
+            launcher.close()
             disposeDesktopIntegrations(window, hotKey)
         }
     }
     // Focus clears the taskbar attention and the badge a background toast set.
-    LaunchedEffect(window) { window.focusFlow.filter { it }.collect { clearAttention(window) } }
-    // Explorer can stall BeginList for a minute, holding back the first paint on the UI thread;
-    // the Jump List has no teardown and its native bridge initializes COM, so any thread will do.
-    LaunchedEffect(Unit) { if (Platform.Current == Platform.Windows) withContext(Dispatchers.IO) { configureWindowsJumpList() } }
+    LaunchedEffect(window, launcher) {
+        window.focusFlow.filter { it }.collect {
+            NucleusTaskbarProgress.stopAttention(window)
+            launcher.clearAttention()
+        }
+    }
+    // Explorer's Jump List registration can block first paint when run on the UI thread.
+    LaunchedEffect(launcher) { withContext(Dispatchers.IO) { launcher.installJumpList() } }
 }
 
 @Composable
 private fun AgentWorkEffect(window: NucleusWindow, state: DesktopNucleusEffectState) {
+    DesktopWorkEnergy(state.isAgentWorking)
     LaunchedEffect(state.isAgentWorking, state.agentName, state.workProgress) {
         if (state.isAgentWorking) {
             // Countable subagent steps → precise taskbar progress; otherwise
@@ -289,16 +297,12 @@ private fun AgentWorkEffect(window: NucleusWindow, state: DesktopNucleusEffectSt
             } else {
                 NucleusTaskbarProgress.showIndeterminate(window)
             }
-            EnergyManager.disableLightEfficiencyMode()
-            EnergyManager.keepScreenAwake()
             MediaControlService.setMetadata(
                 MediaMetadata(title = "${state.agentName} is working", artist = DESKTOP_APP_NAME),
             )
             MediaControlService.setPlaybackState(MediaPlaybackState(MediaPlaybackStatus.PLAYING))
         } else {
             NucleusTaskbarProgress.hideProgress(window)
-            EnergyManager.releaseScreenAwake()
-            EnergyManager.enableLightEfficiencyMode()
             MediaControlService.setMetadata(
                 MediaMetadata(title = state.agentName, artist = DESKTOP_APP_NAME),
             )
@@ -311,6 +315,7 @@ private fun AgentWorkEffect(window: NucleusWindow, state: DesktopNucleusEffectSt
 private fun AgentCompletionEffect(
     bindings: AgentCompletionBindings,
     state: DesktopNucleusEffectState,
+    launcher: DesktopLauncherIntegration,
 ) {
     var wasWorking by remember { mutableStateOf(false) }
     // The working conversation clears from state before the completion
@@ -335,7 +340,7 @@ private fun AgentCompletionEffect(
                 },
             )
             NucleusTaskbarProgress.requestAttention(bindings.window)
-            setWindowsCompletionBadge()
+            launcher.showAttention()
         }
         wasWorking = state.isAgentWorking
     }
@@ -359,12 +364,6 @@ private fun shouldNotifyCompletion(wasWorking: Boolean, state: DesktopNucleusEff
     if (!wasWorking) return false
     if (state.isAgentWorking) return false
     return !window.isFocused
-}
-
-private fun setWindowsCompletionBadge() {
-    if (Platform.Current != Platform.Windows) return
-    if (!WindowsBadgeManager.isAvailable) return
-    WindowsBadgeManager.setCount(1)
 }
 
 @Composable
@@ -420,28 +419,12 @@ private fun registerQuickSwitcher(onQuickQuery: () -> Unit): Long =
         onQuickQuery()
     }
 
-private fun clearAttention(window: NucleusWindow) {
-    NucleusTaskbarProgress.stopAttention(window)
-    if (Platform.Current == Platform.Windows && WindowsBadgeManager.isAvailable) {
-        WindowsBadgeManager.clear()
-    }
-}
-
 private fun disposeDesktopIntegrations(window: NucleusWindow, hotKey: Long) {
     hotKey.takeIf { it >= 0 }?.let(GlobalHotKeyManager::unregister)
     GlobalHotKeyManager.shutdown()
     MediaControlService.detach()
-    when (Platform.Current) {
-        Platform.MacOS -> {
-            MacOsDockMenu.clearDockMenu()
-            MacOsDockMenu.listener = null
-        }
-        Platform.Windows -> WindowsBadgeManager.uninitialize()
-        else -> Unit
-    }
+    NucleusTaskbarProgress.stopAttention(window)
     NucleusTaskbarProgress.hideProgress(window)
-    EnergyManager.releaseScreenAwake()
-    EnergyManager.disableLightEfficiencyMode()
 }
 
 @Composable
@@ -476,39 +459,4 @@ private fun configureMediaControls(agentName: String, onActivate: () -> Unit) {
             else -> Unit
         }
     }
-}
-
-private fun configureLauncherMenus(onShow: () -> Unit, onOpenSettings: () -> Unit) {
-    when (Platform.Current) {
-        Platform.Windows ->WindowsBadgeManager.initialize(LETTA_WINDOWS_AUMID)
-        Platform.MacOS -> {
-            MacOsDockMenu.listener = { itemId ->
-                when (itemId) {
-                    1 -> onShow()
-                    2 -> {
-                        // Match the tray Settings action: bring the (possibly
-                        // hidden) window forward before switching destination.
-                        onShow()
-                        onOpenSettings()
-                    }
-                }
-            }
-            MacOsDockMenu.setDockMenu(
-                listOf(
-                    DockMenuItem(id = 1, title = "Show $DESKTOP_APP_NAME"),
-                    DockMenuItem(id = 2, title = "Settings"),
-                ),
-            )
-        }
-        else -> Unit
-    }
-}
-
-private fun configureWindowsJumpList() {
-    WindowsJumpListManager.setJumpList(
-        tasks = listOf(
-            JumpListItem("Open conversations", "meridian://conversations", "Show $DESKTOP_APP_NAME conversations"),
-            JumpListItem("Open settings", "meridian://settings", "Show $DESKTOP_APP_NAME settings"),
-        ),
-    )
 }

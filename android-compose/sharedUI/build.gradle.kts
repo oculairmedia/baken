@@ -151,6 +151,14 @@ kotlin {
             dependsOn(skikoMain)
             dependencies {
                 implementation(libs.jna.platform)
+                implementation(libs.nucleus.core.runtime)
+                implementation(libs.nucleus.energy.manager)
+                implementation(libs.nucleus.launcher.linux)
+                implementation(libs.nucleus.launcher.macos)
+                implementation(libs.nucleus.launcher.windows)
+                implementation(libs.nucleus.notification.common)
+                implementation(libs.nucleus.notification.macos)
+                implementation(libs.nucleus.notification.windows)
                 implementation(libs.nucleus.system.color)
                 // Native Tao cursors (TaoPointerIcons): the Nucleus window maps only a handful of AWT
                 // cursors, so grab, not-allowed and the resize cursors come from its own icon set.
