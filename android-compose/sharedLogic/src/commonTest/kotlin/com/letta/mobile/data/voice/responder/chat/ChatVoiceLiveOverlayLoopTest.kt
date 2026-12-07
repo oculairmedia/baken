@@ -208,6 +208,28 @@ internal class ChatVoiceLiveOverlayLoopTest : ChatSendCoordinatorConversationFix
         assertEquals(listOf("It is noon.", "It is sunny. Bye"), rig.mouth.spokenTexts.map { it.trim() })
     }
 
+    @Test
+    fun revisedSnapshotsDoNotSpliceNewTextOntoSpeechAlreadyForwarded() = runTest(UnconfinedTestDispatcher()) {
+        val rig = rig()
+        val otid = ask(rig)
+        val run = "local-run-544"
+        rig.coordinator.handleEvent(WsTimelineEvent.TurnStarted(TURN, AGENT, CONV, run))
+        rig.coordinator.handleEvent(echo(Stamp(run, otid)))
+        listOf("Num", "Number one. Number two.").forEach { snapshot ->
+            rig.overlay(snapshot, OverlayRuns(run))
+            advanceUntilIdle()
+        }
+        assertEquals(listOf("Number one."), rig.mouth.spokenTexts)
+
+        listOf("Number three. Number four. Number five.", "Six.").forEach { revision ->
+            rig.overlay(revision, OverlayRuns(run))
+            advanceUntilIdle()
+        }
+        rig.coordinator.handleEvent(WsTimelineEvent.TurnDone(TURN, run, BridgeTurnStatus.Completed))
+        advanceUntilIdle()
+        assertEquals(listOf("Number one.", "Number two."), rig.mouth.spokenTexts)
+    }
+
     private companion object {
         const val AGENT = "agent-1"
         const val CONV = "conv-1"
