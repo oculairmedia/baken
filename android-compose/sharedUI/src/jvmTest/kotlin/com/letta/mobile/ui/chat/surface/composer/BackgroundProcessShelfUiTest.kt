@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
 import com.letta.mobile.data.model.SubagentEntry
+import com.letta.mobile.ui.chat.subagents.ProvideComposerSubagents
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.surface.RecordingChatActions
 import com.letta.mobile.ui.chat.surface.setPointerContent
@@ -35,7 +36,7 @@ class BackgroundProcessShelfUiTest {
         val entries = mutableStateOf(listOf(SubagentEntry("call", "Review change", status = "running", taskId = "task")))
         setPointerContent {
             MaterialTheme {
-                ProvideComposerSubagents("conversation", entries.value) {
+                ProvideComposerSubagents("conversation", entries.value, { call, _, _ -> opened += call }) {
                     ChatComposerPanel(ComposerInputs(
                         actions = RecordingChatActions(),
                         composer = ChatComposerUiState(

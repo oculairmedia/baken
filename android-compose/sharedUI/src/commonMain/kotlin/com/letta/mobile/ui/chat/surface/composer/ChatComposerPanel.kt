@@ -25,6 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import com.letta.mobile.ui.chat.taskslots.LocalComposerSubagents
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Box
@@ -257,7 +258,6 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
                 modifier = Modifier.measuredAs(parts, PART_SHELF),
                 processes = model.composer.backgroundProcesses,
                 onStop = model.composer.stopScopedBackgroundProcess,
-                openSubagent = model.host.openSubagent,
                 // An agent task's id is its subagent's task id: the page's subagent view finds it by that.
                 onOpen = model.host.openSubagent?.let { open -> { process -> open(process.id, null, process.description.orEmpty()) } },
             )

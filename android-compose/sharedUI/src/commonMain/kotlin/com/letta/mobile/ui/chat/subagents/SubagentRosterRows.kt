@@ -10,6 +10,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.letta.mobile.data.model.SubagentEntry
+import com.letta.mobile.data.subagents.projectSubagentRoster
+import com.letta.mobile.data.subagents.rosterKey
+import com.letta.mobile.ui.chat.taskslots.ComposerTaskRow
+import com.letta.mobile.ui.chat.taskslots.ProvideComposerTaskRows
+import kotlin.time.Clock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -186,4 +192,29 @@ private fun ConversationAction(item: SubagentRosterItem, onOpenConversation: Ope
         onClick = { onOpenConversation(item) },
         tag = SubagentRosterTag.OPEN.of(item.key),
     )
+}
+
+/** Binds the existing scoped registry rows to the mobile composer's task slots. */
+@Composable
+fun ProvideComposerSubagents(
+    conversationId: String?,
+    entries: List<SubagentEntry>,
+    open: ((String, String?, String) -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    val scoped = remember(conversationId, entries) {
+        if (conversationId == null) emptyList() else entries.filter {
+            it.toolCallId.isNotBlank() && (it.parentConversationId == null || it.parentConversationId == conversationId)
+        }
+    }
+    val rows = remember(scoped, open) {
+        val entriesByKey = scoped.associateBy(SubagentEntry::rosterKey)
+        projectSubagentRoster(scoped, Clock.System.now().toEpochMilliseconds()).running.map { item ->
+            ComposerTaskRow(item.key, setOfNotNull(item.toolCallId, entriesByKey[item.key]?.taskId)) { stop ->
+                val onOpen = open?.let { action -> { action(item.toolCallId, item.childAgentId, item.title) } }
+                RunningCard(item, onOpenConversation = null, onDismiss = null, onOpen = onOpen, trailingAction = stop)
+            }
+        }
+    }
+    ProvideComposerTaskRows(rows, content)
 }

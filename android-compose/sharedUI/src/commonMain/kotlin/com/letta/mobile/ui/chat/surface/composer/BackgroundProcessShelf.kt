@@ -19,13 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
-import com.letta.mobile.data.model.SubagentEntry
-import com.letta.mobile.data.subagents.projectSubagentRoster
-import com.letta.mobile.data.subagents.rosterKey
-import com.letta.mobile.ui.chat.subagents.RunningCard
-import kotlin.time.Clock
+import com.letta.mobile.ui.chat.taskslots.LocalComposerSubagents
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -44,19 +38,6 @@ import com.letta.mobile.ui.host.LettaConfirmRequest
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.icons.LettaIcons
 
-internal val LocalComposerSubagents = compositionLocalOf { emptyList<SubagentEntry>() }
-
-/** Supplies the mobile page's already scoped roster, without another registry subscription. */
-@Composable
-fun ProvideComposerSubagents(conversationId: String?, entries: List<SubagentEntry>, content: @Composable () -> Unit) {
-    val scoped = remember(conversationId, entries) {
-        if (conversationId == null) emptyList() else entries.filter {
-            it.toolCallId.isNotBlank() && (it.parentConversationId == null || it.parentConversationId == conversationId)
-        }
-    }
-    CompositionLocalProvider(LocalComposerSubagents provides scoped, content = content)
-}
-
 /** The shared composer shelf for active App Server `device_status.background_processes`. */
 @Composable
 fun BackgroundProcessShelf(
@@ -74,14 +55,10 @@ internal fun RunningTasksDisclosure(
     onStop: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
     onOpen: ((AppServerBackgroundProcess) -> Unit)? = null,
-    openSubagent: ((String, String?, String) -> Unit)? = null,
 ) {
-    val entries = LocalComposerSubagents.current
-    val subagents = remember(entries) { projectSubagentRoster(entries, Clock.System.now().toEpochMilliseconds()).running }
-    val entriesByKey = remember(entries) { entries.associateBy(SubagentEntry::rosterKey) }
+    val subagents = LocalComposerSubagents.current
     val processIdsByKey = subagents.associate { item ->
-        val entry = entriesByKey[item.key]
-        item.key to processes.firstOrNull { it.type == AGENT_TASK && (it.id == entry?.taskId || it.id == item.toolCallId) }?.id
+        item.key to processes.firstOrNull { it.type == AGENT_TASK && it.id in item.processIds }?.id
     }
     val remaining = processes.filterNot { it.id in processIdsByKey.values }
     val count = remaining.size + subagents.size
@@ -104,10 +81,7 @@ internal fun RunningTasksDisclosure(
                     )
                 }
                 items(subagents, key = { "agent:${it.key}" }) { item ->
-                    val open = openSubagent?.let { action -> { action(item.toolCallId, item.childAgentId, item.title) } }
-                    RunningCard(item, onOpenConversation = null, onDismiss = null, onOpen = open) {
-                        processIdsByKey[item.key]?.let { ProcessStopControl(it, onStop) }
-                    }
+                    item.content { processIdsByKey[item.key]?.let { ProcessStopControl(it, onStop) } }
                 }
             }
         }

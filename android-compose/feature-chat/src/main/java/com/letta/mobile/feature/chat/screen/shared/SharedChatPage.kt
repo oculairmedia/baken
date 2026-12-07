@@ -52,7 +52,7 @@ import com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewFrame
 import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
-import com.letta.mobile.ui.chat.surface.composer.ProvideComposerSubagents
+import com.letta.mobile.ui.chat.subagents.ProvideComposerSubagents
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
 import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
 import com.letta.mobile.ui.haptics.LocalHaptics
@@ -189,7 +189,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     SharedChatPageLocals(hapticsEnabled = params.hapticsEnabled) {
         SharedChatWorkspaceFilesBox(params.session.workspaceFiles, port, modifier) {
             SubagentDualViewFrame(dualView, Modifier.fillMaxSize(), params.dualViewOptions(appearance, host)) { parentModifier ->
-                ProvideComposerSubagents(target.conversationId, rosterEntries) {
+                ProvideComposerSubagents(target.conversationId, rosterEntries, host.openSubagent) {
                     ChatSurface(
                         port = port,
                         presentation = presentation,
