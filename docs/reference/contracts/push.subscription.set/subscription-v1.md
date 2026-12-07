@@ -11,6 +11,8 @@ A current, authenticated paired Iroh peer with `chat.read` can call this method.
   insufficient privilege, and `push.subscription.capacity` when the host cannot add another enrollment. The
   transport can reject a missing capability with `forbidden` before dispatch.
 
+The paired JVM host also returns `push.subscription.unsupported_proxy` when it cannot use the validated HTTPS destination under its configured proxy. This applies to a repeated registration as well as the first one. The phone can restore fallback delivery and retry the endpoint when the host route changes.
+
 Older hosts do not advertise `push_notifications_v1`. Clients keep their existing notification fallback and skip enrollment with those hosts. A direct call on an older host returns `Unknown method: push.subscription.set`.
 
 The matching fixture is `push.subscription.set/subscription-v1.json`. It uses synthetic key material and a fake DNS answer.
