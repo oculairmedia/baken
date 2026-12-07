@@ -18,6 +18,7 @@
 //! [`info`] builds node.info and the I6 runtime parity string.
 
 pub mod actor;
+mod backend_lease;
 pub mod clock;
 pub mod host;
 pub mod info;
