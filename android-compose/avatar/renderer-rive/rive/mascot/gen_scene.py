@@ -302,6 +302,13 @@ def _scene_document(solo=None):
 </Rive>
 '''
 
+def _same_scene(path, shipping_scene):
+    try:
+        return os.path.samefile(path, shipping_scene)
+    except FileNotFoundError:
+        return os.path.realpath(path) == os.path.realpath(shipping_scene)
+
+
 def scene_output(path, shipping_scene, *, debug=False):
     """Resolve the default while keeping debug exports away from the shipping scene."""
     if not debug:
@@ -309,9 +316,7 @@ def scene_output(path, shipping_scene, *, debug=False):
     if not path:
         raise SystemExit("--solo and --probe write a throwaway document: pass its output path "
                          "(python gen_scene.py <out.rml> --probe)")
-    if os.path.realpath(path) == os.path.realpath(shipping_scene):
-        raise SystemExit("--solo and --probe cannot overwrite the shipping scene")
-    if os.path.exists(path) and os.path.exists(shipping_scene) and os.path.samefile(path, shipping_scene):
+    if _same_scene(path, shipping_scene):
         raise SystemExit("--solo and --probe cannot overwrite the shipping scene")
     return path
 
