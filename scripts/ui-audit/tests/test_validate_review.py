@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import copy
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from validate_review import manifest_digest, validate  # noqa: E402
+from validate_review import manifest_digest, read_manifest, read_review, validate  # noqa: E402
 
 REF = {"url": "https://mobbin.com/screens/abc", "app": "Linear", "pattern": "One New button in the sidebar header"}
 
@@ -66,6 +68,53 @@ def good_review() -> dict:
         ],
         "topFindings": ["F-home-new"],
     }
+
+
+class CapturedPathsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def test_capture_reads_only_manifest_and_images_inside_the_artifact(self) -> None:
+        capture = self.root / "capture"
+        capture.mkdir()
+        capture_manifest = capture / "manifest.json"
+        data = manifest()
+        capture_manifest.write_text(json.dumps(data), encoding="utf-8")
+        for screen in data["screens"]:
+            png = capture / screen["png"]
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b"image fixture")
+        self.assertEqual(read_manifest(capture_manifest, capture), data)
+
+        outside = self.root / "sidecar.json"
+        outside.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_manifest(outside, capture)
+
+        png = capture / data["screens"][0]["png"]
+        png.unlink()
+        try:
+            png.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_manifest(capture_manifest, capture)
+
+    def test_review_root_applies_only_to_automatically_selected_reviews(self) -> None:
+        reviews = self.root / "reviews"
+        reviews.mkdir()
+        outside = self.root / "explicit-review.json"
+        outside.write_text("{}", encoding="utf-8")
+        self.assertEqual(read_review(outside, None), {})
+        selected = reviews / "selected.json"
+        try:
+            selected.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_review(selected, reviews)
 
 
 class ValidateReviewTest(unittest.TestCase):

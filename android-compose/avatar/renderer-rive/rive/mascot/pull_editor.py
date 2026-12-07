@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from rivecli import rive_bin
 
@@ -128,13 +129,27 @@ def report(ours_path, theirs_path):
     return "\n".join(out) + "\n"
 
 
+def project_scene(project_dir):
+    """The scene belongs to the selected or converted project directory."""
+    root = Path(project_dir).resolve()
+    path = root / "scene.rml"
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError(f"Expected a project scene within {root}: {path}")
+    return resolved
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
     src = argv[1]
     theirs_dir = convert_rev(src) if src.lower().endswith(".rev") else src
-    theirs = os.path.join(theirs_dir, "scene.rml")
+    try:
+        theirs = project_scene(theirs_dir)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
     text = report(os.path.join(HERE, "scene.rml"), theirs)
     print(text)
     if "--write-report" in argv:
