@@ -1,0 +1,74 @@
+{
+  "method": "push.subscription.delete",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/push/PushRoutes.kt",
+  "capability": "push_notifications_v1",
+  "required_capability": "chat.read",
+  "streamed": false,
+  "cases": [
+    {
+      "name": "the paired device removes its current enrollment",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "web_push_enrolled": true
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": null
+      }
+    },
+    {
+      "name": "deletion succeeds when enrollment is absent",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": null
+      }
+    },
+    {
+      "name": "unauthenticated connection cannot delete",
+      "context": {
+        "authenticated": false,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "authz.denied"
+      }
+    }
+  ]
+}
