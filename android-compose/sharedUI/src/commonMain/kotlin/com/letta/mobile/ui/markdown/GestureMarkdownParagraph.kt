@@ -1,0 +1,102 @@
+package com.letta.mobile.ui.markdown
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import com.mikepenz.markdown.annotator.AnnotatorSettings
+import com.mikepenz.markdown.annotator.annotatorSettings
+import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mikepenz.markdown.compose.elements.MarkdownParagraph
+import com.mikepenz.markdown.compose.elements.MarkdownText
+import com.mikepenz.markdown.compose.components.MarkdownComponentModel
+
+@Composable
+internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background: ((String) -> Unit)?) {
+    val style = model.typography.paragraph
+    if (background == null) {
+        MarkdownParagraph(model.content, model.node, style = style)
+        return
+    }
+    val settings = annotatorSettings()
+    val text = buildAnnotatedString {
+        pushStyle(style.toSpanStyle())
+        buildMarkdownAnnotatedString(content = model.content, node = model.node, annotatorSettings = settings)
+        pop()
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var menuUrl by remember { mutableStateOf<String?>(null) }
+    Box {
+        MarkdownText(
+            content = text,
+            node = model.node,
+            style = style,
+            sourceContent = model.content,
+            onTextLayout = { result, _ -> layout = result },
+            modifier = Modifier.pointerInput(background) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull()
+                        val url = change?.let { event.backgroundUrl(layout, it.position, text, settings) }
+                        if (url != null) {
+                            change.consume()
+                            if (event.buttons.isSecondaryPressed) menuUrl = url else background(url)
+                        }
+                    }
+                }
+            },
+        )
+        val url = menuUrl
+        DropdownMenu(expanded = url != null, onDismissRequest = { menuUrl = null }) {
+            DropdownMenuItem(text = { Text("Open in new tab") }, onClick = {
+                menuUrl = null
+                if (url != null) background(url)
+            })
+        }
+    }
+}
+
+private fun TextLayoutResult.linkAt(point: Offset, text: AnnotatedString): String? {
+    val offset = getOffsetForPosition(point)
+    // Text hit testing returns a caret, which can sit after the glyph under the pointer.
+    val glyph = listOf(offset, offset - 1).firstOrNull {
+        it in layoutInput.text.indices && getBoundingBox(it).contains(point)
+    } ?: return null
+    val link = text.getLinkAnnotations(glyph, glyph + 1).firstOrNull()?.item as? LinkAnnotation.Url
+    return link?.url
+}
+
+private fun PointerEvent.backgroundUrl(
+    layout: TextLayoutResult?, point: Offset, text: AnnotatedString, settings: AnnotatorSettings,
+): String? {
+    if (!opensBackgroundLink()) return null
+    val annotation = layout?.linkAt(point, text) ?: return null
+    val url = settings.referenceLinkHandler?.find(annotation)?.ifEmpty { annotation } ?: annotation
+    return url.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+}
+
+private fun PointerEvent.opensBackgroundLink(): Boolean {
+    if (type != PointerEventType.Press) return false
+    val modified = buttons.isPrimaryPressed && (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed)
+    return buttons.isSecondaryPressed || modified
+}

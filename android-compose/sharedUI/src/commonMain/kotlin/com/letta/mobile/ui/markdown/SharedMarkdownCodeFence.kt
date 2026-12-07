@@ -63,7 +63,8 @@ private fun shouldRenderMermaidDiagram(
 internal fun rememberSharedMarkdownComponents(text: String): MarkdownComponents {
     val deferIncompleteMermaid = remember(text) { hasOpenMarkdownCodeFence(text) }
     val mermaidRenderer = LocalMermaidDiagramRenderer.current
-    return remember(mermaidRenderer, deferIncompleteMermaid) {
+    val backgroundLink = LocalBackgroundLink.current
+    return remember(mermaidRenderer, deferIncompleteMermaid, backgroundLink) {
         markdownComponents(
             codeBlock = {
                 MarkdownCodeBlock(
@@ -73,6 +74,7 @@ internal fun rememberSharedMarkdownComponents(text: String): MarkdownComponents 
             },
             codeFence = { SharedCodeFence(it, mermaidRenderer, deferIncompleteMermaid) },
             table = { SharedMarkdownTable(it) },
+            paragraph = { GestureMarkdownParagraph(it, backgroundLink) },
         )
     }
 }

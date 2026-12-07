@@ -57097,6 +57097,7 @@ public final class com/letta/mobile/data/shell/layout/ShellLayoutConfigStore$Com
 
 public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public static final field INSTANCE Lcom/letta/mobile/data/shell/layout/ShellViews;
+	public final fun getBROWSER-p0dNODo ()Ljava/lang/String;
 	public final fun getCANVAS-p0dNODo ()Ljava/lang/String;
 	public final fun getDOCUMENT-p0dNODo ()Ljava/lang/String;
 	public final fun getHostOwned ()Ljava/util/Set;
