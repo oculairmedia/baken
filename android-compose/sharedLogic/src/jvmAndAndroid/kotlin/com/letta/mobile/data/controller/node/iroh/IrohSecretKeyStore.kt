@@ -89,9 +89,15 @@ object IrohSecretKeyStores {
      * (see [createOwnerOnly]) before the text is written into it, and replaced by a rename; where neither
      * restriction applies this throws, so a secret is never written into a file others may read (unlike
      * [restrictKeyFilePermissions], there is no best-effort fallback). [onCreated] sees the temp file the
-     * moment it exists, before anything is written into it.
+     * moment it exists, before anything is written into it. [requireAtomicMove] refuses filesystems
+     * that cannot replace the file atomically.
      */
-    internal fun writeOwnerOnly(path: java.nio.file.Path, text: String, onCreated: (java.nio.file.Path) -> Unit = {}) {
+    internal fun writeOwnerOnly(
+        path: java.nio.file.Path,
+        text: String,
+        requireAtomicMove: Boolean = false,
+        onCreated: (java.nio.file.Path) -> Unit = {},
+    ) {
         path.parent?.let(java.nio.file.Files::createDirectories)
         val temp = path.resolveSibling(".${path.fileName}.tmp-${java.util.UUID.randomUUID()}")
         try {
@@ -102,7 +108,10 @@ object IrohSecretKeyStores {
                 java.nio.file.Files.move(
                     temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
                 )
-            }.getOrElse { java.nio.file.Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+            }.getOrElse { failure ->
+                if (requireAtomicMove) throw failure
+                java.nio.file.Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
             restrictOwnerOnly(path)
         } finally {
             java.nio.file.Files.deleteIfExists(temp)

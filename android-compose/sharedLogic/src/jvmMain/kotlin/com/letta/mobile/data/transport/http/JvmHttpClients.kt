@@ -8,6 +8,7 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.cio.CIOEngineConfig
 import java.net.Proxy
+import java.net.ProxySelector
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -75,6 +76,18 @@ object JvmHttpClients {
             return null
         }
         return answers.firstOrNull { it.type() != Proxy.Type.SOCKS }?.takeIf { it.type() == Proxy.Type.HTTP }
+    }
+
+    /** A proxy-bound route cannot use transports that require a directly pinned destination. */
+    internal fun hasConfiguredProxy(target: String): Boolean {
+        val uri = proxyQueryFor(target) ?: return true
+        val native = try {
+            NativeProxy.javaProxiesFor(uri)
+        } catch (_: LinkageError) {
+            emptyList()
+        }
+        val global = ProxySelector.getDefault()?.select(URI(target)).orEmpty()
+        return sequenceOf(native, global).any { routes -> routes.firstOrNull()?.type()?.let { it != Proxy.Type.DIRECT } == true }
     }
 
     /** [target] as the scheme, host and port a proxy lookup needs (ws as http, wss as https); null when it is not an HTTP URL. */

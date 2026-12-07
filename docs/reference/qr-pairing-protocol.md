@@ -142,6 +142,12 @@ Live camera/deep-link entry, host readiness, network reachability and store pers
 must be checked in the intended deployment. Public envelope signatures would be a
 new feature, not a documentation promise about the existing HMAC implementation.
 
+## Web Push after pairing
+
+The `push_notifications_v1` contract defines enrollment after pairing. A phone that sees the capability on its authenticated session can read the host’s VAPID public key with `push.config.get`, register with its UnifiedPush distributor, and submit the subscription with `push.subscription.set`. The host assigns it to the authenticated peer. The phone can withdraw it with `push.subscription.delete` using its existing pairing.
+
+A host advertises the capability only when it mounts the enrollment routes and can deliver encrypted cards. The desktop process-local runtime has no inbound pairing listener. These RPCs and the JVM sender are the foundation for the paired-wrapper integration. Host fanout, Android registration, and the background-service handoff are delivered in the subsequent changes.
+
 ## 12. Tracking
 
 Original design: `letta-mobile-7b9on`, parent `letta-mobile-sixv8`.
