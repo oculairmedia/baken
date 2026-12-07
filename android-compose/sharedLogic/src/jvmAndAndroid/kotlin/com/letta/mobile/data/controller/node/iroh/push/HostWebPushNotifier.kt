@@ -42,6 +42,7 @@ internal class HostWebPushNotifier(
     private val peers: PushPeerDirectory,
     private val viewing: PushActiveViewer,
     private val approvals: StateFlow<Map<TurnRuntimeKey, List<PendingApprovalDetails>>>,
+    private val agentName: suspend (AgentId) -> String?,
 ) {
     private val incoming = Channel<WebPushNotification>(PENDING_NOTIFICATIONS)
     private val pairingChanged = Channel<Unit>(Channel.CONFLATED)
@@ -106,15 +107,18 @@ internal class HostWebPushNotifier(
         return offer(notification).also { queued -> if (queued) seen += token }
     }
 
-    private fun CoroutineScope.fanOut(
+    private suspend fun CoroutineScope.fanOut(
         notification: WebPushNotification,
         outboxes: MutableMap<String, DeviceOutbox>,
     ) = isolate("fanout") {
-        val payload = notification.card.encodeBounded() ?: run {
+        val subscriptions = reconcile(outboxes)
+        if (subscriptions.isEmpty()) return@isolate
+        val card = notification.card
+        val name = withTimeoutOrNull(1.seconds) { isolate("agent_name") { agentName(AgentId(card.agentId)) } }
+        val payload = card.withAgentName(name).encodeBounded() ?: run {
             Telemetry.event(TAG, "event.payload_too_large")
             return@isolate
         }
-        val subscriptions = reconcile(outboxes)
         for (subscription in subscriptions) {
             val outbox = outboxes.getOrPut(subscription.peerEndpointId) {
                 val queue = Channel<PushDelivery>(PENDING_PER_DEVICE)

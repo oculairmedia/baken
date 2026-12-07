@@ -537,7 +537,7 @@ dependencies {
         exclude(group = "com.google.crypto.tink", module = "tink")
     }
     implementation(libs.unifiedpush.embedded.fcm)
-    implementation("com.google.crypto.tink:tink-android:1.24.0")
+    implementation(libs.tink.android)
 
     // Splash Screen
     implementation(libs.androidx.core.splashscreen)

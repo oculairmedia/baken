@@ -20,10 +20,6 @@ adb install -r -g "$apk" >/dev/null
 if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
-  # Start from the launcher as the baseline-profile harness does. A booting emulator can
-  # report an activity as displayed while its lock screen or notification shade holds focus.
-  adb shell cmd statusbar collapse
-  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
 fi
 adb logcat -c
 trace="$(mktemp)"
@@ -66,7 +62,6 @@ if ! grep -qx 'done' <<<"$report"; then
 fi
 if grep -q '^fail ' <<<"$report"; then
   echo "error: a native probe failed in the minified build" >&2
-  adb logcat -b events -d -v brief -s input_focus wm_set_resumed_activity wm_keyguard_shown | tail -n 30 >&2 || true
   exit 1
 fi
 for required in iroh-ready uniffi-callback-structs automerge-create; do

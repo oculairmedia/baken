@@ -224,6 +224,7 @@ class IrohChannelTransportObserverTerminalCancelRaceTest {
         suspend fun assertDrained() {
             assertFalse(transport.hasAnyActiveChatTurn)
             assertFalse(transport.hasActiveChatTurn(CONVERSATION_ID))
+            awaitTurnDone()
             withTimeout(3.seconds) {
                 while (frames.map(ServerFrame::id) != frameEvents.map { it.frame.id }) {
                     delay(10.milliseconds)

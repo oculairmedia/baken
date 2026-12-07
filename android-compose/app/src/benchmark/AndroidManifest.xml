@@ -6,8 +6,6 @@
             android:name="com.letta.mobile.probes.NativeProbeActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

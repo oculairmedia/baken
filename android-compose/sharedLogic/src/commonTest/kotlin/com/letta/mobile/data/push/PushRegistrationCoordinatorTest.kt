@@ -7,6 +7,9 @@ import com.letta.mobile.data.push.wire.WebPushWire
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlException
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -32,6 +35,40 @@ class PushRegistrationCoordinatorTest {
         assertTrue(fixture.restart().accepts(Host, PushInstance("instance-1")))
         assertFalse(fixture.restart().accepts(NodePeerIdentity("other-host"), PushInstance("instance-1")))
         assertEquals(emptyList(), fixture.registrar.unregistered)
+    }
+
+    @Test
+    fun coldStartRestoresSavedAcknowledgementBeforeAnyHostRpcReturns() = runTest {
+        val fixture = Fixture()
+        fixture.sync()
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
+        fixture.sync()
+
+        val restored = fixture.restart()
+        assertIs<PushTransportStatus.Resolving>(restored.status.value)
+        val releaseConfig = CompletableDeferred<Unit>()
+        fixture.beforeConfig = { releaseConfig.await() }
+        val refresh = launch(start = CoroutineStart.UNDISPATCHED) {
+            restored.synchronize(Host, setOf(Host), fixture.hostConnection)
+        }
+
+        try {
+            assertIs<PushTransportStatus.Active>(restored.status.value)
+            assertFalse(refresh.isCompleted)
+        } finally {
+            releaseConfig.complete(Unit)
+        }
+        refresh.join()
+    }
+
+    @Test
+    fun coldStartWithoutSavedAcknowledgementEnablesFallbackWithoutAConnection() = runTest {
+        val fixture = Fixture()
+        assertIs<PushTransportStatus.Resolving>(fixture.coordinator.status.value)
+
+        fixture.sync(connection = null)
+
+        assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
     }
 
     @Test
@@ -151,6 +188,7 @@ class PushRegistrationCoordinatorTest {
         var vapid = "current-key"
         var rejectSubscription = false
         var subscriptionRefusal: String? = null
+        var beforeConfig: suspend () -> Unit = {}
         val calls = mutableListOf<String>()
         val registrar = RecordingRegistrar()
         private val settings = InMemorySecureSettingsStore()
@@ -159,9 +197,10 @@ class PushRegistrationCoordinatorTest {
         private val client = IrohAdminRpcPushClient(AdminRpcInvoker { method, _ ->
             calls += method
             when (method) {
-                WebPushWire.CONFIG_GET -> JsonObject(
-                    mapOf("vapidPublicKey" to JsonPrimitive(vapid), "supported" to JsonPrimitive(true)),
-                )
+                WebPushWire.CONFIG_GET -> {
+                    beforeConfig()
+                    JsonObject(mapOf("vapidPublicKey" to JsonPrimitive(vapid), "supported" to JsonPrimitive(true)))
+                }
                 WebPushWire.SUBSCRIPTION_SET -> {
                     check(!rejectSubscription)
                     subscriptionRefusal?.let { throw ModelControlException(it) }
