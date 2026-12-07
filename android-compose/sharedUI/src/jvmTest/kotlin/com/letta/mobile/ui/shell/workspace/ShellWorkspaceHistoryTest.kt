@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -38,6 +39,7 @@ import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.ui.shell.sidebar.ShellAgentPanelTags
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.lettaColorScheme
 import com.letta.mobile.ui.theme.lettaPageGutter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,6 +118,16 @@ class ShellWorkspaceHistoryTest {
         val host = harness.host()
         setContent { LettaShellWorkspace(harness.state(), host, Modifier.size(harness.width, 800.dp)) }
         waitForIdle()
+    }
+
+    @Test
+    fun availableHistoryArrowsUseWhiteOnDarkAndSurfaceInkOnLight() {
+        val dark = lettaColorScheme(dark = true)
+        val light = lettaColorScheme(dark = false)
+        assertEquals(Color.White, dark.historyArrowTint(enabled = true))
+        assertEquals(Color.White.copy(alpha = LettaDimens.Alpha.disabled), dark.historyArrowTint(enabled = false))
+        assertEquals(light.onSurface, light.historyArrowTint(enabled = true))
+        assertEquals(light.onSurface.copy(alpha = LettaDimens.Alpha.disabled), light.historyArrowTint(enabled = false))
     }
 
     @Test
