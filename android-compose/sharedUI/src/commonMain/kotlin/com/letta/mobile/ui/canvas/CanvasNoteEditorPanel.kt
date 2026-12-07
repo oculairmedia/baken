@@ -213,7 +213,10 @@ private fun NoteTitleField(session: CanvasSession, document: CanvasSceneDocument
                 textStyle = style,
                 cursorBrush = SolidColor(onCard),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Note title" },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = "Note title" },
             )
         }
     }

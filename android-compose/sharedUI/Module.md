@@ -462,6 +462,8 @@ Secondary desktop windows (pop-out alerts, developer tools) for shared UI that c
 
 The desktop work energy effect keeps one system-awake request per work interval.
 
+Shared desktop window helpers define initial v2 placement and frame styling, while the shell binds its own native window.
+
 The JVM phone preview sizes itself from the primary monitor's logical work area. Its native screenshot port returns PNG bytes for the app's uniquely titled window, where window capture is supported.
 
 The desktop workspace binds FileKit dialogs to its native window; the parent handle remains live until selection or cancellation. The macOS application menu outlives the main window's visibility and invokes the current shell's commands, including the same guarded Quit as the tray.

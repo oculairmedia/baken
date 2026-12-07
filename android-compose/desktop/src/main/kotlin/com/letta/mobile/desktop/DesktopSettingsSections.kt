@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.desktop.lifecycle.DesktopSystemSnapshot
 import com.letta.mobile.data.update.DesktopUpdatePhase
 import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.data.runtime.LocalRuntimeProviderConfig
@@ -14,7 +15,6 @@ import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
 import com.letta.mobile.desktop.runtime.DesktopGitPlatform
 import com.letta.mobile.desktop.runtime.DesktopGitStatus
-import dev.nucleusframework.autolaunch.AutoLaunchState
 import java.io.File
 
 /*
@@ -333,7 +333,7 @@ internal fun desktopAboutSections(
     readiness: List<DesktopFeatureReadiness>,
 ): List<SettingsSectionModel> = listOf(
     updatesSection(state, actions),
-    autoLaunchSection(state.autoLaunchState, actions),
+    state.autoLaunchState.settings(state.startHiddenAtLogin, actions.login),
     systemInfoSection(state.system, actions.onRefreshSystemInfo),
     SettingsSectionModel(
         key = "desktop-readiness",
@@ -371,35 +371,6 @@ private fun updateAction(state: DesktopNucleusState, actions: DestinationNucleus
     else -> SettingsAction("updates-check", "Check for updates") { actions.onCheckForUpdates() }
 }
 
-private fun autoLaunchSection(autoLaunch: AutoLaunchState, actions: DestinationNucleusActions): SettingsSectionModel {
-    val enabled = autoLaunch == AutoLaunchState.ENABLED || autoLaunch == AutoLaunchState.ENABLED_BY_POLICY
-    val externallyLocked = autoLaunch in setOf(AutoLaunchState.DISABLED_BY_USER, AutoLaunchState.DISABLED_BY_POLICY, AutoLaunchState.ENABLED_BY_POLICY)
-    return SettingsSectionModel(
-        key = "desktop-auto-launch",
-        title = "Start at login",
-        rows = buildList {
-            add(
-                SettingsRow.Toggle(
-                    key = "auto-launch",
-                    title = "Launch ${DisplayNames.PRODUCT} when I sign in",
-                    checked = enabled,
-                    supporting = "Nucleus backend: ${autoLaunch.name.lowercase().replace('_', ' ')}",
-                    enabled = autoLaunch != AutoLaunchState.UNSUPPORTED && !externallyLocked,
-                    onChange = actions.onAutoLaunchChanged,
-                ),
-            )
-            if (externallyLocked) {
-                add(
-                    SettingsRow.Actions(
-                        "auto-launch-actions",
-                        listOf(SettingsAction("auto-launch-open", "Open system startup settings") { actions.onOpenAutoLaunchSettings() }),
-                    ),
-                )
-            }
-        },
-    )
-}
-
 private fun systemInfoSection(system: DesktopSystemSnapshot, onRefresh: () -> Unit) = SettingsSectionModel(
     key = "desktop-system-info",
     title = "Runtime introspection",
@@ -412,11 +383,17 @@ private fun systemInfoSection(system: DesktopSystemSnapshot, onRefresh: () -> Un
         SettingsRow.Info(
             "system-network",
             "Network",
-            "${if (system.connected == true) "Online" else "Offline"} · ↓${formatBytes(system.receivedBytes)} ↑${formatBytes(system.transmittedBytes)}",
+            "${connectionLabel(system.connected)} · ↓${formatBytes(system.receivedBytes)} ↑${formatBytes(system.transmittedBytes)}",
         ),
         SettingsRow.Actions("system-actions", listOf(SettingsAction("system-refresh", "Refresh") { onRefresh() })),
     ),
 )
+
+private fun connectionLabel(connected: Boolean?): String = when (connected) {
+    true -> "Online"
+    false -> "Offline"
+    null -> "Unavailable"
+}
 
 private fun gpuLine(system: DesktopSystemSnapshot): String = buildList {
     system.gpuName?.let(::add)

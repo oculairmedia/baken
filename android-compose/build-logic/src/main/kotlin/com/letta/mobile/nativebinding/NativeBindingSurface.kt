@@ -76,8 +76,8 @@ object NativeBindingSurface : BindingSurface(
         NativeBinding(
             name = "windows-shell",
             why = "The Windows touch keyboard creates its COM object through Ole32 with Guid " +
-                "Structures, and the touch keyboard, the quick query and the window chrome call " +
-                "User32 and dwmapi with window handles. JNA creates the handle, message parameter, " +
+                "Structures, and the touch keyboard and quick query call User32 with window handles. " +
+                "JNA creates the handle, message parameter, " +
                 "HRESULT and COM pointer values it returns through their no-argument constructors.",
             kind = BindingKind.JNA,
             classes = listOf(

@@ -30,6 +30,11 @@ object ClientStoreEntries {
     val NotificationLaunchTokens = cache("letta_notification_launch_tokens", "Targets of notification taps not yet opened")
 
     // Device facts.
+    internal val DesktopLoginWindow = deviceFact(
+        "desktop.startMinimizedAtLogin",
+        "The OS can launch the desktop at sign-in before any host is connected, and visibility is local to this installation",
+        "Whether this desktop starts with its window hidden at sign-in",
+    )
     val VoiceHostAudioAck = deviceFact(
         "voice.host.audioAck",
         "Consent to stream this device's microphone through the host is given on this device for its own microphone",
@@ -45,7 +50,7 @@ object ClientStoreEntries {
     val all: List<ClientStoreEntry> = listOf(
         BackendConfigs, ActiveBackendConfig, DesktopBackendConfig, WebBackend, DesktopLocalRuntime, DesktopIrohIdentity,
         NotebookIdentity, AutomationImport, ContextReadings, MascotIdentity, ShellStateMirror, ChannelSyncState, NotificationLaunchTokens,
-        VoiceHostAudioAck, VoiceSpeakerTemplate,
+        DesktopLoginWindow, VoiceHostAudioAck, VoiceSpeakerTemplate,
     )
 
     /** The disposable caches, all wiped by [clearAll]. */

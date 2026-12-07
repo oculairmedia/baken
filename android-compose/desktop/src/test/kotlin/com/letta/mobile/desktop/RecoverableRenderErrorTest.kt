@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.ui.window.isRecoverableRenderError
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

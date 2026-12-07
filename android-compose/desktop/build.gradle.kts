@@ -278,20 +278,14 @@ dependencies {
     implementation(libs.filekit.dialogs.compose.jvm)
     implementation(compose.desktop.currentOs)
     implementation(libs.nucleus.application)
-    implementation(libs.nucleus.aot.runtime)
     // GraalVmInitializer, which main() runs first in a native image.
     implementation(libs.nucleus.graalvm.runtime)
-    implementation(libs.nucleus.native.ssl)
     implementation(libs.nucleus.notification.common)
-    // The common NotificationManager delegates to the matching per-OS bridge,
-    // so every desktop OS backend must be on the runtime classpath.
+    // Keep the direct Windows and macOS notification API dependencies used by the host.
     implementation(libs.nucleus.notification.windows)
     implementation(libs.nucleus.notification.macos)
-    implementation(libs.nucleus.notification.linux)
     implementation(libs.nucleus.system.info)
-    implementation(libs.nucleus.darkmode.detector)
     implementation(libs.nucleus.system.color)
-    implementation(libs.nucleus.taskbar.progress)
     implementation(libs.nucleus.autolaunch)
     implementation(libs.nucleus.launcher.windows)
     implementation(libs.nucleus.launcher.linux)
@@ -321,7 +315,6 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.texty)
     implementation(libs.calendar.compose.multiplatform)
-    implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.jna.platform)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)

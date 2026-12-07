@@ -6,15 +6,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 
-/** What a host may add around editable text without owning its value or edit policy. */
-internal interface SpellcheckTextFieldWrapper {
-    @Composable
-    fun Text(value: String, onCorrection: (String) -> Unit, content: @Composable () -> Unit)
-
-    @Composable
-    fun Field(state: TextFieldState, content: @Composable () -> Unit)
-}
-
 internal val LocalSpellcheckTextFieldWrapper = staticCompositionLocalOf<SpellcheckTextFieldWrapper?> { null }
 
 @Composable

@@ -215,13 +215,13 @@ kotlin {
                 // PNG rendering (QrRenderer.kt) needs ZXing javase — jvmMain only.
                 implementation(libs.zxing.javase)
                 api(libs.ktor.websockets)
-                // JvmHttpClients: the operating system's trust store and proxy for every JVM Ktor
-                // client. The adapter is built against a newer Ktor; ours stays the one in use.
-                implementation(libs.nucleus.native.http.ktor.get().let { "${it.module}:${it.version}" }) { exclude(group = "io.ktor") }
+                // JvmHttpClients uses the OS trust store and proxy behind its CIO factory.
                 implementation(libs.nucleus.native.ssl)
                 implementation(libs.nucleus.native.proxy)
                 implementation(libs.nucleus.native.http)
                 implementation(libs.nucleus.updater.runtime)
+                implementation(libs.nucleus.system.info)
+                implementation(libs.nucleus.autolaunch)
             }
         }
 
