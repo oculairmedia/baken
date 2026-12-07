@@ -1,0 +1,1 @@
+[{"role":"assistant","id":"options","content":[{"type":"text","text":"1. Linux\n2. Windows"}]},{"role":"user","id":"question","content":[{"type":"text","text":"What are my options?"}]}]

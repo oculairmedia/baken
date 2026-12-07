@@ -117,7 +117,7 @@ internal class LiveVoiceDelegation(
 
         fun acceptsDeviceEvent(raw: String): Boolean {
             val event = parseObject(raw) ?: return true
-            return !event.isDelegation() && !(event.string("type") == "conversation.item.create" &&
+            return event.string("type") != "baken.live_context.v1" && !event.isDelegation() && !(event.string("type") == "conversation.item.create" &&
                 (event["item"] as? JsonObject)?.string("type") == "function_call_output")
         }
 

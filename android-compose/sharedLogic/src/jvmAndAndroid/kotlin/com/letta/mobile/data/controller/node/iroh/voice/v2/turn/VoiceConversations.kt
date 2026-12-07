@@ -51,6 +51,19 @@ internal class AppServerVoiceConversations(
         return lock.withLock { known[agent] ?: (find(agent) ?: create(agent)).also { known[agent] = it } }
     }
 
+    suspend fun contextRows(agent: AgentId, conversation: ConversationId): JsonArray? {
+        if (!ownedBy(conversation, agent)) return null
+        val query = buildJsonObject {
+            put("agent_id", agent.value)
+            put("limit", 8)
+            put("order", "desc")
+        }
+        val response = client.conversationMessagesList(
+            AppServerCommand.ConversationMessagesList(requestId(), conversation.value, query),
+        )
+        return response.messages?.takeIf { response.success && it.size <= 8 }
+    }
+
     private suspend fun ownedBy(conversation: ConversationId, agent: AgentId): Boolean {
         val response = call { client.conversationRetrieve(AppServerCommand.ConversationRetrieve(requestId(), conversation.value)) }
         return response.success && response.conversation?.stringField("agent_id") == agent.value
