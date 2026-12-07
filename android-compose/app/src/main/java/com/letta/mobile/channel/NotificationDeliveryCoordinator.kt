@@ -63,7 +63,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
             return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
         }
 
-        val conversationKey = notificationKeyOnHost(candidate.conversationId, candidate.hostId)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, candidate.hostId))
         if (syncStateStore.wasNotified(conversationKey, notificationId)) {
             return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
         }

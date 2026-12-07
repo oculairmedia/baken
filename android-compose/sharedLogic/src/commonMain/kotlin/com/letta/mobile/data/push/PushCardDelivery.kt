@@ -8,14 +8,18 @@ import com.letta.mobile.data.serialization.LettaJson
 
 /** Decodes only bounded decrypted v1 cards with the identities needed for delivery. */
 fun decodePushCard(content: ByteArray, decrypted: Boolean): WebPushCard? {
-    if (!decrypted || content.isEmpty() || content.size > MAX_CARD_BYTES) return null
-    val card = runCatching {
+    if (!decrypted) return null
+    if (content.size !in 1..MAX_CARD_BYTES) return null
+    return runCatching {
         LettaJson.wire.decodeFromString<WebPushCard>(content.decodeToString(throwOnInvalidSequence = true))
-    }.getOrNull() ?: return null
-    if (card.v != 1 || card.agentId.isBlank() || card.conversationId.isBlank()) return null
-    return when (card) {
-        is WebPushCard.TurnReply -> card.takeIf { it.messageId.isNotBlank() }
-        is WebPushCard.ApprovalNeeded -> card.takeIf { it.requestId.isNotBlank() }
+    }.getOrNull()?.takeIf { it.v == 1 && it.hasDeliveryIdentity() }
+}
+
+private fun WebPushCard.hasDeliveryIdentity(): Boolean {
+    if (agentId.isBlank() || conversationId.isBlank()) return false
+    return when (this) {
+        is WebPushCard.TurnReply -> messageId.isNotBlank()
+        is WebPushCard.ApprovalNeeded -> requestId.isNotBlank()
     }
 }
 

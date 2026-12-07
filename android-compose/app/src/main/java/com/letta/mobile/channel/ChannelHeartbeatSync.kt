@@ -30,38 +30,30 @@ class ChannelHeartbeatSync @Inject constructor(
         }
 
         val read = sessions.heartbeat() ?: return ListenableWorker.Result.retry()
-        val allConversationsRepository = read.conversations
-        val agentRepository = read.agents
-        // Reuse the session's conversation cache, refreshing only when stale.
-        val conversations = if (allConversationsRepository.hasFreshConversations(maxAgeMs = 60_000)) {
-            allConversationsRepository.conversations.value
-        } else {
-            val refreshed = runCatching { allConversationsRepository.refresh() }
-            if (refreshed.isFailure) {
-                return ListenableWorker.Result.retry()
-            }
-            allConversationsRepository.conversations.value
-        }
-        if (conversations.isEmpty()) {
-            return ListenableWorker.Result.success()
-        }
-
-        // Wire diet (letta-mobile-hxxlz): the heartbeat only needs id→name to
-        // label notifications, so pull the slim `{id, name, description}`
-        // projection instead of refreshAgents()'s full agents payload
-        // (~9.6MB every 15 minutes). Full-object consumers keep their own
-        // fat refresh paths; on slim failure fall back to whatever full
-        // agents are already cached.
-        val agentNames = runCatching { agentRepository.listAgentSummaries() }
-            .map { summaries -> summaries.associate { it.id.value to it.name } }
-            .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
-
+        val conversations = read.loadConversations() ?: return ListenableWorker.Result.retry()
+        if (conversations.isEmpty()) return ListenableWorker.Result.success()
+        val agentNames = read.agentNames()
         for (conversation in conversations) {
             if (!read.isCurrent()) break
             processConversation(read, conversation, agentNames[conversation.agentId.value].orEmpty())
         }
-
         return ListenableWorker.Result.success()
+    }
+
+    private suspend fun HeartbeatReads.loadConversations(): List<Conversation>? {
+        val repository = conversations
+        val loaded = repository.hasFreshConversations(maxAgeMs = 60_000) || runCatching { repository.refresh() }.isSuccess
+        if (!loaded) return null
+        return repository.conversations.value
+    }
+
+    private suspend fun HeartbeatReads.agentNames(): Map<String, String> {
+        val agentRepository = agents
+        // Request only labels for notifications; use cached agents if the summary request fails.
+        return runCatching { agentRepository.listAgentSummaries() }
+            .map { summaries -> summaries.associate { it.id.value to it.name } }
+            .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
+
     }
 
     private suspend fun processConversation(
@@ -70,21 +62,13 @@ class ChannelHeartbeatSync @Inject constructor(
         agentName: String,
     ) {
         val lastActivityAt = conversation.lastMessageAt ?: conversation.updatedAt ?: conversation.createdAt ?: return
-        val conversationId = conversation.id.value
-        val conversationKey = notificationKeyOnHost(conversationId, read.hostId)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, read.hostId))
         val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
             return
         }
 
-        val scan = try {
-            scanForLatestNotifiable(read.messages, conversation.id, previousProcessedAt)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return
-        }
-
+        val scan = read.scanConversation(conversation.id, previousProcessedAt) ?: return
         if (!read.isCurrent()) return
         if (previousProcessedAt == null) {
             syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
@@ -92,24 +76,7 @@ class ChannelHeartbeatSync @Inject constructor(
             return
         }
 
-        scan.latestNotifiable?.let { latestNotifiable ->
-            notificationDeliveryCoordinator.submit(
-                NotificationDeliveryCandidate(
-                    conversationId = conversationId,
-                    agentId = conversation.agentId.value,
-                    agentName = agentName,
-                    conversationSummary = conversation.summary,
-                    messageId = latestNotifiable.notificationId(),
-                    runId = latestNotifiable.runId,
-                    source = NotificationCandidateSource.HeartbeatFallback,
-                    phase = NotificationCandidatePhase.Settled,
-                    previewText = latestNotifiable.summary,
-                    isFinal = true,
-                    hostId = read.hostId,
-                ),
-            )
-        }
-
+        scan.latestNotifiable?.let { submitNotification(read, conversation, agentName, it) }
         // Only advance the baseline once the scan has actually settled the
         // unprocessed gap; a capped scan that found nothing may still have a
         // notifiable buried under deeper chatter, and jumping the baseline
@@ -118,6 +85,38 @@ class ChannelHeartbeatSync @Inject constructor(
         if (scan.latestNotifiable != null || scan.coveredGap) {
             syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
         }
+    }
+
+    private suspend fun HeartbeatReads.scanConversation(id: ConversationId, baseline: String?): NotifiableScan? =
+        try {
+            scanForLatestNotifiable(messages, id, baseline)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun submitNotification(
+        read: HeartbeatReads,
+        conversation: Conversation,
+        agentName: String,
+        latest: ConversationInspectorMessage,
+    ) {
+        notificationDeliveryCoordinator.submit(
+            NotificationDeliveryCandidate(
+                conversationId = conversation.id.value,
+                agentId = conversation.agentId.value,
+                agentName = agentName,
+                conversationSummary = conversation.summary,
+                messageId = latest.notificationId(),
+                runId = latest.runId,
+                source = NotificationCandidateSource.HeartbeatFallback,
+                phase = NotificationCandidatePhase.Settled,
+                previewText = latest.summary,
+                isFinal = true,
+                hostId = read.hostId,
+            ),
+        )
     }
 
     /**

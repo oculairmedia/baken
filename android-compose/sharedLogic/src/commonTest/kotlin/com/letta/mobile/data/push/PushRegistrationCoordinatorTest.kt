@@ -1,5 +1,6 @@
 package com.letta.mobile.data.push
 
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.push.wire.WebPushWire
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
@@ -21,14 +22,14 @@ class PushRegistrationCoordinatorTest {
         val coordinator = fixture.coordinator
         fixture.sync()
         assertEquals(listOf("instance-1"), fixture.registrar.registered)
-        coordinator.endpoint("instance-1", Endpoint, Host)
-        assertFalse(coordinator.accepts(Host, "instance-1"))
+        coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
+        assertFalse(coordinator.accepts(Host, PushInstance("instance-1")))
         fixture.sync()
         assertIs<PushTransportStatus.Active>(coordinator.status.value)
         fixture.sync(connection = null)
         assertIs<PushTransportStatus.Active>(coordinator.status.value)
-        assertTrue(fixture.restart().accepts(Host, "instance-1"))
-        assertFalse(fixture.restart().accepts("other-host", "instance-1"))
+        assertTrue(fixture.restart().accepts(Host, PushInstance("instance-1")))
+        assertFalse(fixture.restart().accepts(NodePeerIdentity("other-host"), PushInstance("instance-1")))
         assertEquals(emptyList(), fixture.registrar.unregistered)
     }
 
@@ -36,18 +37,18 @@ class PushRegistrationCoordinatorTest {
     fun keyRotationAndHostRemovalFenceLateCallbacks() = runTest {
         val fixture = Fixture()
         fixture.sync()
-        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
         fixture.sync()
         fixture.vapid = "new-key"
         fixture.sync()
-        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
         assertEquals(listOf("instance-1", "instance-2"), fixture.registrar.registered)
-        assertFalse(fixture.coordinator.accepts(Host, "instance-1"))
-        fixture.coordinator.endpoint("instance-2", Endpoint, Host)
+        assertFalse(fixture.coordinator.accepts(Host, PushInstance("instance-1")))
+        fixture.coordinator.endpoint(PushInstance("instance-2"), Endpoint, Host)
         fixture.sync()
-        assertTrue(fixture.coordinator.accepts(Host, "instance-2"))
+        assertTrue(fixture.coordinator.accepts(Host, PushInstance("instance-2")))
         fixture.coordinator.synchronize(null, emptySet(), fixture.hostConnection)
-        assertFalse(fixture.restart().accepts(Host, "instance-2"))
+        assertFalse(fixture.restart().accepts(Host, PushInstance("instance-2")))
         assertEquals(listOf("instance-1", "instance-2"), fixture.registrar.unregistered)
         assertEquals(WebPushWire.SUBSCRIPTION_DELETE, fixture.calls.last())
     }
@@ -59,11 +60,11 @@ class PushRegistrationCoordinatorTest {
         assertIs<PushTransportStatus.HostUnsupported>(fixture.coordinator.status.value)
         assertTrue(fixture.calls.isEmpty())
         fixture.sync()
-        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
         fixture.rejectSubscription = true
         fixture.sync()
         assertIs<PushTransportStatus.Unavailable>(fixture.coordinator.status.value)
-        assertFalse(fixture.coordinator.accepts(Host, "instance-1"))
+        assertFalse(fixture.coordinator.accepts(Host, PushInstance("instance-1")))
     }
 
     @Test
@@ -71,22 +72,22 @@ class PushRegistrationCoordinatorTest {
         for (refusal in listOf("push.subscription.unsupported_proxy", "invalid_request")) {
             val fixture = Fixture()
             fixture.sync()
-            fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+            fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
             fixture.sync()
-            assertTrue(fixture.coordinator.accepts(Host, "instance-1"))
+            assertTrue(fixture.coordinator.accepts(Host, PushInstance("instance-1")))
 
             fixture.subscriptionRefusal = refusal
             fixture.sync()
 
             assertIs<PushTransportStatus.Unavailable>(fixture.coordinator.status.value)
-            assertFalse(fixture.restart().accepts(Host, "instance-1"))
+            assertFalse(fixture.restart().accepts(Host, PushInstance("instance-1")))
             fixture.sync(connection = null)
             assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
 
             fixture.subscriptionRefusal = null
             fixture.sync()
             assertIs<PushTransportStatus.Active>(fixture.coordinator.status.value)
-            assertTrue(fixture.restart().accepts(Host, "instance-1"))
+            assertTrue(fixture.restart().accepts(Host, PushInstance("instance-1")))
         }
     }
 
@@ -94,25 +95,25 @@ class PushRegistrationCoordinatorTest {
     fun aTransientSetErrorKeepsAConfirmedRegistrationActive() = runTest {
         val fixture = Fixture()
         fixture.sync()
-        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
         fixture.sync()
 
         fixture.rejectSubscription = true
         fixture.sync()
 
         assertIs<PushTransportStatus.Active>(fixture.coordinator.status.value)
-        assertTrue(fixture.restart().accepts(Host, "instance-1"))
+        assertTrue(fixture.restart().accepts(Host, PushInstance("instance-1")))
     }
 
     @Test
     fun disablingPersistsTheIngressFence() = runTest {
         val fixture = Fixture()
         fixture.sync()
-        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.coordinator.endpoint(PushInstance("instance-1"), Endpoint, Host)
         fixture.sync()
         fixture.coordinator.setEnabled(false, fixture.hostConnection)
         assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
-        assertFalse(fixture.restart().accepts(Host, "instance-1"))
+        assertFalse(fixture.restart().accepts(Host, PushInstance("instance-1")))
         assertEquals(listOf("instance-1"), fixture.registrar.unregistered)
         assertEquals(WebPushWire.SUBSCRIPTION_DELETE, fixture.calls.last())
     }
@@ -157,7 +158,7 @@ class PushRegistrationCoordinatorTest {
             coordinator.synchronize(Host, setOf(Host), connection)
 
         fun restart() = PushRegistrationCoordinator(PushRegistrationStore(settings), registrar) {
-            "instance-${++instances}"
+            PushInstance("instance-${++instances}")
         }
     }
 
@@ -171,7 +172,7 @@ class PushRegistrationCoordinatorTest {
     }
 
     private companion object {
-        const val Host = "paired-host"
+        val Host = NodePeerIdentity("paired-host")
         val Endpoint = WebPushSubscriptionRequest("https://push.example/endpoint", "p256dh", "auth")
     }
 }

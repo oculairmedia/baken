@@ -40,8 +40,8 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
-        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
+        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertTrue(fixture.publisher.published.isEmpty())
     }
 
@@ -66,7 +66,7 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertEquals(1, fixture.publisher.published.size)
         assertEquals("assistant-2", fixture.publisher.published.single().messageId)
         assertEquals("A proactive ping", fixture.publisher.published.single().messagePreview)
@@ -110,7 +110,8 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId(notificationKeyOnHost("conv-1", host)))
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost("conv-1", host))
+        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId(conversationKey))
         assertEquals(1, fixture.publisher.published.size)
         assertEquals(host, fixture.publisher.published.single().hostId)
     }
@@ -136,8 +137,8 @@ class ChannelHeartbeatSyncTest {
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("2026-04-10T10:06:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
-        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("2026-04-10T10:06:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
+        assertEquals("assistant-1", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
         assertTrue(fixture.publisher.published.isEmpty())
     }
 
@@ -232,8 +233,8 @@ class ChannelHeartbeatSyncTest {
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(listOf("assistant-buried"), fixture.publisher.published.map { it.messageId })
-        assertEquals("assistant-buried", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
-        assertEquals("2026-04-10T10:05:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
+        assertEquals("assistant-buried", fixture.stateStore.getLastNotifiedMessageId(ChannelSyncKey("conv-1")))
+        assertEquals("2026-04-10T10:05:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
         // The scan widened past the first full window to reach the message.
         val limits = fixture.messageRepository.latestFetchLimits
         assertTrue(limits.size >= 2)
@@ -267,7 +268,7 @@ class ChannelHeartbeatSyncTest {
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertTrue(fixture.publisher.published.isEmpty())
-        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
+        assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt(ChannelSyncKey("conv-1")))
     }
 
     private fun createFixture(hostId: String? = null, isCurrent: () -> Boolean = { true }): Fixture {

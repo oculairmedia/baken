@@ -1,13 +1,16 @@
 package com.letta.mobile.channel.push
 
 import android.content.Context
+import android.os.Build
 import android.content.pm.PackageManager
 import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.data.push.PushDistributorInfo
 import com.letta.mobile.data.push.PushTransportRegistrar
+import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.unifiedpush.android.connector.UnifiedPush
 import org.unifiedpush.android.connector.data.ResolvedDistributor
+import org.unifiedpush.android.connector.data.PushEndpoint
 import javax.inject.Inject
 
 class AndroidPushRegistrar @Inject constructor(
@@ -30,6 +33,12 @@ class AndroidPushRegistrar @Inject constructor(
     }
 
     override fun unregister(instance: String) = UnifiedPush.unregister(context, instance)
+
+    internal fun subscription(endpoint: PushEndpoint): WebPushSubscriptionRequest? {
+        val keys = endpoint.pubKeySet ?: return null
+        if (endpoint.url.isBlank() || keys.pubKey.isBlank() || keys.auth.isBlank()) return null
+        return WebPushSubscriptionRequest(endpoint.url, keys.pubKey, keys.auth, Build.MODEL)
+    }
 
     @Suppress("DEPRECATION")
     private fun applicationLabel(packageId: String): String = try {

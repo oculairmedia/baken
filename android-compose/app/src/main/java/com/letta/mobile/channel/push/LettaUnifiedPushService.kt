@@ -1,6 +1,7 @@
 package com.letta.mobile.channel.push
 
 import com.letta.mobile.data.push.PushIngress
+import com.letta.mobile.data.push.PushInstance
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.unifiedpush.android.connector.FailedReason
@@ -23,11 +24,11 @@ class LettaUnifiedPushService : PushService(), PushIngress {
     }
 
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) =
-        transport.endpoint(instance, endpoint.url, endpoint.pubKeySet?.pubKey, endpoint.pubKeySet?.auth)
+        transport.endpoint(PushInstance(instance), endpoint)
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) = onUnregistered(instance)
 
-    override fun onUnregistered(instance: String) = transport.lost(instance)
+    override fun onUnregistered(instance: String) = transport.lost(PushInstance(instance))
 
-    override fun onTempUnavailable(instance: String) = transport.temporarilyUnavailable(instance)
+    override fun onTempUnavailable(instance: String) = transport.temporarilyUnavailable(PushInstance(instance))
 }
