@@ -7,22 +7,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.avatar.core.model.MascotPalette
@@ -45,17 +50,21 @@ class MascotPickerRotationUiTest {
         start: Int,
         written: MutableList<MascotIdentity>,
         dark: Boolean = true,
+        width: Int = 360,
+        fontScale: Float = 1f,
         body: ComposeUiTest.() -> Unit,
     ) =
-        runDesktopComposeUiTest(width = 420, height = 640) {
+        runDesktopComposeUiTest(width = width, height = 640) {
             setContent {
                 SharedMaterialTheme(darkTheme = dark) {
                     var identity by remember {
                         mutableStateOf(MascotIdentity(MascotShape.CLOUD, MascotPalette.TEAL, rotationDegrees = start))
                     }
-                    val frame = Modifier.background(MaterialTheme.colorScheme.surface).width(360.dp)
+                    val frame = Modifier.background(MaterialTheme.colorScheme.surface).width(width.dp)
                     Box(frame.padding(LettaDimens.Space.lg)) {
-                        MascotPicker(identity, onChange = { identity = it; written += it })
+                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                            MascotPicker(identity, onChange = { identity = it; written += it })
+                        }
                     }
                 }
             }
@@ -106,11 +115,24 @@ class MascotPickerRotationUiTest {
     }
 
     @Test
+    fun choicesStaySelectableAtNarrowWidthAndLargeText() {
+        val written = mutableListOf<MascotIdentity>()
+        picker(start = 90, written = written, width = 320, fontScale = 2f) {
+            onNodeWithContentDescription("cloud").assertIsSelected()
+            onNodeWithContentDescription("rounded square").performClick().assertIsSelected()
+            onNodeWithContentDescription("Blue").performClick().assertIsSelected()
+            assertEquals(MascotIdentity(MascotShape.ROUNDED_SQUARE, MascotPalette.BLUE, rotationDegrees = 90), written.last())
+            assertEquals(2, written.size)
+        }
+    }
+
+    @Test
     fun rendersDarkAndLight() {
-        listOf(true, false).forEach { dark ->
-            picker(start = 240, written = mutableListOf(), dark = dark) {
+        for (width in listOf(320, 412)) for (dark in listOf(true, false)) {
+            val fontScale = if (width == 320) 2f else 1f
+            picker(start = 240, written = mutableListOf(), dark = dark, width = width, fontScale = fontScale) {
                 val image = onRoot().captureToImage().toAwtImage()
-                val name = "mascot-picker-${if (dark) "dark" else "light"}.png"
+                val name = "mascot-picker-$width-${if (dark) "dark" else "light"}.png"
                 val out = File("build/mascot-picker-snapshots").apply { mkdirs() }.resolve(name)
                 ImageIO.write(image, "png", out)
                 assertTrue(out.length() > 0)

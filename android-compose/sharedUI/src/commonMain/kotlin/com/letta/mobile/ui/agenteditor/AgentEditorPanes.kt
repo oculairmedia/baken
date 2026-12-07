@@ -3,6 +3,8 @@ package com.letta.mobile.ui.agenteditor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,10 +59,16 @@ internal fun AgentEditorPaneHost(pane: AgentEditorPane, inputs: AgentEditorPaneI
 @Composable
 private fun MascotPane(identity: AgentEditorIdentity, onClose: () -> Unit) {
     LettaPane(LettaPaneKind.Modal, onDismiss = onClose, title = "Mascot", testTag = AgentEditorPageTags.MASCOT_PANE) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xl)) {
-            MascotPicker(identity = identity.current, onChange = identity.onChange)
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End).padding(vertical = LettaDimens.Space.sm)) { Text("Done") }
-        }
+        MascotPicker(
+            identity = identity.current,
+            onChange = identity.onChange,
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.lg),
+        )
+        TextButton(
+            onClick = onClose,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.sm),
+        ) { Text("Done") }
     }
 }
 

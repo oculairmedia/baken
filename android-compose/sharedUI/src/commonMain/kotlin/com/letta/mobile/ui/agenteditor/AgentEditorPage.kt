@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.agenteditor.AgentCreated
 import com.letta.mobile.data.agenteditor.AgentEditorActions
@@ -53,7 +52,6 @@ import com.letta.mobile.ui.shell.header.HeaderTitle
 import com.letta.mobile.ui.shell.header.ShellHeader
 import com.letta.mobile.ui.shell.scaffold.LettaPageScaffold
 import com.letta.mobile.ui.theme.LettaDimens
-import com.letta.mobile.ui.theme.tokens.LettaTextAccents
 
 /** Test handles of the agent editor page. */
 object AgentEditorPageTags {
@@ -130,7 +128,7 @@ fun AgentEditorPage(
 @Composable
 private fun AgentEditorHeader(state: AgentEditorState, actions: AgentEditorActions, options: AgentEditorPageOptions) {
     ShellHeader(
-        title = HeaderTitle.Text(if (state.creating) "New agent" else "Edit agent", subtitle = state.agent?.name),
+        title = HeaderTitle.Text(if (state.creating) "New agent" else "Edit agent"),
         controls = HeaderControls(
             nav = options.onBack?.let { HeaderNav.Back(it) } ?: HeaderNav.None,
             actions = listOf(HeaderAction.Custom { AgentEditorSaveButton(state, actions, options) }),
@@ -248,7 +246,7 @@ private fun rememberAgentEditorCwd(inputs: AgentEditorBodyInputs): AgentEditorCw
     )
 }
 
-/** The agent as it looks, its name beside it; in a host that frames the page, the Save too. */
+/** A live appearance preview, and Save when the surrounding host owns the header. */
 @Composable
 private fun AgentEditorHero(inputs: AgentEditorBodyInputs, onOpen: (AgentEditorPane) -> Unit) {
     val identity = inputs.identity.current
@@ -264,18 +262,11 @@ private fun AgentEditorHero(inputs: AgentEditorBodyInputs, onOpen: (AgentEditorP
             onClick = { onOpen(AgentEditorPane.Mascot) },
             fallback = { MascotShapeGlyph(identity.shape, identity.argb, HeroSize) },
         )
-        Column(Modifier.weight(1f)) {
-            Text(
-                inputs.state.form.name.ifBlank { if (inputs.state.creating) "New agent" else "Unnamed agent" },
-                style = LettaTextAccents.titleLargeSemibold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            inputs.state.modelOption?.label?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (inputs.options.embedded) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                AgentEditorSaveButton(inputs.state, inputs.actions, inputs.options)
             }
         }
-        if (inputs.options.embedded) AgentEditorSaveButton(inputs.state, inputs.actions, inputs.options)
     }
 }
 

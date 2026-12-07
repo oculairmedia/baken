@@ -18,6 +18,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -162,6 +164,7 @@ class AgentEditorPageTest {
         editor(RecordingBackend(ada, listOf(search, linear)), AgentEditorMode.Edit("a-1"))
 
         onNodeWithTag(ShellHeaderTags.TITLE).assertTextContains("Edit agent")
+        onAllNodesWithText("Ada").assertCountEquals(1) // The editable Name, not a heading or preview.
         listOf(
             AgentEditorSectionKeys.IDENTITY,
             AgentEditorSectionKeys.MODEL,
@@ -250,6 +253,17 @@ class AgentEditorPageTest {
 
         assertEquals(listOf("a-1"), backend.deleted)
         assertTrue(outcome.deleted)
+    }
+
+    @Test
+    fun mascotDoneReturnsToTheEditorWithoutSavingTheForm() = runComposeUiTest {
+        val backend = RecordingBackend(ada, listOf(search))
+        editor(backend, AgentEditorMode.Edit("a-1"))
+        row("mascot").performScrollTo().performClick()
+        onNodeWithTag(AgentEditorPageTags.MASCOT_PANE).assertExists()
+        onNodeWithText("Done").performClick()
+        onNodeWithTag(AgentEditorPageTags.MASCOT_PANE).assertDoesNotExist()
+        assertTrue(backend.updates.isEmpty())
     }
 
     @Test
