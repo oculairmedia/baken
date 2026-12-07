@@ -1,6 +1,5 @@
 package com.letta.mobile.data.desktop.lifecycle
 
-import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.util.Telemetry
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.systeminfo.SystemInfo
@@ -29,19 +28,6 @@ object NativeDesktopLifecycle : DesktopLifecycle {
     override fun connectivity(): Flow<Boolean?> = SystemInfo.connectivityFlow().map { info ->
         info.isConnected.takeUnless { info.level == ConnectivityLevel.UNKNOWN }
     }.distinctUntilChanged()
-}
-
-/** The same persisted preference drives the Settings switch and the next login launch. */
-class LoginWindowPreference(private val store: SecureSettingsStore) {
-    var startHidden: Boolean
-        get() = store.getString(KEY).toBoolean()
-        set(value) = store.putString(KEY, value.toString())
-
-    fun initiallyVisible(lifecycle: DesktopLifecycle): Boolean = !startHidden || !lifecycle.wasStartedAtLogin()
-
-    private companion object {
-        const val KEY = "desktop.startMinimizedAtLogin"
-    }
 }
 
 /** Keeps activation requests made before the main window was attached. */

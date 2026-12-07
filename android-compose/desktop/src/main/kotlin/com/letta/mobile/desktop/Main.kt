@@ -1,6 +1,6 @@
 package com.letta.mobile.desktop
 
-import com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference
+import com.letta.mobile.data.clientstore.LoginWindowPreference
 import com.letta.mobile.ui.window.rememberDesktopWindowState
 import com.letta.mobile.ui.components.beam.telemetry.installBeamShaderTelemetry
 import com.letta.mobile.data.canvas.bubble.CanvasBubbleLayout

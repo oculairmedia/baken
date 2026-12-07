@@ -1,8 +1,7 @@
 package com.letta.mobile.desktop
 
+import com.letta.mobile.data.clientstore.LoginWindowPreference
 import com.letta.mobile.data.desktop.lifecycle.DesktopLoginStatus
-import com.letta.mobile.data.desktop.lifecycle.LoginWindowPreference
-import com.letta.mobile.data.desktop.lifecycle.DesktopSystemSnapshot
 import com.letta.mobile.data.desktop.lifecycle.DesktopSystemSnapshot
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.data.update.DesktopUpdatePhase

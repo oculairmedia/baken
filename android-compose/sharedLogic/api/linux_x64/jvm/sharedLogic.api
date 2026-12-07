@@ -18638,6 +18638,13 @@ public final class com/letta/mobile/data/clientstore/HostAppearanceOverKt {
 	public static synthetic fun hostAppearanceOver$default (Lcom/letta/mobile/data/shellstate/shared/ShellStateLink;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/shellstate/LegacyAppearance;ILjava/lang/Object;)Lcom/letta/mobile/data/shellstate/HostAppearance;
 }
 
+public final class com/letta/mobile/data/clientstore/LoginWindowPreference {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public final fun getStartHidden ()Z
+	public final fun initiallyVisible (Lcom/letta/mobile/data/desktop/lifecycle/DesktopLifecycle;)Z
+	public final fun setStartHidden (Z)V
+}
+
 public final class com/letta/mobile/data/clientstore/ShellStateCacheStore : com/letta/mobile/data/clientstore/DisposableCache, com/letta/mobile/data/shellstate/ShellStateSnapshotCache {
 	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
 	public fun clear ()V
@@ -24428,13 +24435,6 @@ public final class com/letta/mobile/data/desktop/lifecycle/DesktopWindowRestore 
 	public final fun attach (Lkotlin/jvm/functions/Function0;)V
 	public final fun getRestoreRequested ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun show ()V
-}
-
-public final class com/letta/mobile/data/desktop/lifecycle/LoginWindowPreference {
-	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
-	public final fun getStartHidden ()Z
-	public final fun initiallyVisible (Lcom/letta/mobile/data/desktop/lifecycle/DesktopLifecycle;)Z
-	public final fun setStartHidden (Z)V
 }
 
 public final class com/letta/mobile/data/desktop/lifecycle/NativeDesktopLifecycle : com/letta/mobile/data/desktop/lifecycle/DesktopLifecycle {
