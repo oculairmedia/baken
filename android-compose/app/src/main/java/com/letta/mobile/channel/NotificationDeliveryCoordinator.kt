@@ -40,6 +40,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
     private val publisher: IChannelNotificationPublisher,
     private val attentionPrefs: AttentionPrefsRepository,
 ) : NotificationDelivery {
+    @Synchronized
     override fun submit(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision {
         val notificationId = candidate.notificationIdentity
             ?: return candidate.suppressed(NotificationSuppressionReason.MissingIdentity)
@@ -63,7 +64,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
             return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
         }
 
-        if (syncStateStore.getLastNotifiedMessageId(candidate.conversationId) == notificationId) {
+        if (syncStateStore.wasNotified(candidate.conversationId, notificationId)) {
             return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
         }
 

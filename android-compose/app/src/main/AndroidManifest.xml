@@ -133,6 +133,14 @@
             android:exported="false" />
 
         <service
+            android:name="com.letta.mobile.channel.push.LettaUnifiedPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name="com.letta.mobile.channel.ChatPushService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />

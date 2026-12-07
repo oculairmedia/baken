@@ -88,7 +88,7 @@ class ChannelHeartbeatSync @Inject constructor(
 
         if (previousProcessedAt == null) {
             syncStateStore.setProcessedLastActivityAt(conversationId, lastActivityAt)
-            scan.latestNotifiable?.id?.let { syncStateStore.setLastNotifiedMessageId(conversationId, it) }
+            scan.latestNotifiable?.notificationId()?.let { syncStateStore.setLastNotifiedMessageId(conversationId, it) }
             return
         }
 
@@ -99,7 +99,7 @@ class ChannelHeartbeatSync @Inject constructor(
                     agentId = conversation.agentId.value,
                     agentName = agentName,
                     conversationSummary = conversation.summary,
-                    messageId = latestNotifiable.id,
+                    messageId = latestNotifiable.notificationId(),
                     runId = latestNotifiable.runId,
                     source = NotificationCandidateSource.HeartbeatFallback,
                     phase = NotificationCandidatePhase.Settled,
@@ -196,3 +196,5 @@ class ChannelHeartbeatSync @Inject constructor(
         )
     }
 }
+
+private fun ConversationInspectorMessage.notificationId(): String = logicalMessageId?.takeIf(String::isNotBlank) ?: id

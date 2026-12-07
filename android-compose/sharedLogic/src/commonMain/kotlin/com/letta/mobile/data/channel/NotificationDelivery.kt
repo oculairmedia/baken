@@ -31,6 +31,7 @@ enum class NotificationCandidateSource {
     TimelineIngestion,
     NotificationReplyStream,
     HeartbeatFallback,
+    WebPush,
 }
 
 enum class NotificationCandidatePhase {

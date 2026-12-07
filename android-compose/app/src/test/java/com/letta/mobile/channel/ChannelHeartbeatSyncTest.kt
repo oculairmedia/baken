@@ -66,7 +66,7 @@ class ChannelHeartbeatSyncTest {
     }
 
     @Test
-    fun `heartbeat fallback does not duplicate message already notified by realtime coordinator path`() = runTest {
+    fun `heartbeat does not duplicate a logical message already notified by Web Push`() = runTest {
         val fixture = createFixture()
         fixture.sync.run()
         fixture.conversations.clear()
@@ -79,14 +79,23 @@ class ChannelHeartbeatSyncTest {
             )
         )
         fixture.messagesByConversation["conv-1"] = listOf(
-            ConversationInspectorMessage(id = "assistant-2", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Already delivered"),
+            ConversationInspectorMessage(
+                id = "stored-assistant-2",
+                messageType = "assistant_message",
+                date = null,
+                runId = null,
+                stepId = null,
+                otid = null,
+                summary = "Already delivered",
+                logicalMessageId = "logical-assistant-2",
+            ),
         )
-        fixture.stateStore.setLastNotifiedMessageId("conv-1", "assistant-2")
+        fixture.stateStore.setLastNotifiedMessageId("conv-1", "logical-assistant-2")
 
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
+        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
         assertTrue(fixture.publisher.published.isEmpty())
     }
 

@@ -2,7 +2,9 @@ package com.letta.mobile.startup
 
 import android.app.Application
 import android.util.Log
+import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.di.DefaultDispatcher
+import dagger.Lazy
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,11 +22,13 @@ import javax.inject.Singleton
 class AppStartupCoordinator @Inject constructor(
     private val actions: AppStartupActions,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
+    private val pushTransport: Lazy<PushTransportStartup>,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     fun start(application: Application) {
         scope.launch {
+            pushTransport.get().start(scope)
             runStartupTasks(application)
         }
         // Its own coroutine: it follows the host until the process ends, so it must not hold up the tasks above.
@@ -33,15 +37,7 @@ class AppStartupCoordinator @Inject constructor(
         }
     }
 
-    /**
-     * Runs the startup work; [start] calls this on the background dispatcher.
-     *
-     * [criticalPathWarmups] start first and run concurrently with the ordered
-     * [startupTasks]: they build singletons the first Activity frame needs, so they
-     * must not queue behind unrelated work (letta-mobile-wyo3p). `UNDISPATCHED`
-     * makes each warm-up begin before the ordered tasks; it only runs until the
-     * warm-up's first suspension (its switch to the IO dispatcher).
-     */
+    /** Critical warmups start concurrently with the ordered tasks, without delaying the first Activity. */
     suspend fun runStartupTasks(application: Application): Unit = coroutineScope {
         criticalPathWarmups().forEach { task ->
             launch(start = CoroutineStart.UNDISPATCHED) { runTask(task) }

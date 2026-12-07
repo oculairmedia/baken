@@ -4,6 +4,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.letta.mobile.data.channel.CurrentConversationTracker
 import com.letta.mobile.data.notify.ApprovalAttentionMonitor
+import com.letta.mobile.data.notify.AttentionDecision
+import com.letta.mobile.data.notify.AttentionEvent
 import com.letta.mobile.data.notify.AttentionFocus
 import com.letta.mobile.data.notify.AttentionGate
 import com.letta.mobile.data.notify.AttentionPrefsRepository
@@ -18,8 +20,6 @@ import javax.inject.Singleton
  * the shared [AttentionGate] and posts with [ApprovalNotificationPublisher]. The person counts as
  * looking only while the app is in the foreground with that conversation on screen.
  *
- * Process-scoped: [ChatPushService] runs [watch] for as long as it lives, which is what keeps the
- * process (and the chat that is waiting) alive in the background.
  */
 @Singleton
 class AndroidApprovalAttention @Inject constructor(
@@ -33,10 +33,15 @@ class AndroidApprovalAttention @Inject constructor(
 
     suspend fun watch() {
         publisher.ensureChannel()
-        ApprovalAttentionMonitor(gate).watch(runs.runs) { event ->
-            val agentName = agentRepository.agents.value.firstOrNull { it.id.value == event.agentId }?.name
-            publisher.publish(event, agentName)
-        }
+        ApprovalAttentionMonitor(gate).watch(runs.runs) { event -> publish(event, null) }
+    }
+    fun submit(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
+        if (gate.decide(event) is AttentionDecision.Post) publish(event, agentName)
+    }
+
+    private fun publish(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
+        val name = agentName ?: agentRepository.agents.value.firstOrNull { it.id.value == event.agentId }?.name
+        publisher.publish(event, name)
     }
 }
 

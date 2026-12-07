@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private data class InspectorEnvelope(
     val id: String,
+    val logicalMessageId: String?,
     val messageType: String,
     val date: String?,
     val runId: String?,
@@ -37,6 +38,7 @@ private data class InspectorEnvelope(
             otid = otid,
             summary = summary,
             detailLines = baseDetails + extraDetails,
+            logicalMessageId = logicalMessageId,
         )
 }
 
@@ -49,6 +51,7 @@ private fun LettaMessage.inspectorEnvelope(): InspectorEnvelope {
     }
     return InspectorEnvelope(
         id = id,
+        logicalMessageId = logicalMessageId,
         messageType = messageType,
         date = date,
         runId = runId,
