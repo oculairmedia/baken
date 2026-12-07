@@ -79,7 +79,7 @@ private fun InetAddress.isAllowed(allowPrivate: Boolean): Boolean {
 private fun publicV4(bytes: List<Int>, allowPrivate: Boolean): Boolean {
     val (a, b, c) = bytes
     return when {
-        isPrivateV4(a, b) -> allowPrivate
+        bytes.isPrivateV4() -> allowPrivate
         a == 0 || a == 127 || a >= 224 -> false
         a == 100 && b in 64..127 -> false
         a == 169 && b == 254 -> false
@@ -98,21 +98,25 @@ private val reservedV4Prefixes = setOf(
     Triple(203, 0, 113),
 )
 
-private fun isPrivateV4(a: Int, b: Int): Boolean = when (a) {
-    10 -> true
-    172 -> b in 16..31
-    192 -> b == 168
-    else -> false
+private fun List<Int>.isPrivateV4(): Boolean {
+    val (a, b) = this
+    return when (a) {
+        10 -> true
+        172 -> b in 16..31
+        192 -> b == 168
+        else -> false
+    }
 }
 
 private fun publicV6(bytes: List<Int>, allowPrivate: Boolean): Boolean {
-    val (a, b, c) = bytes
+    val a = bytes.first()
     if (a in 0xfc..0xfd) return allowPrivate
     if (a !in 0x20..0x3f) return false
-    return !isV6ProtocolAssignment(a, b, c) && !isV6Documentation(a, b, c, bytes[3])
+    return !bytes.isV6ProtocolAssignment() && !bytes.isV6Documentation()
 }
 
-private fun isV6ProtocolAssignment(a: Int, b: Int, c: Int): Boolean {
+private fun List<Int>.isV6ProtocolAssignment(): Boolean {
+    val (a, b, c) = this
     if (a != 0x20) return false
     return when (b) {
         0x01 -> c < 2 // IETF protocol assignments, including Teredo.
@@ -121,8 +125,11 @@ private fun isV6ProtocolAssignment(a: Int, b: Int, c: Int): Boolean {
     }
 }
 
-private fun isV6Documentation(a: Int, b: Int, c: Int, d: Int): Boolean = when (a) {
-    0x20 -> b == 0x01 && c == 0x0d && d == 0xb8
-    0x3f -> b == 0xff
-    else -> false
+private fun List<Int>.isV6Documentation(): Boolean {
+    val (a, b, c, d) = this
+    return when (a) {
+        0x20 -> b == 0x01 && c == 0x0d && d == 0xb8
+        0x3f -> b == 0xff
+        else -> false
+    }
 }
