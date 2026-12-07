@@ -187,45 +187,45 @@ class MemoryGraphTuningTest {
     }
 
     @Test
-    fun theDefaultsAreTheDevWindowsTunedPreset() {
+    fun theDefaultsStayInsideTheStableRange() {
         val tuning = MemoryGraphTuning()
+        // The layout's shape keeps the tuned preset.
         assertEquals(3258.427f, tuning.repulsion)
         assertEquals(2.30476f, tuning.chargeOf(MemoryGraphNodeKind.Agent))
-        assertEquals(2.469569f, tuning.chargeOf(MemoryGraphNodeKind.Channel))
         assertEquals(319.5302f, tuning.lengthOf(MemoryGraphEdgeKind.Remembers))
         assertEquals(400f, tuning.lengthOf(MemoryGraphEdgeKind.Runs))
-        assertEquals(0.009868421f, tuning.stiffnessOf(MemoryGraphEdgeKind.Remembers))
-        assertEquals(0.9636452f, tuning.stiffnessOf(MemoryGraphEdgeKind.Runs))
-        assertEquals(2.532479f, tuning.naturalness)
-        assertEquals(listOf(0.1143593f, 0.2659934f, 9.738071f, 17.76639f), listOf(
-            tuning.sparseDamping, tuning.crowdedDamping, tuning.sparseMaxSpeed, tuning.crowdedMaxSpeed,
-        ))
-        assertEquals(listOf(133.427f, 2.6f, 0.1674255f, 0.197184f), listOf(
-            tuning.repulsionCutoff, tuning.collisionPadding, tuning.collisionStrength, tuning.collisionMaxShare,
-        ))
-        assertEquals(0.4892225f, tuning.radiusScaleOf(MemoryGraphNodeKind.Memory))
-        val springs = listOf(tuning.degreeScaling, tuning.hubSpokeStrength, tuning.clusterStrength)
-        assertEquals(listOf(0.4314984f, 0.1675245f, 0.07654494f), springs)
-        val labels = listOf(tuning.labelZoomThreshold, tuning.labelFontScale, tuning.settleSpeed)
-        assertEquals(listOf(4.605883f, 0.8976716f, 0.1170412f), labels)
-        // Knobs that count frames, nodes or links are whole numbers.
+        // Both ends of an edge move, so a stiffness above 0.5 (with its spread) overshoots and rings.
+        MemoryGraphEdgeKind.entries.forEach { kind ->
+            val stiffest = tuning.stiffnessOf(kind) * (1f + tuning.linkStiffnessSpread * tuning.naturalness)
+            assertTrue(stiffest <= STABLE_STIFFNESS, "$kind stiffness reaches $stiffest")
+        }
+        // Collision pushing more than the whole overlap bounces nodes off each other.
+        assertTrue(tuning.collisionStrength < 1f && tuning.crowdedCollisionStrength < 1f, "collision overshoots")
+        assertEquals(1f, tuning.naturalness, "spreads apply as set")
+        assertTrue(tuning.sparseCooling, "a star cools, so an oscillation dies away")
+        assertTrue(tuning.barnesHutTheta <= 1f, "Barnes-Hut at theta ${tuning.barnesHutTheta} is too coarse")
+        assertTrue(tuning.pinBackend && tuning.clusterEnabled && tuning.seededLayout && tuning.labelCulling)
+        // Knobs that count frames, steps, nodes or links are whole numbers.
         val whole = listOf(
             tuning.barnesHutAbove, tuning.barnesHutRebuildFrames, tuning.coolingFrames, tuning.maxFramesPerHeat,
-            tuning.labelMinDegree, tuning.labelAllUnderNodes, tuning.labelHysteresisCount, tuning.labelCullInterval,
+            tuning.stepsPerSecond, tuning.labelMinDegree, tuning.labelAllUnderNodes, tuning.labelHysteresisCount,
+            tuning.labelCullInterval,
         )
-        assertEquals(listOf(300f, 19f, 437f, 830f, 11f, 21f, 3f, 8f), whole)
-        assertTrue(tuning.pinBackend && tuning.clusterEnabled && tuning.seededLayout && tuning.labelCulling)
+        assertTrue(whole.all { it == kotlin.math.floor(it) }, "whole-number knobs: $whole")
     }
 
     @Test
     fun theCopiedKotlinBuildsTheSameTuning() {
-        // Every field the copy names, back through the same JSON a dev store keeps.
+        // Round-trip through the dev store JSON and spot-check the Copy Kotlin output.
         val tuned = MemoryGraphTuning()
         assertEquals(tuned, MemoryGraphTunings.decode(MemoryGraphTunings.encode(tuned)))
         val source = MemoryGraphTunings.kotlinSource(tuned)
         assertTrue("    repulsion = 3258.427f," in source)
-        assertTrue("    coolingFrames = 437.0f," in source)
-        assertTrue("MemoryGraphEdgeKind.Remembers to 0.009868421f" in source)
+        assertTrue("    coolingFrames = 240.0f," in source)
+        assertTrue("    maxFramesPerHeat = 300.0f," in source)
+        assertTrue("    stepsPerSecond = 30.0f," in source)
+        assertTrue("    sparseCooling = true," in source)
+        assertTrue("MemoryGraphEdgeKind.Remembers to 0.1f" in source)
     }
 
     @Test
@@ -571,3 +571,5 @@ class MemoryGraphTuningTest {
         const val SEED = 11
     }
 }
+
+private const val STABLE_STIFFNESS = 0.5f

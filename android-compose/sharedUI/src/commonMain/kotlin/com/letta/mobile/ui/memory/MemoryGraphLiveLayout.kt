@@ -36,6 +36,9 @@ internal class MemoryGraphLiveLayout {
 
     private var physics: MemoryGraphPhysics? = null
 
+    // Set by a drag: the next frame steps whatever the step rate.
+    private var stepNow = false
+
     /** Nothing is moving: [layout] is where nodes will stay until the next drag or graph change. */
     val isSettled: Boolean get() = physics?.isHot != true
     private val wakes = Channel<Unit>(Channel.CONFLATED)
@@ -91,6 +94,8 @@ internal class MemoryGraphLiveLayout {
         val sim = physics ?: return
         sim.pin(id, point)
         layout = sim.snapshot()
+        // A drag steps on the next frame, so the dragged node never waits for the step rate.
+        stepNow = true
         wake()
     }
 
@@ -99,17 +104,47 @@ internal class MemoryGraphLiveLayout {
         wake()
     }
 
-    /** Tick once per frame while hot; park between heats. Runs for the canvas's lifetime. */
+    /**
+     * Step the simulation at the tuning's steps per second while hot, drawing positions eased between
+     * the last two steps on every frame in between; park between heats. Each step starts from what is
+     * on screen, so a dragged node follows the pointer at once. Runs for the canvas's lifetime.
+     */
     suspend fun run() {
         while (true) {
             wakes.receive()
-            while (physics?.isHot == true) {
-                withFrameNanos { }
-                val sim = physics ?: break
-                sim.tick()
-                layout = sim.snapshot()
+            var from = layout
+            var to = layout
+            var steppedAt = NOT_STEPPED
+            var stepping: MemoryGraphPhysics? = null
+            while (physics?.isHot == true || steppedAt != NOT_STEPPED && layout != to) {
+                val now = withFrameNanos { it }
+                val interval = stepIntervalNanos()
+                val sim = physics
+                if (sim !== stepping) {
+                    // A new simulation (a new graph or tuning) starts from what it put on screen.
+                    stepping = sim
+                    from = layout
+                    to = layout
+                    steppedAt = NOT_STEPPED
+                }
+                val due = stepNow || steppedAt == NOT_STEPPED || now - steppedAt >= interval
+                if (sim != null && sim.isHot && due) {
+                    stepNow = false
+                    from = layout
+                    sim.tick()
+                    to = sim.snapshot()
+                    steppedAt = now
+                }
+                val progress = if (interval <= 0L) 1f else ((now - steppedAt).toFloat() / interval).coerceIn(0f, 1f)
+                layout = if (progress >= 1f) to else from.easedTo(to, progress)
             }
         }
+    }
+
+    /** Nanoseconds between steps; 0 steps every frame. */
+    private fun stepIntervalNanos(): Long {
+        val steps = tuning.stepsPerSecond
+        return if (steps <= 0f) 0L else (NANOS_PER_SECOND / steps).toLong()
     }
 
     private fun wake() {
@@ -172,4 +207,16 @@ internal object MemoryNodeLooks {
 
     private fun blocksById(memory: MemoryParityState): Map<String, MemoryParityItem.MemoryBlock> =
         memory.sections.flatMap { it.items }.filterIsInstance<MemoryParityItem.MemoryBlock>().associateBy { it.id }
+}
+
+private const val NOT_STEPPED = Long.MIN_VALUE
+private const val NANOS_PER_SECOND = 1_000_000_000f
+
+/** Positions [fraction] of the way from these to [to]'s; a node only one side has is drawn where that side puts it. */
+private fun MemoryGraphLayout.easedTo(to: MemoryGraphLayout, fraction: Float): MemoryGraphLayout {
+    val eased = to.positions.mapValues { (id, end) ->
+        val start = positions[id] ?: return@mapValues end
+        MemoryGraphPoint(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
+    }
+    return MemoryGraphLayout(eased, to.bounds)
 }
