@@ -1,8 +1,12 @@
 package com.letta.mobile.ui.shell.workspace
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +57,13 @@ internal fun ShellHistoryButtons(history: ShellHistoryControls) {
 private fun ShellHistoryButton(icon: LettaButtonIcon, enabled: Boolean, onClick: () -> Unit, tag: String) {
     val host = LocalLettaHost.current
     val size = if (host.input == LettaInput.Touch) LettaDimens.Control.minTouchTarget else LettaDimens.Control.iconButtonLg
+    val glyph = icon.glyph.copy(tint = MaterialTheme.colorScheme.historyArrowTint(enabled))
     host.tooltip(icon.contentDescription) {
-        LettaIconButton(icon.copy(size = size), onClick, Modifier.testTag(tag), enabled = enabled)
+        LettaIconButton(icon.copy(size = size, glyph = glyph), onClick, Modifier.testTag(tag), enabled = enabled)
     }
+}
+
+internal fun ColorScheme.historyArrowTint(enabled: Boolean): Color {
+    val foreground = if (onSurface.luminance() > surfaceContainerLow.luminance()) Color.White else onSurface
+    return if (enabled) foreground else foreground.copy(alpha = LettaDimens.Alpha.disabled)
 }
