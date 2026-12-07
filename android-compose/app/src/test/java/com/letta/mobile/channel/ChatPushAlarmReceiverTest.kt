@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.work.ListenableWorker
+import androidx.work.WorkerParameters
 import com.letta.mobile.data.push.PushTransport
 import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.clientstore.BackgroundPushPreferences
@@ -79,6 +81,46 @@ class ChatPushAlarmReceiverTest {
     }
 
     @Test
+    fun unresolvedAutomaticDeliverySkipsAQueuedAlarmAndHeartbeat() = runTest {
+        val transport = MutableStateFlow<PushTransportStatus>(PushTransportStatus.Resolving)
+        val delivery = bindDelivery(BackgroundPushPreference.Auto, transport)
+        val worker = ChannelHeartbeatWorker(context, mockk<WorkerParameters>(relaxed = true))
+
+        fireRecoveryAlarm()
+
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        verifyFallbackCancelled()
+
+        transport.value = PushTransportStatus.Active("Distributor", isEmbeddedFcm = false)
+        delivery.reconcile(activityResumed = true)
+
+        verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(any(), any(), any()) }
+        verify(exactly = 0) { ContextCompat.startForegroundService(context, any()) }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun automaticFallbackStartsOnlyAfterStartupFindsNoRegistration() = runTest {
+        val status = MutableStateFlow<PushTransportStatus>(PushTransportStatus.Resolving)
+        val heartbeat = mockk<ChannelHeartbeatScheduler>(relaxed = true)
+        val delivery = bindDelivery(BackgroundPushPreference.Auto, status, heartbeat)
+
+        delivery.reconcile(activityResumed = true)
+        delivery.start(backgroundScope)
+        runCurrent()
+
+        verify(exactly = 0) { heartbeat.schedule() }
+        verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(any(), any(), any()) }
+        verify(exactly = 0) { ContextCompat.startForegroundService(context, any()) }
+
+        status.value = PushTransportStatus.Unconfigured
+        runCurrent()
+
+        verify(exactly = 1) { heartbeat.schedule() }
+        verify(exactly = 1) { alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, any(), alarmIntent) }
+    }
+
+    @Test
     fun disabledDeliveryCancelsTheAlarmEvenWithoutARegisteredSubscription() {
         bindDelivery(BackgroundPushPreference.Disabled, PushTransportStatus.Unconfigured)
 
@@ -134,12 +176,22 @@ class ChatPushAlarmReceiverTest {
         assertEquals(1, effects.count { it == "start" })
     }
 
-    private fun bindDelivery(mode: BackgroundPushPreference, status: PushTransportStatus) {
+    private fun bindDelivery(mode: BackgroundPushPreference, status: PushTransportStatus) =
+        bindDelivery(mode, MutableStateFlow(status))
+
+    private fun bindDelivery(
+        mode: BackgroundPushPreference,
+        status: MutableStateFlow<PushTransportStatus>,
+        heartbeat: ChannelHeartbeatScheduler = mockk(relaxed = true),
+    ): AndroidBackgroundPush {
         val settings = BackgroundPushPreferences(InMemorySecureSettingsStore()).apply { set(mode) }
         val transport = mockk<PushTransport>()
-        every { transport.status } returns MutableStateFlow(status)
-        val delivery = AndroidBackgroundPush(context, transport, settings, mockk(), mockk(), mockk())
+        every { transport.status } returns status
+        coEvery { transport.setEnabled(any()) } returns Unit
+        every { context.stopService(any()) } returns false
+        val delivery = AndroidBackgroundPush(context, transport, settings, heartbeat, mockk(relaxed = true), PushTransportStartup { })
         every { context.backgroundPushController() } returns delivery
+        return delivery
     }
 
     private fun fireRecoveryAlarm() {
