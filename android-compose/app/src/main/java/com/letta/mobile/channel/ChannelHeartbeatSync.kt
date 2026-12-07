@@ -61,7 +61,7 @@ class ChannelHeartbeatSync @Inject constructor(
         conversation: Conversation,
         agentName: String,
     ) {
-        val lastActivityAt = conversation.lastMessageAt ?: conversation.updatedAt ?: conversation.createdAt ?: return
+        val lastActivityAt = conversation.lastActivityAt ?: return
         val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, read.hostId))
         val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
@@ -162,6 +162,8 @@ class ChannelHeartbeatSync @Inject constructor(
         /** Whether the scan settled the whole gap since the processed baseline. */
         val coveredGap: Boolean,
     )
+
+    private val Conversation.lastActivityAt: String? get() = lastMessageAt ?: updatedAt ?: createdAt
 
     private fun ConversationInspectorMessage.isNotifiable(): Boolean {
         if (summary.isBlank()) {

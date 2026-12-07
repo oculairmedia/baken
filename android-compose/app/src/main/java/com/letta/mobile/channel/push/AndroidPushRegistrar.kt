@@ -36,8 +36,10 @@ class AndroidPushRegistrar @Inject constructor(
 
     internal fun subscription(endpoint: PushEndpoint): WebPushSubscriptionRequest? {
         val keys = endpoint.pubKeySet ?: return null
-        if (endpoint.url.isBlank() || keys.pubKey.isBlank() || keys.auth.isBlank()) return null
-        return WebPushSubscriptionRequest(endpoint.url, keys.pubKey, keys.auth, Build.MODEL)
+        val url = endpoint.url.takeUnless(String::isBlank) ?: return null
+        val publicKey = keys.pubKey.takeUnless(String::isBlank) ?: return null
+        val auth = keys.auth.takeUnless(String::isBlank) ?: return null
+        return WebPushSubscriptionRequest(url, publicKey, auth, Build.MODEL)
     }
 
     @Suppress("DEPRECATION")
