@@ -24,9 +24,9 @@ class WebPushEndpointValidator(
     }
 
     private fun endpointUri(url: String): URI? {
-        if (url.length > MAX_ENDPOINT_LENGTH || url.any { it <= ' ' || it >= '\u007f' }) return null
-        val uri = parseUri(url) ?: return null
-        return uri.takeIf { hasValidOrigin(it) }
+        if (url.length > MAX_ENDPOINT_LENGTH) return null
+        if (url.any { it <= ' ' || it >= '\u007f' }) return null
+        return parseUri(url)?.takeIf(::hasValidOrigin)
     }
 
     private fun lookup(host: String): List<InetAddress> = try {
@@ -37,9 +37,7 @@ class WebPushEndpointValidator(
 
     private fun hasValidOrigin(uri: URI): Boolean {
         val host = uri.host?.lowercase() ?: return false
-        if (uri.scheme != "https" || uri.rawUserInfo != null || uri.rawFragment != null) return false
-        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith('.') || '%' in host) return false
-        return uri.port == -1 || uri.port in 1..65535
+        return uri.hasHttpsAuthority() && host.isUnambiguousEndpointHost()
     }
 
     private companion object {
@@ -52,6 +50,17 @@ private fun parseUri(url: String): URI? = try {
     URI(url)
 } catch (_: URISyntaxException) {
     null
+}
+
+private fun URI.hasHttpsAuthority(): Boolean {
+    if (scheme != "https") return false
+    if (rawUserInfo != null || rawFragment != null) return false
+    return port == -1 || port in 1..65535
+}
+
+private fun String.isUnambiguousEndpointHost(): Boolean {
+    if (this == "localhost" || endsWith(".localhost")) return false
+    return !endsWith('.') && '%' !in this
 }
 
 internal class ResolvedWebPushEndpoint(val uri: URI, val addresses: List<String>)
@@ -98,13 +107,22 @@ private fun isPrivateV4(a: Int, b: Int): Boolean = when (a) {
 
 private fun publicV6(bytes: List<Int>, allowPrivate: Boolean): Boolean {
     val (a, b, c) = bytes
-    return when {
-        a in 0xfc..0xfd -> allowPrivate
-        a !in 0x20..0x3f -> false
-        a == 0x20 && b == 0x01 && c < 2 -> false // IETF protocol assignments, including Teredo
-        a == 0x20 && b == 0x01 && c == 0x0d && bytes[3] == 0xb8 -> false // documentation
-        a == 0x20 && b == 0x02 -> false // 6to4
-        a == 0x3f && b == 0xff -> false // documentation
-        else -> true
+    if (a in 0xfc..0xfd) return allowPrivate
+    if (a !in 0x20..0x3f) return false
+    return !isV6ProtocolAssignment(a, b, c) && !isV6Documentation(a, b, c, bytes[3])
+}
+
+private fun isV6ProtocolAssignment(a: Int, b: Int, c: Int): Boolean {
+    if (a != 0x20) return false
+    return when (b) {
+        0x01 -> c < 2 // IETF protocol assignments, including Teredo.
+        0x02 -> true // 6to4.
+        else -> false
     }
+}
+
+private fun isV6Documentation(a: Int, b: Int, c: Int, d: Int): Boolean = when (a) {
+    0x20 -> b == 0x01 && c == 0x0d && d == 0xb8
+    0x3f -> b == 0xff
+    else -> false
 }

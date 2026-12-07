@@ -18,17 +18,19 @@ internal class InterasoWebPushSender(
     override suspend fun send(
         subscription: WebPushSubscription,
         payload: ByteArray,
-        ttlSeconds: Int,
-        topic: String?,
-        urgency: WebPushUrgency,
+        options: WebPushDeliveryOptions,
     ): WebPushSendResult = withContext(Dispatchers.IO) {
         try {
-            require(payload.size <= MAX_PAYLOAD && ttlSeconds >= 0 && (topic == null || TOPIC.matches(topic)))
+            require(payload.size <= MAX_PAYLOAD)
+            require(options.ttlSeconds >= 0)
+            require(options.topic?.let(TOPIC::matches) != false)
             val endpoint = validator.resolveEndpoint(subscription.endpointUrl)
                 ?: return@withContext WebPushSendResult.TransientFailure(null, "invalid_endpoint")
             val p256dh = requireNotNull(decodePushPublicKey(subscription.p256dh))
             val auth = requireNotNull(decodePushKey(subscription.auth, 16))
-            val headers = webPush.getHeaders(endpoint.uri.toString(), ttlSeconds, topic, WebPush.Urgency.valueOf(urgency.name))
+            val headers = webPush.getHeaders(
+                endpoint.uri.toString(), options.ttlSeconds, options.topic, WebPush.Urgency.valueOf(options.urgency.name),
+            )
             val status = transport.post(PinnedWebPushRequest(endpoint), headers, webPush.getBody(payload, p256dh, auth))
             classify(status)
         } catch (cancelled: CancellationException) {
