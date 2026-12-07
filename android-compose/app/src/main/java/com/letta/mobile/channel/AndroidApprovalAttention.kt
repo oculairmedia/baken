@@ -39,9 +39,7 @@ class AndroidApprovalAttention @Inject constructor(
         sessions.approvals(runs.runs).collect { event -> if (canPublish()) submit(event, null) }
     }
     fun submit(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
-        if (gate.decide(event) is AttentionDecision.Post) publish(event, agentName)
-    }
-    private fun publish(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
+        if (gate.decide(event) !is AttentionDecision.Post) return
         val name = if (agentName == null && event.hostId == null)
             agentRepository.agents.value.firstOrNull { it.id.value == event.agentId }?.name else agentName
         publisher.publish(event, name)
