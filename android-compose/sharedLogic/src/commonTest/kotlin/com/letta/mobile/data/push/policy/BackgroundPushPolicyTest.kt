@@ -13,6 +13,7 @@ class BackgroundPushPolicyTest {
     @Test
     fun everyModeHonoursTheNotificationPermissionAndAcknowledgedRegistration() {
         val cases = listOf(
+            PushTransportStatus.Resolving to false,
             PushTransportStatus.Unconfigured to true,
             PushTransportStatus.Registering to true,
             PushTransportStatus.Active("ntfy", false) to false,

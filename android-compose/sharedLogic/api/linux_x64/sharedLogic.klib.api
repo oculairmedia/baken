@@ -17431,6 +17431,12 @@ sealed interface com.letta.mobile.data.push/PushTransportStatus { // com.letta.m
         final fun toString(): kotlin/String // com.letta.mobile.data.push/PushTransportStatus.Registering.toString|toString(){}[0]
     }
 
+    final object Resolving : com.letta.mobile.data.push/PushTransportStatus { // com.letta.mobile.data.push/PushTransportStatus.Resolving|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.push/PushTransportStatus.Resolving.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.push/PushTransportStatus.Resolving.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.push/PushTransportStatus.Resolving.toString|toString(){}[0]
+    }
+
     final object Unconfigured : com.letta.mobile.data.push/PushTransportStatus { // com.letta.mobile.data.push/PushTransportStatus.Unconfigured|null[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.push/PushTransportStatus.Unconfigured.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.push/PushTransportStatus.Unconfigured.hashCode|hashCode(){}[0]

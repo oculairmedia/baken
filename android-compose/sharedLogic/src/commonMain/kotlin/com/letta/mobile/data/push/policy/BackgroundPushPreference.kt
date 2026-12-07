@@ -12,5 +12,5 @@ fun shouldRunForegroundPushService(
 ): Boolean = hasNotificationPermission && when (preference) {
     BackgroundPushPreference.Disabled -> false
     BackgroundPushPreference.AlwaysConnected -> true
-    BackgroundPushPreference.Auto -> status !is PushTransportStatus.Active
+    BackgroundPushPreference.Auto -> status !is PushTransportStatus.Active && status != PushTransportStatus.Resolving
 }
