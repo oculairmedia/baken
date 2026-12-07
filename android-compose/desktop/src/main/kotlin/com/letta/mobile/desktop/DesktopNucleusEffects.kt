@@ -180,8 +180,9 @@ internal fun destinationNucleusActions(
     onDownloadUpdate = controller::downloadUpdate,
     onInstallUpdate = controller::installUpdateAndRestart,
     onRefreshSystemInfo = controller::refreshSystemInfo,
-    onAutoLaunchChanged = controller::setAutoLaunch,
-    onOpenAutoLaunchSettings = controller::openAutoLaunchSettings,
+    login = com.letta.mobile.data.desktop.lifecycle.DesktopLoginActions(
+        controller::setAutoLaunch, controller::setStartHiddenAtLogin, controller::openAutoLaunchSettings,
+    ),
     onTestNotification = {
         controller.sendTestNotification { activateDesktopWindow(window) }
     },

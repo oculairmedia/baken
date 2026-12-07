@@ -36,6 +36,11 @@ object DesktopCrashReporter {
      */
     fun logCrash(throwable: Throwable, context: String? = null) {
         val rendered = render(throwable, context)
+        logDiagnostic(rendered)
+    }
+
+    internal fun logDiagnostic(text: String) {
+        val rendered = if (text.endsWith("\n")) text else "${OffsetDateTime.now().format(timestampFormat)} $text\n"
         System.err.print(rendered)
         runCatching {
             val path = crashLogPath()

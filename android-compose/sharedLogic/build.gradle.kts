@@ -222,6 +222,8 @@ kotlin {
                 implementation(libs.nucleus.native.proxy)
                 implementation(libs.nucleus.native.http)
                 implementation(libs.nucleus.updater.runtime)
+                implementation(libs.nucleus.system.info)
+                implementation(libs.nucleus.autolaunch)
             }
         }
 
