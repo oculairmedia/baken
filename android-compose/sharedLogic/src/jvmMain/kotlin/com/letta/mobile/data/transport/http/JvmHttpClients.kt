@@ -86,7 +86,7 @@ object JvmHttpClients {
         } catch (_: LinkageError) {
             emptyList()
         }
-        val global = ProxySelector.getDefault()?.select(URI(target)).orEmpty()
+        val global = ProxySelector.getDefault()?.select(uri).orEmpty()
         return sequenceOf(native, global).any { routes -> routes.firstOrNull()?.type()?.let { it != Proxy.Type.DIRECT } == true }
     }
 

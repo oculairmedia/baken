@@ -114,6 +114,38 @@ class PushRoutesTest {
         assertTrue(store.list().isEmpty())
     }
 
+    @Test
+    fun jvmEnrollmentAndResyncRequireDirectOriginAndPinnedRoutes() = runTest {
+        val store = FilePushSubscriptionStore(directory)
+        val request = subscription()
+        val origin = request.getValue("endpointUrl").jsonPrimitive.content
+        val pinned = "https://8.8.4.4/subscriber?token=secret"
+        var proxiedTarget: String? = null
+        val transport = CioPinnedWebPushTransport(hasProxy = { it == proxiedTarget }) { _, _, _ ->
+            error("Enrollment must not send an HTTP request")
+        }
+        val validator = WebPushEndpointValidator(resolve = {
+            listOf(InetAddress.getByAddress(byteArrayOf(8, 8, 4, 4)))
+        })
+        val router = AdminRpcRouter().also {
+            jvmPushEnrollmentRoutes(key, store, generations::get, validator, transport).register(it)
+        }
+        for (target in listOf(origin, pinned)) {
+            proxiedTarget = target
+            val response = router.call(WebPushWire.SUBSCRIPTION_SET, owner, request)
+            assertEquals(JsonPrimitive("push.subscription.unsupported_proxy"), response["error"])
+            assertNull(store.get("owner-endpoint"))
+        }
+
+        proxiedTarget = null
+        router.call(WebPushWire.SUBSCRIPTION_SET, owner, request).assertSuccess()
+        val enrolled = assertNotNull(store.get("owner-endpoint"))
+        proxiedTarget = pinned
+        val resync = router.call(WebPushWire.SUBSCRIPTION_SET, owner, request)
+        assertEquals(JsonPrimitive("push.subscription.unsupported_proxy"), resync["error"])
+        assertEquals(enrolled.registrationId, store.get("owner-endpoint")?.registrationId)
+    }
+
     private fun router(store: PushSubscriptionStore, duringDns: () -> Unit = {}): AdminRpcRouter =
         AdminRpcRouter().also {
             val validator = WebPushEndpointValidator(resolve = {
