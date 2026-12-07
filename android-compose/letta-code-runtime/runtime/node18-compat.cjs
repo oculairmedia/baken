@@ -174,12 +174,23 @@ if (process.platform === 'android') {
   // from it the way os.tmpdir() would. (NODE_OPTIONS is refused the same way, which is why the
   // launch also puts the heap flags on argv.)
   const os = require('node:os');
+  const path = require('node:path');
   const nativeTmpdir = os.tmpdir;
   os.tmpdir = function tmpdir() {
-    const fromEnv = process.env.TMPDIR || process.env.TMP || process.env.TEMP;
-    if (!fromEnv) return nativeTmpdir();
-    note('os.tmpdir from process.env');
-    return fromEnv.length > 1 && fromEnv.endsWith('/') ? fromEnv.slice(0, -1) : fromEnv;
+    for (const candidate of [process.env.TMPDIR, process.env.TMP, process.env.TEMP, nativeTmpdir()]) {
+      if (!candidate || !path.isAbsolute(candidate)) continue;
+      try {
+        const directory = fs.realpathSync(candidate);
+        const stat = fs.statSync(directory);
+        if (!stat.isDirectory() || stat.uid !== process.getuid()) continue;
+        if ((stat.mode & 0o002) || ((stat.mode & 0o020) && stat.gid !== process.getgid())) continue;
+        note('os.tmpdir from process.env');
+        return directory;
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR', 'EACCES', 'ELOOP'].includes(error.code)) throw error;
+      }
+    }
+    throw Object.assign(new Error('No app-owned temporary directory is available'), { code: 'EACCES' });
   };
   installed.push('android os.tmpdir');
   // letta.js imports these from node:fs / node:fs/promises / node:child_process / node:os as ESM.

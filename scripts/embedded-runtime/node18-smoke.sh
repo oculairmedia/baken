@@ -82,6 +82,7 @@ actual_node=$("$NODE18" --version)
 [[ "$actual_node" = "$EXPECT_NODE_VERSION" ]] ||
   { echo "::error::node is $actual_node, the device ships $EXPECT_NODE_VERSION"; exit 1; }
 [[ -f "$LETTA_JS" ]] || { echo "::error::letta.js missing at $LETTA_JS (stage the tree first)"; exit 1; }
+"$NODE18" --test "$HERE/tempdir.test.cjs"
 PRELOADS=("$HERE/android-platform-emulation.cjs")
 for preload in node18-compat.cjs regexp-polyfill.cjs android-network-polyfill.cjs child-node.cjs; do
   [[ -f "$PROJECT/$preload" ]] || { echo "::error::shipped preload $preload missing from the staged tree"; exit 1; }

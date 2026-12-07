@@ -109,22 +109,25 @@ childProcess.execFile = execFile;
 
 const os = require('node:os');
 const path = require('node:path');
-// The ART stand-in (see the header). Written once per runner (rename is atomic, so a process that
-// execs it never sees a half-written file) under the runner's own temp dir.
-const appProcess = path.join(os.tmpdir(), `android-emulation-${process.getuid()}`, 'app_process64');
-if (!fs.existsSync(appProcess)) {
-  fs.mkdirSync(path.dirname(appProcess), { recursive: true });
-  const staging = `${appProcess}.${process.pid}`;
-  fs.writeFileSync(staging, '#!/bin/sh\n# ART started with node arguments: Runtime aborting\nkill -ABRT $$\n', { mode: 0o755 });
-  fs.renameSync(staging, appProcess);
-}
+// Each emulator process owns its executable. mkdtemp creates the directory with mode 0700.
+const artDir = fs.mkdtempSync(path.join(os.tmpdir(), 'android-emulation-'));
+const appProcess = path.join(artDir, 'app_process64');
+fs.writeFileSync(appProcess, '#!/bin/sh\n# ART started with node arguments: Runtime aborting\nkill -ABRT $$\n', { mode: 0o700, flag: 'wx' });
+process.once('exit', () => {
+  fs.unlinkSync(appProcess);
+  fs.rmdirSync(artDir);
+});
 process.execPath = appProcess;
 
 os.tmpdir = function tmpdir() { return '/tmp'; }; // safeGetenv('TMPDIR') is refused under AT_SECURE
 // The device's /tmp; a runner whose own TMPDIR lives under /tmp keeps that.
-const sandboxTmp = process.env.TMPDIR;
-const underTmp = (prefix) => typeof prefix === 'string' && (prefix === '/tmp' || prefix.startsWith('/tmp/')) &&
-  !(sandboxTmp && prefix.startsWith(`${sandboxTmp}/`));
+const sandboxTmp = process.env.TMPDIR && path.resolve(process.env.TMPDIR);
+function underTmp(prefix) {
+  if (typeof prefix !== 'string') return false;
+  const requested = path.resolve(prefix);
+  if (requested !== '/tmp' && !requested.startsWith('/tmp/')) return false;
+  return !sandboxTmp || !requested.startsWith(sandboxTmp + path.sep);
+}
 const tmpDenied = (prefix) => Object.assign(new Error(`EACCES: permission denied, mkdtemp '${prefix}XXXXXX'`), { code: 'EACCES', errno: -13, syscall: 'mkdtemp' });
 const nativeMkdtempSync = fs.mkdtempSync;
 fs.mkdtempSync = function mkdtempSync(prefix, options) { if (underTmp(prefix)) throw tmpDenied(prefix); return nativeMkdtempSync(prefix, options); };
