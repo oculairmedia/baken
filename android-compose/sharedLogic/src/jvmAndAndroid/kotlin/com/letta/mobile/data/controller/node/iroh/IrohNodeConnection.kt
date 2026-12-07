@@ -226,6 +226,7 @@ class IrohNodeConnection internal constructor(
      */
     private var selfViewer: IrohViewerHandle? = null
     private var viewerRegistration: ViewerRegistration? = null
+    private val refreshAdminContext = { viewerRegistration?.readWhileCurrent(::currentAdminRpcRequestContext) }
 
     /**
      * The bounded set of conversations this connection follows. Built alongside [selfViewer] once
@@ -359,9 +360,7 @@ class IrohNodeConnection internal constructor(
         } finally {
             // Release only this connection generation. An overlapped reconnect
             // may already own the same endpoint identity and must survive stale close.
-            viewerRegistration?.let { registration ->
-                runCatching { connectionRegistry?.release(registration) }
-            }
+            viewerRegistration?.closeWith(connectionRegistry)
             wire.recordClosed()
             runCatching { wire.closeAfterServe() }
         }
@@ -419,7 +418,7 @@ class IrohNodeConnection internal constructor(
             pairedDevice = isAuthenticated && sessionAuth.isPairedDevice(),
             grantedCapabilities = capabilities,
             supportsFrameParts = peerSupportsFrameParts(),
-        )
+        ).also { it.refreshFromConnection = refreshAdminContext }
     }
 
     /**

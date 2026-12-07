@@ -449,6 +449,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [toolset.update v1](reference/contracts/toolset.update/toolset-v1.md)
 
+### reference/contracts/voice-live-context
+
+- [Silent live context v1](reference/contracts/voice-live-context/live-context-v1.md)
+
 ### reference/contracts/voice.models.list
 
 - [voice.models.list: voice endpoint v1](reference/contracts/voice.models.list/voice-endpoint-v1.md)
