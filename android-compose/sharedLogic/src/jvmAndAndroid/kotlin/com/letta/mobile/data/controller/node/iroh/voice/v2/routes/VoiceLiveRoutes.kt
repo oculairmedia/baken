@@ -26,6 +26,7 @@ import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
 import com.letta.mobile.data.voice.host.v2.live.LiveStateResult
 import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
+import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import computer.iroh.Connection
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -87,12 +88,13 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>? = { _, _ -> null },
         settings: suspend () -> HostVoiceV2Settings,
         grants: VoiceGrantsReader,
+        excerptDecision: VoiceDecisionModel? = null,
     ) {
         turns = appServer.turns
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
-        registerStart(router, appServer.conversations, liveSeed, settings, grants)
+        registerStart(router, appServer.conversations, liveSeed, settings, grants, excerptDecision)
         router.registerScoped(HostVoiceV2Wire.LIVE_END) { params, context ->
             val peer = context.voicePeer()
             val request = voiceParams(LiveEndRequest.serializer(), params)
@@ -117,6 +119,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         liveSeed: (String, VoiceTurnId) -> Triple<AgentId, ConversationId, String>?,
         settings: suspend () -> HostVoiceV2Settings,
         grants: VoiceGrantsReader,
+        excerptDecision: VoiceDecisionModel?,
     ) {
         router.registerScoped(HostVoiceV2Wire.LIVE_START) { params, context ->
             val peer = context.voicePeer()
@@ -146,13 +149,14 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                 val focused = target.focus?.takeIf { it.agentId.toAgentId() == agent }?.conversationId?.toConversationId()
                 val conversation = seed?.second ?: conversations.conversationFor(agent, focused)
                 if (seed == null && focused == conversation && conversations is AppServerVoiceConversations &&
+                    IrohPeerCapabilities.isAllowed(context.grantedCapabilities, IrohPeerCapabilities.CHAT_READ) &&
                     System.getenv("BAKEN_LIVE_CONTEXT") == "1"
                 ) {
                     val prepare = scope.launch {
-                        val context = prepareLiveContext(call.id.value, agent.value, conversation.value) {
+                        val context = prepareLiveContext(call.id.value, agent.value, conversation.value, excerptDecision) {
                             conversations.contextRows(agent, conversation)
                         }
-                        if (context != null) {
+                        if (context != null && context.fresh() && current.get() === call) {
                             context.observe("prepared")
                             call.context.set(context)
                         }

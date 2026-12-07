@@ -12,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTu
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCredentialRoutes
+import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceTarget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.JevVoiceDecisionModel
 import com.letta.mobile.data.servicecredentials.ServiceId
 import com.letta.mobile.data.transport.http.platformCioEngine
@@ -28,6 +29,7 @@ internal class VoiceV2Routes(
     private val client: AppServerClient?,
     private val live: VoiceLiveRoutes?,
     private val decision: VoiceDecisionModel?,
+    private val excerptDecision: VoiceDecisionModel?,
     private val grants: VoiceGrantsReader,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
@@ -44,7 +46,7 @@ internal class VoiceV2Routes(
         turns.register(router)
         live.register(
             router, devices, arbiter, VoiceLiveAppServer(conversations, appServerTurns), turns::liveSeed,
-            configuration::settings, grants,
+            configuration::settings, grants, excerptDecision,
         )
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY
     }
@@ -72,8 +74,15 @@ internal class VoiceV2Routes(
                 scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
                 JevVoiceDecisionModel(engine) { store.snapshot(ServiceId("typesafe-jev")).target }
             } else null
+            // Chat excerpts must not use the external speech-triage endpoint or its credential.
+            val excerptDecision = System.getenv("BAKEN_LIVE_CONTEXT_JEV_PORT")?.toIntOrNull()
+                ?.takeIf { it in 1..65535 && client != null && live != null }?.let { port ->
+                    val engine = platformCioEngine()
+                    scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
+                    JevVoiceDecisionModel(engine) { ServiceTarget("http://127.0.0.1:$port", "", emptyMap()) }
+                }
             return VoiceV2Routes(
-                VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision,
+                VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision, excerptDecision,
                 VoiceGrantsReader.forHost(stateDirectory),
             )
         }
