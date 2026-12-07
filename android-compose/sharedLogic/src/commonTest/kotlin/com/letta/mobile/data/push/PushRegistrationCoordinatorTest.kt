@@ -1,5 +1,6 @@
 package com.letta.mobile.data.push
 
+import com.letta.mobile.data.clientstore.SecurePushRegistrationStore
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.push.wire.WebPushWire
@@ -175,7 +176,7 @@ class PushRegistrationCoordinatorTest {
         suspend fun sync(connection: PushHostConnection? = hostConnection) =
             coordinator.synchronize(Host, setOf(Host), connection)
 
-        fun restart() = PushRegistrationCoordinator(PushRegistrationStore(settings), registrar) {
+        fun restart() = PushRegistrationCoordinator(SecurePushRegistrationStore(settings), registrar) {
             PushInstance("instance-${++instances}")
         }
     }

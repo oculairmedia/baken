@@ -1,23 +1,14 @@
 package com.letta.mobile.data.push
 
-import com.letta.mobile.data.storage.SecureSettingsStore
 import kotlinx.serialization.Serializable
-import com.letta.mobile.data.serialization.LettaJson
-import kotlinx.serialization.encodeToString
 
 /** Storage for distributor associations, including the host acknowledgement used on cold receipt. */
-class PushRegistrationStore(private val settings: SecureSettingsStore) {
+interface PushRegistrationStore {
     /** Reads the saved state; an unreadable association cannot authorize delivery. */
-    fun read(): PushRegistrationState =
-        settings.getString(KEY)?.let { runCatching { LettaJson.persisted.decodeFromString<PushRegistrationState>(it) }.getOrNull() }
-            ?: PushRegistrationState()
+    fun read(): PushRegistrationState
 
     /** Confirms persistence before an association is eligible to authorize delivery. */
-    fun save(state: PushRegistrationState) = settings.putDurableString(KEY, LettaJson.persisted.encodeToString(state))
-
-    private companion object {
-        const val KEY = "android.web_push.v1"
-    }
+    fun save(state: PushRegistrationState)
 }
 
 /** Persisted registration state. Its string representation never contains endpoint credentials. */

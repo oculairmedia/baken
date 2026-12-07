@@ -18,7 +18,6 @@ import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.session.SessionGraph
 import com.letta.mobile.data.session.SessionManager
-import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.util.Telemetry
 import dagger.Lazy
@@ -48,11 +47,11 @@ class AndroidPushTransport @Inject constructor(
     private val settings: Lazy<ISettingsRepository>,
     private val sessions: Lazy<SessionManager>,
     private val registrar: AndroidPushRegistrar,
-    secureSettings: Lazy<SecureSettingsStore>,
+    registrationStore: Lazy<PushRegistrationStore>,
 ) : PushTransport, PushTransportStartup, PushRegistrationAuthorizer {
     internal val callbacks = PushCallbackQueue()
     private val coordinator by lazy {
-        PushRegistrationCoordinator(PushRegistrationStore(secureSettings.get()), registrar) { PushInstance(UUID.randomUUID().toString()) }
+        PushRegistrationCoordinator(registrationStore.get(), registrar) { PushInstance(UUID.randomUUID().toString()) }
     }
     override val status: StateFlow<PushTransportStatus> get() = coordinator.status
 
