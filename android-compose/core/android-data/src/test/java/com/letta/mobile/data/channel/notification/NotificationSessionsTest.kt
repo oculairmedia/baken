@@ -24,9 +24,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationSessionsTest {
@@ -53,7 +53,7 @@ class NotificationSessionsTest {
         runCurrent()
 
         val pushed = AttentionEvent.ApprovalNeeded("agent", "conversation", "request", "Read", first.host)
-        assertIs<AttentionDecision.Post>(gate.decide(pushed))
+        assertTrue(gate.decide(pushed) is AttentionDecision.Post)
         first.frames.emit(frame())
         runCurrent()
         assertEquals(pushed, live.single().first)
@@ -62,14 +62,14 @@ class NotificationSessionsTest {
         active.value = second.config
         first.frames.emit(frame())
         runCurrent()
-        assertEquals(1, live.size, "the former graph cannot post after the active host changes")
+        assertEquals("the former graph cannot post after the active host changes", 1, live.size)
 
         graphs.value = second.graph
         runCurrent()
         second.frames.emit(frame())
         runCurrent()
         assertEquals(second.host, live.last().first.hostId)
-        assertIs<AttentionDecision.Post>(live.last().second)
+        assertTrue(live.last().second is AttentionDecision.Post)
         assertEquals(
             AttentionDecision.Suppress(AttentionSuppression.Duplicate),
             gate.decide(pushed.copy(hostId = second.host)),
