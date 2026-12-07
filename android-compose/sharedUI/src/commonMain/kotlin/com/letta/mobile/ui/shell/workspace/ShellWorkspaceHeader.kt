@@ -118,8 +118,8 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
     }
     ShellHeaderWithLeadingControls(
         leading = {
-            state.sidebar?.let { ShellSidebarToggleButton(it) }
             ShellHistoryButtons(state.history)
+            state.sidebar?.let { ShellSidebarToggleButton(it) }
         },
         title = headerTitle(state.labelled(), dragLaneWidth),
         modifier = modifier,
