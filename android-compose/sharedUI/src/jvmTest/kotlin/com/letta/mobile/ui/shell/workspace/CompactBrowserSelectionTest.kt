@@ -8,10 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
@@ -34,7 +36,10 @@ class CompactBrowserSelectionTest {
     @Test
     fun reopensAnEarlierMainBrowser() = browserSelection(startInMain = true)
 
-    private fun browserSelection(startInMain: Boolean) = runDesktopComposeUiTest(width = 360, height = 800) {
+    @Test
+    fun unsupportedProviderOpensExternallyWithoutAllocatingSlot() = browserSelection(startInMain = false, supported = false)
+
+    private fun browserSelection(startInMain: Boolean, supported: Boolean = true) = runDesktopComposeUiTest(width = 360, height = 800) {
         val a = "https://a.example"
         val b = "https://b.example"
         val slotA = ModuleSlot(ShellViews.BROWSER, a)
@@ -43,15 +48,17 @@ class CompactBrowserSelectionTest {
         val mainSlots = listOf(ModuleSlot(ShellViews.PAGE)) + if (startInMain) listOf(slotA) else emptyList()
         val default = ShellLayoutConfig.Default
         store.save(default.copy(lanes = default.lanes + mapOf(ShellLanes.MAIN to mainSlots, ShellLanes.SIDE to emptyList())))
+        val openedExternally = mutableListOf<String>()
+        val external = object : UriHandler {
+            override fun openUri(uri: String) { openedExternally += uri }
+        }
         lateinit var foreground: UriHandler
         var background: ((String) -> Unit)? = null
         val host = LettaShellWorkspaceHost(
             actions = ShellWorkspaceNavigationActions(),
             slots = LettaShellWorkspaceSlots(main = {
-                ProvideShellBrowserLinks {
-                    foreground = checkNotNull(LocalBrowserUriHandler.current)
-                    background = LocalBackgroundLink.current
-                }
+                foreground = checkNotNull(LocalBrowserUriHandler.current)
+                background = LocalBackgroundLink.current
             }, agentCard = {}, sidePane = {}, overlays = {}),
             chrome = ShellWindowChrome.Hoisted {},
             drawer = ShellWorkspaceDrawer(),
@@ -59,13 +66,18 @@ class CompactBrowserSelectionTest {
         )
         setContent {
             val lanes = store.config.collectAsState().value
-            CompositionLocalProvider(LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) }) {
+            CompositionLocalProvider(
+                LocalUriHandler provides external,
+                LocalBrowserSupport provides { supported },
+                LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) },
+            ) {
                 LettaShellWorkspace(
                     LettaShellWorkspaceState(
                         header = ShellWorkspaceHeaderState(title = "Browser test"),
                         navigation = ShellWorkspaceNavigation(
                             ShellLibraryRailState(emptyList(), ShellRailFocus()),
                             ShellAgentPanelState(ShellPanelAgent(name = "Ada", agentId = "agent-a")),
+                            page = ShellDestination.Chat(),
                         ),
                         layout = ShellWorkspaceLayout(lanes = lanes, lanesStore = store),
                     ),
@@ -75,6 +87,13 @@ class CompactBrowserSelectionTest {
             }
         }
         runOnIdle { foreground.openUri(a) }
+        if (!supported) {
+            assertEquals(listOf(a), openedExternally)
+            assertEquals(emptyList(), store.config.value.sideLane())
+            onNodeWithText(a).assertDoesNotExist()
+            return@runDesktopComposeUiTest
+        }
+        assertEquals(emptyList(), openedExternally)
         onNodeWithText(a).assertIsDisplayed()
         runOnIdle { foreground.openUri(b) }
         onNodeWithText(b).assertIsDisplayed()
