@@ -9,12 +9,7 @@ import com.letta.mobile.ui.host.OverlayAction
 import com.letta.mobile.ui.host.OverlayResponse
 import com.letta.mobile.ui.host.LocalOverlayHost
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
@@ -46,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -86,9 +80,6 @@ import com.letta.mobile.ui.shell.shortcuts.ProvideShortcutHub
 import com.letta.mobile.ui.shell.mouseNavigationButtons
 import com.letta.mobile.ui.shell.shortcuts.rememberShellShortcuts
 import com.letta.mobile.ui.shell.sidebar.ShellAgentPanel
-import com.letta.mobile.ui.shell.sidebar.ShellAppPageColumn
-import com.letta.mobile.data.shell.ShellDestination
-import com.letta.mobile.ui.theme.LettaMotionTokens
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.flow.drop
 import com.letta.mobile.ui.components.LocalConversationLanes
@@ -216,13 +207,13 @@ private class WorkspaceFrame(
 )
 
 /**
- * Where the agent pane's mascot stands: the open drawer when compact, the visible sidebar when wide
- * (unless an app-wide page has put its Back column there).
+ * Where the agent pane's mascot stands: the open drawer when compact, the visible agent sidebar
+ * when wide.
  */
 private fun WorkspaceFrame.agentPaneVisible(): Boolean =
     if (fit.compact) drawer.open else fit.sidebarVisible && !onAppWidePage()
 
-/** An app-wide page shows: the wide window's panel column is its Back column, not the agent panel. */
+/** Whether the current page uses the agent sidebar space. */
 private fun WorkspaceFrame.onAppWidePage(): Boolean = state.navigation.page?.isAppWidePage == true
 
 /**
@@ -233,8 +224,11 @@ private fun WorkspaceFrame.onAppWidePage(): Boolean = state.navigation.page?.isA
  */
 @Composable
 private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
-    if (!fit.compact) return if (fit.panelFits) state.header else state.header.copy(sidebar = null)
     val navigation = state.navigation
+    val base = state.header.copy(
+        history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
+    )
+    if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
     val railActions = host.actions.rail
     val currentDrawer = drawer
     // Retain callbacks across frames with the same navigation instead of capturing WorkspaceFrame.
@@ -246,7 +240,7 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
             onOpenNavigation = openDrawer,
         )
     }
-    return state.header.copy(sidebar = null, tabs = ShellConversationTabs(), minimal = minimal)
+    return base.copy(sidebar = null, tabs = ShellConversationTabs(), minimal = minimal)
 }
 
 /**
@@ -306,15 +300,14 @@ private fun InlineHeader(header: ShellWorkspaceHeaderState) {
 private fun WorkspaceBody(frame: WorkspaceFrame, floating: FloatingChrome?, modifier: Modifier) {
     // The panel's card and the page's panels open their detail in the frame around the page.
     val inspectors = rememberInspectorHost()
-    // Kept across the compact and wide bodies, so a resize on an app-wide page still knows the way back.
-    val agentPage = rememberAgentPageToReturnTo(frame.state.navigation.page)
+
     DriveMascotStage(frame.state.navigation.rail.focus.selectedAgentId?.let(::AgentId), frame.agentPaneVisible())
     Box(modifier.fillMaxWidth()) {
         // Every seated mascot draws here, over the shell, and travels between seats (wbin4.4).
         MascotTransportLayer {
             ProvideInspectorHost(inspectors) {
                 CompositionLocalProvider(LocalShellFloatingChromeInset provides (floating?.inset ?: 0.dp)) {
-                    if (frame.fit.compact) CompactBody(frame, inspectors, floating) else WideBody(frame, inspectors, agentPage)
+                    if (frame.fit.compact) CompactBody(frame, inspectors, floating) else WideBody(frame, inspectors)
                 }
             }
         }
@@ -322,7 +315,7 @@ private fun WorkspaceBody(frame: WorkspaceFrame, floating: FloatingChrome?, modi
 }
 
 @Composable
-private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost, agentPage: () -> ShellDestination) {
+private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
     val navigation = frame.state.navigation
     // The page, rail and panel sit under the inline header, which padded for the status bar.
     val underHeader = Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
@@ -334,63 +327,21 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost, agentPage
         )
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ShellCollapsibleSidebar(
-            visible = frame.fit.sidebarVisible,
+            visible = frame.agentPaneVisible(),
             reducedMotion = frame.state.layout.reducedMotion,
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         ) {
-            WidePanelColumn(frame, agentPage)
+            ShellAgentPanel(
+                state = navigation.panel,
+                actions = frame.host.actions.panel,
+                modifier = Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                agentCard = frame.host.slots.agentCard,
+            )
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
     }
-}
-
-/**
- * The column beside the rail: the agent panel, or on an app-wide page that page's Back column in
- * the same width. The swap is a plain cross-fade (no travel), instant under reduced motion.
- */
-@Composable
-private fun WidePanelColumn(frame: WorkspaceFrame, agentPage: () -> ShellDestination) {
-    val navigation = frame.state.navigation
-    val actions = frame.host.actions
-    val reduced = frame.state.layout.reducedMotion
-    val column = Modifier
-        .width(LettaDimens.Pane.agentPanelWidth)
-        .fillMaxHeight()
-        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-    AnimatedContent(
-        targetState = frame.onAppWidePage(),
-        transitionSpec = {
-            if (reduced) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                fadeIn(tween(LettaMotionTokens.FAST_FADE_IN_MILLIS)) togetherWith fadeOut(tween(LettaMotionTokens.FAST_FADE_OUT_MILLIS))
-            }
-        },
-        label = "wide-panel-column",
-    ) { appWide ->
-        if (appWide) {
-            val agent = navigation.panel.agent
-            ShellAppPageColumn(
-                agentName = if (agent.agentId == null) "" else agent.name,
-                onBack = { actions.onNavigate(agentPage()) },
-                modifier = column,
-            )
-        } else {
-            ShellAgentPanel(state = navigation.panel, actions = actions.panel, agentCard = frame.host.slots.agentCard, modifier = column)
-        }
-    }
-}
-
-/**
- * The agent's last page, for an app-wide page's Back row: the latest [page] that was the agent's own
- * (not app-wide, not Home or Overview), else the agent's chat. Read when Back is pressed.
- */
-@Composable
-private fun rememberAgentPageToReturnTo(page: ShellDestination?): () -> ShellDestination {
-    val last = remember { mutableStateOf<ShellDestination>(ShellDestination.Chat()) }
-    SideEffect { if (page != null && page.isAgentPage) last.value = page }
-    return remember(last) { { last.value } }
 }
 
 @Composable

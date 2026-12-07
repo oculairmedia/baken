@@ -37,8 +37,8 @@ object LettaShellWorkspaceTags {
  * The workspace's navigation: the agent rail (with its library), the focused agent's panel, the
  * conversation that is open ([openConversation], the parent of the background tasks a tasks module
  * lists; null while no conversation is open) and the [page] that shows (null when the host does not
- * say). On a page about the whole app (Settings, Providers, Runs, Templates, Projects, Plugins) the
- * wide window's agent panel gives way to a "Back to <agent>" column.
+ * say). App-wide pages use the space that would hold the agent panel. Both layouts use the same
+ * history, with [canGoBack] and [canGoForward] reporting which steps are available.
  */
 @Immutable
 data class ShellWorkspaceNavigation(
@@ -46,6 +46,8 @@ data class ShellWorkspaceNavigation(
     val panel: ShellAgentPanelState,
     val openConversation: SubagentParentScope? = null,
     val page: ShellDestination? = null,
+    val canGoBack: Boolean = false,
+    val canGoForward: Boolean = false,
 )
 
 /** What the rail and the panel ask the host to do. */
@@ -54,12 +56,10 @@ data class ShellWorkspaceNavigationActions(
     val panel: ShellAgentPanelActions = ShellAgentPanelActions(),
     /** A press outside the expanded rail (the agent library) closes it. */
     val onRailDismiss: () -> Unit = {},
-    /** A mouse's back button: one step back through the workspace's history. */
+    /** Steps back through the workspace's history. */
     val onBack: () -> Unit = {},
-    /** A mouse's forward button: retraces a step back. */
+    /** Retraces a step back through the workspace's history. */
     val onForward: () -> Unit = {},
-    /** Shows a page: the app-wide page column's Back row returns to the agent's last page through it. */
-    val onNavigate: (ShellDestination) -> Unit = {},
 )
 
 /** How the workspace lays itself out. */

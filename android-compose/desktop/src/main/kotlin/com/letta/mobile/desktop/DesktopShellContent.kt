@@ -166,7 +166,6 @@ private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<Des
     },
 )
 
-/** The rail (the recents cut, expanding into the library) and the agent panel, bound to the window. */
 @Composable
 private fun desktopWorkspaceNavigation(context: DesktopShellContext, frame: DesktopShellFrame): ShellWorkspaceNavigation {
     val navigator = context.navigator
@@ -188,9 +187,10 @@ private fun desktopWorkspaceNavigation(context: DesktopShellContext, frame: Desk
         panel = desktopSidebarPanelState(navigator, frame, rememberDesktopSidebarInputs(context, frame)),
         openConversation = subagentParentScope(frame.chatState.selectedConversation?.agentId, frame.chatState.selectedConversationId),
         page = navigator.page,
+        canGoBack = navigator.navigationHistory.canGoBack,
+        canGoForward = navigator.navigationHistory.canGoForward,
     )
 }
-
 @Composable
 private fun rememberDesktopSidebarInputs(context: DesktopShellContext, frame: DesktopShellFrame): DesktopSidebarInputs {
     val chatController = context.core.chatController
@@ -239,7 +239,6 @@ private fun desktopWorkspaceActions(
         onRailDismiss = { navigator.railExpanded = false },
         onBack = { context.router.back() },
         onForward = { context.router.forward() },
-        onNavigate = { destination -> navigator.navigate(destination) },
     )
 }
 

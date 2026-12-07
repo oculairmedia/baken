@@ -1,10 +1,8 @@
 package com.letta.mobile.ui.shell.workspace
 
 import com.letta.mobile.brand.Brand
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +35,7 @@ import com.letta.mobile.ui.shell.header.HeaderNav
 import com.letta.mobile.ui.shell.header.HeaderTitle
 import com.letta.mobile.ui.shell.header.SearchSlot
 import com.letta.mobile.ui.shell.header.ShellHeader
+import com.letta.mobile.ui.shell.header.ShellHeaderWithLeadingControls
 import com.letta.mobile.ui.shell.header.ShellHeaderDefaults
 import com.letta.mobile.ui.shell.nowactive.NowActiveBarActions
 import com.letta.mobile.ui.shell.nowactive.NowActiveBarState
@@ -94,10 +93,13 @@ data class ShellWorkspaceHeaderState(
      * agent pill, the search and the drawer's menu. The workspace sets it whenever it lays out compact.
      */
     val minimal: ShellMinimalHeader? = null,
+    val history: ShellHistoryControls = ShellHistoryControls(),
 )
 
 object ShellWorkspaceHeaderTags {
     const val SIDEBAR_TOGGLE = "shell-sidebar-toggle"
+    const val HISTORY_BACK = "shell-history-back"
+    const val HISTORY_FORWARD = "shell-history-forward"
     /** The minimal header's drawer menu, on its right. */
     const val MENU_BUTTON = "shell-header-menu"
 }
@@ -111,15 +113,21 @@ object ShellWorkspaceHeaderTags {
 fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = Modifier, dragLaneWidth: Dp = 0.dp) {
     val minimal = state.minimal
     if (minimal != null) {
-        ShellMinimalWorkspaceHeader(minimal, title = state.title, search = state.search, modifier = modifier)
+        ShellMinimalWorkspaceHeader(state, minimal, modifier)
         return
     }
-    ShellHeader(
+    ShellHeaderWithLeadingControls(
+        leading = {
+            ShellHistoryButtons(state.history)
+            state.sidebar?.let { ShellSidebarToggleButton(it) }
+        },
         title = headerTitle(state.labelled(), dragLaneWidth),
         modifier = modifier,
         search = state.search,
         controls = HeaderControls(
-            nav = state.sidebar?.let { control -> HeaderNav.Custom { ShellSidebarControls(control) } } ?: HeaderNav.None,
+            nav = state.sidebar?.takeIf { it.collapsed }?.overflow
+                ?.let { overflow -> HeaderNav.Custom { ShellSidebarOverflowMenu(overflow) } }
+                ?: HeaderNav.None,
             actions = state.identity?.let { identity ->
                 listOf(HeaderAction.Custom { NowActiveRunControls(state = identity, actions = state.identityActions) })
             }.orEmpty(),
@@ -155,13 +163,6 @@ private fun ShellWorkspaceHeaderState.labelled(): ShellWorkspaceHeaderState = co
     title = title ?: Brand.NAME,
     tabs = tabs.copy(actions = tabs.actions.copy(newLabel = stringResource(Res.string.shell_new_conversation_tab))),
 )
-
-@Composable
-private fun ShellSidebarControls(control: ShellSidebarControl) {
-    ShellSidebarToggleButton(control)
-    control.overflow?.takeIf { control.collapsed }?.let { ShellSidebarOverflowMenu(it) }
-    Box(modifier = Modifier.width(LettaDimens.Space.xs))
-}
 
 /** The tab strip when tabs are open, else the agent identity block, else the window title. */
 private fun headerTitle(state: ShellWorkspaceHeaderState, dragLaneWidth: Dp): HeaderTitle {
