@@ -842,6 +842,27 @@
             "type": "sun.awt.AWTAccessor$MouseEventAccessor"
         },
         {
+            "type": "sun.awt.image.ByteComponentRaster",
+            "jniAccessible": true,
+            "fields": [
+                {
+                    "name": "data"
+                },
+                {
+                    "name": "dataOffsets"
+                },
+                {
+                    "name": "pixelStride"
+                },
+                {
+                    "name": "scanlineStride"
+                },
+                {
+                    "name": "type"
+                }
+            ]
+        },
+        {
             "type": "sun.net.www.protocol.http.Handler",
             "methods": [
                 {
