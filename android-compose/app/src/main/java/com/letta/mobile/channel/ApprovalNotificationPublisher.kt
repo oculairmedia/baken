@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ca.oculair.meridian.R
 import com.letta.mobile.NotificationNavigationTarget
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.notify.AttentionCopy
 import com.letta.mobile.data.notify.AttentionEvent
 import com.letta.mobile.util.Telemetry
@@ -53,7 +54,7 @@ class ApprovalNotificationPublisher @Inject constructor(
         val open = PendingIntent.getActivity(
             context,
             event.conversationId.hashCode(),
-            NotificationNavigationTarget(event.agentId, event.conversationId, agentName).createIntent(context),
+            NotificationNavigationTarget(event.agentId, event.conversationId, agentName, hostId = event.hostId).createIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val body = AttentionCopy.approvalBody(event)
@@ -68,7 +69,8 @@ class ApprovalNotificationPublisher @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        return runCatching { manager.notify(TAG_PREFIX + event.conversationId, NOTIFICATION_ID, notification) }
+        val conversationKey = notificationKeyOnHost(event.conversationId, event.hostId)
+        return runCatching { manager.notify(TAG_PREFIX + conversationKey, NOTIFICATION_ID, notification) }
             .onFailure { Telemetry.error("ApprovalNotificationPublisher", "publishFailed", it, "conversationId" attr event.conversationId) }
             .isSuccess
     }

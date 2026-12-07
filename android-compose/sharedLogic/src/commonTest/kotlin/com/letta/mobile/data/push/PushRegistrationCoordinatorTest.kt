@@ -3,6 +3,7 @@ package com.letta.mobile.data.push
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.push.wire.WebPushWire
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
+import com.letta.mobile.data.repository.modelcontrol.ModelControlException
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -66,6 +67,44 @@ class PushRegistrationCoordinatorTest {
     }
 
     @Test
+    fun definitiveRejectionDemotesAnActiveRegistrationAndPersistsTheIngressFence() = runTest {
+        for (refusal in listOf("push.subscription.unsupported_proxy", "invalid_request")) {
+            val fixture = Fixture()
+            fixture.sync()
+            fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+            fixture.sync()
+            assertTrue(fixture.coordinator.accepts(Host, "instance-1"))
+
+            fixture.subscriptionRefusal = refusal
+            fixture.sync()
+
+            assertIs<PushTransportStatus.Unavailable>(fixture.coordinator.status.value)
+            assertFalse(fixture.restart().accepts(Host, "instance-1"))
+            fixture.sync(connection = null)
+            assertIs<PushTransportStatus.Unconfigured>(fixture.coordinator.status.value)
+
+            fixture.subscriptionRefusal = null
+            fixture.sync()
+            assertIs<PushTransportStatus.Active>(fixture.coordinator.status.value)
+            assertTrue(fixture.restart().accepts(Host, "instance-1"))
+        }
+    }
+
+    @Test
+    fun aTransientSetErrorKeepsAConfirmedRegistrationActive() = runTest {
+        val fixture = Fixture()
+        fixture.sync()
+        fixture.coordinator.endpoint("instance-1", Endpoint, Host)
+        fixture.sync()
+
+        fixture.rejectSubscription = true
+        fixture.sync()
+
+        assertIs<PushTransportStatus.Active>(fixture.coordinator.status.value)
+        assertTrue(fixture.restart().accepts(Host, "instance-1"))
+    }
+
+    @Test
     fun disablingPersistsTheIngressFence() = runTest {
         val fixture = Fixture()
         fixture.sync()
@@ -91,6 +130,7 @@ class PushRegistrationCoordinatorTest {
     private class Fixture {
         var vapid = "current-key"
         var rejectSubscription = false
+        var subscriptionRefusal: String? = null
         val calls = mutableListOf<String>()
         val registrar = RecordingRegistrar()
         private val settings = InMemorySecureSettingsStore()
@@ -104,6 +144,7 @@ class PushRegistrationCoordinatorTest {
                 )
                 WebPushWire.SUBSCRIPTION_SET -> {
                     check(!rejectSubscription)
+                    subscriptionRefusal?.let { throw ModelControlException(it) }
                     JsonObject(emptyMap())
                 }
                 else -> JsonObject(emptyMap())

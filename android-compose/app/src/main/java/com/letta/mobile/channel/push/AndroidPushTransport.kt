@@ -11,6 +11,7 @@ import com.letta.mobile.data.push.PushTransportStatus
 import com.letta.mobile.data.push.PushTransport
 import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.push.PushCallbackQueue
+import com.letta.mobile.data.push.activePushHost
 import com.letta.mobile.data.push.pushHost
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.repository.api.ISettingsRepository
@@ -98,10 +99,9 @@ class AndroidPushTransport @Inject constructor(
         syncNow()
     }
 
-    override fun accepts(instance: String): Boolean {
-        if (!allowIngress || invalidating.containsKey(instance)) return false
-        val host = activeHost() ?: return false
-        return settings.get().configs.value.any { it.pushHost() == host } && coordinator.accepts(host, instance)
+    override fun authorizedHost(instance: String): String? {
+        if (!allowIngress || invalidating.containsKey(instance)) return null
+        return settings.get().activePushHost()?.takeIf { coordinator.accepts(it, instance) }
     }
 
     internal fun endpoint(instance: String, url: String, publicKey: String?, auth: String?) = invalidate(instance) {

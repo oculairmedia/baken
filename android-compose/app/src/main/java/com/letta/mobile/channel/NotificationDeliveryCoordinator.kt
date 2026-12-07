@@ -10,6 +10,7 @@ import com.letta.mobile.data.channel.NotificationDelivery
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
 import com.letta.mobile.data.channel.NotificationDeliveryDecision
 import com.letta.mobile.data.channel.NotificationSuppressionReason
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.util.Telemetry
 import javax.inject.Inject
@@ -24,14 +25,13 @@ import javax.inject.Singleton
  * suppression, notification-reply stream suppression, duplicate suppression,
  * streaming preview gating, publisher invocation, and heartbeat dedupe state.
  *
- * Source semantics:
- * - [NotificationCandidateSource.TimelineIngestion] is the live timeline/SSE
- *   path. Submit settled server events only.
+
+ * - [NotificationCandidateSource.TimelineIngestion] delivers settled timeline/SSE messages.
+
  * - [NotificationCandidateSource.NotificationReplyStream] is a response caused
  *   by a notification RemoteInput reply.
  * - [NotificationCandidateSource.HeartbeatFallback] is the periodic polling
- *   fallback. It shares the same duplicate state as realtime delivery so it can
- *   fill gaps without republishing messages already delivered by another path.
+ *   fallback. Producers bound to the same host share its duplicate history.
  */
 @Singleton
 class NotificationDeliveryCoordinator @Inject constructor(
@@ -64,7 +64,8 @@ class NotificationDeliveryCoordinator @Inject constructor(
             return candidate.deferred(NotificationDeferralReason.AwaitingFinalPreview, notificationId)
         }
 
-        if (syncStateStore.wasNotified(candidate.conversationId, notificationId)) {
+        val conversationKey = notificationKeyOnHost(candidate.conversationId, candidate.hostId)
+        if (syncStateStore.wasNotified(conversationKey, notificationId)) {
             return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
         }
 
@@ -72,7 +73,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
         if (!published) {
             return candidate.suppressed(NotificationSuppressionReason.PublishRejected, notificationId)
         }
-        syncStateStore.setLastNotifiedMessageId(candidate.conversationId, notificationId)
+        syncStateStore.setLastNotifiedMessageId(conversationKey, notificationId)
         return candidate.published(notificationId)
     }
 
@@ -137,6 +138,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
             conversationSummary = conversationSummary,
             messageId = notificationId,
             messagePreview = previewText,
+            hostId = hostId,
         )
 }
 

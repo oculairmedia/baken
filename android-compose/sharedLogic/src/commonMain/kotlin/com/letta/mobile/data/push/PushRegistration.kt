@@ -3,6 +3,7 @@ package com.letta.mobile.data.push
 import com.letta.mobile.data.model.IrohServerAddress
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
+import com.letta.mobile.data.repository.api.ISettingsRepository
 import kotlinx.serialization.Serializable
 
 /** One distributor instance is bound to one authenticated host and one VAPID key. */
@@ -32,3 +33,7 @@ fun LettaConfig.pushHost(): String? {
     if (mode != LettaConfig.Mode.SELF_HOSTED) return null
     return runCatching { IrohServerAddress.parse(serverUrl).endpointIdHex }.getOrNull()
 }
+
+/** The host must still be active and present among this device's saved configurations. */
+fun ISettingsRepository.activePushHost(): String? =
+    activeConfig.value?.pushHost()?.takeIf { active -> configs.value.any { it.pushHost() == active } }

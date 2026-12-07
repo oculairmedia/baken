@@ -2,6 +2,7 @@ package com.letta.mobile.channel.push
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.letta.mobile.data.model.DisplayNames
 import com.letta.mobile.data.push.PushDistributorInfo
 import com.letta.mobile.data.push.PushTransportRegistrar
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +26,7 @@ class AndroidPushRegistrar @Inject constructor(
 
     override fun register(distributorId: String, vapidPublicKey: String, instance: String) {
         UnifiedPush.saveDistributor(context, distributorId)
-        UnifiedPush.register(context, instance = instance, messageForDistributor = "Meridian", vapid = vapidPublicKey)
+        UnifiedPush.register(context, instance = instance, messageForDistributor = DisplayNames.PRODUCT, vapid = vapidPublicKey)
     }
 
     override fun unregister(instance: String) = UnifiedPush.unregister(context, instance)

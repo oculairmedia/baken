@@ -2,6 +2,13 @@ package com.letta.mobile.channel
 
 import androidx.work.ListenableWorker
 import com.letta.mobile.data.channel.CurrentConversationTracker
+import com.letta.mobile.data.channel.notification.HeartbeatReads
+import com.letta.mobile.data.channel.notification.NotificationSessions
+import com.letta.mobile.data.notify.notificationKeyOnHost
+import com.letta.mobile.data.push.replyNotification
+import com.letta.mobile.data.push.wire.WebPushCard
+import io.mockk.every
+import io.mockk.mockk
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationCountEstimate
@@ -66,8 +73,9 @@ class ChannelHeartbeatSyncTest {
     }
 
     @Test
-    fun `heartbeat does not duplicate a logical message already notified by Web Push`() = runTest {
-        val fixture = createFixture()
+    fun heartbeatDoesNotDuplicateTheScopedLogicalMessageDeliveredByWebPush() = runTest {
+        val host = "host-a"
+        val fixture = createFixture(hostId = host)
         fixture.sync.run()
         fixture.conversations.clear()
         fixture.conversations += listOf(
@@ -90,13 +98,21 @@ class ChannelHeartbeatSyncTest {
                 logicalMessageId = "logical-assistant-2",
             ),
         )
-        fixture.stateStore.setLastNotifiedMessageId("conv-1", "logical-assistant-2")
+        fixture.coordinator.submit(
+            WebPushCard.TurnReply(
+                agentId = "agent-1",
+                conversationId = "conv-1",
+                messageId = "logical-assistant-2",
+                preview = "Already delivered",
+            ).replyNotification(host),
+        )
 
         val result = fixture.sync.run()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId("conv-1"))
-        assertTrue(fixture.publisher.published.isEmpty())
+        assertEquals("logical-assistant-2", fixture.stateStore.getLastNotifiedMessageId(notificationKeyOnHost("conv-1", host)))
+        assertEquals(1, fixture.publisher.published.size)
+        assertEquals(host, fixture.publisher.published.single().hostId)
     }
 
     @Test
@@ -254,7 +270,7 @@ class ChannelHeartbeatSyncTest {
         assertEquals("2026-04-10T10:00:00Z", fixture.stateStore.getProcessedLastActivityAt("conv-1"))
     }
 
-    private fun createFixture(): Fixture {
+    private fun createFixture(hostId: String? = null, isCurrent: () -> Boolean = { true }): Fixture {
         val conversationApi = FakeConversationApi()
         val messageRepository = FakeConversationInspectorMessageRepository()
         val agentRepository = FakeAgentRepository()
@@ -300,14 +316,9 @@ class ChannelHeartbeatSyncTest {
             attentionPrefs = com.letta.mobile.testutil.FakeAttentionPrefs(),
         )
 
-        val sync = ChannelHeartbeatSync(
-            settingsRepository = settingsRepository,
-            messageRepository = messageRepository,
-            agentRepository = agentRepository,
-            syncStateStore = stateStore,
-            notificationDeliveryCoordinator = coordinator,
-            allConversationsRepository = allConversationsRepository,
-        )
+        val sessions = mockk<NotificationSessions>()
+        every { sessions.heartbeat() } returns HeartbeatReads(hostId, allConversationsRepository, agentRepository, messageRepository, isCurrent)
+        val sync = ChannelHeartbeatSync(settingsRepository, sessions, stateStore, coordinator)
 
         return Fixture(
             sync,
@@ -317,6 +328,7 @@ class ChannelHeartbeatSyncTest {
             messageRepository.messagesByConversation,
             agentRepository,
             messageRepository,
+            coordinator,
         )
     }
 
@@ -328,6 +340,7 @@ class ChannelHeartbeatSyncTest {
         val messagesByConversation: MutableMap<String, List<ConversationInspectorMessage>>,
         val agentRepository: FakeAgentRepository,
         val messageRepository: FakeConversationInspectorMessageRepository,
+        val coordinator: NotificationDeliveryCoordinator,
     )
 }
 

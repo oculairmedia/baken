@@ -21,6 +21,7 @@ data class NotificationDeliveryCandidate(
     val phase: NotificationCandidatePhase,
     val previewText: String,
     val isFinal: Boolean,
+    val hostId: String? = null,
 ) {
     val notificationIdentity: String?
         get() = messageId?.takeIf { it.isNotBlank() }

@@ -19,14 +19,15 @@ class IncomingPushProcessor @Inject constructor(
 ) : PushIngress {
     override fun handle(content: ByteArray, decrypted: Boolean, instance: String) {
         val card = decodePushCard(content, decrypted)
-        if (card == null || !runCatching { transport.accepts(instance) }.getOrDefault(false)) {
+        val hostId = card?.let { runCatching { transport.authorizedHost(instance) }.getOrNull() }
+        if (card == null || hostId == null) {
             Telemetry.event("WebPush", "incomingRejected")
             return
         }
         when (card) {
-            is WebPushCard.TurnReply -> replies.submit(card.replyNotification())
+            is WebPushCard.TurnReply -> replies.submit(card.replyNotification(hostId))
             is WebPushCard.ApprovalNeeded -> approvals.submit(
-                AttentionEvent.ApprovalNeeded(card.agentId, card.conversationId, card.requestId, card.toolName),
+                AttentionEvent.ApprovalNeeded(card.agentId, card.conversationId, card.requestId, card.toolName, hostId = hostId),
                 card.agentName,
             )
         }

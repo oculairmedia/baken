@@ -4,6 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.letta.mobile.data.model.LettaConfig
+import com.letta.mobile.data.push.activePushHost
+import com.letta.mobile.data.repository.api.ISettingsRepository
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,6 +87,53 @@ class NotificationLaunchTokensTest {
         assertNull(NotificationLaunchTokens.redeem(context, tokens.first()))
         assertEquals(NotificationNavigationTarget("agent-70", "conv-70"), NotificationLaunchTokens.redeem(context, tokens.last()))
     }
+
+    @Test
+    fun scopedTapIsRejectedAfterTheActiveHostChanges() {
+        val first = pairedConfig("a")
+        val second = pairedConfig("b")
+        val settings = settings(active = second, saved = listOf(first, second))
+        val intent = scopedTarget("a").createIntent(context)
+
+        assertNull(PairLinkLaunchTarget.consume(intent, context, settings::activePushHost))
+        assertFalse(intent.hasExtra(NotificationNavigationTarget.EXTRA_LAUNCH_TOKEN))
+    }
+
+    @Test
+    fun scopedTapIsRejectedWhenItsActiveConfigIsNoLongerSaved() {
+        val first = pairedConfig("a")
+        val settings = settings(active = first, saved = emptyList())
+        val intent = scopedTarget("a").createIntent(context)
+
+        assertNull(PairLinkLaunchTarget.consume(intent, context, settings::activePushHost))
+    }
+
+    @Test
+    fun tapsWithTheSameConversationOnDifferentHostsCannotReplaceEachOther() {
+        val first = pairedConfig("a")
+        val second = pairedConfig("b")
+        val targetA = scopedTarget("a")
+        val targetB = scopedTarget("b")
+        val intentA = targetA.createIntent(context)
+        val intentB = targetB.createIntent(context)
+
+        assertFalse("PendingIntent must distinguish the token from its extras", intentA.filterEquals(intentB))
+        assertEquals(setOf(NotificationNavigationTarget.EXTRA_LAUNCH_TOKEN), intentA.extras?.keySet())
+        assertEquals(targetA, PairLinkLaunchTarget.consume(intentA, context, settings(first, listOf(first))::activePushHost))
+        assertEquals(targetB, PairLinkLaunchTarget.consume(intentB, context, settings(second, listOf(second))::activePushHost))
+        assertNull(PairLinkLaunchTarget.consume(intentA, context, settings(first, listOf(first))::activePushHost))
+    }
+
+    private fun settings(active: LettaConfig, saved: List<LettaConfig>): ISettingsRepository = mockk {
+        every { activeConfig } returns MutableStateFlow(active)
+        every { configs } returns MutableStateFlow(saved)
+    }
+
+    private fun scopedTarget(hostDigit: String) =
+        NotificationNavigationTarget("agent-1", "conv-1", hostId = hostDigit.repeat(64))
+
+    private fun pairedConfig(hostDigit: String) =
+        LettaConfig("config-$hostDigit", LettaConfig.Mode.SELF_HOSTED, "iroh://${hostDigit.repeat(64)}")
 
     private fun tokenIntent(token: String?) = Intent(context, MainActivity::class.java)
         .putExtra(NotificationNavigationTarget.EXTRA_LAUNCH_TOKEN, token)

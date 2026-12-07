@@ -23,7 +23,7 @@ class IncomingPushProcessorTest {
 
     @Test
     fun dropsPlaintextAndUnregisteredInstances() {
-        every { transport.accepts("stale") } returns false
+        every { transport.authorizedHost("stale") } returns null
         val reply = encode(WebPushCard.TurnReply(
             agentId = "agent", conversationId = "conversation", messageId = "message", preview = "Reply",
         ))
@@ -31,12 +31,12 @@ class IncomingPushProcessorTest {
         processor.handle(reply, decrypted = true, instance = "stale")
         verify(exactly = 0) { replies.submit(any()) }
         verify(exactly = 0) { approvals.submit(any(), any()) }
-        verify(exactly = 1) { transport.accepts("stale") }
+        verify(exactly = 1) { transport.authorizedHost("stale") }
     }
 
     @Test
     fun forwardsOnlyAuthorizedCardsThroughTheExistingDeliveryOwners() {
-        every { transport.accepts("current") } returns true
+        every { transport.authorizedHost("current") } returns "verified-host"
         every { replies.submit(any()) } returns NotificationDeliveryDecision.Published("message")
         val reply = WebPushCard.TurnReply(
             agentId = "agent", conversationId = "conversation", messageId = "message", preview = "Reply",
@@ -47,10 +47,16 @@ class IncomingPushProcessorTest {
         processor.handle(encode(reply), decrypted = true, instance = "current")
         processor.handle(encode(approval), decrypted = true, instance = "current")
         verify(exactly = 1) {
-            replies.submit(match { it.source == NotificationCandidateSource.WebPush && it.notificationIdentity == "message" })
+            replies.submit(match {
+                it.source == NotificationCandidateSource.WebPush &&
+                    it.notificationIdentity == "message" && it.hostId == "verified-host"
+            })
         }
         verify(exactly = 1) {
-            approvals.submit(AttentionEvent.ApprovalNeeded("agent", "conversation", "request", "tool"), null)
+            approvals.submit(
+                AttentionEvent.ApprovalNeeded("agent", "conversation", "request", "tool", hostId = "verified-host"),
+                null,
+            )
         }
     }
 

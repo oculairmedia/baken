@@ -1,16 +1,18 @@
 package com.letta.mobile.channel
 
 import androidx.work.ListenableWorker
+import com.letta.mobile.data.channel.notification.HeartbeatReads
 import com.letta.mobile.data.channel.NotificationCandidatePhase
 import com.letta.mobile.data.channel.NotificationCandidateSource
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
+import com.letta.mobile.data.channel.notification.NotificationSessions
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.repository.ConversationInspectorMessage
-import com.letta.mobile.data.repository.api.IAllConversationsRepository
+import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
-import com.letta.mobile.data.repository.api.IAgentRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,27 +20,19 @@ import javax.inject.Singleton
 @Singleton
 class ChannelHeartbeatSync @Inject constructor(
     private val settingsRepository: ISettingsRepository,
-    private val messageRepository: IConversationInspectorMessageRepository,
-    private val agentRepository: IAgentRepository,
+    private val sessions: NotificationSessions,
     private val syncStateStore: IChannelSyncStateStore,
     private val notificationDeliveryCoordinator: NotificationDeliveryCoordinator,
-    // letta-mobile data-efficiency Phase4 (M1): heartbeat reads its
-    // conversation list from the shared cache that ChatPushService already
-    // keeps warm, instead of issuing an independent
-    // GET /v1/conversations every 15 minutes.
-    private val allConversationsRepository: IAllConversationsRepository,
 ) {
     suspend fun run(): ListenableWorker.Result {
         if (settingsRepository.getActiveConfig().first() == null) {
             return ListenableWorker.Result.success()
         }
 
-        // letta-mobile data-efficiency Phase4 (M1): the 15-minute heartbeat
-        // reads its conversation list from the shared cache that
-        // ChatPushService already keeps warm. Falls back to a refresh if
-        // the cache is stale (no ChatPushService in the foreground, or it's
-        // been > 60s since the last refresh). refresh() failure retries the
-        // worker instead of silently running against an empty list.
+        val read = sessions.heartbeat() ?: return ListenableWorker.Result.retry()
+        val allConversationsRepository = read.conversations
+        val agentRepository = read.agents
+        // Reuse the session's conversation cache, refreshing only when stale.
         val conversations = if (allConversationsRepository.hasFreshConversations(maxAgeMs = 60_000)) {
             allConversationsRepository.conversations.value
         } else {
@@ -62,33 +56,39 @@ class ChannelHeartbeatSync @Inject constructor(
             .map { summaries -> summaries.associate { it.id.value to it.name } }
             .getOrElse { agentRepository.agents.value.associate { it.id.value to it.name } }
 
-        conversations.forEach { conversation ->
-            processConversation(conversation, agentNames[conversation.agentId.value].orEmpty())
+        for (conversation in conversations) {
+            if (!read.isCurrent()) break
+            processConversation(read, conversation, agentNames[conversation.agentId.value].orEmpty())
         }
 
         return ListenableWorker.Result.success()
     }
 
     private suspend fun processConversation(
+        read: HeartbeatReads,
         conversation: Conversation,
         agentName: String,
     ) {
         val lastActivityAt = conversation.lastMessageAt ?: conversation.updatedAt ?: conversation.createdAt ?: return
         val conversationId = conversation.id.value
-        val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationId)
+        val conversationKey = notificationKeyOnHost(conversationId, read.hostId)
+        val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
             return
         }
 
         val scan = try {
-            scanForLatestNotifiable(conversation.id, previousProcessedAt)
+            scanForLatestNotifiable(read.messages, conversation.id, previousProcessedAt)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             return
         }
 
+        if (!read.isCurrent()) return
         if (previousProcessedAt == null) {
-            syncStateStore.setProcessedLastActivityAt(conversationId, lastActivityAt)
-            scan.latestNotifiable?.notificationId()?.let { syncStateStore.setLastNotifiedMessageId(conversationId, it) }
+            syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
+            scan.latestNotifiable?.notificationId()?.let { syncStateStore.setLastNotifiedMessageId(conversationKey, it) }
             return
         }
 
@@ -105,6 +105,7 @@ class ChannelHeartbeatSync @Inject constructor(
                     phase = NotificationCandidatePhase.Settled,
                     previewText = latestNotifiable.summary,
                     isFinal = true,
+                    hostId = read.hostId,
                 ),
             )
         }
@@ -115,7 +116,7 @@ class ChannelHeartbeatSync @Inject constructor(
         // over it would skip that message permanently (the next heartbeat
         // retries instead).
         if (scan.latestNotifiable != null || scan.coveredGap) {
-            syncStateStore.setProcessedLastActivityAt(conversationId, lastActivityAt)
+            syncStateStore.setProcessedLastActivityAt(conversationKey, lastActivityAt)
         }
     }
 
@@ -127,6 +128,7 @@ class ChannelHeartbeatSync @Inject constructor(
      * the conversation start is reached, or [MAX_SCAN_PAGES] bounds the cost.
      */
     private suspend fun scanForLatestNotifiable(
+        messageRepository: IConversationInspectorMessageRepository,
         conversationId: ConversationId,
         previousProcessedAt: String?,
     ): NotifiableScan {

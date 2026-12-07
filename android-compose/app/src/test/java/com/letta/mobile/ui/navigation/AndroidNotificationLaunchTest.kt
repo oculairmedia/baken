@@ -126,6 +126,18 @@ class AndroidNotificationLaunchTest {
         }
     }
 
+    @Test
+    fun capturedGraphMustMatchTheHostThatWasValidAtTapTime() {
+        val target = NotificationNavigationTarget("agent-n", "conversation-n", hostId = "host-a")
+        val launch = AndroidShellLaunch(target, {}, {})
+
+        assertNull(launch.focusInputs("host-b-source", graphHost = "host-b"))
+        assertEquals(
+            exact("agent-n", "conversation-n"),
+            launch.focusInputs("host-a-source", graphHost = "host-a")?.deepLink?.focus,
+        )
+    }
+
     /** The production order in AndroidShellWorkspace: bind the launch's focus while composing, then run the launch effect. */
     @Composable
     private fun Workspace() {

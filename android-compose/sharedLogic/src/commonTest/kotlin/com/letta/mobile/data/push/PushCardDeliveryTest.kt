@@ -22,7 +22,8 @@ class PushCardDeliveryTest {
     @Test
     fun replyKeepsTheCanonicalMessageIdentityForOtherDeliverySources() {
         val card = assertIs<WebPushCard.TurnReply>(decodePushCard(encode(Reply), decrypted = true))
-        val candidate = card.replyNotification()
+        val candidate = card.replyNotification(hostId = "verified-host")
+        assertEquals("verified-host", candidate.hostId)
         assertEquals("message-1", candidate.notificationIdentity)
         assertEquals("conversation", candidate.conversationId)
         assertEquals(NotificationCandidateSource.WebPush, candidate.source)

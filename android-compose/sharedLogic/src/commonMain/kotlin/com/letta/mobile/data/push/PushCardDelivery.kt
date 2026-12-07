@@ -20,7 +20,7 @@ fun decodePushCard(content: ByteArray, decrypted: Boolean): WebPushCard? {
 }
 
 /** Uses the same message identity and final preview policy as live and heartbeat notifications. */
-fun WebPushCard.TurnReply.replyNotification(): NotificationDeliveryCandidate =
+fun WebPushCard.TurnReply.replyNotification(hostId: String): NotificationDeliveryCandidate =
     NotificationDeliveryCandidate(
         conversationId = conversationId,
         agentId = agentId,
@@ -32,6 +32,7 @@ fun WebPushCard.TurnReply.replyNotification(): NotificationDeliveryCandidate =
         phase = NotificationCandidatePhase.Settled,
         previewText = preview,
         isFinal = true,
+        hostId = hostId,
     )
 
 private const val MAX_CARD_BYTES = 2_048
@@ -41,7 +42,7 @@ fun interface PushIngress {
     fun handle(content: ByteArray, decrypted: Boolean, instance: String)
 }
 
-/** Checks the stored association before a received notification can be displayed. */
+/** Resolves the trusted host from the locally confirmed instance before displaying a notification. */
 fun interface PushRegistrationAuthorizer {
-    fun accepts(instance: String): Boolean
+    fun authorizedHost(instance: String): String?
 }

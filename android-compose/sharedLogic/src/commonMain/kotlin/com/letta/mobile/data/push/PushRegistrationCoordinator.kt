@@ -67,7 +67,11 @@ class PushRegistrationCoordinator(
             mutableStatus.value = PushTransportStatus.HostUnsupported("This host does not support Web Push.")
             return
         }
-        val config = attempt { connection.client.config() } ?: return unavailable("Could not check host push support.")
+        val config = attempt { connection.client.config() }
+        if (config == null) {
+            mutableStatus.value = existing?.activeStatus() ?: PushTransportStatus.Unavailable("Could not check host push support.")
+            return
+        }
         if (!config.supported || config.vapidPublicKey.isBlank()) {
             retire(host, existing)
             mutableStatus.value = PushTransportStatus.HostUnsupported("This host does not support Web Push.")
@@ -128,7 +132,19 @@ class PushRegistrationCoordinator(
 
     private suspend fun acknowledge(connection: PushHostConnection, registration: PushRegistration) {
         val endpoint = registration.endpoint ?: return
-        if (attempt { connection.client.set(endpoint) } == null) {
+        val confirmed = attempt {
+            try {
+                connection.client.set(endpoint)
+                true
+            } catch (_: PushEndpointRejected) {
+                // A later re-sync can retry this endpoint, but it cannot receive push until the host acknowledges it.
+                store.save(store.read().replace(connection.host, registration.withEndpoint(endpoint)))
+                unavailable("The host rejected the current push endpoint.")
+                false
+            }
+        }
+        if (confirmed == false) return
+        if (confirmed == null) {
             mutableStatus.value = registration.activeStatus()
                 ?: PushTransportStatus.Unavailable("The host has not confirmed notification delivery.")
             return
@@ -180,7 +196,7 @@ class PushRegistrationCoordinator(
     }
 
     private fun PushRegistration.activeStatus(): PushTransportStatus.Active? =
-        if (acknowledged) PushTransportStatus.Active(distributor.label, distributor.isEmbeddedFcm) else null
+        if (acknowledged && endpoint != null) PushTransportStatus.Active(distributor.label, distributor.isEmbeddedFcm) else null
 
     private fun unavailable(reason: String) {
         mutableStatus.value = PushTransportStatus.Unavailable(reason)
