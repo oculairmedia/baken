@@ -42,8 +42,7 @@ class NotificationDeliveryCoordinator @Inject constructor(
 ) : NotificationDelivery {
     @Synchronized
     override fun submit(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision {
-        val notificationId = candidate.notificationIdentity
-            ?: return candidate.suppressed(NotificationSuppressionReason.MissingIdentity)
+        val notificationId = candidate.notificationIdentity ?: return candidate.suppressed(NotificationSuppressionReason.MissingIdentity)
 
         val previewText = NotificationContentSanitizer.sanitizePreview(candidate.previewText)
 
