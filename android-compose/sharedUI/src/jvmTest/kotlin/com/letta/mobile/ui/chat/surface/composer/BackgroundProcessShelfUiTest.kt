@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
+import com.letta.mobile.ui.chat.surface.RecordingChatActions
 import com.letta.mobile.ui.chat.surface.setPointerContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +35,7 @@ class BackgroundProcessShelfUiTest {
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
+                    actions = RecordingChatActions(),
                     composer = ChatComposerUiState(
                         backgroundProcesses = snapshots.value.toImmutableList(),
                         stopScopedBackgroundProcess = { stops += it },
@@ -67,6 +69,7 @@ class BackgroundProcessShelfUiTest {
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
+                    actions = RecordingChatActions(),
                     composer = ChatComposerUiState(
                         backgroundProcesses = snapshots.value.toImmutableList(),
                         stopScopedBackgroundProcess = { stops += it },
@@ -88,7 +91,7 @@ class BackgroundProcessShelfUiTest {
     fun bashWithoutScopedControlHasNoStopAndPreservesDraftFocus() = runComposeUiTest {
         setPointerContent {
             MaterialTheme {
-                ChatComposerPanel(ComposerInputs(composer = ChatComposerUiState(
+                ChatComposerPanel(ComposerInputs(actions = RecordingChatActions(), composer = ChatComposerUiState(
                     text = "draft",
                     backgroundProcesses = listOf(AppServerBackgroundProcess("b", "bash", "sleep 3\nsecond line")).toImmutableList(),
                 )))
@@ -116,6 +119,7 @@ class BackgroundProcessShelfUiTest {
         setPointerContent {
             MaterialTheme {
                 ChatComposerPanel(ComposerInputs(
+                    actions = RecordingChatActions(),
                     composer = ChatComposerUiState(
                         backgroundProcesses = snapshots.value.toImmutableList(),
                         stopScopedBackgroundProcess = { stops += it },
