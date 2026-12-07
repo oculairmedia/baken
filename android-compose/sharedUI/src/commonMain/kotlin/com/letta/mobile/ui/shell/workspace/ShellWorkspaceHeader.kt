@@ -35,7 +35,7 @@ import com.letta.mobile.ui.shell.header.HeaderNav
 import com.letta.mobile.ui.shell.header.HeaderTitle
 import com.letta.mobile.ui.shell.header.SearchSlot
 import com.letta.mobile.ui.shell.header.ShellHeader
-import com.letta.mobile.ui.shell.header.ShellHeaderWithLeadingControls
+import com.letta.mobile.ui.shell.header.ShellHeaderWithPersistentControls
 import com.letta.mobile.ui.shell.header.ShellHeaderDefaults
 import com.letta.mobile.ui.shell.nowactive.NowActiveBarActions
 import com.letta.mobile.ui.shell.nowactive.NowActiveBarState
@@ -116,7 +116,7 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
         ShellMinimalWorkspaceHeader(state, minimal, modifier)
         return
     }
-    ShellHeaderWithLeadingControls(
+    ShellHeaderWithPersistentControls(
         leading = {
             ShellHistoryButtons(state.history)
             state.sidebar?.let { ShellSidebarToggleButton(it) }
