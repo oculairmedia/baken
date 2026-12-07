@@ -74,6 +74,13 @@ private fun approvalTopic(agentId: AgentId, conversationId: ConversationId): Str
 // 16 bytes encode as 22 URL-safe characters, below RFC 8030's 32-character limit.
 private const val TOPIC_HASH_BYTES = 16
 
+/** Adds the originating host's optional display name to either wire card. */
+internal fun WebPushCard.withAgentName(name: String?): WebPushCard =
+    when (this) {
+        is WebPushCard.TurnReply -> copy(agentName = name)
+        is WebPushCard.ApprovalNeeded -> copy(agentName = name)
+    }
+
 /** Fits the serialized card without changing the IDs used for deep links and deduplication. */
 internal fun WebPushCard.encodeBounded(): ByteArray? {
     encodeWithinBudget()?.let { return it }

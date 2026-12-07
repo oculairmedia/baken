@@ -47877,6 +47877,13 @@ public final class com/letta/mobile/data/push/PushTransportStatus$Registering : 
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/push/PushTransportStatus$Resolving : com/letta/mobile/data/push/PushTransportStatus {
+	public static final field INSTANCE Lcom/letta/mobile/data/push/PushTransportStatus$Resolving;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/push/PushTransportStatus$Unavailable : com/letta/mobile/data/push/PushTransportStatus {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;

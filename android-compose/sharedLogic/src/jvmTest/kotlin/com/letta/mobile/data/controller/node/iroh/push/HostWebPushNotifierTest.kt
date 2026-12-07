@@ -185,12 +185,53 @@ class HostWebPushNotifierTest {
         assertNull(fixture.store.get("expired"))
     }
 
+    @Test
+    fun eachHostUsesItsOwnNameForBothCardTypes() = runTest {
+        val hosts = listOf("Ada", "Babbage").map { name ->
+            Fixture().apply {
+                subscribe("phone")
+                agentName = { id -> name.takeIf { id == KEY.agentId } }
+            }
+        }
+        for (host in hosts) {
+            host.start(this).onSettledReply(KEY, REPLY)
+            host.approvals.value = mapOf(
+                TurnRuntimeKey("agent-a", "conv-a") to listOf(PendingApprovalDetails("request-1", "tool-1", "Bash")),
+            )
+        }
+        runCurrent()
+
+        for ((host, name) in hosts.zip(listOf("Ada", "Babbage"))) {
+            val reply = host.deliveries.map { it.card }.filterIsInstance<WebPushCard.TurnReply>().single()
+            assertEquals(name, reply.agentName)
+            val approval = host.deliveries.map { it.card }.filterIsInstance<WebPushCard.ApprovalNeeded>().single()
+            assertEquals(name, approval.agentName)
+        }
+    }
+
+    @Test
+    fun missingAndFailedNamesKeepSendingCards() = runTest {
+        val host = Fixture().apply { subscribe("phone") }
+        val notifier = host.start(this)
+        notifier.onSettledReply(KEY, REPLY)
+        runCurrent()
+
+        host.agentName = { error("Backend unavailable") }
+        host.approvals.value = mapOf(
+            TurnRuntimeKey("agent-a", "conv-a") to listOf(PendingApprovalDetails("request-1", "tool-1", "Bash")),
+        )
+        runCurrent()
+
+        assertEquals(listOf(null, null), host.deliveries.map { it.card.agentName })
+    }
+
     private class Fixture(result: suspend (WebPushSubscription) -> WebPushSendResult = { WebPushSendResult.Delivered }) {
         val peers = mutableMapOf<String, PairedPeer>()
         val views = mutableMapOf<String, String>()
         val store = TestPushSubscriptionStore()
         val approvals = MutableStateFlow<Map<TurnRuntimeKey, List<PendingApprovalDetails>>>(emptyMap())
         val deliveries = mutableListOf<RecordedDelivery>()
+        var agentName: suspend (AgentId) -> String? = { null }
         private val host = WebPushHost(
             routes = { },
             subscriptions = store,
@@ -206,6 +247,7 @@ class HostWebPushNotifierTest {
             PushPeerDirectory({ peers[it.value] }) { peers.values.toList() },
             PushActiveViewer { peer, conversation -> views[peer.value] == conversation.value },
             approvals,
+            { agentName(it) },
         ).also { it.start(scope.backgroundScope, StandardTestDispatcher(scope.testScheduler)) }
 
         fun subscribe(
