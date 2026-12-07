@@ -1,0 +1,74 @@
+{
+  "method": "push.config.get",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/push/PushRoutes.kt",
+  "capability": "push_notifications_v1",
+  "required_capability": "chat.read",
+  "streamed": false,
+  "cases": [
+    {
+      "name": "paired reader receives the host public key",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "vapidPublicKey": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+          "supported": true
+        }
+      }
+    },
+    {
+      "name": "authenticated bootstrap client is not paired",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": false,
+        "granted_capabilities": [
+          "chat.read"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "authz.denied"
+      }
+    },
+    {
+      "name": "paired device needs chat read",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "contract-phone",
+        "paired_device": true,
+        "granted_capabilities": []
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "authz.denied"
+      }
+    }
+  ]
+}
