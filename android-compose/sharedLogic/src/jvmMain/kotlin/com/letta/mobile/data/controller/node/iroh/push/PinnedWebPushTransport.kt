@@ -39,9 +39,12 @@ internal class CioPinnedWebPushTransport(
     private val hasProxy: (String) -> Boolean = JvmHttpClients::hasConfiguredProxy,
     private val send: PinnedWebPushTransport = PinnedWebPushTransport(::postWithCio),
 ) : PinnedWebPushTransport {
+    // CIO would address a proxy by the numeric authority, so this transport requires a direct route.
+    fun allowsRoute(request: PinnedWebPushRequest): Boolean =
+        !hasProxy(request.originUrl) && !hasProxy(request.connectionUrl)
+
     override suspend fun post(request: PinnedWebPushRequest, headers: Map<String, String>, body: ByteArray): Int {
-        // CIO would use proxy absolute-form with the numeric authority, so fail rather than bypassing policy.
-        if (hasProxy(request.originUrl) || hasProxy(request.connectionUrl)) throw UnsupportedWebPushProxy()
+        if (!allowsRoute(request)) throw UnsupportedWebPushProxy()
         return send.post(request, headers, body)
     }
 }

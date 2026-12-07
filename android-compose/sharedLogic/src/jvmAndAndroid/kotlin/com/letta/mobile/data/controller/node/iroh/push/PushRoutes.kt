@@ -27,9 +27,17 @@ object PushRoutes {
         store: PushSubscriptionStore,
         currentPairingGeneration: (String) -> Long?,
         validator: WebPushEndpointValidator = WebPushEndpointValidator(),
+    ): AdminRpcRoutes = forHost(vapidPublicKey, store, currentPairingGeneration, validator) { true }
+
+    internal fun forHost(
+        vapidPublicKey: String,
+        store: PushSubscriptionStore,
+        currentPairingGeneration: (String) -> Long?,
+        validator: WebPushEndpointValidator,
+        allowsRoute: (ResolvedWebPushEndpoint) -> Boolean,
     ): AdminRpcRoutes {
         require(decodePushPublicKey(vapidPublicKey) != null) { "Invalid VAPID public key" }
-        return HostPushRoutes(vapidPublicKey, store, currentPairingGeneration, validator)
+        return HostPushRoutes(vapidPublicKey, store, currentPairingGeneration, validator, allowsRoute)
     }
 }
 
@@ -38,6 +46,7 @@ private class HostPushRoutes(
     private val store: PushSubscriptionStore,
     private val currentPairingGeneration: (String) -> Long?,
     private val validator: WebPushEndpointValidator,
+    private val allowsRoute: (ResolvedWebPushEndpoint) -> Boolean,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         router.registerScoped(WebPushWire.CONFIG_GET) { _, context ->
@@ -65,7 +74,8 @@ private class HostPushRoutes(
         if (decodePushPublicKey(request.p256dh) == null || decodePushKey(request.auth, 16) == null) {
             adminError("invalid_request")
         }
-        if (validator.resolveEndpoint(request.endpointUrl) == null) adminError("invalid_request")
+        val endpoint = validator.resolveEndpoint(request.endpointUrl) ?: adminError("invalid_request")
+        if (!allowsRoute(endpoint)) adminError("push.subscription.unsupported_proxy")
         if (currentPairingGeneration(peer) != generation) adminError("authz.denied")
         try {
             store.upsert(

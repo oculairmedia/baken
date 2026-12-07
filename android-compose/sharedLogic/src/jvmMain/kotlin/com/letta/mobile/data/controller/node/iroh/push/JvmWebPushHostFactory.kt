@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.push
 
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import java.nio.file.Path
@@ -13,7 +14,7 @@ object JvmWebPushHostFactory : WebPushHostFactory {
             .split(',').map(String::trim).filter(String::isNotEmpty).toSet()
         val validator = WebPushEndpointValidator(allowHosts = allowedHosts)
         return WebPushHost(
-            routes = PushRoutes.forHost(keys.vapidPublicKeyBase64Url, subscriptions, { id ->
+            routes = jvmPushEnrollmentRoutes(keys.vapidPublicKeyBase64Url, subscriptions, { id ->
                 pairing.peer(id)?.takeIf { IrohPeerCapabilities.isAllowed(it.capabilities, IrohPeerCapabilities.CHAT_READ) }
                     ?.pairedAtMs
             }, validator),
@@ -21,4 +22,15 @@ object JvmWebPushHostFactory : WebPushHostFactory {
             sender = keys.sender(validator),
         )
     }
+}
+
+/** Enrollment probes only route configuration. Delivery checks it again before sending. */
+internal fun jvmPushEnrollmentRoutes(
+    vapidPublicKey: String,
+    store: PushSubscriptionStore,
+    currentPairingGeneration: (String) -> Long?,
+    validator: WebPushEndpointValidator,
+    transport: CioPinnedWebPushTransport = CioPinnedWebPushTransport(),
+): AdminRpcRoutes = PushRoutes.forHost(vapidPublicKey, store, currentPairingGeneration, validator) { endpoint ->
+    runCatching { transport.allowsRoute(PinnedWebPushRequest(endpoint)) }.getOrDefault(false)
 }
