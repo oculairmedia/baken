@@ -10,7 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from validate_review import manifest_digest, read_manifest, read_review, validate  # noqa: E402
+from capture_paths import read_manifest, read_review  # noqa: E402
+from validate_review import manifest_digest, validate  # noqa: E402
 
 REF = {"url": "https://mobbin.com/screens/abc", "app": "Linear", "pattern": "One New button in the sidebar header"}
 

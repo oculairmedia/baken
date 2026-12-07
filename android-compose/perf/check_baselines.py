@@ -48,6 +48,16 @@ def _delta_pct(observed: float, baseline: float | None) -> float | None:
     return ((observed - baseline) / baseline) * 100.0
 
 
+def _read_benchmark_report(path: pathlib.Path, root: pathlib.Path) -> dict:
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise ValueError(f"Benchmark output is outside {root}: {path}")
+    try:
+        return json.loads(resolved.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"[check_baselines] {path}: {exc}") from exc
+
+
 def _iter_measurements(outputs_dir: pathlib.Path) -> Iterable[dict]:
     """Yield individual benchmark entries from androidx.benchmark JSON files."""
     root = outputs_dir.resolve()
@@ -58,13 +68,7 @@ def _iter_measurements(outputs_dir: pathlib.Path) -> Iterable[dict]:
             "Did the macrobench task actually run?"
         )
     for path in files:
-        try:
-            resolved = path.resolve()
-            if not resolved.is_relative_to(root):
-                raise ValueError(f"Benchmark output is outside {root}: {path}")
-            payload = json.loads(resolved.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise SystemExit(f"[check_baselines] {path}: {exc}") from exc
+        payload = _read_benchmark_report(path, root)
         for bench in payload.get("benchmarks", []):
             enriched = dict(bench)
             enriched["__source_path"] = str(path)
