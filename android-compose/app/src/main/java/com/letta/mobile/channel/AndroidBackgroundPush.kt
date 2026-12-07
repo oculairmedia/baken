@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.letta.mobile.data.clientstore.BackgroundPushPreferences
 import com.letta.mobile.data.push.PushTransport
+import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.push.policy.PhoneBackgroundDelivery
 import com.letta.mobile.data.push.policy.BackgroundPushPreference
 import com.letta.mobile.data.push.policy.shouldRunForegroundPushService
@@ -33,6 +34,7 @@ class AndroidBackgroundPush @Inject constructor(
     store: SecureSettingsStore,
     private val heartbeat: ChannelHeartbeatScheduler,
     private val approvals: AndroidApprovalAttention,
+    private val pushStartup: PushTransportStartup,
 ) : PhoneBackgroundDelivery {
     private val settings = BackgroundPushPreferences(store)
     override val preference = settings.preference
@@ -50,16 +52,29 @@ class AndroidBackgroundPush @Inject constructor(
     @Synchronized
     override fun start(scope: CoroutineScope) {
         if (observer?.isActive == true) return
-        approvals.start(scope)
+        permission.value = notificationsAllowed()
+        approvals.start(scope, ::allowsIncomingPush)
         observer = scope.launch {
             launch {
-                combine(preference, permission, ::allowsWebPush)
+                combine(preference, transport.status, permission, ::shouldRunForegroundPushService)
                     .distinctUntilChanged()
-                    .collect(transport::setEnabled)
+                    .collect { applyFallback(activityResumed = false) }
             }
-            combine(preference, transport.status, permission, ::shouldRunForegroundPushService)
-                .distinctUntilChanged()
-                .collect { applyFallback(it, activityResumed = false) }
+            observeRegistrationPolicy(scope)
+        }
+    }
+
+    private suspend fun observeRegistrationPolicy(scope: CoroutineScope) {
+        var applied: Boolean? = null
+        combine(preference, permission, ::allowsWebPush).distinctUntilChanged().collect {
+            val starting = applied == null
+            // A permission or mode change can race the suspending registration update.
+            do {
+                val enabled = allowsIncomingPush()
+                if (applied != enabled) transport.setEnabled(enabled)
+                applied = enabled
+            } while (applied != allowsIncomingPush())
+            if (starting) pushStartup.start(scope)
         }
     }
 
@@ -80,11 +95,15 @@ class AndroidBackgroundPush @Inject constructor(
 
     override fun reconcile(activityResumed: Boolean) {
         permission.value = notificationsAllowed()
-        applyFallback(needsFallback(), activityResumed)
+        applyFallback(activityResumed)
     }
 
+    private fun appStarted(): Boolean =
+        ProcessLifecycleOwner.get().lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.STARTED)
+
     @Synchronized
-    private fun applyFallback(fallback: Boolean, activityResumed: Boolean) {
+    private fun applyFallback(activityResumed: Boolean) {
+        val fallback = needsFallback()
         val changed = lastFallback != fallback
         lastFallback = fallback
         if (changed) {
@@ -97,8 +116,7 @@ class AndroidBackgroundPush @Inject constructor(
                 context.stopService(Intent(context, ChatPushService::class.java))
             }
         }
-        val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.STARTED)
-        if (fallback && (activityResumed || (changed && foreground))) {
+        if (fallback && (activityResumed || (changed && appStarted()))) {
             ChatPushService.start(context, scheduleRecoveryAlarm = false)
         }
     }

@@ -9,18 +9,25 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.letta.mobile.data.push.PushTransport
+import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.clientstore.BackgroundPushPreferences
 import com.letta.mobile.data.push.PushTransportStatus
 import com.letta.mobile.data.push.policy.BackgroundPushPreference
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.platform.push.backgroundPushController
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,12 +100,46 @@ class ChatPushAlarmReceiverTest {
         verify(exactly = 0) { alarmManager.cancel(any<PendingIntent>()) }
     }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun initialRegistrationWaitsForTheLatestSavedPolicyButStillStartsWhenDisabled() = runTest {
+        val settings = InMemorySecureSettingsStore().also {
+            BackgroundPushPreferences(it).set(BackgroundPushPreference.Auto)
+        }
+        val transport = mockk<PushTransport>()
+        val releaseInitialPolicy = CompletableDeferred<Unit>()
+        val effects = mutableListOf<String>()
+        every { transport.status } returns MutableStateFlow(PushTransportStatus.Active("Distributor", false))
+        coEvery { transport.setEnabled(true) } coAnswers {
+            effects += "enable"
+            releaseInitialPolicy.await()
+        }
+        coEvery { transport.setEnabled(false) } coAnswers { effects += "disable"; Unit }
+        every { context.stopService(any()) } returns false
+        val delivery = AndroidBackgroundPush(
+            context, transport, settings, mockk(relaxed = true), mockk(relaxed = true),
+            PushTransportStartup { effects += "start" },
+        )
+
+        delivery.start(backgroundScope)
+        runCurrent()
+        assertEquals(listOf("enable"), effects)
+        delivery.select(BackgroundPushPreference.Disabled)
+        releaseInitialPolicy.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("enable", "disable", "start"), effects)
+        delivery.start(backgroundScope)
+        runCurrent()
+        assertEquals(1, effects.count { it == "start" })
+    }
+
     private fun bindDelivery(mode: BackgroundPushPreference, status: PushTransportStatus) {
         val settings = InMemorySecureSettingsStore()
         BackgroundPushPreferences(settings).set(mode)
         val transport = mockk<PushTransport>()
         every { transport.status } returns MutableStateFlow(status)
-        val delivery = AndroidBackgroundPush(context, transport, settings, mockk(), mockk())
+        val delivery = AndroidBackgroundPush(context, transport, settings, mockk(), mockk(), mockk())
         every { context.backgroundPushController() } returns delivery
     }
 

@@ -30,19 +30,18 @@ class AndroidApprovalAttention @Inject constructor(
     private var watcher: Job? = null
 
     @Synchronized
-    fun start(scope: CoroutineScope) {
+    fun start(scope: CoroutineScope, canPublish: () -> Boolean = { true }) {
         if (watcher?.isActive == true) return
-        watcher = scope.launch { watch() }
+        watcher = scope.launch { watch(canPublish) }
     }
-    suspend fun watch() {
+    suspend fun watch(canPublish: () -> Boolean = { true }) {
         publisher.ensureChannel()
-        sessions.approvals(runs.runs).collect { submit(it, null) }
+        sessions.approvals(runs.runs).collect { event -> if (canPublish()) submit(event, null) }
     }
     fun submit(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
         if (gate.decide(event) is AttentionDecision.Post) publish(event, agentName)
     }
     private fun publish(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
-        // Only the legacy in-app event can use the active graph's roster.
         val name = if (agentName == null && event.hostId == null)
             agentRepository.agents.value.firstOrNull { it.id.value == event.agentId }?.name else agentName
         publisher.publish(event, name)
