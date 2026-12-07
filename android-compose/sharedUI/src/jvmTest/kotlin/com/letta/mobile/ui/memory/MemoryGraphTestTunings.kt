@@ -56,6 +56,8 @@ internal object MemoryGraphTestTunings {
         sparseCrowding = 40f,
         crowdedCrowding = 240f,
         alphaStart = 1f,
+        // The mechanics assertions predate sparse cooling: a star moves until it is still.
+        sparseCooling = false,
         coolingFrames = 150f,
         alphaMin = 0.001f,
         settleSpeed = 0.04f,

@@ -309,6 +309,13 @@ internal object MemoryGraphKnobs {
     private fun cooling(): List<MemoryGraphKnob> = listOf(
         MemoryGraphKnob("Alpha start", 0.1f..2f, { it.alphaStart }, { t, v -> t.copy(alphaStart = v) }),
         MemoryGraphKnob("Cooling frames", 10f..600f, { it.coolingFrames }, { t, v -> t.copy(coolingFrames = v) }, whole = true),
+        MemoryGraphKnob(
+            "Steps per second (0 = every frame)",
+            0f..120f,
+            { it.stepsPerSecond },
+            { t, v -> t.copy(stepsPerSecond = v) },
+            whole = true,
+        ),
         MemoryGraphKnob("Alpha minimum", 0.0001f..0.05f, { it.alphaMin }, { t, v -> t.copy(alphaMin = v) }),
         MemoryGraphKnob("Stop below speed", 0f..1f, { it.settleSpeed }, { t, v -> t.copy(settleSpeed = v) }),
         MemoryGraphKnob(
