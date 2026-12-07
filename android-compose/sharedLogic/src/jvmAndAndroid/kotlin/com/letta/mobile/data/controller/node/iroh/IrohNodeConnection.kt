@@ -279,10 +279,7 @@ class IrohNodeConnection internal constructor(
         )
         // Method-scoped pushes (canvas mounts) check the method's capability against the context's granted
         // capabilities and re-run the method's own checks on it; it is given only while authenticated.
-        handle.adminContextGate = { currentAdminRpcRequestContext().takeIf { it.authenticated } }
-        handle.currentConversation = {
-            viewerSubscription?.currentConversation?.takeIf { sessionAuth.isPairedDevice() }
-        }
+        handle.bindViewerScope(::currentAdminRpcRequestContext) { viewerSubscription?.currentConversation }
         // A feed push is for a peer that has read the feed (feed.subscribe); its own scope is checked per push.
         handle.feedPushGate = { authenticated.get() && readsFeed.get() }
         handle.feedReaderGate = { conversation -> conversation in feedConversations }
