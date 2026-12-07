@@ -5,7 +5,10 @@ directories under /opt/meridian/voice-reference and the pinned components on thi
 usage: build_manifest.py [--store /opt/meridian/voice-reference] [--out <manifest.json>]
 Read-only with respect to every service and source tree it pins (hashes files, reads git revs).
 """
-import glob, hashlib, json, os, subprocess, sys
+import hashlib, json, os, socket, subprocess, sys
+from pathlib import Path
+
+from reference_paths import descendant
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -18,6 +21,9 @@ def opt(k, d):
 
 
 STORE = opt("--store", "/opt/meridian/voice-reference")
+store = Path(STORE).resolve(strict=True)
+input_dir = descendant(store, "inputs")
+run_dir = descendant(store, "runs")
 OUT = opt("--out", os.path.join(FIX, "manifest.json"))
 PP = "/opt/stacks/personaplex"
 
@@ -43,9 +49,6 @@ def git(d, *a):
 def pin(path):
     return {"path": path, "sha256": sha(path)}
 
-
-def store_rel(p):
-    return os.path.relpath(p, STORE)
 
 
 # ---------------- inputs (human-checked transcripts; STT is only a cross-check) ----------------
@@ -81,14 +84,17 @@ INPUTS = {
     "interrupt_bargein_24k.wav": {"role": "barge-in utterance", "transcript": "Wait, which one has less caffeine?", "transcript_source": "TTS input text; author-checked"},
     "mic_interrupt_bargein_48k.wav": {"role": "virtual mic, barge-in", "derived_from": "interrupt_bargein_24k.wav"},
 }
-hist = json.load(open(os.path.join(STORE, "inputs/history.json")))
+hist = json.loads(descendant(input_dir, "history.json").read_text(encoding="utf-8"))
 for h in hist:
-    INPUTS[h["wav"]] = {"role": "history turn (b2)", "transcript": h["text"], "transcript_source": "TTS input text; author-checked"}
+    name = h["wav"]
+    if not isinstance(name, str) or not name.endswith(".wav"):
+        raise ValueError("history requires a WAV filename")
+    INPUTS[name] = {"role": "history turn (b2)", "transcript": h["text"], "transcript_source": "TTS input text; author-checked"}
 
 inputs = {}
 for name, meta in INPUTS.items():
-    p = os.path.join(STORE, "inputs", name)
-    inputs[name] = {"store_path": p, "sha256": sha(p), **meta}
+    source = descendant(input_dir, name)
+    inputs[name] = {"store_path": os.path.join(STORE, "inputs", name), "sha256": sha(source), **meta}
 
 # ---------------- runs ----------------
 RUNS = {
@@ -107,10 +113,11 @@ RUNS = {
 }
 runs = {}
 for name, meta in RUNS.items():
-    d = os.path.join(STORE, "runs", name)
-    if not os.path.isdir(d):
+    d = descendant(run_dir, name)
+    if not d.is_dir():
         continue
-    t = json.load(open(os.path.join(d, "trace.json")))
+    t = json.loads(descendant(d, "trace.json").read_text(encoding="utf-8"))
+    media_paths = sorted(p for p in d.iterdir() if p.suffix in (".wav", ".s16") or p.name == "capture.json")
     runs[name] = {
         **meta,
         "trace": f"traces/{name}/trace.json",
@@ -118,8 +125,7 @@ for name, meta in RUNS.items():
         "machine_verdict": t.get("verdict", {}).get("machine"),
         "human_listen": "REQUIRED (not yet done)",
         "stt_check": t.get("stt_check", {}).get("reply_rendered"),
-        "store": {store_rel(p): sha(p) for p in sorted(glob.glob(os.path.join(d, "*")))
-                  if p.endswith((".wav", ".s16", "capture.json"))},
+        "store": {f"runs/{name}/{p.name}": sha(descendant(d, p.name)) for p in media_paths},
     }
 
 # ---------------- pinned components ----------------
@@ -130,7 +136,7 @@ manifest = {
     "purpose": "Known-good PersonaPlex browser reference for Baken live-call triage: compare Baken at turn, reply-item and decoded-audio boundaries; never byte-for-byte on native Opus frames.",
     "generated_by": "scripts/voice-reference/build_manifest.py",
     "large_files_store": STORE,
-    "host": os.uname().nodename,
+    "host": socket.gethostname(),
     "pass_rule": "exactly one audible, on-topic answer to the final question, no repetition (no 6-gram repeated inside the reply, no helper answer spoken twice); a greeting or session.created alone is not a pass. Machine verdict = STT/text checks; a human listen is REQUIRED before treating any run as gold.",
     "timeline_definition": {
         "zero": "last voiced input sample (virtual-mic sample clock, -40 dBFS trailing edge, wall ms)",
@@ -208,7 +214,8 @@ manifest = {
     ],
     "inputs": inputs,
     "runs": runs,
-    "tools": {k: pin(os.path.join(HERE, k)) for k in ("run.mjs", "instrument.js", "trace.py", "build_manifest.py")},
+    "tools": {k: pin(os.path.join(HERE, k)) for k in ("run.mjs", "instrument.js", "trace.py", "build_manifest.py", "reference_paths.py", "reference_stt.py")},
 }
-json.dump(manifest, open(OUT, "w"), indent=1)
+# The manifest destination is explicitly operator-selected, independently of the capture store.
+Path(OUT).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
 print(OUT)

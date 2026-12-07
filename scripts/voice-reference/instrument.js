@@ -13,6 +13,7 @@
 // All times are wall ms (performance.timeOrigin + performance.now()).
 (() => {
   const VOICED_DBFS = -40;
+  const MAX_WIRE_FRAME_BYTES = 1024 * 1024;
   const now = () => performance.timeOrigin + performance.now();
   const R = (window.__ref = {
     events: [], wsUrls: [], text: [], json: [], decoded: [], rendered: [], renderedSr: null,
@@ -79,25 +80,66 @@
   };
 
   // ---------------- wire ----------------
+  const WIRE_QUERY_FIELDS = [
+    "text_temperature", "text_topk", "audio_temperature", "audio_topk", "pad_mult",
+    "text_seed", "audio_seed", "repetition_penalty_context", "repetition_penalty",
+    "voice_prompt", "hf_turn", "hf_device", "hf_epoch",
+  ];
+  function referenceSocketUrl(raw) {
+    try {
+      const url = new URL(raw, window.location.href);
+      if (url.protocol === "http:") url.protocol = "ws:";
+      if (url.protocol === "https:") url.protocol = "wss:";
+      if (url.protocol !== "ws:" && url.protocol !== "wss:") return null;
+      const query = new URLSearchParams();
+      for (const name of WIRE_QUERY_FIELDS) {
+        const value = url.searchParams.get(name);
+        if (value !== null && /^[\w.-]{1,128}$/.test(value)) query.set(name, value);
+      }
+      const path = url.pathname.length <= 1024 ? url.pathname : "/";
+      return `${url.origin}${path}${query.size ? `?${query}` : ""}`;
+    } catch {
+      return null;
+    }
+  }
+
   const OrigWS = window.WebSocket;
   window.WebSocket = class extends OrigWS {
     constructor(url, p) {
       super(url, p);
-      const id = R.wsUrls.length; R.wsUrls.push({ id, url: String(url), t: now() });
+      const id = R.wsUrls.length; R.wsUrls.push({ id, url: referenceSocketUrl(url) ?? "", t: now() });
       R.mark("ws_open_req", { id });
       this.addEventListener("open", () => R.mark("ws_open", { id }));
       this.addEventListener("close", (e) => R.mark("ws_close", { id, code: e.code }));
+      const reportedFrameErrors = new Set();
+      const frameError = (reason) => {
+        if (reportedFrameErrors.has(reason)) return;
+        reportedFrameErrors.add(reason);
+        R.mark("ws_frame_error", { id, reason });
+      };
       this.addEventListener("message", (e) => {
         if (!(e.data instanceof ArrayBuffer) && !(e.data instanceof Blob)) return;
+        const size = e.data instanceof Blob ? e.data.size : e.data.byteLength;
+        if (size > MAX_WIRE_FRAME_BYTES) {
+          frameError("too_large");
+          return;
+        }
         const handle = (ab) => {
           const u = new Uint8Array(ab), k = u[0], t = now();
           if (k === 0) R.mark("handshake", { id });
           else if (k === 1) { if (!R._firstAudioPkt) { R._firstAudioPkt = t; R.mark("first_audio_pkt", { id }); } }
           else if (k === 2) R.text.push({ t, s: new TextDecoder().decode(u.subarray(1)) });
-          else if (k === 7) { try { R.json.push({ t, d: JSON.parse(new TextDecoder().decode(u.subarray(1))) }); } catch {} }
+          else if (k === 7) {
+            try {
+              R.json.push({ t, d: JSON.parse(new TextDecoder().decode(u.subarray(1))) });
+            } catch {
+              frameError("invalid_json");
+            }
+          }
           else R.mark("frame_kind", { k });
         };
-        if (e.data instanceof ArrayBuffer) handle(e.data); else e.data.arrayBuffer().then(handle);
+        if (e.data instanceof ArrayBuffer) handle(e.data);
+        else e.data.arrayBuffer().then(handle).catch(() => frameError("read_failed"));
       });
     }
   };
