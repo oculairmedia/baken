@@ -124,12 +124,22 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
         FlowRow(Modifier.fillMaxWidth()) {
             if (url != null) TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
             if (store != null) {
-                val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
-                TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
-                if (close != null) TextButton(onClick = close) { Text("Close") }
+                BrowserPlacementActions(store, lane, slot, close)
             }
         }
         if (url != null && browserPaneSupported()) LocalBrowserPane.current(url, Modifier.fillMaxWidth().weight(1f), close)
         else Text("Browser unavailable")
     }
+}
+
+@Composable
+private fun BrowserPlacementActions(
+    store: ShellLayoutConfigStore,
+    lane: String,
+    slot: ModuleSlot,
+    close: (() -> Unit)?,
+) {
+    val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
+    TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
+    if (close != null) TextButton(onClick = close) { Text("Close") }
 }
