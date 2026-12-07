@@ -38,6 +38,7 @@ import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.ui.shell.sidebar.ShellAgentPanelTags
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.lettaPageGutter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -201,6 +202,9 @@ class ShellWorkspaceHistoryTest {
                 LettaShellWorkspace(harness.state(), host, Modifier.size(500.dp, 750.dp))
             }
         }
+        val title = onNodeWithText(Title).getUnclippedBoundsInRoot()
+        assertEquals(lettaPageGutter(false), title.left)
+        assertTrue(onNodeWithTag(Back).getUnclippedBoundsInRoot().left >= title.right)
         onNodeWithTag(Back).assertIsDisplayed().assertIsNotEnabled()
         onNodeWithTag(Forward).assertIsDisplayed().assertIsNotEnabled()
 

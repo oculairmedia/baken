@@ -108,17 +108,18 @@ fun ShellHeader(
     search: SearchSlot? = null,
     controls: HeaderControls = HeaderControls(),
 ) {
-    ShellHeaderWithLeadingControls(title, modifier, search, controls, leading = null)
+    ShellHeaderWithPersistentControls(title, modifier, search, controls)
 }
 
-/** Leading workspace controls stay visible while the rest of the header shows inline search. */
+/** Workspace controls stay visible beside both the title and the inline search field. */
 @Composable
-internal fun ShellHeaderWithLeadingControls(
+internal fun ShellHeaderWithPersistentControls(
     title: HeaderTitle,
     modifier: Modifier,
     search: SearchSlot?,
     controls: HeaderControls,
-    leading: (@Composable () -> Unit)?,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val touch = LocalLettaHost.current.input == LettaInput.Touch
     val mode = rememberHeaderSearchMode(search, touch)
@@ -132,9 +133,13 @@ internal fun ShellHeaderWithLeadingControls(
         leading?.invoke()
         val bar = mode.openBar
         if (bar != null) {
-            ShellHeaderSearchBar(bar, onClose = mode::close)
+            ShellHeaderSearchBar(bar, onClose = mode::close, modifier = Modifier.weight(1f))
+            trailing?.invoke()
         } else {
-            HeaderContent(title, controls, hasLeadingControls = leading != null) { HeaderSearchAffordance(search, mode, touch) }
+            HeaderContent(title, controls, hasLeadingControls = leading != null) {
+                HeaderSearchAffordance(search, mode, touch)
+                trailing?.invoke()
+            }
         }
     }
 }
@@ -181,7 +186,7 @@ private fun RowScope.HeaderContent(
     title: HeaderTitle,
     controls: HeaderControls,
     hasLeadingControls: Boolean,
-    searchAffordance: @Composable () -> Unit,
+    afterTitle: @Composable () -> Unit,
 ) {
     val hasNavControl = controls.nav != HeaderNav.None
     if (hasNavControl || !hasLeadingControls) HeaderNavSlot(controls.nav)
@@ -196,7 +201,7 @@ private fun RowScope.HeaderContent(
             Row(verticalAlignment = Alignment.CenterVertically) { HeaderTitleSlot(title, titleStart) }
         }
     }
-    searchAffordance()
+    afterTitle()
     controls.actions.forEach { action -> HeaderActionSlot(action) }
 }
 

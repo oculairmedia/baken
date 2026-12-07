@@ -24,7 +24,7 @@ import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.header.HeaderAction
 import com.letta.mobile.ui.shell.header.HeaderControls
 import com.letta.mobile.ui.shell.header.HeaderTitle
-import com.letta.mobile.ui.shell.header.ShellHeaderWithLeadingControls
+import com.letta.mobile.ui.shell.header.ShellHeaderWithPersistentControls
 import com.letta.mobile.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,8 +51,8 @@ internal fun ShellMinimalWorkspaceHeader(
     // its title takes the compact page's gutter even over a wide window's phone preview.
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
-            ShellHeaderWithLeadingControls(
-                leading = { ShellHistoryButtons(state.history) },
+            ShellHeaderWithPersistentControls(
+                trailing = { ShellHistoryButtons(state.history) },
                 title = minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
