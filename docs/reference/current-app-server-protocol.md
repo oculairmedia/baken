@@ -21,9 +21,9 @@ Regenerate with `node scripts/appserver/generate-protocol-reference.mjs --write`
 | Declaration corpus SHA-256 | f13642da6979e4ec2e6d65c8e3dbb20c4676df5127895b80bb766b497363c658 |
 | Upstream recapture command | scripts/appserver/verify-contract-baseline.mjs --package-root &lt;installed-package-root-or-npm-prefix&gt; |
 
-The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
+The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. SHA-256 fingerprints the normalized bytes. The SHA-1 column preserves compatibility with historical Git blob IDs. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
 
-| Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob ID (LF-normalized bytes) |
+| Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 63528bef8639a3ce3aace2a6b83177ef2a35258d7bc7d7b6459f9c098584dbd9 | 6037b48e26e5e4a5583e3337dbb6c396b962d813 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1810edb5684a793611c88144c93a7d79d3f85cac0363b5a2e610498c9f85b0b9 | afc563dee22a296d962e8149a657e0a4d13bbf0a |

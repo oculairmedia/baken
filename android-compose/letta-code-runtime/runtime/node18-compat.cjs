@@ -170,28 +170,25 @@ if (process.platform === 'android') {
   // Android: os.tmpdir() ignores TMPDIR. An app process is forked from zygote and inherits its
   // AT_SECURE auxv flag, so Node's safeGetenv() refuses every variable and os.tmpdir() falls back
   // to /tmp, which apps cannot write: the Bash tool failed with "EACCES: permission denied,
-  // mkdtemp '/tmp/letta-background-XXXXXX'". process.env itself is fine, so read TMPDIR/TMP/TEMP
-  // from it the way os.tmpdir() would. (NODE_OPTIONS is refused the same way, which is why the
-  // launch also puts the heap flags on argv.)
+  // mkdtemp '/tmp/letta-background-XXXXXX'". The app supplies its private directory through
+  // process.env. The launch passes heap flags on argv too because safeGetenv also hides NODE_OPTIONS.
   const os = require('node:os');
   const path = require('node:path');
-  const nativeTmpdir = os.tmpdir;
+  // The launcher owns this path. Older launchers already create tmp beside nodejs-project.
+  // Do not let inherited process-wide temp variables redirect embedded Node writes.
+  const runtimeTemp = process.env.LETTA_ANDROID_RUNTIME_TMPDIR || path.resolve(__dirname, '..', 'tmp');
   os.tmpdir = function tmpdir() {
-    for (const candidate of [process.env.TMPDIR, process.env.TMP, process.env.TEMP, nativeTmpdir()]) {
-      if (!candidate || !path.isAbsolute(candidate)) continue;
-      try {
-        const directory = fs.realpathSync(candidate);
-        const stat = fs.statSync(directory);
-        if (!stat.isDirectory() || stat.uid !== process.getuid()) continue;
-        if ((stat.mode & 0o002) || ((stat.mode & 0o020) && stat.gid !== process.getgid())) continue;
-        note('os.tmpdir from process.env');
-        return directory;
-      } catch (error) {
-        if (!['ENOENT', 'ENOTDIR', 'EACCES', 'ELOOP'].includes(error.code)) throw error;
-      }
-    }
-    throw Object.assign(new Error('No app-owned temporary directory is available'), { code: 'EACCES' });
+    if (!path.isAbsolute(runtimeTemp)) throw invalidTempDirectory();
+    const directory = fs.realpathSync(runtimeTemp);
+    const stat = fs.statSync(directory);
+    const writableByOthers = (stat.mode & 0o002) || ((stat.mode & 0o020) && stat.gid !== process.getgid());
+    if (!stat.isDirectory() || stat.uid !== process.getuid() || writableByOthers) throw invalidTempDirectory();
+    note('os.tmpdir from app-owned runtime directory');
+    return directory;
   };
+  function invalidTempDirectory() {
+    return Object.assign(new Error('No app-owned temporary directory is available'), { code: 'EACCES' });
+  }
   installed.push('android os.tmpdir');
   // letta.js imports these from node:fs / node:fs/promises / node:child_process / node:os as ESM.
   require('node:module').syncBuiltinESMExports();

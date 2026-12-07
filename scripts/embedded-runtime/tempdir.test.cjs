@@ -26,11 +26,41 @@ test('Android uses an app-owned temp directory and cleans up its private ART sta
       dirMode: fs.statSync(path.dirname(executable)).mode & 0o777,
       fileMode: fs.statSync(executable).mode & 0o777,
     }));
-  `], { env: { ...process.env, TMPDIR: shared, TMP: privateTmp, TEMP: '' }, encoding: 'utf8' });
+  `], {
+    env: { ...process.env, TMPDIR: shared, TMP: shared, TEMP: shared, LETTA_ANDROID_RUNTIME_TMPDIR: privateTmp },
+    encoding: 'utf8',
+  });
   assert.equal(result.status, 0, result.stderr);
   const { tmp, executable, dirMode, fileMode } = JSON.parse(result.stdout);
   assert.equal(tmp, fs.realpathSync(privateTmp));
   assert.equal(dirMode, 0o700);
   assert.equal(fileMode, 0o700);
   assert.equal(fs.existsSync(executable), false);
+});
+
+test('legacy launch uses the provisioned sibling of the staged preload', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baken-legacy-tempdir-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const project = fs.mkdirSync(path.join(root, 'nodejs-project'), { recursive: true });
+  const privateTmp = path.join(root, 'tmp');
+  fs.mkdirSync(privateTmp, { mode: 0o700 });
+  const stagedCompat = path.join(project, 'node18-compat.cjs');
+  fs.copyFileSync(compat, stagedCompat);
+
+  const result = spawnSync(process.execPath, [
+    '--require', emulator, '--require', stagedCompat, '-e', "process.stdout.write(require('node:os').tmpdir())",
+  ], { env: { ...process.env, LETTA_ANDROID_RUNTIME_TMPDIR: '' }, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, fs.realpathSync(privateTmp));
+});
+
+test('Android rejects an explicitly configured world-writable runtime directory', (t) => {
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), 'baken-shared-tempdir-'));
+  t.after(() => fs.rmSync(shared, { recursive: true, force: true }));
+  fs.chmodSync(shared, 0o777);
+  const result = spawnSync(process.execPath, [
+    '--require', emulator, '--require', compat, '-e', "require('node:os').tmpdir()",
+  ], { env: { ...process.env, LETTA_ANDROID_RUNTIME_TMPDIR: shared }, encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /EACCES/);
 });

@@ -120,7 +120,8 @@ process.once('exit', () => {
 process.execPath = appProcess;
 
 os.tmpdir = function tmpdir() { return '/tmp'; }; // safeGetenv('TMPDIR') is refused under AT_SECURE
-// The device's /tmp; a runner whose own TMPDIR lives under /tmp keeps that.
+// These path comparisons model Android denying writes to the simulated /tmp.
+// The runner can still write within its own smoke sandbox under that path.
 const sandboxTmp = process.env.TMPDIR && path.resolve(process.env.TMPDIR);
 function underTmp(prefix) {
   if (typeof prefix !== 'string') return false;

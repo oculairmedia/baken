@@ -3489,10 +3489,7 @@ function patchLettaCodeSource(raw, path, warn) {
  * @returns {string}
  */
 export function patchIdsDigest(ids) {
-  const ordered = [...ids].sort((left, right) => {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-  });
+  const ordered = [...ids].sort((left, right) => Number(left > right) - Number(left < right));
   return createHash("sha256").update(ordered.join("\n"), "utf8").digest("hex");
 }
 
