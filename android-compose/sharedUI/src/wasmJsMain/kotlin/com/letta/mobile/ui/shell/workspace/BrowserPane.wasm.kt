@@ -7,3 +7,6 @@ internal actual fun browserPaneSupported(): Boolean = false
 
 @Composable
 internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) = Unit
+
+@Composable
+internal actual fun rememberBrowserShare(): ((String) -> Unit)? = null

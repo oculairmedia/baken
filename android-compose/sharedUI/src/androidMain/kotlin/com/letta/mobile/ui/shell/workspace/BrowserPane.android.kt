@@ -1,6 +1,8 @@
 package com.letta.mobile.ui.shell.workspace
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,6 +20,7 @@ internal actual fun browserPaneSupported(): Boolean =
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
+    val address = LocalBrowserAddress.current
     key(url) {
         val navigation = remember { BrowserPaneNavigation() }
         navigation.Bind(onClose)
@@ -30,6 +33,10 @@ internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() ->
                     // Dashboards run scripts in this separate profile, without a native plugin bridge.
                     settings.javaScriptEnabled = true
                     webViewClient = object : WebViewClient() {
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                            address?.navigated(url)
+                        }
+
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             !isBrowserUrl(request.url.toString())
                     }
@@ -39,5 +46,19 @@ internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() ->
             modifier = modifier,
             onRelease = navigation::release,
         )
+    }
+}
+
+@Composable
+internal actual fun rememberBrowserShare(): ((String) -> Unit)? {
+    val context = LocalContext.current
+    return remember(context) {
+        { url ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, url)
+            }
+            context.startActivity(Intent.createChooser(send, null))
+        }
     }
 }

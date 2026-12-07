@@ -116,20 +116,31 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     val tabs = LocalPlacementTabs.current
     val url = slot.objectRef?.takeIf(::isBrowserUrl)
     val external = LocalUriHandler.current
+    val compact = LocalCompactBrowser.current
+    val address = remember(url) { BrowserAddress(url) }
+    val share = rememberBrowserShare()
     Column(modifier) {
         val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
         val close: (() -> Unit)? = store?.let {
             { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
         }
+        if (compact && close != null) BrowserDismissHandle(close)
         FlowRow(Modifier.fillMaxWidth()) {
-            if (url != null) TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
+            if (compact) {
+                CompactBrowserActions(address, external::openUri, share)
+            } else if (url != null) {
+                TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
+            }
             if (store != null) {
                 val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
                 TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
                 if (close != null) TextButton(onClick = close) { Text("Close") }
             }
         }
-        if (url != null && browserPaneSupported()) LocalBrowserPane.current(url, Modifier.fillMaxWidth().weight(1f), close)
-        else Text("Browser unavailable")
+        if (url != null && browserPaneSupported()) {
+            CompositionLocalProvider(LocalBrowserAddress provides address) {
+                LocalBrowserPane.current(url, Modifier.fillMaxWidth().weight(1f), close)
+            }
+        } else Text("Browser unavailable")
     }
 }

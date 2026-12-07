@@ -26,3 +26,6 @@ private object BrowserRequests : RequestInterceptor {
         if (request.isForMainFrame && !isBrowserUrl(request.url)) WebRequestInterceptResult.Reject
         else WebRequestInterceptResult.Allow
 }
+
+@Composable
+internal actual fun rememberBrowserShare(): ((String) -> Unit)? = null

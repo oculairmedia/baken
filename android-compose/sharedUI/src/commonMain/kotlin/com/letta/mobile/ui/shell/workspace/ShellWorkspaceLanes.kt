@@ -137,8 +137,14 @@ private fun CompactDocumentLayer(
     val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
     LaunchedEffect(shown) { if (shown) host.drawer.open = false }
     if (!shown) return
+    if (browser != null) {
+        CompactBrowserCard { modifier ->
+            key(browser) { ShellModuleSlot(browser, views, modifier) }
+        }
+        return
+    }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        val slot = browser ?: SharedNotesPlacement.SLOT
+        val slot = SharedNotesPlacement.SLOT
         key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }
     }
 }
