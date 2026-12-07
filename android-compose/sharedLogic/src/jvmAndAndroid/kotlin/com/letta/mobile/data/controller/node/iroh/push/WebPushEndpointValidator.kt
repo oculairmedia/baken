@@ -70,24 +70,39 @@ private fun InetAddress.isAllowed(allowPrivate: Boolean): Boolean {
 private fun publicV4(bytes: List<Int>, allowPrivate: Boolean): Boolean {
     val (a, b, c) = bytes
     return when {
-        a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) -> allowPrivate
+        isPrivateV4(a, b) -> allowPrivate
         a == 0 || a == 127 || a >= 224 -> false
         a == 100 && b in 64..127 -> false
         a == 169 && b == 254 -> false
-        a == 192 && (b == 0 && c in listOf(0, 2) || b == 88 && c == 99) -> false
-        a == 198 && (b in 18..19 || b == 51 && c == 100) -> false
-        a == 203 && b == 0 && c == 113 -> false
+        a == 198 && b in 18..19 -> false
+        Triple(a, b, c) in reservedV4Prefixes -> false
         else -> true
     }
 }
 
+// Special-purpose /24 prefixes from the IANA IPv4 Special-Purpose Address Registry.
+private val reservedV4Prefixes = setOf(
+    Triple(192, 0, 0),
+    Triple(192, 0, 2),
+    Triple(192, 88, 99),
+    Triple(198, 51, 100),
+    Triple(203, 0, 113),
+)
+
+private fun isPrivateV4(a: Int, b: Int): Boolean = when (a) {
+    10 -> true
+    172 -> b in 16..31
+    192 -> b == 168
+    else -> false
+}
+
 private fun publicV6(bytes: List<Int>, allowPrivate: Boolean): Boolean {
-    val (a, b, c, d) = bytes
+    val (a, b, c) = bytes
     return when {
         a in 0xfc..0xfd -> allowPrivate
         a !in 0x20..0x3f -> false
         a == 0x20 && b == 0x01 && c < 2 -> false // IETF protocol assignments, including Teredo
-        a == 0x20 && b == 0x01 && c == 0x0d && d == 0xb8 -> false // documentation
+        a == 0x20 && b == 0x01 && c == 0x0d && bytes[3] == 0xb8 -> false // documentation
         a == 0x20 && b == 0x02 -> false // 6to4
         a == 0x3f && b == 0xff -> false // documentation
         else -> true
