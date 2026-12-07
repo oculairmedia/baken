@@ -18569,6 +18569,12 @@ public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions {
 public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions$Companion {
 }
 
+public final class com/letta/mobile/data/clientstore/BackgroundPushPreferences {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public final fun getPreference ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun set (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;)V
+}
+
 public final class com/letta/mobile/data/clientstore/ClientStoreEntries {
 	public static final field INSTANCE Lcom/letta/mobile/data/clientstore/ClientStoreEntries;
 	public final fun clearAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -49847,6 +49853,70 @@ public final class com/letta/mobile/data/push/PushTransportStatus$Unconfigured :
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/push/policy/BackgroundDeliverySettings {
+	public abstract fun distributors (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getCanRequestBatteryExemption ()Z
+	public abstract fun getNotificationPermission ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getPreference ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getTransport ()Lcom/letta/mobile/data/push/PushTransport;
+	public abstract fun select (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;)V
+}
+
+public final class com/letta/mobile/data/push/policy/BackgroundPushPreference : java/lang/Enum {
+	public static final field AlwaysConnected Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static final field Auto Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static final field Disabled Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public static fun values ()[Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+}
+
+public final class com/letta/mobile/data/push/policy/BackgroundPushPreferenceKt {
+	public static final fun shouldRunForegroundPushService (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Z)Z
+}
+
+public abstract interface class com/letta/mobile/data/push/policy/PhoneBackgroundDelivery : com/letta/mobile/data/push/policy/BackgroundDeliverySettings {
+	public abstract fun allowsIncomingPush ()Z
+	public abstract fun needsFallback ()Z
+	public abstract fun reconcile (Z)V
+	public static synthetic fun reconcile$default (Lcom/letta/mobile/data/push/policy/PhoneBackgroundDelivery;ZILjava/lang/Object;)V
+	public abstract fun start (Lkotlinx/coroutines/CoroutineScope;)V
+}
+
+public final class com/letta/mobile/data/push/policy/PhoneBackgroundDelivery$DefaultImpls {
+	public static synthetic fun reconcile$default (Lcom/letta/mobile/data/push/policy/PhoneBackgroundDelivery;ZILjava/lang/Object;)V
+}
+
+public final class com/letta/mobile/data/push/policy/PushDeliverySettingsKt {
+	public static final fun pushDeliverySection (Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;Lcom/letta/mobile/data/push/policy/PushSettingsActions;)Lcom/letta/mobile/data/settings/SettingsSectionModel;
+}
+
+public final class com/letta/mobile/data/push/policy/PushDeliverySettingsState {
+	public fun <init> (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;Z)V
+	public final fun component1 ()Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public final fun component2 ()Lcom/letta/mobile/data/push/PushTransportStatus;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun copy (Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;Z)Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;Lcom/letta/mobile/data/push/PushTransportStatus;Ljava/util/List;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/push/policy/PushDeliverySettingsState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDistributors ()Ljava/util/List;
+	public final fun getMode ()Lcom/letta/mobile/data/push/policy/BackgroundPushPreference;
+	public final fun getNotificationsAllowed ()Z
+	public final fun getSelectedDistributorId ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/letta/mobile/data/push/PushTransportStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/push/policy/PushSettingsActions {
+	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public final fun getChangeDistributor ()Lkotlin/jvm/functions/Function1;
+	public final fun getChangeMode ()Lkotlin/jvm/functions/Function1;
+	public final fun getSync ()Lkotlin/jvm/functions/Function0;
 }
 
 public abstract interface class com/letta/mobile/data/push/wire/WebPushCard {

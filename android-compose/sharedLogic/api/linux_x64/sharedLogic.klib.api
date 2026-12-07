@@ -2987,6 +2987,18 @@ final enum class com.letta.mobile.data.projects/ProjectReload : kotlin/Enum<com.
     final fun values(): kotlin/Array<com.letta.mobile.data.projects/ProjectReload> // com.letta.mobile.data.projects/ProjectReload.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.push.policy/BackgroundPushPreference : kotlin/Enum<com.letta.mobile.data.push.policy/BackgroundPushPreference> { // com.letta.mobile.data.push.policy/BackgroundPushPreference|null[0]
+    enum entry AlwaysConnected // com.letta.mobile.data.push.policy/BackgroundPushPreference.AlwaysConnected|null[0]
+    enum entry Auto // com.letta.mobile.data.push.policy/BackgroundPushPreference.Auto|null[0]
+    enum entry Disabled // com.letta.mobile.data.push.policy/BackgroundPushPreference.Disabled|null[0]
+
+    final val entries // com.letta.mobile.data.push.policy/BackgroundPushPreference.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.push.policy/BackgroundPushPreference> // com.letta.mobile.data.push.policy/BackgroundPushPreference.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.push.policy/BackgroundPushPreference // com.letta.mobile.data.push.policy/BackgroundPushPreference.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.push.policy/BackgroundPushPreference> // com.letta.mobile.data.push.policy/BackgroundPushPreference.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.data.repository.api/FeatureFlag : kotlin/Enum<com.letta.mobile.data.repository.api/FeatureFlag> { // com.letta.mobile.data.repository.api/FeatureFlag|null[0]
     enum entry LIVE_PLUGIN_VIEWS // com.letta.mobile.data.repository.api/FeatureFlag.LIVE_PLUGIN_VIEWS|null[0]
 
@@ -7507,6 +7519,27 @@ abstract interface com.letta.mobile.data.projects/ProjectsBackend { // com.letta
     abstract suspend fun provisionBeads(com.letta.mobile.data.projects/ProjectKey): com.letta.mobile.data.model/BeadsRemoteProvisionResponse // com.letta.mobile.data.projects/ProjectsBackend.provisionBeads|provisionBeads(com.letta.mobile.data.projects.ProjectKey){}[0]
     abstract suspend fun reload(com.letta.mobile.data.projects/ProjectReload) // com.letta.mobile.data.projects/ProjectsBackend.reload|reload(com.letta.mobile.data.projects.ProjectReload){}[0]
     abstract suspend fun update(com.letta.mobile.data.projects/ProjectKey, com.letta.mobile.data.projects/ProjectDraft): com.letta.mobile.data.model/ProjectSummary // com.letta.mobile.data.projects/ProjectsBackend.update|update(com.letta.mobile.data.projects.ProjectKey;com.letta.mobile.data.projects.ProjectDraft){}[0]
+}
+
+abstract interface com.letta.mobile.data.push.policy/BackgroundDeliverySettings { // com.letta.mobile.data.push.policy/BackgroundDeliverySettings|null[0]
+    abstract val canRequestBatteryExemption // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.canRequestBatteryExemption|{}canRequestBatteryExemption[0]
+        abstract fun <get-canRequestBatteryExemption>(): kotlin/Boolean // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.canRequestBatteryExemption.<get-canRequestBatteryExemption>|<get-canRequestBatteryExemption>(){}[0]
+    abstract val notificationPermission // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.notificationPermission|{}notificationPermission[0]
+        abstract fun <get-notificationPermission>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.notificationPermission.<get-notificationPermission>|<get-notificationPermission>(){}[0]
+    abstract val preference // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.preference|{}preference[0]
+        abstract fun <get-preference>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.push.policy/BackgroundPushPreference> // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.preference.<get-preference>|<get-preference>(){}[0]
+    abstract val transport // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.transport|{}transport[0]
+        abstract fun <get-transport>(): com.letta.mobile.data.push/PushTransport // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.transport.<get-transport>|<get-transport>(){}[0]
+
+    abstract fun select(com.letta.mobile.data.push.policy/BackgroundPushPreference) // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.select|select(com.letta.mobile.data.push.policy.BackgroundPushPreference){}[0]
+    abstract suspend fun distributors(): kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo> // com.letta.mobile.data.push.policy/BackgroundDeliverySettings.distributors|distributors(){}[0]
+}
+
+abstract interface com.letta.mobile.data.push.policy/PhoneBackgroundDelivery : com.letta.mobile.data.push.policy/BackgroundDeliverySettings { // com.letta.mobile.data.push.policy/PhoneBackgroundDelivery|null[0]
+    abstract fun allowsIncomingPush(): kotlin/Boolean // com.letta.mobile.data.push.policy/PhoneBackgroundDelivery.allowsIncomingPush|allowsIncomingPush(){}[0]
+    abstract fun needsFallback(): kotlin/Boolean // com.letta.mobile.data.push.policy/PhoneBackgroundDelivery.needsFallback|needsFallback(){}[0]
+    abstract fun reconcile(kotlin/Boolean = ...) // com.letta.mobile.data.push.policy/PhoneBackgroundDelivery.reconcile|reconcile(kotlin.Boolean){}[0]
+    abstract fun start(kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.push.policy/PhoneBackgroundDelivery.start|start(kotlinx.coroutines.CoroutineScope){}[0]
 }
 
 abstract interface com.letta.mobile.data.push/PushRegistrationStore { // com.letta.mobile.data.push/PushRegistrationStore|null[0]
@@ -41690,6 +41723,15 @@ final class com.letta.mobile.data.chat.tools/ToolStepLine { // com.letta.mobile.
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.tools/ToolStepLine.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.clientstore/BackgroundPushPreferences { // com.letta.mobile.data.clientstore/BackgroundPushPreferences|null[0]
+    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.clientstore/BackgroundPushPreferences.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
+
+    final val preference // com.letta.mobile.data.clientstore/BackgroundPushPreferences.preference|{}preference[0]
+        final fun <get-preference>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.push.policy/BackgroundPushPreference> // com.letta.mobile.data.clientstore/BackgroundPushPreferences.preference.<get-preference>|<get-preference>(){}[0]
+
+    final fun set(com.letta.mobile.data.push.policy/BackgroundPushPreference) // com.letta.mobile.data.clientstore/BackgroundPushPreferences.set|set(com.letta.mobile.data.push.policy.BackgroundPushPreference){}[0]
+}
+
 final class com.letta.mobile.data.clientstore/ClientStoreEntry { // com.letta.mobile.data.clientstore/ClientStoreEntry|null[0]
     final val isPrefix // com.letta.mobile.data.clientstore/ClientStoreEntry.isPrefix|{}isPrefix[0]
         final fun <get-isPrefix>(): kotlin/Boolean // com.letta.mobile.data.clientstore/ClientStoreEntry.isPrefix.<get-isPrefix>|<get-isPrefix>(){}[0]
@@ -61710,6 +61752,42 @@ final class com.letta.mobile.data.projects/SettingsStoreProjectPinStore : com.le
         final const val DEFAULT_STORAGE_KEY // com.letta.mobile.data.projects/SettingsStoreProjectPinStore.Companion.DEFAULT_STORAGE_KEY|{}DEFAULT_STORAGE_KEY[0]
             final fun <get-DEFAULT_STORAGE_KEY>(): kotlin/String // com.letta.mobile.data.projects/SettingsStoreProjectPinStore.Companion.DEFAULT_STORAGE_KEY.<get-DEFAULT_STORAGE_KEY>|<get-DEFAULT_STORAGE_KEY>(){}[0]
     }
+}
+
+final class com.letta.mobile.data.push.policy/PushDeliverySettingsState { // com.letta.mobile.data.push.policy/PushDeliverySettingsState|null[0]
+    constructor <init>(com.letta.mobile.data.push.policy/BackgroundPushPreference, com.letta.mobile.data.push/PushTransportStatus, kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo>, kotlin/String?, kotlin/Boolean) // com.letta.mobile.data.push.policy/PushDeliverySettingsState.<init>|<init>(com.letta.mobile.data.push.policy.BackgroundPushPreference;com.letta.mobile.data.push.PushTransportStatus;kotlin.collections.List<com.letta.mobile.data.push.PushDistributorInfo>;kotlin.String?;kotlin.Boolean){}[0]
+
+    final val distributors // com.letta.mobile.data.push.policy/PushDeliverySettingsState.distributors|{}distributors[0]
+        final fun <get-distributors>(): kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo> // com.letta.mobile.data.push.policy/PushDeliverySettingsState.distributors.<get-distributors>|<get-distributors>(){}[0]
+    final val mode // com.letta.mobile.data.push.policy/PushDeliverySettingsState.mode|{}mode[0]
+        final fun <get-mode>(): com.letta.mobile.data.push.policy/BackgroundPushPreference // com.letta.mobile.data.push.policy/PushDeliverySettingsState.mode.<get-mode>|<get-mode>(){}[0]
+    final val notificationsAllowed // com.letta.mobile.data.push.policy/PushDeliverySettingsState.notificationsAllowed|{}notificationsAllowed[0]
+        final fun <get-notificationsAllowed>(): kotlin/Boolean // com.letta.mobile.data.push.policy/PushDeliverySettingsState.notificationsAllowed.<get-notificationsAllowed>|<get-notificationsAllowed>(){}[0]
+    final val selectedDistributorId // com.letta.mobile.data.push.policy/PushDeliverySettingsState.selectedDistributorId|{}selectedDistributorId[0]
+        final fun <get-selectedDistributorId>(): kotlin/String? // com.letta.mobile.data.push.policy/PushDeliverySettingsState.selectedDistributorId.<get-selectedDistributorId>|<get-selectedDistributorId>(){}[0]
+    final val status // com.letta.mobile.data.push.policy/PushDeliverySettingsState.status|{}status[0]
+        final fun <get-status>(): com.letta.mobile.data.push/PushTransportStatus // com.letta.mobile.data.push.policy/PushDeliverySettingsState.status.<get-status>|<get-status>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.push.policy/BackgroundPushPreference // com.letta.mobile.data.push.policy/PushDeliverySettingsState.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.push/PushTransportStatus // com.letta.mobile.data.push.policy/PushDeliverySettingsState.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo> // com.letta.mobile.data.push.policy/PushDeliverySettingsState.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // com.letta.mobile.data.push.policy/PushDeliverySettingsState.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // com.letta.mobile.data.push.policy/PushDeliverySettingsState.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.push.policy/BackgroundPushPreference = ..., com.letta.mobile.data.push/PushTransportStatus = ..., kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo> = ..., kotlin/String? = ..., kotlin/Boolean = ...): com.letta.mobile.data.push.policy/PushDeliverySettingsState // com.letta.mobile.data.push.policy/PushDeliverySettingsState.copy|copy(com.letta.mobile.data.push.policy.BackgroundPushPreference;com.letta.mobile.data.push.PushTransportStatus;kotlin.collections.List<com.letta.mobile.data.push.PushDistributorInfo>;kotlin.String?;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.push.policy/PushDeliverySettingsState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.push.policy/PushDeliverySettingsState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.push.policy/PushDeliverySettingsState.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.push.policy/PushSettingsActions { // com.letta.mobile.data.push.policy/PushSettingsActions|null[0]
+    constructor <init>(kotlin/Function1<com.letta.mobile.data.push.policy/BackgroundPushPreference, kotlin/Unit>, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function0<kotlin/Unit>) // com.letta.mobile.data.push.policy/PushSettingsActions.<init>|<init>(kotlin.Function1<com.letta.mobile.data.push.policy.BackgroundPushPreference,kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
+
+    final val changeDistributor // com.letta.mobile.data.push.policy/PushSettingsActions.changeDistributor|{}changeDistributor[0]
+        final fun <get-changeDistributor>(): kotlin/Function1<kotlin/String, kotlin/Unit> // com.letta.mobile.data.push.policy/PushSettingsActions.changeDistributor.<get-changeDistributor>|<get-changeDistributor>(){}[0]
+    final val changeMode // com.letta.mobile.data.push.policy/PushSettingsActions.changeMode|{}changeMode[0]
+        final fun <get-changeMode>(): kotlin/Function1<com.letta.mobile.data.push.policy/BackgroundPushPreference, kotlin/Unit> // com.letta.mobile.data.push.policy/PushSettingsActions.changeMode.<get-changeMode>|<get-changeMode>(){}[0]
+    final val sync // com.letta.mobile.data.push.policy/PushSettingsActions.sync|{}sync[0]
+        final fun <get-sync>(): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.push.policy/PushSettingsActions.sync.<get-sync>|<get-sync>(){}[0]
 }
 
 final class com.letta.mobile.data.push.wire/WebPushConfigResponse { // com.letta.mobile.data.push.wire/WebPushConfigResponse|null[0]
@@ -90824,6 +90902,8 @@ final fun com.letta.mobile.data.plugin.catalog/pluginPackageSha256(kotlin/ByteAr
 final fun com.letta.mobile.data.plugin.catalog/pluginsSettingsContribution(kotlin/Function0<kotlin/Unit>): com.letta.mobile.data.settings/SettingsContribution // com.letta.mobile.data.plugin.catalog/pluginsSettingsContribution|pluginsSettingsContribution(kotlin.Function0<kotlin.Unit>){}[0]
 final fun com.letta.mobile.data.plugin.catalog/pluginsSettingsContributionOrNull(kotlin/Function0<kotlin/Unit>?): com.letta.mobile.data.settings/SettingsContribution? // com.letta.mobile.data.plugin.catalog/pluginsSettingsContributionOrNull|pluginsSettingsContributionOrNull(kotlin.Function0<kotlin.Unit>?){}[0]
 final fun com.letta.mobile.data.presence/arbitrateActiveTurn(com.letta.mobile.data.presence/ActiveTurnState, com.letta.mobile.data.presence/ActiveTurnState, com.letta.mobile.data.presence/ActiveTurnBoundary): com.letta.mobile.data.presence/ActiveTurnState // com.letta.mobile.data.presence/arbitrateActiveTurn|arbitrateActiveTurn(com.letta.mobile.data.presence.ActiveTurnState;com.letta.mobile.data.presence.ActiveTurnState;com.letta.mobile.data.presence.ActiveTurnBoundary){}[0]
+final fun com.letta.mobile.data.push.policy/pushDeliverySection(com.letta.mobile.data.push.policy/PushDeliverySettingsState, com.letta.mobile.data.push.policy/PushSettingsActions): com.letta.mobile.data.settings/SettingsSectionModel // com.letta.mobile.data.push.policy/pushDeliverySection|pushDeliverySection(com.letta.mobile.data.push.policy.PushDeliverySettingsState;com.letta.mobile.data.push.policy.PushSettingsActions){}[0]
+final fun com.letta.mobile.data.push.policy/shouldRunForegroundPushService(com.letta.mobile.data.push.policy/BackgroundPushPreference, com.letta.mobile.data.push/PushTransportStatus, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.push.policy/shouldRunForegroundPushService|shouldRunForegroundPushService(com.letta.mobile.data.push.policy.BackgroundPushPreference;com.letta.mobile.data.push.PushTransportStatus;kotlin.Boolean){}[0]
 final fun com.letta.mobile.data.push/decodePushCard(kotlin/ByteArray, kotlin/Boolean): com.letta.mobile.data.push.wire/WebPushCard? // com.letta.mobile.data.push/decodePushCard|decodePushCard(kotlin.ByteArray;kotlin.Boolean){}[0]
 final fun com.letta.mobile.data.push/selectPushDistributor(kotlin.collections/List<com.letta.mobile.data.push/PushDistributorInfo>, kotlin/String?, kotlin/String?): com.letta.mobile.data.push/PushDistributorInfo? // com.letta.mobile.data.push/selectPushDistributor|selectPushDistributor(kotlin.collections.List<com.letta.mobile.data.push.PushDistributorInfo>;kotlin.String?;kotlin.String?){}[0]
 final fun com.letta.mobile.data.repository.modelcontrol/chatModelPicker(com.letta.mobile.data.repository.modelcontrol/ModelPickerSource?, kotlin/Function1<kotlinx.coroutines/CoroutineScope, com.letta.mobile.data.repository.modelcontrol/ProviderManagementController>?, com.letta.mobile.data.repository.modelcontrol/ModelPickerSource, kotlinx.coroutines.flow/Flow<kotlin.collections/List<kotlin/String>>?, kotlin/Function1<com.letta.mobile.data.repository.modelcontrol/ModelPickerEntry, kotlin/Unit>, kotlin/Function2<com.letta.mobile.data.repository.modelcontrol/ModelPickerEntry, kotlin/String?, kotlin/Unit>, kotlin/Function0<kotlin/Unit>?): com.letta.mobile.data.repository.modelcontrol/ModelPickerBinding // com.letta.mobile.data.repository.modelcontrol/chatModelPicker|chatModelPicker(com.letta.mobile.data.repository.modelcontrol.ModelPickerSource?;kotlin.Function1<kotlinx.coroutines.CoroutineScope,com.letta.mobile.data.repository.modelcontrol.ProviderManagementController>?;com.letta.mobile.data.repository.modelcontrol.ModelPickerSource;kotlinx.coroutines.flow.Flow<kotlin.collections.List<kotlin.String>>?;kotlin.Function1<com.letta.mobile.data.repository.modelcontrol.ModelPickerEntry,kotlin.Unit>;kotlin.Function2<com.letta.mobile.data.repository.modelcontrol.ModelPickerEntry,kotlin.String?,kotlin.Unit>;kotlin.Function0<kotlin.Unit>?){}[0]
