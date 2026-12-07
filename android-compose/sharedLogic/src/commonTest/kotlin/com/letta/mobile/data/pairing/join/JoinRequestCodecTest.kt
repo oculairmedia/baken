@@ -61,8 +61,8 @@ class JoinRequestCodecTest {
         val cases = mapOf(
             "Chrome on Windows" to "Chrome on Windows",
             "  Chrome \t on\nWindows  " to "Chrome on Windows",
-            "Bank" + '‮' + "lanoisseforp" to "Banklanoisseforp",
-            "Chr" + '​' + "ome" to "Chrome",
+            "Bank" + '\u202E' + "lanoisseforp" to "Banklanoisseforp",
+            "Chr" + '\u200B' + "ome" to "Chrome",
             "" to JoinDisplayName.FALLBACK,
             "\u0007\u0008" to JoinDisplayName.FALLBACK,
             "é".repeat(30) to "é".repeat(24),

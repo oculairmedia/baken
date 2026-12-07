@@ -55,11 +55,12 @@ internal class CioPinnedWebPushTransport(
         body: ByteArray,
     ): Int? = try {
         send.post(request, headers, body)
-    } catch (failure: IOException) {
-        // CIO's TCP-only timeout is a JVM ConnectException. Generic errors after the
-        // actual request starts could be reads or writes, so only typed dial errors retry.
-        val connectFailed = failure is ConnectException || failure is NoRouteToHostException
-        if (!connectFailed || !request.hasNextAddress) throw failure
+    } catch (failure: ConnectException) {
+        // CIO's TCP-only timeout is also a ConnectException. Leave ambiguous I/O failures untouched.
+        if (!request.hasNextAddress) throw failure
+        null
+    } catch (failure: NoRouteToHostException) {
+        if (!request.hasNextAddress) throw failure
         null
     }
 
