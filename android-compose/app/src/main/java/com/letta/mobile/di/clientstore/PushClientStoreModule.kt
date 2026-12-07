@@ -1,5 +1,6 @@
 package com.letta.mobile.di.clientstore
 
+import com.letta.mobile.data.clientstore.BackgroundPushPreferences
 import com.letta.mobile.data.clientstore.SecurePushRegistrationStore
 import com.letta.mobile.data.push.PushRegistrationStore
 import com.letta.mobile.data.storage.SecureSettingsStore
@@ -13,6 +14,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object PushClientStoreModule {
+    @Provides
+    @Singleton
+    fun provideBackgroundPushPreferences(settings: SecureSettingsStore): BackgroundPushPreferences =
+        BackgroundPushPreferences(settings)
+
     @Provides
     @Singleton
     fun providePushRegistrationStore(settings: SecureSettingsStore): PushRegistrationStore =

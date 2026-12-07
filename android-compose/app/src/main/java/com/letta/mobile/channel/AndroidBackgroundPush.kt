@@ -14,7 +14,6 @@ import com.letta.mobile.data.push.PushTransportStartup
 import com.letta.mobile.data.push.policy.PhoneBackgroundDelivery
 import com.letta.mobile.data.push.policy.BackgroundPushPreference
 import com.letta.mobile.data.push.policy.shouldRunForegroundPushService
-import com.letta.mobile.data.storage.SecureSettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,12 +30,11 @@ import kotlinx.coroutines.launch
 class AndroidBackgroundPush @Inject constructor(
     @param:ApplicationContext private val context: Context,
     override val transport: PushTransport,
-    store: SecureSettingsStore,
+    private val settings: BackgroundPushPreferences,
     private val heartbeat: ChannelHeartbeatScheduler,
     private val approvals: AndroidApprovalAttention,
     private val pushStartup: PushTransportStartup,
 ) : PhoneBackgroundDelivery {
-    private val settings = BackgroundPushPreferences(store)
     override val preference = settings.preference
     private val permission = MutableStateFlow(notificationsAllowed())
     override val notificationPermission = permission

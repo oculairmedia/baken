@@ -103,8 +103,8 @@ class ChatPushAlarmReceiverTest {
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun initialRegistrationWaitsForTheLatestSavedPolicyButStillStartsWhenDisabled() = runTest {
-        val settings = InMemorySecureSettingsStore().also {
-            BackgroundPushPreferences(it).set(BackgroundPushPreference.Auto)
+        val settings = BackgroundPushPreferences(InMemorySecureSettingsStore()).apply {
+            set(BackgroundPushPreference.Auto)
         }
         val transport = mockk<PushTransport>()
         val releaseInitialPolicy = CompletableDeferred<Unit>()
@@ -135,8 +135,7 @@ class ChatPushAlarmReceiverTest {
     }
 
     private fun bindDelivery(mode: BackgroundPushPreference, status: PushTransportStatus) {
-        val settings = InMemorySecureSettingsStore()
-        BackgroundPushPreferences(settings).set(mode)
+        val settings = BackgroundPushPreferences(InMemorySecureSettingsStore()).apply { set(mode) }
         val transport = mockk<PushTransport>()
         every { transport.status } returns MutableStateFlow(status)
         val delivery = AndroidBackgroundPush(context, transport, settings, mockk(), mockk(), mockk())
