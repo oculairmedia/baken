@@ -19,11 +19,14 @@ import os
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+from gen_scene import scene_output                 # noqa: E402
 import timeline                                    # noqa: E402
 import xsheet                                      # noqa: E402
 from rig.chart import Chart, classify, profile     # noqa: E402
@@ -41,6 +44,27 @@ def run(module_main, argv):
 def ramp(n, curve):
     """n+1 samples of a 0..1 curve, one per frame."""
     return [curve(i / float(n)) for i in range(n + 1)]
+
+
+class SceneOutput(unittest.TestCase):
+    def test_shipping_default_and_explicit_debug_output_remain_available(self):
+        with TemporaryDirectory() as directory:
+            shipping = Path(directory) / "scene.rml"
+            preview = Path(directory) / "debug preview.rml"
+            self.assertEqual(scene_output(None, shipping), shipping)
+            self.assertEqual(scene_output(preview, shipping, debug=True), preview)
+            with self.assertRaisesRegex(SystemExit, "pass its output path"):
+                scene_output(None, shipping, debug=True)
+            with self.assertRaisesRegex(SystemExit, "cannot overwrite the shipping scene"):
+                scene_output(shipping, shipping, debug=True)
+
+
+class CubicEase(unittest.TestCase):
+    def test_boundary_and_interior_progress(self):
+        ease = timeline.Ease("cubic", (0.25, 0.1, 0.25, 1.0))
+        self.assertEqual(ease.at(0.0), 0.0)
+        self.assertEqual(ease.at(1.0), 1.0)
+        self.assertTrue(0.0 < ease.at(0.5) < 1.0)
 
 
 class Halving(unittest.TestCase):
