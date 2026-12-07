@@ -1,6 +1,5 @@
 package com.letta.mobile.data.notify
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.presence.ConversationRunState
 
 /**
@@ -23,7 +22,7 @@ sealed interface AttentionEvent {
         val toolName: String?,
         val hostId: String? = null,
     ) : AttentionEvent {
-        override val dedupKey: String get() = "approval:" + notificationKeyOnHost(requestId, hostId?.let(::NodePeerIdentity))
+        override val dedupKey: String get() = "approval:" + notificationKeyOnHost(requestId, hostId?.let(::NotificationHost))
     }
 
     /**

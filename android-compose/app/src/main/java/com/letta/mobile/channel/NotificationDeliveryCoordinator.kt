@@ -1,6 +1,5 @@
 package com.letta.mobile.channel
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.util.attr
 import com.letta.mobile.util.TelemetryValue
 import com.letta.mobile.data.channel.CurrentConversationTracker
@@ -11,6 +10,7 @@ import com.letta.mobile.data.channel.NotificationDelivery
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
 import com.letta.mobile.data.channel.NotificationDeliveryDecision
 import com.letta.mobile.data.channel.NotificationSuppressionReason
+import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.util.Telemetry
@@ -49,7 +49,8 @@ class NotificationDeliveryCoordinator @Inject constructor(
 
         candidate.preflight(notificationId, previewText.fallbackApplied)?.let { return it }
 
-        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, candidate.hostId?.let(::NodePeerIdentity)))
+        val host = candidate.hostId?.let(::NotificationHost)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(candidate.conversationId, host))
         if (syncStateStore.wasNotified(conversationKey, notificationId)) {
             return candidate.suppressed(NotificationSuppressionReason.DuplicateNotification, notificationId)
         }

@@ -1,6 +1,6 @@
 package com.letta.mobile.data.push
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.model.HostId
 import com.letta.mobile.data.channel.NotificationCandidatePhase
 import com.letta.mobile.data.channel.NotificationCandidateSource
 import com.letta.mobile.data.channel.NotificationDeliveryCandidate
@@ -25,7 +25,7 @@ private fun WebPushCard.hasDeliveryIdentity(): Boolean {
 }
 
 /** Uses the same message identity and final preview policy as live and heartbeat notifications. */
-fun WebPushCard.TurnReply.replyNotification(hostId: NodePeerIdentity): NotificationDeliveryCandidate =
+fun WebPushCard.TurnReply.replyNotification(hostId: HostId): NotificationDeliveryCandidate =
     NotificationDeliveryCandidate(
         conversationId = conversationId,
         agentId = agentId,

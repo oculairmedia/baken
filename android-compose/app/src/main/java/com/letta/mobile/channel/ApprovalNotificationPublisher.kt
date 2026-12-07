@@ -1,6 +1,5 @@
 package com.letta.mobile.channel
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.util.attr
 import android.Manifest
 import android.app.NotificationChannel
@@ -14,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ca.oculair.meridian.R
 import com.letta.mobile.NotificationNavigationTarget
+import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.notify.AttentionCopy
 import com.letta.mobile.data.notify.AttentionEvent
@@ -70,7 +70,7 @@ class ApprovalNotificationPublisher @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        val conversationKey = notificationKeyOnHost(event.conversationId, event.hostId?.let(::NodePeerIdentity))
+        val conversationKey = notificationKeyOnHost(event.conversationId, event.hostId?.let(::NotificationHost))
         return runCatching { manager.notify(TAG_PREFIX + conversationKey, NOTIFICATION_ID, notification) }
             .onFailure { Telemetry.error("ApprovalNotificationPublisher", "publishFailed", it, "conversationId" attr event.conversationId) }
             .isSuccess

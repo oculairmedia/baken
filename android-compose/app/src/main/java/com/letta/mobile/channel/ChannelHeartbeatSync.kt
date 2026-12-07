@@ -1,6 +1,5 @@
 package com.letta.mobile.channel
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import androidx.work.ListenableWorker
 import com.letta.mobile.data.channel.notification.HeartbeatReads
 import com.letta.mobile.data.channel.NotificationCandidatePhase
@@ -10,6 +9,7 @@ import com.letta.mobile.data.channel.notification.NotificationSessions
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.repository.ConversationInspectorMessage
+import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
 import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
@@ -65,7 +65,8 @@ class ChannelHeartbeatSync @Inject constructor(
         agentName: String,
     ) {
         val lastActivityAt = conversation.lastActivityAt ?: return
-        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, read.hostId?.let(::NodePeerIdentity)))
+        val host = read.hostId?.let(::NotificationHost)
+        val conversationKey = ChannelSyncKey(notificationKeyOnHost(conversation.id.value, host))
         val previousProcessedAt = syncStateStore.getProcessedLastActivityAt(conversationKey)
         if (previousProcessedAt == lastActivityAt) {
             return

@@ -1,6 +1,5 @@
 package com.letta.mobile.channel
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.util.attr
 import android.Manifest
 import android.app.NotificationChannel
@@ -14,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.letta.mobile.NotificationNavigationTarget
+import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
 import ca.oculair.meridian.R
 import com.letta.mobile.util.Telemetry
@@ -94,7 +94,7 @@ class ChannelNotificationPublisher @Inject constructor(
         )
 
         val content = resolveContent(notification)
-        val conversationKey = notificationKeyOnHost(notification.conversationId, notification.hostId?.let(::NodePeerIdentity))
+        val conversationKey = notificationKeyOnHost(notification.conversationId, notification.hostId?.let(::NotificationHost))
         val notificationId = notificationIdForConversation(conversationKey)
         val notificationTag = notificationTagForConversation(conversationKey)
 

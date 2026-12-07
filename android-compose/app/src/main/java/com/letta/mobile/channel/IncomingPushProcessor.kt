@@ -1,6 +1,6 @@
 package com.letta.mobile.channel
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.model.HostId
 import com.letta.mobile.data.push.PushRegistrationAuthorizer
 import com.letta.mobile.data.notify.AttentionEvent
 import com.letta.mobile.data.push.PushIngress
@@ -26,7 +26,7 @@ class IncomingPushProcessor @Inject constructor(
             return
         }
         when (card) {
-            is WebPushCard.TurnReply -> replies.submit(card.replyNotification(NodePeerIdentity(hostId)))
+            is WebPushCard.TurnReply -> replies.submit(card.replyNotification(HostId(hostId)))
             is WebPushCard.ApprovalNeeded -> approvals.submit(
                 AttentionEvent.ApprovalNeeded(card.agentId, card.conversationId, card.requestId, card.toolName, hostId = hostId),
                 card.agentName,

@@ -1,6 +1,6 @@
 package com.letta.mobile.data.push
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.model.HostId
 import com.letta.mobile.data.channel.NotificationCandidateSource
 import com.letta.mobile.data.push.wire.WebPushCard
 import com.letta.mobile.data.serialization.LettaJson
@@ -23,7 +23,7 @@ class PushCardDeliveryTest {
     @Test
     fun replyKeepsTheCanonicalMessageIdentityForOtherDeliverySources() {
         val card = assertIs<WebPushCard.TurnReply>(decodePushCard(encode(Reply), decrypted = true))
-        val candidate = card.replyNotification(hostId = NodePeerIdentity("verified-host"))
+        val candidate = card.replyNotification(hostId = HostId("verified-host"))
         assertEquals("verified-host", candidate.hostId)
         assertEquals("message-1", candidate.notificationIdentity)
         assertEquals("conversation", candidate.conversationId)
