@@ -27,7 +27,7 @@ import xml.etree.ElementTree as ET
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from rivecli import rive_bin
+from rivecli import rive_bin, same_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ID_ATTR = re.compile(r'\s+id="\d+:\d+"')
@@ -39,7 +39,8 @@ def converted_project(rev_path):
     with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
         # Rive creates the project directory. Retain its private parent until comparison ends.
         project = Path(parent) / "project"
-        subprocess.run([rive_bin(), "create", str(project), f"--from-rev={rev_path}"], check=True)
+        command = [rive_bin(), "create", str(project), f"--from-rev={rev_path}"]
+        subprocess.run(command, shell=False, check=True)
         yield project
 
 
@@ -141,24 +142,46 @@ def project_scene(project_dir):
     return resolved
 
 
+def write_report(path, text, inputs):
+    if any(same_file(path, source) for source in inputs):
+        raise ValueError(f"Report would overwrite an input: {path}")
+
+    # Replace the directory entry so an existing symlink or hard link is never opened for writing.
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                         prefix=".pull-report-", dir=path.parent)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.write(text)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def compare_project(src, destination):
+    ours = Path(HERE) / "scene.rml"
+    project = converted_project(src) if src.lower().endswith(".rev") else nullcontext(src)
+    with project as theirs_dir:
+        theirs = project_scene(theirs_dir)
+        text = report(ours, theirs)
+        if destination is not None:
+            write_report(destination, text, (ours, theirs, src))
+    return text
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
-    src = argv[1]
-    project = converted_project(src) if src.lower().endswith(".rev") else nullcontext(src)
-    with project as theirs_dir:
-        try:
-            theirs = project_scene(theirs_dir)
-        except (OSError, ValueError) as error:
-            print(error, file=sys.stderr)
-            return 2
-        text = report(os.path.join(HERE, "scene.rml"), theirs)
+    destination = Path(argv[argv.index("--write-report") + 1]) if "--write-report" in argv else None
+    try:
+        text = compare_project(argv[1], destination)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
     print(text)
-    if "--write-report" in argv:
-        path = argv[argv.index("--write-report") + 1]
-        Path(path).write_text(text, encoding="utf-8", newline="\n")
-        print(f"wrote {path}")
+    if destination is not None:
+        print(f"wrote {destination}")
     return 0
 
 

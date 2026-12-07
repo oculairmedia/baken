@@ -57,6 +57,7 @@ from rig.contract import AVATAR
 from rig.layers import set_animation_index
 from rig.machine import root_machine
 from rig.seams import animation_index
+from rivecli import same_file
 from rig.motion import (calm_animations, overlap_animations, sparkle_animations, enter_animations, idle_variety_animations, momentary_animations,
                         pet_animations, react_animations, shape_animations, sustained_animations,
                         wander_animations)
@@ -302,13 +303,6 @@ def _scene_document(solo=None):
 </Rive>
 '''
 
-def _same_scene(path, shipping_scene):
-    try:
-        return os.path.samefile(path, shipping_scene)
-    except FileNotFoundError:
-        return os.path.realpath(path) == os.path.realpath(shipping_scene)
-
-
 def scene_output(path, shipping_scene, *, debug=False):
     """Resolve the default while keeping debug exports away from the shipping scene."""
     if not debug:
@@ -316,7 +310,7 @@ def scene_output(path, shipping_scene, *, debug=False):
     if not path:
         raise SystemExit("--solo and --probe write a throwaway document: pass its output path "
                          "(python gen_scene.py <out.rml> --probe)")
-    if _same_scene(path, shipping_scene):
+    if same_file(path, shipping_scene):
         raise SystemExit("--solo and --probe cannot overwrite the shipping scene")
     return path
 
