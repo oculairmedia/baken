@@ -17,14 +17,19 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
 import java.io.File
 import java.nio.file.Path
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -49,6 +54,18 @@ class BakenCoreMembershipContractTest {
     @BeforeTest
     fun requireLibrary() {
         assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi with the ffi-release profile")
+    }
+
+    @AfterTest
+    fun removeStoppedNodeDirectories(): Unit = runBlocking {
+        // The Rust runtime finishes shutdown in the background. Windows can hold its files
+        // briefly after stop() and close(), so wait for release before @TempDir deletes the root.
+        val root = directory.toFile()
+        withTimeout(5.seconds) {
+            while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) {
+                delay(50.milliseconds)
+            }
+        }
     }
 
     @Test

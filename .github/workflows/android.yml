@@ -1389,10 +1389,8 @@ jobs:
 
   build-apk:
     runs-on: ubuntu-latest
-    # The play-release leg (main pushes only: assemblePlayRelease + APK size/R8 validation) takes
-    # 24-30 min on hosted runners (e.g. 29m41s on 99e0241c1, 2026-11-20); 25 cancelled a healthy run
-    # on 006513558a and turned build-apk-pass red. 45 keeps a backstop above the observed maximum.
-    timeout-minutes: 45
+    # The release upload can finish within 45 minutes while the Gradle cache save is still running.
+    timeout-minutes: ${{ matrix.timeout_minutes }}
     # Deliberately independent of `test`: GitHub can fan out test, shared KMP
     # verification, and both APK variants as soon as the workflow starts. The
     # jobs restore warm state from prior trusted runs instead of serializing the
@@ -1403,10 +1401,12 @@ jobs:
       matrix:
         include:
           - variant: root-debug
+            timeout_minutes: 45
             gradle_task: :app:assembleRootDebug
             artifact_name: app-root-debug-apk
             artifact_path: android-compose/app/build/outputs/apk/root/debug/*.apk
           - variant: play-release
+            timeout_minutes: 60
             gradle_task: :app:assemblePlayRelease
             artifact_name: app-play-release-apk
             artifact_path: android-compose/app/build/outputs/apk/play/release/*.apk
