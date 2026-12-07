@@ -184,8 +184,12 @@ class LettaShellWorkspaceTest {
         })
         setContent { LettaShellWorkspace(workspaceState(), host, sized(400.dp)) }
 
-        // Between the pill and the search, in the band: the page takes it.
-        onNodeWithTag(PageTag).performTouchInput { click(Offset(width * 0.55f, ShellHeaderDefaults.TouchMinHeight.toPx() / 2)) }
+        val pill = onNodeWithTag(AgentIdentityPillTestTags.PILL).getUnclippedBoundsInRoot()
+        val menu = onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).getUnclippedBoundsInRoot()
+        val page = onNodeWithTag(PageTag).getUnclippedBoundsInRoot()
+        assertTrue(pill.right < menu.left, "there must be a tappable gap between the pill and the menu")
+        val gapCenter = (pill.right + menu.left) / 2 - page.left
+        onNodeWithTag(PageTag).performTouchInput { click(Offset(gapCenter.toPx(), ShellHeaderDefaults.TouchMinHeight.toPx() / 2)) }
         runOnIdle { assertEquals(1, pageTaps) }
         onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).performClick()
         runOnIdle {
