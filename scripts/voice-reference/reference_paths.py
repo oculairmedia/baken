@@ -1,6 +1,6 @@
 """Confine capture-derived references to an operator-selected directory."""
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
 
@@ -9,7 +9,19 @@ def descendant(root: Path, *parts: str) -> Path:
     for part in parts:
         if part in ("", ".", "..") or "/" in part or "\\" in part or ":" in part:
             raise ValueError("invalid capture path component")
-    path = root.joinpath(*parts).resolve()
+    return resolve_inside(root, root.joinpath(*parts))
+
+
+def media_path(root: Path, relative: str) -> Path:
+    """History may refer to a WAV in any subdirectory of the input root."""
+    path = Path(relative)
+    if path.is_absolute() or PureWindowsPath(relative).anchor:
+        raise ValueError("history WAV path must be relative to the input directory")
+    return resolve_inside(root, root / path)
+
+
+def resolve_inside(root: Path, path: Path) -> Path:
+    path = path.resolve()
     if not path.is_relative_to(root):
         raise ValueError("capture path escapes its selected directory")
     return path

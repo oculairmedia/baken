@@ -1,5 +1,6 @@
 """Offline contracts for reference tooling. No real capture or HTTP service is needed."""
 from contextlib import redirect_stdout
+from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
@@ -19,18 +20,20 @@ class CaptureDirectories(unittest.TestCase):
             scratch = Path(directory)
             store = scratch / "capture store"
             inputs = store / "inputs"
-            inputs.mkdir(parents=True)
+            (inputs / "nested").mkdir(parents=True)
             (inputs / "history.json").write_text(
-                '[{"wav":"fixture.wav","text":"Generated test transcript"}]', encoding="utf-8",
+                '[{"wav":"nested/fixture.wav","text":"Generated test transcript"}]', encoding="utf-8",
             )
-            (inputs / "fixture.wav").write_bytes(b"synthetic fixture")
+            (inputs / "nested" / "fixture.wav").write_bytes(b"synthetic fixture")
             output = scratch / "manifest output.json"
             script = Path(__file__).with_name("build_manifest.py")
             subprocess.run([sys.executable, str(script), "--store", str(store), "--out", str(output)],
                            check=True, capture_output=True, text=True)
             manifest = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(manifest["large_files_store"], str(store))
-            self.assertEqual(manifest["inputs"]["fixture.wav"]["transcript"], "Generated test transcript")
+            entry = manifest["inputs"]["nested/fixture.wav"]
+            self.assertEqual(entry["transcript"], "Generated test transcript")
+            self.assertEqual(entry["sha256"], sha256(b"synthetic fixture").hexdigest())
             self.assertEqual(manifest["runs"], {})
 
     def test_run_output_keeps_existing_data_until_replacement(self):
@@ -41,6 +44,11 @@ class CaptureDirectories(unittest.TestCase):
             with run_output(root, "trace.json") as temporary:
                 temporary.write_text("replacement", encoding="utf-8")
                 self.assertEqual(target.read_text(encoding="utf-8"), "original")
+            self.assertEqual(target.read_text(encoding="utf-8"), "replacement")
+            with self.assertRaises(RuntimeError):
+                with run_output(root, "trace.json") as abandoned:
+                    raise RuntimeError("generated output failure")
+            self.assertFalse(abandoned.exists())
             self.assertEqual(target.read_text(encoding="utf-8"), "replacement")
 
     def test_trace_from_generated_pcm_has_confined_outputs(self):
@@ -106,7 +114,9 @@ class SttAuthority(unittest.TestCase):
     @patch("reference_stt.http.client.HTTPConnection")
     @patch("reference_stt.http.client.HTTPSConnection")
     def test_endpoint_policy_refuses_non_http_and_userinfo(self, https, http):
-        for url in ("file:///sample.wav", "https://operator:placeholder@stt.example.test/audio"):
+        for url in ("file:///sample.wav", "https://operator:placeholder@stt.example.test/audio",
+                    "http://127.0.0.1:not-a-port/audio", "https://stt.example.test:65536/audio",
+                    "http://127.0.0.1:0/audio", None):
             with self.subTest(url=url):
                 self.assertEqual(transcription_check(url, b"generated audio"),
                                  {"error": "invalid STT HTTP(S) endpoint"})

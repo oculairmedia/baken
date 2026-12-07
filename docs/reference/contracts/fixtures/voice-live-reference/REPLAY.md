@@ -2,7 +2,7 @@
 
 On a trusted CI runner, stage the reference pack from the capture host (or an internal CI artifact mirror) at `/opt/meridian/voice-reference`; set `VOICE_REFERENCE_ROOT` if staged elsewhere. Preserve the `inputs/` and `runs/` layout. Provision `ffmpeg` with `libopus`. The test verifies the fixture manifest SHA-256 for each input WAV, capture metadata JSON and decoded PCM asset before use. Missing files skip with the expected path and digest; a digest mismatch fails. Do not commit the audio or treat an unprovisioned, skipped run as a passing replay.
 
-The checked-in manifest and traces record the original captures and the tool hashes from those runs. Current tooling changes apply to newly collected reference packs. Leave the existing hashes and traces as recorded.
+The checked-in manifest and traces record the original captures and the tool hashes from those runs. Current tooling changes apply to newly collected reference packs. Leave the existing hashes and traces as recorded. New socket URL records retain the origin, a bounded path, and known tuning, seed, and call fields. URL credentials, free-form prompts, and other query fields are omitted from this metadata. Valid frames remain in the capture.
 
 From `android-compose`, run `./gradlew --continue :sharedLogic:jvmTest --tests '*VoiceReference*' :sharedLogic:detekt -Parchitecture.strict=true`. Read the per-test timeline in `sharedLogic/build/test-results/jvmTest/`. No model, GPU, host service or sound device is needed.
 

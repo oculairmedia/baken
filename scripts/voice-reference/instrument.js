@@ -13,7 +13,6 @@
 // All times are wall ms (performance.timeOrigin + performance.now()).
 (() => {
   const VOICED_DBFS = -40;
-  const MAX_WIRE_FRAME_BYTES = 1024 * 1024;
   const now = () => performance.timeOrigin + performance.now();
   const R = (window.__ref = {
     events: [], wsUrls: [], text: [], json: [], decoded: [], rendered: [], renderedSr: null,
@@ -119,11 +118,7 @@
       };
       this.addEventListener("message", (e) => {
         if (!(e.data instanceof ArrayBuffer) && !(e.data instanceof Blob)) return;
-        const size = e.data instanceof Blob ? e.data.size : e.data.byteLength;
-        if (size > MAX_WIRE_FRAME_BYTES) {
-          frameError("too_large");
-          return;
-        }
+
         const handle = (ab) => {
           const u = new Uint8Array(ab), k = u[0], t = now();
           if (k === 0) R.mark("handshake", { id });

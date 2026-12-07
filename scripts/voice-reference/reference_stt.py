@@ -10,7 +10,7 @@ MAX_RESPONSE = 1024 * 1024
 
 def transcription_check(url: str, wav: bytes) -> dict:
     try:
-        if any(char.isspace() or ord(char) < 32 for char in url):
+        if not isinstance(url, str) or any(char.isspace() or ord(char) < 32 for char in url):
             raise ValueError
         endpoint = urlsplit(url)
         if endpoint.scheme not in ("http", "https") or not endpoint.hostname:
@@ -18,6 +18,8 @@ def transcription_check(url: str, wav: bytes) -> dict:
         if endpoint.username is not None or endpoint.password is not None or endpoint.fragment:
             raise ValueError
         port = endpoint.port
+        if port == 0:
+            raise ValueError
     except ValueError:
         return {"error": "invalid STT HTTP(S) endpoint"}
 
