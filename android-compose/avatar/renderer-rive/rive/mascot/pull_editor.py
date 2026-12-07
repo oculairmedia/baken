@@ -20,11 +20,11 @@ Export the .rev from the editor: File > Export > Download .rev (or the Revisions
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from rivecli import rive_bin
@@ -34,11 +34,13 @@ ID_ATTR = re.compile(r'\s+id="\d+:\d+"')
 UNNAMED_CONTAINERS = ("LinearAnimation", "StateMachine", "StateMachineLayer", "KeyedObject", "KeyedProperty")
 
 
-def convert_rev(rev_path):
-    out = tempfile.mkdtemp(prefix="mascot-pull-")
-    shutil.rmtree(out)
-    subprocess.run([rive_bin(), "create", out, f"--from-rev={rev_path}"], check=True)
-    return out
+@contextmanager
+def converted_project(rev_path):
+    with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
+        # Rive creates the project directory. Retain its private parent until comparison ends.
+        project = Path(parent) / "project"
+        subprocess.run([rive_bin(), "create", str(project), f"--from-rev={rev_path}"], check=True)
+        yield project
 
 
 def load(path):
@@ -144,17 +146,18 @@ def main(argv):
         print(__doc__)
         return 2
     src = argv[1]
-    theirs_dir = convert_rev(src) if src.lower().endswith(".rev") else src
-    try:
-        theirs = project_scene(theirs_dir)
-    except (OSError, ValueError) as error:
-        print(error, file=sys.stderr)
-        return 2
-    text = report(os.path.join(HERE, "scene.rml"), theirs)
+    project = converted_project(src) if src.lower().endswith(".rev") else nullcontext(src)
+    with project as theirs_dir:
+        try:
+            theirs = project_scene(theirs_dir)
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 2
+        text = report(os.path.join(HERE, "scene.rml"), theirs)
     print(text)
     if "--write-report" in argv:
         path = argv[argv.index("--write-report") + 1]
-        open(path, "w", encoding="utf-8", newline="\n").write(text)
+        Path(path).write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {path}")
     return 0
 

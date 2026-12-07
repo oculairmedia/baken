@@ -16,18 +16,20 @@ Standard library only, no pytest. Read-only: nothing here writes into the workin
 """
 import io
 import os
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from gen_scene import scene_output                 # noqa: E402
-from pull_editor import project_scene              # noqa: E402
+from pull_editor import main as pull_editor_main, project_scene  # noqa: E402
 import timeline                                    # noqa: E402
 import xsheet                                      # noqa: E402
 from rig.chart import Chart, classify, profile     # noqa: E402
@@ -76,6 +78,62 @@ class EditorProject(unittest.TestCase):
                 self.skipTest(f"symlinks unavailable: {error}")
             with self.assertRaisesRegex(ValueError, "within"):
                 project_scene(project)
+
+
+class EditorConversion(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.enterContext(patch("pull_editor.tempfile.tempdir", directory.name))
+        self.enterContext(patch("pull_editor.rive_bin", return_value="fake-rive"))
+        self.source = self.root / "editor export.rev"
+        self.project = None
+
+    def create_project(self, command, *, check):
+        self.assertTrue(check)
+        self.assertEqual(command[:2], ["fake-rive", "create"])
+        self.assertEqual(command[3:], [f"--from-rev={self.source}"])
+        self.project = Path(command[2])
+        self.assertEqual(self.project.parent.parent, self.root)
+        self.assertTrue(self.project.parent.is_dir())
+        self.assertFalse(self.project.exists())
+        self.project.mkdir()
+        (self.project / "scene.rml").write_text('<Artboard name="From editor" />', encoding="utf-8")
+
+    def test_report_uses_an_absent_child_and_cleans_up_the_parent(self):
+        destination = self.root / "editor report.md"
+        args = ["pull_editor.py", str(self.source), "--write-report", str(destination)]
+        with patch("pull_editor.subprocess.run", side_effect=self.create_project) as rive:
+            code, output = run(pull_editor_main, args)
+        rive.assert_called_once()
+        self.assertEqual(code, 0)
+        expected = "- ADDED   Artboard:From editor"
+        self.assertIn(expected, output.splitlines())
+        self.assertIn(expected, destination.read_text(encoding="utf-8").splitlines())
+        self.assertFalse(self.project.parent.exists())
+
+    def test_failed_import_cleans_up_a_partial_project(self):
+        def failed_import(command, *, check):
+            self.create_project(command, check=check)
+            raise subprocess.CalledProcessError(5, command)
+
+        with patch("pull_editor.subprocess.run", side_effect=failed_import):
+            with self.assertRaises(subprocess.CalledProcessError):
+                pull_editor_main(["pull_editor.py", str(self.source)])
+        self.assertFalse(self.project.parent.exists())
+
+    def test_supplied_project_stays_in_place(self):
+        selected = self.root / "existing"
+        selected.mkdir()
+        scene = selected / "scene.rml"
+        scene.write_text('<Artboard name="Existing project" />', encoding="utf-8")
+        with patch("pull_editor.subprocess.run") as rive:
+            code, output = run(pull_editor_main, ["pull_editor.py", str(selected)])
+        self.assertEqual(code, 0)
+        rive.assert_not_called()
+        self.assertIn("- ADDED   Artboard:Existing project", output.splitlines())
+        self.assertTrue(scene.is_file())
 
 
 class CubicEase(unittest.TestCase):
