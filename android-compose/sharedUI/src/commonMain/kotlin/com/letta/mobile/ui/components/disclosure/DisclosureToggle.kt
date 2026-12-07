@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.components.disclosure
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -54,7 +56,11 @@ import androidx.compose.foundation.layout.heightIn
  * so a line keeps the height its rail gives it and its hover and press are rounded like every row's.
  */
 @Composable
-internal fun Modifier.disclosureToggle(disclosure: LineDisclosure, stateDescription: String? = null): Modifier {
+internal fun Modifier.disclosureToggle(
+    disclosure: LineDisclosure,
+    stateDescription: String? = null,
+    preservePointerFocus: Boolean = false,
+): Modifier {
     val labels = disclosure.labels
     val spoken = stateDescription ?: stringResource(if (disclosure.expanded) labels.expandedState else labels.collapsedState)
     val action = stringResource(if (disclosure.expanded) labels.collapse else labels.expand)
@@ -65,8 +71,12 @@ internal fun Modifier.disclosureToggle(disclosure: LineDisclosure, stateDescript
         disclosure.onToggle()
     }
     val target = highlightTarget(LocalDisclosureHighlightFloor.current)
-    return onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && disclosureKey(event.key, disclosure.expanded, flip, focus) }
-        .lettaClickable(role = Role.Button, onClickLabel = action, target = target, onClick = flip)
+    val keyboard = onPreviewKeyEvent { event ->
+        event.type == KeyEventType.KeyDown && disclosureKey(event.key, disclosure.expanded, flip, focus)
+    }
+    // Give the keyboard its own focus target. The clickable still handles pointer press and semantics.
+    val button = if (preservePointerFocus) keyboard.focusable().focusProperties { canFocus = false } else keyboard
+    return button.lettaClickable(role = Role.Button, onClickLabel = action, target = target, onClick = flip)
         .semantics { this.stateDescription = spoken }
 }
 
@@ -143,13 +153,17 @@ internal fun DisclosureRow(
     modifier: Modifier = Modifier,
     style: DisclosureRowStyle = DisclosureRowStyle.Default,
     words: DisclosureRowWords = DisclosureRowWords.Default,
+    preservePointerFocus: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = style.minHeight)
-            .then(if (disclosure != null) Modifier.disclosureToggle(disclosure, words.stateDescription) else Modifier)
+            .then(
+                if (disclosure == null) Modifier
+                else Modifier.disclosureToggle(disclosure, words.stateDescription, preservePointerFocus),
+            )
             .padding(style.contentPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(style.gap),

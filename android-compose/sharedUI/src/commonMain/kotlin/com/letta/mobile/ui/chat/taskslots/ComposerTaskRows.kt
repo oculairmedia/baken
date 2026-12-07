@@ -15,4 +15,3 @@ internal val LocalComposerSubagents = compositionLocalOf { emptyList<ComposerTas
 @Composable
 fun ProvideComposerTaskRows(rows: List<ComposerTaskRow>, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalComposerSubagents provides rows, content = content)
-

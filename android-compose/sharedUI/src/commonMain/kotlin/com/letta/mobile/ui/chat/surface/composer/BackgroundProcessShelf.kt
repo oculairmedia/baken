@@ -14,6 +14,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,12 +23,9 @@ import androidx.compose.runtime.setValue
 import com.letta.mobile.ui.chat.taskslots.LocalComposerSubagents
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.letta.mobile.ui.components.disclosure.LettaDisclosureHeader
+import com.letta.mobile.ui.components.disclosure.LettaFocusPreservingDisclosureHeader
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
 import com.letta.mobile.ui.components.foundation.LettaClickTarget
 import com.letta.mobile.ui.chat.ChatColumnMaxWidth
@@ -39,6 +38,26 @@ import com.letta.mobile.ui.components.foundation.StatusGlyph
 import com.letta.mobile.ui.components.line.StatusTone
 import com.letta.mobile.ui.components.foundation.lettaClickable
 import androidx.compose.ui.semantics.Role
+
+@Composable
+internal fun ComposerRunningTasks(model: ComposerModel, modifier: Modifier, onEmpty: () -> Unit) {
+    val processes = model.composer.backgroundProcesses
+    if (processes.isEmpty() && LocalComposerSubagents.current.isEmpty()) {
+        SideEffect(onEmpty)
+        return
+    }
+    key(model.uiState.agentId, model.uiState.conversationState) {
+        RunningTasksDisclosure(
+            processes = processes,
+            onStop = model.composer.stopScopedBackgroundProcess,
+            modifier = modifier,
+            // An agent task's id is its subagent's task id, used by the host to open it.
+            onOpen = model.host.openSubagent?.let { open ->
+                { process -> open(process.id, null, process.description.orEmpty()) }
+            },
+        )
+    }
+}
 
 /** The shared composer shelf for active App Server `device_status.background_processes`. */
 @Composable
@@ -59,17 +78,17 @@ internal fun RunningTasksDisclosure(
     onOpen: ((AppServerBackgroundProcess) -> Unit)? = null,
 ) {
     val subagents = LocalComposerSubagents.current
-    val processIdsByKey = subagents.associate { item ->
-        item.key to processes.firstOrNull { it.type == AGENT_TASK && it.id in item.processIds }?.id
+    val processesByKey = subagents.associate { item ->
+        item.key to processes.firstOrNull { it.type == AGENT_TASK && it.id in item.processIds }
     }
-    val remaining = processes.filterNot { it.id in processIdsByKey.values }
+    val matchedIds = processesByKey.values.mapNotNull { it?.id }.toSet()
+    val remaining = processes.filterNot { it.id in matchedIds }
     val count = remaining.size + subagents.size
     if (count == 0) return
 
     var expanded by remember { mutableStateOf(false) }
-    val inputMode = LocalInputModeManager.current
     Column(modifier.widthIn(max = ChatColumnMaxWidth).fillMaxWidth().testTag("background_process_shelf")) {
-        LettaDisclosureHeader(expanded, { expanded = !expanded }, Modifier.focusProperties { canFocus = inputMode.inputMode != InputMode.Touch }.testTag("running_tasks_toggle")) {
+        LettaFocusPreservingDisclosureHeader(expanded, { expanded = !expanded }, Modifier.testTag("running_tasks_toggle")) {
             val label = if (count == 1) "1 task running" else "$count tasks running"
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -83,7 +102,7 @@ internal fun RunningTasksDisclosure(
                     )
                 }
                 items(subagents, key = { "agent:${it.key}" }) { item ->
-                    item.content { processIdsByKey[item.key]?.let { ProcessStopControl(it, onStop) } }
+                    item.content { processesByKey[item.key]?.let { ProcessStopControl(it, onStop) } }
                 }
             }
         }
@@ -120,13 +139,14 @@ private fun BackgroundProcessItem(
             StatusGlyph(tone = StatusTone.Working, contentDescription = "$kindLabel running", size = LettaDimens.Control.icon)
             Text(description ?: kindLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
         }
-        ProcessStopControl(process.id, onStop)
+        ProcessStopControl(process, onStop)
     }
 }
 
 @Composable
-private fun ProcessStopControl(id: String, onStop: ((String) -> Unit)?) {
+private fun ProcessStopControl(process: AppServerBackgroundProcess, onStop: ((String) -> Unit)?) {
     if (onStop == null) return
+    val id = process.id
     var confirmedAction by remember(id) { mutableStateOf<(() -> Unit)?>(null) }
     IconButton(
         onClick = { confirmedAction = { onStop(id) } },

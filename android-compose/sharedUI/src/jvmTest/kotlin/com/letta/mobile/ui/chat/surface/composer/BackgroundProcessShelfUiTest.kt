@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import java.io.File
 import javax.imageio.ImageIO
 import com.letta.mobile.data.transport.appserver.AppServerBackgroundProcess
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.SubagentActivitySnapshot
 import com.letta.mobile.ui.chat.subagents.ProvideComposerSubagents
@@ -48,7 +49,7 @@ class BackgroundProcessShelfUiTest {
         )
         setPointerContent {
             MaterialTheme {
-                ProvideComposerSubagents("conversation", entries, { id, _, _ -> opened += id }) {
+                ProvideComposerSubagents(ConversationId("conversation"), entries, { id, _, _ -> opened += id }) {
                     BackgroundProcessShelf(emptyList(), {}, Modifier.width(280.dp))
                 }
             }
@@ -80,7 +81,7 @@ class BackgroundProcessShelfUiTest {
         val entries = mutableStateOf(listOf(SubagentEntry("call", "Review change", status = "running", taskId = "task")))
         setPointerContent {
             MaterialTheme {
-                ProvideComposerSubagents("conversation", entries.value, { call, _, _ -> opened += call }) {
+                ProvideComposerSubagents(ConversationId("conversation"), entries.value, { call, _, _ -> opened += call }) {
                     ChatComposerPanel(ComposerInputs(
                         actions = RecordingChatActions(),
                         composer = ChatComposerUiState(

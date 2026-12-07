@@ -24,8 +24,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
-import com.letta.mobile.ui.chat.taskslots.LocalComposerSubagents
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Box
@@ -250,19 +248,7 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
         },
         modifier = Modifier.widthIn(max = ChatColumnMaxWidth),
     )
-    if (model.composer.backgroundProcesses.isEmpty() && LocalComposerSubagents.current.isEmpty()) {
-        SideEffect { parts.remove(PART_SHELF) }
-    } else {
-        key(model.uiState.agentId, model.uiState.conversationState) {
-            RunningTasksDisclosure(
-                modifier = Modifier.measuredAs(parts, PART_SHELF),
-                processes = model.composer.backgroundProcesses,
-                onStop = model.composer.stopScopedBackgroundProcess,
-                // An agent task's id is its subagent's task id: the page's subagent view finds it by that.
-                onOpen = model.host.openSubagent?.let { open -> { process -> open(process.id, null, process.description.orEmpty()) } },
-            )
-        }
-    }
+    ComposerRunningTasks(model, Modifier.measuredAs(parts, PART_SHELF)) { parts.remove(PART_SHELF) }
 }
 
 private const val PART_COMPOSER = "composer"
