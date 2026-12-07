@@ -1,5 +1,6 @@
 package com.letta.mobile.channel
 
+import com.letta.mobile.platform.push.backgroundPushController
 import com.letta.mobile.util.attr
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,6 +20,10 @@ class ChatPushAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != ChatPushAlarmScheduler.ACTION_RECOVER_CHAT_PUSH) return
 
+        if (!context.backgroundPushController().needsFallback()) {
+            ChatPushAlarmScheduler.cancel(context)
+            return
+        }
         Telemetry.event("ChatPushAlarm", "fired")
 
         // Keep the recovery chain alive even if this start attempt is rejected.

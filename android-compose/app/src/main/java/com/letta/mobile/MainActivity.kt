@@ -27,7 +27,7 @@ import androidx.compose.runtime.remember
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
-import com.letta.mobile.channel.ChatPushService
+import com.letta.mobile.platform.push.backgroundPushController
 import com.letta.mobile.data.model.AppTheme
 import com.letta.mobile.data.model.ThemePreset
 import com.letta.mobile.data.push.activePushHost
@@ -181,29 +181,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * letta-mobile-mge5: start the foreground service that keeps resume-stream subscribers alive
-     * even when the app is backgrounded or the screen is off, asking for POST_NOTIFICATIONS first
-     * where Android requires it.
-     */
     @Composable
     private fun ChatPushServiceStartEffect() {
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            backgroundPushController().reconcile(activityResumed = true)
+        }
         val notificationPermissionLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
             onResult = { granted ->
-                if (granted) {
-                    ChatPushService.start(this@MainActivity)
-                }
+                backgroundPushController().reconcile(activityResumed = granted)
             },
         )
         LaunchedEffect(Unit) {
+            val delivery = backgroundPushController()
+            if (delivery.preference.value == com.letta.mobile.data.push.policy.BackgroundPushPreference.Disabled) return@LaunchedEffect
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 return@LaunchedEffect
             }
-            ChatPushService.start(this@MainActivity)
         }
     }
 

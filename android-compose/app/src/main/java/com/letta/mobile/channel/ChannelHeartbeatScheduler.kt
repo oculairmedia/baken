@@ -20,7 +20,6 @@ class ChannelHeartbeatScheduler @Inject constructor(
     fun schedule() {
         val periodicConstraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
-            // Periodic background sync should yield on critically low battery.
             .setRequiresBatteryNotLow(true)
             .build()
 
@@ -47,6 +46,12 @@ class ChannelHeartbeatScheduler @Inject constructor(
             ExistingWorkPolicy.REPLACE,
             immediateWork,
         )
+    }
+
+    fun cancel() {
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+        workManager.cancelUniqueWork(IMMEDIATE_WORK_NAME)
     }
 
     companion object {

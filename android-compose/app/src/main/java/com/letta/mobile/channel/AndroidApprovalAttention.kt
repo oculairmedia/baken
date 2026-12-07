@@ -11,10 +11,12 @@ import com.letta.mobile.data.notify.AttentionGate
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.data.presence.ConversationRunRegistry
 import com.letta.mobile.data.repository.api.IAgentRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Sends live and distributor approvals through the same foreground, mute, and duplicate checks. */
 @Singleton
 class AndroidApprovalAttention @Inject constructor(
     private val runs: ConversationRunRegistry,
@@ -25,7 +27,13 @@ class AndroidApprovalAttention @Inject constructor(
     private val sessions: NotificationSessions,
 ) {
     private val gate = AttentionGate(prefs = { prefs.prefs.value }, focus = foregroundFocus(tracker))
+    private var watcher: Job? = null
 
+    @Synchronized
+    fun start(scope: CoroutineScope) {
+        if (watcher?.isActive == true) return
+        watcher = scope.launch { watch() }
+    }
     suspend fun watch() {
         publisher.ensureChannel()
         sessions.approvals(runs.runs).collect { submit(it, null) }
@@ -33,7 +41,6 @@ class AndroidApprovalAttention @Inject constructor(
     fun submit(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
         if (gate.decide(event) is AttentionDecision.Post) publish(event, agentName)
     }
-
     private fun publish(event: AttentionEvent.ApprovalNeeded, agentName: String?) {
         // Only the legacy in-app event can use the active graph's roster.
         val name = if (agentName == null && event.hostId == null)

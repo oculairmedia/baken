@@ -61,7 +61,7 @@ class AppStartupCoordinatorTest {
     @Test
     fun runStartupTasksContainsNonRequiredTaskFailuresAndContinues() = runTest {
         val actions = FakeStartupActions(
-            failure = StartupFailure("channel heartbeat scheduling", IllegalStateException("boom")),
+            failure = StartupFailure("background notifications", IllegalStateException("boom")),
         )
         val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler), pushTransport)
 
@@ -71,7 +71,7 @@ class AppStartupCoordinatorTest {
         assertTrue(
             Telemetry.snapshot().any {
                 it.tag == "AppStartup" &&
-                    it.name == "channel_heartbeat_scheduling:failed" &&
+                    it.name == "background_notifications:failed" &&
                     it.throwable is IllegalStateException
             },
         )
@@ -204,7 +204,7 @@ class AppStartupCoordinatorTest {
         override suspend fun installDebugPerformanceMonitor(application: Application) =
             record("debug performance monitor")
 
-        override suspend fun scheduleChannelHeartbeat() = record("channel heartbeat scheduling")
+        override fun startBackgroundNotifications(scope: kotlinx.coroutines.CoroutineScope) = record("background notifications")
 
         private fun record(name: String) {
             calls += name
@@ -227,7 +227,7 @@ class AppStartupCoordinatorTest {
             "automation auth bootstrap",
             "production jank monitor",
             "debug performance monitor",
-            "channel heartbeat scheduling",
+            "background notifications",
         )
     }
 }

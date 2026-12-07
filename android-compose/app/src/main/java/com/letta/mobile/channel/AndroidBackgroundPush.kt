@@ -1,0 +1,105 @@
+package com.letta.mobile.channel
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.letta.mobile.data.clientstore.BackgroundPushPreferences
+import com.letta.mobile.data.push.PushTransport
+import com.letta.mobile.data.push.policy.PhoneBackgroundDelivery
+import com.letta.mobile.data.push.policy.BackgroundPushPreference
+import com.letta.mobile.data.push.policy.shouldRunForegroundPushService
+import com.letta.mobile.data.storage.SecureSettingsStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+@Singleton
+class AndroidBackgroundPush @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    override val transport: PushTransport,
+    store: SecureSettingsStore,
+    private val heartbeat: ChannelHeartbeatScheduler,
+    private val approvals: AndroidApprovalAttention,
+) : PhoneBackgroundDelivery {
+    private val settings = BackgroundPushPreferences(store)
+    override val preference = settings.preference
+    private val permission = MutableStateFlow(notificationsAllowed())
+    override val notificationPermission = permission
+    override val canRequestBatteryExemption: Boolean
+        get() = ContextCompat.checkSelfPermission(context, Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    override suspend fun distributors() = withContext(Dispatchers.IO) { transport.availableDistributors() }
+
+    private var lastFallback: Boolean? = null
+    private var observer: Job? = null
+
+    @Synchronized
+    override fun start(scope: CoroutineScope) {
+        if (observer?.isActive == true) return
+        approvals.start(scope)
+        observer = scope.launch {
+            launch {
+                combine(preference, permission, ::allowsWebPush)
+                    .distinctUntilChanged()
+                    .collect(transport::setEnabled)
+            }
+            combine(preference, transport.status, permission, ::shouldRunForegroundPushService)
+                .distinctUntilChanged()
+                .collect { applyFallback(it, activityResumed = false) }
+        }
+    }
+
+    override fun select(mode: BackgroundPushPreference) {
+        settings.set(mode)
+        reconcile()
+    }
+
+    override fun allowsIncomingPush(): Boolean = allowsWebPush(preference.value, notificationsAllowed())
+
+    private fun allowsWebPush(mode: BackgroundPushPreference, allowed: Boolean): Boolean =
+        allowed && mode != BackgroundPushPreference.Disabled
+
+    fun notificationsAllowed(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    override fun needsFallback(): Boolean =
+        shouldRunForegroundPushService(preference.value, transport.status.value, notificationsAllowed())
+
+    override fun reconcile(activityResumed: Boolean) {
+        permission.value = notificationsAllowed()
+        applyFallback(needsFallback(), activityResumed)
+    }
+
+    @Synchronized
+    private fun applyFallback(fallback: Boolean, activityResumed: Boolean) {
+        val changed = lastFallback != fallback
+        lastFallback = fallback
+        if (changed) {
+            if (fallback) {
+                heartbeat.schedule()
+                ChatPushAlarmScheduler.schedule(context)
+            } else {
+                ChatPushAlarmScheduler.cancel(context)
+                heartbeat.cancel()
+                context.stopService(Intent(context, ChatPushService::class.java))
+            }
+        }
+        val foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.STARTED)
+        if (fallback && (activityResumed || (changed && foreground))) {
+            ChatPushService.start(context, scheduleRecoveryAlarm = false)
+        }
+    }
+}

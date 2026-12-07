@@ -13,6 +13,4 @@ import javax.inject.Singleton
 @Singleton
 class ChatPushServiceDependencies @Inject constructor(
     val channelNotificationPublisher: ChannelNotificationPublisher,
-    /** letta-mobile-bzvro.27: approval notifications, watched for as long as the service lives. */
-    val approvalAttention: AndroidApprovalAttention,
 )

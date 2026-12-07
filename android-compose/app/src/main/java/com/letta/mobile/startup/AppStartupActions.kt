@@ -2,7 +2,8 @@ package com.letta.mobile.startup
 
 import android.app.Application
 import android.content.Context
-import com.letta.mobile.channel.ChannelHeartbeatScheduler
+import com.letta.mobile.platform.push.PhoneBackgroundDelivery
+import kotlinx.coroutines.CoroutineScope
 import com.letta.mobile.channel.ChannelNotificationPublisher
 import com.letta.mobile.data.local.LettaDatabase
 import com.letta.mobile.data.repository.api.ISettingsRepository
@@ -21,7 +22,7 @@ interface AppStartupActions {
     suspend fun importPendingAutomationConfig()
     suspend fun installProductionJankStats(application: Application)
     suspend fun installDebugPerformanceMonitor(application: Application)
-    suspend fun scheduleChannelHeartbeat()
+    fun startBackgroundNotifications(scope: CoroutineScope)
     suspend fun prewarmDatabase()
 
     /**
@@ -40,7 +41,7 @@ class DefaultAppStartupActions @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val channelNotificationPublisher: ChannelNotificationPublisher,
     private val settingsRepository: Lazy<ISettingsRepository>,
-    private val channelHeartbeatScheduler: ChannelHeartbeatScheduler,
+    private val backgroundPush: Lazy<PhoneBackgroundDelivery>,
     private val database: Lazy<LettaDatabase>,
 ) : AppStartupActions {
     override suspend fun ensureNotificationChannel() {
@@ -59,9 +60,7 @@ class DefaultAppStartupActions @Inject constructor(
         DebugPerformanceMonitor.install(application)
     }
 
-    override suspend fun scheduleChannelHeartbeat() {
-        channelHeartbeatScheduler.schedule()
-    }
+    override fun startBackgroundNotifications(scope: CoroutineScope) = backgroundPush.get().start(scope)
 
     override suspend fun prewarmSettings() {
         // letta-mobile-wyo3p: MasterKey + EncryptedSharedPreferences creation costs

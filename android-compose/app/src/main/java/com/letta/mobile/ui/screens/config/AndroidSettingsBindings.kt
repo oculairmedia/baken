@@ -72,7 +72,6 @@ internal fun androidSettingsContributions(state: UiState<ConfigUiState>, inputs:
         } else {
             null
         },
-        SettingsContribution(SettingsGroup.Notifications, backgroundDeliverySection(inputs.battery.exempt, inputs.battery.requestExemption)),
         SettingsContribution(SettingsGroup.Providers, systemAccessSection(destinations.onSystemAccess)),
         pluginsSettingsContributionOrNull(destinations.onPlugins),
         SettingsContribution(SettingsGroup.About, androidAboutSection(BuildConfig.VERSION_NAME, form.embeddedRuntimeStatus)),

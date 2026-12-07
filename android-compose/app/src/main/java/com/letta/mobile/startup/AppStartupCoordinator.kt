@@ -69,8 +69,8 @@ class AppStartupCoordinator @Inject constructor(
         AppStartupTask("debug performance monitor") {
             actions.installDebugPerformanceMonitor(application)
         },
-        AppStartupTask("channel heartbeat scheduling") {
-            actions.scheduleChannelHeartbeat()
+        AppStartupTask("background notifications") {
+            actions.startBackgroundNotifications(scope)
         },
     )
 

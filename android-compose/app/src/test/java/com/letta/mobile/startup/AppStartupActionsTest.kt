@@ -2,7 +2,7 @@ package com.letta.mobile.startup
 
 import android.app.Application
 import android.content.Context
-import com.letta.mobile.channel.ChannelHeartbeatScheduler
+import com.letta.mobile.platform.push.PhoneBackgroundDelivery
 import com.letta.mobile.channel.ChannelNotificationPublisher
 import com.letta.mobile.data.local.LettaDatabase
 import com.letta.mobile.data.repository.api.ISettingsRepository
@@ -28,7 +28,7 @@ class AppStartupActionsTest {
     private val channelNotificationPublisher: ChannelNotificationPublisher = mockk(relaxed = true)
     private val settingsRepository: ISettingsRepository = mockk()
     private val lazySettingsRepository: Lazy<ISettingsRepository> = mockk()
-    private val channelHeartbeatScheduler: ChannelHeartbeatScheduler = mockk(relaxed = true)
+    private val backgroundPush: PhoneBackgroundDelivery = mockk(relaxed = true)
     private val application: Application = mockk()
     private val database: Lazy<LettaDatabase> = mockk()
 
@@ -46,7 +46,7 @@ class AppStartupActionsTest {
             context = context,
             channelNotificationPublisher = channelNotificationPublisher,
             settingsRepository = lazySettingsRepository,
-            channelHeartbeatScheduler = channelHeartbeatScheduler,
+            backgroundPush = Lazy { backgroundPush },
             database = database
         )
     }
@@ -109,9 +109,9 @@ class AppStartupActionsTest {
     }
 
     @Test
-    fun `scheduleChannelHeartbeat calls channelHeartbeatScheduler`() = runTest {
-        startupActions.scheduleChannelHeartbeat()
+    fun `background notifications use the process scope`() = runTest {
+        startupActions.startBackgroundNotifications(backgroundScope)
 
-        verify { channelHeartbeatScheduler.schedule() }
+        verify { backgroundPush.start(backgroundScope) }
     }
 }

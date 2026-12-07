@@ -35,6 +35,11 @@ object ClientStoreEntries {
     val NotificationLaunchTokens = cache("letta_notification_launch_tokens", "Targets of notification taps not yet opened")
 
     // Device facts.
+    internal val AndroidPushPreference = deviceFact(
+        "android.push.delivery-mode",
+        "The system grants background execution and notification permissions separately on each Android installation",
+        "Background delivery mode for this phone",
+    )
     internal val DesktopLoginWindow = deviceFact(
         "desktop.startMinimizedAtLogin",
         "The OS can launch the desktop at sign-in before any host is connected, and visibility is local to this installation",
@@ -55,8 +60,7 @@ object ClientStoreEntries {
     val all: List<ClientStoreEntry> = listOf(
         BackendConfigs, ActiveBackendConfig, DesktopBackendConfig, WebBackend, DesktopLocalRuntime, DesktopIrohIdentity,
         NotebookIdentity, AutomationImport, AndroidPushRegistration, ContextReadings, MascotIdentity, ShellStateMirror,
-        ChannelSyncState, NotificationLaunchTokens,
-        DesktopLoginWindow, VoiceHostAudioAck, VoiceSpeakerTemplate,
+        ChannelSyncState, NotificationLaunchTokens, AndroidPushPreference, DesktopLoginWindow, VoiceHostAudioAck, VoiceSpeakerTemplate,
     )
 
     /** The disposable caches, all wiped by [clearAll]. */
