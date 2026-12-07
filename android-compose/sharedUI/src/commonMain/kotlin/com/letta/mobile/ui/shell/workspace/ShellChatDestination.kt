@@ -164,40 +164,38 @@ private fun ParentChatPage(inputs: ParentChatInputs, modifier: Modifier) {
     val presentation = inputs.presentation
     val look = inputs.look
     var dockGeometry by page.dockGeometry
-    ProvideShellBrowserLinks {
-        ChatSurface(
-            port = page.port,
-            presentation = presentation.value,
-            onIntent = presentation::onIntent,
-            host = page.host,
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                // Bubble phase, so an open image viewer or popup takes its own Escape first.
-                .onKeyEvent { event ->
-                    val collapse = escapeCollapsesToCanvas(presentation.value.mode, event.key, event.type)
-                    if (collapse) presentation.onIntent(ChatSurfaceIntent.Collapse)
-                    collapse
-                },
-            appearance = look.appearance,
-            platform = inputs.platform,
-            pagedTimeline = look.pagedTimeline,
-            canvas = { actions ->
-                if (page.owner.conversationId != null) {
-                    // The board the conversation shows: its mount when the host has one, else its own.
-                    ConversationCanvasFrame(page.owner.mountTarget()) { mounted ->
-                        ConversationBoard(BoardInputs(page, look, inputs.platform.topChromeInset, mounted), actions)
-                    }
-                } else {
-                    ChatCanvasPlaceholder()
-                }
+    ChatSurface(
+        port = page.port,
+        presentation = presentation.value,
+        onIntent = presentation::onIntent,
+        host = page.host,
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            // Bubble phase, so an open image viewer or popup takes its own Escape first.
+            .onKeyEvent { event ->
+                val collapse = escapeCollapsesToCanvas(presentation.value.mode, event.key, event.type)
+                if (collapse) presentation.onIntent(ChatSurfaceIntent.Collapse)
+                collapse
             },
-            dockGeometry = dockGeometry,
-            onDockGeometryChange = { dockGeometry = it },
-            recents = look.recents,
-            voiceSessions = look.voiceSessions,
-        )
-    }
+        appearance = look.appearance,
+        platform = inputs.platform,
+        pagedTimeline = look.pagedTimeline,
+        canvas = { actions ->
+            if (page.owner.conversationId != null) {
+                // The board the conversation shows: its mount when the host has one, else its own.
+                ConversationCanvasFrame(page.owner.mountTarget()) { mounted ->
+                    ConversationBoard(BoardInputs(page, look, inputs.platform.topChromeInset, mounted), actions)
+                }
+            } else {
+                ChatCanvasPlaceholder()
+            }
+        },
+        dockGeometry = dockGeometry,
+        onDockGeometryChange = { dockGeometry = it },
+        recents = look.recents,
+        voiceSessions = look.voiceSessions,
+    )
 }
 
 /** Escape on the full-screen page goes back to the board (Android's Back does the same). */

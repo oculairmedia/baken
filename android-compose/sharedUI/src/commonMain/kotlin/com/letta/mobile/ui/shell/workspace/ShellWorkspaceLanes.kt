@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.view.RuntimeViewId
 import com.letta.mobile.data.repository.api.SubagentParentScope
+import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
@@ -71,7 +72,8 @@ internal fun RowScope.ShellWorkspaceLanes(
     val config = state.layout.lanes
     val modules = LocalShellModules.current
     val openConversation by rememberUpdatedState(state.navigation.openConversation)
-    val views = remember(host, modules) { host.moduleViews(modules) { openConversation } }
+    val chatPage by rememberUpdatedState(state.navigation.page is ShellDestination.Chat)
+    val views = remember(host, modules) { host.moduleViews(modules, { chatPage }) { openConversation } }
     val chat = remember(config) { config.chatLane() }
     val chatLane = remember(chat) { chat.map { it.view to it.objectRef } }
     val chatContent: @Composable (Int, Modifier) -> Unit = remember(chat, views) {
@@ -159,9 +161,12 @@ private fun MainLane(slots: List<ModuleSlot>, views: Map<RuntimeViewId, ShellMod
  */
 private fun LettaShellWorkspaceHost.moduleViews(
     modules: ShellModules,
+    chatPage: () -> Boolean,
     openConversation: () -> SubagentParentScope?,
 ): Map<RuntimeViewId, ShellModuleView> = modules.views + mapOf(
-    ShellViews.PAGE to { _, modifier -> slots.main(modifier) },
+    ShellViews.PAGE to { _, modifier ->
+        if (chatPage()) ProvideShellBrowserLinks { slots.main(modifier) } else slots.main(modifier)
+    },
     ShellViews.SIDE_PANE to { _, _ -> slots.sidePane() },
     ShellViews.CANVAS to { slot, modifier -> ShellCanvasModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
     ShellViews.BROWSER to { slot, modifier -> ShellBrowserModule(slot, modifier) },
