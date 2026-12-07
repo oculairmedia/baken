@@ -1,9 +1,16 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
+import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
 import com.letta.mobile.data.voice.host.v2.turn.VoiceProbability
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -12,6 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -22,8 +30,16 @@ class LiveContextTest {
             {"id":"u","role":"user","content":[{"type":"text","text":"No preference yet"}]}]""",
     ).jsonArray
 
+    private val request = LiveContextRequest(VoiceCallId("call"), AgentId("agent"), ConversationId("chat"))
+    private val allowed = AdminRpcRequestContext(
+        authenticated = true,
+        authorizedConversationIds = setOf("chat"),
+        authorizedAgentIds = setOf("agent"),
+        grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_READ),
+    )
+
     @Test fun preservesSpeakerAndOrder() = runTest {
-        val context = assertNotNull(prepareLiveContext("call", "agent", "chat") { rows })
+        val context = assertNotNull(LiveContextPreparation(request, { request.mayRead(allowed) }).prepare { rows })
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         val text = frame.getValue("evidence").jsonPrimitive.content
         assertTrue(text.indexOf("user [u]") < text.indexOf("assistant [a]"))
@@ -31,10 +47,47 @@ class LiveContextTest {
         assertEquals("call:agent:chat:${frame.getValue("revision").jsonPrimitive.content}", context.binding)
     }
 
+    @Test fun deniedScopeNeverReadsRows() = runTest {
+        val denied = listOf(
+            allowed.copy(authenticated = false),
+            allowed.copy(authorizedConversationIds = setOf("other-chat")),
+            allowed.copy(authorizedAgentIds = setOf("other-agent")),
+            allowed.copy(grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND)),
+        )
+        for (context in denied) {
+            assertNull(LiveContextPreparation(request, { request.mayRead(context) }).prepare { error("rows must not be read") })
+        }
+    }
+
+    @Test fun revocationDuringReadPreventsAnotherReadOrAFrame() = runTest {
+        var canRead = true
+        var readCount = 0
+        val result = LiveContextPreparation(request, { canRead }).prepare {
+            readCount++
+            delay(1)
+            canRead = false
+            rows
+        }
+        assertNull(result)
+        assertEquals(1, readCount)
+    }
+
+    @Test fun preparedFrameRequiresCurrentAuthorizationAndFreshness() = runTest {
+        val clock = TestTimeSource()
+        var canRead = true
+        val handoff = assertNotNull(LiveContextPreparation(request, { canRead }, clock).prepare { rows })
+        assertTrue(handoff.canRelease())
+        canRead = false
+        assertFalse(handoff.canRelease())
+        canRead = true
+        clock += 1.seconds
+        assertFalse(handoff.canRelease())
+    }
+
     @Test fun omitsChangedOrSlowSnapshot() = runTest {
         var count = 0
-        assertNull(prepareLiveContext("call", "agent", "chat") { if (++count == 1) rows else null })
-        assertNull(prepareLiveContext("call", "agent", "chat") { delay(2_000); rows })
+        assertNull(LiveContextPreparation(request, { true }).prepare { if (++count == 1) rows else null })
+        assertNull(LiveContextPreparation(request, { true }).prepare { delay(2_000); rows })
     }
 
     @Test fun typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions() = runTest {
@@ -57,14 +110,18 @@ class LiveContextTest {
                 ))
             }
         }
-        assertNull(prepareLiveContext("call", "agent", "chat") { fixture })
-        val result = assertNotNull(prepareLiveContext("call", "agent", "chat", fake) { fixture })
+        assertNull(LiveContextPreparation(request, { true }).prepare { fixture })
+        val prepared = LiveContextPreparation(request, { true })
+        val result = assertNotNull(prepared.prepare(fake.evidenceSelection(request.agent)) { fixture })
         val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
-        assertEquals("assistant [options]: \"First: Indigo; second: Copper.\"\nuser [choice]: \"Defer Copper; keep Indigo first.\"", evidence)
+        assertEquals(
+            "assistant [options]: \"First: Indigo; second: Copper.\"\nuser [choice]: \"Defer Copper; keep Indigo first.\"",
+            evidence,
+        )
         assertTrue(evidence.encodeToByteArray().size <= 1024)
         assertEquals(1, calls)
         var reads = 0
-        assertNull(prepareLiveContext("call", "agent", "chat", fake) { if (++reads == 1) fixture else rows })
+        assertNull(prepared.prepare(fake.evidenceSelection(request.agent)) { if (++reads == 1) fixture else rows })
     }
 
     @Test fun slowDecisionFallsBackToKeyword() = runTest {
@@ -74,7 +131,8 @@ class LiveContextTest {
                 return VoiceJudgement.Unavailable
             }
         }
-        val baseline = assertNotNull(prepareLiveContext("call", "agent", "chat") { rows })
-        assertEquals(baseline.frame(), prepareLiveContext("call", "agent", "chat", slow) { rows }?.frame())
+        val baseline = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
+        val prepared = LiveContextPreparation(request, { true }).prepare(slow.evidenceSelection(request.agent)) { rows }
+        assertEquals(baseline.frame(), prepared?.frame())
     }
 }

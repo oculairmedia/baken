@@ -109,7 +109,21 @@ class ViewerRegistration internal constructor(
     internal val endpointId: String,
     internal val generation: Long,
     internal val viewer: ViewerHandle,
-)
+) {
+    @Volatile internal var isCurrent: Boolean = true
+
+    /** Reject a read when the viewer is replaced before or during it. */
+    internal fun <T> readWhileCurrent(read: () -> T): T? {
+        if (!isCurrent) return null
+        return read().takeIf { isCurrent }
+    }
+
+    /** Close the read fence before attempting registry cleanup. */
+    internal suspend fun closeWith(registry: ConnectionRegistry?) {
+        isCurrent = false
+        runCatching { registry?.release(this) }
+    }
+}
 
 /**
  * Process-scoped registry mapping conversationId -> the set of live
@@ -216,6 +230,7 @@ class ConnectionRegistry {
     suspend fun release(registration: ViewerRegistration) {
         val ended = mutex.withLock {
             if (activeByEndpoint[registration.endpointId] !== registration) return@withLock false
+            registration.isCurrent = false
             activeByEndpoint.remove(registration.endpointId)
             removeSubscriptionsLocked(registration)
             true
@@ -245,7 +260,10 @@ class ConnectionRegistry {
 
     private fun claimLocked(viewer: ViewerHandle): ViewerRegistration {
         require(viewer.connectionId.isNotBlank()) { "viewer endpoint identity must not be blank" }
-        activeByEndpoint[viewer.connectionId]?.let(::removeSubscriptionsLocked)
+        activeByEndpoint[viewer.connectionId]?.let {
+            it.isCurrent = false
+            removeSubscriptionsLocked(it)
+        }
         return ViewerRegistration(
             endpointId = viewer.connectionId,
             generation = nextGeneration++,

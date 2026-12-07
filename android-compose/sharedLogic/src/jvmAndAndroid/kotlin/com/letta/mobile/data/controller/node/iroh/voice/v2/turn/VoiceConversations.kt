@@ -51,8 +51,10 @@ internal class AppServerVoiceConversations(
         return lock.withLock { known[agent] ?: (find(agent) ?: create(agent)).also { known[agent] = it } }
     }
 
-    suspend fun contextRows(agent: AgentId, conversation: ConversationId): JsonArray? {
+    suspend fun contextRows(agent: AgentId, conversation: ConversationId, mayRead: () -> Boolean): JsonArray? {
+        if (!mayRead()) return null
         if (!ownedBy(conversation, agent)) return null
+        if (!mayRead()) return null
         val query = buildJsonObject {
             put("agent_id", agent.value)
             put("limit", 8)

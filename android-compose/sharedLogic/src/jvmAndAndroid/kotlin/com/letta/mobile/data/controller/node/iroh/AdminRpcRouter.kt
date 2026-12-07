@@ -72,6 +72,9 @@ data class AdminRpcRequestContext(
     /** The capabilities the serving connection granted this session, as it verified them; empty unless it set them. */
     val grantedCapabilities: Set<String> = emptySet(),
 ) {
+    // Background work must recheck the connection that authorized this dispatch.
+    internal var refreshFromConnection: (() -> AdminRpcRequestContext?)? = null
+
     fun canAccessConversation(conversationId: String): Boolean =
         authenticated && (authorizedConversationIds == null || conversationId in authorizedConversationIds)
 
