@@ -45,7 +45,7 @@ class PushRegistrationCoordinator(
     suspend fun synchronize(host: NodePeerIdentity?, savedHosts: Set<NodePeerIdentity>, connection: PushHostConnection?) = mutex.withLock {
         val saved = store.read()
         if (mutableStatus.value == PushTransportStatus.Resolving) {
-            resolveInitialStatus(saved, host?.takeIf { it in savedHosts })
+            mutableStatus.value = saved.initialStatus(host?.takeIf { it in savedHosts })
         }
         val removed = saved.registrations - savedHosts.map(NodePeerIdentity::value).toSet()
         if (removed.isNotEmpty()) {
@@ -56,12 +56,6 @@ class PushRegistrationCoordinator(
             }
         }
         refresh(host, connection)
-    }
-
-    private fun resolveInitialStatus(saved: PushRegistrationState, host: NodePeerIdentity?) {
-        // Decide from durable state before any host RPC or distributor cleanup can delay startup.
-        val existing = host?.takeIf { saved.enabled }?.value?.let(saved.registrations::get)
-        mutableStatus.value = existing?.activeStatus ?: PushTransportStatus.Unconfigured
     }
 
     private suspend fun refresh(host: NodePeerIdentity?, connection: PushHostConnection?) {
@@ -208,6 +202,12 @@ class PushRegistrationCoordinator(
             saved.registrations.values.forEach { attempt { registrar.unregister(PushInstance(it.instance)) } }
         }
     }
+}
+
+// Decide from durable state before any host RPC or distributor cleanup can delay startup.
+private fun PushRegistrationState.initialStatus(host: NodePeerIdentity?): PushTransportStatus {
+    val existing = host?.takeIf { enabled }?.value?.let(registrations::get)
+    return existing?.activeStatus ?: PushTransportStatus.Unconfigured
 }
 
 private fun WebPushConfigResponse.canRegister(): Boolean = supported && vapidPublicKey.isNotBlank()
