@@ -178,20 +178,33 @@ class LettaShellWorkspaceTest {
     @Test
     fun theFloatingBandPassesTouchesToThePageWhileItsControlsKeepTheirs() = runComposeUiTest {
         var pageTaps = 0
+        var backTaps = 0
         val drawer = ShellWorkspaceDrawer()
-        val host = workspaceHost(drawer = drawer, main = { modifier ->
-            Box(modifier.testTag(PageTag).clickable { pageTaps++ })
-        })
-        setContent { LettaShellWorkspace(workspaceState(), host, sized(400.dp)) }
+        val host = workspaceHost(
+            drawer = drawer,
+            actions = ShellWorkspaceNavigationActions(onBack = { backTaps++ }),
+            main = { modifier -> Box(modifier.testTag(PageTag).clickable { pageTaps++ }) },
+        )
+        val state = workspaceState(navigation = Navigation.copy(canGoBack = true))
+        setContent { LettaShellWorkspace(state, host, sized(400.dp)) }
 
         val pill = onNodeWithTag(AgentIdentityPillTestTags.PILL).getUnclippedBoundsInRoot()
-        val menu = onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).getUnclippedBoundsInRoot()
-        val page = onNodeWithTag(PageTag).getUnclippedBoundsInRoot()
-        assertTrue(pill.right < menu.left, "there must be a tappable gap between the pill and the menu")
-        val gapCenter = (pill.right + menu.left) / 2 - page.left
-        onNodeWithTag(PageTag).performTouchInput { click(Offset(gapCenter.toPx(), ShellHeaderDefaults.TouchMinHeight.toPx() / 2)) }
+        val back = onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK)
+        val backBounds = back.getUnclippedBoundsInRoot()
+        val page = onNodeWithTag(PageTag)
+        val pageBounds = page.getUnclippedBoundsInRoot()
+        assertTrue(pill.right < backBounds.left, "there must be a tappable gap before the first history control")
+        val gapX = (pill.right + backBounds.left) / 2 - pageBounds.left
+        val gapY = (backBounds.top + backBounds.bottom) / 2 - pageBounds.top
+        page.performTouchInput { click(Offset(gapX.toPx(), gapY.toPx())) }
         runOnIdle { assertEquals(1, pageTaps) }
-        onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).performClick()
+
+        back.performTouchInput { click() }
+        runOnIdle {
+            assertEquals(1, backTaps)
+            assertEquals(1, pageTaps)
+        }
+        onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).performTouchInput { click() }
         runOnIdle {
             assertTrue(drawer.open)
             assertEquals(1, pageTaps)
