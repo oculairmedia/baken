@@ -4,6 +4,7 @@ import com.letta.mobile.data.model.IrohServerAddress
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.push.wire.WebPushSubscriptionRequest
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import kotlin.jvm.JvmInline
 import kotlinx.serialization.Serializable
 
 /** A distributor callback instance, distinct from an authenticated host or distributor package. */
