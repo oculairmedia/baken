@@ -4,6 +4,7 @@ import com.letta.mobile.data.clientstore.LoginWindowPreference
 import com.letta.mobile.ui.window.rememberDesktopWindowState
 import com.letta.mobile.ui.components.beam.telemetry.installBeamShaderTelemetry
 import com.letta.mobile.data.canvas.bubble.CanvasBubbleLayout
+import com.letta.mobile.desktop.avatar.rive.DesktopMascotHost
 import com.letta.mobile.desktop.data.DesktopPreferences
 import com.letta.mobile.ui.chat.surface.CanvasBubbleLayoutHost
 import androidx.compose.runtime.Composable
@@ -21,14 +22,24 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.collectAsState
 import com.letta.mobile.data.desktop.lifecycle.DesktopStallMonitor
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
+import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
+import com.letta.mobile.ui.mascot.LocalMascotHost
+import com.letta.mobile.ui.mascot.LocalMascotRegistry
+import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotCursorCapture
+import com.letta.mobile.ui.mascot.MascotIdentityRegistry
+import com.letta.mobile.ui.mascot.MascotTransport
+import com.letta.mobile.ui.memory.LocalMemoryGraphTunings
+import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.theme.HighContrastPreference
+import com.letta.mobile.ui.theme.LocalHighContrastPreference
+import com.letta.mobile.ui.window.DesktopApplicationMenu
 import com.letta.mobile.ui.window.LocalSecondaryWindowHost
 import com.letta.mobile.ui.window.desktopWindowExceptionHandlerFactory
 import dev.nucleusframework.application.NucleusApplicationScope
@@ -121,88 +132,104 @@ private fun runDesktopApplication(
     // Single instance in packaged builds (Nucleus's default); a `:desktop:run` starts beside an
     // installed copy instead of forwarding to it and exiting.
     nucleusApplication(args = args) {
-            val nucleusScope = this
-            DesktopStallReportingEffect(nucleusScope)
-            val initiallyVisible = remember { LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle) }
-            val restoreRequested by activationHandler.restoreRequested.collectAsState()
-            PrepareDesktopApplication(activationHandler) { uri ->
-                deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
-            }
-            var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
-            // The title bar reads the live identity and sidebar controls from its sibling shell.
-            val headerChrome = remember { mutableStateOf<com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState?>(null) }
-            val mascots = remember { com.letta.mobile.ui.mascot.MascotIdentityRegistry() }
-            // The transport verb: one mascot per agent, moved between the seats the surfaces declare.
-            val mascotTransport = remember { com.letta.mobile.ui.mascot.MascotTransport() }
-            val graphTunings = remember { com.letta.mobile.data.memory.graph.MemoryGraphTunings() }
-            com.letta.mobile.ui.window.DesktopApplicationMenu(DESKTOP_APP_NAME) { CompositionLocalProvider(
-                LocalDensity provides rememberDesktopDensity(),
-                LocalDesktopCoreIdentity provides coreIdentity,
-                com.letta.mobile.ui.memory.LocalMemoryGraphTunings provides graphTunings,
-                LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
-                LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
-                com.letta.mobile.ui.theme.LocalHighContrastPreference provides remember { HighContrastPreference(DesktopPreferences.store) },
-                // The native Rive bridge draws every live mascot; the shared MascotAvatar reads it here,
-                // with the window-owned registry of identities, presence and the pointer.
-                com.letta.mobile.ui.mascot.LocalMascotHost provides com.letta.mobile.desktop.avatar.rive.DesktopMascotHost,
-                com.letta.mobile.ui.mascot.LocalMascotRegistry provides mascots,
-                com.letta.mobile.ui.mascot.LocalMascotTransport provides mascotTransport,
-                // Pop-out alerts and the dev windows open as Nucleus windows.
-                LocalSecondaryWindowHost provides DesktopSecondaryWindows,
-            ) {
-                // Windows touchscreens: every text field that starts an input
-                // session while the last pointer input came from a finger gets
-                // the OS touch keyboard raised (and dismissed with the session).
-                DesktopTouchKeyboardHost {
-                    DesktopJewelWindow(
-                        // Keep background agents and schedules alive; Quit remains available from the
-                        // native tray menu. A system quit (macOS Cmd+Q, logout) closes every window,
-                        // so this one lets it through instead of hiding.
-                        onCloseRequest = {
-                            if (nucleusScope.isQuitting) nucleusScope.exitApplication() else activationHandler.hideWindow()
-                        },
-                        title = windowTitle,
-                        state = rememberDesktopWindowState(DesktopWindowTokens.mainWidth, DesktopWindowTokens.mainHeight),
-                        visible = initiallyVisible || restoreRequested,
-                        header = headerChrome,
-                    ) {
-                        LaunchedEffect(nucleusWindow) {
-                            activationHandler.attach(nucleusWindow)
-                            // Windows 11 standard rounded corners + outline on the
-                            // undecorated frame.
-                            DesktopWindowsChrome.applyStandardChrome(nucleusWindow)
-                            activationHandler.completeHides(nucleusWindow)
-                        }
-                        // Unattended launches only (CI smoke, native metadata tracing).
-                        DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
-                            deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), java.net.URI(link))
-                        }
-                        // Ctrl+scroll scales app type, persisted across
-                        // launches. Wraps the shell only, so the custom title
-                        // bar (a composition sibling) keeps its fixed chrome
-                        // metrics the way browser zoom leaves the browser's own
-                        // chrome alone.
-                        DesktopChatFontScaleHost {
-                            // Every mascot in the app looks toward the cursor; capture it once, at the root.
-                            MascotCursorCapture(mascots) {
-                            // The minimised chat's mascot size, bar width and reply hold (letta-mobile-zxk2n.29).
-                            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
-                            LettaDesktopApp(
-                                shell = remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
-                                    DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
-                                },
-                                onActiveTitleChange = { windowTitle = it },
-                                onHeaderChromeChange = { headerChrome.value = it },
-                            )
-                            }
-                            }
-                        }
-                    }
-                    DesktopQuickQueryWindow(quickQuery)
-                    DebugWindows(graphTunings)
-                }
-            } }
+        val nucleusScope = this
+        DesktopStallReportingEffect(nucleusScope)
+        val initiallyVisible = remember {
+            LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle)
         }
+        val restoreRequested by activationHandler.restoreRequested.collectAsState()
+        val onDeepLink: (java.net.URI) -> Unit = { uri ->
+            deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
+        }
+        PrepareDesktopApplication(activationHandler, onDeepLink)
+        var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
+        // The title bar reads the live identity and sidebar controls from its sibling shell.
+        val headerChrome = remember { mutableStateOf<ShellWorkspaceHeaderState?>(null) }
+        DesktopWindowContent(coreIdentity) { mascots, graphTunings ->
+            DesktopJewelWindow(
+                // Hide on close to keep background agents running. A system quit still exits.
+                onCloseRequest = {
+                    if (nucleusScope.isQuitting) nucleusScope.exitApplication() else activationHandler.hideWindow()
+                },
+                title = windowTitle,
+                state = rememberDesktopWindowState(DesktopWindowTokens.mainWidth, DesktopWindowTokens.mainHeight),
+                visible = initiallyVisible || restoreRequested,
+                header = headerChrome,
+            ) {
+                LaunchedEffect(nucleusWindow) {
+                    activationHandler.attach(nucleusWindow)
+                    activationHandler.completeHides(nucleusWindow)
+                }
+                // Unattended launches only (CI smoke, native metadata tracing).
+                DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
+                    onDeepLink(java.net.URI(link))
+                }
+                DesktopMainShell(
+                    shell = {
+                        remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
+                            DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
+                        }
+                    },
+                    mascots = mascots,
+                    onActiveTitleChange = { windowTitle = it },
+                    onHeaderChromeChange = { headerChrome.value = it },
+                )
+            }
+            DesktopQuickQueryWindow(quickQuery)
+            DebugWindows(graphTunings)
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DesktopWindowContent(
+    coreIdentity: CoreIdentityProcess?,
+    content: @Composable (MascotIdentityRegistry, MemoryGraphTunings) -> Unit,
+) {
+    val mascots = remember { MascotIdentityRegistry() }
+    // One mascot per agent, moved between the seats the surfaces declare.
+    val mascotTransport = remember { MascotTransport() }
+    val graphTunings = remember { MemoryGraphTunings() }
+    DesktopApplicationMenu(DESKTOP_APP_NAME) {
+        val highContrast = remember { HighContrastPreference(DesktopPreferences.store) }
+        CompositionLocalProvider(
+            LocalDensity provides rememberDesktopDensity(),
+            LocalDesktopCoreIdentity provides coreIdentity,
+            LocalMemoryGraphTunings provides graphTunings,
+            LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
+            LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
+            LocalHighContrastPreference provides highContrast,
+            LocalMascotHost provides DesktopMascotHost,
+            LocalMascotRegistry provides mascots,
+            LocalMascotTransport provides mascotTransport,
+            LocalSecondaryWindowHost provides DesktopSecondaryWindows,
+        ) {
+            // Raise the OS keyboard when a Windows text session starts from touch.
+            DesktopTouchKeyboardHost { content(mascots, graphTunings) }
+        }
+    }
+}
+
+@Composable
+private fun DesktopMainShell(
+    shell: @Composable () -> DesktopAppShellBindings,
+    mascots: MascotIdentityRegistry,
+    onActiveTitleChange: (String) -> Unit,
+    onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit,
+) {
+    // Ctrl+scroll scales the shell and leaves the sibling title bar at its fixed size.
+    DesktopChatFontScaleHost {
+        MascotCursorCapture(mascots) {
+            CanvasBubbleLayoutHost(CanvasBubbleLayout.Desktop, DesktopPreferences.bubbleLayout) {
+                LettaDesktopApp(
+                    shell = shell(),
+                    onActiveTitleChange = onActiveTitleChange,
+                    onHeaderChromeChange = onHeaderChromeChange,
+                )
+            }
+        }
+    }
 }
 
 @Composable

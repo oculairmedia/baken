@@ -112,7 +112,6 @@ kotlin {
                 // (NucleusMediaEngine): Media3 on Android, Media Foundation, AVFoundation or system
                 // GStreamer 1.20+ on desktop (the video surface needs the Nucleus window runtime), an
                 // HTML media element on the web.
-                implementation(libs.nucleus.media.engine)
                 implementation(libs.nucleus.media.player)
 
                 // The OS share sheet behind OutgoingShareSheet (NucleusShareSheet): Android's chooser,
