@@ -22,7 +22,6 @@ import com.letta.mobile.feature.chat.subagent.ActiveSubagentSource
 import com.letta.mobile.feature.chat.subagent.SelfTodoSource
 import com.letta.mobile.ui.chat.subagents.ActiveSubagent
 import com.letta.mobile.ui.chat.subagents.ActiveSubagentRings
-import com.letta.mobile.ui.chat.subagents.BackgroundTasksLauncher
 import com.letta.mobile.ui.chat.subagents.LocalSubagentTodoSheetOpener
 import com.letta.mobile.ui.chat.subagents.SubagentRoster
 import com.letta.mobile.ui.chat.subagents.SubagentTodoLoader
@@ -144,8 +143,6 @@ internal fun SharedChatSubagentRings(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().padding(LettaDimens.Space.sm), horizontalAlignment = Alignment.End) {
-        // Running work with no plan has no ring; the launcher keeps it in sight and opens the tasks pane.
-        BackgroundTasksLauncher(inputs.barState.runningCount, navigation.onOpenBackgroundTasks)
         CompositionLocalProvider(LocalSubagentTodoSheetOpener provides state::open) {
             ActiveSubagentRings(
                 subagents = inputs.barState.activeSubagents,

@@ -36,6 +36,7 @@ fun ChatComposerUiState.withChrome(chrome: ChatComposerChrome): ChatComposerUiSt
     mentionables = chrome.host.mentionables.toImmutableList(),
     contextUsage = chrome.host.contextUsage,
     backgroundProcesses = chrome.host.backgroundProcesses.toImmutableList(),
+    stopScopedBackgroundProcess = chrome.host.stopBackgroundProcess,
     error = chrome.host.backgroundProcessError ?: error,
 )
 
