@@ -53,7 +53,7 @@ private fun parseUri(url: String): URI? = try {
 }
 
 private fun URI.hasHttpsAuthority(): Boolean {
-    if (scheme != "https") return false
+    if (!"https".equals(scheme, ignoreCase = true)) return false
     if (rawUserInfo != null || rawFragment != null) return false
     return port == -1 || port in 1..65535
 }

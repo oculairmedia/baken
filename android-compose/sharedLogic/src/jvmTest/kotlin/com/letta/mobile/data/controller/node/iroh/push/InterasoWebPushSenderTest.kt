@@ -22,6 +22,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class InterasoWebPushSenderTest {
     private val recipient = VapidKeys.generate()
@@ -62,6 +64,23 @@ class InterasoWebPushSenderTest {
         }
         val options = WebPushDeliveryOptions(120, "thread", WebPushUrgency.High)
         assertEquals(WebPushSendResult.Delivered, sender.send(subscription, bytes, options))
+    }
+
+    @Test
+    fun signsTheSerializedOriginWhilePostingTheOriginalPathAndQuery() = runTest {
+        for ((port, audience) in listOf(443 to "https://push.example.test", 8443 to "https://push.example.test:8443")) {
+            val url = "HTTPS://PUSH.example.test:$port/sub%2Fid?opaque=a%2Bb"
+            val sender = InterasoWebPushSender(VapidKeys.generate(), validator) { request, headers, _ ->
+                assertEquals(url, request.originUrl)
+                assertEquals("https://8.8.4.4:$port/sub%2Fid?opaque=a%2Bb", request.connectionUrl)
+                val token = headers.getValue("Authorization").substringAfter("vapid t=").substringBefore(',')
+                val claims = Json.parseToJsonElement(Base64.getUrlDecoder().decode(token.split('.')[1]).decodeToString())
+                assertEquals(audience, claims.jsonObject.getValue("aud").jsonPrimitive.content)
+                201
+            }
+            val options = WebPushDeliveryOptions(60, null, WebPushUrgency.Normal)
+            assertEquals(WebPushSendResult.Delivered, sender.send(subscription.copy(endpointUrl = url), byteArrayOf(42), options))
+        }
     }
 
     @Test
