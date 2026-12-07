@@ -7509,6 +7509,11 @@ abstract interface com.letta.mobile.data.projects/ProjectsBackend { // com.letta
     abstract suspend fun update(com.letta.mobile.data.projects/ProjectKey, com.letta.mobile.data.projects/ProjectDraft): com.letta.mobile.data.model/ProjectSummary // com.letta.mobile.data.projects/ProjectsBackend.update|update(com.letta.mobile.data.projects.ProjectKey;com.letta.mobile.data.projects.ProjectDraft){}[0]
 }
 
+abstract interface com.letta.mobile.data.push/PushRegistrationStore { // com.letta.mobile.data.push/PushRegistrationStore|null[0]
+    abstract fun read(): com.letta.mobile.data.push/PushRegistrationState // com.letta.mobile.data.push/PushRegistrationStore.read|read(){}[0]
+    abstract fun save(com.letta.mobile.data.push/PushRegistrationState) // com.letta.mobile.data.push/PushRegistrationStore.save|save(com.letta.mobile.data.push.PushRegistrationState){}[0]
+}
+
 abstract interface com.letta.mobile.data.push/PushTransport { // com.letta.mobile.data.push/PushTransport|null[0]
     abstract val status // com.letta.mobile.data.push/PushTransport.status|{}status[0]
         abstract fun <get-status>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.push/PushTransportStatus> // com.letta.mobile.data.push/PushTransport.status.<get-status>|<get-status>(){}[0]
@@ -41702,6 +41707,13 @@ final class com.letta.mobile.data.clientstore/ClientStoreEntry { // com.letta.mo
     final fun toString(): kotlin/String // com.letta.mobile.data.clientstore/ClientStoreEntry.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.clientstore/SecurePushRegistrationStore : com.letta.mobile.data.push/PushRegistrationStore { // com.letta.mobile.data.clientstore/SecurePushRegistrationStore|null[0]
+    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.clientstore/SecurePushRegistrationStore.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
+
+    final fun read(): com.letta.mobile.data.push/PushRegistrationState // com.letta.mobile.data.clientstore/SecurePushRegistrationStore.read|read(){}[0]
+    final fun save(com.letta.mobile.data.push/PushRegistrationState) // com.letta.mobile.data.clientstore/SecurePushRegistrationStore.save|save(com.letta.mobile.data.push.PushRegistrationState){}[0]
+}
+
 final class com.letta.mobile.data.clientstore/ShellStateCacheStore : com.letta.mobile.data.clientstore/DisposableCache, com.letta.mobile.data.shellstate/ShellStateSnapshotCache { // com.letta.mobile.data.clientstore/ShellStateCacheStore|null[0]
     constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.clientstore/ShellStateCacheStore.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
 
@@ -61899,13 +61911,6 @@ final class com.letta.mobile.data.push/PushRegistrationState { // com.letta.mobi
 
         final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.push/PushRegistrationState> // com.letta.mobile.data.push/PushRegistrationState.Companion.serializer|serializer(){}[0]
     }
-}
-
-final class com.letta.mobile.data.push/PushRegistrationStore { // com.letta.mobile.data.push/PushRegistrationStore|null[0]
-    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.push/PushRegistrationStore.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
-
-    final fun read(): com.letta.mobile.data.push/PushRegistrationState // com.letta.mobile.data.push/PushRegistrationStore.read|read(){}[0]
-    final fun save(com.letta.mobile.data.push/PushRegistrationState) // com.letta.mobile.data.push/PushRegistrationStore.save|save(com.letta.mobile.data.push.PushRegistrationState){}[0]
 }
 
 final class com.letta.mobile.data.repository.api/AgentBlockTarget { // com.letta.mobile.data.repository.api/AgentBlockTarget|null[0]

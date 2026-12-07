@@ -18602,6 +18602,12 @@ public final class com/letta/mobile/data/clientstore/HostAppearanceOverKt {
 	public static synthetic fun hostAppearanceOver$default (Lcom/letta/mobile/data/shellstate/shared/ShellStateLink;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/shellstate/LegacyAppearance;ILjava/lang/Object;)Lcom/letta/mobile/data/shellstate/HostAppearance;
 }
 
+public final class com/letta/mobile/data/clientstore/SecurePushRegistrationStore : com/letta/mobile/data/push/PushRegistrationStore {
+	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
+	public fun read ()Lcom/letta/mobile/data/push/PushRegistrationState;
+	public fun save (Lcom/letta/mobile/data/push/PushRegistrationState;)V
+}
+
 public final class com/letta/mobile/data/clientstore/ShellStateCacheStore : com/letta/mobile/data/clientstore/DisposableCache, com/letta/mobile/data/shellstate/ShellStateSnapshotCache {
 	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
 	public fun clear ()V
@@ -47802,10 +47808,9 @@ public final class com/letta/mobile/data/push/PushRegistrationState$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/push/PushRegistrationStore {
-	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
-	public final fun read ()Lcom/letta/mobile/data/push/PushRegistrationState;
-	public final fun save (Lcom/letta/mobile/data/push/PushRegistrationState;)V
+public abstract interface class com/letta/mobile/data/push/PushRegistrationStore {
+	public abstract fun read ()Lcom/letta/mobile/data/push/PushRegistrationState;
+	public abstract fun save (Lcom/letta/mobile/data/push/PushRegistrationState;)V
 }
 
 public abstract interface class com/letta/mobile/data/push/PushTransport {
