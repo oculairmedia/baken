@@ -485,3 +485,7 @@ The request card and the secure form of the secret-input flow. The shell draws t
 # Package com.letta.mobile.ui.chat.commands
 
 Page-lifetime binding of shared host slash-command submission. Hosts supply their current graph and runtime through `SlashCommandBinding`; `rememberSlashCommandSessionPort` retains one command session as the existing composer changes presentation.
+
+# Package com.letta.mobile.ui.chat.taskslots
+
+Presentation slots for scoped task rows supplied to the shared composer.
