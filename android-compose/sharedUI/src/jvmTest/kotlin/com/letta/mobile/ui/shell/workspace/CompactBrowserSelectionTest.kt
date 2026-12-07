@@ -4,6 +4,7 @@ package com.letta.mobile.ui.shell.workspace
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
@@ -64,28 +65,7 @@ class CompactBrowserSelectionTest {
             drawer = ShellWorkspaceDrawer(),
             events = ShellWorkspaceEvents(),
         )
-        setContent {
-            val lanes = store.config.collectAsState().value
-            CompositionLocalProvider(
-                LocalUriHandler provides external,
-                LocalBrowserSupport provides { supported },
-                LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) },
-            ) {
-                LettaShellWorkspace(
-                    LettaShellWorkspaceState(
-                        header = ShellWorkspaceHeaderState(title = "Browser test"),
-                        navigation = ShellWorkspaceNavigation(
-                            ShellLibraryRailState(emptyList(), ShellRailFocus()),
-                            ShellAgentPanelState(ShellPanelAgent(name = "Ada", agentId = "agent-a")),
-                            page = ShellDestination.Chat(),
-                        ),
-                        layout = ShellWorkspaceLayout(lanes = lanes, lanesStore = store),
-                    ),
-                    host,
-                    Modifier.size(360.dp, 800.dp),
-                )
-            }
-        }
+        setContent { CompactBrowserWorkspace(store, host, external, supported) }
         runOnIdle { foreground.openUri(a) }
         if (!supported) {
             assertEquals(listOf(a), openedExternally)
@@ -123,4 +103,33 @@ class CompactBrowserSelectionTest {
         assertEquals(expectedSide, config.sideLane().filter { it.view == ShellViews.BROWSER })
         assertEquals(expectedMain, config.mainLane().filter { it.view == ShellViews.BROWSER })
     }
+}
+
+@Composable
+private fun CompactBrowserWorkspace(
+    store: ShellLayoutConfigStore,
+    host: LettaShellWorkspaceHost,
+    external: UriHandler,
+    supported: Boolean,
+) {
+        val lanes = store.config.collectAsState().value
+        CompositionLocalProvider(
+            LocalUriHandler provides external,
+            LocalBrowserSupport provides { supported },
+            LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) },
+        ) {
+            LettaShellWorkspace(
+                LettaShellWorkspaceState(
+                    header = ShellWorkspaceHeaderState(title = "Browser test"),
+                    navigation = ShellWorkspaceNavigation(
+                        ShellLibraryRailState(emptyList(), ShellRailFocus()),
+                        ShellAgentPanelState(ShellPanelAgent(name = "Ada", agentId = "agent-a")),
+                        page = ShellDestination.Chat(),
+                    ),
+                    layout = ShellWorkspaceLayout(lanes = lanes, lanesStore = store),
+                ),
+                host,
+                Modifier.size(360.dp, 800.dp),
+            )
+        }
 }
