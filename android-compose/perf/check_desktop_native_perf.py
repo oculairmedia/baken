@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
 import sys
 
@@ -31,6 +32,16 @@ def ceiling(baseline: float, tolerance_pct: float, tolerance_abs: float) -> floa
 def floor(baseline: float, tolerance_pct: float, tolerance_abs: float) -> float:
     """Below this the metric has improved past noise: the baseline should come down to it."""
     return min(baseline * (1.0 - tolerance_pct / 100.0), baseline - tolerance_abs)
+
+
+def normalized_metrics(metrics: dict[str, float]) -> dict[str, float]:
+    """Ratio of route-walk CPU milliseconds to reference CPU milliseconds (dimensionless)."""
+    result = dict(metrics)
+    route, reference = result.get("frames.route-walk.cpu_ms"), result.get("reference.cpu_ms")
+    if (isinstance(route, (int, float)) and isinstance(reference, (int, float))
+            and math.isfinite(route) and math.isfinite(reference) and route > 0 and reference > 0):
+        result["frames.route-walk.cpu_reference_ratio"] = route / reference
+    return result
 
 
 def evaluate(metrics: dict[str, float], gates: dict[str, dict]) -> tuple[list[str], list[str], list[str]]:
