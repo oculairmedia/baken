@@ -45,7 +45,8 @@ import kotlin.test.assertTrue
 /**
  * The chat surface's disclosure and menu marks come from the shared controls (LettaDisclosureHeader,
  * LettaUnfoldButton, LettaMenuIndicator): their glyphs keep their token sizes and stay inside
- * the frame from the phone breakpoint to a wide window, however long the text beside them.
+ * the frame from the phone breakpoint to a wide window, however long the text beside them. The
+ * same [AgentIdentityPill] used directly by the desktop phone header has no pin or chevron.
  */
 class ChatSurfaceSharedControlsGeometryUiTest {
 
@@ -85,7 +86,7 @@ class ChatSurfaceSharedControlsGeometryUiTest {
     }
 
     @Test
-    fun agentPillKeepsItsSwitcherMarkInsideThePill() = atEveryWidth { width ->
+    fun agentPillUsedByPhoneHeaderHasNoPinOrSwitcherChevronAtAnyWidth() = atEveryWidth { width ->
         show(width) {
             val identity = AgentIdentity(
                 agentId = "agent-geometry",
@@ -100,10 +101,8 @@ class ChatSurfaceSharedControlsGeometryUiTest {
         val frame = bounds(FRAME)
         val pill = bounds(AgentIdentityPillTestTags.PILL)
         onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
-        val indicator = onNodeWithContentDescription("Switch agent", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
         assertTrue(pill.right <= frame.right + TOLERANCE, "pill $pill overflows frame $frame")
-        assertTrue(indicator.right <= pill.right && indicator.left >= pill.left, "indicator $indicator outside pill $pill")
-        assertNear(LettaDimens.Space.lg, indicator.right - indicator.left)
     }
 
     @Test

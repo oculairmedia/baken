@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -25,8 +24,6 @@ import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.mascot.AgentAvatar
 import com.letta.mobile.ui.mascot.mascotAtWork
 import com.letta.mobile.ui.theme.LettaDimens
-import com.letta.mobile.ui.components.disclosure.LettaMenuIndicator
-import com.letta.mobile.ui.components.disclosure.LettaMenuIndicatorStyle
 
 internal object AgentIdentityPillTestTags {
     /** The pill's surface: one per screen, wherever it is drawn. */
@@ -69,19 +66,12 @@ data class AgentIdentity(
 )
 
 /**
- * The agent at a glance - avatar, name, favourite mark and switcher chevron in [AgentPillSurface].
- * The phone canvas mode also keeps this pill where the header was. Callers can hide the chevron
- * while retaining tap and long-press actions.
+ * The agent at a glance - avatar, name and favourite mark in [AgentPillSurface]. The phone canvas
+ * mode also keeps this pill where the header was; tap and long-press actions stay available.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
-    AgentIdentityPillWithChevron(identity, modifier, showChevron = true)
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun AgentIdentityPillWithChevron(identity: AgentIdentity, modifier: Modifier = Modifier, showChevron: Boolean) {
     val agentId = identity.agentId
     val name = identity.name
     AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
@@ -115,13 +105,6 @@ internal fun AgentIdentityPillWithChevron(identity: AgentIdentity, modifier: Mod
                     contentDescription = "Favorite agent",
                     modifier = Modifier.size(MarkSize),
                     tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (showChevron) {
-                LettaMenuIndicator(
-                    modifier = Modifier.size(MarkSize),
-                    contentDescription = "Switch agent",
-                    style = LettaMenuIndicatorStyle(tint = LocalContentColor.current),
                 )
             }
         }
