@@ -138,12 +138,13 @@ internal class LiveContextPreparation(
 }
 
 internal fun keywordEvidence(spans: List<TranscriptSpan>): String? {
+    val complete = spans.joinToString("\n", transform = TranscriptSpan::render)
+    if (complete.isEmpty()) return null
+    if (fitsLiveEvidence(complete)) return complete
     val selected = mutableListOf<String>()
-    val ordered = spans.asReversed()
-    for ((index, span) in ordered.withIndex()) {
+    for (span in spans.asReversed()) {
         val remaining = 1024 - selected.sumOf { it.encodeToByteArray().size } - selected.size
-        val budget = remaining / (ordered.size - index)
-        val rendered = boundedSpan(span, budget) ?: continue
+        val rendered = boundedSpan(span, remaining) ?: break
         selected.add(rendered)
     }
     return selected.takeIf { it.isNotEmpty() }?.asReversed()?.joinToString("\n")

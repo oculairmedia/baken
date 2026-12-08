@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
@@ -68,8 +69,32 @@ class LiveContextTest {
 
     @Test fun longRecentTurnLeavesRoomForEarlierSpeaker() = runTest {
         val evidence = conversationEvidence("x".repeat(3000), "Please continue.")
-        assertTrue(evidence.contains("user [u]"))
         assertTrue(evidence.contains("assistant [a]"))
+        assertFalse(evidence.contains("user [u]"))
+        assertTrue(evidence.encodeToByteArray().size <= 1024)
+    }
+
+    @Test fun fittingEightTurnsRetainEveryByte() {
+        val spans = (0 until 8).map { index ->
+            TranscriptSpan(
+                if (index % 2 == 0) TranscriptRole.User else TranscriptRole.Assistant,
+                MessageId("$index".repeat(40)),
+                if (index == 7) "N".repeat(200) else "ok",
+            )
+        }
+        val complete = spans.joinToString("\n", transform = TranscriptSpan::render)
+        assertEquals(649, complete.encodeToByteArray().size)
+        assertEquals(complete, keywordEvidence(spans))
+    }
+
+    @Test fun oversizedEvidenceKeepsNewestTurnBeforeOlderTurns() {
+        val spans = listOf(
+            TranscriptSpan(TranscriptRole.User, MessageId("old"), "old".repeat(500)),
+            TranscriptSpan(TranscriptRole.Assistant, MessageId("new"), "new".repeat(150)),
+        )
+        val evidence = assertNotNull(keywordEvidence(spans))
+        assertTrue(evidence.contains(spans.last().render()))
+        assertFalse(evidence.contains(spans.first().render()))
         assertTrue(evidence.encodeToByteArray().size <= 1024)
     }
 
