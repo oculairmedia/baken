@@ -454,7 +454,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [identical-1, identical-2, injected]
+        mode: [decision-1, decision-2, decision-3]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -471,15 +471,15 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/control-installer
       - name: Download injected application
-        if: matrix.mode == 'injected' && inputs.route_walk_injected_build_run != ''
+        if: inputs.route_walk_injected_build_run != ''
         uses: actions/download-artifact@v4
         with:
-          name: route-walk-calibration-app
+          name: route-walk-decision-app
           run-id: ${{ inputs.route_walk_injected_build_run }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/injected-app
       - name: Interleave matched application sessions
-        if: matrix.mode != 'injected' || inputs.route_walk_injected_build_run != ''
+        if: inputs.route_walk_injected_build_run != ''
         shell: pwsh
         env:
           MODE: ${{ matrix.mode }}
@@ -501,7 +501,7 @@ jobs:
           $control = $controlBins[0].FullName
           $controlHash = (Get-FileHash $control -Algorithm SHA256).Hash
           if ($controlHash -ne '6F218B07C07D18D60394498F2A823399BC2D5EC858F64F755FDAAD20DBB68B00') { throw "Unexpected control executable hash: $controlHash" }
-          if ($env:MODE -eq 'injected') {
+          if ($env:MODE -like 'decision-*') {
             $candidates = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'injected-app') -Recurse -File -Filter 'letta-desktop.exe')
             if ($candidates.Count -ne 1) { throw 'Expected one injected executable' }
             $candidate = $candidates[0].FullName
