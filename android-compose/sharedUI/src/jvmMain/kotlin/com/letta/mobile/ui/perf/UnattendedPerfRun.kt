@@ -13,6 +13,7 @@ import com.letta.mobile.data.shell.ShellRouteWalk
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.security.MessageDigest
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancelAndJoin
@@ -89,7 +90,13 @@ private class PerfSession(
         val list = openTranscript() ?: return finish("fail the chat timeline never showed the perf transcript")
         phase("chat-scroll") { scrollThrough(list) }
         phase("canvas-open") { targets.navigate(ShellDestination.Canvas()); delay(CANVAS) }
-        phase("route-walk") { ShellRouteWalk.destinations().forEach { targets.navigate(it); delay(WALK_DWELL) } }
+        phase("route-walk") {
+            ShellRouteWalk.destinations().forEach { targets.navigate(it); delay(WALK_DWELL) }
+            val digest = MessageDigest.getInstance("SHA-256")
+            val input = ByteArray(1024 * 1024) { it.toByte() }
+            repeat(12000) { digest.update(input) }
+            report.line("injected-sha256 ${digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }}")
+        }
         report.heap("session")
         report.line("session-done")
         delay(SAMPLE_HOLD)
