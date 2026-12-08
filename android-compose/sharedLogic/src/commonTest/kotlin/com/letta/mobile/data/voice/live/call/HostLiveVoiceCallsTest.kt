@@ -50,11 +50,11 @@ class HostLiveVoiceCallsTest : FunSpec({
         shouldThrow<VoiceAudioException> { refused("voice.busy").events.first() }.code shouldBe VoiceErrorCode.BUSY
     }
 
-    test("a context preparation timeout reaches the voice loop before session ready") {
+    test("unavailable conversation reaches the voice loop before session ready") {
         val host = RecordingLiveTransport()
-        host.receive("""{"type":"error","error":{"code":"voice.upstream_timeout"}}""")
+        host.receive("""{"type":"error","error":{"code":"voice.context_unavailable"}}""")
         val session = HostLiveVoiceSession(host, LiveStartRequest(target = TurnTarget(agentId = VoiceAgentId("agent-a"))))
-        session.events.first() shouldBe LiveVoiceEvent.Error(VoiceErrorCode.TIMED_OUT)
+        session.events.first() shouldBe LiveVoiceEvent.Error(VoiceErrorCode.NOT_DELIVERED)
         session.close()
     }
 

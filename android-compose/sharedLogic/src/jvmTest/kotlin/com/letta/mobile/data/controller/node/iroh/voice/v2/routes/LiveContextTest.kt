@@ -58,27 +58,28 @@ class LiveContextTest {
     }
 
     @Test fun remindersNeverDisplaceConversationAndBothRolesAreSelected() = runTest {
-        val fixture = Json.parseToJsonElement(
-            """[{"id":"a","role":"assistant","content":"The answer is blue."},
-                {"id":"u","role":"user","content":"<environment_context>${"noise".repeat(1000)}</environment_context>What color?"}]""",
-        ).jsonArray
-        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
-        val evidence = Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
+        val evidence = conversationEvidence(
+            "The answer is blue.", "<environment_context>${"noise".repeat(1000)}</environment_context>What color?",
+        )
         assertTrue(evidence.contains("What color?"))
         assertTrue(evidence.contains("The answer is blue."))
         assertFalse(evidence.contains("noise"))
     }
 
     @Test fun longRecentTurnLeavesRoomForEarlierSpeaker() = runTest {
-        val fixture = Json.parseToJsonElement(
-            """[{"id":"a","role":"assistant","content":"${"x".repeat(3000)}"},
-                {"id":"u","role":"user","content":"Please continue."}]""",
-        ).jsonArray
-        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
-        val evidence = Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
+        val evidence = conversationEvidence("x".repeat(3000), "Please continue.")
         assertTrue(evidence.contains("user [u]"))
         assertTrue(evidence.contains("assistant [a]"))
         assertTrue(evidence.encodeToByteArray().size <= 1024)
+    }
+
+    private suspend fun conversationEvidence(assistant: String, user: String): String {
+        val fixture = Json.parseToJsonElement(
+            """[{"id":"a","role":"assistant","content":${kotlinx.serialization.json.JsonPrimitive(assistant)}},
+                {"id":"u","role":"user","content":${kotlinx.serialization.json.JsonPrimitive(user)}}]""",
+        ).jsonArray
+        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
+        return Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
     }
 
     @Test fun longUnicodeTurnKeepsBeginningAndEndWithinWireBudget() = runTest {
@@ -109,6 +110,12 @@ class LiveContextTest {
         kotlinx.coroutines.yield()
         assertFalse(relay.isCompleted)
         assertEquals(LiveContextResult.Ready(preparation.await()), relay.await())
+    }
+
+    @Test fun unavailableContextEmitsDedicatedError() {
+        val frame = Json.parseToJsonElement(liveContextFailureFrame()).jsonObject
+        assertEquals("error", frame.getValue("type").jsonPrimitive.content)
+        assertEquals("voice.context_unavailable", frame.getValue("error").jsonObject.getValue("code").jsonPrimitive.content)
     }
 
     @Test fun contextDeadlineDiscardsLatePublication() = runTest {
