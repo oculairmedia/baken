@@ -9,6 +9,8 @@ import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
+import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.session.RecordingLiveTransport
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -46,6 +48,14 @@ class HostLiveVoiceCallsTest : FunSpec({
 
     test("a host at its limit reports busy, not the speech server's refusal") {
         shouldThrow<VoiceAudioException> { refused("voice.busy").events.first() }.code shouldBe VoiceErrorCode.BUSY
+    }
+
+    test("unavailable conversation reaches the voice loop before session ready") {
+        val host = RecordingLiveTransport()
+        host.receive("""{"type":"error","error":{"code":"voice.context_unavailable"}}""")
+        val session = HostLiveVoiceSession(host, LiveStartRequest(target = TurnTarget(agentId = VoiceAgentId("agent-a"))))
+        session.events.first() shouldBe LiveVoiceEvent.Error(VoiceErrorCode.NOT_DELIVERED)
+        session.close()
     }
 
     test("a code the client does not know is the host's own failure, never the speech server's") {

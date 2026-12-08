@@ -5080,6 +5080,7 @@ final enum class com.letta.mobile.data.voice.host/HostVoiceErrorCode : kotlin/En
     enum entry BUSY // com.letta.mobile.data.voice.host/HostVoiceErrorCode.BUSY|null[0]
     enum entry CANCELLED // com.letta.mobile.data.voice.host/HostVoiceErrorCode.CANCELLED|null[0]
     enum entry CONSENT_REQUIRED // com.letta.mobile.data.voice.host/HostVoiceErrorCode.CONSENT_REQUIRED|null[0]
+    enum entry CONTEXT_UNAVAILABLE // com.letta.mobile.data.voice.host/HostVoiceErrorCode.CONTEXT_UNAVAILABLE|null[0]
     enum entry INSECURE_TRANSPORT // com.letta.mobile.data.voice.host/HostVoiceErrorCode.INSECURE_TRANSPORT|null[0]
     enum entry INTERNAL // com.letta.mobile.data.voice.host/HostVoiceErrorCode.INTERNAL|null[0]
     enum entry INVALID_REQUEST // com.letta.mobile.data.voice.host/HostVoiceErrorCode.INVALID_REQUEST|null[0]
