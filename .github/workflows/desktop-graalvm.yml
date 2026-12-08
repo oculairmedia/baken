@@ -347,8 +347,10 @@ jobs:
           New-Item -ItemType Directory -Path $evidence,$extracted | Out-Null
           $msi = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'perf-control-installer') -File -Filter '*.msi')
           if ($msi.Count -ne 1) { throw 'Expected a single pinned control installer' }
-          $expectedMsiSha256 = 'CFB98AF5A9576F1C17B554898EBD7EAD209C2E8959E900A502AFBCA7EAFF1BED'
-          if ((Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash -ne $expectedMsiSha256) { throw 'Control installer SHA-256 mismatch' }
+          $expectedMsiSha256 = 'CFB98AF5A9576F1C17B554898EBD7EAD209C2E8959E900A502AFBCAE7AFF1BED'
+          $actualMsiSha256 = (Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash
+          Write-Host "Control installer: $($msi[0].Name), SHA-256: $actualMsiSha256"
+          if ($actualMsiSha256 -ne $expectedMsiSha256) { throw "Control installer SHA-256 mismatch: expected $expectedMsiSha256, got $actualMsiSha256" }
           $argsList = @('/a', ('"{0}"' -f $msi[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $extracted))
           $unpack = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
           if ($unpack.ExitCode -ne 0) { throw "MSI administrative extraction failed with $($unpack.ExitCode)" }
