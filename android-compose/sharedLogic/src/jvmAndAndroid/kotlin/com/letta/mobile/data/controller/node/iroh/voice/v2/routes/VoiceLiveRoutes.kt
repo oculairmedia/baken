@@ -29,6 +29,7 @@ import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import computer.iroh.Connection
 import computer.iroh.SendStream
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.header
@@ -255,27 +256,32 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
+    private suspend fun openPreparedSession(call: Call, stream: SendStream): DefaultClientWebSocketSession? {
+        val result = call.context?.take()
+        if (result is LiveContextResult.Unavailable) {
+            reportContextFailure(stream, call.id, result.reason)
+            return null
+        }
+        val context = (result as? LiveContextResult.Ready)?.context
+        if (context != null && !context.canRelease()) {
+            reportContextFailure(stream, call.id, "expired_or_revoked")
+            return null
+        }
+        val session = openRelaySession(context)
+        if (context != null && !context.enqueue(session.outgoing)) {
+            try { reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed") }
+            finally { session.cancel() }
+            return null
+        }
+        return session
+    }
+
     private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
         val seed = call.seed
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
-            val result = call.context?.take()
-            if (result is LiveContextResult.Unavailable) {
-                reportContextFailure(stream.send(), call.id, result.reason)
-                return@use
-            }
-            val context = (result as? LiveContextResult.Ready)?.context
-            if (context != null && !context.canRelease()) {
-                reportContextFailure(stream.send(), call.id, "expired_or_revoked")
-                return@use
-            }
-            val session = openRelaySession(context)
-            if (context != null && !context.enqueue(session.outgoing)) {
-                try { reportContextFailure(stream.send(), call.id, "expired_revoked_or_enqueue_failed") }
-                finally { session.cancel() }
-                return@use
-            }
+            val session = openPreparedSession(call, stream.send()) ?: return@use
             val sendLock = Mutex()
             suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
             val delegation = LiveVoiceDelegation(
