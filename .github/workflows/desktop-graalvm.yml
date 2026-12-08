@@ -66,12 +66,14 @@ permissions:
 
 env:
   GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
+  LINUX_NATIVE_PREP_JVM_ARGS: >-
+    -Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED
 
 jobs:
   native:
     name: Native ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -191,6 +193,8 @@ jobs:
           walk=(./gradlew --no-configuration-cache :desktop:runWithNativeAgent -PnucleusGraalvm=true -ProuteWalk=2500
             "-PdesktopUserHome=$RUNNER_TEMP/trace-home" "-PprobeFile=$probes")
           if [ "$RUNNER_OS" = "Linux" ]; then
+            walk+=(--no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+              "-Dorg.gradle.jvmargs=$LINUX_NATIVE_PREP_JVM_ARGS")
             xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- "${walk[@]}"
           else
             "${walk[@]}"
@@ -212,12 +216,16 @@ jobs:
 
       - name: Test generated native-binding metadata on the desktop classpath
         run: |
+          gradle_args=()
           if [ "$RUNNER_OS" = "Windows" ]; then
             # Desktop test resources also build the Mermaid library with Cargo.
             msvc_bin="$(dirname "$(command -v cl.exe)")"
             export PATH="$msvc_bin:$PATH"
+          else
+            gradle_args=(--no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process
+              "-Dorg.gradle.jvmargs=$LINUX_NATIVE_PREP_JVM_ARGS")
           fi
-          ./gradlew :desktop:test --tests '*NativeBindingMetadataTest'
+          ./gradlew "${gradle_args[@]}" :desktop:test --tests '*NativeBindingMetadataTest'
 
       # electron-builder packs the native app: graalvm-exe/, graalvm-msi/, graalvm-appimage/ or graalvm-deb/ beside graalvm-app/.
       - name: Build the native installers
@@ -226,20 +234,50 @@ jobs:
           NATIVE_ARGS: ${{ inputs.native_args }}
           BUILD_LINUX_DEB: ${{ inputs.linux_deb }}
         run: |
+          gradle_args=(--no-configuration-cache)
+          properties=(-PnucleusGraalvm=true)
           if [ "$RUNNER_OS" = "Windows" ]; then
             # Git Bash puts its own /usr/bin/link (coreutils) ahead of MSVC's link.exe, and cargo's
             # MSVC target then links the native Rust crates with it. MSVC's tool directory goes first.
             msvc_bin="$(dirname "$(command -v cl.exe)")"
             export PATH="$msvc_bin:$PATH"
             tasks=(:desktop:packageGraalvmExe :desktop:packageGraalvmMsi)
+            read -r -a ab <<< "${NATIVE_ARGS:-}"
           else
             tasks=(:desktop:packageGraalvmAppImage)
             if [ "$BUILD_LINUX_DEB" = "true" ]; then
-              tasks+=(:desktop:packageGraalvmDeb -PdesktopLinuxDeb=true)
+              tasks+=(:desktop:packageGraalvmDeb)
+              properties+=(-PdesktopLinuxDeb=true)
             fi
+
+            # Preserve quoted multi-flag property values without executing the workflow input.
+            args_file="$(mktemp "$RUNNER_TEMP/native-args.XXXXXX")"
+            python3 - > "$args_file" <<'PY'
+          import os
+          import shlex
+          import sys
+          for argument in shlex.split(os.environ.get("NATIVE_ARGS", "")):
+              sys.stdout.buffer.write(argument.encode() + b"\0")
+          PY
+            mapfile -d '' -t ab < "$args_file"
+            rm -f -- "$args_file"
+
+            # Finish JVM compilation and metadata in a single-use process before the native builder.
+            gradle_args+=(--no-daemon -Pkotlin.compiler.execution.strategy=in-process)
+            ./gradlew "${gradle_args[@]}" --max-workers=2 "-Dorg.gradle.jvmargs=$LINUX_NATIVE_PREP_JVM_ARGS" \
+              :desktop:packageUberJarForCurrentOS :desktop:resolveGraalvmReachabilityMetadata \
+              "${properties[@]}" "${ab[@]}"
+
+            vmstat -w 30 &
+            monitor=$!
+            trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
+
+            # A caller's -PnativeImageArgs takes precedence over this packaging default.
+            export ORG_GRADLE_PROJECT_nativeImageArgs='-J-Xmx9g --parallelism=2'
+            package_jvm='-Xmx2560m -XX:MaxMetaspaceSize=1024m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED'
+            gradle_args+=(--max-workers=1 "-Dorg.gradle.jvmargs=$package_jvm")
           fi
-          read -r -a ab <<< "${NATIVE_ARGS:-}"
-          ./gradlew --no-configuration-cache "${tasks[@]}" -PnucleusGraalvm=true "${ab[@]}"
+          ./gradlew "${gradle_args[@]}" "${tasks[@]}" "${properties[@]}" "${ab[@]}"
 
       - name: Locate the native build
         id: native
@@ -287,6 +325,62 @@ jobs:
       # gates them against perf/desktop-native-baselines.json as a ratchet.
       - name: Install the perf harness's Python dependency
         run: python -m pip install --disable-pip-version-check "--only-binary=:all:" psutil==7.0.0
+
+      - name: Download the last green Windows control
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-native-windows
+          run-id: 47992698141
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/perf-control-installer
+
+      - name: Compare control and candidate on the same runner
+        shell: pwsh
+        env:
+          CANDIDATE_BINARY: ${{ steps.native.outputs.exe }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'perf-comparison'
+          $extracted = Join-Path $env:RUNNER_TEMP 'perf-control-app'
+          New-Item -ItemType Directory -Path $evidence,$extracted | Out-Null
+          $msi = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'perf-control-installer') -File -Filter '*.msi')
+          if ($msi.Count -ne 1) { throw 'Expected a single green control installer' }
+          $argsList = @('/a', ('"{0}"' -f $msi[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $extracted))
+          $unpack = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
+          if ($unpack.ExitCode -ne 0) { throw "MSI administrative extraction failed with $($unpack.ExitCode)" }
+          $binary = @(Get-ChildItem $extracted -Recurse -File -Filter 'letta-desktop.exe')
+          if ($binary.Count -ne 1) { throw 'Expected a single extracted native executable' }
+          $control = $binary[0].FullName
+          $candidate = $env:CANDIDATE_BINARY
+          $comparison = [ordered]@{
+            controlRevision = '5399f29a2cb233a36b64c69cefa7d615f9e6230f'
+            candidateRevision = '733d9631492e8016bd5711260f4ea6df3a607b2d'
+            controlSha256 = (Get-FileHash $control).Hash
+            candidateSha256 = (Get-FileHash $candidate).Hash
+            cpu = @(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors,MaxClockSpeed)
+            powerScheme = (powercfg /getactivescheme | Out-String).Trim()
+            image = $env:ImageVersion
+            order = @('control-1', 'candidate-1', 'candidate-2', 'control-2')
+          }
+          $comparison | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $evidence 'comparison.json')
+          $harness = Join-Path $env:GITHUB_WORKSPACE 'scripts/desktop/native-perf.py'
+          foreach ($trial in $comparison.order) {
+            $exe = if ($trial.StartsWith('control')) { $control } else { $candidate }
+            Write-Host "Measuring $trial"
+            python $harness $exe (Join-Path $evidence $trial) --runs 1
+            if ($LASTEXITCODE -ne 0) { throw "$trial failed with $LASTEXITCODE" }
+          }
+
+      - name: Upload matched performance samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-matched-perf
+          path: |
+            ${{ runner.temp }}/perf-comparison/comparison.json
+            ${{ runner.temp }}/perf-comparison/*/perf.json
+            ${{ runner.temp }}/perf-comparison/*/run-1/perf-report.txt
+          if-no-files-found: warn
 
       - name: Measure the native binary (frames, first frame, memory)
         if: runner.os == 'Windows'
@@ -338,6 +432,7 @@ jobs:
       # The installers keep electron-builder's names (baken-<version>-<os>-<arch>.<ext>): the updater
       # picks one by extension and arch from latest.yml, and the JVM fallback is renamed instead.
       - name: Collect the native installers
+        if: runner.os == 'Windows' && steps.native.outputs.root != ''
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'native-release'
@@ -361,6 +456,7 @@ jobs:
           }
 
       - name: Upload the native installers
+        if: runner.os == 'Windows' && steps.native.outputs.root != ''
         uses: actions/upload-artifact@v4
         with:
           name: desktop-native-${{ matrix.key }}
