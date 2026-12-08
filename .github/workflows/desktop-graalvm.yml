@@ -52,6 +52,10 @@ on:
         description: Build the Windows Rive SDK from source without restoring its cache.
         type: boolean
         default: false
+      build_pinned_route_walk_control:
+        description: Build pinned Windows route-walk control once (90-day workflow artifact).
+        type: boolean
+        default: false
       route_walk_reference_diagnostic:
         description: Measure fixed CPU reference around each Windows perf session.
         type: boolean
@@ -91,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.build_pinned_route_walk_control && '85feec023d92eac2ffb5470252f3222baa401d4c' || inputs.ref || github.ref }}
           fetch-depth: 0  # git describe --tags for the package version
           persist-credentials: false
 
@@ -329,6 +333,30 @@ jobs:
       # gates them against perf/desktop-native-baselines.json as a ratchet.
       - name: Install the perf harness's Python dependency
         run: python -m pip install --disable-pip-version-check "--only-binary=:all:" psutil==7.0.0
+
+      - name: Publish the pinned Windows control build
+        if: inputs.build_pinned_route_walk_control && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = '${{ steps.native.outputs.root }}'
+          $msi = @(Get-ChildItem $root -Recurse -File -Filter '*.msi')
+          if ($msi.Count -ne 1) { throw 'Expected exactly one Windows MSI control' }
+          $evidence = Join-Path $env:RUNNER_TEMP 'pinned-route-walk-control'
+          New-Item -ItemType Directory -Path $evidence | Out-Null
+          Copy-Item $msi[0].FullName (Join-Path $evidence 'control.msi')
+          $sha = (Get-FileHash (Join-Path $evidence 'control.msi') -Algorithm SHA256).Hash
+          @{ revision = (git rev-parse HEAD); sha256 = $sha } | ConvertTo-Json | Set-Content (Join-Path $evidence 'manifest.json')
+          Write-Host "Control installer SHA-256: $sha; pin this value after independent verification."
+
+      - name: Upload the pinned Windows control build
+        if: inputs.build_pinned_route_walk_control && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-route-walk-control-85feec023d
+          path: ${{ runner.temp }}/pinned-route-walk-control/
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Measure the native binary (frames, first frame, memory)
         if: runner.os == 'Windows'
