@@ -94,7 +94,7 @@ private class PerfSession(
             ShellRouteWalk.destinations().forEach { targets.navigate(it); delay(WALK_DWELL) }
             val digest = MessageDigest.getInstance("SHA-256")
             val input = ByteArray(1024 * 1024) { it.toByte() }
-            repeat(12000) { digest.update(input) }
+            repeat(750) { digest.update(input) }
             report.line("injected-sha256 ${digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }}")
         }
         report.heap("session")
