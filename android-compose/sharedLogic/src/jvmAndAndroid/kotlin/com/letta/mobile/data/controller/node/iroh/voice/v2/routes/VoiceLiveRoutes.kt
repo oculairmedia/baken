@@ -170,7 +170,9 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                 ?.takeIf { it.agentId.toAgentId() == call.agent }?.conversationId?.toConversationId()
             val seededConversation = destination.seededConversation
             val conversation = seededConversation ?: appServer.conversations.conversationFor(call.agent, focused)
-            if (seededConversation == null) prepareFocusedContext(call, focused, conversation, context, appServer)
+            if (seededConversation == null) {
+                focused?.takeIf { it == conversation }?.let { prepareSelectedContext(call, it, context, appServer) }
+            }
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)
             scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
@@ -184,18 +186,6 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         } finally {
             if (!started) end(call)
         }
-    }
-
-    private fun prepareFocusedContext(
-        call: Call,
-        focused: ConversationId?,
-        conversation: ConversationId,
-        context: AdminRpcRequestContext,
-        appServer: VoiceLiveAppServer,
-    ) {
-        if (focused == null) return
-        if (focused != conversation) return
-        prepareSelectedContext(call, conversation, context, appServer)
     }
 
     private fun prepareSelectedContext(
@@ -306,27 +296,35 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
-    private suspend fun receiveAudio(
-        call: Call,
-        session: DefaultClientWebSocketSession,
-        delegation: LiveVoiceDelegation,
-        opening: LiveOpeningFilter,
-        started: kotlin.time.TimeMark,
-        toDevice: suspend (String) -> Unit,
+    private class IncomingRelay(
+        private val call: Call,
+        private val delegation: LiveVoiceDelegation,
+        private val started: kotlin.time.TimeMark,
+        private val toDevice: suspend (String) -> Unit,
     ) {
-        var answered = false
-        for (frame in session.incoming) {
-            if (frame !is Frame.Text) continue
-            val raw = frame.readText()
-            if (opening.drops(raw)) continue
-            if (!answered && FIRST_RESPONSE.any { it in raw }) {
-                answered = true
-                Telemetry.event(
-                    TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (call.seed != null),
-                    "atMs" attr started.elapsedNow().inWholeMilliseconds,
-                )
+        val opening = LiveOpeningFilter(seeded = call.seed != null)
+        private var answered = false
+
+        suspend fun receive(session: DefaultClientWebSocketSession) {
+            for (frame in session.incoming) {
+                if (frame is Frame.Text) accept(frame.readText())
             }
+        }
+
+        private suspend fun accept(raw: String) {
+            if (opening.drops(raw)) return
+            observeFirstResponse(raw)
             if (!delegation.consume(raw)) toDevice(raw)
+        }
+
+        private fun observeFirstResponse(raw: String) {
+            if (answered) return
+            if (FIRST_RESPONSE.none { it in raw }) return
+            answered = true
+            Telemetry.event(
+                TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (call.seed != null),
+                "atMs" attr started.elapsedNow().inWholeMilliseconds,
+            )
         }
     }
 
@@ -336,7 +334,6 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     }
 
     private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
-        val seed = call.seed
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
@@ -347,11 +344,11 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                 this, call.agent, conversation, turns, { session.send(Frame.Text(it)) }, ::toDevice,
             )
             val upload = launch { uploadAudio(call, stream, session, started) }
-            val opening = LiveOpeningFilter(seeded = seed != null)
+            val incoming = IncomingRelay(call, delegation, started, ::toDevice)
             try {
-                receiveAudio(call, session, delegation, opening, started, ::toDevice)
+                incoming.receive(session)
             } finally {
-                observeDroppedOpening(call, opening)
+                observeDroppedOpening(call, incoming.opening)
                 delegation.cancel()
                 upload.cancel()
                 session.cancel()
