@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -161,6 +162,20 @@ def best_of(runs: list[dict[str, float]]) -> dict[str, float]:
     """The best (lowest) value of each metric across runs."""
     keys = sorted({key for run in runs for key in run})
     return {key: min(run[key] for run in runs if key in run) for key in keys}
+
+
+def best_of_normalized(runs: list[dict[str, float]]) -> dict[str, float]:
+    """Pair each session with its own CPU reference before selecting the best ratio."""
+    metrics = best_of(runs)
+    ratios = []
+    for run in runs:
+        route, reference = run.get("frames.route-walk.cpu_ms"), run.get("reference.cpu_ms")
+        if (isinstance(route, (int, float)) and isinstance(reference, (int, float))
+                and math.isfinite(route) and math.isfinite(reference) and route > 0 and reference > 0):
+            ratios.append(route / reference)
+    if len(ratios) == len(runs) and ratios:
+        metrics["frames.route-walk.cpu_reference_ratio"] = min(ratios)
+    return metrics
 
 
 def summary_table(metrics: dict[str, float], runs: int, platform: str) -> str:

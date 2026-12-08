@@ -45,6 +45,29 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(2, len(regressions))
 
 
+class NormalizedRouteWalkTest(unittest.TestCase):
+    GATES = {"frames.route-walk.cpu_reference_ratio": {
+        "baseline": 4.0, "tolerance_pct": 20, "tolerance_abs": 0}}
+
+    def test_runner_speed_cancels_out(self):
+        for route_ms, reference_ms in ((10750.0, 2687.5), (13187.5, 3296.875)):
+            with self.subTest(route_ms=route_ms):
+                metrics = gate.normalized_metrics({"frames.route-walk.cpu_ms": route_ms,
+                                                   "reference.cpu_ms": reference_ms})
+                self.assertEqual([], gate.evaluate(metrics, self.GATES)[0])
+
+    def test_sustained_25_percent_regression_fails(self):
+        metrics = gate.normalized_metrics({"frames.route-walk.cpu_ms": 16484.375,
+                                           "reference.cpu_ms": 3296.875})
+        self.assertEqual(1, len(gate.evaluate(metrics, self.GATES)[0]))
+
+    def test_missing_or_zero_reference_fails_closed(self):
+        for reference in (None, 0, float("nan")):
+            with self.subTest(reference=reference):
+                metrics = gate.normalized_metrics({"frames.route-walk.cpu_ms": 100, "reference.cpu_ms": reference})
+                self.assertEqual(1, len(gate.evaluate(metrics, self.GATES)[0]))
+
+
 class MainTest(unittest.TestCase):
     def test_rebaseline_writes_observed_values(self):
         with tempfile.TemporaryDirectory() as tmp:
