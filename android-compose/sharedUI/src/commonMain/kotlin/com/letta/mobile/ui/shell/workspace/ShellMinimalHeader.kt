@@ -15,7 +15,7 @@ import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.shell_open_navigation
 import com.letta.mobile.ui.chat.AgentIdentity
-import com.letta.mobile.ui.chat.AgentIdentityPillWithMarks
+import com.letta.mobile.ui.chat.AgentIdentityPillWithChevron
 import com.letta.mobile.ui.host.LocalLettaHost
 import com.letta.mobile.ui.host.LocalPaneWindowClass
 import com.letta.mobile.ui.host.PaneWindowClass
@@ -53,7 +53,7 @@ internal fun ShellMinimalWorkspaceHeader(
         ProvideLettaIdiom(compact = true) {
             ShellHeaderWithPersistentControls(
                 title = minimal.identity
-                    ?.let { identity -> HeaderTitle.Custom { AgentIdentityPillWithMarks(identity, showMarks = false) } }
+                    ?.let { identity -> HeaderTitle.Custom { AgentIdentityPillWithChevron(identity, showChevron = false) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
                 search = state.search,

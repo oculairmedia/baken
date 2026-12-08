@@ -69,19 +69,19 @@ data class AgentIdentity(
 )
 
 /**
- * The agent at a glance - avatar, name, favourite and pin marks and the
- * switcher chevron in [AgentPillSurface]. The phone canvas mode also keeps this pill where the
- * header was. Callers can hide the pin and chevron while retaining tap and long-press actions.
+ * The agent at a glance - avatar, name, favourite mark and switcher chevron in [AgentPillSurface].
+ * The phone canvas mode also keeps this pill where the header was. Callers can hide the chevron
+ * while retaining tap and long-press actions.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
-    AgentIdentityPillWithMarks(identity, modifier, showMarks = true)
+    AgentIdentityPillWithChevron(identity, modifier, showChevron = true)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AgentIdentityPillWithMarks(identity: AgentIdentity, modifier: Modifier = Modifier, showMarks: Boolean) {
+internal fun AgentIdentityPillWithChevron(identity: AgentIdentity, modifier: Modifier = Modifier, showChevron: Boolean) {
     val agentId = identity.agentId
     val name = identity.name
     AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
@@ -117,15 +117,7 @@ internal fun AgentIdentityPillWithMarks(identity: AgentIdentity, modifier: Modif
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (showMarks && identity.isPinned) {
-                Icon(
-                    LettaIcons.Pin,
-                    contentDescription = "Pinned agent",
-                    modifier = Modifier.size(MarkSize),
-                    tint = MaterialTheme.colorScheme.tertiary,
-                )
-            }
-            if (showMarks) {
+            if (showChevron) {
                 LettaMenuIndicator(
                     modifier = Modifier.size(MarkSize),
                     contentDescription = "Switch agent",

@@ -313,7 +313,7 @@ class LettaShellWorkspaceTest {
     }
 
     @Test
-    fun wideningTheFixtureRestoresTheHistoryAndIdentityMarks() = runComposeUiTest {
+    fun wideningTheFixtureRestoresTheHistoryAndDropdownButNotThePin() = runComposeUiTest {
         val width = mutableStateOf(400.dp)
         val pinned = Navigation.copy(rail = Navigation.rail.copy(focus = Navigation.rail.focus.copy(pinnedAgentIds = setOf("agent-a"))))
         val identity = AgentIdentity("agent-a", "Ada", isFavorite = false, isPinned = true, onClick = {}, onLongClick = {})
@@ -334,7 +334,7 @@ class LettaShellWorkspaceTest {
         runOnIdle { width.value = 720.dp }
         onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK).assertExists()
         onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_FORWARD).assertExists()
-        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertExists()
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertExists()
     }
 

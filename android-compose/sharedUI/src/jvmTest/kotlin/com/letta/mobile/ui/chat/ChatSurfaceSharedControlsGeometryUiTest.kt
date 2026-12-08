@@ -99,6 +99,7 @@ class ChatSurfaceSharedControlsGeometryUiTest {
         }
         val frame = bounds(FRAME)
         val pill = bounds(AgentIdentityPillTestTags.PILL)
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
         val indicator = onNodeWithContentDescription("Switch agent", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(pill.right <= frame.right + TOLERANCE, "pill $pill overflows frame $frame")
         assertTrue(indicator.right <= pill.right && indicator.left >= pill.left, "indicator $indicator outside pill $pill")
