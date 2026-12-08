@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,12 +28,17 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.ui.chat.AgentIdentity
+import com.letta.mobile.ui.chat.AgentIdentityPill
 import com.letta.mobile.ui.chat.AgentIdentityPillTestTags
+import com.letta.mobile.ui.host.LocalPaneWindowClass
+import com.letta.mobile.ui.host.PaneWindowClass
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.components.tabs.LettaTab
 import com.letta.mobile.ui.shell.LocalShellFloatingChromeInset
@@ -178,32 +184,28 @@ class LettaShellWorkspaceTest {
     @Test
     fun theFloatingBandPassesTouchesToThePageWhileItsControlsKeepTheirs() = runComposeUiTest {
         var pageTaps = 0
-        var backTaps = 0
         val drawer = ShellWorkspaceDrawer()
         val host = workspaceHost(
             drawer = drawer,
-            actions = ShellWorkspaceNavigationActions(onBack = { backTaps++ }),
             main = { modifier -> Box(modifier.testTag(PageTag).clickable { pageTaps++ }) },
         )
-        val state = workspaceState(navigation = Navigation.copy(canGoBack = true))
-        setContent { LettaShellWorkspace(state, host, sized(400.dp)) }
+        val pinned = Navigation.copy(rail = Navigation.rail.copy(focus = Navigation.rail.focus.copy(pinnedAgentIds = setOf("agent-a"))))
+        setContent { LettaShellWorkspace(workspaceState(navigation = pinned), host, sized(400.dp)) }
 
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK).assertDoesNotExist()
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_FORWARD).assertDoesNotExist()
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
         val pill = onNodeWithTag(AgentIdentityPillTestTags.PILL).getUnclippedBoundsInRoot()
-        val back = onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK)
-        val backBounds = back.getUnclippedBoundsInRoot()
+        val menu = onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).getUnclippedBoundsInRoot()
         val page = onNodeWithTag(PageTag)
         val pageBounds = page.getUnclippedBoundsInRoot()
-        assertTrue(pill.right < backBounds.left, "there must be a tappable gap before the first history control")
-        val gapX = (pill.right + backBounds.left) / 2 - pageBounds.left
-        val gapY = (backBounds.top + backBounds.bottom) / 2 - pageBounds.top
+        assertTrue(pill.right < menu.left, "there must be a tappable gap before the menu")
+        val gapX = (pill.right + menu.left) / 2 - pageBounds.left
+        val gapY = (menu.top + menu.bottom) / 2 - pageBounds.top
         page.performTouchInput { click(Offset(gapX.toPx(), gapY.toPx())) }
         runOnIdle { assertEquals(1, pageTaps) }
 
-        back.performTouchInput { click() }
-        runOnIdle {
-            assertEquals(1, backTaps)
-            assertEquals(1, pageTaps)
-        }
         onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).performTouchInput { click() }
         runOnIdle {
             assertTrue(drawer.open)
@@ -308,6 +310,32 @@ class LettaShellWorkspaceTest {
         val pill = onNodeWithTag(AgentIdentityPillTestTags.PILL).getUnclippedBoundsInRoot()
         val menu = onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).getUnclippedBoundsInRoot()
         assertTrue(menu.left >= pill.right, "menu $menu is not right of the pill $pill")
+    }
+
+    @Test
+    fun wideningTheFixtureRestoresTheHistoryAndIdentityMarks() = runComposeUiTest {
+        val width = mutableStateOf(400.dp)
+        val pinned = Navigation.copy(rail = Navigation.rail.copy(focus = Navigation.rail.focus.copy(pinnedAgentIds = setOf("agent-a"))))
+        val identity = AgentIdentity("agent-a", "Ada", isFavorite = false, isPinned = true, onClick = {}, onLongClick = {})
+        setContent {
+            val windowClass = PaneWindowClass.of(width.value)
+            CompositionLocalProvider(LocalPaneWindowClass provides windowClass) {
+                Box(sized(width.value)) {
+                    LettaShellWorkspace(workspaceState(navigation = pinned), workspaceHost(), sized(width.value))
+                    if (windowClass == PaneWindowClass.Wide) AgentIdentityPill(identity)
+                }
+            }
+        }
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK).assertDoesNotExist()
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_FORWARD).assertDoesNotExist()
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
+
+        runOnIdle { width.value = 720.dp }
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_BACK).assertExists()
+        onNodeWithTag(ShellWorkspaceHeaderTags.HISTORY_FORWARD).assertExists()
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertExists()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertExists()
     }
 
     @Test

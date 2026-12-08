@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.ui.host.PaneWindowClass
+import com.letta.mobile.ui.host.currentPaneWindowClass
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.mascot.AgentAvatar
 import com.letta.mobile.ui.mascot.mascotAtWork
@@ -70,14 +72,15 @@ data class AgentIdentity(
 
 /**
  * The agent at a glance - avatar, name, favourite and pin marks and the
- * switcher chevron in [AgentPillSurface]. The one element for the chat screen's header and the
- * phone canvas mode, which keeps it alone where the header was; callers only place it.
+ * switcher chevron in [AgentPillSurface]. Compact windows omit the pin and chevron; tap and long
+ * press keep their actions. The phone canvas mode also keeps this pill where the header was.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
     val agentId = identity.agentId
     val name = identity.name
+    val wide = currentPaneWindowClass() == PaneWindowClass.Wide
     AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
         Row(
             modifier = Modifier
@@ -111,7 +114,7 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (identity.isPinned) {
+            if (wide && identity.isPinned) {
                 Icon(
                     LettaIcons.Pin,
                     contentDescription = "Pinned agent",
@@ -119,11 +122,13 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                     tint = MaterialTheme.colorScheme.tertiary,
                 )
             }
-            LettaMenuIndicator(
-                modifier = Modifier.size(MarkSize),
-                contentDescription = "Switch agent",
-                style = LettaMenuIndicatorStyle(tint = LocalContentColor.current),
-            )
+            if (wide) {
+                LettaMenuIndicator(
+                    modifier = Modifier.size(MarkSize),
+                    contentDescription = "Switch agent",
+                    style = LettaMenuIndicatorStyle(tint = LocalContentColor.current),
+                )
+            }
         }
     }
 }

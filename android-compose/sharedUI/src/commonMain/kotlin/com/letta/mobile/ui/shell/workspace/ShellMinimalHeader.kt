@@ -52,7 +52,6 @@ internal fun ShellMinimalWorkspaceHeader(
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
             ShellHeaderWithPersistentControls(
-                trailing = { ShellHistoryButtons(state.history) },
                 title = minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
