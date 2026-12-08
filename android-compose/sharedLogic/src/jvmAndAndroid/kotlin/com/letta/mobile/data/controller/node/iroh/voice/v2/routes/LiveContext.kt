@@ -11,6 +11,7 @@ import com.letta.mobile.util.attr
 import java.security.MessageDigest
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -18,6 +19,28 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+internal sealed interface LiveContextResult {
+    data class Ready(val context: LiveContext) : LiveContextResult
+    data class Unavailable(val reason: String) : LiveContextResult
+}
+
+internal class LiveContextSlot {
+    private val prepared = CompletableDeferred<LiveContext?>()
+    private val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun publish(context: LiveContext?): Boolean = prepared.complete(context)
+    fun cancel() { prepared.cancel() }
+    suspend fun take(): LiveContextResult {
+        check(claimed.compareAndSet(false, true))
+        val result = withTimeoutOrNull(900) {
+            val context = prepared.await() ?: return@withTimeoutOrNull LiveContextResult.Unavailable("preparation_failed")
+            if (context.canRelease()) LiveContextResult.Ready(context) else LiveContextResult.Unavailable("expired_or_revoked")
+        }
+        if (result == null) prepared.cancel()
+        return result ?: LiveContextResult.Unavailable("preparation_timeout")
+    }
+}
 
 internal class LiveContext(
     private val request: LiveContextRequest,
@@ -96,7 +119,8 @@ internal class LiveContextPreparation(
     ): LiveContext? {
         val snapshot = readSnapshot(rows, mayRead) ?: return null
         val spans = parseTranscript(snapshot) ?: return null
-        val evidence = selection.select(spans, mayRead) ?: return null
+        val evidence = selection.select(spans, mayRead)?.takeIf { it.isNotBlank() && fitsLiveEvidence(it) }
+            ?: keywordEvidence(spans) ?: return null
         return if (sameSnapshot(rows, snapshot, mayRead)) {
             LiveContext(request, digest(snapshot.toString()), evidence, mayRead)
         } else {
@@ -113,11 +137,42 @@ internal class LiveContextPreparation(
     }
 }
 
-private val numberedOptions = Regex("(?m)^1[.)] .+\n2[.)] ")
+internal fun keywordEvidence(spans: List<TranscriptSpan>): String? {
+    val selected = mutableListOf<String>()
+    val ordered = spans.asReversed()
+    for ((index, span) in ordered.withIndex()) {
+        val remaining = 1024 - selected.sumOf { it.encodeToByteArray().size } - selected.size
+        val budget = remaining / (ordered.size - index)
+        val rendered = boundedSpan(span, budget) ?: continue
+        selected.add(rendered)
+    }
+    return selected.takeIf { it.isNotEmpty() }?.asReversed()?.joinToString("\n")
+}
 
-internal fun keywordEvidence(spans: List<TranscriptSpan>): String? =
-    spans.takeIf { items -> items.any { numberedOptions.containsMatchIn(it.text) } }
-        ?.joinToString("\n", transform = TranscriptSpan::render)?.takeIf(::fitsLiveEvidence)
+private fun boundedSpan(span: TranscriptSpan, budget: Int): String? {
+    if (budget <= 0) return null
+    val full = span.render()
+    if (full.encodeToByteArray().size <= budget) return full
+    // Search by code point, not UTF-16 unit, so truncation never splits a surrogate pair.
+    val points = span.text.codePoints().toArray()
+    var low = 1
+    var high = points.size
+    var best: String? = null
+    while (low <= high) {
+        val count = (low + high) / 2
+        val start = (count + 1) / 2
+        val end = count / 2
+        val text = String(points, 0, start) + "..." + String(points, points.size - end, end)
+        val candidate = span.copy(text = text).render()
+        if (candidate.encodeToByteArray().size <= budget) {
+            best = candidate
+            low = count + 1
+        } else {
+            high = count - 1
+        }
+    }
+    return best
+}
 
 internal fun fitsLiveEvidence(text: String): Boolean = text.encodeToByteArray().size <= 1024
 
@@ -135,8 +190,9 @@ private fun parseTranscript(snapshot: JsonArray): List<TranscriptSpan>? = buildL
     for (row in snapshot.asReversed().filterIsInstance<JsonObject>()) {
         val role = transcriptRole(row) ?: continue
         val message = row.string("id")?.takeIf(idPattern::matches) ?: return null
-        val text = transcriptText(row)?.takeIf { it.length <= 1024 } ?: return null
-        add(TranscriptSpan(role, MessageId(message), text))
+        transcriptText(row)?.takeIf { it.isNotBlank() }?.let { text ->
+            add(TranscriptSpan(role, MessageId(message), text))
+        }
     }
 }
 
@@ -147,10 +203,12 @@ private fun transcriptRole(row: JsonObject): TranscriptRole? =
         else -> null
     }
 
+private val automaticContext = Regex("(?is)<(system-reminder|environment_context)>.*?(?:</\\1>|\\z)")
+
 private fun transcriptText(row: JsonObject): String? {
-    row.string("content")?.let { return it }
-    val parts = row["content"] as? JsonArray ?: return null
-    return parts.map { textPart(it) ?: return null }.joinToString("\n")
+    val text = row.string("content") ?: (row["content"] as? JsonArray)
+        ?.mapNotNull(::textPart)?.joinToString("\n") ?: return null
+    return automaticContext.replace(text, "").trim()
 }
 
 private fun textPart(part: JsonElement): String? =
