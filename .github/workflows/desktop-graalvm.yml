@@ -73,7 +73,7 @@ jobs:
   native:
     name: Native ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -325,6 +325,62 @@ jobs:
       # gates them against perf/desktop-native-baselines.json as a ratchet.
       - name: Install the perf harness's Python dependency
         run: python -m pip install --disable-pip-version-check "--only-binary=:all:" psutil==7.0.0
+
+      - name: Download the last green Windows control
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-native-windows
+          run-id: 47713858512
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/perf-control-installer
+
+      - name: Compare control and candidate on the same runner
+        shell: pwsh
+        env:
+          CANDIDATE_BINARY: ${{ steps.native.outputs.exe }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'perf-comparison'
+          $extracted = Join-Path $env:RUNNER_TEMP 'perf-control-app'
+          New-Item -ItemType Directory -Path $evidence,$extracted | Out-Null
+          $msi = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'perf-control-installer') -File -Filter '*.msi')
+          if ($msi.Count -ne 1) { throw 'Expected a single green control installer' }
+          $argsList = @('/a', ('"{0}"' -f $msi[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $extracted))
+          $unpack = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
+          if ($unpack.ExitCode -ne 0) { throw "MSI administrative extraction failed with $($unpack.ExitCode)" }
+          $binary = @(Get-ChildItem $extracted -Recurse -File -Filter 'letta-desktop.exe')
+          if ($binary.Count -ne 1) { throw 'Expected a single extracted native executable' }
+          $control = $binary[0].FullName
+          $candidate = $env:CANDIDATE_BINARY
+          $comparison = [ordered]@{
+            controlRevision = '85feec023d92eac2ffb5470252f3222baa401d4c'
+            candidateRevision = '37ab75456dba3fb1393dfcadf0c78de63319b0cd'
+            controlSha256 = (Get-FileHash $control).Hash
+            candidateSha256 = (Get-FileHash $candidate).Hash
+            cpu = @(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors,MaxClockSpeed)
+            powerScheme = (powercfg /getactivescheme | Out-String).Trim()
+            image = $env:ImageVersion
+            order = @('control-1', 'candidate-1', 'candidate-2', 'control-2')
+          }
+          $comparison | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $evidence 'comparison.json')
+          $harness = Join-Path $env:GITHUB_WORKSPACE 'scripts/desktop/native-perf.py'
+          foreach ($trial in $comparison.order) {
+            $exe = if ($trial.StartsWith('control')) { $control } else { $candidate }
+            Write-Host "Measuring $trial"
+            python $harness $exe (Join-Path $evidence $trial) --runs 1
+            if ($LASTEXITCODE -ne 0) { throw "$trial failed with $LASTEXITCODE" }
+          }
+
+      - name: Upload matched performance samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-matched-perf
+          path: |
+            ${{ runner.temp }}/perf-comparison/comparison.json
+            ${{ runner.temp }}/perf-comparison/*/perf.json
+            ${{ runner.temp }}/perf-comparison/*/run-1/perf-report.txt
+          if-no-files-found: warn
 
       - name: Measure the native binary (frames, first frame, memory)
         if: runner.os == 'Windows'
