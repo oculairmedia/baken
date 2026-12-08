@@ -1,0 +1,108 @@
+name: Route-walk matched diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      injected_build_run:
+        description: Run that uploaded the calibrated injected native app (optional).
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  measure:
+    name: Route-walk ${{ matrix.mode }}
+    if: ${{ inputs.injected_build_run != '' || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [identical-1, identical-2, injected]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install harness dependency
+        run: python -m pip install --disable-pip-version-check "--only-binary=:all:" psutil==7.0.0
+      - name: Download pinned control installer
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-native-windows
+          run-id: 47713858512
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/control-installer
+      - name: Download injected application
+        if: matrix.mode == 'injected' && inputs.injected_build_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: route-walk-calibration-app
+          run-id: ${{ inputs.injected_build_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/injected-app
+      - name: Interleave matched application sessions
+        if: matrix.mode != 'injected' || inputs.injected_build_run != ''
+        shell: pwsh
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'matched'
+          $controlDir = Join-Path $env:RUNNER_TEMP 'control-app'
+          $copyDir = Join-Path $env:RUNNER_TEMP 'control-copy'
+          New-Item -ItemType Directory -Path $evidence,$controlDir | Out-Null
+          $msi = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'control-installer') -File -Filter '*.msi')
+          if ($msi.Count -ne 1) { throw 'Expected one control MSI' }
+          $msiHash = (Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash
+          if ($msiHash -ne 'CFB98AF5A9576F1C17B554898EBD7EAD209C2E8959E900A502AFBCAE7AFF1BED') { throw "Unexpected control MSI hash: $msiHash" }
+          $argsList = @('/a', ('"{0}"' -f $msi[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $controlDir))
+          $unpack = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
+          if ($unpack.ExitCode -ne 0) { throw "MSI extraction failed: $($unpack.ExitCode)" }
+          $controlBins = @(Get-ChildItem $controlDir -Recurse -File -Filter 'letta-desktop.exe')
+          if ($controlBins.Count -ne 1) { throw 'Expected one extracted control executable' }
+          $control = $controlBins[0].FullName
+          $controlHash = (Get-FileHash $control -Algorithm SHA256).Hash
+          if ($controlHash -ne '6F218B07C07D18D60394498F2A823399BC2D5EC858F64F755FDAAD20DBB68B00') { throw "Unexpected control executable hash: $controlHash" }
+          if ($env:MODE -eq 'injected') {
+            $candidates = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'injected-app') -Recurse -File -Filter 'letta-desktop.exe')
+            if ($candidates.Count -ne 1) { throw 'Expected one injected executable' }
+            $candidate = $candidates[0].FullName
+          } else {
+            Copy-Item $controlDir $copyDir -Recurse
+            $candidates = @(Get-ChildItem $copyDir -Recurse -File -Filter 'letta-desktop.exe')
+            if ($candidates.Count -ne 1) { throw 'Expected one copied control executable' }
+            $candidate = $candidates[0].FullName
+            if ((Get-FileHash $candidate -Algorithm SHA256).Hash -ne $controlHash) { throw 'Copied binary hash mismatch' }
+          }
+          $order = @('A1','B1','B2','A2','A3','B3','B4','A4')
+          $comparison = [ordered]@{
+            mode = $env:MODE
+            controlRevision = '85feec023d92eac2ffb5470252f3222baa401d4c'
+            controlSha256 = $controlHash
+            candidateSha256 = (Get-FileHash $candidate -Algorithm SHA256).Hash
+            cpu = @(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors,MaxClockSpeed)
+            image = $env:ImageVersion
+            order = $order
+          }
+          $comparison | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'comparison.json')
+          $harness = Join-Path $env:GITHUB_WORKSPACE 'scripts/desktop/native-perf.py'
+          foreach ($trial in $order) {
+            $exe = if ($trial.StartsWith('A')) { $control } else { $candidate }
+            Write-Host "Measuring $trial"
+            python $harness $exe (Join-Path $evidence $trial) --runs 1
+            if ($LASTEXITCODE -ne 0) { throw "$trial failed with $LASTEXITCODE" }
+          }
+      - name: Upload matched samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: route-walk-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/matched/comparison.json
+            ${{ runner.temp }}/matched/*/perf.json
+            ${{ runner.temp }}/matched/*/run-1/perf-report.txt
+            ${{ runner.temp }}/matched/*/run-1/stdout.log
+          if-no-files-found: warn
