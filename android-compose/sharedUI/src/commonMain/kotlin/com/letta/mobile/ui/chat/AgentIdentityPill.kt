@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import com.letta.mobile.ui.host.PaneWindowClass
-import com.letta.mobile.ui.host.currentPaneWindowClass
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.mascot.AgentAvatar
 import com.letta.mobile.ui.mascot.mascotAtWork
@@ -72,15 +70,20 @@ data class AgentIdentity(
 
 /**
  * The agent at a glance - avatar, name, favourite and pin marks and the
- * switcher chevron in [AgentPillSurface]. Compact windows omit the pin and chevron; tap and long
- * press keep their actions. The phone canvas mode also keeps this pill where the header was.
+ * switcher chevron in [AgentPillSurface]. The phone canvas mode also keeps this pill where the
+ * header was. Callers can hide the pin and chevron while retaining tap and long-press actions.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
+    AgentIdentityPillWithMarks(identity, modifier, showMarks = true)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun AgentIdentityPillWithMarks(identity: AgentIdentity, modifier: Modifier = Modifier, showMarks: Boolean) {
     val agentId = identity.agentId
     val name = identity.name
-    val wide = currentPaneWindowClass() == PaneWindowClass.Wide
     AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
         Row(
             modifier = Modifier
@@ -114,7 +117,7 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (wide && identity.isPinned) {
+            if (showMarks && identity.isPinned) {
                 Icon(
                     LettaIcons.Pin,
                     contentDescription = "Pinned agent",
@@ -122,7 +125,7 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                     tint = MaterialTheme.colorScheme.tertiary,
                 )
             }
-            if (wide) {
+            if (showMarks) {
                 LettaMenuIndicator(
                     modifier = Modifier.size(MarkSize),
                     contentDescription = "Switch agent",
