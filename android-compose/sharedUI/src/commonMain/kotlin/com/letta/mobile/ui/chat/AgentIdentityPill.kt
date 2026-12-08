@@ -19,11 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.sharedui.resources.Res
+import com.letta.mobile.sharedui.resources.chat_surface_canvas_switch_agent
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.mascot.AgentAvatar
 import com.letta.mobile.ui.mascot.mascotAtWork
 import com.letta.mobile.ui.theme.LettaDimens
+import org.jetbrains.compose.resources.stringResource
 
 internal object AgentIdentityPillTestTags {
     /** The pill's surface: one per screen, wherever it is drawn. */
@@ -74,11 +79,18 @@ data class AgentIdentity(
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
     val agentId = identity.agentId
     val name = identity.name
+    val switchAgentLabel = stringResource(Res.string.chat_surface_canvas_switch_agent)
     AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
         Row(
             modifier = Modifier
                 .testTag(AgentIdentityPillTestTags.TRIGGER)
-                .combinedClickable(role = Role.Button, onClick = identity.onClick, onLongClick = identity.onLongClick)
+                .semantics { stateDescription = if (identity.isPinned) "Pinned" else "Not pinned" }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = switchAgentLabel,
+                    onClick = identity.onClick,
+                    onLongClick = identity.onLongClick,
+                )
                 .padding(end = LettaDimens.Space.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
