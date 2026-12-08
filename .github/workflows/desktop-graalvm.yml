@@ -52,6 +52,10 @@ on:
         description: Build the Windows Rive SDK from source without restoring its cache.
         type: boolean
         default: false
+      route_walk_reference_diagnostic:
+        description: Measure fixed CPU reference around each Windows perf session.
+        type: boolean
+        default: false
       native_args:
         description: Extra Gradle properties for the native build, for perf A/B runs (e.g. -PnativeImageArgs=-march=x86-64-v3).
         type: string
@@ -330,8 +334,10 @@ jobs:
         if: runner.os == 'Windows'
         env:
           PERF_ARGS: ${{ inputs.perf_args }}
+          REFERENCE_DIAGNOSTIC: ${{ inputs.route_walk_reference_diagnostic }}
         run: |
           extra=(); for a in ${PERF_ARGS:-}; do extra+=("--extra=$a"); done
+          if [ "$REFERENCE_DIAGNOSTIC" = "true" ]; then extra+=("--reference-diagnostic"); fi
           python "$GITHUB_WORKSPACE/scripts/desktop/native-perf.py" '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-perf" "${extra[@]}"
 
       - name: Measure the native binary (frames, first frame, memory)

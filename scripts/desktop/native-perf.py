@@ -20,6 +20,7 @@ Needs psutil. On Linux run it inside an X session (xvfb-run ... dbus-run-session
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -275,6 +276,14 @@ def print_core_identity_summary(report: dict, runs: int) -> None:
             handle.write(text)
 
 
+def reference_workload() -> float:
+    data = bytes(range(256)) * 4096
+    start = time.process_time()
+    for _ in range(4096):
+        hashlib.sha256(data).digest()
+    return round((time.process_time() - start) * 1000, 3)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=pathlib.Path)
@@ -284,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
     parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
+    parser.add_argument("--reference-diagnostic", action="store_true")
     options = parser.parse_args(argv)
     if options.runs < 1:
         parser.error("--runs must be positive")
@@ -294,8 +304,16 @@ def main(argv: list[str] | None = None) -> int:
     runs = []
     for index in range(options.runs):
         evidence = options.evidence / f"run-{index + 1}"
+        reference = []
+        if options.reference_diagnostic:
+            reference.append(reference_workload())
         result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home"))
+        if options.reference_diagnostic:
+            reference.append(reference_workload())
         flat = flatten(result)
+        if reference:
+            flat["diagnostic.reference_cpu_ms"] = statistics.mean(reference)
+            flat["diagnostic.reference_before_cpu_ms"], flat["diagnostic.reference_after_cpu_ms"] = reference
         runs.append(flat)
         print(f"run {index + 1}: " + ", ".join(f"{k}={v:g}" for k, v in flat.items() if not k.endswith(".count")))
     metrics = best_of(runs)
