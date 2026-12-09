@@ -9,7 +9,10 @@ import com.letta.mobile.data.voice.backend.manifest.TurnTaking
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventShapes
+import com.letta.mobile.data.voice.backend.timing.Stage
 import com.letta.mobile.data.voice.backend.timing.StageTrace
+import com.letta.mobile.data.voice.backend.timing.ViolationKind
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.backend.wire.BargeInSource
 import com.letta.mobile.data.voice.backend.wire.OpeningKind
@@ -182,25 +185,28 @@ class VoiceBackendFixtureTest {
     }
 
     @Test
-    fun theTimestampTraceFixtureHasEveryStageInOrderAndTheDerivedLatenciesAreTheDocumentedOnes() {
+    fun theLatencyTraceFixtureHasEveryStageInOrderAndTheDerivedLatenciesAreTheDocumentedOnes() {
         val fixture = BackendFixtures.load("latency-trace.json")
         val trace = StageTrace.of(fixture.frames.map { BackendFixtures.decode(it.frame!!) })
         assertEquals(emptyList(), trace.violations)
-        val user = trace.users.getValue("item-u1")
-        val reply = trace.replies.getValue("item-a1")
+        val user = trace.users.getValue(U1)
+        val reply = trace.replies.getValue(A1)
         val stages = listOf(
-            user.speechStart, user.firstPartial, user.speechEnd, user.finalTranscript, reply.replyStarted, reply.firstAudioOut,
-            reply.bargeInReceived, reply.audioStopped, trace.end,
+            Stage.SPEECH_START to user.speechStart, Stage.FIRST_PARTIAL to user.firstPartial, Stage.SPEECH_END to user.speechEnd,
+            Stage.FINAL_TRANSCRIPT to user.finalTranscript, Stage.REPLY_STARTED to reply.replyStarted,
+            Stage.FIRST_AUDIO_OUT to reply.firstAudioOut, Stage.BARGE_IN_RECEIVED to reply.bargeInReceived,
+            Stage.AUDIO_STOPPED to reply.audioStopped, Stage.ENDED to trace.end,
         )
-        assertTrue(stages.all { it != null }, "all nine stages are stamped")
-        assertEquals(listOf(3380L, 3900L, 5780L, 5990L, 6120L, 6290L, 9400L, 9410L, 15000L), stages)
-        assertEquals(stages.sortedBy { it!! }, stages, "the nine stages are in non-decreasing order")
-        assertEquals(510L, trace.responseMs("item-u1"))
-        assertEquals(10L, trace.stopMs("item-a1"))
-        assertEquals(340L, trace.decisionMs("item-u1"))
-        assertEquals(520L, trace.firstPartialMs("item-u1"))
-        assertEquals(210L, trace.transcriptMs("item-u1"))
-        assertEquals(2400L, trace.utteranceMs("item-u1"))
+        assertTrue(stages.all { it.second != null }, "all nine stages are stamped")
+        val times = stages.map { it.second!!.value }
+        assertEquals(listOf(3380L, 3900L, 5780L, 5990L, 6120L, 6290L, 9400L, 9410L, 15000L), times)
+        assertEquals(times.sorted(), times, "the nine stages are in non-decreasing order")
+        assertEquals(510L, trace.responseMs(U1))
+        assertEquals(10L, trace.stopMs(A1))
+        assertEquals(340L, trace.decisionMs(U1))
+        assertEquals(520L, trace.firstPartialMs(U1))
+        assertEquals(210L, trace.transcriptMs(U1))
+        assertEquals(2400L, trace.utteranceMs(U1))
     }
 
     @Test
@@ -219,20 +225,27 @@ class VoiceBackendFixtureTest {
     }
 
     @Test
-    fun theStageTraceCatchesEachOrderingViolation() {
-        fun trace(vararg lines: Pair<String, Long>) = StageTrace.of(
-            lines.map { (type, t) ->
-                BackendEvent(
-                    type = BackendEventType.entries.first { it.wire == type }, tMs = t, itemId = "item-u1",
-                    delta = "x", responseId = "resp-1",
-                )
-            },
+    fun theStageTraceCatchesEachOrderingViolationByKind() {
+        fun trace(vararg lines: Pair<BackendEventType, Long>) = StageTrace.of(
+            lines.map { (type, t) -> BackendEvent(type = type, tMs = t, itemId = "item-u1", delta = "x", responseId = "resp-1") },
         )
-        assertTrue(trace("user.speech_started" to 100L, "user.speech_ended" to 50L).violations.isNotEmpty(), "start after end")
-        assertTrue(trace("user.speech_ended" to 100L, "user.transcript.final" to 90L).violations.isNotEmpty(), "final before end")
-        assertTrue(trace("user.speech_started" to 100L, "user.transcript.partial" to 90L).violations.isNotEmpty(), "partial early")
-        assertTrue(trace("user.speech_started" to 100L, "ended" to 90L).violations.isNotEmpty(), "clock goes back")
-        assertTrue(StageTrace.of(listOf(BackendEvent(type = BackendEventType.REPLY_STARTED))).violations.isNotEmpty(), "no t_ms")
+        fun kinds(t: StageTrace) = t.violations.map { it.kind }.toSet()
+        val started = BackendEventType.USER_SPEECH_STARTED
+        val ended = BackendEventType.USER_SPEECH_ENDED
+        val final = BackendEventType.USER_TRANSCRIPT_FINAL
+        val partial = BackendEventType.USER_TRANSCRIPT_PARTIAL
+        assertEquals(setOf(ViolationKind.CLOCK_WENT_BACK, ViolationKind.OUT_OF_ORDER), kinds(trace(started to 100L, ended to 50L)))
+        assertEquals(
+            Stage.SPEECH_END to Stage.FINAL_TRANSCRIPT,
+            trace(started to 10L, ended to 100L, final to 90L).violations.single { it.kind == ViolationKind.OUT_OF_ORDER }
+                .let { it.earlier to it.later },
+        )
+        assertTrue(ViolationKind.OUT_OF_ORDER in kinds(trace(started to 100L, partial to 90L)), "partial before start")
+        assertTrue(ViolationKind.TRANSCRIPT_WITHOUT_SPEECH_START in kinds(trace(final to 90L)))
+        assertTrue(ViolationKind.CLOCK_WENT_BACK in kinds(trace(started to 100L, BackendEventType.ENDED to 90L)))
+        assertTrue(ViolationKind.NEGATIVE_STAMP in kinds(trace(started to -5L)))
+        val unstamped = StageTrace.of(listOf(BackendEvent(type = BackendEventType.REPLY_STARTED)))
+        assertEquals(listOf(ViolationKind.MISSING_STAMP), unstamped.violations.map { it.kind })
     }
 
     @Test
@@ -330,6 +343,8 @@ class VoiceBackendFixtureTest {
     }
 
     private companion object {
+        val U1 = LiveItemId("item-u1")
+        val A1 = LiveItemId("item-a1")
         const val TOLERANCE = "unknown-event-tolerance.json"
         val CORE_ONLY = listOf("core-only-call.json", "handshake-cascade.json", "cancel-host-barge-in.json")
         const val MAX_DECISION_LAG_MS = 1_000L
