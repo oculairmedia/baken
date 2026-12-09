@@ -135,29 +135,42 @@ class ComposerDraftAutosaveTest {
     }
 
     private fun TestScope.play(autosave: ComposerDraftAutosave, steps: List<Step>): Expectation {
+        val session = PlayedSession(autosave) { advanceTimeBy(it) }
+        steps.forEach(session::apply)
+        return session.expectation
+    }
+
+    /** Drives [autosave] one step at a time and tracks what the host should end up holding. */
+    private class PlayedSession(private val autosave: ComposerDraftAutosave, private val wait: (Long) -> Unit) {
         var expectation: Expectation = Expectation.Unknown
-        var lastToken: Long? = null
-        var sentSinceTyping = false
-        steps.forEach { step ->
-            when (step) {
-                is Step.Type -> {
-                    autosave.onTextChanged(step.text)
-                    expectation = Expectation.Holds(step.text.takeIf { it.isNotBlank() })
-                    sentSinceTyping = false
-                }
-                Step.Send -> {
-                    lastToken = autosave.onSent()
-                    expectation = Expectation.Unknown
-                    sentSinceTyping = true
-                }
-                Step.Deliver -> lastToken?.let { token ->
-                    autosave.onSendSucceeded(token)
-                    if (sentSinceTyping) expectation = Expectation.Holds(null)
-                }
-                is Step.Wait -> advanceTimeBy(step.ms)
-            }
+            private set
+        private var lastToken: Long? = null
+        private var sentSinceTyping = false
+
+        fun apply(step: Step) = when (step) {
+            is Step.Type -> type(step.text)
+            Step.Send -> send()
+            Step.Deliver -> deliver()
+            is Step.Wait -> wait(step.ms)
         }
-        return expectation
+
+        private fun type(text: String) {
+            autosave.onTextChanged(text)
+            expectation = Expectation.Holds(text.takeIf { it.isNotBlank() })
+            sentSinceTyping = false
+        }
+
+        private fun send() {
+            lastToken = autosave.onSent()
+            expectation = Expectation.Unknown
+            sentSinceTyping = true
+        }
+
+        private fun deliver() {
+            val token = lastToken ?: return
+            autosave.onSendSucceeded(token)
+            if (sentSinceTyping) expectation = Expectation.Holds(null)
+        }
     }
 
     private sealed interface Expectation {
