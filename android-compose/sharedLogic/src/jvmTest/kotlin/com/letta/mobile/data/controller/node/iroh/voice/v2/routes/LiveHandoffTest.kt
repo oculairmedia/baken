@@ -61,7 +61,7 @@ class LiveHandoffTest {
             (0 until 10).map { user("Message number $it with enough words to count as real speech.") },
             compaction = "The user is migrating the billing service. Everything else is detail.",
         )
-        val summary = composeHandoff(transcript, "Billing migration").summary.orEmpty()
+        val summary = composeHandoff(transcript, Title("Billing migration")).summary.orEmpty()
         assertTrue(summary.startsWith("Topic: Billing migration."), summary)
         assertTrue(summary.contains("Earlier summary: The user is migrating the billing service."), summary)
     }
@@ -70,7 +70,7 @@ class LiveHandoffTest {
         val huge = "supercalifragilistic ".repeat(4000)
         val jp = "移行は来週に延期することにしました。".repeat(300)
         val spans = listOf(user(huge), assistant(jp), user(huge), assistant(jp), user("last one: do the thing?"))
-        val handoff = composeHandoff(LiveTranscript(spans, compaction = huge), "T".repeat(80))
+        val handoff = composeHandoff(LiveTranscript(spans, compaction = huge), Title("T".repeat(80)))
         assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= budget.evidence.count)
         assertTrue(estimateTokens(handoff.summary.orEmpty()) <= budget.summary.count)
         assertTrue(handoff.tokens <= budget.maxTokens, "${handoff.tokens}")
@@ -86,7 +86,7 @@ class LiveHandoffTest {
     @Test fun modelPinnedOldTurnStaysVerbatimButCannotCrowdOutTheNewest() {
         val spans = (0 until 12).map { user("Filler turn $it that says nothing in particular at all.") }.toMutableList()
         spans[0] = user("Defer Copper; keep Indigo first.")
-        val handoff = composeHandoff(LiveTranscript(spans), null, pinned = setOf(0))
+        val handoff = composeHandoff(LiveTranscript(spans), null, pinned = TurnSet(setOf(0)))
         val lines = handoff.evidence.orEmpty().lines()
         assertEquals("User: Defer Copper; keep Indigo first.", lines.first())
         assertTrue(lines.last().contains("Filler turn 11"))
@@ -101,10 +101,10 @@ class LiveHandoffTest {
 
     @Test fun clipKeepsBothEndsAndFits() {
         val text = "START " + "middle ".repeat(500) + "FINISH"
-        val clipped = clipTokens(text, Tokens(20))
+        val clipped = text.clipTokens(Tokens(20))
         assertTrue(clipped.startsWith("START") && clipped.endsWith("FINISH") && clipped.contains("..."))
         assertTrue(estimateTokens(clipped) <= 20)
-        assertEquals("short", clipTokens("short", Tokens(20)))
+        assertEquals("short", "short".clipTokens(Tokens(20)))
     }
 
     @Test fun aMalformedConversationRowInvalidatesTheWholeHandoff() {

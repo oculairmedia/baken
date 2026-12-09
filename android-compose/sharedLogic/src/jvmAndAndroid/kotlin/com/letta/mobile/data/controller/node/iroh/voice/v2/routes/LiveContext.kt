@@ -117,7 +117,7 @@ internal fun interface LiveTranscriptReader {
 
 /** Indices of the turns a model judged essential and that therefore stay verbatim even when old; null: no judgment. */
 internal fun interface LiveEvidenceSelection {
-    suspend fun select(spans: List<TranscriptSpan>, mayRead: () -> Boolean): Set<Int>?
+    suspend fun select(spans: List<TranscriptSpan>, mayRead: () -> Boolean): TurnSet?
 }
 
 /** What one preparation reads: the chat, who the voice is, and the optional judgment of which old turns to keep. */
@@ -158,15 +158,17 @@ internal class LiveContextPreparation(
             if (!mayRead()) return@coroutineScope null
             // A chat that cannot be read, or changed while it was read, costs the excerpt and never the identity.
             val handoff = handoffOf(snapshot, identity, sources, mayRead)
-            if (!mayRead() || handoff.isEmpty && !identity.hasIdentity) return@coroutineScope null
+            if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
             LiveContext(request, digest(snapshot?.toString().orEmpty()), content, mayRead, isAuthorized)
         }
 
+    private fun hasNothingToSay(handoff: LiveHandoff, identity: LiveMeta) = handoff.isEmpty && !identity.hasIdentity
+
     private suspend fun handoffOf(snapshot: JsonArray?, identity: LiveMeta, sources: LiveSources, mayRead: () -> Boolean): LiveHandoff {
         val transcript = snapshot?.let(::parseTranscript) ?: return LiveHandoff(null, null)
         val pinned = if (transcript.spans.isEmpty()) null else sources.selection.select(transcript.spans, mayRead)
-        val composed = composeHandoff(transcript, identity.title.takeIf { request.chat }, budget, pinned.orEmpty())
+        val composed = composeHandoff(transcript, identity.title?.takeIf { request.chat }?.let(::Title), budget, pinned ?: TurnSet.NONE)
         return composed.takeIf { !request.chat || sameSnapshot(sources.rows, snapshot, mayRead) } ?: LiveHandoff(null, null)
     }
 

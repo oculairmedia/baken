@@ -19,7 +19,7 @@ private suspend fun VoiceDecisionModel.selectJevEvidence(
     agent: AgentId,
     spans: List<TranscriptSpan>,
     mayRead: () -> Boolean,
-): Set<Int>? {
+): TurnSet? {
     if (spans.isEmpty()) return null
     val questions = spans.mapIndexed(::retentionQuestion)
     val state = spans.mapIndexed { index, span -> "$index: ${span.render()}" }.joinToString("\n")
@@ -59,9 +59,9 @@ private suspend fun VoiceDecisionModel.boundedJudgement(
         null
     }
 
-private fun retainedTurns(questions: List<VoiceQuestion>, answers: VoiceJudgement.Answered): Set<Int>? {
+private fun retainedTurns(questions: List<VoiceQuestion>, answers: VoiceJudgement.Answered): TurnSet? {
     val scores = questions.map { answers.scores[it.id]?.value ?: return null }
-    return scores.indices.filter { scores[it] >= RETAIN_SCORE }.toSet()
+    return TurnSet(scores.indices.filter { scores[it] >= RETAIN_SCORE })
 }
 
 private const val RETAIN_SCORE = 0.7

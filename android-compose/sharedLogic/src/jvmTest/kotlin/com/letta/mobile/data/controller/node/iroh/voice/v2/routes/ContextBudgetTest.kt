@@ -34,9 +34,9 @@ class ContextBudgetTest {
     }
 
     @Test fun aLargerBudgetKeepsMoreTurnsAndALongerSummary() {
-        val small = composeHandoff(chat, "Billing", ContextBudget.of(100)!!)
-        val normal = composeHandoff(chat, "Billing", ContextBudget.DEFAULT)
-        val large = composeHandoff(chat, "Billing", ContextBudget.of(800)!!)
+        val small = composeHandoff(chat, Title("Billing"), ContextBudget.of(100)!!)
+        val normal = composeHandoff(chat, Title("Billing"), ContextBudget.DEFAULT)
+        val large = composeHandoff(chat, Title("Billing"), ContextBudget.of(800)!!)
         assertTrue(lines(small).size < lines(normal).size, "${lines(small).size} < ${lines(normal).size}")
         assertTrue(lines(normal).size < lines(large).size, "${lines(normal).size} < ${lines(large).size}")
         assertTrue(small.tokens < normal.tokens && normal.tokens < large.tokens)
@@ -46,7 +46,7 @@ class ContextBudgetTest {
     @Test fun everyBudgetIsRespectedAndTheNewestTurnIsAlwaysPresent() {
         for (tokens in listOf(40, 60, 100, 200, 400, 1000, 4000)) {
             val budget = ContextBudget.of(tokens)!!
-            val handoff = composeHandoff(chat, "Billing", budget)
+            val handoff = composeHandoff(chat, Title("Billing"), budget)
             assertTrue(handoff.tokens <= budget.maxTokens, "$tokens: ${handoff.tokens}")
             assertTrue(Tokens.of(handoff.evidence.orEmpty()) <= budget.evidence, "$tokens evidence")
             assertTrue(Tokens.of(handoff.summary.orEmpty()) <= budget.summary, "$tokens summary")
@@ -58,7 +58,7 @@ class ContextBudgetTest {
     }
 
     @Test fun aSmallBudgetStillSaysWhatTheChatWasAbout() {
-        val handoff = composeHandoff(chat, "Billing", ContextBudget.of(60)!!)
+        val handoff = composeHandoff(chat, Title("Billing"), ContextBudget.of(60)!!)
         assertTrue(handoff.summary.orEmpty().contains("Billing"), handoff.summary)
     }
 
