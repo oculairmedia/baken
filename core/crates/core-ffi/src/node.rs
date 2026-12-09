@@ -2,7 +2,7 @@
 
 use std::future::Future;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use core_proto::crypto::NodeKey;
 use core_store::Store as _;
 use core_store_sqlite::SqliteStore;
 use tokio::runtime::Handle;
-use tokio::sync::broadcast;
+use tokio::sync::{OwnedMutexGuard, broadcast, oneshot};
 
 use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
@@ -63,7 +63,7 @@ pub struct CoreNode {
     transport: Transport,
     host: Arc<dyn RuntimeHost>,
     hooks: Arc<dyn PlatformHooks>,
-    lifecycle: tokio::sync::Mutex<()>,
+    lifecycle: Arc<tokio::sync::Mutex<()>>,
     running: Mutex<Option<Arc<Running>>>,
     events: broadcast::Sender<NodeEvent>,
 }
@@ -144,6 +144,38 @@ impl CoreNode {
     }
 }
 
+// Field order keeps the lifecycle guard held while an undelivered store is closed.
+struct PreparedNodeStore {
+    store: SqliteStore,
+    lifecycle: OwnedMutexGuard<()>,
+}
+
+// UniFFI can poll start on a foreign executor before the node has a Tokio runtime.
+async fn prepare_node_store(
+    data_dir: PathBuf,
+    lifecycle: OwnedMutexGuard<()>,
+) -> Result<PreparedNodeStore, CoreError> {
+    let (ready, result) = oneshot::channel();
+    std::thread::Builder::new()
+        .name("baken-store-open".into())
+        .spawn(move || {
+            let prepared =
+                open_node_store(&data_dir).map(|store| PreparedNodeStore { store, lifecycle });
+            let _ = ready.send(prepared);
+        })
+        .map_err(|error| CoreError::Store {
+            detail: format!("store worker: {error}"),
+        })?;
+    result.await.map_err(|_| CoreError::Stopped)?
+}
+
+fn open_node_store(data_dir: &Path) -> Result<SqliteStore, CoreError> {
+    std::fs::create_dir_all(data_dir).map_err(|error| CoreError::Store {
+        detail: format!("data dir: {error}"),
+    })?;
+    Ok(SqliteStore::open(data_dir.join(STORE_FILE))?)
+}
+
 fn parse_bind(text: &str) -> Result<SocketAddr, CoreError> {
     text.parse()
         .map_err(|_| CoreError::invalid(format!("not an ip:port: {text}")))
@@ -185,7 +217,7 @@ impl CoreNode {
             transport,
             host,
             hooks,
-            lifecycle: tokio::sync::Mutex::new(()),
+            lifecycle: Arc::new(tokio::sync::Mutex::new(())),
             running: Mutex::new(None),
             events,
         }))
@@ -197,9 +229,10 @@ impl CoreNode {
     /// # Errors
     ///
     /// [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
-    /// [`CoreError::Store`], [`CoreError::Transport`] when the endpoint cannot bind.
+    /// [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
+    /// locked, and [`CoreError::Transport`] when the endpoint cannot bind.
     pub async fn start(&self) -> Result<String, CoreError> {
-        let _lifecycle = self.lifecycle.lock().await;
+        let lifecycle = Arc::clone(&self.lifecycle).lock_owned().await;
         if self.current().is_ok() {
             return Err(CoreError::AlreadyRunning);
         }
@@ -207,10 +240,11 @@ impl CoreNode {
         let key = Arc::new(NodeKey::from_seed(&secret));
         let id = key.node_id();
         let config = self.config(key);
-        std::fs::create_dir_all(&config.data_dir).map_err(|error| CoreError::Store {
-            detail: format!("data dir: {error}"),
-        })?;
-        let store = Arc::new(SqliteStore::open(config.data_dir.join(STORE_FILE))?);
+        let PreparedNodeStore {
+            store,
+            lifecycle: _lifecycle,
+        } = prepare_node_store(config.data_dir.clone(), lifecycle).await?;
+        let store = Arc::new(store);
         let late = Arc::new(LateCarrier::new(id));
         let carrier: Arc<dyn Carrier> = match &self.transport {
             Transport::InProcess { network } => {

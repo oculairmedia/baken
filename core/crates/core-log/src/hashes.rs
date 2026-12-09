@@ -1,12 +1,13 @@
 //! The log's hash functions: BLAKE3 derive-key contexts (through `core_proto::crypto`), plain
-//! BLAKE3 for payloads, SHA-256 for the checkpoint manifest and git object ids.
+//! BLAKE3 for payloads, SHA-256 for checkpoint manifests, and Git object IDs in the
+//! repository's specified format.
 //!
 //! This module and `core_proto::crypto` are the only places that name a hash library.
 
 use core_proto::crypto::{blake3_hash, derive_key};
 use core_proto::{AgentId, Epoch};
 use core_store::{BlobHash, DivergenceId, EntryHash, LogId};
-use sha1::Digest as _;
+use sha2::Digest as _;
 
 /// Context of `entry_hash`: the 168-byte header.
 pub const CTX_LOG_ENTRY: &str = "baken 2026-11-26 log entry v1";
@@ -124,14 +125,34 @@ impl GitAlgo {
     }
 }
 
+/// Git's SHA-1 collision detector rejected an object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Git object hash collision")]
+pub struct GitOidCollision;
+
 /// Git's object id of a raw object: the hash of `"<type> <len>\0" ‖ content`.
-#[must_use]
-pub fn git_oid(algo: GitAlgo, type_name: &str, content: &[u8]) -> Vec<u8> {
-    let mut framed = format!("{type_name} {}\0", content.len()).into_bytes();
-    framed.extend_from_slice(content);
+///
+/// # Errors
+///
+/// A detected SHA-1 collision is rejected. Other SHA-1 objects keep their standard Git IDs.
+pub fn git_oid(algo: GitAlgo, type_name: &str, content: &[u8]) -> Result<Vec<u8>, GitOidCollision> {
+    let header = format!("{type_name} {}\0", content.len());
     match algo {
-        GitAlgo::Sha1 => sha1::Sha1::digest(&framed).to_vec(),
-        GitAlgo::Sha256 => sha2::Sha256::digest(&framed).to_vec(),
+        GitAlgo::Sha1 => {
+            let mut hasher = sha1dc::Hasher::new();
+            hasher.update(header.as_bytes());
+            hasher.update(content);
+            hasher
+                .finalize()
+                .map(|digest| digest.to_bytes().to_vec())
+                .map_err(|_| GitOidCollision)
+        }
+        GitAlgo::Sha256 => {
+            let mut hasher = sha2::Sha256::new();
+            hasher.update(header.as_bytes());
+            hasher.update(content);
+            Ok(hasher.finalize().to_vec())
+        }
     }
 }
 
@@ -143,8 +164,12 @@ mod tests {
     fn git_blob_oid_matches_git() {
         // `printf 'hello\n' | git hash-object --stdin`
         assert_eq!(
-            hex::encode(git_oid(GitAlgo::Sha1, "blob", b"hello\n")),
+            hex::encode(git_oid(GitAlgo::Sha1, "blob", b"hello\n").expect("valid blob")),
             "ce013625030ba8dba906f756967f9e9ca394464a"
+        );
+        assert_eq!(
+            hex::encode(git_oid(GitAlgo::Sha256, "blob", b"hello\n").expect("valid blob")),
+            "2cf8d83d9ee29543b34a87727421fdecb7e3f3a183d337639025de576db9ebb4"
         );
     }
 

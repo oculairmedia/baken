@@ -911,7 +911,9 @@ fn git_objects(f: &Fields<'_>) -> Result<Payload, ShapeError> {
                     .ok_or_else(|| ShapeError::Invalid("unknown git object type".into()))?;
                 let oid = as_bytes(oid, 2)?.to_vec();
                 let content = as_bytes(content, 2)?.to_vec();
-                if git_oid(algo, type_name, &content) != oid {
+                let computed = git_oid(algo, type_name, &content)
+                    .map_err(|error| ShapeError::Invalid(error.to_string()))?;
+                if computed != oid {
                     return Err(ShapeError::Invalid("git object id mismatch".into()));
                 }
                 Ok(GitObject { oid, kind, content })
