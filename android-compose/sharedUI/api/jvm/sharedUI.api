@@ -7666,6 +7666,7 @@ public final class com/letta/mobile/ui/settings/ConnectionTest$Testing : com/let
 
 public final class com/letta/mobile/ui/settings/CoreNodeDiagnosticsKt {
 	public static final fun rememberCoreNodeDiagnostics (Lkotlinx/coroutines/flow/Flow;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/data/settings/SettingsContribution;
+	public static final fun rememberCoreNodeSettings (Lcom/letta/mobile/data/settings/CoreNodeSettings;Landroidx/compose/runtime/Composer;I)Ljava/util/List;
 }
 
 public final class com/letta/mobile/ui/settings/HostAppearanceBindingKt {

@@ -2,6 +2,8 @@ package com.letta.mobile
 
 import com.letta.mobile.crash.CrashReporter
 import com.letta.mobile.data.canvas.NotebookLocalStore
+import com.letta.mobile.data.node.core.CoreNodeActivation
+import com.letta.mobile.data.settings.CoreNodeSettings
 import com.letta.mobile.data.session.ProcessScope
 import com.letta.mobile.startup.AppStartupCoordinator
 import com.letta.mobile.util.EncryptedPrefsHelper
@@ -10,13 +12,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * Constructor-injected Application collaborators.
- *
- * `@HiltAndroidApp` cannot take a constructor; the Application field-injects
- * this facade so production logic stays constructor-testable (letta-mobile-l2ew9.2).
- *
- * [encryptedPrefsHelper] is retained as a constructor dep so Hilt eagerly
- * creates the syf4 static-bridge singleton during Application injection.
+ * Constructor-injected Application collaborators. `@HiltAndroidApp` cannot take a constructor; the Application
+ * field-injects this facade so production logic stays constructor-testable. [encryptedPrefsHelper] is
+ * retained as a constructor dep so Hilt eagerly creates the syf4 static-bridge singleton during
+ * Application injection. [coreNode] runs while [coreNodeSettings]' switch is on.
  */
 @Singleton
 class LettaApplicationDependencies @Inject constructor(
@@ -27,4 +26,6 @@ class LettaApplicationDependencies @Inject constructor(
     val notebookLocalStore: NotebookLocalStore,
     /** The process-lifetime scope; the flight record's writer runs in it. */
     @param:ProcessScope val processScope: CoroutineScope,
+    val coreNode: CoreNodeActivation,
+    val coreNodeSettings: CoreNodeSettings,
 )

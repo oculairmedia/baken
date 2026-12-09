@@ -197,6 +197,8 @@ kotlin {
                 // The Java automerge artifact has no Android .so files; its matching
                 // native libraries ship separately in the upstream Android AAR.
                 implementation("org.automerge:androidnative:0.0.9")
+                // The process-wide started state the phone's core node reports as its foreground.
+                implementation(libs.androidx.lifecycle.process)
             }
         }
 
