@@ -9,6 +9,14 @@
     <string name="run_status_approval">Waiting for your approval</string>
     <string name="run_status_working">Working…</string>
     <string name="run_status_retrying">Retrying…</string>
+    <!-- Expectation-setting line under the phase: what the person will (not) see while it lasts. -->
+    <string name="run_status_hint_waiting">There may be no new messages while it generates.</string>
+    <string name="run_status_hint_tool">The conversation may stay quiet until the tool returns.</string>
+    <string name="run_status_hint_command">The conversation may stay quiet until the command finishes.</string>
+    <string name="run_status_hint_approval">The run is paused until you answer.</string>
+    <string name="run_status_hint_unreported">A run is active, but no current step was reported.</string>
+    <!-- Spoken on the phase spinner and shown when hovering it: the line is a report, not a progress bar. -->
+    <string name="run_status_latest_phase">This is the latest reported phase, not a live progress indicator.</string>
     <!-- Retry with attempt counts and the seconds left: "Retrying (2/5) in 4 s". -->
     <string name="run_status_retry_in">Retrying (%1$d/%2$d) in %3$d s</string>
     <string name="run_status_retry_now">Retrying (%1$d/%2$d)…</string>

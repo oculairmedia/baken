@@ -112,8 +112,17 @@ internal object LettaCodeDeliveryGates {
     /** `client_preferences` on `create_message` (letta-code 0.34.0). */
     private val CLIENT_PREFERENCES = PluginSemVer(major = 0, minor = 34, patch = 0)
 
+    /** `input_accepted` for every `create_message` that carries a `request_id` (letta-code 0.32.0). */
+    private val INPUT_ACKNOWLEDGEMENT = PluginSemVer(major = 0, minor = 32, patch = 0)
+
     /** `input.terminal_consumer_id` with `turn_finished_ack` (letta-code 0.34.8). */
     private val DURABLE_TERMINAL = PluginSemVer(major = 0, minor = 34, patch = 8)
+
+    /**
+     * True when [server] answers every acknowledged input, so a missing `input_accepted` means
+     * delivery is unconfirmed rather than an older host that never sends one.
+     */
+    fun acknowledgesInputs(server: AppServerInfoData?): Boolean = server.isAtLeast(INPUT_ACKNOWLEDGEMENT)
 
     fun supportsClientPreferences(server: AppServerInfoData?): Boolean = server.isAtLeast(CLIENT_PREFERENCES)
 

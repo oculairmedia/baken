@@ -20,7 +20,11 @@ Timeline (wall ms, delta from the last voiced input sample; MISSING when not obs
                        at its output-timestamp wall time
 Comparison is at turn / reply-item / decoded-audio level, never byte-level on Opus frames.
 """
-import json, os, sys, wave, urllib.request, uuid
+import json, os, sys, wave
+from pathlib import Path
+
+from reference_paths import descendant, run_output
+from reference_stt import transcription_check
 import numpy as np
 
 LOUD = 0.02
@@ -29,7 +33,12 @@ GROUP_GAP_MS = 8000   # quiet that ends the reply to this turn (later audio is r
 
 def opt(k, d=None):
     a = sys.argv
-    return a[a.index(k) + 1] if k in a else d
+    if k not in a:
+        return d
+    index = a.index(k) + 1
+    if index == len(a) or a[index].startswith("--"):
+        raise SystemExit(f"{k} requires a value")
+    return a[index]
 
 
 def wav_write(path, pcm_f32, sr_in, sr_out=24000):
@@ -37,22 +46,14 @@ def wav_write(path, pcm_f32, sr_in, sr_out=24000):
         pcm_f32 = np.zeros(1, np.float32)
     n = int(round(pcm_f32.size * sr_out / sr_in))
     x = np.interp(np.linspace(0, pcm_f32.size - 1, n), np.arange(pcm_f32.size), pcm_f32)
-    with wave.open(path, "wb") as w:
+    with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr_out)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
 
 
-def stt(url, path):
-    b = uuid.uuid4().hex
-    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"r.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode() \
-        + open(path, "rb").read() + f"\r\n--{b}\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n--{b}--\r\n".encode()
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}"})
-    return json.loads(urllib.request.urlopen(req, timeout=60).read()).get("text", "")
-
-
 def main():
-    rd = sys.argv[1]
-    c = json.load(open(os.path.join(rd, "capture.json")))
+    rd = Path(sys.argv[1]).resolve(strict=True)
+    c = json.loads(descendant(rd, "capture.json").read_text(encoding="utf-8"))
     run = c["run"]; sr = c["renderedSr"] or 48000
     t0 = run["question_wall"]["lastVoiced"]
     rel = lambda t: None if t is None else round(t - t0)
@@ -112,8 +113,8 @@ def main():
         **({"context_frame": fr["f"], "context_sr": sr} if fr else {}))
 
     # reply audio windows
-    rpcm = np.frombuffer(open(os.path.join(rd, "rendered.s16"), "rb").read(), "<i2").astype(np.float32) / 32768
-    dpcm = np.frombuffer(open(os.path.join(rd, "decoded.s16"), "rb").read(), "<i2").astype(np.float32) / 32768
+    rpcm = np.frombuffer(descendant(rd, "rendered.s16").read_bytes(), "<i2").astype(np.float32) / 32768
+    dpcm = np.frombuffer(descendant(rd, "decoded.s16").read_bytes(), "<i2").astype(np.float32) / 32768
     # reply window: after the last voiced input sample, up to 1.5 s after the last loud frame
     def window(meta, pcm):
         loud = [x["t"] for x in meta if x["t"] > t0 and x["rms"] > LOUD]
@@ -130,8 +131,11 @@ def main():
             off += n
         return np.concatenate(keep) if keep else np.zeros(0, np.float32)
     rw, dw = window(rm, rpcm), window(dm, dpcm)
-    wav_write(os.path.join(rd, "reply_rendered.wav"), rw, sr)
-    wav_write(os.path.join(rd, "reply_decoded.wav"), dw, sr)   # decoder outputs at the context rate
+    with run_output(rd, "reply_rendered.wav") as path:
+        wav_write(path, rw, sr)
+        rendered_wav = path.read_bytes()
+    with run_output(rd, "reply_decoded.wav") as path:
+        wav_write(path, dw, sr)  # decoder outputs at the context rate
 
     # reply items (server ledger) and model text after the turn
     helper_all = [{"t": rel(j["t"]), **{k: (v[:300] if isinstance(v, str) else v) for k, v in j["d"].items()}}
@@ -166,13 +170,9 @@ def main():
            "page_events": [{"t": rel(e["wall"]), "kind": e["kind"], **{k: v for k, v in e.items() if k in ("route", "why", "ok", "ms", "frames", "error", "handshake_ms", "seed_s", "from", "to", "origin")}}
                            for e in hf if e["kind"] in ("capture_start", "capture_end", "triage", "mode", "call_ready", "seed", "live_gate_open", "latency", "call_end", "helper", "ack_spoken")]}
     import hashlib
-    out["reply_audio"]["sha256_rendered_wav"] = hashlib.sha256(open(os.path.join(rd, "reply_rendered.wav"), "rb").read()).hexdigest()
+    out["reply_audio"]["sha256_rendered_wav"] = hashlib.sha256(rendered_wav).hexdigest()
     url = opt("--stt", "http://127.0.0.1:8882/v1/audio/transcriptions")
-    try:
-        out["stt_check"] = {"engine": url, "reply_rendered": stt(url, os.path.join(rd, "reply_rendered.wav")),
-                            "note": "machine check only; needs a human listen"}
-    except Exception as e:  # noqa: BLE001
-        out["stt_check"] = {"engine": url, "error": str(e)}
+    out["stt_check"] = transcription_check(url, rendered_wav)
     # ---- machine verdict (a human listen is still required) ----
     import re
     reply_end = None
@@ -196,7 +196,8 @@ def main():
     out["verdict"] = {"machine": "PASS" if all(checks.values()) else "FAIL", "checks": checks, "repeated_6grams": dup_grams,
                       "reply_text": reply_text.strip(), "reply_end_ms": rel(reply_end) if reply_end else None,
                       "late_unprompted_audio_ms": late, "human_listen": "REQUIRED (not yet done)"}
-    json.dump(out, open(os.path.join(rd, "trace.json"), "w"), indent=1)
+    with run_output(rd, "trace.json") as path:
+        path.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(json.dumps({"timeline": {k: v.get("delta_ms", "MISSING") for k, v in ev.items()}, "verdict": out["verdict"]["machine"],
                       "checks": out["verdict"]["checks"], "late": out["verdict"]["late_unprompted_audio_ms"],
                       "stt": out["stt_check"].get("reply_rendered")}, indent=1))

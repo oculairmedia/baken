@@ -39,10 +39,10 @@ def check_link(url: str, api_root: Path) -> str | None:
     relative = unquote(parsed.path[len(base):]).lstrip("/")
     root = api_root.resolve()
     target = (root / relative).resolve()
+    if target.is_relative_to(root) and target.is_dir():
+        target = (target / "index.html").resolve()
     if not target.is_relative_to(root):
         return "path escapes the generated API directory"
-    if target.is_dir():
-        target /= "index.html"
     if not target.is_file():
         return "page is absent from generated API documentation"
     if parsed.fragment:
@@ -52,8 +52,8 @@ def check_link(url: str, api_root: Path) -> str | None:
     return None
 
 
-def check_document(repo: Path, relative: str, api_root: Path):
-    urls = published_links((repo / relative).read_text(encoding="utf-8"))
+def check_document(document: Path, relative: str, api_root: Path):
+    urls = published_links(document.read_text(encoding="utf-8"))
     errors = []
     for url in urls:
         if error := check_link(url, api_root):
@@ -62,12 +62,20 @@ def check_document(repo: Path, relative: str, api_root: Path):
 
 
 def check_documents(repo: Path, api_root: Path):
+    repo = repo.resolve()
     tracked = subprocess.check_output(
-        ["git", "-C", str(repo), "ls-files", "-z", "--", "*.md"],
+        ["git", "ls-files", "-z", "--", "*.md"], cwd=repo,
     ).decode("utf-8").split("\0")
-    results = [check_document(repo, name, api_root) for name in filter(None, tracked)
-               if (repo / name).is_file()]
-    return sum(count for count, _ in results), [error for _, errors in results for error in errors]
+    count, errors = 0, []
+    for relative in filter(None, tracked):
+        document = (repo / relative).resolve()
+        if not document.is_relative_to(repo):
+            errors.append(f"{relative}: document escapes the repository")
+        elif document.is_file():
+            checked, findings = check_document(document, relative, api_root)
+            count += checked
+            errors.extend(findings)
+    return count, errors
 
 
 def main() -> int:

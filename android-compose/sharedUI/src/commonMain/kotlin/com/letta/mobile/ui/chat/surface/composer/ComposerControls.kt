@@ -230,8 +230,9 @@ internal fun ComposerShowCanvasButton(onShowCanvas: () -> Unit) {
  * its seat widens and pushes that neighbour left, on the chips' timing, and leaves the same way. Under
  * reduced motion both are a plain cut. [leadingGap] is the gap to that neighbour, inside the seat so it
  * comes and goes with Send; [seat] is the square Send centres in (the Touch bar's larger touch target).
- * Stop always shows while it applies. A pending stop reads "stopping" and a second press is the owner's
- * local force-clear. A send plays the launch cue and a stop a plain confirm on hosts with haptics.
+ * Stop always shows while it applies. A pending stop reads "stopping"; a press within
+ * [INTERRUPT_COOLDOWN_MS] of the last accepted Stop is ignored ([InterruptCooldown]), and a second press
+ * after that is the owner's local force-clear. A send plays the launch cue and a stop a plain confirm on hosts with haptics.
  */
 @Composable
 internal fun ComposerActionButton(
@@ -259,7 +260,6 @@ internal fun ComposerActionButton(
 @Composable
 private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
     val enabled = stops || model.decisions.sendEnabled
-    val haptics = LocalHaptics.current
     val colors = actionButtonColors(stops = stops, enabled = enabled)
     val scale by animateFloatAsState(
         targetValue = if (enabled) 1f else DisabledActionScale,
@@ -267,10 +267,7 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
         label = "composerActionScale",
     )
     Surface(
-        onClick = {
-            haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
-            model.runAction()
-        },
+        onClick = rememberActionPress(model, stops),
         enabled = enabled,
         modifier = Modifier
             .size(LettaDimens.Control.actionButton)
@@ -284,13 +281,34 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
         contentColor = colors.second,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (stops) Lucide.Square else Lucide.ArrowUp,
-                contentDescription = actionDescription(stops, model.decisions.stopping),
-                modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else LettaDimens.Control.icon),
-            )
+            ComposerActionIcon(stops = stops, stopping = model.decisions.stopping)
         }
     }
+}
+
+/**
+ * What a press of the action button does: the cue, then [ComposerModel.runAction]. A Stop inside the
+ * cooldown of the last one is a double-tap: ignored, not a second abort.
+ */
+@Composable
+private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Unit {
+    val haptics = LocalHaptics.current
+    val interruptCooldown = remember { InterruptCooldown() }
+    return {
+        if (!stops || interruptCooldown.admit()) {
+            haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
+            model.runAction()
+        }
+    }
+}
+
+@Composable
+private fun ComposerActionIcon(stops: Boolean, stopping: Boolean) {
+    Icon(
+        imageVector = if (stops) Lucide.Square else Lucide.ArrowUp,
+        contentDescription = actionDescription(stops, stopping),
+        modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else LettaDimens.Control.icon),
+    )
 }
 
 /**

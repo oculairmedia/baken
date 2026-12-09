@@ -9,6 +9,15 @@ rive-runtime (state machine, data binding)
   -> JNA -> Skia bitmap -> an ordinary Compose node (RiveDesktopSurface)
 ```
 
+**Pipelined readback (Windows, opt-in by symbol):** the live frame loop calls
+`rive_bridge_render_pipelined`, which draws into the same offscreen texture but copies it into one
+of two staging slots and hands back the *previous* render's pixels - its copy completed a frame
+ago, so the CPU map does not stall the GPU pipeline on this frame's work. The first render after a
+target is created or resized blocks once (there is no previous copy) and its frame is then shown
+twice, for one frame interval. `rive_bridge_render` is unchanged and stays this frame's pixels;
+still captures use it. Older DLLs simply lack the symbol, and the Kotlin side falls back to the
+synchronous render.
+
 **Why the Rive Renderer specifically:** vector feathering (soft glow, blur) only exists in Rive's
 own GPU renderer. Skia-backed bridges (e.g. Rive-CMP's desktop target) and the web runtime's
 Canvas2D build silently draw feathered art flat.

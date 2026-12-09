@@ -30,7 +30,7 @@ core-membership = { path = "crates/core-membership" }
 fixedbitset = { version = "0.5.9", default-features = false }
 backon = { version = "1.6.0", default-features = false }
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
-sha1 = { version = "0.10", default-features = false }
+sha1dc = { version = "=0.1.5", default-features = false }
 sha2 = { version = "0.10", default-features = false }
 bytes = "1"
 tokio = { version = "1", default-features = false }

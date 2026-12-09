@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import copy
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from capture_paths import read_manifest, read_review  # noqa: E402
 from validate_review import manifest_digest, validate  # noqa: E402
 
 REF = {"url": "https://mobbin.com/screens/abc", "app": "Linear", "pattern": "One New button in the sidebar header"}
@@ -66,6 +69,76 @@ def good_review() -> dict:
         ],
         "topFindings": ["F-home-new"],
     }
+
+
+class CapturedPathsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def test_capture_reads_only_manifest_and_images_inside_the_artifact(self) -> None:
+        capture = self.root / "capture"
+        capture.mkdir()
+        capture_manifest = capture / "manifest.json"
+        data = manifest()
+        capture_manifest.write_text(json.dumps(data), encoding="utf-8")
+        for screen in data["screens"]:
+            png = capture / screen["png"]
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b"image fixture")
+        self.assertEqual(read_manifest(capture_manifest, capture), data)
+
+        outside = self.root / "sidecar.json"
+        outside.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_manifest(outside, capture)
+
+        png = capture / data["screens"][0]["png"]
+        png.unlink()
+        try:
+            png.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_manifest(capture_manifest, capture)
+
+    def test_explicit_manifest_can_be_digested_without_image_files(self) -> None:
+        standalone = self.root / "standalone.json"
+        data = manifest()
+        standalone.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(read_manifest(standalone, None), data)
+        with self.assertRaisesRegex(ValueError, "Missing capture image"):
+            read_manifest(standalone, self.root)
+
+    def test_explicit_files_reject_leaf_links_outside_their_parent(self) -> None:
+        selected = self.root / "chosen"
+        selected.mkdir()
+        outside = self.root / "elsewhere.json"
+        outside.write_text("{}", encoding="utf-8")
+        alias = selected / "chosen.json"
+        try:
+            alias.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        for reader in (read_manifest, read_review):
+            with self.subTest(reader=reader.__name__):
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    reader(alias, None)
+
+    def test_explicit_review_is_allowed_and_automated_reviews_stay_inside_their_root(self) -> None:
+        reviews = self.root / "reviews"
+        reviews.mkdir()
+        outside = self.root / "explicit-review.json"
+        outside.write_text("{}", encoding="utf-8")
+        self.assertEqual(read_review(outside, None), {})
+        selected = reviews / "selected.json"
+        try:
+            selected.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            read_review(selected, reviews)
 
 
 class ValidateReviewTest(unittest.TestCase):

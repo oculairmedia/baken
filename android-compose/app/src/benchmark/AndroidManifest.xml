@@ -2,9 +2,12 @@
 <!-- The benchmark build only: it is minified exactly like release, so the native probes see what R8 did. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Profile runs can stage live credentials. Keep benchmark installations out of cloud backup. -->
+    <!-- Profile runs can stage live credentials. Keep benchmark installations out of cloud backup.
+         The network security config of the app decides cleartext on current Android; this only
+         stops the legacy platform default from allowing it. -->
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         tools:replace="android:allowBackup">
         <activity
             android:name="com.letta.mobile.probes.NativeProbeActivity"

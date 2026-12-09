@@ -20,7 +20,9 @@ Needs psutil. On Linux run it inside an X session (xvfb-run ... dbus-run-session
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -162,6 +164,25 @@ def best_of(runs: list[dict[str, float]]) -> dict[str, float]:
     return {key: min(run[key] for run in runs if key in run) for key in keys}
 
 
+def positive_finite(value: object) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+
+
+def cpu_ratio(run: dict[str, float]) -> float | None:
+    """One session's route-walk CPU over its own reference CPU, when both were measured."""
+    route, reference = run.get("frames.route-walk.cpu_ms"), run.get("reference.cpu_ms")
+    return route / reference if positive_finite(route) and positive_finite(reference) else None
+
+
+def best_of_normalized(runs: list[dict[str, float]]) -> dict[str, float]:
+    """Pair each session with its own CPU reference before selecting the best ratio."""
+    metrics = best_of(runs)
+    ratios = [cpu_ratio(run) for run in runs]
+    if runs and None not in ratios:
+        metrics["frames.route-walk.cpu_reference_ratio"] = min(ratios)
+    return metrics
+
+
 def summary_table(metrics: dict[str, float], runs: int, platform: str) -> str:
     rows = [f"### Desktop native perf ({platform}, best of {runs})", "", "| metric | value |", "|---|---|"]
     rows += [f"| `{key}` | {value:g} |" for key, value in metrics.items() if not key.endswith(".count")]
@@ -275,6 +296,38 @@ def print_core_identity_summary(report: dict, runs: int) -> None:
             handle.write(text)
 
 
+def reference_workload() -> float:
+    data = bytes(range(256)) * 4096
+    start = time.process_time()
+    for _ in range(4096):
+        hashlib.sha256(data).digest()
+    return round((time.process_time() - start) * 1000, 3)
+
+
+def measure_runs(options: argparse.Namespace, exe: pathlib.Path) -> list[dict[str, float]]:
+    runs = []
+    for index in range(options.runs):
+        evidence = options.evidence / f"run-{index + 1}"
+        reference = [reference_workload()] if options.reference_diagnostic else []
+        result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home"))
+        if options.reference_diagnostic:
+            reference.append(reference_workload())
+        flat = flatten(result)
+        if reference:
+            flat["diagnostic.reference_cpu_ms"] = statistics.mean(reference)
+            flat["diagnostic.reference_before_cpu_ms"], flat["diagnostic.reference_after_cpu_ms"] = reference
+        runs.append(flat)
+        print(f"run {index + 1}: " + ", ".join(f"{k}={v:g}" for k, v in flat.items() if not k.endswith(".count")))
+    return runs
+
+
+def append_step_summary(table: str) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(table)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=pathlib.Path)
@@ -284,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
     parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
+    parser.add_argument("--reference-diagnostic", action="store_true")
     options = parser.parse_args(argv)
     if options.runs < 1:
         parser.error("--runs must be positive")
@@ -291,22 +345,13 @@ def main(argv: list[str] | None = None) -> int:
     exe = options.exe.resolve()
     if options.core_identity_ab:
         return report_core_identity_ab(options, exe)
-    runs = []
-    for index in range(options.runs):
-        evidence = options.evidence / f"run-{index + 1}"
-        result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home"))
-        flat = flatten(result)
-        runs.append(flat)
-        print(f"run {index + 1}: " + ", ".join(f"{k}={v:g}" for k, v in flat.items() if not k.endswith(".count")))
+    runs = measure_runs(options, exe)
     metrics = best_of(runs)
     out = {"platform": options.platform, "runs": runs, "metrics": metrics}
     (options.evidence / "perf.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     table = summary_table(metrics, len(runs), options.platform)
     print(table)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a", encoding="utf-8") as handle:
-            handle.write(table)
+    append_step_summary(table)
     return 0
 
 

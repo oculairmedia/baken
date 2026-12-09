@@ -17,7 +17,8 @@ class ApiDocLinksTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name) / "fixture repository"
+        self.root.mkdir()
         self.api = self.root / "api"
         self.api.mkdir()
         (self.api / "index.html").write_text("<h1>API</h1>", encoding="utf-8")

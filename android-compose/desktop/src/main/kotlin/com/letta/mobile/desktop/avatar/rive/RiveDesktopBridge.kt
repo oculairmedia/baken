@@ -25,6 +25,8 @@ internal interface RiveBridgeNative : Library {
     fun rive_bridge_advance(bridge: Pointer, seconds: Float)
     fun riveBridgeAdvanceIsActive(bridge: Pointer, seconds: Float): Int
     fun rive_bridge_render(bridge: Pointer, width: Int, height: Int, clearArgb: Int, rgbaOut: Pointer): Int
+    /** `rive_bridge_render_pipelined`, bound by the library's function mapper (see [BridgeExport.PIPELINED_RENDER]). */
+    fun riveBridgeRenderPipelined(bridge: Pointer, width: Int, height: Int, clearArgb: Int, rgbaOut: Pointer): Int
     fun rive_bridge_pointer(bridge: Pointer, kind: Int, x: Float, y: Float)
     fun rive_bridge_fire_trigger(bridge: Pointer, name: String): Int
     fun rive_bridge_set_number(bridge: Pointer, name: String, value: Float): Int
@@ -52,13 +54,17 @@ internal interface RiveBridgeNative : Library {
             Native.load(
                 PATH ?: error("Native Rive renderer missing; set -Drive.bridge.path"),
                 RiveBridgeNative::class.java,
-                mapOf(Library.OPTION_FUNCTION_MAPPER to ADVANCE_ACTIVITY_MAPPER),
+                mapOf(Library.OPTION_FUNCTION_MAPPER to BRIDGE_NAME_MAPPER),
             )
         }
 
-        private val ADVANCE_ACTIVITY_MAPPER = FunctionMapper { _, method ->
-            if (method.name == "riveBridgeAdvanceIsActive") BridgeExport.ADVANCE_ACTIVITY.symbol else method.name
-        }
+        /** The camelCase Kotlin names of the newer exports, and the C symbols they bind to. */
+        private val CAMEL_CASE_EXPORTS = mapOf(
+            "riveBridgeAdvanceIsActive" to BridgeExport.ADVANCE_ACTIVITY.symbol,
+            "riveBridgeRenderPipelined" to BridgeExport.PIPELINED_RENDER.symbol,
+        )
+
+        private val BRIDGE_NAME_MAPPER = FunctionMapper { _, method -> CAMEL_CASE_EXPORTS[method.name] ?: method.name }
 
         /** Checks whether [export] exists, so newer Kotlin can run against an older bridge DLL. */
         private fun exports(export: BridgeExport): Boolean = PATH != null &&
@@ -73,6 +79,9 @@ internal interface RiveBridgeNative : Library {
         val ARTBOARD_BY_NAME: Boolean by lazy { exports(BridgeExport.LOAD_ARTBOARD) }
 
         val ADVANCE_ACTIVITY: Boolean by lazy { exports(BridgeExport.ADVANCE_ACTIVITY) }
+
+        /** `rive_bridge_render_pipelined`: the live frame loop's stall-free readback. */
+        val PIPELINED_RENDER: Boolean by lazy { exports(BridgeExport.PIPELINED_RENDER) }
     }
 }
 
@@ -131,6 +140,7 @@ internal enum class BridgeExport(val symbol: String) {
     VM_GET_NUMBER("rive_bridge_vm_get_number"),
     VM_NUMBER_NAMES("rive_bridge_vm_number_names"),
     ADVANCE_ACTIVITY("rive_bridge_advance_is_active"),
+    PIPELINED_RENDER("rive_bridge_render_pipelined"),
 }
 
 /** Names the state machine and optional artboard loaded by [RiveDesktopScene.load]; old DLLs require the default artboard. */

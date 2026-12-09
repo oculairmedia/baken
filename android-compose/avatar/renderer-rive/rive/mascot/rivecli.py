@@ -25,6 +25,14 @@ def rive_bin():
     return exe if os.path.exists(exe) else "rive"
 
 
+def same_file(path, other):
+    """Compare directory entries and aliases, including hard links."""
+    try:
+        return os.path.samefile(path, other)
+    except FileNotFoundError:
+        return os.path.realpath(path) == os.path.realpath(other)
+
+
 def animation_duration(document, name):
     """The duration in frames of the LinearAnimation called `name`, or 0 when there is none."""
     m = re.search(r'<LinearAnimation[^>]*\bduration="(\d+)"[^>]*\bname="%s" id=' % re.escape(name), document)

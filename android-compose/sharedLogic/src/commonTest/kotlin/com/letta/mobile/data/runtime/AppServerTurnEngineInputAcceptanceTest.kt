@@ -1,6 +1,8 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.runtime.delivery.INPUT_CONNECTION_LOST_REASON
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerRequestFailedException
@@ -66,7 +68,7 @@ class AppServerTurnEngineInputAcceptanceTest {
 
         val last = turn.drafts.lastLifecycle()
         assertEquals(RuntimeRunStatus.Failed, last?.status)
-        assertEquals("Runtime is no longer active", last?.reason)
+        assertEquals(InputAcceptance.NotEnqueued("Runtime is no longer active").failureReason, last?.reason)
         assertTrue(testScheduler.currentTime < IDLE_TIMEOUT_MS, "a rejected input must not wait for the watchdog")
         assertFalse(turn.isBusy)
     }
@@ -76,7 +78,7 @@ class AppServerTurnEngineInputAcceptanceTest {
         val turn = startTurn(InputAckFixture.RejectedWithoutError)
         turn.job.join()
 
-        assertEquals(INPUT_REJECTED_FALLBACK_ERROR, turn.drafts.lastLifecycle()?.reason)
+        assertEquals(InputAcceptance.NotEnqueued(INPUT_REJECTED_FALLBACK_ERROR).failureReason, turn.drafts.lastLifecycle()?.reason)
     }
 
     @Test

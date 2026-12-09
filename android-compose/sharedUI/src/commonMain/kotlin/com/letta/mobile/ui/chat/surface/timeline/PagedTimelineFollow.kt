@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,8 @@ internal class PagedFollowInputs(
     val newerHistoryComplete: Boolean,
     val newestKey: String?,
     val newestIsUserPrompt: Boolean,
+    /** The newest run waits on the person's approval: the stream drains for [DRAIN_GRACE_MS], then rests. */
+    val awaitingApproval: Boolean = false,
 )
 
 /**
@@ -68,7 +71,8 @@ internal fun <K> rememberPagedFollow(key: K, inputs: PagedFollowInputs): PagedFo
     val follow = remember(key) { PagedFollow(!inputs.restoring && listState.isAtNewestEdge()) }
     FollowTheNewestEdge(listState, follow, inputs.newerHistoryComplete)
     ForceFollowOnSend(listState, follow, inputs.newestKey, inputs.newestIsUserPrompt)
-    SnapToNewestWhileFollowing(listState, follow)
+    val drainEnded by rememberApprovalDrainEnded(inputs.awaitingApproval)
+    SnapToNewestWhileFollowing(listState, follow) { drainEnded }
     return follow
 }
 
@@ -129,20 +133,40 @@ private fun ForceFollowOnSend(
 }
 
 /**
+ * True once the approval drain is over: [DRAIN_GRACE_MS] after the newest run began waiting on the
+ * person. Until then the stream still settles onto the newest edge (the approval card itself lands);
+ * after it, a late or giant tool result no longer moves the card the reader is reading. Back to false
+ * the moment the wait ends, so following resumes. The grace runs on the composition's clock.
+ */
+@Composable
+private fun rememberApprovalDrainEnded(awaitingApproval: Boolean): State<Boolean> {
+    val ended = remember { mutableStateOf(false) }
+    LaunchedEffect(awaitingApproval) {
+        ended.value = false
+        if (awaitingApproval) {
+            delay(DRAIN_GRACE_MS)
+            ended.value = true
+        }
+    }
+    return ended
+}
+
+/**
  * While following, the list is held on the newest edge: whenever it rests off it (a row arriving
  * at the head pushes the reader's position up once laid out), it snaps back, coalesced to the
  * legacy cadence ([STREAM_SNAP_INTERVAL_MS]) instead of once per raw live-overlay delta. It watches
  * the laid-out position itself rather than the rows, so a row that lands mid-glide or a frame after
  * its tick is still caught, and a tick inside the interval waits out the rest of it rather than
  * being dropped. A scroll under way (the send's glide, or the reader, who detaches the follow) is
- * never interrupted.
+ * never interrupted, and once [drainEnded] the list rests where it is while the run awaits approval.
  */
 @Composable
-private fun SnapToNewestWhileFollowing(listState: LazyListState, follow: PagedFollow) {
+private fun SnapToNewestWhileFollowing(listState: LazyListState, follow: PagedFollow, drainEnded: () -> Boolean) {
     LaunchedEffect(listState, follow) {
         val clock = TimeSource.Monotonic.markNow()
         var lastSnapAtMs: Long? = null
-        fun restingOffTheEdge() = follow.following && !listState.isScrollInProgress && !listState.isAtNewestEdge()
+        fun holding() = follow.following && !drainEnded()
+        fun restingOffTheEdge() = holding() && !listState.isScrollInProgress && !listState.isAtNewestEdge()
         snapshotFlow { restingOffTheEdge() }.collect { offEdge ->
             if (!offEdge) return@collect
             delay(streamSnapDelayMs(clock.elapsedNow().inWholeMilliseconds, lastSnapAtMs))
@@ -157,6 +181,12 @@ private fun SnapToNewestWhileFollowing(listState: LazyListState, follow: PagedFo
 /** How long a stream tick at [nowMs] waits before it may snap: none for the first, else the rest of the interval. */
 internal fun streamSnapDelayMs(nowMs: Long, lastSnapAtMs: Long?): Long =
     if (lastSnapAtMs == null) 0L else (lastSnapAtMs + STREAM_SNAP_INTERVAL_MS - nowMs).coerceAtLeast(0L)
+
+/**
+ * How long the follow keeps draining onto the newest edge once a run starts waiting on an approval.
+ * Matches the reference desktop client.
+ */
+internal const val DRAIN_GRACE_MS: Long = 1_500L
 
 /** The streaming snap-back cadence; the legacy Android chat coalesced these to 96ms. */
 internal const val STREAM_SNAP_INTERVAL_MS: Long = 96L

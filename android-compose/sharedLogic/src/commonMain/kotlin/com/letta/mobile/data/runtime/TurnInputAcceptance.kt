@@ -1,5 +1,8 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.delivery.DELIVERY_GATE_CLOSED_REASON
+import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.transport.appserver.AppServerApprovalResponseDecision
@@ -30,72 +33,27 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * What the App Server said about one `create_message` input.
- *
- * The server acknowledges an `input` with `input_accepted` only when it carried a
- * `request_id`. Without the ack the engine could not tell a queued input (the
- * runtime is still streaming, has a pending approval, …) or a rejected one
- * ("Runtime is no longer active") from a turn that is simply slow, so both hung
- * silently until the 300s idle watchdog fired.
+ * The lease's release reason when this input failure ends the turn: a send that threw and an unconfirmed delivery
+ * have their own, every other refusal is a rejected input.
  */
-internal sealed interface InputAcceptance {
-    /** The input started a turn right away. */
-    data object Started : InputAcceptance
-
-    /** The input was queued behind an active turn or a pending approval. */
-    data object Queued : InputAcceptance
-
-    /** The input will never run; [failureReason] is what the turn fails with. */
-    sealed interface Failure : InputAcceptance {
-        val failureReason: String
-        val kind: String
-
-        /** The lease's release reason when this failure ends the turn. */
-        val releaseReason: String get() = TurnReleaseReason.INPUT_REJECTED
+internal val InputAcceptance.Failure.releaseReason: String
+    get() = when (this) {
+        is InputAcceptance.SendFailed -> TurnReleaseReason.INPUT_SEND_FAILED
+        InputAcceptance.Unconfirmed -> TurnReleaseReason.INPUT_UNCONFIRMED
+        is InputAcceptance.Rejected,
+        is InputAcceptance.ConnectionLost,
+        is InputAcceptance.NotEnqueued,
+        -> TurnReleaseReason.INPUT_REJECTED
     }
-
-    /** `accepted=false`: the input will never run. */
-    data class Rejected(val error: String) : Failure {
-        override val failureReason: String get() = error
-        override val kind: String get() = "rejected"
-    }
-
-    /**
-     * The transport lost the connection generation before the ack arrived. The
-     * input may or may not have reached the server, but no frame for it can reach
-     * this lease any more.
-     */
-    data class ConnectionLost(val error: String) : Failure {
-        override val failureReason: String get() = INPUT_CONNECTION_LOST_REASON
-        override val kind: String get() = "connection_lost"
-    }
-
-    /**
-     * Sending the input threw before any acknowledgement could be read. The
-     * input may or may not have reached the server, so the turn fails and the orphan-abort rules
-     * for a cancelled lease apply (an abort only when this lease's own run was seen).
-     */
-    data class SendFailed(val error: String) : Failure {
-        override val failureReason: String get() = "App Server input could not be sent: $error"
-        override val kind: String get() = "send_failed"
-        override val releaseReason: String get() = TurnReleaseReason.INPUT_SEND_FAILED
-    }
-
-    /**
-     * No ack to act on: the client cannot correlate `input_accepted` (a fake or a
-     * pre-0.32 bridge) or the ack timed out. The turn proceeds exactly as it did
-     * before acknowledgement existed — the idle watchdog stays the backstop.
-     */
-    data class Unacknowledged(val reason: String) : InputAcceptance
-}
 
 internal const val INPUT_REJECTED_FALLBACK_ERROR = "Input was rejected by the App Server"
 internal const val INPUT_QUEUED_REASON = "Queued behind an active turn or pending approval"
 internal const val INPUT_DEQUEUED_REASON = "Queued input started"
-internal const val INPUT_CONNECTION_LOST_REASON = "App Server connection lost before the input was accepted"
 internal const val QUEUED_INPUT_CANCELLED_REASON = "Queued input was cancelled by the App Server"
 
 /**
@@ -104,26 +62,38 @@ internal const val QUEUED_INPUT_CANCELLED_REASON = "Queued input was cancelled b
  * Falls back to fire-and-forget [AppServerClient.input] of the ORIGINAL command
  * (no `request_id`) when the client does not support acknowledgement, so clients
  * and fakes that only implement `input` keep their exact wire shape.
+ *
+ * [deliveryGateMs], when set, bounds the wait for the ack below the request timeout; a closed
+ * gate is [InputAcceptance.Unacknowledged] with [DELIVERY_GATE_CLOSED_REASON], which the caller
+ * decides about (see [TurnInputSender]).
  */
 internal suspend fun AppServerClient.sendInputAwaitingAcceptance(
     command: AppServerCommand.Input,
     requestId: String,
-): InputAcceptance {
-    val ack = try {
-        inputAwaitingAcceptance(command.copy(requestId = requestId))
-    } catch (unsupported: UnsupportedOperationException) {
-        input(command)
-        return InputAcceptance.Unacknowledged("unsupported")
-    } catch (timeout: AppServerRequestTimeoutException) {
-        // The send already happened; only the ack is missing (e.g. a pre-0.32
-        // server that ignores request_id). Do not fail a turn that may be running.
-        return InputAcceptance.Unacknowledged("ack_timeout")
-    } catch (failed: AppServerRequestFailedException) {
-        return InputAcceptance.ConnectionLost(
-            failed.cause?.message ?: failed.message ?: "App Server connection lost",
-        )
-    }
-    return ack.toInputAcceptance()
+    deliveryGateMs: Long? = null,
+): InputAcceptance = try {
+    awaitAckWithin(command.copy(requestId = requestId), deliveryGateMs)?.toInputAcceptance()
+        ?: InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
+} catch (unsupported: UnsupportedOperationException) {
+    input(command)
+    InputAcceptance.Unacknowledged("unsupported")
+} catch (timeout: AppServerRequestTimeoutException) {
+    // The send already happened; only the ack is missing (e.g. a pre-0.32
+    // server that ignores request_id). Do not fail a turn that may be running.
+    InputAcceptance.Unacknowledged("ack_timeout")
+} catch (failed: AppServerRequestFailedException) {
+    InputAcceptance.ConnectionLost(
+        failed.cause?.message ?: failed.message ?: "App Server connection lost",
+    )
+}
+
+/** The ack for [command], or null when [gateMs] elapsed first. Without a gate it never returns null. */
+private suspend fun AppServerClient.awaitAckWithin(
+    command: AppServerCommand.Input,
+    gateMs: Long?,
+): AppServerInboundFrame.InputAccepted? {
+    if (gateMs == null) return inputAwaitingAcceptance(command)
+    return withTimeoutOrNull(gateMs.milliseconds) { inputAwaitingAcceptance(command) }
 }
 
 internal fun AppServerInboundFrame.InputAccepted.toInputAcceptance(): InputAcceptance = when {
@@ -366,6 +336,8 @@ internal class TurnInputSender(
     private val noteSentInput: (TurnRuntimeKey, String?, TurnCommand) -> Unit = { _, _, _ -> },
     /** The 0.34 delivery fields and the re-send of an input a dropped link lost. */
     private val durable: DurableInputSending = DurableInputSending(),
+    /** How long a user message waits for `input_accepted` before its delivery is unconfirmed. */
+    private val deliveryGateMs: Long = INPUT_DELIVERY_GATE_MS,
 ) {
     /**
      * Sends [command]'s input. the lease's acknowledgement latch opens only
@@ -404,13 +376,32 @@ internal class TurnInputSender(
         }
         noteSentInput(lease.key, lease.queuedInput.clientMessageId, command)
         val fields = durable.delivery.fieldsFor(client.serverInfo.value, command)
-        val acceptance = sendResumably(input.withDurableFields(fields), fields, lease)
+        val acceptance = confirmedOrUnconfirmed(sendResumably(input.withDurableFields(fields), fields, lease), lease)
         val failure = acceptance.recordAndFailure(command.conversationId)
         // letta-mobile-qygvv.12: before the queued draft, so a relaying node acks before it forwards.
         reportInputAcknowledgement(acceptance.toAcknowledgement())
         if (acceptance == InputAcceptance.Queued) enterQueued(command, lease, emit)
-        return failure
+        return failure?.asUserMessageFailure()
     }
+
+    /**
+     * A closed delivery gate becomes [InputAcceptance.Unconfirmed] only when the host acknowledges
+     * every input and this lease has seen no run of its own. An older host, or a turn that is
+     * visibly running, keeps the pre-gate behaviour: the idle watchdog stays the backstop.
+     */
+    private fun confirmedOrUnconfirmed(acceptance: InputAcceptance, lease: LeaseRef): InputAcceptance {
+        val gateClosed = acceptance == InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
+        if (!gateClosed || lease.current?.runId != null) return acceptance
+        if (!LettaCodeDeliveryGates.acknowledgesInputs(client.serverInfo.value)) return acceptance
+        return InputAcceptance.Unconfirmed
+    }
+
+    /** A user message the host refused reads as "failed to enqueue" (see [InputAcceptance.NotEnqueued]). */
+    private fun InputAcceptance.Failure.asUserMessageFailure(): InputAcceptance.Failure =
+        (this as? InputAcceptance.Rejected)?.let { InputAcceptance.NotEnqueued(it.error) } ?: this
+
+    private suspend fun sendGated(input: AppServerCommand.Input): InputAcceptance =
+        client.sendInputAwaitingAcceptance(input, requestIdFactory(), deliveryGateMs)
 
     /**
      * When the link drops before `input_accepted` and the host keeps input
@@ -424,7 +415,7 @@ internal class TurnInputSender(
         lease: LeaseRef,
     ): InputAcceptance {
         val epoch = durable.resumption.epoch()
-        val first = client.sendInputAwaitingAcceptance(input, requestIdFactory())
+        val first = sendGated(input)
         if (first !is InputAcceptance.ConnectionLost || !fields.isResumable) return first
         if (!durable.resumption.awaitRestoredAfter(epoch)) return first
         Telemetry.event(
@@ -432,7 +423,7 @@ internal class TurnInputSender(
             "key" attr lease.key.toString(),
             "clientMessageId" attr (lease.queuedInput.clientMessageId ?: "<none>"),
         )
-        return client.sendInputAwaitingAcceptance(input, requestIdFactory())
+        return sendGated(input)
     }
 }
 
