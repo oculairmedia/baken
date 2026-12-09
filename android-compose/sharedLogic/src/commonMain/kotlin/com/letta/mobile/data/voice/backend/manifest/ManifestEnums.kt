@@ -83,52 +83,14 @@ internal enum class BargeInMode(val wire: String) {
 internal object BargeInModeSerializer :
     WireEnumSerializer<BargeInMode>("BargeInMode", BargeInMode.entries, { it.wire }, BargeInMode.UNKNOWN)
 
-/** Whether `user.turn.started` and `user.turn.ended` exist. */
-@Serializable(with = UserTurnEventsSerializer::class)
-internal enum class UserTurnEvents(val wire: String) {
-    /** From the audio. */
-    NATIVE("native"),
-
-    /** Only inferable from caption deltas. */
-    DERIVED("derived"),
-
-    /** Never sent. */
-    NONE("none"),
-
-    /** A value this reader does not know. */
-    UNKNOWN("unknown"),
-}
-
-internal object UserTurnEventsSerializer :
-    WireEnumSerializer<UserTurnEvents>("UserTurnEvents", UserTurnEvents.entries, { it.wire }, UserTurnEvents.UNKNOWN)
-
-/** Whether the model can call host-offered tools. */
-@Serializable(with = ToolSupportSerializer::class)
-internal enum class ToolSupport(val wire: String) {
-    /** The model calls the tools of `session.open`. */
-    NATIVE("native"),
-
-    /** No tools or delegation. */
-    NONE("none"),
-
-    /** A value this reader does not know; the host refuses the plugin. */
-    UNKNOWN("unknown"),
-}
-
-internal object ToolSupportSerializer :
-    WireEnumSerializer<ToolSupport>("ToolSupport", ToolSupport.entries, { it.wire }, ToolSupport.UNKNOWN)
-
-/** The user transcript events a plugin emits. */
+/** The user transcript events a plugin emits; a final is the minimum, so there is no "none". */
 @Serializable(with = UserAsrSerializer::class)
 internal enum class UserAsr(val wire: String) {
     /** Partials, then a final. */
     PARTIALS("partials"),
 
-    /** A final only. */
+    /** A final only (a batch recogniser). */
     FINAL("final"),
-
-    /** None. */
-    NONE("none"),
 
     /** A value this reader does not know. */
     UNKNOWN("unknown"),
@@ -156,3 +118,38 @@ internal enum class SessionUpdateField(val wire: String) {
 internal object SessionUpdateFieldSerializer : WireEnumSerializer<SessionUpdateField>(
     "SessionUpdateField", SessionUpdateField.entries, { it.wire }, SessionUpdateField.UNKNOWN,
 )
+
+/** How the backend is built; informational, so latency results can be grouped. */
+@Serializable(with = PipelineSerializer::class)
+internal enum class Pipeline(val wire: String) {
+    /** One model listens and speaks. */
+    DUPLEX("duplex"),
+
+    /** Speech recognition, then a language model, then speech synthesis. */
+    CASCADE("cascade"),
+
+    /** A value this reader does not know. */
+    UNKNOWN("unknown"),
+}
+
+internal object PipelineSerializer :
+    WireEnumSerializer<Pipeline>("Pipeline", Pipeline.entries, { it.wire }, Pipeline.UNKNOWN)
+
+/** What decides the speech boundaries that `speech_start` and `speech_end` are stamped from. */
+@Serializable(with = SpeechBoundariesSerializer::class)
+internal enum class SpeechBoundaries(val wire: String) {
+    /** The model itself. */
+    MODEL("model"),
+
+    /** A voice activity detector inside the plugin. */
+    PLUGIN_VAD("plugin_vad"),
+
+    /** The host's detector (`turn_taking: host_vad`); the plugin stamps from the sample spans of `input.commit`. */
+    HOST_VAD("host_vad"),
+
+    /** A value this reader does not know. */
+    UNKNOWN("unknown"),
+}
+
+internal object SpeechBoundariesSerializer :
+    WireEnumSerializer<SpeechBoundaries>("SpeechBoundaries", SpeechBoundaries.entries, { it.wire }, SpeechBoundaries.UNKNOWN)

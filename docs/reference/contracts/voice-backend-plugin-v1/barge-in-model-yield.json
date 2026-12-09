@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "barge-in-model-yield",
-  "description": "Non-resumable native yield (AmphionLive): the model stopped the reply itself. barge_in carries resumable false and no user item; the plugin answers item.truncate itself (clamped, no text) because the model cannot be told what was heard.",
+  "description": "Non-resumable native yield (AmphionLive), core events only: the model stopped the reply itself, so barge_in carries resumable false and no user item (the plugin's own detector attributes none), and reply.done reports audio_stopped_ms. The host also cancels with reply.cancel, which is idempotent on an already-stopped reply and answered with no new event. The late truncate is the playback_feedback extension, which AmphionLive does not offer, so it is not sent.",
   "scope": "slice",
   "manifest_from": "handshake-amphionlive.json",
   "steps": [
@@ -11,7 +11,9 @@
       "frame": {
         "type": "reply.started",
         "response_id": "resp-4",
-        "item_id": "item-a4"
+        "item_id": "item-a4",
+        "in_reply_to": "item-u1",
+        "t_ms": 8000
       }
     },
     {
@@ -20,7 +22,8 @@
         "type": "reply.text",
         "response_id": "resp-4",
         "item_id": "item-a4",
-        "delta": "The flight leaves at"
+        "delta": "The flight leaves at",
+        "t_ms": 8010
       }
     },
     {
@@ -31,7 +34,8 @@
         "item_id": "item-a4",
         "sample_offset": 0,
         "samples": 3840,
-        "bytes": 7680
+        "bytes": 7680,
+        "t_ms": 8300
       }
     },
     {
@@ -48,7 +52,8 @@
         "item_id": "item-a4",
         "sample_offset": 3840,
         "samples": 3840,
-        "bytes": 7680
+        "bytes": 7680,
+        "t_ms": 8460
       }
     },
     {
@@ -62,8 +67,9 @@
       "frame": {
         "type": "barge_in",
         "reply_item_id": "item-a4",
-        "rule": "model_yield",
-        "resumable": false
+        "source": "plugin",
+        "resumable": false,
+        "t_ms": 8700
       }
     },
     {
@@ -74,38 +80,16 @@
         "item_id": "item-a4",
         "status": "incomplete",
         "audio_samples": 7680,
-        "text": "The flight leaves at"
+        "audio_stopped_ms": 8705,
+        "text": "The flight leaves at",
+        "t_ms": 8720
       }
     },
     {
       "from": "host",
       "frame": {
-        "type": "item.truncate",
-        "item_id": "item-a4",
-        "played_samples": 5000
-      }
-    },
-    {
-      "from": "plugin",
-      "frame": {
-        "type": "item.truncated",
-        "item_id": "item-a4",
-        "played_samples": 5000
-      }
-    },
-    {
-      "from": "host",
-      "frame": {
-        "type": "playback.progress",
-        "item_id": "item-a4",
-        "played_samples": 5000,
-        "dropped": [
-          {
-            "from": 5000,
-            "to": 7680
-          }
-        ],
-        "buffered_samples": 0
+        "type": "reply.cancel",
+        "response_id": "resp-4"
       }
     }
   ]

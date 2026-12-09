@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "handshake-amphionlive",
-  "description": "Versioned handshake with the AmphionLive plugin. The host asks for pcm16 at the client's 24 kHz; the plugin converts to and from the model's 16 kHz in and 48 kHz out. Audio travels as a JSON header with bytes followed by one binary frame. The call opens with a seed text (reply_to_user_text).",
+  "description": "Versioned handshake with the AmphionLive plugin. The host asks for pcm16 at the client's 24 kHz; the plugin converts to and from the model's 16 kHz in and 48 kHz out. Audio travels as a JSON header with bytes followed by one binary frame. The call opens with a seed text (opening reply_to_user_text, which needs input_control with seeded_opening).",
   "scope": "handshake",
   "manifest_from": "handshake-amphionlive.json",
   "steps": [
@@ -30,14 +30,14 @@
         },
         "manifest": {
           "revision": "amphionlive-1.0-2026-12-09",
+          "pipeline": "duplex",
           "mode": "full_duplex",
           "turn_taking": "native",
           "barge_in": "native",
-          "user_turn_events": "derived",
-          "tools": {
-            "support": "native",
-            "delegation_tool": "delegate_to_chat",
-            "accepts_progress": true
+          "user_asr": "partials",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "plugin_vad"
           },
           "context": {
             "max_tokens": 3000,
@@ -47,6 +47,9 @@
               "approx_chars_per_token": 4.0,
               "estimate_margin": 0.25
             }
+          },
+          "persona": {
+            "max_chars": 12000
           },
           "audio_in": {
             "formats": [
@@ -103,38 +106,40 @@
               {
                 "id": "ryan"
               }
-            ],
-            "cloning": {
-              "supported": true,
+            ]
+          },
+          "locales": [
+            "en",
+            "zh"
+          ],
+          "limits": {
+            "max_sessions": 32,
+            "setup_timeout_ms": 8000
+          },
+          "extensions": {
+            "tools": {
+              "delegation_tool": "delegate_to_chat",
+              "accepts_progress": true
+            },
+            "voice_cloning": {
               "sample": {
                 "codec": "pcm16",
                 "sample_rate_hz": 16000,
                 "min_ms": 1500,
                 "max_ms": 12000
               }
-            }
-          },
-          "user_asr": "partials",
-          "persona": {
-            "supported": true,
-            "max_chars": 12000
-          },
-          "locales": [
-            "en",
-            "zh"
-          ],
-          "text_input": true,
-          "session_update": [
-            "voice",
-            "tools"
-          ],
-          "end_proposals": false,
-          "resume": {
-            "supported": false
-          },
-          "limits": {
-            "max_sessions": 32,
-            "setup_timeout_ms": 8000
+            },
+            "session_update": {
+              "fields": [
+                "voice",
+                "tools"
+              ]
+            },
+            "input_control": {
+              "text_input": true,
+              "seeded_opening": true
+            },
+            "diagnostics": {}
           }
         }
       }
@@ -188,6 +193,10 @@
         },
         "turn_taking": "native",
         "barge_in": "native",
+        "extensions": [
+          "tools",
+          "input_control"
+        ],
         "opening": {
           "kind": "reply_to_user_text",
           "text": "Can you remind me what we decided about the trip?"
@@ -232,9 +241,13 @@
           "barge_in": "native",
           "tools": [
             "delegate_to_chat"
+          ],
+          "extensions": [
+            "tools",
+            "input_control"
           ]
         },
-        "setup_ms": 3180
+        "t_ms": 3180
       }
     },
     {
@@ -255,7 +268,8 @@
       "frame": {
         "type": "reply.started",
         "response_id": "resp-1",
-        "item_id": "item-a1"
+        "item_id": "item-a1",
+        "t_ms": 3420
       }
     },
     {
@@ -264,7 +278,8 @@
         "type": "reply.text",
         "response_id": "resp-1",
         "item_id": "item-a1",
-        "delta": "You picked Lisbon."
+        "delta": "You picked Lisbon.",
+        "t_ms": 3430
       }
     },
     {
@@ -275,7 +290,8 @@
         "item_id": "item-a1",
         "sample_offset": 0,
         "samples": 3840,
-        "bytes": 7680
+        "bytes": 7680,
+        "t_ms": 3900
       }
     },
     {
@@ -292,7 +308,8 @@
         "item_id": "item-a1",
         "status": "completed",
         "audio_samples": 3840,
-        "text": "You picked Lisbon."
+        "text": "You picked Lisbon.",
+        "t_ms": 3910
       }
     }
   ]

@@ -39,17 +39,17 @@ internal enum class BackendEventType(val wire: String) {
     /** Host to plugin: typed user text. */
     INPUT_TEXT("input.text"),
 
-    /** Host to plugin: the user's turn ended. */
+    /** Host to plugin: the user's turn ended (core: how a `host_vad` plugin learns it). */
     INPUT_COMMIT("input.commit"),
 
     /** Host to plugin: drop uncommitted input. */
     INPUT_CLEAR("input.clear"),
 
-    /** Plugin to host: the user began a turn. */
-    USER_TURN_STARTED("user.turn.started"),
+    /** Plugin to host: the user began speaking. */
+    USER_SPEECH_STARTED("user.speech_started"),
 
-    /** Plugin to host: the user's turn ended. */
-    USER_TURN_ENDED("user.turn.ended"),
+    /** Plugin to host: the user stopped speaking. */
+    USER_SPEECH_ENDED("user.speech_ended"),
 
     /** Plugin to host: appended words of the user's turn. */
     USER_TRANSCRIPT_PARTIAL("user.transcript.partial"),
@@ -68,6 +68,9 @@ internal enum class BackendEventType(val wire: String) {
 
     /** Plugin to host: a reply ended. */
     REPLY_DONE("reply.done"),
+
+    /** Host to plugin: reply text for the plugin to speak (the `host_reply` extension). */
+    REPLY_SAY("reply.say"),
 
     /** Host to plugin: stop the reply. */
     REPLY_CANCEL("reply.cancel"),
@@ -257,27 +260,21 @@ internal enum class ToolCancelCause(val wire: String) {
 internal object ToolCancelCauseSerializer :
     WireEnumSerializer<ToolCancelCause>("ToolCancelCause", ToolCancelCause.entries, { it.wire }, ToolCancelCause.UNKNOWN)
 
-/** How a user turn ended. */
-@Serializable(with = TurnEndHowSerializer::class)
-internal enum class TurnEndHow(val wire: String) {
-    /** Voice activity ended. */
-    VAD("vad"),
+/** Who detected the interruption that `barge_in` reports. */
+@Serializable(with = BargeInSourceSerializer::class)
+internal enum class BargeInSource(val wire: String) {
+    /** The plugin's own detector (`barge_in: native`). */
+    PLUGIN("plugin"),
 
-    /** The model decided. */
-    MODEL("model"),
-
-    /** The host committed it. */
-    MANUAL("manual"),
-
-    /** Inferred from the caption stream (`user_turn_events: derived`). */
-    CAPTION("caption"),
+    /** The host sent `reply.cancel` (`barge_in: host`); the plugin reports when it received it. */
+    HOST("host"),
 
     /** A value this reader does not know. */
     UNKNOWN("unknown"),
 }
 
-internal object TurnEndHowSerializer :
-    WireEnumSerializer<TurnEndHow>("TurnEndHow", TurnEndHow.entries, { it.wire }, TurnEndHow.UNKNOWN)
+internal object BargeInSourceSerializer :
+    WireEnumSerializer<BargeInSource>("BargeInSource", BargeInSource.entries, { it.wire }, BargeInSource.UNKNOWN)
 
 /** What detected a barge-in. */
 @Serializable(with = BargeInRuleSerializer::class)
@@ -314,13 +311,10 @@ internal enum class TurnRole(val wire: String) {
 internal object TurnRoleSerializer :
     WireEnumSerializer<TurnRole>("TurnRole", TurnRole.entries, { it.wire }, TurnRole.UNKNOWN)
 
-/** How the call starts. */
+/** How the call starts when it does not wait for the user (the default, and what an absent `opening` means). */
 @Serializable(with = OpeningKindSerializer::class)
 internal enum class OpeningKind(val wire: String) {
-    /** The agent stays quiet until the user speaks. */
-    WAIT_FOR_USER("wait_for_user"),
-
-    /** The agent answers a given text first, as if the user had said it. */
+    /** The agent answers a given text first, as if the user had said it (needs `input_control` with `seeded_opening`). */
     REPLY_TO_USER_TEXT("reply_to_user_text"),
 
     /** A kind this reader does not know. */

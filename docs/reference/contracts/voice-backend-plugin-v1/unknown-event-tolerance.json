@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "unknown-event-tolerance",
-  "description": "Everything a v1 reader must tolerate: an unknown event type, an unknown field on a known event, an unknown closed-set value (status, error code, end reason, rejected here as unknown), and a non-fatal error with an unknown code. Steps with expect say what the reader must do; none of them may end the call.",
+  "description": "Everything a v1 reader must tolerate: an unknown event type, an unknown field on a known event, an unknown closed-set value (status, error code, end reason), a non-fatal error with an unknown code, and an unknown extension name. Steps with expect say what the reader must do; none of them may end the call.",
   "scope": "slice",
   "manifest_from": "handshake-personaplex.json",
   "steps": [
@@ -10,6 +10,7 @@
       "from": "plugin",
       "frame": {
         "type": "reply.sparkle",
+        "t_ms": 7000,
         "response_id": "resp-9",
         "intensity": 3
       },
@@ -21,6 +22,7 @@
       "from": "plugin",
       "frame": {
         "type": "reply.text",
+        "t_ms": 7010,
         "response_id": "resp-9",
         "item_id": "item-a9",
         "delta": "Hello",
@@ -40,6 +42,7 @@
       "from": "plugin",
       "frame": {
         "type": "reply.done",
+        "t_ms": 7020,
         "response_id": "resp-9",
         "item_id": "item-a9",
         "status": "exploded",
@@ -53,6 +56,7 @@
       "from": "plugin",
       "frame": {
         "type": "error",
+        "t_ms": 7030,
         "error": {
           "code": "quota_exceeded",
           "fatal": false,
@@ -68,6 +72,7 @@
       "from": "plugin",
       "frame": {
         "type": "ended",
+        "t_ms": 7040,
         "reason": "cosmic_ray"
       },
       "expect": {

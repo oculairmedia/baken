@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "handshake-personaplex",
-  "description": "Versioned handshake with the PersonaPlex plugin: hello, hello.ack with its manifest, session.open (Opus 24 kHz both ways, a silent unseeded start with prepared context), session.ready echoing what was applied.",
+  "description": "Versioned handshake with the PersonaPlex plugin: hello, hello.ack with its manifest (duplex, plugin VAD, Opus 24 kHz both ways, extensions tools, playback_feedback and barge_in_resume), session.open for a silent start with prepared context that names the extensions the host will use, session.ready echoing what was applied. session.ready is the first stamped event: t_ms counts from the plugin receiving session.open.",
   "scope": "handshake",
   "manifest_from": "handshake-personaplex.json",
   "steps": [
@@ -30,16 +30,14 @@
         },
         "manifest": {
           "revision": "personaplex-2026-12-09",
+          "pipeline": "duplex",
           "mode": "full_duplex",
           "turn_taking": "native",
           "barge_in": "native",
-          "barge_in_hold_ms": 1500,
-          "user_turn_events": "native",
-          "tools": {
-            "support": "native",
-            "delegation_tool": "delegate_to_chat",
-            "accepts_progress": false,
-            "max_tools": 1
+          "user_asr": "partials",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "plugin_vad"
           },
           "context": {
             "max_tokens": 375,
@@ -50,6 +48,7 @@
               "estimate_margin": 0.15
             }
           },
+          "persona": {},
           "audio_in": {
             "formats": [
               {
@@ -83,29 +82,35 @@
                 "label": "Warm, easygoing"
               }
             ],
-            "default": "alba",
-            "cloning": {
-              "supported": false
-            }
-          },
-          "user_asr": "partials",
-          "persona": {
-            "supported": true
+            "default": "alba"
           },
           "locales": [
             "en"
           ],
-          "text_input": false,
-          "session_update": [
-            "turn_detection"
-          ],
-          "end_proposals": true,
-          "resume": {
-            "supported": false
-          },
           "limits": {
             "max_sessions": 1,
             "setup_timeout_ms": 8500
+          },
+          "extensions": {
+            "tools": {
+              "delegation_tool": "delegate_to_chat",
+              "accepts_progress": false,
+              "max_tools": 1
+            },
+            "playback_feedback": {},
+            "barge_in_resume": {
+              "hold_ms": 1500
+            },
+            "session_update": {
+              "fields": [
+                "turn_detection"
+              ]
+            },
+            "input_control": {
+              "text_input": false,
+              "seeded_opening": true
+            },
+            "end_proposals": {}
           }
         }
       }
@@ -159,9 +164,11 @@
         },
         "turn_taking": "native",
         "barge_in": "native",
-        "opening": {
-          "kind": "wait_for_user"
-        },
+        "extensions": [
+          "tools",
+          "playback_feedback",
+          "barge_in_resume"
+        ],
         "tools": [
           {
             "name": "delegate_to_chat",
@@ -202,9 +209,14 @@
           "barge_in": "native",
           "tools": [
             "delegate_to_chat"
+          ],
+          "extensions": [
+            "tools",
+            "playback_feedback",
+            "barge_in_resume"
           ]
         },
-        "setup_ms": 2140
+        "t_ms": 2140
       }
     }
   ]

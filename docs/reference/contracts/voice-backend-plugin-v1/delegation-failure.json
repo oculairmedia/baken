@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "delegation-failure",
-  "description": "Delegation that does not succeed, on PersonaPlex: one call is answered by tool.error with a typed code, another is dropped by the backend (tool.cancelled), after which the host's late tool.result for it is ignored. The error carries a closed code, never free text.",
+  "description": "Delegation that does not succeed, on PersonaPlex (tools extension): one call is answered by tool.error with a typed code, another is dropped by the backend (tool.cancelled), after which the host's late tool.result for it is ignored. The error carries a closed code, never free text.",
   "scope": "slice",
   "manifest_from": "handshake-personaplex.json",
   "steps": [
@@ -14,7 +14,8 @@
         "name": "delegate_to_chat",
         "arguments": {
           "request": "Book a table for two on Friday."
-        }
+        },
+        "t_ms": 7000
       }
     },
     {
@@ -33,7 +34,8 @@
         "name": "delegate_to_chat",
         "arguments": {
           "request": "What is the weather in Lisbon?"
-        }
+        },
+        "t_ms": 9000
       }
     },
     {
@@ -41,7 +43,8 @@
       "frame": {
         "type": "tool.cancelled",
         "call_id": "delegate_9",
-        "cause": "upstream_timeout"
+        "cause": "upstream_timeout",
+        "t_ms": 12000
       }
     },
     {

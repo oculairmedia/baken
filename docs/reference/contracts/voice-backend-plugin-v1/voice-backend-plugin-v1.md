@@ -6,9 +6,10 @@ AmphionLive plugin, conformance kit, `/opt/voice-live` under version control) bu
 
 Fixtures: `docs/reference/contracts/voice-backend-plugin-v1/*.json` (this directory). Executable check:
 `VoiceBackendFixtureTest` and `VoiceBackendRulesTest` (`:sharedLogic:jvmTest`, package `com.letta.mobile.data.voice.backend`) decodes every fixture frame through the models in
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/backend/` (`wire/` and `manifest/`),
+`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/backend/` (`manifest/`, `wire/` and `timing/`),
 re-encodes it to an equal JSON value, checks each frame's fields against the per-event shape table, and checks the
-rules below that a fixture can prove (context budget, persona identity, sample contiguity, unknown tolerance).
+rules below that a fixture can prove (core versus extension gating, stage-clock ordering, context budget, persona identity,
+sample contiguity, unknown tolerance).
 
 The spec sits in this directory because new Markdown under `docs/reference/contracts/` is only admitted as
 `<dir>/<name>-vN.md`.
@@ -23,6 +24,13 @@ PersonaPlex-shaped and has no contract: the Python adapter `/opt/voice-live/serv
 framing. A second backend (AmphionLive's native protocol: PCM16 16 kHz in, 48 kHz out, `session.start` with
 `instructions`, native yield head and `tool_call`) would otherwise be a rewrite. This contract is the seam: the host
 speaks one normalized protocol; each backend is an adapter process that speaks it.
+
+**Size rule (owner decision, binding).** The core is small and event-based: a plugin that implements the core, and nothing
+else, is a complete adapter, so a new model needs only the core. Delegation and tools, playback acknowledgements and
+truncation, voice cloning, resume, typed input, mid-call updates, end proposals, diagnostics, host-supplied reply text and
+paralinguistics are **optional extensions** the manifest offers and `session.open` names. Both duplex models (PersonaPlex,
+AmphionLive) and cascade pipelines (speech recognition, then a language model, then speech synthesis) fit the same core.
+Per-stage timestamps are part of the core from day one (section 5), so backends compare on latency, not by feel.
 
 Everything in this document was enumerated from the code named above. Where a backend cannot express an event the table
 in "Backend mappings" says so.
@@ -44,7 +52,7 @@ in "Backend mappings" says so.
 - The host offers the WebSocket subprotocol `baken.voice-backend.v1`; the plugin selects it or the host closes the
   socket and the call fails with `backend_unavailable`.
 - **Text frames** carry exactly one UTF-8 JSON object each, with a string `type`. **Binary frames** carry audio only and
-  only when the manifest says so (section 3, "Audio placement").
+  only when the manifest says so (section 4, "Audio placement").
 - Fields are snake_case. **Readers ignore unknown fields. Readers ignore unknown `type`s.** Closed-set values (enums)
   read an unrecognised string as `unknown` and carry on. Writers omit null optional fields.
 - Ids (`call_id`, `agent_id`, `conversation_id`, `revision`, `item_id`, `response_id`, `call_id` of a tool, proposal ids)
@@ -61,20 +69,21 @@ in "Backend mappings" says so.
 host   -> plugin   hello          { contract_versions: [1], host: {name, version} }
 plugin -> host     hello.ack      { contract_version: 1, plugin: {name, version}, manifest: {...} }
    host assembles persona + context to the manifest's budget
-host   -> plugin   session.open   { ... }
-plugin -> host     session.ready  { effective: {...} }          (or: error, then ended)
+host   -> plugin   session.open   { ..., extensions: [names the host will use] }
+plugin -> host     session.ready  { t_ms, effective: {...} }    (or: error, then ended)
    audio and events flow
 either side        end / ended
 ```
 
 - The plugin answers `hello` with the **highest** version both sides list, or with `error`
   `unsupported_contract_version` (fatal) then `ended`.
-- `hello.ack.manifest` is the capability manifest (section 2). The host assembles the call against **this** manifest, so
+- `hello.ack.manifest` is the capability manifest (section 3). The host assembles the call against **this** manifest, so
   the plugin must wait at least `limits.setup_timeout_ms` after `hello.ack` for `session.open`. A plugin may also serve the
   same manifest at `GET /voice-backend/v1/manifest` so a host can preflight and cache it; the cache key is
   `plugin.name`, `plugin.version` and `manifest.revision`, and `session.open.manifest_revision` says which revision the
   host budgeted against.
 - The plugin sends nothing between `hello.ack` and `session.open` except `error`/`ended`.
+- `session.open` is also the instant the stage clock starts (section 5): `t_ms` is 0 when the plugin receives it.
 - The host sends **no audio before `session.ready`**. A plugin ignores audio that arrives earlier (no error).
 - `session.ready` or a fatal `error` answers `session.open` within `limits.setup_timeout_ms` (never more than 10 000 ms:
   the host's relay setup ceiling). Setup is **all-or-nothing**: a plugin never reports `session.ready` for a session it has
@@ -82,42 +91,91 @@ either side        end / ended
 - `ended` is the plugin's last event; the plugin then closes the socket with code 1000. If the socket drops without
   `ended`, the host synthesizes `ended` with reason `error`. Events after `ended` or `end` are ignored.
 
-## 2. Capability manifest
+## 2. Core and extensions
+
+**The core** is the whole minimal adapter. Every plugin implements exactly these events and nothing else is required:
+
+| Direction | Events |
+| --- | --- |
+| host to plugin | `hello`, `session.open`, `audio.in`, `input.commit` (only to a `turn_taking: host_vad` plugin), `reply.cancel`, `end` |
+| plugin to host | `hello.ack`, `session.ready`, `user.speech_started`, `user.speech_ended`, `user.transcript.partial` (when `user_asr` is `partials`), `user.transcript.final`, `reply.started`, `reply.text`, `reply.audio`, `reply.done`, `barge_in`, `ended`, `error` |
+
+That is: audio frames in; user transcript partial and final out; reply speech audio chunks out with the reply text deltas
+alongside; an explicit barge-in/cancel signal (`barge_in` out, `reply.cancel` in); session open, end and typed errors; and, for a
+backend whose turns the host decides, `input.commit`. Every plugin event carries the stage stamp `t_ms` (section 5).
+
+**Extensions** are optional and negotiated. A plugin lists the ones it offers in `manifest.extensions` (an object: the
+member is present exactly when offered, and carries that extension's parameters). The host names the ones it will use in
+`session.open.extensions`, a subset of the manifest's; `session.ready.effective.extensions` echoes it. An event that belongs
+to an extension is invalid unless the extension was offered **and** named: the receiver answers non-fatal
+`capability_not_supported` and ignores it. Unknown extension names are ignored on read.
+
+| Extension | Adds | Events |
+| --- | --- | --- |
+| `tools` | The model calls host-offered tools; delegation to the real agent. Parameters: `delegation_tool`, `accepts_progress`, `max_tools`. | `tool.call`, `tool.status`, `tool.progress`, `tool.result`, `tool.error`, `tool.cancelled` (and `session.open.tools`) |
+| `playback_feedback` | The honest playback ledger and truncation: what the user actually heard. | `playback.progress`, `item.truncate`, `item.truncated` |
+| `barge_in_resume` | A tentative barge-in the host can decline; the plugin holds reply audio up to `hold_ms`. | `barge_in.declined` (and `barge_in.resumable`) |
+| `voice_cloning` | `session.open.voice.clone_sample`; `sample` states the accepted sample. | none |
+| `resume` | Reconnect within `window_ms` after a dropped socket. | `session.resume` (and `session.ready.resume_token`) |
+| `input_control` | Typed text, a seeded opening and `input.clear`. Parameters: `text_input`, `seeded_opening`. | `input.text`, `input.clear` (and `session.open.opening`) |
+| `session_update` | Mid-call changes; `fields` lists `turn_detection`, `voice`, `tools`. | `session.update`, `session.updated` |
+| `end_proposals` | The plugin proposes ending (goodbye, idle). | `end.proposed`, `end.cancel` |
+| `diagnostics` | Backend notices and periodic numbers. | `session.notice`, `stats` |
+| `host_reply` | The host supplies the reply text and the plugin only speaks it: a cascade whose language model is the host's agent. | `reply.say` |
+| `paralinguistics` | Reserved: laughter, breaths and similar non-lexical output. Named in v1 so a plugin can advertise it; its events are defined in a later revision. | none yet |
+
+Dependencies: an `opening` needs `input_control.seeded_opening`; resumable `barge_in` needs `barge_in_resume`. `turn_taking:
+host_vad` needs nothing: `input.commit` is core.
+
+### Minimal adapter checklist
+
+A new model is done when it passes this list, with `extensions: {}`; `core-only-call.json` is a whole call that uses only it
+and the contract test asserts a core-only plugin passes gating.
+
+1. Serve one WebSocket per call on loopback, subprotocol `baken.voice-backend.v1`; answer `hello` with `hello.ack`
+   (`contract_version`, `plugin`, `manifest`).
+2. Publish a manifest: `pipeline`, `mode`, `turn_taking`, `barge_in`, `user_asr`, `timing`, `context` budget, `persona`,
+   `audio_in`/`audio_out` formats, `voices`, `locales`, `limits`, and `extensions: {}`.
+3. On `session.open`: start the stage clock at 0; measure persona and context against your budget and reject with
+   `context_too_large` rather than truncate; reject an unknown voice, locale or format with its typed error; apply the persona
+   as the call's instructions (no default identity); answer `session.ready` with `effective` echoing the request.
+4. Take `audio.in` (convert to your model's format yourself). If `turn_taking` is `host_vad`, treat `input.commit` as the end of
+   the user's turn.
+5. Emit `user.speech_started` and `user.speech_ended` (`item_id`, positions in mic samples when you have them),
+   `user.transcript.partial` (only if `user_asr: partials`) and `user.transcript.final`.
+6. Emit a reply as `reply.started` (`in_reply_to` the user item), `reply.text` deltas, `reply.audio` chunks with contiguous
+   `sample_offset`, and `reply.done` with `status` and `audio_samples`.
+7. Barge-in: with `barge_in: native` emit `barge_in` when the user talks over a reply; with `barge_in: host` emit it with
+   `source: host` on receiving `reply.cancel`. Either way stop audio and put `audio_stopped_ms` on the `reply.done`
+   (`incomplete` or `cancelled`). `reply.cancel` is idempotent.
+8. On `end`, answer `ended` and close; report failures as typed `error` events (`fatal` ones are followed by `ended`).
+9. Stamp every event except `hello.ack` with `t_ms` (section 5).
+
+## 3. Capability manifest
 
 Returned in `hello.ack`. Every field is required unless marked optional. The model is `PluginManifest`.
 
 | Field | Values | Meaning |
 | --- | --- | --- |
 | `revision` | string | Changes whenever any other field changes. |
-| `mode` | `full_duplex` \| `turn_based` | Whether the backend listens while speaking (`full_duplex`) or alternates (`turn_based`: a reply starts after a user turn ends and the user cannot talk over it except by `barge_in`/`reply.cancel`). |
-| `turn_taking` | `native` \| `host_vad` | `native`: the plugin decides turn boundaries and sends `user.turn.*` (a model-native head or the plugin's own VAD: the host does not care which). `host_vad`: the host runs VAD and sends `input.commit`; the plugin never decides a user turn ended. |
-| `barge_in` | `native` \| `host` | `native`: the plugin detects an interruption and sends `barge_in`. `host`: the host decides and sends `reply.cancel` + `item.truncate`; the plugin never sends `barge_in`. |
-| `barge_in_hold_ms` | int, optional | Only for `native` barge-in that is resumable: how long the plugin withholds reply audio after `barge_in` waiting for the host's answer, after which it confirms the cut itself. |
-| `user_turn_events` | `native` \| `derived` \| `none` | Whether `user.turn.started`/`user.turn.ended` exist: from the audio (`native`), only inferred from caption deltas (`derived`), or never (`none`). |
-| `tools` | object | See below. |
-| `context` | object | The budget, section 6. |
-| `audio_in`, `audio_out` | object | Section 3. |
-| `voices` | object | Section 4. |
-| `user_asr` | `partials` \| `final` \| `none` | User transcript events the plugin emits. |
-| `persona` | `{supported: bool, max_chars?: int}` | Whether `persona.text` is accepted as the call's own instructions. A plugin that sets `supported: false` is not usable until stage 2 defines a fallback; v1 plugins both support it. |
-| `locales` | string[] | BCP-47 language tags the plugin accepts in `session.open.locale`, or `["*"]`. |
-| `text_input` | bool | Whether the plugin accepts `input.text` after `session.ready`. |
-| `session_update` | `turn_detection` \| `voice` \| `tools` (array) | What `session.update` may change mid-call. Empty: `session.update` is unsupported. |
-| `end_proposals` | bool | Whether the plugin sends `end.proposed` (goodbye / idle detection). When false the host may derive proposals from `user.transcript.final` if `user_asr` is not `none`. |
-| `resume` | `{supported: bool, window_ms?: int}` | Reconnect/resume (section 8). |
-| `limits` | `{max_sessions: int, setup_timeout_ms: int}` | Concurrent calls the plugin serves and its setup budget. |
+| `pipeline` | `duplex` \| `cascade` | How the backend is built. Informational: it groups latency results; the host's behaviour never depends on it. |
+| `mode` | `full_duplex` \| `turn_based` | Whether the backend listens while speaking, or alternates (a reply starts after a user turn ends). |
+| `turn_taking` | `native` \| `host_vad` | `native`: the plugin decides turn boundaries and sends `user.speech_*` (its own model or VAD; the host does not care which). `host_vad`: the host decides and sends `input.commit` (core). |
+| `barge_in` | `native` \| `host` | `native`: the plugin detects an interruption and sends `barge_in`. `host`: the host decides and sends `reply.cancel`; the plugin answers with `barge_in` `source: host` (section 6). |
+| `user_asr` | `partials` \| `final` | Partials then a final, or a final only (a batch recogniser). A final is the minimum. |
+| `timing` | `{clock, speech_boundaries}` | `clock` is `session_open_monotonic_ms`. `speech_boundaries` says what stamps `speech_start`/`speech_end`: `model`, `plugin_vad`, or `host_vad` (host-decided: section 5). |
+| `context` | `{max_tokens, max_chars?, tokenizer}` | The context budget (section 8). `tokenizer` is `{family, name?, approx_chars_per_token, estimate_margin}`. |
+| `persona` | `{max_chars?}` | Persona is core: the host always sends it. `max_chars` bounds it when the backend has a limit. |
+| `audio_in`, `audio_out` | object | Section 4. |
+| `voices` | `{presets: [{id, label?}], default?}` | Preset voices. Cloning is the `voice_cloning` extension. |
+| `locales` | string[] | BCP-47 tags the plugin accepts in `session.open.locale`, or `["*"]`. |
+| `limits` | `{max_sessions, setup_timeout_ms}` | Concurrent calls and the setup budget. |
+| `extensions` | object | Section 2. |
 
-`tools` is `{support: "native"|"none", delegation_tool?: string, accepts_progress: bool, max_tools?: int}`.
-`support: native`: the plugin lets its model call host-offered tools (`session.open.tools`). `delegation_tool` names the
-tool through which the model hands work to the real agent (`delegate_to_chat` today). `accepts_progress`: the plugin
-takes `tool.progress`.
+Enumerated manifest values are closed sets with `unknown` on read. A host that reads `unknown` for a field it needs (`mode`,
+`turn_taking`, `barge_in`) refuses the plugin at config time.
 
-`context` is `{max_tokens, max_chars?, tokenizer: {family, name?, approx_chars_per_token, estimate_margin}}`: section 6.
-
-Enumerated manifest values are closed sets with `unknown` fallback on read. A host that reads `unknown` for a field it
-needs (`mode`, `turn_taking`, `barge_in`, `tools.support`) refuses the plugin at config time.
-
-## 3. Audio
+## 4. Audio, voices, locale
 
 ### Formats
 
@@ -127,21 +185,19 @@ An audio format is `{codec, sample_rate_hz, channels, frame_samples?, native?}`.
   stream carries the Ogg headers; a reply item's chunks are one continuous Ogg stream). Positions and lengths are always
   in **decoded samples**, for either codec.
 - `frame_samples`: the codec's natural frame, informational (PersonaPlex 1 920 at 24 kHz = 80 ms).
-- `native`: in the manifest only. `true` when the model runs at this format; `false` when the plugin converts
-  (resamples/encodes) to offer it.
+- `native`: manifest only. `true` when the model runs at this format; `false` when the plugin converts to offer it.
 
-`manifest.audio_in.formats` / `manifest.audio_out.formats` list what the plugin accepts from, and sends to, the host.
-`session.open.audio_in` / `audio_out` is the host's choice from those lists (codec, rate and channels must equal one
-entry); `session.ready.effective` confirms it. **The plugin converts**: sample-rate conversion and any codec the model
-does not speak natively are plugin work. The host never resamples. The host may transcode between `opus_ogg` and
-`pcm16` **at the same rate** (it already holds an Opus codec for that), so a plugin that only offers `pcm16` at the
-client's 24 kHz still serves the unchanged client. A plugin that cannot offer a usable format fails setup with
-`unsupported_audio_format`.
+`manifest.audio_in.formats` / `audio_out.formats` list what the plugin accepts from, and sends to, the host.
+`session.open.audio_in` / `audio_out` is the host's choice from those lists; `session.ready.effective` confirms it. **The
+plugin converts**: sample-rate conversion and any codec the model does not speak natively are plugin work. The host never
+resamples. The host may transcode between `opus_ogg` and `pcm16` **at the same rate** (it already holds an Opus codec for
+that), so a plugin that only offers `pcm16` at the client's 24 kHz still serves the unchanged client. A plugin that cannot
+offer a usable format fails setup with `unsupported_audio_format`.
 
-Sample positions count in the **negotiated** rate: mic positions (`user.turn.*`) in `audio_in.sample_rate_hz`, reply
-positions (`sample_offset`, `audio_samples`, `played_samples`, drops) in `audio_out.sample_rate_hz`. The mic timeline starts
-at the first sample of the first `audio.in` after `session.ready`. Each reply item's timeline starts at 0 and is
-contiguous: no gaps, no overlap.
+Sample positions count in the **negotiated** rate: mic positions in `audio_in.sample_rate_hz`, reply positions
+(`sample_offset`, `audio_samples`, `played_samples`, drops) in `audio_out.sample_rate_hz`. The mic timeline starts at the first
+sample of the first `audio.in` after `session.ready`. Each reply item's timeline starts at 0 and is contiguous: no gaps, no
+overlap.
 
 ### Audio placement
 
@@ -149,39 +205,84 @@ Declared per direction by `manifest.audio_in.transport` / `audio_out.transport`:
 
 - `base64`: the event carries `audio`, base64 of the chunk.
 - `binary`: the event carries `bytes` (the chunk length) and **no** `audio`; the very next WebSocket frame is a binary frame
-  of exactly that many bytes, with nothing interleaved. This keeps one JSON header per chunk and raw audio on the wire.
+  of exactly that many bytes, with nothing interleaved.
 
-`max_event_bytes` (65 536 for both reference plugins, the host's `MAX_LIVE_AUDIO_BYTES`) bounds one chunk decoded. A chunk
-over the bound is `invalid_event` (non-fatal), not truncated.
+`max_event_bytes` (65 536 for the reference plugins, the host's `MAX_LIVE_AUDIO_BYTES`) bounds one chunk decoded. A larger
+chunk is `invalid_event` (non-fatal), not truncated.
 
-## 4. Voices, persona, locale
+### Voices, locale
 
-- `manifest.voices`: `{presets: [{id, label?}], default?: id, cloning: {supported: bool, sample?: {codec, sample_rate_hz, min_ms, max_ms}}}`.
-  `id` is opaque to the host. A voice id is **not** an identity: it names a timbre.
-- `session.open.voice` is `{id?, clone_sample?}`. `id` must be one of `presets` (or absent: the default). A plugin
+- `session.open.voice` is `{id?, clone_sample?}`. `id` must be one of `voices.presets` (or absent: the default). A plugin
   **rejects** an unknown id with `unsupported_voice` instead of silently using the default (AmphionLive's `session.start`
-  falls back silently today; its plugin must validate first). `clone_sample` is `{codec, sample_rate_hz, audio}`
-  (base64), accepted only when `cloning.supported`, within `sample`'s bounds; otherwise `unsupported_voice`.
-- `session.open.locale` must match `manifest.locales`, else `unsupported_locale`.
-- `session.open.persona.text` is the call's instructions, written by the host from the agent. See section 7 for what it
-  may and may not contain.
+  falls back silently today; its plugin must validate first). `clone_sample` is `{codec, sample_rate_hz, audio}` (base64),
+  accepted only with the `voice_cloning` extension and within its `sample`; otherwise `unsupported_voice`. A voice id names
+  a timbre, never an identity.
+- `session.open.locale` must be in `manifest.locales`, else `unsupported_locale`.
 
-## 5. Events
+## 5. Stage clock and timestamps (core)
 
-All events are text frames. Directions: **H→P** host to plugin, **P→H** plugin to host. The per-event field sets below
-are enforced by the model's shape table and the contract test: a frame may carry only the listed fields plus `type`, and
-must carry every required one.
+Latency is compared on the same definitions or not at all. **Every plugin event carries `t_ms`** except `hello.ack`
+(which precedes `session.open`); `error` and `ended` carry it too unless the plugin never received `session.open`.
 
-### Session
+- `t_ms` is an integer of a **monotonic** millisecond clock that is **0 at the instant the plugin receives `session.open`**
+  (`manifest.timing.clock` is `session_open_monotonic_ms`). It never uses wall time and is never adjusted.
+- The host's events carry no stamp. The host measures its own side against the same events' arrival; a plugin never
+  needs the host's clock.
+- A plugin stamps an event **when it writes it to the socket**, and writes an event **when its condition is established**, not
+  batched later. `t_ms` is non-decreasing across the plugin's event stream. A stamp is therefore both "when it happened" and
+  "when the host could first know".
+
+### The stages
+
+| Stage | Where it is stamped | Exact meaning |
+| --- | --- | --- |
+| `speech_start` | `user.speech_started.t_ms` | The instant the plugin **confirmed** the user began speaking (after any start-confirmation window it applies), not the onset. The onset's mic position is `audio_start_sample`; confirmation latency is `t_ms` minus the onset's mic time. |
+| `first_partial` | `t_ms` of the first `user.transcript.partial` of the item | The first words of the user's turn were written. Absent when `user_asr` is `final`. |
+| `speech_end` | `user.speech_ended.t_ms` | The instant the plugin **decided** the user finished (the endpoint decision, after its hangover), not when the sound stopped (`audio_end_sample`). With `speech_boundaries: host_vad` it is the instant the plugin received `input.commit`, and `speech_start` is the instant the first `audio.in` of the turn was received. |
+| `final_transcript` | `user.transcript.final.t_ms` | The authoritative text of the turn was written. |
+| `reply_started` | `reply.started.t_ms` | The first reply token was produced, or the backend decided to answer, whichever came first (a duplex model opening a reply; a cascade's language model emitting its first token). May precede `speech_end` for a model that answers early. |
+| `first_audio_out` | `t_ms` of the first `reply.audio` of the item | The first chunk of reply audio was written. |
+| `barge_in_received` | `barge_in.t_ms` | The plugin **has** the interruption: with `barge_in: native` the instant its detector confirmed the user talked over the reply; with `barge_in: host` the instant it received the host's `reply.cancel`. |
+| `audio_stopped_after_barge_in` | `reply.done.audio_stopped_ms` | After this instant **no more audio of the item is written** (the last `reply.audio` written, or the instant buffered audio was discarded, whichever is later). Required on a `reply.done` of an interrupted or cancelled reply; absent on `completed`. |
+| `end` | `ended.t_ms` | The plugin wrote `ended`. |
+
+Further events (`reply.done`, `reply.text`, tool events) carry `t_ms` too; they are not stages.
+
+### Derived latencies (all signed differences on the one clock)
+
+| Metric | Definition |
+| --- | --- |
+| response latency | `first_audio_out - speech_end` of the reply that answers the turn (`reply.started.in_reply_to`). |
+| decision latency | `reply_started - speech_end`; negative when the model began before the user finished. |
+| first-partial latency | `first_partial - speech_start`. |
+| transcript latency | `final_transcript - speech_end`. |
+| interruption stop time | `audio_stopped_after_barge_in - barge_in_received`. |
+| utterance | `speech_end - speech_start`. |
+
+### Ordering invariants (the contract test asserts them on every fixture)
+
+1. Stamps are non-negative integers and non-decreasing in event order.
+2. Per user item: `speech_start <= speech_end`; `speech_start <= first_partial <= final_transcript`; `speech_end <= final_transcript`.
+3. Per reply: `reply_started <= first_audio_out`; `first_audio_out <= reply.done`; the answered user item's `speech_start <= reply_started`.
+4. Per interrupted reply: `reply_started <= barge_in_received <= audio_stopped_after_barge_in <= reply.done`, and
+   `audio_stopped_after_barge_in >=` the stamp of the item's last `reply.audio`.
+5. An interrupted or cancelled reply (`reply.done` `incomplete` or `cancelled` after a `barge_in`) has `audio_stopped_ms`.
+6. `ended.t_ms` is at least every other stamp of the call.
+
+`reply.started.in_reply_to` (optional) names the user item the reply answers; it is how a latency is attributed. A plugin that
+cannot attribute a reply (a model that speaks unprompted) omits it, and no response latency is computed for that reply.
+
+## 6. Core events
+
+All events are text frames. **H→P** host to plugin; **P→H** plugin to host. The per-event field sets below are enforced by the
+model's shape table (`BackendEventShapes`) and the contract test: a frame may carry only the listed fields plus `type`, and
+must carry every required one. Every P→H event below also carries required `t_ms` (section 5) and is not repeated per row.
 
 `hello` (H→P): `{"type":"hello","contract_versions":[1],"host":{"name":"baken-host","version":"1.0.0"}}`.
-Required: `contract_versions`, `host`.
-
 `hello.ack` (P→H): `{"type":"hello.ack","contract_version":1,"plugin":{"name":"...","version":"..."},"manifest":{...}}`.
-Required: `contract_version`, `plugin`, `manifest`.
 
 `session.open` (H→P). Required: `binding`, `agent`, `persona`, `audio_in`, `audio_out`, `turn_taking`, `barge_in`,
-`opening`. Optional: `manifest_revision`, `context`, `voice`, `locale`, `tools`.
+`extensions`. Optional: `manifest_revision`, `context`, `voice`, `locale`, `opening`, `tools`.
 
 ```json
 {
@@ -201,160 +302,82 @@ Required: `contract_version`, `plugin`, `manifest`.
   "audio_out": {"codec": "opus_ogg", "sample_rate_hz": 24000, "channels": 1},
   "turn_taking": "native",
   "barge_in": "native",
-  "opening": {"kind": "wait_for_user"},
+  "extensions": ["tools", "playback_feedback", "barge_in_resume"],
   "tools": [{"name": "delegate_to_chat", "description": "...", "parameters": {"type": "object", "properties": {"request": {"type": "string"}}, "required": ["request"]}}]
 }
 ```
 
-- `binding` carries the call, agent, conversation and context revision the host authorized: the four values that
-  `X-Baken-Live-Context` carries today (`live-context-v1`). The plugin treats them as opaque ids and echoes none of them
-  into model-visible text.
-- `agent` is the agent's identity: `id` and an optional display `name`. See section 7: the name does not license
-  introductions.
-- `persona.introduce_by_name` is required and, in v1, **always false**: the agent does not introduce itself by name
-  unprompted. The host's `persona.text` already says so; the flag lets a plugin and the conformance kit assert it.
-- `context` is absent for a call with no selected conversation (the silent, unseeded path). `recent_turns` is required
-  inside it (may be empty); `summary` and `token_estimate` are optional. Roles are `user` | `assistant`.
-- `opening` is how the call starts. `{"kind":"wait_for_user"}`: the agent stays quiet until the user speaks (today's held
-  start). `{"kind":"reply_to_user_text","text":"..."}`: the agent answers this text first, as if the user had said it
-  (today's seed: PersonaPlex `seed_prefill`, AmphionLive `input.text` role `user`).
-- `tools` are the host-offered tools (JSON-schema `parameters`); empty or absent when `tools.support` is `none` or the host
-  offers none. Today the host offers exactly `delegate_to_chat` with `{request: string}`.
-- `turn_taking` and `barge_in` repeat the host's choice, which must equal the manifest's (a plugin has no negotiation
-  here in v1; a mismatch is `invalid_session_open`).
+- `binding` carries the call, agent, conversation and context revision the host authorized: the four values
+  `X-Baken-Live-Context` carries today (`live-context-v1`). The plugin treats them as opaque ids and never puts them in
+  model-visible text.
+- `agent` is the agent's identity: `id` and an optional display `name`. Section 9: the name does not license introductions.
+- `persona.introduce_by_name` is required and, in v1, **always false**.
+- `context` is absent for a call with no selected conversation. `recent_turns` is required inside it (may be empty); `summary`
+  and `token_estimate` are optional. Roles are `user` | `assistant`.
+- `extensions` is required (may be empty): the extensions the host will use. `opening` and `tools` are legal only with the
+  extensions that carry them.
+- `opening` is `{"kind":"reply_to_user_text","text":"..."}`: the agent answers this text first as if the user had said it
+  (PersonaPlex `seed_prefill`, AmphionLive `input.text` role `user`). Absent: the agent waits for the user (today's held start).
+- `turn_taking` and `barge_in` repeat the host's choice, which must equal the manifest's (v1 has no negotiation here; a
+  mismatch is `invalid_session_open`).
 
-`session.ready` (P→H). Required: `effective`. Optional: `resume_token`, `setup_ms`.
-`{"type":"session.ready","effective":{"audio_in":{...},"audio_out":{...},"voice_id":"alba","locale":"en","turn_taking":"native","barge_in":"native","tools":["delegate_to_chat"]},"setup_ms":2140}`.
-`effective` echoes what the plugin actually applies; it must equal what was asked (all-or-nothing), so it is also the
-host's proof that nothing was substituted. `effective.tools` lists the accepted tool names.
+`session.ready` (P→H). Required: `effective`, `t_ms`. Optional: `resume_token` (extension `resume`).
+`effective` echoes what the plugin applies: `audio_in`, `audio_out`, `voice_id`, `locale`, `turn_taking`, `barge_in`, `tools`
+(accepted tool names), `extensions`. It must equal what was asked (all-or-nothing), so it is the host's proof that nothing was
+substituted.
 
-`session.update` (H→P): `{"type":"session.update","turn_detection":"manual"}` and/or `"voice":{"id":"..."}`; allowed only for
-fields in `manifest.session_update`, else non-fatal `capability_not_supported`. `turn_detection` is `auto` (the plugin's
-turn-taking) or `manual` (the host sends `input.commit`; only with `mode` and `turn_taking` that allow it).
+`audio.in` (H→P): `{"type":"audio.in","audio":"<base64>"}` or `{"type":"audio.in","bytes":3840}` + one binary frame. Exactly one
+of `audio`, `bytes`. Continuous mic audio including silence; the microphone is the clock.
 
-`session.updated` (P→H): the applied fields, `{"type":"session.updated","turn_detection":"manual"}`. A rejected update is a
-non-fatal `error` (`invalid_event` or `capability_not_supported`) and the call goes on as it was.
+`user.speech_started` (P→H): `{"type":"user.speech_started","t_ms":3380,"item_id":"item-u1","audio_start_sample":24000}`.
+Required: `item_id`, `t_ms`. Optional: `audio_start_sample` (onset, first mic sample of the speech).
+`user.speech_ended` (P→H): `{"type":"user.speech_ended","t_ms":5780,"item_id":"item-u1","audio_end_sample":72000}`.
+Required: `item_id`, `t_ms`. Optional: `audio_end_sample`. The turn is now an item.
 
-`session.notice` (P→H): `{"type":"session.notice","notice":"context_continued","context_tokens":14800}`. Informational:
-the backend continued the session in place (AmphionLive `session.continued`) or changed tools. Required: `notice`.
+`user.transcript.partial` (P→H): `{"type":"user.transcript.partial","t_ms":3900,"item_id":"item-u1","delta":"what did we"}`. Append-only
+and ordered, before the turn's `user.transcript.final`. Only when `user_asr` is `partials`.
+`user.transcript.final` (P→H): `{"type":"user.transcript.final","t_ms":5990,"item_id":"item-u1","text":"What did we decide about the trip?"}`.
+The authoritative text; it may differ from the deltas. Always sent.
 
-`stats` (P→H): `{"type":"stats","values":{"input_lag_ms":42.5}}`. Diagnostics; hosts may log numbers, never act on them.
+`reply.started` (P→H): `{"type":"reply.started","t_ms":6120,"response_id":"resp-1","item_id":"item-a1","in_reply_to":"item-u1"}`. Required:
+`response_id`, `item_id`, `t_ms`. Optional: `in_reply_to`. The plugin mints ids when its backend does not.
+`reply.text` (P→H): `{"type":"reply.text","t_ms":6130,"response_id":"resp-1","item_id":"item-a1","delta":"You leaned toward"}`. Display text of what the
+agent is saying; not aligned to audio samples.
+`reply.audio` (P→H): `{"type":"reply.audio","t_ms":6290,"response_id":"resp-1","item_id":"item-a1","sample_offset":0,"samples":1920,"audio":"<base64>"}`
+or `"bytes": N` + binary frame. Required: `response_id`, `item_id`, `sample_offset`, `samples`, `t_ms`, exactly one of
+`audio`/`bytes`. `sample_offset` equals the previous chunk's `sample_offset + samples`.
+`reply.done` (P→H): `{"type":"reply.done","t_ms":6460,"response_id":"resp-1","item_id":"item-a1","status":"completed","audio_samples":5760,"text":"..."}`.
+Required: `response_id`, `item_id`, `status` (`completed` | `cancelled` | `incomplete` | `failed`), `audio_samples` (total
+delivered), `t_ms`. Optional: `text` (the whole reply text), `audio_stopped_ms` (section 5; required after an interruption).
 
-### Audio and user turns
+`barge_in` (P→H): `{"type":"barge_in","t_ms":9400,"reply_item_id":"item-a1","user_item_id":"item-u2","audio_start_sample":168480,"source":"plugin","resumable":true}`.
+Required: `reply_item_id`, `source` (`plugin` | `host`), `t_ms`. Optional: `user_item_id` (the user item the speech will become, when
+known), `audio_start_sample`, `resumable` (default false).
 
-`audio.in` (H→P): `{"type":"audio.in","audio":"<base64>"}` (base64) or `{"type":"audio.in","bytes":3840}` + one binary frame.
-Required: exactly one of `audio`, `bytes`. Continuous mic audio, including silence; the microphone is the clock.
+- `source: plugin` (`barge_in: native`): the plugin detected the user talking over a reply. `resumable: false` (default): the plugin
+  has already stopped the reply (a model-native yield); the reply ends with `reply.done` `incomplete`.
+  `resumable: true` needs `barge_in_resume`: the plugin withholds reply audio, waits up to `hold_ms` for the host
+  (`reply.cancel` or `item.truncate` confirms; `barge_in.declined` resumes), and confirms the cut itself when the hold lapses.
+- `source: host` (`barge_in: host`): the host sent `reply.cancel`; the plugin answers with `barge_in` stamped at receipt, then
+  stops, and ends the reply `cancelled` with `audio_stopped_ms`. The host relays a native `barge_in` to the client as a
+  confirmed interruption (`input_audio_buffer.speech_started`) so the client clears playback.
 
-`input.text` (H→P): `{"type":"input.text","role":"user","text":"..."}`. Only when `manifest.text_input`. Required: `role`, `text`.
+`input.commit` (H→P): `{"type":"input.commit"}`. Only to a `turn_taking: host_vad` plugin: the host decided the user's turn ended. The plugin
+stamps `speech_end` on receipt (`speech_boundaries: host_vad`) and then transcribes, thinks and speaks.
 
-`input.commit` (H→P): `{"type":"input.commit"}`: the user's turn ended (`host_vad`, or `turn_detection: manual`).
-`input.clear` (H→P): `{"type":"input.clear"}`: drop uncommitted input.
+`reply.cancel` (H→P): `{"type":"reply.cancel","response_id":"resp-1"}` (`response_id` optional: the current reply). Idempotent: on a
+reply that already stopped it answers nothing. With `barge_in: host` it **is** the barge-in signal.
 
-`user.turn.started` (P→H): `{"type":"user.turn.started","item_id":"item-u1","audio_start_sample":4800}`.
-Required: `item_id`. Optional: `audio_start_sample` (first mic sample of the turn; absent when the plugin cannot place it).
-
-`user.turn.ended` (P→H): `{"type":"user.turn.ended","item_id":"item-u1","audio_end_sample":52800,"how":"vad"}`.
-Required: `item_id`, `how` (`vad` | `model` | `manual` | `caption`; `caption` is a turn end inferred from the caption stream, `user_turn_events: derived`). Optional: `audio_end_sample`. The turn is now an item.
-
-`user.transcript.partial` (P→H): `{"type":"user.transcript.partial","item_id":"item-u1","delta":"what is"}`. Append-only and ordered,
-always before the turn's `user.turn.ended`. Required: `item_id`, `delta`.
-
-`user.transcript.final` (P→H): `{"type":"user.transcript.final","item_id":"item-u1","text":"What is the weather like?"}`. The
-authoritative text; it may differ from the deltas. Required: `item_id`, `text`.
-
-### Reply
-
-`reply.started` (P→H): `{"type":"reply.started","response_id":"resp-1","item_id":"item-a1"}`. Required: both. The plugin mints the
-ids when its backend does not (AmphionLive).
-
-`reply.text` (P→H): `{"type":"reply.text","response_id":"resp-1","item_id":"item-a1","delta":"It looks"}`. Display text of what the
-agent is saying; not aligned to audio samples. Required: all three.
-
-`reply.audio` (P→H): `{"type":"reply.audio","response_id":"resp-1","item_id":"item-a1","sample_offset":0,"samples":1920,"audio":"<base64>"}`
-or `"bytes": N` + binary frame. Required: `response_id`, `item_id`, `sample_offset`, `samples` (decoded samples this chunk
-adds), exactly one of `audio`/`bytes`. `sample_offset` of a chunk equals the previous chunk's `sample_offset + samples`.
-
-`reply.done` (P→H): `{"type":"reply.done","response_id":"resp-1","item_id":"item-a1","status":"completed","audio_samples":5760,"text":"It looks clear today."}`.
-Required: `response_id`, `item_id`, `status` (`completed` | `cancelled` | `incomplete` | `failed`; the client's
-`ResponseStatus` set), `audio_samples` (total delivered). Optional: `text` (the whole reply text).
-`incomplete` is a reply cut by an interruption; `cancelled` is a reply the host cancelled.
-
-### Interruption
-
-`barge_in` (P→H): `{"type":"barge_in","reply_item_id":"item-a1","user_item_id":"item-u2","audio_start_sample":96000,"rule":"user_speech","resumable":true}`.
-The plugin detected the user speaking over a reply. Required: `reply_item_id`, `rule`
-(`user_speech` | `model_yield` | `upstream_flush`), `resumable`. Optional: `user_item_id` (the user item the speech will become, when the
-plugin has user-turn events) and `audio_start_sample`.
-Only when `manifest.barge_in` is `native`.
-
-- `resumable: true`: tentative. The plugin **withholds further reply audio** and waits up to `barge_in_hold_ms` for the host:
-  `item.truncate` or `reply.cancel` confirms the cut; `barge_in.declined` (the speech was not the enrolled user) resumes the
-  reply. No answer within the hold confirms the cut by itself. The host relays `barge_in` to the client as a confirmed
-  interruption (`input_audio_buffer.speech_started`) so the client clears playback and truncates.
-- `resumable: false`: final. The plugin already stopped the reply (a model-native yield). `barge_in.declined` is ignored.
-  The reply ends with `reply.done` `incomplete`.
-
-`reply.cancel` (H→P): `{"type":"reply.cancel","response_id":"resp-1"}` (`response_id` optional: the current reply). Stops the
-reply; the plugin ends it with `reply.done` `cancelled` (or `incomplete` if an interruption already cut it).
-
-`item.truncate` (H→P): `{"type":"item.truncate","item_id":"item-a1","played_samples":14400}`. Required both. How many samples of the
-item the user actually heard; the rest is discarded. Idempotent; clamps to the item's length.
-
-`item.truncated` (P→H): `{"type":"item.truncated","item_id":"item-a1","played_samples":14400,"text":"It looks"}`. Required: `item_id`,
-`played_samples` (clamped to the item's delivered length). Optional: `text`: the item's text up to the heard position,
-present only when the plugin can attribute text to audio.
-
-`barge_in.declined` (H→P): `{"type":"barge_in.declined","item_id":"item-a1"}`. Optional `item_id` (the reply that was playing).
-
-`playback.progress` (H→P): `{"type":"playback.progress","item_id":"item-a1","played_samples":5760,"dropped":[{"from":4800,"to":5760}],"buffered_samples":0}`.
-Required all four; `dropped` is half-open `[from, to)` ranges of the item's samples dropped since the previous report
-(cleared audio counts as dropped), `played_samples` is cumulative. This is the honest playback ledger; a plugin whose
-backend cannot use it still accepts it.
-
-### Tools and delegation
-
-`tool.call` (P→H): `{"type":"tool.call","call_id":"delegate_7","name":"delegate_to_chat","arguments":{"request":"What is on my calendar tomorrow?"}}`.
-Required all three. `arguments` is a JSON object. For `delegate_to_chat` it is `{request: string}`, 1 to 8 192 UTF-16 code
-units; the host answers `invalid_request` otherwise. A `call_id` is dispatched at most once per call; at most 256 per call.
-
-`tool.status` (P→H): `{"type":"tool.status","call_id":"helper-3","name":"lookup","phase":"checking","text":"..."}`. Required: `call_id`, `name`, `phase`
-(the client's `ItemPhase` closed set: `checking`, `ready`, `spoken`, `played`, `paused`, `resumed`, `interrupted`, `dropped`,
-`cancelled`, `failed`, `refused`). Optional `text` (the answer, only on `ready`/`spoken`, at most 300 characters). A
-timeline row for backend-internal helper work (PersonaPlex `helper`). The host's own delegation rows come from the host.
-
-`tool.progress` (H→P): `{"type":"tool.progress","call_id":"delegate_7","phase":"checking","text":"Looking at your calendar."}`. Required: `call_id`, `text`.
-Optional `phase`. Only when `tools.accepts_progress`; otherwise ignored.
-
-`tool.result` (H→P): `{"type":"tool.result","call_id":"delegate_7","text":"You have two meetings tomorrow."}`. Required both. Result text
-is capped at 16 384 characters by the host.
-
-`tool.error` (H→P): `{"type":"tool.error","call_id":"delegate_7","code":"delegation_timeout"}`. Required both. `code` is the closed set
-`invalid_request`, `busy`, `upstream_unreachable`, `delegation_timeout`, `delegation_failed`, `unknown`; it never carries
-free text. Exactly one of `tool.result` / `tool.error` answers a `call_id`; the host times a delegation out after 60 000 ms.
-
-`tool.cancelled` (P→H): `{"type":"tool.cancelled","call_id":"delegate_7","cause":"upstream_timeout"}`. The backend stopped waiting
-(`upstream_timeout` | `dropped` | `superseded`); a later `tool.result` for that `call_id` is ignored. The host's delegated
-work runs on in the chat: v1 has no per-delegation cancel.
-
-### End
-
-`end.proposed` (P→H): `{"type":"end.proposed","proposal_id":"call-3f6c1b2e_end_1","reason":"user_goodbye","grace_ms":6000}`. Required all
-three; `reason` is `user_goodbye` or `idle`. Only when `manifest.end_proposals`.
-`end.cancel` (H→P): `{"type":"end.cancel","proposal_id":"call-3f6c1b2e_end_1"}`: the person cancelled; the plugin resumes.
-
-`end` (H→P): `{"type":"end","reason":"client_end"}`. Required: `reason` (`client_end` | `app_stopped` | `device_changed` |
-`agent_unavailable` | `error`). Idempotent; the plugin answers `ended` and closes.
-
-`ended` (P→H): `{"type":"ended","reason":"client_end"}`. Last event. `reason` is the closed set `client_end`, `app_stopped`,
-`device_changed`, `agent_unavailable`, `user_goodbye`, `idle`, `setup_failed`, `error`, `unknown`; it equals the host's
+`end` (H→P): `{"type":"end","reason":"client_end"}`; `reason` is `client_end` | `app_stopped` | `device_changed` |
+`agent_unavailable` | `error`. Idempotent; the plugin answers `ended` and closes.
+`ended` (P→H): `{"type":"ended","t_ms":15000,"reason":"client_end"}`. Last event. `reason` is the closed set `client_end`,
+`app_stopped`, `device_changed`, `agent_unavailable`, `user_goodbye`, `idle`, `setup_failed`, `error`, `unknown`; it equals the host's
 `end.reason` when the host ended the call. `setup_failed` for anything that fails before `session.ready`.
 
-### Errors
-
-`error` (P→H): `{"type":"error","error":{"code":"context_too_large","fatal":true,"retryable":false,"detail":{"field":"context","max_tokens":375,"measured_tokens":590}}}`.
-`error.code`, `error.fatal` and `error.retryable` are required; `detail` is optional and typed (`field`, `event`,
-`max_tokens`, `measured_tokens`, `max_chars`, `measured_chars`). `fatal: true` is followed by `ended`. Free text never rides
-an error: the host never forwards a plugin string to a client.
+`error` (P→H): `{"type":"error","t_ms":35,"error":{"code":"context_too_large","fatal":true,"retryable":false,"detail":{"field":"context","max_tokens":375,"measured_tokens":590}}}`.
+`error.code`, `error.fatal`, `error.retryable` are required; `detail` is optional and typed (`field`, `event`, `max_tokens`,
+`measured_tokens`, `max_chars`, `measured_chars`). `fatal: true` is followed by `ended`. Free text never rides an error: the host
+never forwards a plugin string to a client.
 
 | `error.code` | Fatal | Retryable | Meaning | Today's host / wire code |
 | --- | --- | --- | --- | --- |
@@ -362,21 +385,59 @@ an error: the host never forwards a plugin string to a client.
 | `unsupported_audio_format` | yes | no | No usable `audio_in`/`audio_out` pair. | `voice.v2.unsupported_codec` |
 | `unsupported_voice` | yes | no | Unknown preset, or cloning unsupported / sample out of bounds. | `voice.upstream_rejected` |
 | `unsupported_locale` | yes | no | Locale not in the manifest. | `voice.upstream_rejected` |
-| `invalid_session_open` | yes | no | Malformed or inconsistent `session.open` (missing field, mismatch with the manifest). | `voice.upstream_bad_response` |
+| `invalid_session_open` | yes | no | Malformed or inconsistent `session.open` (missing field, mismatch with the manifest, an unoffered extension named). | `voice.upstream_bad_response` |
 | `context_too_large` | yes | no | `persona` + `context` exceed the plugin's exact measurement. `detail` says by how much. | new: stage 2 maps it (see below) |
 | `busy` | yes | yes | At `limits.max_sessions`. | `voice.busy` |
 | `backend_unavailable` | yes | yes | Model not loaded/ready, or the subprotocol was refused. | `voice.upstream_unreachable` |
 | `setup_timeout` | yes | yes | Setup did not finish in `limits.setup_timeout_ms`. | `voice.upstream_timeout` |
 | `backend_error` | yes | yes | The backend failed or answered something unexpected. | `voice.upstream_bad_response` |
-| `capability_not_supported` | no | no | The host sent an event the manifest gates off. The event is ignored. | none (host bug) |
+| `capability_not_supported` | no | no | The host sent an event of an extension not offered or not named. Ignored. | none (host bug) |
 | `invalid_event` | no | no | A known event was malformed, out of range or too large. Ignored. | none |
+| `resume_unavailable` | yes | no | A resume token the plugin cannot honour (extension `resume`). | `voice.upstream_bad_response` |
 | `internal` | yes | yes | Anything else. | `internal` |
 | `unknown` | per `fatal` | per `retryable` | A code this reader does not know: act on `fatal`. | `internal` |
 
 `context_too_large` has no client code today. Until stage 2 adds one (additive: v1 clients map an unknown code to `internal`),
 the host fails the call with `voice.context_unavailable`, which it already uses for "context could not be provided".
 
-## 6. Context rules
+## 7. Extension events
+
+Each event is legal only when its extension (section 2) was offered and named. Plugin events carry `t_ms`.
+
+- **`tools`.** `tool.call` (P→H) `{call_id, name, arguments}`; `arguments` is a JSON object, for `delegate_to_chat` `{request: string}`,
+  1 to 8 192 UTF-16 code units, else the host answers `invalid_request`. A `call_id` is dispatched at most once per call, at most
+  256 per call. `tool.status` (P→H) `{call_id, name, phase, text?}`: a timeline row for backend-internal helper work; `phase` is the
+  client's `ItemPhase` closed set; `text` (the answer) only on `ready`/`spoken`, at most 300 characters. `tool.progress` (H→P)
+  `{call_id, text, phase?}`: only when `accepts_progress`, else ignored. `tool.result` (H→P) `{call_id, text}`, capped at 16 384
+  characters. `tool.error` (H→P) `{call_id, code}` with `code` in `invalid_request`, `busy`, `upstream_unreachable`,
+  `delegation_timeout`, `delegation_failed`, `unknown`; never free text. Exactly one of `tool.result`/`tool.error` answers a
+  `call_id`; the host times a delegation out after 60 000 ms. `tool.cancelled` (P→H) `{call_id, cause}` (`upstream_timeout` |
+  `dropped` | `superseded`): the backend stopped waiting; a later result for that id is ignored. The delegated work runs on in the
+  chat: v1 has no per-delegation cancel.
+- **`playback_feedback`.** `playback.progress` (H→P) `{item_id, played_samples, dropped, buffered_samples}`: `played_samples` is
+  cumulative, `dropped` is half-open `[from, to)` ranges of the item since the previous report (cleared audio counts as
+  dropped). `item.truncate` (H→P) `{item_id, played_samples}`: how much the user heard; the rest is discarded; idempotent, clamps to
+  the item's length. `item.truncated` (P→H) `{item_id, played_samples, text?}`: clamped; `text` is the item's text up to the heard
+  position, present only when the plugin can attribute text to audio. A plugin that does not offer it still ignores nothing
+  silently: the host never sends these events to it.
+- **`barge_in_resume`.** `barge_in.declined` (H→P) `{item_id?}`: the speech was not the enrolled user; resumes a held reply.
+- **`resume`.** `session.ready.resume_token` is an opaque string; after a socket drop the host may, within `window_ms`, run
+  `hello`/`hello.ack` and send `session.resume` `{resume_token}` instead of `session.open`; the plugin answers `session.ready` (same
+  `effective`) or fatal `resume_unavailable`. Sample counters continue; unplayed reply audio is not replayed. Without the extension a
+  dropped socket ends the call.
+- **`input_control`.** `input.text` (H→P) `{role, text}`: typed user text (`text_input`). `input.clear` (H→P) `{}`: drop uncommitted input.
+  (`input.commit` is core, not here.)
+- **`session_update`.** `session.update` (H→P) `{turn_detection?, voice?}` (`auto` | `manual`; a voice id); `session.updated` (P→H) echoes
+  the applied fields. A rejected update is a non-fatal `error` (`invalid_event` or `capability_not_supported`) and the call goes on.
+- **`end_proposals`.** `end.proposed` (P→H) `{proposal_id, reason, grace_ms}` with `reason` `user_goodbye` | `idle`; `end.cancel`
+  (H→P) `{proposal_id}`.
+- **`diagnostics`.** `session.notice` (P→H) `{notice, context_tokens?}` (the backend continued the session in place, e.g. AmphionLive
+  `session.continued`); `stats` (P→H) `{values}`: numbers the host may log, never act on.
+- **`host_reply`.** `reply.say` (H→P) `{in_reply_to, text, done}`: after `user.transcript.final` the host streams the reply text for the user
+  item `in_reply_to`; `done: true` ends it. The plugin speaks it and reports `reply.started`, `reply.text` and `reply.audio` as for
+  any reply; its `reply.text` deltas are the host's text. The language model is the host's agent, so the plugin owns no model.
+
+## 8. Context rules
 
 The host owns the prompt's content and its size; the plugin owns how that content is rendered into its backend.
 
@@ -407,7 +468,7 @@ The host owns the prompt's content and its size; the plugin owns how that conten
 7. **Seeded and silent starts both carry context.** `opening.kind` and `context` are independent. (Today's PersonaPlex
    adapter drops context when a seed is present: a gap, see below.)
 
-## 7. Persona and identity
+## 9. Persona and identity
 
 The plugin must not decide who the agent is.
 
@@ -424,87 +485,106 @@ The plugin must not decide who the agent is.
 4. The fixtures' personas carry the instruction and none contains the agent name or a hard-coded one; the contract test
    asserts both.
 
-## 8. Reconnect and resume
+## 10. Backend mappings
 
-`manifest.resume` is `{supported, window_ms?}`. Both reference plugins declare `supported: false`: a PersonaPlex call is one
-model session, and AmphionLive's in-place continuation (`session.notice` `context_continued`) is not a reconnect.
-When `supported` is true: `session.ready.resume_token` is an opaque string; if the socket drops, the host may reconnect
-within `window_ms`, run `hello`/`hello.ack`, and send `{"type":"session.resume","resume_token":"..."}` instead of
-`session.open`. The plugin answers `session.ready` (same `effective`) or fatal `error` `resume_unavailable`. Sample
-counters continue; unplayed reply audio is not replayed. A host with `supported: false` never resumes: a dropped socket
-ends the call. (`session.resume` and `resume_unavailable` are defined here so the manifest field has a meaning; neither
-reference plugin sends or accepts them in v1.)
+Columns were read from code. **PersonaPlex** through the current adapter `/opt/voice-live/server.py` (`/v1/realtime` toward the
+host, the PersonaPlex socket behind it; this is what plugin 1 wraps). **AmphionLive** from `model_serving/amphionlive1/server.py`
+and `batched_server.py`. **Cascade** is the existing Baken speech path built from its servers: Fluid Speech Pro
+(`/opt/voice-server/fluid_server.py`, `POST /v1/audio/transcriptions`, 16 kHz, batch, final text only), the agent (the host's own
+turn path, `VoiceTurns`, text in and text out), and Reverb TTS (`/opt/voice-server/reverb_server.py`, `POST /v1/audio/speech`
+`response_format: pcm`, streamed 24 kHz pcm16 chunks, one clip per sentence piece). A cascade plugin would own the microphone loop
+the app runs on device today (`VadVoiceEar`, Silero VAD) and call those servers.
 
-## 9. Backend mappings
+### Core events only
 
-Both columns were read from code: PersonaPlex through the current adapter `/opt/voice-live/server.py` (`/v1/realtime`
-toward the host, the PersonaPlex socket behind it; this is what plugin 1 wraps), AmphionLive from
-`model_serving/amphionlive1/server.py` and `batched_server.py`. "Gap" is what that backend cannot express or the wrapper
-must add; none is hidden.
-
-| Normalized | PersonaPlex via adapter | AmphionLive native | Gap |
+| Core event | PersonaPlex | AmphionLive | Cascade (Fluid + agent + Reverb) |
 | --- | --- | --- | --- |
-| `hello` / `hello.ack` | none: `GET /healthz` `{ok,busy}`; WebSocket `/v1/realtime`, unversioned | none: `GET /healthz`, `GET /status` (batched) | Wrapper adds both, and a plugin version (Amphion: from `session.ready.model`). |
-| manifest | static facts of the adapter (Opus 24 kHz, 512-frame pin, VAD/hold constants) | `session.ready` fields (`input_sample_rate`, `output_sample_rate`, `frame_ms`, `user_asr`, `session_update`, `interruption`, `model`) and CLI flags | Both: values are deployment configuration, so the wrapper reports what it was started with. |
-| `session.open` | first text frames: `conversation.item.create` `input_text` (the seed) **or** `baken.live_context.v1`; persona, voice, delegate mode are adapter **process config** (`VOICE_LIVE_TEXT_PROMPT`, `VOICE_LIVE_VOICE_PROMPT`, `VOICE_LIVE_DELEGATE`) sent upstream as `text_prompt`, `voice_prompt`, `seed_prefill`, `delegate` URL query parameters | first message `session.start {mode, instructions, base_prompt:false, memories, voice \| voice_sample, prompt_language, session_tools, greeting}` | **PersonaPlex:** persona and voice are not per call today; the plugin must take them from `session.open` (stage 3 change). The prompt rides in the URL (prompt URL logging is not certified). Context is dropped when a seed is present. The context block is capped at 1 024 bytes / 8 rows (host side). **Amphion:** `instructions` (up to 12 000 characters) replaces `memories`, so the wrapper renders persona, summary and turns into one `instructions` string; `locale` maps only to `prompt_language` `en`/`zh`; an unknown `voice` silently becomes the default unless the wrapper pre-validates. |
-| `session.ready` | `session.created` `{session:{call_id,input_audio_format,output_audio_format,sample_rate_hz,turn_detection}}` | `session.ready` | Neither echoes applied persona/context; wrapper builds `effective`. |
-| `audio.in` | `input_audio_buffer.append` base64 Ogg/Opus 24 kHz mono, at most 64 KiB; a non-mono or malformed stream ends the call `voice.v2.unsupported_codec` | binary PCM16 16 kHz mono, any packet size | PersonaPlex offers `opus_ogg` only (no `pcm16`); Amphion offers 16 kHz natively and needs a plugin resampler to take the client's 24 kHz. A non-Opus plugin makes the relay a codec bridge (Opus <-> PCM16 at one rate): stage 2 work, today the relay never touches audio bytes. |
-| `input.text` | none after the opening seed | `input.text` `{role:"user",text}` | PersonaPlex: `text_input:false`. |
-| `input.commit` / `input.clear` | `input_audio_buffer.commit` / `.clear`, only with `turn_detection:none` | none | Amphion cannot be `host_vad`: the model owns turn-taking, so manual commit is not offered. |
-| `session.update` / `.updated` | `session.update` with `session.turn_detection` `server_vad`\|`none` -> `session.updated` | `session.update` of `session_tools` and `voice` / `voice_sample` -> `session.updated`; an invalid one is a non-fatal `error` `session_update_invalid` | The two backends update disjoint fields; `session_update` in the manifest says which. |
-| `user.turn.started` / `.ended` | `input_audio_buffer.speech_started` `{item_id,audio_start_sample}`; `speech_stopped` `{audio_end_sample}` then `committed` | **none** (no user-turn events; only `user.text` captions, and `yield`) | Amphion: `user_turn_events` is `derived` at best (from caption deltas) or `none`. Sample positions are derivable from its 80 ms frame clock, but there is no turn signal to attach them to. The client's "user is speaking" state is only driven by `barge_in` there. |
-| `user.transcript.partial` / `.final` | `conversation.item.input_audio_transcription.delta` (adapter-side STT, `VOICE_LIVE_STT_PARTIAL_S`); final: user `conversation.item.done` transcript | `user.text` `{delta, final:false}` / `{final:true, text}`, only with `--user-asr` (off by default) | PersonaPlex partials depend on an external STT service. Amphion: captions only when started with `--user-asr`. |
-| `reply.started` | `response.created` + `conversation.item.created` (assistant); ids `resp_N`, `item_aN` | `reply.started {frame, forced?}` | Amphion has no ids: the wrapper mints `response_id`/`item_id`. |
-| `reply.text` | `response.audio_transcript.delta` | `reply.text {frame, delta}` | Neither aligns text to audio samples. |
-| `reply.audio` | `response.audio.delta` `{sample_offset, delta}` (one fresh Ogg stream per item) | binary PCM16 48 kHz, one 160 ms patch (7 680 samples) per message | Amphion: no `reply` id on the audio; the wrapper attributes patches to the current reply, computes `sample_offset`, resamples to the negotiated rate, and drops patches of a yielded reply. |
-| `reply.done` | `response.audio.done` + `response.audio_transcript.done` + `conversation.item.done` + `response.done {status}` | `reply.done {frame, reason, text}`; `reason` in `eos`, `yield`, `next_reply`, `tool_rejected`, `session_end`, `context_limit` | `eos` -> `completed`; `yield`, `next_reply`, `context_limit`, `tool_rejected` -> `incomplete`; `session_end` -> `incomplete`. |
-| `barge_in` | `speech_started` over a reply (adapter VAD rules, or an upstream `flush`); audio is withheld until confirm / decline / 1.5 s (3 s of withheld audio max): `resumable: true` | `yield {frame, prob}`: the talker already stopped: `resumable: false`, `rule: model_yield` | PersonaPlex's detector is adapter VAD heuristics, not the model's. Amphion's is model-native but not holdable, so the client's "not the enrolled speaker, keep playing" path cannot resume an Amphion reply. |
-| `reply.cancel` | `response.cancel` -> acks to PersonaPlex | **none** | Amphion cannot be told to stop mid-reply; the wrapper can only stop forwarding audio, while the model still believes it spoke. Another reason Amphion is `barge_in: native` only. |
-| `item.truncate` / `item.truncated` | `conversation.item.truncate` -> acks (seconds) to PersonaPlex; `conversation.item.truncated` and a trimmed `conversation.item.done` | none: the wrapper answers `item.truncated` itself (clamped to the delivered length) and tells the model nothing | Amphion's model is never told what the user heard, and its text is not attributable to samples: `item.truncated.text` is absent. |
-| `barge_in.declined` | `voice.barge_in.declined` -> resume | none: ignored | See `barge_in`. |
-| `playback.progress` | `output_audio_buffer.progress` -> acks `{epoch,pos,played,drops,buf}` in seconds to PersonaPlex | none: accepted and ignored | Amphion has no playback feedback input. (Its `playback_edits` / `audio.segment` / `audio.retract` are output-side edits with no normalized event in v1.) |
-| `tool.call` | `response.function_call_arguments.done` `{name:"delegate_to_chat", call_id:"delegate_N", arguments:"{\"request\":...}"}`, only when `VOICE_LIVE_DELEGATE=client` and PersonaPlex announced `delegate_mode` v1 | `tool_call {frame, text, name, arguments:{k:v strings}}`; delegation mode's contract tool is `delegate` with `kind` (`task`, `interrupt`, `cancel`) and `text`; host tools via `session_tools` | Amphion's `interrupt` and `cancel` kinds have no v1 counterpart (v1 has no per-delegation cancel); the wrapper answers them locally (`result stopped`) and forwards only `task` as `delegate_to_chat {request}`. |
-| `tool.status` | `helper` events -> `conversation.item.created`/`done` `function_call` rows `helper_<id>` (`lookup`\|`action`, phases) | `tool_call.rejected {reason,tokens}` (an invalid generated call) | Amphion has no helper phases; a rejection is `tool.status` phase `refused`. |
-| `tool.progress` | **none** (PersonaPlex takes no progress; `accepts_progress:false`) | `input.text` `{role:"tool",text:"progress\n..."}` | PersonaPlex: ignored. |
-| `tool.result` / `tool.error` | `conversation.item.create` `function_call_output` -> answer frame `0x0A {v:1,id,turn,answer \| error}` | `input.text` `{role:"tool",text:"result done\n<text>"}` / `result failed` / `result stopped` | Error codes are collapsed: PersonaPlex passes the code string through, Amphion has only "failed". |
-| `tool.cancelled` | upstream `delegate_cancel`; the adapter forgets the call but **emits nothing to the host** | none | PersonaPlex wrapper must forward it; Amphion never sends it. |
-| `end` / `ended` | `voice.end` -> `voice.ended {reason}` (`user_goodbye`, `idle`, `agent_unavailable`, `device_changed`, `client_end`, `setup_failed`, `error`) | `session.end` (batched) or socket close; **no end event** | Amphion: the wrapper synthesizes `ended`. |
-| `end.proposed` / `end.cancel` | `voice.end_proposed {proposal_id,reason,grace_ms}` (goodbye regex on final transcripts, 120 s idle) / `voice.end_cancel` | none | Amphion: `end_proposals:false`; the host may derive goodbye from `user.transcript.final` when captions are on. |
-| `session.notice` | none | `session.continued {reason:"context_limit", context_tokens}`, and `session.updated` `tools_changed` | PersonaPlex: none. |
-| `stats` | none (log lines) | `stats {frame, backlog_frames, input_lag_ms, frame_ms_p50, frame_ms_max}` every 2 s | PersonaPlex: none. |
-| `error` | `error {type, code, message?}`: `voice.busy`, `voice.upstream_unreachable`, `voice.upstream_timeout`, `voice.upstream_bad_response`, `voice.v2.unsupported_codec`, `internal` | `error {message}` free text (`server full`, `another session is running`), plus a few with `code` (`session_update_unsupported`, `session_update_invalid`, `prompt_test_unavailable`, `recording_unavailable`) | Amphion errors are mostly free text: the wrapper classifies by message and must keep the match list in one place. Free text never reaches a client. |
-| `context_too_large` | **not detected**: the model server raises `Cannot pin N frames`; the adapter reports a setup timeout | `ValueError: instructions must be text of at most 12000 characters` as a free-text `error` before `session.ready`; the 16 384-slot Thinker cache is not checked at open | PersonaPlex wrapper must tokenize with the deployed SentencePiece model and reject before upstream; Amphion wrapper must pre-check characters and tokens. |
+| `hello`/`hello.ack`, manifest | none: `GET /healthz`; unversioned WebSocket `/v1/realtime`. Wrapper adds both. | none: `GET /healthz`, `/status`; `session.ready` carries rates, `user_asr`, `model`. Wrapper adds both. | `GET /health` of each server; the plugin aggregates and reports its own manifest (`pipeline: cascade`, `mode: turn_based`, `user_asr: final`). |
+| `session.open` (persona, context, voice, locale, audio) | first frame is a seed or `baken.live_context.v1`; persona and voice are adapter process config; prompt rides in the URL | `session.start {instructions, base_prompt:false, voice, prompt_language, ...}`; `instructions` up to 12 000 characters | Persona and context go to the plugin's own language model call (or stay with the host's agent: see gaps). Voice id selects a Reverb preset (`/v1/audio/voices`). Locale: `en`. |
+| `input.commit` (host_vad only) | `input_audio_buffer.commit`, honoured only with `turn_detection: none` | none (the model owns turns): `turn_taking native` only | **the cascade's native mode**: the host (or the app's on-device `VadVoiceEar`) decides the turn; `mode turn_based`, `turn_taking host_vad` |
+| `audio.in` | `input_audio_buffer.append` base64 Ogg/Opus 24 kHz mono | binary PCM16 16 kHz mono, any packet size | pcm16 16 kHz (Fluid's rate), or 24 kHz resampled by the plugin; buffered per turn. |
+| `user.speech_started` / `user.speech_ended` | `input_audio_buffer.speech_started` `{item_id, audio_start_sample}` / `speech_stopped {audio_end_sample}` (adapter VAD) | **none** in the native protocol (no turn events); derived by the wrapper from `user.text` captions, or the wrapper's own VAD | With `host_vad`: `speech_start` is receipt of the turn's first `audio.in`, `speech_end` is receipt of `input.commit` (the host's VAD decides). |
+| `user.transcript.partial` | `conversation.item.input_audio_transcription.delta` (external STT service, `VOICE_LIVE_STT_PARTIAL_S`) | `user.text {delta, final:false}`, only with `--user-asr` | **none**: Fluid is batch. `user_asr: final`, no `first_partial` stage. (A plugin may re-transcribe the growing buffer like PersonaPlex's adapter does.) |
+| `user.transcript.final` | user `conversation.item.done` transcript | `user.text {final:true, text}` | Fluid's `text` for the finished turn. `final_transcript - speech_end` is Fluid's decode and ASR time (`asr_ms`). |
+| `reply.started` | `response.created` + assistant `conversation.item.created` (ids `resp_N`, `item_aN`) | `reply.started {frame, forced?}`; no ids: the wrapper mints them | The first token of the language model (or the decision to answer). |
+| `reply.text` | `response.audio_transcript.delta` | `reply.text {frame, delta}` | The language model's text deltas, sentence by sentence as the synthesiser receives them. |
+| `reply.audio` | `response.audio.delta {sample_offset, delta}` (one fresh Ogg stream per item) | binary PCM16 48 kHz, one 160 ms patch per message; wrapper computes offsets and resamples | Reverb's streamed 24 kHz pcm16 chunks, in order; the first sentence is synthesised alone so playback starts after one short pass. |
+| `reply.done` | `response.audio.done` + `response.done {status}` | `reply.done {frame, reason, text}`; `eos` -> completed, `yield`/`next_reply`/`context_limit`/`tool_rejected`/`session_end` -> incomplete | After the last Reverb chunk. |
+| `barge_in` (native) | `speech_started` over a reply (adapter VAD rules, or an upstream `flush`), reply audio withheld: `resumable: true` | `yield {frame, prob}`: the model already stopped: `resumable: false` | `source: plugin` from the plugin's VAD over playback, or `host` (below). |
+| `reply.cancel` | `response.cancel` -> playback acks to PersonaPlex | **none**: the wrapper stops forwarding audio; the model still believes it spoke | Abort the Reverb HTTP stream and the model call; the host-detected barge-in (`barge_in: host`) is this event. |
+| `audio_stopped_ms` | wrapper's last audio write after the cut | wrapper's last audio write after `yield` | Last chunk written; bounded by Reverb's chunk granularity, since a clip already generated is dropped, not recalled. |
+| `end`/`ended` | `voice.end` -> `voice.ended {reason}` | `session.end` or close; **no end event**: wrapper synthesizes `ended` | The plugin closes its streams and emits `ended`. |
+| `error` | `error {type, code, message?}`: `voice.busy`, `voice.upstream_*`, `voice.v2.unsupported_codec`, `internal` | free-text `error {message}` mostly (`server full`, ...) plus a few `code`s | Fluid/Reverb HTTP failures map to `backend_error`/`backend_unavailable`; model 503 while loading is `backend_unavailable`. |
+| stage stamps | adapter's `turn {...}` log line has speech start/stop, STT ms, first reply text/audio, reply cut reasons; wrapper adds `t_ms` | `frame` numbers on an 80 ms clock (frame f = f x 80 ms); wrapper adds `t_ms` | The plugin owns the whole loop, so all nine stages are directly measurable. |
 
-What both can express with no gap: audio in/out, reply started/text/audio/done with ids (minted for Amphion), end
-reasons, error codes, delegation call and result (PersonaPlex when `VOICE_LIVE_DELEGATE=client`), samples as the unit.
-What only one can: user turn boundaries, resumable barge-in, truncation and playback acks, reply cancel (PersonaPlex);
-text input, tool progress, live voice/tool update, voice cloning, a native yield (Amphion). The manifest exists so the
-host asks for the first set only where it is offered.
+Core-only is enough for all three. The two duplex models need no extension to hold a call; the cascade needs none either **when
+its language model lives in the plugin**.
 
-## 10. Registration (informative; stage 2 owns it)
+### Extensions the existing backends use
 
-A plugin is registered by host configuration: `{name, endpoint, manifest?}` (the endpoint is loopback). `manifest` is
-optional because the handshake returns it; a configured manifest is only a preflight cache and `hello.ack` wins. Swapping
-backends is a configuration change plus a restart. No host or client code names a backend, and no backend-specific constant
-(context size, sample rate, frame) lives in host code.
+| Extension | PersonaPlex | AmphionLive | Cascade |
+| --- | --- | --- | --- |
+| `tools` | yes: `response.function_call_arguments.done` `delegate_to_chat`, answered by the `0x0A` frame; `helper` events -> `tool.status`; `delegate_cancel` -> `tool.cancelled` (adapter forgets it, emits nothing today); no progress | yes: `tool_call` `delegate` kinds `task`/`interrupt`/`cancel` (only `task` maps to `delegate_to_chat`); progress via `input.text` role `tool` | not needed: the agent is the model |
+| `playback_feedback` | yes: `output_audio_buffer.progress`, `conversation.item.truncate` -> acks in seconds | no: accepted and ignored; the wrapper answers `item.truncated` itself, clamped, no text | optional; a cascade can trim the spoken-text record to what was heard |
+| `barge_in_resume` | yes: pause, then confirm / decline / 1.5 s timeout | no: the yield is not holdable | no |
+| `voice_cloning` | no | yes: `voice_sample` (16 kHz pcm16, 1.5 to 12 s) | no (Reverb has presets) |
+| `input_control` | `input.clear`, seed opening; no typed text (`input.commit` is core: its `turn_detection: none` mode) | `input.text` typed text, seed opening | none needed (`input.commit` is core) |
+| `session_update` | `turn_detection` | `voice`, `session_tools` | optional |
+| `end_proposals` | yes: goodbye regex, 120 s idle | no | optional |
+| `diagnostics` | none | `stats`, `session.continued` | per-stage service timings |
+| `host_reply` | no | no | **yes, for the existing path**: the language model is the host's agent |
+| `resume` | no | no (in-place continuation is not a reconnect) | no |
 
-## 11. Fixtures
+### Gaps, honestly
+
+- **Existing cascade needs `host_reply`.** The core carries transcripts out and audio out; it has no event for the host to hand
+  the plugin text to speak. Today's Baken path uses the **host's real agent** as the language model, so a plugin wrapping Fluid and
+  Reverb with that agent needs `host_reply` (one host-to-plugin event), or its own language model call to the agent, which a plugin
+  cannot make (no credentials, by design). Decision for the owner: keep `host_reply` an extension (current text) or promote it to core.
+- **AmphionLive: no user-turn events** (derived from captions at best), **no `reply.cancel`**, **non-resumable yield**, **no
+  playback or truncation input**, **no end event**, no reply ids, free-text errors, a silent voice fallback, 24 kHz client audio
+  needs a plugin resampler. `interrupt` and `cancel` delegation kinds have no v1 counterpart.
+- **PersonaPlex:** persona and voice are process config today (default persona "Alba": exactly what section 9 forbids); context is
+  dropped on seeded starts; the prompt rides in the URL (not certified); no typed text; `delegate_cancel` is swallowed; an oversized
+  prompt fails as `Cannot pin 727 frames` -> setup timeout.
+- **Cascade, plugin-owned stopping:** Reverb generates a whole clip per sentence piece (about 0.5 s on the 3090), so
+  `audio_stopped_after_barge_in` after a cancel is bounded by dropping the stream, not by stopping generation; the GPU finishes the clip.
+  The contract measures this honestly instead of hiding it.
+- **Relay transcoding.** A `pcm16`-only plugin makes the relay an Opus-to-PCM bridge at one rate: stage 2 work, today the relay never
+  touches audio bytes.
+- **Stage stamps on duplex models** depend on the plugin's own VAD or the model's heads: `speech_start`/`speech_end` are the
+  plugin's decisions, so they compare backends only together with `timing.speech_boundaries`.
+- **`context_too_large`** is detected by neither backend today (sections 6 and 8).
+
+## 11. Registration (informative; stage 2 owns it)
+
+A plugin is registered by host configuration: `{name, endpoint, manifest?}` (the endpoint is loopback). `manifest` is optional
+because the handshake returns it; a configured manifest is only a preflight cache and `hello.ack` wins. Swapping backends is a
+configuration change plus a restart. No host or client code names a backend, and no backend-specific constant (context size, sample
+rate, frame) lives in host code.
+
+## 12. Fixtures
 
 | File | Shows |
 | --- | --- |
-| `handshake-personaplex.json` | `hello`, `hello.ack` with the PersonaPlex manifest, `session.open`, `session.ready`. |
-| `handshake-amphionlive.json` | The same for AmphionLive, plus binary audio placement (`bytes` + binary frame). |
-| `happy-call.json` | A full PersonaPlex call: user turn with partials, final transcript, a reply with contiguous audio, playback report, end. |
-| `barge-in.json` | Resumable barge-in confirmed by `item.truncate`, `item.truncated`, `reply.done` `incomplete`. |
+| `handshake-personaplex.json` | `hello`, `hello.ack` with the PersonaPlex manifest, `session.open` naming three extensions, `session.ready`. |
+| `handshake-amphionlive.json` | The same for AmphionLive, plus binary audio placement and a seeded opening. |
+| `handshake-cascade.json` | A **core-only** cascade (Fluid, agent, Reverb path): `mode turn_based`, `turn_taking host_vad`, no extensions, batch recogniser; the host's `input.commit` ends the turn. One full turn and end. |
+| `host-reply.json` | The existing Baken path: speech in and out only, language model = the host's agent (`host_reply`). |
+| `core-only-call.json` | **The minimal adapter**: a duplex model with `extensions: {}`, a whole call with a barge-in and a typed non-fatal error, using only core events. |
+| `happy-call.json` | A full PersonaPlex call: partials, final, one reply, playback report, end. |
+| `latency-trace.json` | **All nine stage stamps** of one interrupted turn and the derived latencies the test asserts. |
+| `barge-in.json` | Resumable barge-in confirmed by `item.truncate`. |
 | `barge-in-declined.json` | Resumable barge-in the client declines; the reply resumes. |
-| `barge-in-model-yield.json` | A non-resumable native yield (AmphionLive). |
+| `barge-in-model-yield.json` | A non-resumable native yield (AmphionLive), core only. |
+| `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
-| `delegation-failure.json` | Tool call answered by `tool.error` (PersonaPlex). |
+| `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
-| `unknown-event-tolerance.json` | Unknown event type, unknown field, unknown enum value and a non-fatal unknown error code: all tolerated. |
+| `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |
 
-A fixture is `{contract, version, case, description, scope, manifest_from?, steps}`. `scope` is `call` (starts at `hello`
-or `session.open`) or `slice` (a stretch of an open call, after `session.ready`). A step is `{from: "host"|"plugin", frame}`
-(one text frame), `{from, binary: {bytes}}` (the binary frame that follows an audio header with `bytes`), and may carry
-`expect` for the unknown-tolerance cases. `manifest_from` names the handshake fixture whose `hello.ack` manifest
-the case runs against. Audio payloads are synthetic bytes (not real Opus or PCM): fixtures prove framing, not codecs.
+A fixture is `{contract, version, case, description, scope, manifest_from?, steps}`. `scope` is `call` (starts at `hello` or
+`session.open` and ends with `ended`), `handshake`, or `slice` (a stretch of an open call). A step is `{from: "host"|"plugin", frame}`
+(one text frame), `{from, binary: {bytes}}` (the binary frame that follows an audio header with `bytes`), and may carry `expect` for the
+unknown-tolerance cases. `manifest_from` names the fixture whose `hello.ack` manifest the case runs against. Audio payloads are
+synthetic bytes (not real Opus or PCM): fixtures prove framing, not codecs.

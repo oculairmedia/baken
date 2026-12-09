@@ -4,7 +4,9 @@ import com.letta.mobile.data.voice.backend.manifest.AudioCodec
 import com.letta.mobile.data.voice.backend.manifest.BargeInMode
 import com.letta.mobile.data.voice.backend.manifest.ManifestMode
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
+import com.letta.mobile.data.voice.backend.manifest.SpeechBoundaries
 import com.letta.mobile.data.voice.backend.manifest.TurnTaking
+import com.letta.mobile.data.voice.backend.manifest.Pipeline
 import com.letta.mobile.data.voice.backend.manifest.UserAsr
 import com.letta.mobile.data.voice.backend.wire.BackendEndReason
 import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
@@ -124,31 +126,61 @@ class VoiceBackendRulesTest {
             assertEquals(open.voice?.id, effective.voiceId, fixture.file)
             assertEquals(open.locale, effective.locale, fixture.file)
             assertEquals(open.tools.orEmpty().map { it.name }, effective.tools, fixture.file)
+            assertEquals(open.extensions, effective.extensions, fixture.file)
         }
     }
 
     @Test
-    fun theTwoReferenceManifestsDeclareWhatTheirBackendsReallyDo() {
+    fun theReferenceManifestsDeclareWhatTheirBackendsReallyDoAndBothPipelinesFitTheSameCore() {
         val personaplex = manifestOf("handshake-personaplex.json")
+        assertEquals(Pipeline.DUPLEX, personaplex.pipeline)
         assertEquals(ManifestMode.FULL_DUPLEX, personaplex.mode)
         assertEquals(375, personaplex.context.maxTokens, "512 pinned frames less 125 voice and 12 silence")
         assertEquals(listOf(AudioCodec.OPUS_OGG), personaplex.audioIn.formats.map { it.codec })
         assertEquals(24_000, personaplex.audioOut.formats.single().sampleRateHz)
         assertEquals(BargeInMode.NATIVE, personaplex.bargeIn)
-        assertNotNull(personaplex.bargeInHoldMs)
-        assertFalse(personaplex.voices.cloning.supported)
-        assertFalse(personaplex.textInput)
-        assertFalse(personaplex.tools.acceptsProgress)
+        assertEquals(1500L, personaplex.extensions.bargeInResume?.holdMs)
+        assertEquals(null, personaplex.extensions.voiceCloning)
+        assertEquals(false, personaplex.extensions.inputControl?.textInput)
+        assertEquals(false, personaplex.extensions.tools?.acceptsProgress)
 
         val amphion = manifestOf("handshake-amphionlive.json")
         assertEquals(TurnTaking.NATIVE, amphion.turnTaking)
         assertTrue(amphion.audioIn.formats.any { it.native == true && it.sampleRateHz == 16_000 })
         assertTrue(amphion.audioOut.formats.any { it.native == true && it.sampleRateHz == 48_000 })
         assertTrue(amphion.audioIn.formats.all { it.codec == AudioCodec.PCM16 })
-        assertTrue(amphion.voices.cloning.supported)
-        assertTrue(amphion.textInput && amphion.tools.acceptsProgress)
-        assertEquals(UserAsr.PARTIALS, amphion.userAsr)
-        assertFalse(amphion.endProposals)
+        assertNotNull(amphion.extensions.voiceCloning)
+        assertEquals(true, amphion.extensions.inputControl?.textInput)
+        assertEquals(true, amphion.extensions.tools?.acceptsProgress)
+        assertEquals(null, amphion.extensions.endProposals)
+
+        val cascade = manifestOf("handshake-cascade.json")
+        assertEquals(Pipeline.CASCADE, cascade.pipeline)
+        assertEquals(ManifestMode.TURN_BASED, cascade.mode)
+        assertEquals(TurnTaking.HOST_VAD, cascade.turnTaking)
+        assertEquals(UserAsr.FINAL, cascade.userAsr, "a batch recogniser has no partials")
+        assertTrue(cascade.extensions.coreOnly)
+    }
+
+    @Test
+    fun everyManifestStatesItsClockAndWhatDecidesSpeechBoundaries() {
+        for (name in listOf("handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json")) {
+            val timing = manifestOf(name).timing
+            assertEquals("session_open_monotonic_ms", timing.clock, name)
+            assertNotEquals(SpeechBoundaries.UNKNOWN, timing.speechBoundaries, name)
+        }
+    }
+
+    @Test
+    fun theSpecDefinesEveryMandatoryStageAndTheOrderingRules() {
+        val spec = BackendFixtures.specText
+        listOf(
+            "speech_start", "speech_end", "first_partial", "final_transcript", "reply_started", "first_audio_out",
+            "barge_in_received", "audio_stopped_after_barge_in",
+        ).forEach { assertTrue(spec.contains("`$it`"), "spec defines $it") }
+        assertTrue(spec.contains("session_open_monotonic_ms"))
+        assertTrue(spec.contains("a new model needs only the core"))
+        assertTrue(spec.contains("Minimal adapter checklist"))
     }
 
     @Test
@@ -162,7 +194,7 @@ class VoiceBackendRulesTest {
         assertEquals(BackendErrorCode.UNKNOWN, events[3].error!!.code)
         assertFalse(events[3].error!!.fatal, "an unknown code is acted on by its fatal flag")
         assertEquals(BackendEndReason.UNKNOWN, events[4].reason)
-        val unknownField = fixture.frames[1].frame!!.keys - setOf("type", "response_id", "item_id", "delta")
+        val unknownField = fixture.frames[1].frame!!.keys - setOf("type", "t_ms", "response_id", "item_id", "delta")
         assertEquals(setOf("x_vendor_field"), unknownField)
         assertFalse(BackendFixtures.encode(events[1]).toString().contains("x_vendor_field"), "unknown fields are dropped, not kept")
     }
@@ -191,12 +223,11 @@ class VoiceBackendRulesTest {
     @Test
     fun theOpeningKindsAreExactlyTheTwoTheSpecNames() {
         val kinds = OpeningKind.entries.map { it.wire }.toSet() - "unknown"
-        assertEquals(setOf("wait_for_user", "reply_to_user_text"), kinds)
+        assertEquals(setOf("reply_to_user_text"), kinds)
         val seeded = opens(BackendFixtures.load("handshake-amphionlive.json")).single().opening!!
         assertEquals(OpeningKind.REPLY_TO_USER_TEXT, seeded.kind)
         assertTrue(!seeded.text.isNullOrBlank())
-        val silent = opens(BackendFixtures.load("handshake-personaplex.json")).single().opening!!
-        assertEquals(OpeningKind.WAIT_FOR_USER, silent.kind)
-        assertEquals(null, silent.text)
+        val silent = opens(BackendFixtures.load("handshake-personaplex.json")).single().opening
+        assertEquals(null, silent, "no opening means the agent waits for the user")
     }
 }

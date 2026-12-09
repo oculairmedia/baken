@@ -53,20 +53,52 @@ internal data class ContextBudget(
     @SerialName("tokenizer") val tokenizer: TokenizerHint,
 )
 
-/** Tool and delegation support. */
-@Serializable
-internal data class ToolsCapability(
-    @SerialName("support") val support: ToolSupport,
-    @SerialName("delegation_tool") val delegationTool: String? = null,
-    @SerialName("accepts_progress") val acceptsProgress: Boolean,
-    @SerialName("max_tools") val maxTools: Int? = null,
-)
-
 /** A preset voice. [id] names a timbre, never an identity. */
 @Serializable
 internal data class VoicePreset(
     @SerialName("id") val id: String,
     @SerialName("label") val label: String? = null,
+)
+
+/** The voices a plugin offers; cloning is the `voice_cloning` extension. */
+@Serializable
+internal data class VoicesCapability(
+    @SerialName("presets") val presets: List<VoicePreset>,
+    @SerialName("default") val defaultVoice: String? = null,
+)
+
+/** Persona is core: the host always sends the call's instructions. [maxChars] bounds them when the backend has a limit. */
+@Serializable
+internal data class PersonaLimit(
+    @SerialName("max_chars") val maxChars: Int? = null,
+)
+
+/** The stage clock: every plugin event carries `t_ms`, a monotonic millisecond count since the plugin received `session.open`. */
+@Serializable
+internal data class TimingCapability(
+    @SerialName("clock") val clock: String,
+    @SerialName("speech_boundaries") val speechBoundaries: SpeechBoundaries,
+)
+
+/** Concurrent calls and the setup budget. */
+@Serializable
+internal data class PluginLimits(
+    @SerialName("max_sessions") val maxSessions: Int,
+    @SerialName("setup_timeout_ms") val setupTimeoutMs: Long,
+)
+
+/** The `tools` extension: the model calls host-offered tools; [delegationTool] names the hand-off to the real agent. */
+@Serializable
+internal data class ToolsExtension(
+    @SerialName("delegation_tool") val delegationTool: String? = null,
+    @SerialName("accepts_progress") val acceptsProgress: Boolean,
+    @SerialName("max_tools") val maxTools: Int? = null,
+)
+
+/** The `barge_in_resume` extension: reply audio is held up to [holdMs] after `barge_in` for the host's answer. */
+@Serializable
+internal data class BargeInResumeExtension(
+    @SerialName("hold_ms") val holdMs: Long,
 )
 
 /** What a clone sample must look like. */
@@ -78,62 +110,100 @@ internal data class CloneSampleSpec(
     @SerialName("max_ms") val maxMs: Int,
 )
 
-/** Voice cloning support. */
+/** The `voice_cloning` extension. */
 @Serializable
-internal data class CloneCapability(
-    @SerialName("supported") val supported: Boolean,
-    @SerialName("sample") val sample: CloneSampleSpec? = null,
+internal data class VoiceCloningExtension(
+    @SerialName("sample") val sample: CloneSampleSpec,
 )
 
-/** The voices a plugin offers. */
+/** The `resume` extension. */
 @Serializable
-internal data class VoicesCapability(
-    @SerialName("presets") val presets: List<VoicePreset>,
-    @SerialName("default") val defaultVoice: String? = null,
-    @SerialName("cloning") val cloning: CloneCapability,
+internal data class ResumeExtension(
+    @SerialName("window_ms") val windowMs: Long,
 )
 
-/** Whether `persona.text` is accepted as the call's instructions. */
+/** The `session_update` extension: the properties `session.update` may change mid-call. */
 @Serializable
-internal data class PersonaSupport(
-    @SerialName("supported") val supported: Boolean,
-    @SerialName("max_chars") val maxChars: Int? = null,
+internal data class SessionUpdateExtension(
+    @SerialName("fields") val fields: List<SessionUpdateField>,
 )
 
-/** Reconnect and resume support. */
+/** The `input_control` extension: which of typed text and a seeded opening the plugin takes (and `input.clear`). */
 @Serializable
-internal data class ResumeSupport(
-    @SerialName("supported") val supported: Boolean,
-    @SerialName("window_ms") val windowMs: Long? = null,
+internal data class InputControlExtension(
+    @SerialName("text_input") val textInput: Boolean,
+    @SerialName("seeded_opening") val seededOpening: Boolean,
 )
 
-/** Concurrent calls and the setup budget. */
+/** An extension with nothing to configure; its presence is the capability. */
 @Serializable
-internal data class PluginLimits(
-    @SerialName("max_sessions") val maxSessions: Int,
-    @SerialName("setup_timeout_ms") val setupTimeoutMs: Long,
-)
+internal class Flag
+
+/**
+ * Every optional extension; a member is non-null exactly when the plugin offers it. A plugin that offers none implements the
+ * core only. Unknown extensions are ignored, so a later revision adds members without breaking a v1 reader.
+ */
+@Serializable
+internal data class PluginExtensions(
+    @SerialName("tools") val tools: ToolsExtension? = null,
+    @SerialName("playback_feedback") val playbackFeedback: Flag? = null,
+    @SerialName("barge_in_resume") val bargeInResume: BargeInResumeExtension? = null,
+    @SerialName("voice_cloning") val voiceCloning: VoiceCloningExtension? = null,
+    @SerialName("resume") val resume: ResumeExtension? = null,
+    @SerialName("input_control") val inputControl: InputControlExtension? = null,
+    @SerialName("session_update") val sessionUpdate: SessionUpdateExtension? = null,
+    @SerialName("end_proposals") val endProposals: Flag? = null,
+    @SerialName("diagnostics") val diagnostics: Flag? = null,
+    @SerialName("host_reply") val hostReply: Flag? = null,
+    @SerialName("paralinguistics") val paralinguistics: Flag? = null,
+) {
+    /** The wire names of the extensions offered, in the order [EXTENSION_NAMES] lists them. */
+    val offered: List<String>
+        get() = listOfNotNull(
+            "tools".takeIf { tools != null },
+            "playback_feedback".takeIf { playbackFeedback != null },
+            "barge_in_resume".takeIf { bargeInResume != null },
+            "voice_cloning".takeIf { voiceCloning != null },
+            "resume".takeIf { resume != null },
+            "input_control".takeIf { inputControl != null },
+            "session_update".takeIf { sessionUpdate != null },
+            "end_proposals".takeIf { endProposals != null },
+            "diagnostics".takeIf { diagnostics != null },
+            "host_reply".takeIf { hostReply != null },
+            "paralinguistics".takeIf { paralinguistics != null },
+        )
+
+    /** Whether the extension named [name] on the wire is offered. */
+    fun offers(name: String): Boolean = name in offered
+
+    /** Whether no extension is offered: the plugin implements the core only. */
+    val coreOnly: Boolean get() = offered.isEmpty()
+
+    companion object {
+        /** The wire name of every extension v1 defines. */
+        val EXTENSION_NAMES: List<String> = listOf(
+            "tools", "playback_feedback", "barge_in_resume", "voice_cloning", "resume", "input_control", "session_update",
+            "end_proposals", "diagnostics", "host_reply", "paralinguistics",
+        )
+    }
+}
 
 /** The capability manifest a plugin returns in `hello.ack`; the host assembles each call against it. */
 @Serializable
 internal data class PluginManifest(
     @SerialName("revision") val revision: String,
+    @SerialName("pipeline") val pipeline: Pipeline,
     @SerialName("mode") val mode: ManifestMode,
     @SerialName("turn_taking") val turnTaking: TurnTaking,
     @SerialName("barge_in") val bargeIn: BargeInMode,
-    @SerialName("barge_in_hold_ms") val bargeInHoldMs: Long? = null,
-    @SerialName("user_turn_events") val userTurnEvents: UserTurnEvents,
-    @SerialName("tools") val tools: ToolsCapability,
+    @SerialName("user_asr") val userAsr: UserAsr,
+    @SerialName("timing") val timing: TimingCapability,
     @SerialName("context") val context: ContextBudget,
+    @SerialName("persona") val persona: PersonaLimit,
     @SerialName("audio_in") val audioIn: AudioCapability,
     @SerialName("audio_out") val audioOut: AudioCapability,
     @SerialName("voices") val voices: VoicesCapability,
-    @SerialName("user_asr") val userAsr: UserAsr,
-    @SerialName("persona") val persona: PersonaSupport,
     @SerialName("locales") val locales: List<String>,
-    @SerialName("text_input") val textInput: Boolean,
-    @SerialName("session_update") val sessionUpdate: List<SessionUpdateField>,
-    @SerialName("end_proposals") val endProposals: Boolean,
-    @SerialName("resume") val resume: ResumeSupport,
     @SerialName("limits") val limits: PluginLimits,
+    @SerialName("extensions") val extensions: PluginExtensions,
 )

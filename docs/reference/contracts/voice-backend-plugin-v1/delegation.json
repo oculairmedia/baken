@@ -2,15 +2,17 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "delegation",
-  "description": "Delegation round trip on AmphionLive: the model speaks a holding line, calls delegate_to_chat, the host sends progress then the result, and the model speaks the answer. A derived user turn (caption-based, no sample positions) opens it.",
+  "description": "Delegation round trip on AmphionLive (tools extension): the model speaks a holding line, calls delegate_to_chat, the host sends progress then the result, and the model speaks the answer. Speech boundaries come from the plugin's own detector; every plugin event is stamped.",
   "scope": "slice",
   "manifest_from": "handshake-amphionlive.json",
   "steps": [
     {
       "from": "plugin",
       "frame": {
-        "type": "user.turn.started",
-        "item_id": "item-u1"
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "audio_start_sample": 5000,
+        "t_ms": 4000
       }
     },
     {
@@ -18,15 +20,17 @@
       "frame": {
         "type": "user.transcript.partial",
         "item_id": "item-u1",
-        "delta": "what's on my"
+        "delta": "what's on my",
+        "t_ms": 4300
       }
     },
     {
       "from": "plugin",
       "frame": {
-        "type": "user.turn.ended",
+        "type": "user.speech_ended",
         "item_id": "item-u1",
-        "how": "caption"
+        "audio_end_sample": 29000,
+        "t_ms": 5200
       }
     },
     {
@@ -34,7 +38,8 @@
       "frame": {
         "type": "user.transcript.final",
         "item_id": "item-u1",
-        "text": "What's on my calendar tomorrow?"
+        "text": "What's on my calendar tomorrow?",
+        "t_ms": 5400
       }
     },
     {
@@ -42,7 +47,9 @@
       "frame": {
         "type": "reply.started",
         "response_id": "resp-1",
-        "item_id": "item-a1"
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 5600
       }
     },
     {
@@ -51,7 +58,8 @@
         "type": "reply.text",
         "response_id": "resp-1",
         "item_id": "item-a1",
-        "delta": "Let me check."
+        "delta": "Let me check.",
+        "t_ms": 5610
       }
     },
     {
@@ -62,7 +70,8 @@
         "item_id": "item-a1",
         "sample_offset": 0,
         "samples": 3840,
-        "bytes": 7680
+        "bytes": 7680,
+        "t_ms": 5900
       }
     },
     {
@@ -79,7 +88,8 @@
         "item_id": "item-a1",
         "status": "completed",
         "audio_samples": 3840,
-        "text": "Let me check."
+        "text": "Let me check.",
+        "t_ms": 5910
       }
     },
     {
@@ -90,7 +100,8 @@
         "name": "delegate_to_chat",
         "arguments": {
           "request": "What is on my calendar tomorrow?"
-        }
+        },
+        "t_ms": 5950
       }
     },
     {
@@ -115,7 +126,8 @@
       "frame": {
         "type": "reply.started",
         "response_id": "resp-2",
-        "item_id": "item-a2"
+        "item_id": "item-a2",
+        "t_ms": 8200
       }
     },
     {
@@ -124,7 +136,8 @@
         "type": "reply.text",
         "response_id": "resp-2",
         "item_id": "item-a2",
-        "delta": "You have two meetings tomorrow."
+        "delta": "You have two meetings tomorrow.",
+        "t_ms": 8210
       }
     },
     {
@@ -135,7 +148,8 @@
         "item_id": "item-a2",
         "sample_offset": 0,
         "samples": 3840,
-        "bytes": 7680
+        "bytes": 7680,
+        "t_ms": 8500
       }
     },
     {
@@ -152,7 +166,8 @@
         "item_id": "item-a2",
         "status": "completed",
         "audio_samples": 3840,
-        "text": "You have two meetings tomorrow."
+        "text": "You have two meetings tomorrow.",
+        "t_ms": 8510
       }
     }
   ]

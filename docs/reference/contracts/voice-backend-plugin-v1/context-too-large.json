@@ -71,9 +71,11 @@
         },
         "turn_taking": "native",
         "barge_in": "native",
-        "opening": {
-          "kind": "wait_for_user"
-        },
+        "extensions": [
+          "tools",
+          "playback_feedback",
+          "barge_in_resume"
+        ],
         "tools": [
           {
             "name": "delegate_to_chat",
@@ -106,14 +108,16 @@
             "max_tokens": 375,
             "measured_tokens": 590
           }
-        }
+        },
+        "t_ms": 35
       }
     },
     {
       "from": "plugin",
       "frame": {
         "type": "ended",
-        "reason": "setup_failed"
+        "reason": "setup_failed",
+        "t_ms": 36
       }
     }
   ]

@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "happy-call",
-  "description": "A whole PersonaPlex call: setup, one user turn with partial and final transcripts, one reply of three contiguous audio chunks, an honest playback report, and an end by the client.",
+  "description": "A whole PersonaPlex call: setup, one user turn with partial and final transcripts, one reply of three contiguous audio chunks with its text, an honest playback report (playback_feedback), and an end by the client. Every plugin event is stamped.",
   "scope": "call",
   "manifest_from": "handshake-personaplex.json",
   "steps": [
@@ -55,9 +55,11 @@
         },
         "turn_taking": "native",
         "barge_in": "native",
-        "opening": {
-          "kind": "wait_for_user"
-        },
+        "extensions": [
+          "tools",
+          "playback_feedback",
+          "barge_in_resume"
+        ],
         "tools": [
           {
             "name": "delegate_to_chat",
@@ -98,9 +100,14 @@
           "barge_in": "native",
           "tools": [
             "delegate_to_chat"
+          ],
+          "extensions": [
+            "tools",
+            "playback_feedback",
+            "barge_in_resume"
           ]
         },
-        "setup_ms": 2140
+        "t_ms": 2140
       }
     },
     {
@@ -113,9 +120,10 @@
     {
       "from": "plugin",
       "frame": {
-        "type": "user.turn.started",
+        "type": "user.speech_started",
         "item_id": "item-u1",
-        "audio_start_sample": 4800
+        "audio_start_sample": 24000,
+        "t_ms": 3380
       }
     },
     {
@@ -123,7 +131,8 @@
       "frame": {
         "type": "user.transcript.partial",
         "item_id": "item-u1",
-        "delta": "what did we"
+        "delta": "what did we",
+        "t_ms": 3900
       }
     },
     {
@@ -138,16 +147,17 @@
       "frame": {
         "type": "user.transcript.partial",
         "item_id": "item-u1",
-        "delta": " decide about"
+        "delta": " decide about",
+        "t_ms": 4300
       }
     },
     {
       "from": "plugin",
       "frame": {
-        "type": "user.turn.ended",
+        "type": "user.speech_ended",
         "item_id": "item-u1",
-        "audio_end_sample": 52800,
-        "how": "vad"
+        "audio_end_sample": 72000,
+        "t_ms": 5780
       }
     },
     {
@@ -155,7 +165,8 @@
       "frame": {
         "type": "user.transcript.final",
         "item_id": "item-u1",
-        "text": "What did we decide about the trip?"
+        "text": "What did we decide about the trip?",
+        "t_ms": 5990
       }
     },
     {
@@ -163,7 +174,9 @@
       "frame": {
         "type": "reply.started",
         "response_id": "resp-1",
-        "item_id": "item-a1"
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 6120
       }
     },
     {
@@ -172,7 +185,8 @@
         "type": "reply.text",
         "response_id": "resp-1",
         "item_id": "item-a1",
-        "delta": "You leaned toward"
+        "delta": "You leaned toward",
+        "t_ms": 6130
       }
     },
     {
@@ -183,7 +197,8 @@
         "item_id": "item-a1",
         "sample_offset": 0,
         "samples": 1920,
-        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 6290
       }
     },
     {
@@ -192,7 +207,8 @@
         "type": "reply.text",
         "response_id": "resp-1",
         "item_id": "item-a1",
-        "delta": " Lisbon in May."
+        "delta": " Lisbon in May.",
+        "t_ms": 6300
       }
     },
     {
@@ -203,7 +219,8 @@
         "item_id": "item-a1",
         "sample_offset": 1920,
         "samples": 1920,
-        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 6370
       }
     },
     {
@@ -214,7 +231,8 @@
         "item_id": "item-a1",
         "sample_offset": 3840,
         "samples": 1920,
-        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 6450
       }
     },
     {
@@ -235,7 +253,8 @@
         "item_id": "item-a1",
         "status": "completed",
         "audio_samples": 5760,
-        "text": "You leaned toward Lisbon in May."
+        "text": "You leaned toward Lisbon in May.",
+        "t_ms": 6460
       }
     },
     {
@@ -249,7 +268,8 @@
       "from": "plugin",
       "frame": {
         "type": "ended",
-        "reason": "client_end"
+        "reason": "client_end",
+        "t_ms": 9000
       }
     }
   ]

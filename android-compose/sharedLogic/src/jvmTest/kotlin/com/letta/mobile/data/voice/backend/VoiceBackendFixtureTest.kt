@@ -2,12 +2,17 @@ package com.letta.mobile.data.voice.backend
 
 import com.letta.mobile.data.voice.backend.manifest.AudioTransport
 import com.letta.mobile.data.voice.backend.manifest.BargeInMode
+import com.letta.mobile.data.voice.backend.manifest.ManifestMode
+import com.letta.mobile.data.voice.backend.manifest.Pipeline
+import com.letta.mobile.data.voice.backend.manifest.SpeechBoundaries
+import com.letta.mobile.data.voice.backend.manifest.TurnTaking
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
-import com.letta.mobile.data.voice.backend.manifest.ToolSupport
-import com.letta.mobile.data.voice.backend.manifest.UserTurnEvents
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventShapes
+import com.letta.mobile.data.voice.backend.timing.StageTrace
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
+import com.letta.mobile.data.voice.backend.wire.BargeInSource
+import com.letta.mobile.data.voice.backend.wire.OpeningKind
 import com.letta.mobile.data.voice.backend.wire.EventSender
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -128,27 +133,178 @@ class VoiceBackendFixtureTest {
     }
 
     @Test
-    fun everyEventStaysInsideWhatTheManifestOffers() {
+    fun everyEventOutsideTheCoreIsGatedByAnExtensionTheManifestOffersAndTheCallNamed() {
         for (fixture in fixtures) {
             val manifest = fixture.manifest()
+            val named = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+                .firstOrNull { it.type == BackendEventType.SESSION_OPEN }?.extensions
+            named?.forEach { assertTrue(manifest.extensions.offers(it), "${fixture.file}: names $it the manifest does not offer") }
             for (event in fixture.frames.map { BackendFixtures.decode(it.frame!!) }) {
-                assertGated(fixture.file, manifest, event)
+                val extension = BackendEventShapes.byType[event.type]?.extension ?: continue
+                assertTrue(manifest.extensions.offers(extension), "${fixture.file}: ${event.type} needs $extension")
+                named?.let { assertTrue(extension in it, "${fixture.file}: ${event.type} needs $extension named in session.open") }
+            }
+            assertGated(fixture.file, manifest, fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+        }
+    }
+
+    private fun assertGated(file: String, manifest: PluginManifest, events: List<BackendEvent>) {
+        events.filter { it.type == BackendEventType.BARGE_IN }.forEach {
+            val expected = if (it.source == BargeInSource.HOST) BargeInMode.HOST else BargeInMode.NATIVE
+            assertEquals(expected, manifest.bargeIn, "$file: barge_in source matches the manifest")
+            if (manifest.extensions.bargeInResume == null) assertTrue(it.resumable != true, "$file: resumable needs barge_in_resume")
+        }
+        events.filter { it.type == BackendEventType.SESSION_OPEN }.forEach {
+            if (it.opening?.kind == OpeningKind.REPLY_TO_USER_TEXT) {
+                assertTrue(manifest.extensions.inputControl?.seededOpening == true, "$file: seeded opening")
             }
         }
     }
 
-    private fun assertGated(file: String, manifest: PluginManifest, event: BackendEvent) {
-        val label = "$file: ${event.type}"
-        when (event.type) {
-            BackendEventType.INPUT_TEXT -> assertTrue(manifest.textInput, label)
-            BackendEventType.TOOL_PROGRESS -> assertTrue(manifest.tools.acceptsProgress, label)
-            BackendEventType.TOOL_CALL -> assertEquals(ToolSupport.NATIVE, manifest.tools.support, label)
-            BackendEventType.BARGE_IN -> assertEquals(BargeInMode.NATIVE, manifest.bargeIn, label)
-            BackendEventType.END_PROPOSED -> assertTrue(manifest.endProposals, label)
-            BackendEventType.USER_TURN_STARTED, BackendEventType.USER_TURN_ENDED ->
-                assertNotEquals(UserTurnEvents.NONE, manifest.userTurnEvents, label)
-            else -> Unit
+    @Test
+    fun everyPluginEventCarriesTheStageClockExceptHelloAckAndThePreOpenEndings() {
+        for ((fixture, step) in knownFrames().filter { !it.second.fromHost }) {
+            val event = BackendFixtures.decode(step.frame!!)
+            val opened = fixture.frames.any { it.type == "session.open" }
+            val exempt = event.type == BackendEventType.HELLO_ACK ||
+                (event.type in BackendEventShapes.clockOptional && !opened)
+            assertTrue(exempt || event.tMs != null, "${fixture.file}: ${event.type} has no t_ms")
         }
+    }
+
+    @Test
+    fun everyFixtureTraceKeepsTheStageOrderingInvariants() {
+        for (fixture in fixtures) {
+            val trace = StageTrace.of(fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+            assertEquals(emptyList(), trace.violations, fixture.file)
+            if (fixture.scope == "call") assertTrue(trace.end != null, "${fixture.file}: a whole call ends with a stamped ended")
+        }
+    }
+
+    @Test
+    fun theTimestampTraceFixtureHasEveryStageInOrderAndTheDerivedLatenciesAreTheDocumentedOnes() {
+        val fixture = BackendFixtures.load("latency-trace.json")
+        val trace = StageTrace.of(fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+        assertEquals(emptyList(), trace.violations)
+        val user = trace.users.getValue("item-u1")
+        val reply = trace.replies.getValue("item-a1")
+        val stages = listOf(
+            user.speechStart, user.firstPartial, user.speechEnd, user.finalTranscript, reply.replyStarted, reply.firstAudioOut,
+            reply.bargeInReceived, reply.audioStopped, trace.end,
+        )
+        assertTrue(stages.all { it != null }, "all nine stages are stamped")
+        assertEquals(listOf(3380L, 3900L, 5780L, 5990L, 6120L, 6290L, 9400L, 9410L, 15000L), stages)
+        assertEquals(stages.sortedBy { it!! }, stages, "the nine stages are in non-decreasing order")
+        assertEquals(510L, trace.responseMs("item-u1"))
+        assertEquals(10L, trace.stopMs("item-a1"))
+        assertEquals(340L, trace.decisionMs("item-u1"))
+        assertEquals(520L, trace.firstPartialMs("item-u1"))
+        assertEquals(210L, trace.transcriptMs("item-u1"))
+        assertEquals(2400L, trace.utteranceMs("item-u1"))
+    }
+
+    @Test
+    fun theTimestampTraceSpeechSamplesLandOnTheMicClockTheSpecDefines() {
+        val fixture = BackendFixtures.load("latency-trace.json")
+        val frames = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+        val ready = frames.single { it.type == BackendEventType.SESSION_READY }.tMs!!
+        val started = frames.first { it.type == BackendEventType.USER_SPEECH_STARTED }
+        val ended = frames.first { it.type == BackendEventType.USER_SPEECH_ENDED }
+        val rate = fixture.manifest().audioIn.formats.single().sampleRateHz
+        val startedAudioMs = ready + started.audioStartSample!!.value * 1000 / rate
+        val endedAudioMs = ready + ended.audioEndSample!!.value * 1000 / rate
+        assertTrue(started.tMs!! >= startedAudioMs, "the plugin decides after the speech began")
+        assertTrue(ended.tMs!! >= endedAudioMs, "the plugin decides after the speech ended")
+        assertTrue(started.tMs!! - startedAudioMs <= MAX_DECISION_LAG_MS && ended.tMs!! - endedAudioMs <= MAX_DECISION_LAG_MS)
+    }
+
+    @Test
+    fun theStageTraceCatchesEachOrderingViolation() {
+        fun trace(vararg lines: Pair<String, Long>) = StageTrace.of(
+            lines.map { (type, t) ->
+                BackendEvent(
+                    type = BackendEventType.entries.first { it.wire == type }, tMs = t, itemId = "item-u1",
+                    delta = "x", responseId = "resp-1",
+                )
+            },
+        )
+        assertTrue(trace("user.speech_started" to 100L, "user.speech_ended" to 50L).violations.isNotEmpty(), "start after end")
+        assertTrue(trace("user.speech_ended" to 100L, "user.transcript.final" to 90L).violations.isNotEmpty(), "final before end")
+        assertTrue(trace("user.speech_started" to 100L, "user.transcript.partial" to 90L).violations.isNotEmpty(), "partial early")
+        assertTrue(trace("user.speech_started" to 100L, "ended" to 90L).violations.isNotEmpty(), "clock goes back")
+        assertTrue(StageTrace.of(listOf(BackendEvent(type = BackendEventType.REPLY_STARTED))).violations.isNotEmpty(), "no t_ms")
+    }
+
+    @Test
+    fun aCoreOnlyBackendIsImplementedByTheCoreEventsAndNothingElse() {
+        for (name in CORE_ONLY) {
+            val fixture = BackendFixtures.load(name)
+            assertTrue(fixture.manifest().extensions.coreOnly, "$name offers no extension")
+            val used = fixture.frames.map { BackendFixtures.decode(it.frame!!) }.map { it.type }.toSet()
+            val outside = used - BackendEventShapes.coreTypes
+            assertTrue(outside.isEmpty(), "$name uses only core events: $outside")
+        }
+        val required = setOf(
+            BackendEventType.AUDIO_IN, BackendEventType.USER_TRANSCRIPT_PARTIAL, BackendEventType.USER_TRANSCRIPT_FINAL,
+            BackendEventType.REPLY_AUDIO, BackendEventType.REPLY_TEXT, BackendEventType.BARGE_IN, BackendEventType.REPLY_CANCEL,
+            BackendEventType.SESSION_OPEN, BackendEventType.END, BackendEventType.ERROR,
+        )
+        assertTrue(BackendEventShapes.coreTypes.containsAll(required), "the owner's required core is in the core")
+    }
+
+    @Test
+    fun aCoreOnlyPluginPassesGatingBecauseNoEventItUsesNeedsAnExtension() {
+        for (name in CORE_ONLY) {
+            val fixture = BackendFixtures.load(name)
+            val manifest = fixture.manifest()
+            val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+            assertTrue(manifest.extensions.coreOnly, "$name: manifest offers nothing")
+            assertEquals(emptyList(), events.first { it.type == BackendEventType.SESSION_OPEN }.extensions, "$name: names nothing")
+            val gated = events.filter { BackendEventShapes.byType.getValue(it.type).extension != null }
+            assertEquals(emptyList(), gated.map { it.type }, "$name: no extension event")
+            val open = events.first { it.type == BackendEventType.SESSION_OPEN }
+            assertEquals(null, open.tools, "$name: no tools offered")
+            assertEquals(null, open.opening, "$name: no seeded opening")
+            assertEquals(false, open.voice?.cloneSample != null, "$name: no cloning")
+            assertEquals(emptyList(), events.first { it.type == BackendEventType.SESSION_READY }.effective!!.extensions, name)
+        }
+    }
+
+    @Test
+    fun anExtensionEventIsRefusedWhenTheManifestOffersNothing() {
+        val manifest = BackendFixtures.load("core-only-call.json").manifest()
+        for ((type, shape) in BackendEventShapes.byType) {
+            val extension = shape.extension ?: continue
+            assertEquals(false, manifest.extensions.offers(extension), "$type would be refused: $extension is not offered")
+        }
+        assertEquals(false, manifest.extensions.offers("not_an_extension"))
+    }
+
+    @Test
+    fun aCascadeWithHostVadIsExpressibleWithCoreEventsAndTheHostsCommit() {
+        val fixture = BackendFixtures.load("handshake-cascade.json")
+        val manifest = fixture.manifest()
+        assertEquals(Pipeline.CASCADE, manifest.pipeline)
+        assertEquals(ManifestMode.TURN_BASED, manifest.mode)
+        assertEquals(TurnTaking.HOST_VAD, manifest.turnTaking)
+        assertEquals(SpeechBoundaries.HOST_VAD, manifest.timing.speechBoundaries)
+        val types = fixture.frames.map { it.type }
+        assertTrue(types.indexOf("input.commit") in 0 until types.indexOf("user.speech_ended"), "commit precedes speech_end")
+        assertTrue(BackendEventType.INPUT_COMMIT in BackendEventShapes.coreTypes)
+    }
+
+    @Test
+    fun theHostReplyExtensionLetsACascadeUseTheHostsAgentAsItsLanguageModel() {
+        val fixture = BackendFixtures.load("host-reply.json")
+        val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+        val say = events.filter { it.type == BackendEventType.REPLY_SAY }
+        assertTrue(say.size >= 2 && say.last().done == true && say.dropLast(1).all { it.done == false })
+        assertTrue(say.all { it.inReplyTo == "item-u1" })
+        assertEquals(
+            say.joinToString("") { it.text!! },
+            events.filter { it.type == BackendEventType.REPLY_TEXT }.joinToString("") { it.delta!! },
+            "the spoken text is the host's text",
+        )
     }
 
     @Test
@@ -175,13 +331,16 @@ class VoiceBackendFixtureTest {
 
     private companion object {
         const val TOLERANCE = "unknown-event-tolerance.json"
+        val CORE_ONLY = listOf("core-only-call.json", "handshake-cascade.json", "cancel-host-barge-in.json")
+        const val MAX_DECISION_LAG_MS = 1_000L
         const val MAX_REQUEST_UNITS = 8_192
         const val MAX_RESULT_CHARS = 16_384
         val ID = Regex("[A-Za-z0-9_-]{1,128}")
         val EXPECTED_FIXTURES = setOf(
-            "handshake-personaplex.json", "handshake-amphionlive.json", "happy-call.json", "barge-in.json",
-            "barge-in-declined.json", "barge-in-model-yield.json", "delegation.json", "delegation-failure.json",
-            "context-too-large.json", TOLERANCE,
+            "handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json", "host-reply.json",
+            "core-only-call.json", "happy-call.json", "latency-trace.json", "barge-in.json", "barge-in-declined.json",
+            "barge-in-model-yield.json",
+            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "context-too-large.json", TOLERANCE,
         )
     }
 }
