@@ -381,7 +381,7 @@ class VoiceModeController(
             mutableState.value = VoiceModeState.NeedsConversation
             return
         }
-        callSupport.startLoop(session, setup, route, kind, kind.deviceIntent())
+        callSupport.startLoop(session, kind, kind.deviceIntent())
     }
 
     private fun launchLoop(
@@ -483,14 +483,13 @@ class VoiceModeController(
             end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
         }
 
-        /** Builds and starts a loop on [session]; its failure to build is the state. */
-        suspend fun startLoop(
-            session: BoundVoiceChatSession,
-            setup: VoiceSetup,
-            route: VoiceRoute,
-            kind: VoiceActivationKind,
-            intent: DeviceIntent,
-        ) {
+        /**
+         * Builds and starts a loop on [session], activated by [kind], with [intent] for the host's voice device. The setup and
+         * the route are the current ones, which the caller has just checked for a gap; a failure to build is the state.
+         */
+        suspend fun startLoop(session: BoundVoiceChatSession, kind: VoiceActivationKind, intent: DeviceIntent) {
+            val setup = store.setup.value
+            val route = routing.resolve(setup)
             val started = launchLoop(session, setup, route, intent) ?: return
             live = started
             mutableBargeInByVoice.value = started.set.bargeInByVoice
@@ -599,7 +598,7 @@ class VoiceModeController(
             val loopCanResume = ended.resumeLoop && session != null && !closing.value
             if (loopCanResume && routing.gap(setup, route) == null) {
                 // Resuming after a call is not a new start by the person: the loop claims a free device, never steals one.
-                startLoop(session, setup, route, VoiceActivationKind.TAP, DeviceIntent.CLAIM)
+                startLoop(session, VoiceActivationKind.TAP, DeviceIntent.CLAIM)
                 return
             }
             telemetry.stopped("liveEnded")
