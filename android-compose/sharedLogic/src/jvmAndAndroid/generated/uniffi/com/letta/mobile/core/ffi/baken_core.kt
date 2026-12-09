@@ -1312,7 +1312,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_runtime_parity() and 0xFFFF) != 27023) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 28259) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 37669) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_stop() and 0xFFFF) != 56840) {
@@ -2343,7 +2343,8 @@ public interface CoreNodeInterface {
      * # Errors
      *
      * [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
-     * [`CoreError::Store`], [`CoreError::Transport`] when the endpoint cannot bind.
+     * [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
+     * locked, and [`CoreError::Transport`] when the endpoint cannot bind.
      */
     suspend fun `start`(): kotlin.String
     
@@ -2772,7 +2773,8 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
      * # Errors
      *
      * [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
-     * [`CoreError::Store`], [`CoreError::Transport`] when the endpoint cannot bind.
+     * [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
+     * locked, and [`CoreError::Transport`] when the endpoint cannot bind.
      */
     @Throws(CoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
