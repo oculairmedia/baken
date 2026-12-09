@@ -34,12 +34,15 @@ def floor(baseline: float, tolerance_pct: float, tolerance_abs: float) -> float:
     return min(baseline * (1.0 - tolerance_pct / 100.0), baseline - tolerance_abs)
 
 
+def positive_finite(value: object) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+
+
 def normalized_metrics(metrics: dict[str, float]) -> dict[str, float]:
     """Ratio of route-walk CPU milliseconds to reference CPU milliseconds (dimensionless)."""
     result = dict(metrics)
     route, reference = result.get("frames.route-walk.cpu_ms"), result.get("reference.cpu_ms")
-    if (isinstance(route, (int, float)) and isinstance(reference, (int, float))
-            and math.isfinite(route) and math.isfinite(reference) and route > 0 and reference > 0):
+    if positive_finite(route) and positive_finite(reference):
         result["frames.route-walk.cpu_reference_ratio"] = route / reference
     return result
 
