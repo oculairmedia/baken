@@ -83,6 +83,7 @@ shapes and migration documented here.
 | Namespace | Area | Keys (value) |
 | --- | --- | --- |
 | `appearance.` | Look of the app: per person, so it follows them to every device | `appearance.theme` (string: `LIGHT`, `DARK` or `SYSTEM`), `appearance.theme_preset` (string: a colour preset's name, Android only today), `appearance.dynamic_color` (boolean: wallpaper colours, Android only) |
+| `composer_draft.` | Unsent composer text per conversation, so a crash, a reload or another device brings it back | `composer_draft.{conversation_id}` (string: the draft, at most 4096 encoded bytes, cut to the longest prefix that fits). At most 24 draft entries: a client writing a new one removes the least recently written others in the same proposal. A client saves while typing (250 ms debounce) and removes the entry once the message was sent. No migration: drafts were never persisted before |
 
 **No secret is ever a shell state entry.** Tokens, API keys, pairing material and anything else that grants access
 live in the services secret store or the device's own secure storage, never in the document, its mirror on a device,

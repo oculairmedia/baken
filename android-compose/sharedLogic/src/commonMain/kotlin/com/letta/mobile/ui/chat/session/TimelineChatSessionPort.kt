@@ -18,6 +18,7 @@ import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.MessageSearchRequest
 import com.letta.mobile.data.model.ParsedSearchMessage
 import com.letta.mobile.data.runtime.RuntimeLiveStatus
+import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.timeline.Timeline
 import com.letta.mobile.data.timeline.TimelineSyncEvent
 import com.letta.mobile.ui.chat.render.ChatTimelinePresenter
@@ -129,6 +130,11 @@ data class TimelineChatSessionOptions(
      * [ChatSurfaceCapabilities.goals] off, so the page hides the goal card.
      */
     val goalStatus: (suspend () -> GoalStatusUi?)? = null,
+    /**
+     * Where the conversation's unsent draft is kept on the host, so a crash or a reload brings the composer text
+     * back ([ComposerDraftAutosave]). Null keeps the draft in memory only.
+     */
+    val drafts: HostComposerDrafts? = null,
 )
 
 /**
@@ -153,6 +159,9 @@ class TimelineChatSessionPort(
 ) : ChatSessionPort {
     private val presenter = ChatTimelinePresenter()
     private val draft = MutableStateFlow(TimelineComposerDraft())
+
+    /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
+    private val autosave = options.drafts?.let { ComposerDraftAutosave(it, target.conversationId, scope) }
     private val run = MutableStateFlow(TimelineRunState())
     private val local = MutableStateFlow(TimelineLocalState())
 
@@ -243,7 +252,15 @@ class TimelineChatSessionPort(
         }
         scope.launch { session.events.collect(::onSyncEvent) }
         scope.launch { load() }
+        autosave?.let { saving -> scope.launch { restoreDraft(saving) } }
         refreshGoalStatus()
+    }
+
+    /** The host's saved draft fills the composer, but only if nothing was typed, sent or cleared since it opened. */
+    private suspend fun restoreDraft(autosave: ComposerDraftAutosave) {
+        val saved = autosave.saved()?.takeIf { it.isNotBlank() } ?: return
+        if (!autosave.untouched) return
+        draft.update { current -> if (current.state.text.isEmpty()) current.withText(saved) else current }
     }
 
     private suspend fun load() {
@@ -291,20 +308,35 @@ class TimelineChatSessionPort(
         return initial.withActiveTurn(owner.state.value, owner.outcome.value)
     }
 
-    internal fun updateDraft(transform: (TimelineComposerDraft) -> TimelineComposerDraft) = draft.update(transform)
+    /** Changes the draft; a change of its text is mirrored to the host after the autosave's debounce. */
+    internal fun updateDraft(transform: (TimelineComposerDraft) -> TimelineComposerDraft) {
+        val before = draft.value.state.text
+        draft.update(transform)
+        val after = draft.value.state.text
+        if (after != before) autosave?.onTextChanged(after)
+    }
 
     internal fun updateRun(transform: (TimelineRunState) -> TimelineRunState) = run.update(transform)
 
     internal fun sendDraft() {
         if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
             draft.update { it.withText("") }
+            autosave?.clear()
             return
         }
         val gate = sendGate()
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
         draft.value = TimelineComposerDraft(sendDraft.nextState)
-        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight)
+        val onDelivered = draftClearOnDelivery()
+        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
+    }
+
+    /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */
+    private fun draftClearOnDelivery(): () -> Unit {
+        val saving = autosave ?: return {}
+        val token = saving.onSent()
+        return { saving.onSendSucceeded(token) }
     }
 
     /** Sends [send] without touching the draft (starter prompts, "send again"). */
@@ -317,12 +349,16 @@ class TimelineChatSessionPort(
     private fun sendGate(runInFlight: Boolean = uiState.value.isRunInFlight) =
         TimelineSendGate(runInFlight, extensions.canQueue.value)
 
-    /** A [queued] send goes to the host's queue behind the run in flight, which it leaves alone. */
-    private fun launchSend(send: TimelineSend, queued: Boolean) {
+    /**
+     * A [queued] send goes to the host's queue behind the run in flight, which it leaves alone. [onDelivered] runs
+     * once the session took the send without failing.
+     */
+    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: () -> Unit = {}) {
         if (!queued) startCleanRun()
         scope.launch {
             try {
                 session.send(send.text, send.attachments)
+                onDelivered()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

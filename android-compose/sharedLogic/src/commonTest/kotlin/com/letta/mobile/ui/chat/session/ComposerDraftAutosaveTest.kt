@@ -1,0 +1,173 @@
+package com.letta.mobile.ui.chat.session
+
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.pair
+import io.kotest.property.checkAll
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val CONVERSATION = "conv-1"
+private const val ITERATIONS = 300
+private const val SETTLE_MS = 60_000L
+private val TEXTS = listOf("", "h", "hello", "hello there", "  ")
+
+/** One step of a generated session: the person types, sends, the send goes out, or time passes. */
+private sealed interface Step {
+    data class Type(val text: String) : Step
+
+    data object Send : Step
+
+    data object Deliver : Step
+
+    data class Wait(val ms: Long) : Step
+}
+
+private fun step(code: Pair<Int, Int>): Step = when (code.first % 4) {
+    0 -> Step.Type(TEXTS[code.second % TEXTS.size])
+    1 -> Step.Send
+    2 -> Step.Deliver
+    else -> Step.Wait(code.second % 400L)
+}
+
+private val scripts = Arb.list(Arb.pair(Arb.int(0..3), Arb.int(0..1_000)), 1..30)
+
+/** The draft autosave: its debounce, its clear on send, and the generation guard against stale writes. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ComposerDraftAutosaveTest {
+    @Test
+    fun aBurstOfTypingIsOneWriteAfterTheDebounce() = runTest {
+        val host = RecordingComposerDrafts()
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        autosave.onTextChanged("h")
+        advanceTimeBy(ComposerDraftAutosave.WRITE_DEBOUNCE_MS - 1)
+        autosave.onTextChanged("hi")
+        advanceTimeBy(ComposerDraftAutosave.WRITE_DEBOUNCE_MS - 1)
+        runCurrent()
+        assertTrue(host.writes.isEmpty(), "nothing is written while typing continues")
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(listOf("save $CONVERSATION hi"), host.writes)
+        assertEquals("hi", host.valueOf(CONVERSATION))
+    }
+
+    @Test
+    fun aDeliveredSendRemovesTheSavedDraft() = runTest {
+        val host = RecordingComposerDrafts(mapOf(CONVERSATION to "hello"))
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        val token = autosave.onSent()
+        autosave.onSendSucceeded(token)
+        settle()
+        assertNull(host.valueOf(CONVERSATION))
+    }
+
+    @Test
+    fun aSaveStillWaitingWhenTheDraftIsSentNeverLands() = runTest {
+        val host = RecordingComposerDrafts()
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        autosave.onTextChanged("hello")
+        val token = autosave.onSent()
+        autosave.onSendSucceeded(token)
+        settle()
+        assertFalse(host.writes.any { it.startsWith("save") }, "${host.writes}")
+        assertNull(host.valueOf(CONVERSATION))
+    }
+
+    @Test
+    fun aSendThatLandsAfterTheNextDraftStartedLeavesThatDraft() = runTest {
+        val host = RecordingComposerDrafts()
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        val token = autosave.onSent()
+        autosave.onTextChanged("next one")
+        autosave.onSendSucceeded(token)
+        settle()
+        assertEquals("next one", host.valueOf(CONVERSATION))
+    }
+
+    @Test
+    fun aClearWinsOverASlowSaveAlreadyInFlight() = runTest {
+        val host = RecordingComposerDrafts(latencyMs = 500)
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        autosave.onTextChanged("hello")
+        advanceTimeBy(ComposerDraftAutosave.WRITE_DEBOUNCE_MS + 1)
+        runCurrent()
+        autosave.clear()
+        settle()
+        assertEquals(listOf("save $CONVERSATION hello", "clear $CONVERSATION"), host.writes)
+        assertNull(host.valueOf(CONVERSATION))
+    }
+
+    @Test
+    fun onlyAnUntouchedComposerMayTakeTheSavedDraft() = runTest {
+        val host = RecordingComposerDrafts(mapOf(CONVERSATION to "saved"))
+        val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+        assertTrue(autosave.untouched)
+        assertEquals("saved", autosave.saved())
+        autosave.onTextChanged("typed")
+        assertFalse(autosave.untouched)
+    }
+
+    /**
+     * Over random sessions with random write latency: once everything settles, the host holds the last thing typed,
+     * or nothing when the last intent was a send that went out. A cleared or sent draft never comes back, and a late
+     * send never wipes the draft typed after it.
+     */
+    @Test
+    fun theHostAlwaysEndsOnTheLatestIntent() = runTest {
+        checkAll(ITERATIONS, scripts, Arb.long(0L..300L)) { script, latency ->
+            val host = RecordingComposerDrafts(latencyMs = latency)
+            val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
+            val expected = play(autosave, script.map(::step))
+            settle()
+            if (expected is Expectation.Holds) assertEquals(expected.text, host.valueOf(CONVERSATION), "$script / $latency")
+        }
+    }
+
+    private fun TestScope.play(autosave: ComposerDraftAutosave, steps: List<Step>): Expectation {
+        var expectation: Expectation = Expectation.Unknown
+        var lastToken: Long? = null
+        var sentSinceTyping = false
+        steps.forEach { step ->
+            when (step) {
+                is Step.Type -> {
+                    autosave.onTextChanged(step.text)
+                    expectation = Expectation.Holds(step.text.takeIf { it.isNotBlank() })
+                    sentSinceTyping = false
+                }
+                Step.Send -> {
+                    lastToken = autosave.onSent()
+                    expectation = Expectation.Unknown
+                    sentSinceTyping = true
+                }
+                Step.Deliver -> lastToken?.let { token ->
+                    autosave.onSendSucceeded(token)
+                    if (sentSinceTyping) expectation = Expectation.Holds(null)
+                }
+                is Step.Wait -> advanceTimeBy(step.ms)
+            }
+        }
+        return expectation
+    }
+
+    private sealed interface Expectation {
+        data object Unknown : Expectation
+
+        data class Holds(val text: String?) : Expectation
+    }
+
+    private fun TestScope.settle() {
+        advanceTimeBy(SETTLE_MS)
+        runCurrent()
+    }
+}
