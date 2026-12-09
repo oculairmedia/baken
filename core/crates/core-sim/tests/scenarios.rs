@@ -1,5 +1,5 @@
 //! The eighteen C1 §9.3 simulator scenarios, one test each (the move crash matrix runs its nine
-//! points inside one test), and s19 for the catalog placement copy (catalog-v1 §3.4). Every step is followed by the safety check; `quiesce` lets the network
+//! points inside one test), and s20 for the catalog placement copy (catalog-v1 §3.4). Every step is followed by the safety check; `quiesce` lets the network
 //! settle and checks the convergence invariants per component.
 
 use std::collections::BTreeSet;
@@ -967,7 +967,7 @@ fn check_copies(sim: &Sim, live: &[u8], holder: u8) -> PlacementCopy {
 }
 
 #[test]
-fn s19_placement_copy_follows_the_log() {
+fn s20_placement_copy_follows_the_log() {
     run(19, &desktops(3), 1, |sim| async move {
         members(&sim, &[2, 3], &fast());
         sim.create_agent(1, AGENT).expect("genesis");
