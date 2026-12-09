@@ -422,7 +422,15 @@ impl<S: Store + 'static> Node<S> {
             .build()
             .map_err(|_| NodeError::Stopped)?;
         let id = config.key.node_id();
-        let membership = Membership::new(config.constellation, config.membership_ops.clone());
+        let membership = Membership::open(
+            config.constellation,
+            config.membership_ops.clone(),
+            Arc::clone(&store),
+        )
+        .map_err(|error| match error {
+            core_membership::PersistError::Store(store) => NodeError::Store(store),
+            other => NodeError::Refused(format!("membership store: {other}")),
+        })?;
         let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
         let catalog_store = Arc::clone(&store);
         let catalog = runtime

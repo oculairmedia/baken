@@ -17,6 +17,11 @@ The node store, membership (the signed op log, the view evaluated from it, a cla
 catalog node (samod), the carrier with the protocols below, the log hub (stored entries relayed to every session), the
 feed journal index, and one actor per agent log it stores.
 
+The membership op log lives in the node store's membership area. At start the node loads the stored ops (each
+re-verified), then adds the ops the platform passes; every op that joins the DAG, including ops learned over
+`baken/member/1`, is written in the same step. An op whose write fails is dropped as if never received, and a peer
+sends it again.
+
 ## 3. Protocols
 
 | ALPN | Kind | Served by |
