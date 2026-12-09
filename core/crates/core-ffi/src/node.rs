@@ -10,7 +10,7 @@ use core_carrier::{Carrier, NodeAddr, VerifiedPeer};
 use core_carrier_iroh::{IrohConfig, IrohNode};
 use core_catalog::{DocUrl, ViewContext};
 use core_membership::{OpId, SignedOp};
-use core_node::{Node, NodeConfig};
+use core_node::{MoveOptions, Node, NodeConfig};
 use core_proto::AgentId;
 use core_proto::crypto::NodeKey;
 use core_store::Store as _;
@@ -20,9 +20,10 @@ use tokio::sync::{OwnedMutexGuard, broadcast, oneshot};
 
 use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
+use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
     CatalogDocument, MembershipView, NodeEvent, NodeInfo, NodeOptions, PeerAddress,
-    PlacementStatus, parse_hex32,
+    PlacementStatus, parse_hex32, parse_node_id,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle, forward,
@@ -31,6 +32,10 @@ use crate::transport::{LateCarrier, Transport};
 
 /// The node's SQLite store, inside its data directory.
 const STORE_FILE: &str = "node.sqlite";
+
+/// The quiesce timeout of a move `move_agent` starts: how long the source waits for the agent's
+/// turn to end before the move aborts.
+const MOVE_QUIESCE_TIMEOUT_MS: u64 = 30_000;
 
 /// How long `stop` waits for calls still in flight before it lets the last of them stop the node.
 const STOP_DRAIN: Duration = Duration::from_secs(5);
@@ -198,14 +203,7 @@ impl CoreNode {
         hooks: Arc<dyn PlatformHooks>,
     ) -> Result<Arc<Self>, CoreError> {
         let constellation = OpId::from_bytes(parse_hex32("constellation", &options.constellation)?);
-        let membership_ops = options
-            .membership_ops
-            .iter()
-            .map(|envelope| {
-                SignedOp::decode_envelope(envelope)
-                    .map_err(|error| CoreError::invalid(format!("membership op: {error}")))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let membership_ops = decode_envelopes(&options.membership_ops)?;
         if let Transport::Iroh { bind_addr, .. } = &transport {
             parse_bind(bind_addr)?;
         }
@@ -530,5 +528,113 @@ impl CoreNode {
                 |_| {},
             ),
         ))
+    }
+}
+
+/// Multi-node controls: membership changes at runtime, agent creation and moves.
+#[uniffi::export]
+impl CoreNode {
+    /// Hands the running node membership op envelopes (for example an add op an admin signed with
+    /// `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
+    /// changes the membership view at once, wakes every agent actor and is pushed to every peer
+    /// the node knows over `baken/member/1`. Ops already held, or that do not verify against the
+    /// constellation, change nothing. The node does not persist them: the host keeps the ops
+    /// (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+    pub async fn add_membership_ops(&self, envelopes: Vec<Vec<u8>>) -> Result<bool, CoreError> {
+        let running = self.current()?;
+        let ops = decode_envelopes(&envelopes)?;
+        let task = Arc::clone(&running);
+        Ok(hop(&running.runtime, async move {
+            task.node.add_membership_ops(ops).await
+        })
+        .await??)
+    }
+
+    /// Every membership op the node holds, as its id and envelope, so the host can persist or
+    /// forward them.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn membership_ops(&self) -> Result<Vec<SignedMembershipOp>, CoreError> {
+        Ok(self
+            .current()?
+            .node
+            .membership()
+            .ops()
+            .iter()
+            .map(SignedMembershipOp::from)
+            .collect())
+    }
+
+    /// The heads of the node's membership op DAG, hex: the parents of the next op an admin signs.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn membership_heads(&self) -> Result<Vec<String>, CoreError> {
+        Ok(self
+            .current()?
+            .node
+            .membership()
+            .heads()
+            .iter()
+            .map(|head| hex::encode(head.as_bytes()))
+            .collect())
+    }
+
+    /// Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
+    /// the agent from the backend directory, starts its runtime through the runtime host and writes
+    /// the first checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::Refused`] when this node already holds a log for
+    /// the agent, [`CoreError::RuntimeHost`] when the runtime host cannot start the agent,
+    /// [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
+    pub async fn create_agent(&self, agent_id: String) -> Result<(), CoreError> {
+        let running = self.current()?;
+        let task = Arc::clone(&running);
+        let agent = AgentId::new(agent_id);
+        hop(&running.runtime, async move {
+            if task.node.placement(&agent)?.is_some() {
+                return Err(CoreError::Refused {
+                    reason: format!("agent {} already exists", agent.as_str()),
+                });
+            }
+            task.node.create_agent(&agent).await?;
+            Ok(())
+        })
+        .await?
+    }
+
+    /// Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
+    /// checkpoint, prepare, the target's verified materialization, seal, and the target opening its
+    /// epoch. Resolves when the move commits (the target opened its epoch) or fails when it aborts.
+    /// The move is bounded inside the core (a 30 s quiesce timeout and the move's own deadlines),
+    /// so it needs no handle; cancelling the call stops the wait, not the move.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
+    /// [`CoreError::MoveAborted`] when the move ended without committing, [`CoreError::Refused`]
+    /// when the node does not hold the agent or the target cannot take it.
+    pub async fn move_agent(&self, agent_id: String, target: String) -> Result<(), CoreError> {
+        let running = self.current()?;
+        let target = parse_node_id(&target)?;
+        let handle = running.node.agent(&AgentId::new(agent_id));
+        let options = MoveOptions {
+            quiesce_timeout_ms: MOVE_QUIESCE_TIMEOUT_MS,
+            stop_turn: false,
+        };
+        hop(&running.runtime, async move {
+            handle.move_to(target, options).await
+        })
+        .await??;
+        Ok(())
     }
 }

@@ -7,6 +7,7 @@ import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.data.model.AgentId
 import kotlinx.coroutines.flow.Flow
 
@@ -47,6 +48,33 @@ interface CoreNodeHandle : AutoCloseable {
 
     /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
     suspend fun placement(agent: AgentId): PlacementStatus?
+
+    /**
+     * Hands the running node membership op envelopes (for example an add op an admin signed over
+     * [membershipHeads]). Returns whether any was new; a new op changes the view at once and is pushed
+     * to every peer the node knows. The node does not persist them: keep [membershipOps] and pass them
+     * as the options' membership ops on the next start.
+     */
+    suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean
+
+    /** Every membership op the node holds (id and envelope), to persist or forward. */
+    suspend fun membershipOps(): List<SignedMembershipOp>
+
+    /** The heads of the node's membership op DAG, hex: the parents of the next op an admin signs. */
+    suspend fun membershipHeads(): List<String>
+
+    /**
+     * Creates [agent]'s log with this node as holder: exports the agent's files, starts its runtime
+     * and writes the first checkpoint. Fails `CoreException.Refused` when the node already holds it.
+     */
+    suspend fun createAgent(agent: AgentId)
+
+    /**
+     * Moves [agent], which this node holds, to the member [targetNodeId] (hex). Returns when the move
+     * commits; fails `CoreException.MoveAborted` when it aborts. The core bounds the move, and
+     * cancelling the caller stops the wait, not the move.
+     */
+    suspend fun moveAgent(agent: AgentId, targetNodeId: String)
 
     /** The membership view now, then one per change; conflated, so a slow collector sees the latest. */
     fun membershipViews(): Flow<MembershipView>
