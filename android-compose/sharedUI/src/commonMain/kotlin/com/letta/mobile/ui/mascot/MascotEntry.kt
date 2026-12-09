@@ -7,7 +7,7 @@ import com.letta.mobile.avatar.core.gaze.GazeWorld
 import com.letta.mobile.avatar.core.model.AvatarState
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.presence.AgentPresence
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlin.random.Random
@@ -58,6 +58,9 @@ abstract class MascotEntry internal constructor(
     private var lastTickNanos = 0L
     private var loaded = false
 
+    /** The load in flight, which concurrent [ensureLoaded] callers join; null when none is running. */
+    private var inFlight: Job? = null
+
     /** Loads the runtime's model; called once, from the first surface that draws this agent. */
     protected abstract suspend fun load()
 
@@ -106,20 +109,45 @@ abstract class MascotEntry internal constructor(
      * renderer is serial either way); what this buys is that rendering keeps
      * getting slices while the backlog drains.
      *
-     * A load that is cancelled - the surface that asked left composition - counts for nothing: the
-     * rethrow leaves the entry unloaded, so the next surface to draw this agent runs [load] instead of
-     * waiting forever on a scene that will never exist.
+     * The load is single-flight: the first caller runs [load], and every caller that arrives while it
+     * is in flight waits on that same load ([inFlight]) instead of returning early to a mascot that
+     * does not exist yet. The entry counts as loaded only once [load] has returned. A load that is
+     * cancelled - the surface that asked left composition - or that throws counts for nothing: the
+     * slot is cleared, so a caller that was waiting on it (or the next surface to draw this agent)
+     * runs [load] itself instead of waiting forever on a scene that will never exist.
+     *
+     * Called from composition effects, i.e. the UI thread on every host: [load] returns to the
+     * caller's dispatcher, so the flags are only ever read and written there.
      */
     suspend fun ensureLoaded() {
-        if (loaded) return
-        loaded = true
+        while (!loaded) {
+            val flight = inFlight
+            // join, not await: the owner's cancellation or failure is not this caller's - it loops
+            // and loads itself. join throws only when this caller is the one cancelled.
+            if (flight == null) loadAsOwner() else flight.join()
+        }
+    }
+
+    /**
+     * Forgets a finished load so the next [ensureLoaded] runs [load] again, and runs it: the platform
+     * lost the scene (a transient GPU failure) and is bringing a new one up. A load already in flight
+     * is simply joined.
+     */
+    internal suspend fun reload() {
+        if (inFlight == null) loaded = false
+        ensureLoaded()
+    }
+
+    /** Runs [load] as the one in-flight load; whatever the outcome, waiters are released to re-check. */
+    private suspend fun loadAsOwner() {
+        val flight = Job()
+        inFlight = flight
         try {
             firstLoadGate.withPermit { load() }
-        } catch (cancelled: CancellationException) {
-            // The surface that asked left before its scene existed: nothing was loaded, and the flag
-            // must not keep every later surface from trying (it stays set while a load is in flight).
-            loaded = false
-            throw cancelled
+            loaded = true
+        } finally {
+            inFlight = null
+            flight.complete()
         }
     }
 
