@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.IntSize
 import com.letta.mobile.avatar.rive.RiveInputSink
 import com.letta.mobile.avatar.rive.RiveWrite
 import com.letta.mobile.avatar.rive.RiveWriteSink
+import com.letta.mobile.ui.mascot.frame.RiveDeviceFailure
 import com.letta.mobile.ui.mascot.frame.RiveFrameScene
 import com.letta.mobile.ui.mascot.frame.RiveFrameStep
 import com.letta.mobile.ui.mascot.frame.RivePointer
@@ -105,7 +106,7 @@ class RiveDesktopScene internal constructor(
         } else {
             native.rive_bridge_render(openHandle(), width, height, clearArgb, target)
         }
-        check(code == 0) { "rive_bridge_render${if (pipelined) "_pipelined" else ""} failed ($code)" }
+        checkRendered(code, pipelined)
         val out = pixels?.takeIf { it.size.toLong() == size } ?: ByteArray(size.toInt()).also { pixels = it }
         target.read(0, out, 0, out.size)
         if (!rendererActiveReported) {
@@ -201,6 +202,25 @@ class RiveDesktopScene internal constructor(
     companion object {
         /** Room for a few hundred property names; the bridge refuses rather than truncate. */
         private const val NAME_BUFFER_BYTES = 16 * 1024
+
+        /**
+         * The bridge's render codes for a failure of the GPU rather than of the scene: 2, the
+         * readback could not be mapped (a removed or reset device fails here); 3, the offscreen
+         * target could not be allocated. Code 1 - a bad argument, a bridge without an artboard - is
+         * a broken scene, and stays fatal.
+         */
+        private val DEVICE_FAILURE_CODES = setOf(2, 3)
+
+        /**
+         * Throws for a failed render: a [RiveDeviceFailure] for a GPU failure (retried with a fresh
+         * scene), an [IllegalStateException] for a broken scene.
+         */
+        internal fun checkRendered(code: Int, pipelined: Boolean) {
+            if (code == 0) return
+            val message = "rive_bridge_render${if (pipelined) "_pipelined" else ""} failed ($code)"
+            if (code in DEVICE_FAILURE_CODES) throw RiveDeviceFailure(message)
+            error(message)
+        }
 
         /** Confined to RiveThread; survives scene and native context disposal for the process lifetime. */
         internal var rendererActiveReported = false

@@ -123,11 +123,17 @@ private class RiveRenderTarget(
     private val dispatcher: CoroutineDispatcher,
     private val size: IntSize,
     private val slots: RiveFrameSlots,
-    private val markFailed: () -> Unit,
+    private val markFailed: (Throwable) -> Unit,
 ) {
     /** One frame of the scene as it stands; whichever live surface shares it advances it. */
     suspend fun renderStill() = guardFrameWork(scene, dispatcher, markFailed) {
-        slots.show(withContext(dispatcher) { scene.renderImage(size) })
+        show(withContext(dispatcher) { scene.renderImage(size) })
+    }
+
+    /** Puts [image] on screen, and records that the scene has drawn (see [RiveFrameScene.hasDrawn]). */
+    private fun show(image: Image) {
+        slots.show(image)
+        scene.hasDrawn = true
     }
 
     /**
@@ -162,7 +168,7 @@ private class RiveRenderTarget(
                 }
                 frame to ghostImage
             }
-            slots.show(image)
+            show(image)
             ghostImage
         }
 }
@@ -219,9 +225,10 @@ private suspend fun RiveRenderTarget.play(
 
 /**
  * Runs one piece of frame work on [scene], whose every call but a pointer event belongs on
- * [dispatcher]; if it fails with anything but a cancellation the mascot is failed ([onFailure] -
- * the host stops offering the entry, so the seat draws its fallback) and this throws [SceneFailure]
- * to end the frame loop.
+ * [dispatcher]; if it fails with anything but a cancellation the scene is released, [onFailure] is
+ * handed the failure (the host retries a [RiveDeviceFailure] with a fresh scene and otherwise stops
+ * offering the entry, so the seat draws its fallback) and this throws [SceneFailure] to end the
+ * frame loop.
  *
  * The failure never reaches the composition: an exception out of a [LaunchedEffect] fails it, and
  * one dead mascot must not cost the screen.
@@ -229,13 +236,13 @@ private suspend fun RiveRenderTarget.play(
 internal suspend fun <T> guardFrameWork(
     scene: RiveFrameScene,
     dispatcher: CoroutineDispatcher,
-    onFailure: () -> Unit,
+    onFailure: (Throwable) -> Unit,
     block: suspend () -> T,
 ): T =
     runCatchingCancellable(block).getOrElse { failure ->
-        println("[mascot] Rive scene failed while drawing, drawing the fallback: $failure")
+        println("[mascot] Rive scene failed while drawing: $failure")
         releaseFailedScene(scene, dispatcher)
-        onFailure()
+        onFailure(failure)
         throw SceneFailure(failure)
     }
 
@@ -307,9 +314,10 @@ private fun DrawScope.drawOnionGhosts(ghosts: List<ImageBitmap>, onion: RiveOnio
  * @param playing false renders the scene once as it stands and never advances it here - a still.
  * @param onion non-null turns on the bench's live onion skin; null keeps the production path
  * allocation-free.
- * @param onFailure called once when a scene call throws (never for cancellation), after the scene
- * is released: the mascot cannot be drawn, so the host stops offering it and the seat falls back to
- * its stand-in. Composition and every other surface are untouched.
+ * @param onFailure called once with the failure when a scene call throws (never for cancellation),
+ * after the scene is released: this scene cannot be drawn, so the host retries a
+ * [RiveDeviceFailure] with a fresh scene or stops offering the mascot and lets the seat fall back
+ * to its stand-in. Composition and every other surface are untouched.
  */
 @Composable
 fun RiveFrameSurface(
@@ -319,7 +327,7 @@ fun RiveFrameSurface(
     playing: Boolean = true,
     onFrameStats: ((nativeMs: Double) -> Unit)? = null,
     onion: RiveOnionSkin? = null,
-    onFailure: () -> Unit = {},
+    onFailure: (Throwable) -> Unit = {},
 ) {
     var nodeSize by remember { mutableStateOf(IntSize.Zero) }
     // Rendered at the node's physical size up to [MAX_RENDER_PX] on the long side: the cost of a
@@ -342,7 +350,7 @@ fun RiveFrameSurface(
     LaunchedEffect(scene, size, playing) {
         val pinned = size
         if (pinned.width <= 0 || pinned.height <= 0) return@LaunchedEffect
-        val target = RiveRenderTarget(scene, dispatcher, pinned, slots) { currentOnFailure.value() }
+        val target = RiveRenderTarget(scene, dispatcher, pinned, slots) { currentOnFailure.value(it) }
         try {
             if (playing) target.play(ring, currentOnion, onFrameStats, visible) else target.renderStill()
         } catch (_: SceneFailure) {

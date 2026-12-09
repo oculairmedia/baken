@@ -54,6 +54,20 @@ interface RiveFrameRenderer {
     fun encodePng(image: Image): ByteArray?
 }
 
+/**
+ * A scene call failed because the GPU did - a readback that could not be mapped, a render target
+ * that could not be allocated, a device that was removed or reset - rather than because the scene
+ * is broken. Worth a retry with a fresh scene ([FrameMascotEntry] retries a few times with a capped
+ * backoff); any other failure from a scene call fails the mascot at once.
+ */
+class RiveDeviceFailure(message: String) : IllegalStateException(message)
+
+/**
+ * Whether this failure, or one it wraps, is a [RiveDeviceFailure]: a renderer that hands work to
+ * its own thread may rethrow the scene's failure as the cause of an executor's wrapper.
+ */
+internal fun Throwable.isDeviceFailure(): Boolean = generateSequence(this) { it.cause }.any { it is RiveDeviceFailure }
+
 /** Pointer events a scene hit-tests, in render pixels. */
 enum class RivePointer { MOVE, DOWN, UP, EXIT }
 /** One pointer event for a scene: what happened, and where in render pixels. */
@@ -97,6 +111,13 @@ abstract class RiveFrameScene {
     abstract fun close()
 
     private var lastFrameNanos = 0L
+
+    /**
+     * A frame of this scene has reached the screen. Lets the entry tell a scene that worked and then
+     * lost its device (a fresh failure) from one that never drew at all (another failure in a row).
+     * Written by the frame loop on the UI thread; a plain field, so the per-frame write costs nothing.
+     */
+    internal var hasDrawn: Boolean = false
 
     /** False once the scene [settle]d, true again when [wake] has something that may move it. */
     private data class MotionState(
