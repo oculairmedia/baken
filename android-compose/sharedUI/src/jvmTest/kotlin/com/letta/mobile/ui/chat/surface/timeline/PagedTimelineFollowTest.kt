@@ -39,6 +39,7 @@ class PagedTimelineFollowTest {
     private fun androidx.compose.ui.test.ComposeUiTest.mount(
         rows: () -> Rows,
         newerHistoryComplete: () -> Boolean,
+        awaitingApproval: () -> Boolean = { false },
     ): Pair<() -> PagedFollow, () -> LazyListState> {
         lateinit var follow: PagedFollow
         lateinit var listState: LazyListState
@@ -53,6 +54,7 @@ class PagedTimelineFollowTest {
                     newerHistoryComplete = newerHistoryComplete(),
                     newestKey = current.keys.firstOrNull(),
                     newestIsUserPrompt = current.newestIsPrompt,
+                    awaitingApproval = awaitingApproval(),
                 ),
             )
             Box(Modifier.size(width = 320.dp, height = 480.dp)) {
@@ -148,6 +150,59 @@ class PagedTimelineFollowTest {
             "a second streamed row still lands on the newest edge, at " +
                 "${listState().firstVisibleItemIndex}/${listState().firstVisibleItemScrollOffset}",
         )
+    }
+
+    /** Inside the approval drain the stream still settles onto the newest edge: the card itself lands. */
+    @Test
+    fun rowsArrivingInsideTheApprovalDrainStillLandOnTheNewestEdge() = runComposeUiTest {
+        var rows by mutableStateOf(history(ROWS))
+        var awaiting by mutableStateOf(false)
+        val (follow, listState) = mount(rows = { rows }, newerHistoryComplete = { true }, awaitingApproval = { awaiting })
+
+        awaiting = true
+        rows = Rows(listOf("approval") + rows.keys, newestIsPrompt = false)
+        mainClock.advanceTimeBy(DRAIN_GRACE_MS - STREAM_SNAP_INTERVAL_MS * 2)
+        waitForIdle()
+
+        assertTrue(follow().following)
+        assertTrue(listState().isAtNewestEdge(), "the approval card lands on the newest edge inside the drain")
+    }
+
+    /** After the drain a giant tool result no longer yanks the approval card the reader is reading. */
+    @Test
+    fun aRowArrivingAfterTheApprovalDrainDoesNotMoveTheView() = runComposeUiTest {
+        var rows by mutableStateOf(history(ROWS))
+        var awaiting by mutableStateOf(false)
+        val (follow, listState) = mount(rows = { rows }, newerHistoryComplete = { true }, awaitingApproval = { awaiting })
+
+        awaiting = true
+        waitForIdle()
+        mainClock.advanceTimeBy(DRAIN_GRACE_MS + STREAM_SNAP_INTERVAL_MS)
+        waitForIdle()
+        rows = Rows(listOf("giant-tool-result") + rows.keys, newestIsPrompt = false)
+        mainClock.advanceTimeBy(STREAM_SNAP_INTERVAL_MS * 2)
+        waitForIdle()
+
+        assertTrue(follow().following, "the drain rests the view; it does not detach the follow")
+        assertFalse(listState().isAtNewestEdge(), "the view moved after the drain ended")
+    }
+
+    /** Once the approval is answered the follow drains onto the newest edge again. */
+    @Test
+    fun answeringTheApprovalResumesTheFollow() = runComposeUiTest {
+        var rows by mutableStateOf(history(ROWS))
+        var awaiting by mutableStateOf(true)
+        val (_, listState) = mount(rows = { rows }, newerHistoryComplete = { true }, awaitingApproval = { awaiting })
+        mainClock.advanceTimeBy(DRAIN_GRACE_MS + STREAM_SNAP_INTERVAL_MS)
+        waitForIdle()
+        rows = Rows(listOf("tool-result") + rows.keys, newestIsPrompt = false)
+        waitForIdle()
+
+        awaiting = false
+        mainClock.advanceTimeBy(STREAM_SNAP_INTERVAL_MS * 2)
+        waitForIdle()
+
+        assertTrue(listState().isAtNewestEdge(), "the follow resumed once the wait ended")
     }
 
     private companion object {
