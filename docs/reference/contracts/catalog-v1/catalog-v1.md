@@ -29,7 +29,9 @@ signed records (membership v1, log v1). The catalog carries verifiable copies; r
 | `agent` | 1 per standard agent (subagents live in their dispatcher's doc) | the agent's holder |
 | `notebook` | existing `notebook/1` docs | unchanged |
 
-- Document ids are random 16-byte samod `DocumentId`s, referenced as `automerge:<bs58check>`.
+- Document ids are random 16-byte samod `DocumentId`s, referenced as `automerge:<bs58check>`. The constellation
+  root's id is fixed by C1's genesis op before the document exists; the genesis node materializes it at that id with a
+  deterministic genesis change (node-v1 N-22).
 - Discovery: C1's genesis op carries `catalog_root` (the constellation doc id); `catalog_root_move`
   replaces it on rollover. The constellation doc lists `docs.shell` and `agents[a].docUrl`.
 - **Registry.** Every node keeps the documents it knows in core-store's `DocRegistry`
