@@ -1,6 +1,8 @@
 import com.autonomousapps.DependencyAnalysisExtension
 import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension
 
 plugins {
     id("com.letta.mobile.api-documentation")
@@ -34,6 +36,11 @@ plugins {
     // See docs/observability/kotzilla.md for the rationale on why we don't
     // ship the SDK in release APKs.
     alias(libs.plugins.kotzilla) apply false
+}
+
+// Lock the dependencies used by the root reporting tasks.
+dependencyLocking {
+    lockAllConfigurations()
 }
 
 // Aggregate portable APIs; generated output stays under ignored build/.
@@ -169,6 +176,14 @@ tasks.register<Delete>("cleanKotlinIC") {
 // ---------------------------------------------------------------------------
 tasks.matching { it.name == "kotlinWasmNpmInstall" }.configureEach {
     mustRunAfter(tasks.matching { it.name == "kotlinWasmToolingSetup" })
+}
+
+// The root Kotlin Wasm install owns kotlin-js-store/wasm/yarn.lock, including local npm
+// packages such as rive-frames. Treat a missing lock as a mismatch as well as changed contents.
+plugins.withType<WasmYarnPlugin> {
+    extensions.configure<WasmYarnRootExtension> {
+        reportNewYarnLockProperty.set(true)
+    }
 }
 
 // ---------------------------------------------------------------------------
