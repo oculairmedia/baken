@@ -7,7 +7,8 @@
 //!   node (`core_catalog::CatalogNode`);
 //! - the carrier and the protocols the node serves ([`Node::protocols`]): the node session's
 //!   control lane (`auth`, `node.info`), `baken/log/1` (core-log's replicator driver over a
-//!   carrier byte stream), `baken/place/1` and `baken/member/1` ([`wire`]), and the catalog's
+//!   carrier byte stream), `baken/place/1` and `baken/member/1` ([`wire`]), `baken/blob/1` (log
+//!   payloads fetched by hash), and the catalog's
 //!   `meridian/automerge-repo/1`;
 //! - the log hub that relays stored entries to every session;
 //! - one actor per agent log ([`actor`]): the holder's exporter and checkpoints, the feed
@@ -19,6 +20,7 @@
 
 pub mod actor;
 mod backend_lease;
+mod blob;
 pub mod clock;
 pub mod host;
 pub mod info;
