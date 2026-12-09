@@ -102,7 +102,7 @@ class RiveDesktopScene internal constructor(
             buffer = it
         }
         val code = if (pipelined) {
-            native.rive_bridge_render_pipelined(openHandle(), width, height, clearArgb, target)
+            native.riveBridgeRenderPipelined(openHandle(), width, height, clearArgb, target)
         } else {
             native.rive_bridge_render(openHandle(), width, height, clearArgb, target)
         }

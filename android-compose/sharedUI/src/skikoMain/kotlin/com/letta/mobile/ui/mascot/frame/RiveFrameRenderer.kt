@@ -52,6 +52,15 @@ interface RiveFrameRenderer {
 
     /** PNG bytes of a rendered still (premultiplied or not, as the image says). Off the render thread. */
     fun encodePng(image: Image): ByteArray?
+
+    /**
+     * Runs [release] where scene calls run, without waiting for it: teardown (closing a scene)
+     * queues behind the frame work already there - an in-flight GPU readback - instead of blocking
+     * the caller on it, and runs in the order it was posted. The default runs it at once, which is
+     * right for a renderer on the caller's own thread (the browser); desktop queues it on its render
+     * thread.
+     */
+    fun post(release: () -> Unit) = release()
 }
 
 /**

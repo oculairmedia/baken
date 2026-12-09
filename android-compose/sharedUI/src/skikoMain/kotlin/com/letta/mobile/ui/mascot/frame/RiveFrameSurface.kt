@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,17 +161,19 @@ private class RiveRenderTarget(
                 // A ghost gets its own image - the two-slot rotation closes its images a frame later.
                 // It stays a synchronous render, of the scene's exact current state - one frame
                 // ahead of the pipelined live image while the scene is moving.
-                val ghostImage = try {
-                    if (ghost) scene.renderImage(size) else null
-                } catch (failure: Throwable) {
-                    frame.close()
-                    throw failure
-                }
+                val ghostImage = if (ghost) renderGhost(frame) else null
                 frame to ghostImage
             }
             show(image)
             ghostImage
         }
+
+    /**
+     * A synchronous render for the onion skin. If it throws, [frame] - the live image already
+     * rendered this frame, which nothing else will close - is released before the failure goes on.
+     */
+    private fun renderGhost(frame: Image): Image =
+        runCatching { scene.renderImage(size) }.onFailure { frame.close() }.getOrThrow()
 }
 
 /**
@@ -361,10 +364,7 @@ fun RiveFrameSurface(
 
     val node = modifier
         .onSizeChanged { nodeSize = it }
-        // boundsInWindow is the node's visible part: intersected with every clipping ancestor (a
-        // scroll container, a clipped panel) and with the window, and empty once nothing is left.
-        // A placement change of any ancestor - a scroll, a drawer sliding - re-runs this.
-        .onGloballyPositioned { visible.value = !it.boundsInWindow().isEmpty }
+        .reportsVisibility(visible)
         .rivePointerInput(scene) { size }
     Canvas(node) {
         drawOnionGhosts(ring?.ghosts.orEmpty(), onion)
@@ -377,6 +377,15 @@ fun RiveFrameSurface(
         }
     }
 }
+
+/**
+ * Writes into [visible] whether any of this node can be seen - the gate [playFrames] parks on.
+ * boundsInWindow is the node's visible part: intersected with every clipping ancestor (a scroll
+ * container, a clipped panel) and with the window, and empty once nothing is left. A placement
+ * change of any ancestor - a scroll, a drawer sliding - re-runs this.
+ */
+internal fun Modifier.reportsVisibility(visible: MutableState<Boolean>): Modifier =
+    onGloballyPositioned { visible.value = !it.boundsInWindow().isEmpty }
 
 /** The long side of a render, in physical pixels. */
 private const val MAX_RENDER_PX = 256

@@ -14,8 +14,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -49,13 +47,18 @@ class FrameMascotHostTest {
     /** Whether the fake renderer can bring a scene up. */
     private enum class SceneBringUp { WORKS, FAILS }
 
+    /** How the fake renderer runs posted teardown: at once, or held until [FakeRenderer.runPosted]. */
+    private enum class PostMode { IMMEDIATE, QUEUED }
+
     private class FakeRenderer(
         private val bringUp: SceneBringUp = SceneBringUp.WORKS,
-        override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        private val postMode: PostMode = PostMode.IMMEDIATE,
     ) : RiveFrameRenderer {
         val scenes = mutableListOf<RecordingScene>()
+        private val posted = ArrayDeque<() -> Unit>()
         override val available = true
         override val assetVersion = "test"
+        override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined
         override val stillStore: MascotStillStore? = null
 
         override fun createScene(): RiveFrameScene {
@@ -64,6 +67,15 @@ class FrameMascotHostTest {
         }
 
         override fun encodePng(image: Image): ByteArray = byteArrayOf(1, 2, 3)
+
+        override fun post(release: () -> Unit) {
+            if (postMode == PostMode.IMMEDIATE) release() else posted.addLast(release)
+        }
+
+        /** The render thread catching up: every queued release, in the order it was posted. */
+        fun runPosted() {
+            while (posted.isNotEmpty()) posted.removeFirst().invoke()
+        }
     }
 
     @Test
@@ -160,7 +172,7 @@ class FrameMascotHostTest {
     // releases there instead of blocking the UI thread on them.
     @Test
     fun closeAllQueuesTheReleasesOnTheRendererInsteadOfWaiting() = runTest {
-        val renderer = FakeRenderer(dispatcher = StandardTestDispatcher(testScheduler))
+        val renderer = FakeRenderer(postMode = PostMode.QUEUED)
         val host = FrameMascotHost(renderer)
         val entry = assertNotNull(host.entry("agent-a", MascotIdentity.seeded("agent-a")))
         entry.ensureLoaded()
@@ -170,7 +182,7 @@ class FrameMascotHostTest {
         assertFalse(scene.closed, "closeAll returns before the renderer has run the release")
         assertNull((entry as FrameMascotEntry).scene, "though the entry lets go of the scene at once")
 
-        runCurrent()
+        renderer.runPosted()
         assertTrue(scene.closed, "the release runs on the renderer, in turn")
     }
 }

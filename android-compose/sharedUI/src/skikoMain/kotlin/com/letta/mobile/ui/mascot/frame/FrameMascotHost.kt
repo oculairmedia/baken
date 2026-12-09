@@ -20,10 +20,8 @@ import com.letta.mobile.ui.mascot.MascotEntry
 import com.letta.mobile.ui.mascot.MascotHost
 import com.letta.mobile.ui.mascot.MascotStills
 import com.letta.mobile.util.runCatchingCancellable
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -139,23 +137,23 @@ class FrameMascotEntry private constructor(
     internal suspend fun recover() {
         delay(deviceRetryBackoff(deviceFailures))
         if (!recovering) return
-        reload()
+        loader.reload()
         if (scene != null) recovering = false
     }
 
     override fun writeIdentity(identity: MascotIdentity) = RiveAvatarContract.applyIdentity(sink.sink, identity)
 
     /**
-     * Releases the scene without waiting for it: the close is queued on the renderer's dispatcher,
-     * behind any frame already there. On desktop a close waits for an in-flight GPU readback, and
-     * the UI thread must not; the dispatcher runs one task at a time in order, so releases still
-     * happen in the order they were asked for.
+     * Releases the scene without waiting for it: the close is [RiveFrameRenderer.post]ed behind any
+     * frame already on the render thread. On desktop a close waits for an in-flight GPU readback,
+     * and the UI thread must not; posts run one at a time in order, so releases still happen in the
+     * order they were asked for.
      */
     override fun dispose() {
         val released = scene ?: return
         scene = null
         sink.detach()
-        CoroutineScope(renderer.dispatcher).launch {
+        renderer.post {
             runCatching { released.close() }.onFailure { println("[mascot] releasing a scene threw: $it") }
         }
     }
@@ -215,7 +213,7 @@ class FrameMascotHost(private val renderer: RiveFrameRenderer) : MascotHost {
     /**
      * Releases every live mascot's scene, then the still-capture scene: the native renderer frees
      * its shared GPU device and file cache with its last scene, so none may outlive the host. The
-     * releases are queued on the renderer's dispatcher in that order and this returns at once,
+     * releases are [RiveFrameRenderer.post]ed in that order and this returns at once,
      * never blocking the UI thread behind a frame's readback.
      */
     fun closeAll() {
@@ -233,7 +231,7 @@ class FrameMascotHost(private val renderer: RiveFrameRenderer) : MascotHost {
 internal class FrameStillCapture(private val renderer: RiveFrameRenderer) {
     private var scene: RiveFrameScene? = null
 
-    /** Set by [close], on the renderer's dispatcher: no capture brings a scene up after it. */
+    /** Set by [close], on the render thread: no capture brings a scene up after it. */
     private var closed = false
 
     private companion object {
@@ -244,16 +242,16 @@ internal class FrameStillCapture(private val renderer: RiveFrameRenderer) {
     /**
      * Releases the warm scene for good. Without this it outlived every mascot, so the native
      * renderer's scene count never reached zero and its shared GPU device and file cache were never
-     * freed. Runs on the renderer's dispatcher like every other call on the scene - queued behind a
+     * freed. [RiveFrameRenderer.post]ed to where every other call on the scene runs - queued behind a
      * capture in flight rather than racing it - and a capture that runs after it renders nothing.
      */
-    fun close() {
-        CoroutineScope(renderer.dispatcher).launch {
-            closed = true
-            val warm = scene ?: return@launch
-            scene = null
-            runCatching { warm.close() }.onFailure { println("[mascot] releasing the still-capture scene threw: $it") }
-        }
+    fun close() = renderer.post(::releaseScene)
+
+    private fun releaseScene() {
+        closed = true
+        val warm = scene ?: return
+        scene = null
+        runCatching { warm.close() }.onFailure { println("[mascot] releasing the still-capture scene threw: $it") }
     }
 
     /**

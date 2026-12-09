@@ -37,6 +37,9 @@ internal object DesktopRiveRenderer : RiveFrameRenderer {
 
     override fun encodePng(image: Image): ByteArray? = pngOfImage(image)
 
+    /** Queued on the render thread behind its frame work, in order; never waited for. */
+    override fun post(release: () -> Unit) = RiveThread.post(release)
+
     /**
      * The mascot's state machine, named as the web and Android name it. Left unnamed, the bridge
      * falls back from the file's default machine to its first one without a word - a second machine

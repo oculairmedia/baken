@@ -3,6 +3,7 @@
 package com.letta.mobile.ui.mascot.frame
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -80,15 +81,24 @@ class RiveFramePipelinedRenderTest {
         override fun close() = Unit
     }
 
-    private class CountingRenderer(private val scene: CountingScene) : RiveFrameRenderer {
+    /**
+     * Brings up a fresh scene per [createScene], as the real renderers do: the live mascot and the
+     * still capture each get their own. (One shared scene let the capture's synchronous still -
+     * and its settling advances - count against the live loop.)
+     */
+    private class CountingRenderer(private val newScene: () -> CountingScene) : RiveFrameRenderer {
+        val scenes = mutableListOf<CountingScene>()
         override val available = true
         override val assetVersion = "test"
         override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined
         override val stillStore: MascotStillStore? = null
 
-        override fun createScene(): RiveFrameScene = scene
+        override fun createScene(): RiveFrameScene = newScene().also { scenes += it }
 
         override fun encodePng(image: Image): ByteArray? = null
+
+        /** The scene the live frame loop drew: the one that rendered pipelined frames. */
+        fun liveScene(): CountingScene = scenes.single { it.pipelinedFrames > 0 }
     }
 
     @Composable
@@ -106,15 +116,13 @@ class RiveFramePipelinedRenderTest {
     @Test
     fun theLiveFrameLoopRendersPipelinedFrames() = runComposeUiTest {
         mainClock.autoAdvance = false
-        val scene = CountingScene()
+        val renderer = CountingRenderer { CountingScene() }
         val registry = MascotIdentityRegistry().apply { update(mapOf(AGENT_ID to identity)) }
 
-        setContent { CountingWindow(CountingRenderer(scene), registry) }
-        repeat(5) {
-            mainClock.advanceTimeByFrame()
-            waitForIdle()
-        }
+        setContent { CountingWindow(renderer, registry) }
+        advanceFrames(LIVE_FRAMES)
 
+        val scene = renderer.liveScene()
         assertTrue(scene.pipelinedFrames > 0, "the live loop draws through the pipelined render")
         assertEquals(0, scene.synchronousFrames, "a moving live mascot never takes the synchronous path")
     }
@@ -122,15 +130,13 @@ class RiveFramePipelinedRenderTest {
     @Test
     fun theSettledFrameRendersItsFinalPoseSynchronously() = runComposeUiTest {
         mainClock.autoAdvance = false
-        val scene = CountingScene(settleAfter = 2)
+        val renderer = CountingRenderer { CountingScene(settleAfter = 2) }
         val registry = MascotIdentityRegistry().apply { update(mapOf(AGENT_ID to identity)) }
 
-        setContent { CountingWindow(CountingRenderer(scene), registry) }
-        repeat(6) {
-            mainClock.advanceTimeByFrame()
-            waitForIdle()
-        }
+        setContent { CountingWindow(renderer, registry) }
+        advanceFrames(LIVE_FRAMES)
 
+        val scene = renderer.liveScene()
         assertTrue(scene.pipelinedFrames > 0, "the moving frames draw through the pipelined render")
         assertEquals(1, scene.synchronousFrames, "the frame that settles the scene is rendered synchronously")
         assertEquals(
@@ -140,10 +146,19 @@ class RiveFramePipelinedRenderTest {
         )
     }
 
+    /**
+     * Offers the loop [count] vsyncs. At the 30 fps cap ([MASCOT_MAX_FRAMES_PER_SECOND]) only about
+     * one 16 ms test frame in three is drawn, after a few frames of bring-up (load, size, effect).
+     */
+    private fun ComposeUiTest.advanceFrames(count: Int) = repeat(count) {
+        mainClock.advanceTimeByFrame()
+        waitForIdle()
+    }
+
     @Test
     fun stillCaptureRendersThisFrameSynchronously() = runTest {
         val scene = CountingScene()
-        val capture = FrameStillCapture(CountingRenderer(scene))
+        val capture = FrameStillCapture(CountingRenderer { scene })
 
         capture.capture(identity)
 
@@ -156,6 +171,9 @@ class RiveFramePipelinedRenderTest {
     private companion object {
         const val AGENT_ID = "agent-a"
         const val TEST_COLOR = 0xFF00AA88.toInt()
+
+        /** Bring-up plus enough capped frames for the settling scene's third drawn frame. */
+        const val LIVE_FRAMES = 20
         val MASCOT_SIZE: Dp = 40.dp
 
         fun blankImage(size: IntSize): Image {
