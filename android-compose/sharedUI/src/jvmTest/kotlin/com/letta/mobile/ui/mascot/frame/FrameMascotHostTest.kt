@@ -98,8 +98,19 @@ class FrameMascotHostTest {
         val scene = RecordingScene()
         scene.advanceTo(1_000_000_000L)
         scene.resume()
-        scene.advanceTo(1_040_000_000L)
+        scene.advanceTo(2_000_000_000L)
         assertEquals(1f / 60f, scene.advanced, 1e-6f)
+    }
+
+    // A loop that starts again without skipping any time - restarted for a new size, or a second
+    // surface joining a scene another surface kept moving - keeps real time, not a slowed step.
+    @Test
+    fun aResumeThatSkippedNoTimeKeepsRealTime() {
+        val scene = RecordingScene()
+        scene.advanceTo(1_000_000_000L)
+        scene.resume()
+        scene.advanceTo(1_000_000_000L + MASCOT_MIN_FRAME_INTERVAL_NANOS)
+        assertEquals(MASCOT_MIN_FRAME_INTERVAL_NANOS / 1e9f, scene.advanced, 1e-6f)
     }
 
     @Test

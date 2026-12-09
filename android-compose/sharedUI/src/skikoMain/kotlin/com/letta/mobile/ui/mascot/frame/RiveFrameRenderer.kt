@@ -157,8 +157,10 @@ abstract class RiveFrameScene {
 
     /**
      * The frame loop is starting again after it stopped asking for frames (the mascot rested, or was
-     * out of sight): the next advance is one frame's step, not the time it was away - a 100 ms step
-     * at once is the character jumping.
+     * out of sight). If time was skipped meanwhile - the gap is longer than any real frame step - the
+     * next advance is one frame's step, not the time it was away: a 100 ms step at once is the
+     * character jumping. A loop that resumes without skipping (a restart for a new size, a second
+     * surface of a scene another surface kept moving) keeps real time.
      */
     internal fun resume() {
         motion.update { it.copy(resuming = true) }
@@ -176,18 +178,29 @@ abstract class RiveFrameScene {
      */
     fun advanceTo(nowNanos: Long) {
         if (nowNanos == lastFrameNanos) return
+        val resumed = consumeResume()
+        val dt = if (lastFrameNanos == 0L) 0f else stepSeconds(nowNanos - lastFrameNanos, resumed)
+        lastFrameNanos = nowNanos
+        if (dt > 0f) advance(RiveFrameStep(dt))
+    }
+
+    /** Takes the pending [resume] (or [wake] from rest), if any: true when this advance follows one. */
+    private fun consumeResume(): Boolean {
         var motionState = motion.value
         while (motionState.resuming && !motion.compareAndSet(motionState, motionState.copy(resuming = false))) {
             motionState = motion.value
         }
-        val resumed = motionState.resuming
-        val dt = when {
-            lastFrameNanos == 0L -> 0f
-            resumed -> ONE_FRAME_SECONDS
-            else -> ((nowNanos - lastFrameNanos) / NANOS_PER_SECOND).coerceIn(0f, MAX_STEP_SECONDS)
-        }
-        lastFrameNanos = nowNanos
-        if (dt > 0f) advance(RiveFrameStep(dt))
+        return motionState.resuming
+    }
+
+    /**
+     * The step for an advance [gapNanos] after the last. Real time, capped at [MAX_STEP_SECONDS] -
+     * except right after the loop paused, when a gap past that cap is time skipped, not time played,
+     * and the scene picks up one frame on.
+     */
+    private fun stepSeconds(gapNanos: Long, resumed: Boolean): Float {
+        val gap = gapNanos / NANOS_PER_SECOND
+        return if (resumed && gap > MAX_STEP_SECONDS) ONE_FRAME_SECONDS else gap.coerceIn(0f, MAX_STEP_SECONDS)
     }
 
     private companion object {
