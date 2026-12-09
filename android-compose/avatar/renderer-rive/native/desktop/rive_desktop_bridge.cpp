@@ -5,6 +5,10 @@
 // side wraps as a Skia image. The GPU renderer is the point: feathering (soft glow, blur) only
 // exists there - Skia- and Canvas2D-backed Rive renderers silently drop it.
 //
+// Windows adds rive_bridge_render_pipelined for live frame loops: the readback is deferred one
+// render through two staging slots, so the GPU pipeline is not stalled on this frame's copy.
+// rive_bridge_render keeps this frame's pixels, for still captures and older DLLs.
+//
 // Threading: the native GPU context belongs to one thread, so every call into this library must come
 // from one thread (the JVM's Rive thread). The device, the render context and each parsed file are
 // shared while scenes are alive - a scene is an artboard instance, which Rive makes in
@@ -75,6 +79,11 @@ struct RiveBridge
     rcp<RenderTargetD3D> renderTarget;
     ComPtr<ID3D11Texture2D> drawTexture;
     ComPtr<ID3D11Texture2D> readbackTexture;
+    // The pipelined readback's two staging slots: a frame's copy is mapped one render later, when
+    // the GPU finished it long ago, instead of stalling the pipeline on this frame's work. The
+    // index holds the slot with the latest copied-but-unmapped frame, or -1 after (re)creation.
+    ComPtr<ID3D11Texture2D> pipelineTexture[2];
+    int pipelinePending = -1;
 #else
     LinuxTarget target;
 #endif
@@ -352,7 +361,13 @@ static bool create_offscreen_textures(RiveBridge* bridge, D3D11_TEXTURE2D_DESC d
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     if (FAILED(gpu->CreateTexture2D(&desc, nullptr, bridge->readbackTexture.ReleaseAndGetAddressOf())))
         return false;
-    return bridge->drawTexture && bridge->readbackTexture;
+    for (auto& slot : bridge->pipelineTexture)
+    {
+        if (FAILED(gpu->CreateTexture2D(&desc, nullptr, slot.ReleaseAndGetAddressOf())))
+            return false;
+    }
+    return bridge->drawTexture && bridge->readbackTexture && bridge->pipelineTexture[0] &&
+           bridge->pipelineTexture[1];
 }
 
 static bool target_size_matches(RiveBridge* bridge, uint32_t width, uint32_t height)
@@ -362,7 +377,8 @@ static bool target_size_matches(RiveBridge* bridge, uint32_t width, uint32_t hei
 
 static bool target_textures_ready(RiveBridge* bridge)
 {
-    return bridge->drawTexture && bridge->readbackTexture;
+    return bridge->drawTexture && bridge->readbackTexture && bridge->pipelineTexture[0] &&
+           bridge->pipelineTexture[1];
 }
 
 static bool target_ready(RiveBridge* bridge, uint32_t width, uint32_t height)
@@ -390,6 +406,9 @@ static bool ensure_target(RiveBridge* bridge, uint32_t width, uint32_t height)
         bridge->shared->renderContext->static_impl_cast<RenderContextD3DImpl>()->makeRenderTarget(width, height);
     bridge->width = width;
     bridge->height = height;
+    // New textures: the pipeline has no previous copy to hand back, so its next render blocks
+    // once (exactly like the synchronous readback) before pipelining resumes.
+    bridge->pipelinePending = -1;
     return true;
 }
 
@@ -422,6 +441,12 @@ static int read_pixels(RiveBridge* bridge, int width, int height, uint8_t* rgbaO
                     static_cast<const uint8_t*>(map.pData) + (size_t)y * map.RowPitch, (size_t)width * 4);
     }
     gpuContext->Unmap(bridge->readbackTexture.Get(), 0);
+    // A synchronous render also seeds the pipeline: the frame it just drew becomes the next
+    // pipelined render's previous, so a live loop that renders synchronously - the settled frame's
+    // final pose, a ghost - never hands back a frame older than what is already on screen.
+    int seeded = bridge->pipelinePending == -1 ? 0 : 1 - bridge->pipelinePending;
+    gpuContext->CopyResource(bridge->pipelineTexture[seeded].Get(), bridge->drawTexture.Get());
+    bridge->pipelinePending = seeded;
 #else
     renderContext->flush({.renderTarget = bridge->target.renderTarget.get()});
     return bridge->target.read(rgbaOut) ? 0 : 2;
@@ -444,12 +469,11 @@ static void draw_scene(RiveBridge* bridge, RiveRenderer& renderer, const AABB& v
     renderer.restore();
 }
 
-// Draws the current scene and copies it into `rgbaOut` (width * height * 4 bytes, premultiplied
-// RGBA, top row first). `clearArgb` 0 keeps the background transparent. Returns 0 on success.
-RIVE_BRIDGE_EXPORT int rive_bridge_render(RiveBridge* bridge, int width, int height, uint32_t clearArgb,
-                                             uint8_t* rgbaOut)
+// Draws the current scene into the offscreen target; the caller owns the readback. Returns 0 on
+// success, 1 for a bad argument or an unartboarded bridge, 3 for a target allocation failure.
+static int draw_frame(RiveBridge* bridge, int width, int height, uint32_t clearArgb)
 {
-    if (!bridge->artboard || !rgbaOut)
+    if (!bridge->artboard)
         return 1;
     if (width <= 0 || height <= 0)
         return 1;
@@ -473,9 +497,64 @@ RIVE_BRIDGE_EXPORT int rive_bridge_render(RiveBridge* bridge, int width, int hei
 
     RiveRenderer renderer(renderContext);
     draw_scene(bridge, renderer, AABB(0, 0, (float)width, (float)height));
+    return 0;
+}
+
+// Draws the current scene and copies it into `rgbaOut` (width * height * 4 bytes, premultiplied
+// RGBA, top row first). `clearArgb` 0 keeps the background transparent. Returns 0 on success.
+RIVE_BRIDGE_EXPORT int rive_bridge_render(RiveBridge* bridge, int width, int height, uint32_t clearArgb,
+                                             uint8_t* rgbaOut)
+{
+    if (!rgbaOut)
+        return 1;
+    int drawn = draw_frame(bridge, width, height, clearArgb);
+    if (drawn != 0)
+        return drawn;
 
     return read_pixels(bridge, width, height, rgbaOut);
 }
+
+#ifdef _WIN32
+// The pipelined readback for a live frame loop. The frame just drawn is copied into one of the two
+// staging slots and the pixels handed back are the PREVIOUS render's: its copy completed a whole
+// frame ago, so the Map returns without waiting on the GPU, where the synchronous rive_bridge_render
+// stalls the pipeline every frame (draw, copy, block). The first render after the target is created
+// or resized has no previous copy: it blocks on its own copy once, exactly like the synchronous
+// readback, and its frame is handed back once more by the next render - the pipeline shows that
+// first frame twice, for one frame interval. Callers that need THIS frame's pixels - still
+// captures after rewriting a scene's identity - use rive_bridge_render.
+RIVE_BRIDGE_EXPORT int rive_bridge_render_pipelined(RiveBridge* bridge, int width, int height,
+                                                       uint32_t clearArgb, uint8_t* rgbaOut)
+{
+    if (!rgbaOut)
+        return 1;
+    int drawn = draw_frame(bridge, width, height, clearArgb);
+    if (drawn != 0)
+        return drawn;
+
+    RenderContext* renderContext = bridge->shared->renderContext.get();
+    ID3D11DeviceContext* gpuContext = bridge->shared->gpuContext.Get();
+    bridge->renderTarget->setTargetTexture(bridge->drawTexture);
+    renderContext->flush({.renderTarget = bridge->renderTarget.get()});
+    bridge->renderTarget->setTargetTexture(nullptr);
+
+    int filled = bridge->pipelinePending == -1 ? 0 : 1 - bridge->pipelinePending;
+    gpuContext->CopyResource(bridge->pipelineTexture[filled].Get(), bridge->drawTexture.Get());
+    int read = bridge->pipelinePending == -1 ? filled : bridge->pipelinePending;
+    bridge->pipelinePending = filled;
+
+    D3D11_MAPPED_SUBRESOURCE map;
+    if (FAILED(gpuContext->Map(bridge->pipelineTexture[read].Get(), 0, D3D11_MAP_READ, 0, &map)))
+        return 2;
+    for (int y = 0; y < height; ++y)
+    {
+        std::memcpy(rgbaOut + (size_t)y * width * 4,
+                    static_cast<const uint8_t*>(map.pData) + (size_t)y * map.RowPitch, (size_t)width * 4);
+    }
+    gpuContext->Unmap(bridge->pipelineTexture[read].Get(), 0);
+    return 0;
+}
+#endif
 
 // Pointer events arrive in surface pixels; the state machine hit-tests in artboard space.
 static Vec2D to_artboard(RiveBridge* bridge, float x, float y)

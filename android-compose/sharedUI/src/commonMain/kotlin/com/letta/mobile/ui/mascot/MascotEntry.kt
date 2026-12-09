@@ -7,9 +7,7 @@ import com.letta.mobile.avatar.core.gaze.GazeWorld
 import com.letta.mobile.avatar.core.model.AvatarState
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.presence.AgentPresence
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlin.random.Random
 
 /**
@@ -56,7 +54,12 @@ abstract class MascotEntry internal constructor(
     val lastGaze: GazePose get() = director.frame.gaze
     private val presenceSignals = MascotPresenceSignals()
     private var lastTickNanos = 0L
-    private var loaded = false
+
+    /**
+     * Runs [load] once, single-flight, through the process-wide first-load gate. A platform that
+     * lost its scene (a transient GPU failure) brings a new one up with [SingleFlightLoad.reload].
+     */
+    internal val loader = SingleFlightLoad(firstLoadGate) { load() }
 
     /** Loads the runtime's model; called once, from the first surface that draws this agent. */
     protected abstract suspend fun load()
@@ -106,22 +109,11 @@ abstract class MascotEntry internal constructor(
      * renderer is serial either way); what this buys is that rendering keeps
      * getting slices while the backlog drains.
      *
-     * A load that is cancelled - the surface that asked left composition - counts for nothing: the
-     * rethrow leaves the entry unloaded, so the next surface to draw this agent runs [load] instead of
-     * waiting forever on a scene that will never exist.
+     * The load is single-flight ([SingleFlightLoad]): every surface that asks while it is in flight
+     * waits on that same load instead of returning early to a mascot that does not exist yet, and a
+     * load that is cancelled or throws counts for nothing, so the next caller runs [load] itself.
      */
-    suspend fun ensureLoaded() {
-        if (loaded) return
-        loaded = true
-        try {
-            firstLoadGate.withPermit { load() }
-        } catch (cancelled: CancellationException) {
-            // The surface that asked left before its scene existed: nothing was loaded, and the flag
-            // must not keep every later surface from trying (it stays set while a load is in flight).
-            loaded = false
-            throw cancelled
-        }
-    }
+    suspend fun ensureLoaded() = loader.ensure()
 
     /**
      * Feeds the director the agent's presence; see [MascotPresenceSignals]. Several surfaces of one
@@ -147,7 +139,7 @@ abstract class MascotEntry internal constructor(
     }
 
     /** Each live surface's latest world, in the order the surfaces started writing. */
-    private val surfaceWorlds = LinkedHashMap<Any, GazeWorld>()
+    private val surfaceWorlds = LinkedHashMap<GazeWriter, GazeWorld>()
 
     /**
      * [world] from the surface [writer]. Several surfaces of one agent can draw this entry at once
@@ -156,13 +148,13 @@ abstract class MascotEntry internal constructor(
      * re-measured, and the same pointer read as left of one tile and right of the other: the eyes and
      * head swung side to side with no input. The first surface owns the world until it leaves.
      */
-    internal fun setGazeWorld(world: GazeWorld, writer: Any) {
+    internal fun setGazeWorld(world: GazeWorld, writer: GazeWriter) {
         surfaceWorlds[writer] = world
         if (surfaceWorlds.keys.first() == writer) setGazeWorld(world)
     }
 
     /** [writer] left composition: the next surface in line, if any, owns the world from its latest measurement. */
-    internal fun releaseGazeWorld(writer: Any) {
+    internal fun releaseGazeWorld(writer: GazeWriter) {
         val owned = surfaceWorlds.keys.firstOrNull() == writer
         surfaceWorlds.remove(writer)
         if (owned) surfaceWorlds.values.firstOrNull()?.let(::setGazeWorld)
@@ -239,4 +231,13 @@ class MascotEntries<E : MascotEntry>(
         entries.values.forEach { it.dispose() }
         entries.clear()
     }
+}
+
+/**
+ * One live surface writing an entry's gaze world ([MascotEntry.setGazeWorld]). Compared by
+ * identity: a surface remembers its own writer for as long as it is composed, so each gaze update
+ * reuses it rather than allocating a key. [slot] names the surface, for debugging.
+ */
+internal class GazeWriter(val slot: String) {
+    override fun toString(): String = "GazeWriter($slot)"
 }

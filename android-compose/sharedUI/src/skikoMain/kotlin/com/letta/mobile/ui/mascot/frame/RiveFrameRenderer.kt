@@ -52,7 +52,30 @@ interface RiveFrameRenderer {
 
     /** PNG bytes of a rendered still (premultiplied or not, as the image says). Off the render thread. */
     fun encodePng(image: Image): ByteArray?
+
+    /**
+     * Runs [release] where scene calls run, without waiting for it: teardown (closing a scene)
+     * queues behind the frame work already there - an in-flight GPU readback - instead of blocking
+     * the caller on it, and runs in the order it was posted. The default runs it at once, which is
+     * right for a renderer on the caller's own thread (the browser); desktop queues it on its render
+     * thread.
+     */
+    fun post(release: () -> Unit) = release()
 }
+
+/**
+ * A scene call failed because the GPU did - a readback that could not be mapped, a render target
+ * that could not be allocated, a device that was removed or reset - rather than because the scene
+ * is broken. Worth a retry with a fresh scene ([FrameMascotEntry] retries a few times with a capped
+ * backoff); any other failure from a scene call fails the mascot at once.
+ */
+class RiveDeviceFailure(message: String) : IllegalStateException(message)
+
+/**
+ * Whether this failure, or one it wraps, is a [RiveDeviceFailure]: a renderer that hands work to
+ * its own thread may rethrow the scene's failure as the cause of an executor's wrapper.
+ */
+internal fun Throwable.isDeviceFailure(): Boolean = generateSequence(this) { it.cause }.any { it is RiveDeviceFailure }
 
 /** Pointer events a scene hit-tests, in render pixels. */
 enum class RivePointer { MOVE, DOWN, UP, EXIT }
@@ -81,6 +104,15 @@ abstract class RiveFrameScene {
     /** Renders the scene as it stands at [size] pixels: a new image the caller owns and closes. */
     abstract fun renderImage(size: IntSize): Image
 
+    /**
+     * Renders a frame for a live frame loop. A platform whose render has an expensive round trip
+     * may pipeline it - handing back the previous frame's pixels so the readback does not stall
+     * the GPU on this frame's work - while [renderImage] keeps returning this frame's, for still
+     * captures and anything that must match the scene's state exactly. The default is
+     * [renderImage]: pipelining is an optimization a platform opts into, never a behaviour change.
+     */
+    open fun renderPipelinedImage(size: IntSize): Image = renderImage(size)
+
     /** A pointer event, in render pixels. */
     abstract fun pointer(event: RivePointerEvent)
 
@@ -88,6 +120,13 @@ abstract class RiveFrameScene {
     abstract fun close()
 
     private var lastFrameNanos = 0L
+
+    /**
+     * A frame of this scene has reached the screen. Lets the entry tell a scene that worked and then
+     * lost its device (a fresh failure) from one that never drew at all (another failure in a row).
+     * Written by the frame loop on the UI thread; a plain field, so the per-frame write costs nothing.
+     */
+    internal var hasDrawn: Boolean = false
 
     /** False once the scene [settle]d, true again when [wake] has something that may move it. */
     private data class MotionState(
@@ -127,8 +166,10 @@ abstract class RiveFrameScene {
 
     /**
      * The frame loop is starting again after it stopped asking for frames (the mascot rested, or was
-     * out of sight): the next advance is one frame's step, not the time it was away - a 100 ms step
-     * at once is the character jumping.
+     * out of sight). If time was skipped meanwhile - the gap is longer than any real frame step - the
+     * next advance is one frame's step, not the time it was away: a 100 ms step at once is the
+     * character jumping. A loop that resumes without skipping (a restart for a new size, a second
+     * surface of a scene another surface kept moving) keeps real time.
      */
     internal fun resume() {
         motion.update { it.copy(resuming = true) }
@@ -146,18 +187,29 @@ abstract class RiveFrameScene {
      */
     fun advanceTo(nowNanos: Long) {
         if (nowNanos == lastFrameNanos) return
+        val resumed = consumeResume()
+        val dt = if (lastFrameNanos == 0L) 0f else stepSeconds(nowNanos - lastFrameNanos, resumed)
+        lastFrameNanos = nowNanos
+        if (dt > 0f) advance(RiveFrameStep(dt))
+    }
+
+    /** Takes the pending [resume] (or [wake] from rest), if any: true when this advance follows one. */
+    private fun consumeResume(): Boolean {
         var motionState = motion.value
         while (motionState.resuming && !motion.compareAndSet(motionState, motionState.copy(resuming = false))) {
             motionState = motion.value
         }
-        val resumed = motionState.resuming
-        val dt = when {
-            lastFrameNanos == 0L -> 0f
-            resumed -> ONE_FRAME_SECONDS
-            else -> ((nowNanos - lastFrameNanos) / NANOS_PER_SECOND).coerceIn(0f, MAX_STEP_SECONDS)
-        }
-        lastFrameNanos = nowNanos
-        if (dt > 0f) advance(RiveFrameStep(dt))
+        return motionState.resuming
+    }
+
+    /**
+     * The step for an advance [gapNanos] after the last. Real time, capped at [MAX_STEP_SECONDS] -
+     * except right after the loop paused, when a gap past that cap is time skipped, not time played,
+     * and the scene picks up one frame on.
+     */
+    private fun stepSeconds(gapNanos: Long, resumed: Boolean): Float {
+        val gap = gapNanos / NANOS_PER_SECOND
+        return if (resumed && gap > MAX_STEP_SECONDS) ONE_FRAME_SECONDS else gap.coerceIn(0f, MAX_STEP_SECONDS)
     }
 
     private companion object {
