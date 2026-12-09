@@ -62,7 +62,7 @@
     <string name="voice_error_invalid">Use a plain http or https address, without a query or a login.</string>
     <string name="voice_error_rejected">The speech server refused the request.</string>
     <string name="voice_error_no_conversation">Open a conversation to talk in it.</string>
-    <string name="voice_error_not_delivered">Your message didn't reach the agent.</string>
+    <string name="voice_error_not_delivered">Voice couldn't load the conversation or deliver your message. Try again.</string>
     <string name="voice_error_unattributed">The reply is in the chat but couldn't be spoken.</string>
     <string name="voice_error_run_failed">The agent's reply failed.</string>
     <string name="voice_error_audio">The microphone or speaker isn't available.</string>

@@ -14,8 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,12 +44,14 @@ import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.TouchComposerDimens
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The chat surface's disclosure and menu marks come from the shared controls (LettaDisclosureHeader,
  * LettaUnfoldButton, LettaMenuIndicator): their glyphs keep their token sizes and stay inside
- * the frame from the phone breakpoint to a wide window, however long the text beside them.
+ * the frame from the phone breakpoint to a wide window, however long the text beside them. The
+ * same [AgentIdentityPill] used directly by the desktop phone header has no pin or chevron.
  */
 class ChatSurfaceSharedControlsGeometryUiTest {
 
@@ -85,7 +91,7 @@ class ChatSurfaceSharedControlsGeometryUiTest {
     }
 
     @Test
-    fun agentPillKeepsItsSwitcherMarkInsideThePill() = atEveryWidth { width ->
+    fun agentPillUsedByPhoneHeaderHasNoPinOrSwitcherChevronAtAnyWidth() = atEveryWidth { width ->
         show(width) {
             val identity = AgentIdentity(
                 agentId = "agent-geometry",
@@ -99,10 +105,29 @@ class ChatSurfaceSharedControlsGeometryUiTest {
         }
         val frame = bounds(FRAME)
         val pill = bounds(AgentIdentityPillTestTags.PILL)
-        val indicator = onNodeWithContentDescription("Switch agent", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
         assertTrue(pill.right <= frame.right + TOLERANCE, "pill $pill overflows frame $frame")
-        assertTrue(indicator.right <= pill.right && indicator.left >= pill.left, "indicator $indicator outside pill $pill")
-        assertNear(LettaDimens.Space.lg, indicator.right - indicator.left)
+    }
+
+    @Test
+    fun agentPillAnnouncesPinStateAndNamesItsSwitchAction() = runDesktopComposeUiTest(width = 400, height = 300) {
+        var pinned by mutableStateOf(false)
+        var switches = 0
+        setContent {
+            AgentIdentityPill(
+                AgentIdentity("agent-a", "Ada", isFavorite = false, isPinned = pinned, onClick = { switches++ }, onLongClick = {}),
+            )
+        }
+        val trigger = onNodeWithTag(AgentIdentityPillTestTags.TRIGGER)
+        trigger.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not pinned"))
+        assertEquals("Switch agent", trigger.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        trigger.performClick()
+        runOnIdle { assertEquals(1, switches); pinned = true }
+        trigger.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned"))
+        assertEquals("Switch agent", trigger.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

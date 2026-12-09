@@ -81077,6 +81077,7 @@ public final class com/letta/mobile/data/voice/host/HostVoiceErrorCode : java/la
 	public static final field BUSY Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;
 	public static final field CANCELLED Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;
 	public static final field CONSENT_REQUIRED Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;
+	public static final field CONTEXT_UNAVAILABLE Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;
 	public static final field Companion Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode$Companion;
 	public static final field INSECURE_TRANSPORT Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;
 	public static final field INTERNAL Lcom/letta/mobile/data/voice/host/HostVoiceErrorCode;

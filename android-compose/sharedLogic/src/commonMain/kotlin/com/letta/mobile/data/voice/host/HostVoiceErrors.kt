@@ -67,6 +67,10 @@ enum class HostVoiceErrorCode(
     @SerialName("voice.upstream_timeout")
     UPSTREAM_TIMEOUT("voice.upstream_timeout", true, VoiceErrorCode.TIMED_OUT),
 
+    /** The selected conversation could not be loaded for a live call; a transient read may succeed on retry. */
+    @SerialName("voice.context_unavailable")
+    CONTEXT_UNAVAILABLE("voice.context_unavailable", true, VoiceErrorCode.NOT_DELIVERED),
+
     /** Another request of the same kind is in flight for this device, or the host is at its limit. */
     @SerialName("voice.busy")
     BUSY("voice.busy", true, VoiceErrorCode.BUSY),
