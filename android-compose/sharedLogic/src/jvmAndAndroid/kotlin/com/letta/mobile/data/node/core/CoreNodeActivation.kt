@@ -1,0 +1,145 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
+import java.io.File
+import kotlin.time.measureTimedValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Where a core node keeps its store, what it calls into, and how it reports. */
+class CoreNodeActivationConfig(
+    /** The parent of the per-identity store directory. */
+    val directory: File,
+    val native: CoreNodeNative,
+    /** The tag of every log line and telemetry event. */
+    val tag: String,
+    /** The Kotlin node's id for a secret; the core must agree with it before the node is published. */
+    val kotlinNodeId: (ByteArray) -> String = IrohNodeIdentity::nodeIdHexFromSecretBytes,
+    val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+)
+
+/**
+ * Runs a core node beside the app's Kotlin node within the process's lifetime, the same on desktop
+ * and Android. Starting loads the library, checks that the core derives the Kotlin node's identity
+ * from [keys], starts the node, checks that its membership holds that identity as active, and only
+ * then publishes the handle. A missing library, a link error or any failed check leaves the node
+ * unpublished and the app unaffected. [stop] withdraws the handle and stops the node; it can start
+ * again. [shutdown] does the same for good, before the process exits.
+ */
+class CoreNodeActivation(
+    private val processScope: CoroutineScope,
+    private val keys: IrohSecretKeyStore,
+    private val config: CoreNodeActivationConfig,
+) {
+    private val lifecycle = Any()
+    private var job: Job? = null
+    private var shuttingDown = false
+    private val running = MutableStateFlow<CoreNodeHandle?>(null)
+
+    /** Published only after the native node starts with the host's existing identity. */
+    val node: StateFlow<CoreNodeHandle?> = running.asStateFlow()
+
+    /** Resolves the read-only diagnostics port only while the native handle is bound. */
+    val diagnostics: Flow<CoreDiagnosticsSource?> = node.map { handle ->
+        handle?.let { active -> CoreDiagnosticsSource { active.readCoreDiagnostics() } }
+    }
+
+    /** Starts the node off the caller's thread; does nothing while it runs or after [shutdown]. */
+    fun start() {
+        synchronized(lifecycle) {
+            if (shuttingDown || job?.isActive == true) return
+            job = processScope.launch(config.dispatcher) { activate() }
+        }
+    }
+
+    /** Withdraws the handle and waits for the native node to stop; [start] may run it again. */
+    suspend fun stop() {
+        val task = synchronized(lifecycle) { job.also { job = null } }
+        task?.cancelAndJoin()
+    }
+
+    /** Withdraws the handle and finishes native shutdown; nothing starts the node again. */
+    suspend fun shutdown() {
+        synchronized(lifecycle) { shuttingDown = true }
+        stop()
+    }
+
+    /** Runs the node while [enabled] is true and stops it while false, until the caller is cancelled. */
+    suspend fun followOptIn(enabled: Flow<Boolean>) {
+        try {
+            enabled.distinctUntilChanged().collect { on -> if (on) start() else stop() }
+        } finally {
+            withContext(NonCancellable) { stop() }
+        }
+    }
+
+    private suspend fun CoroutineScope.activate() {
+        try {
+            if (!config.native.load()) return log("library unavailable")
+            runNode()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: LinkageError) {
+            log("library could not be linked")
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            // Foreign failures can carry arbitrary strings. Only record the error type.
+            log("activation failed (${failure.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun CoroutineScope.runNode() {
+        val secret = keys.loadOrCreate()
+        val expectedId = config.kotlinNodeId(secret)
+        val (coreId, loadTime) = measureTimedValue { config.native.nodeIdOf(secret) }
+        if (expectedId != coreId) return log("Iroh and core node identities differ")
+        val handle = config.native.create(config.directory.resolve(coreId), secret, this)
+        try {
+            // A quit during FFI start must still leave a node that we can stop deterministically.
+            val startedId = withContext(NonCancellable) { handle.start() }
+            currentCoroutineContext().ensureActive()
+            if (startedId != coreId) return log("started core node identity differs")
+            val members = handle.membership().members
+            if (members.none { it.nodeId == coreId && it.status == MemberStatus.ACTIVE }) {
+                return log("diagnostic store does not contain the current identity")
+            }
+            running.value = handle
+            Telemetry.event(config.tag, "identity.ready", "libraryLoadMs" attr loadTime.inWholeMilliseconds)
+            log("ready libraryLoadMs=${loadTime.inWholeMilliseconds}")
+            awaitCancellation()
+        } finally {
+            running.value = null
+            withContext(NonCancellable) {
+                try {
+                    handle.stop()
+                } finally {
+                    handle.close()
+                }
+            }
+        }
+    }
+
+    private fun log(detail: String) {
+        System.err.println("[${config.tag}] $detail")
+    }
+}

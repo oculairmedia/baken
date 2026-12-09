@@ -7,4 +7,7 @@ import java.io.File
 object AndroidCoreNodeDirs {
     /** The core slice probe's own store. */
     fun slice(context: Context): File = File(context.noBackupFilesDir, "core-slice")
+
+    /** The opted-in light node's store, apart from the probe's. */
+    fun lightNode(context: Context): File = File(context.noBackupFilesDir, "core-node")
 }
