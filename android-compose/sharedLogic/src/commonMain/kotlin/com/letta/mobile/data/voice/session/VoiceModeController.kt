@@ -217,7 +217,9 @@ class VoiceModeController(
         }
         shared?.let { host ->
             // The host moving the voice selection to another device ends voice mode here, calmly (not an error, no retry).
-            runtime.scope.launch(runtime.dispatcher) { host.displacements.collect { offer(Command.Displaced) } }
+            runtime.scope.launch(runtime.dispatcher) {
+                host.displacements.collect { offer(Command.Live { callSupport.displaced() }) }
+            }
         }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
@@ -316,7 +318,6 @@ class VoiceModeController(
     private suspend fun apply(command: Command) {
         when (command) {
             is Command.Start -> begin(command.session, command.kind)
-            Command.Displaced -> callSupport.displaced()
             is Command.Stop -> end(VoiceModeState.Off, command.reason)
             is Command.Retry -> retryOrBegin(command.session)
             is Command.Live -> command.action()
@@ -406,7 +407,7 @@ class VoiceModeController(
         val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
         val follower = scope.launch {
-            loop.state.collect { mutableState.value = VoiceModeProjection.of(it, routing.failureGap(setup, route, set)) }
+            loop.state.collect { mutableState.value = projectLoopState(it, routing.failureGap(setup, route, set)) }
         }
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
@@ -701,9 +702,6 @@ class VoiceModeController(
         data object Interrupt : Command
 
         data object SetupChanged : Command
-
-        /** The host moved the voice selection to another device. */
-        data object Displaced : Command
 
         data class Idle(val state: VoiceModeState) : Command
 

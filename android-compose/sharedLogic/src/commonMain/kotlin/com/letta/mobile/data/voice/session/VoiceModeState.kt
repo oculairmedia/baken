@@ -103,36 +103,33 @@ sealed interface VoiceModeState {
     ) : VoiceModeState
 }
 
-/** Projects the loop's state into what the chat bar shows. */
-internal object VoiceModeProjection {
-    /** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
-    fun of(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {
-        // A session exists, so an idle loop is one whose first activation is still queued.
-        VoicePhase.IDLE -> VoiceModeState.Listening
-        VoicePhase.LISTENING -> listening(loop)
-        VoicePhase.THINKING -> VoiceModeState.WaitingForReply
-        VoicePhase.SPEAKING -> VoiceModeState.Speaking
-        VoicePhase.FAILED -> failure(loop.failure, gap)
-    }
+/** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
+internal fun projectLoopState(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {
+    // A session exists, so an idle loop is one whose first activation is still queued.
+    VoicePhase.IDLE -> VoiceModeState.Listening
+    VoicePhase.LISTENING -> listeningState(loop)
+    VoicePhase.THINKING -> VoiceModeState.WaitingForReply
+    VoicePhase.SPEAKING -> VoiceModeState.Speaking
+    VoicePhase.FAILED -> failureState(loop.failure, gap)
+}
 
-    /** Listening: hearing the person, showing the last utterance's failure, or just listening. */
-    private fun listening(loop: VoiceLoopState): VoiceModeState {
-        val failed = loop.turnFailure
-        return when {
-            loop.userSpeaking -> VoiceModeState.Hearing
-            failed != null -> VoiceModeState.TurnFailed(failed.code, loop.replyRetryable)
-            else -> VoiceModeState.Listening
-        }
+/** Listening: hearing the person, showing the last utterance's failure, or just listening. */
+private fun listeningState(loop: VoiceLoopState): VoiceModeState {
+    val failed = loop.turnFailure
+    return when {
+        loop.userSpeaking -> VoiceModeState.Hearing
+        failed != null -> VoiceModeState.TurnFailed(failed.code, loop.replyRetryable)
+        else -> VoiceModeState.Listening
     }
+}
 
-    /**
-     * A permission failure is a missing destination grant when the setup now has a gap, otherwise the
-     * microphone: the ear reports both with the same code.
-     */
-    private fun failure(error: VoiceError?, gap: VoiceSetupGap?): VoiceModeState = when {
-        error == null -> VoiceModeState.Error(VoiceErrorCode.ENGINE_FAILED)
-        error.code != VoiceErrorCode.PERMISSION_REQUIRED -> VoiceModeState.Error(error.code)
-        gap != null -> VoiceModeState.NeedsSetup(gap)
-        else -> VoiceModeState.NeedsMicPermission
-    }
+/**
+ * A permission failure is a missing destination grant when the setup now has a gap, otherwise the
+ * microphone: the ear reports both with the same code.
+ */
+private fun failureState(error: VoiceError?, gap: VoiceSetupGap?): VoiceModeState = when {
+    error == null -> VoiceModeState.Error(VoiceErrorCode.ENGINE_FAILED)
+    error.code != VoiceErrorCode.PERMISSION_REQUIRED -> VoiceModeState.Error(error.code)
+    gap != null -> VoiceModeState.NeedsSetup(gap)
+    else -> VoiceModeState.NeedsMicPermission
 }
