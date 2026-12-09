@@ -63,12 +63,11 @@ internal fun composeHandoff(transcript: LiveTranscript, title: String?, pinned: 
         val cost = estimateTokens(boundedLine(spans[index], SPAN_TOKENS).orEmpty()) + 1
         if (pinnedUsed + cost <= PINNED_TOKENS && take(index, SPAN_TOKENS)) pinnedUsed += cost
     }
-    for (index in spans.indices.reversed()) {
-        if (index in chosen) continue
-        val newest = spans.size - index <= NEWEST_ALWAYS
-        if (!newest && estimateTokens(spans[index].text) < TRIVIAL_TOKENS) continue
-        if (!take(index, SPAN_TOKENS)) break
+    val candidates = spans.indices.reversed().filter { index ->
+        index !in chosen && (spans.size - index <= NEWEST_ALWAYS || estimateTokens(spans[index].text) >= TRIVIAL_TOKENS)
     }
+    // Newest first, and the first turn that no longer fits ends the fill: older ones would only leave gaps.
+    candidates.takeWhile { take(it, SPAN_TOKENS) }
     val evidence = joined().ifEmpty { null }
     val older = spans.indices.filter { it !in chosen }
     return LiveHandoff(summaryOf(transcript, title, older), evidence)
