@@ -10,7 +10,8 @@ use core_proto::crypto::NodeKey;
 use crate::error::CoreError;
 use crate::records::{MemberPreset, parse_hex32, parse_node_id};
 
-/// A signed membership op: its id and the envelope a node's `membership_ops` takes.
+/// A signed membership op: its id and the envelope a node's `membership_ops` (and
+/// `CoreNode.add_membership_ops`) takes.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct SignedMembershipOp {
     /// The op id, hex. A genesis op's id is the constellation id.
@@ -37,7 +38,7 @@ pub struct GenesisRequest {
 pub struct AddMemberRequest {
     /// The constellation id, hex.
     pub constellation: String,
-    /// The issuer's current op DAG heads, hex.
+    /// The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
     pub parents: Vec<String>,
     /// The node admitted, hex.
     pub subject: String,
@@ -56,12 +57,29 @@ fn key_of(secret: &[u8]) -> Result<NodeKey, CoreError> {
     Ok(NodeKey::from_seed(&seed))
 }
 
+impl From<&SignedOp> for SignedMembershipOp {
+    fn from(op: &SignedOp) -> Self {
+        Self {
+            op_id: hex::encode(op.id().as_bytes()),
+            envelope: op.envelope(),
+        }
+    }
+}
+
 fn signed(op: &Op, key: &NodeKey) -> Result<SignedMembershipOp, CoreError> {
     let signed = SignedOp::sign(op, key).map_err(|error| CoreError::invalid(error.to_string()))?;
-    Ok(SignedMembershipOp {
-        op_id: hex::encode(signed.id().as_bytes()),
-        envelope: signed.envelope(),
-    })
+    Ok(SignedMembershipOp::from(&signed))
+}
+
+/// Decodes membership op envelopes (a node's `membership_ops`, or ops handed to a running node).
+pub(crate) fn decode_envelopes(envelopes: &[Vec<u8>]) -> Result<Vec<SignedOp>, CoreError> {
+    envelopes
+        .iter()
+        .map(|envelope| {
+            SignedOp::decode_envelope(envelope)
+                .map_err(|error| CoreError::invalid(format!("membership op: {error}")))
+        })
+        .collect()
 }
 
 /// The node id (hex) a 32-byte secret key proves.

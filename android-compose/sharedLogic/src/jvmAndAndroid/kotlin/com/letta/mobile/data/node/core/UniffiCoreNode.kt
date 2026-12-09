@@ -14,6 +14,7 @@ import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.PlatformHooks
 import com.letta.mobile.core.ffi.RuntimeHost
+import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.data.model.AgentId
@@ -57,6 +58,16 @@ class UniffiCoreNode(
     override suspend fun catalogViewJson(url: String): String = node.catalogViewJson(url)
 
     override suspend fun placement(agent: AgentId): PlacementStatus? = node.placement(agent.value)
+
+    override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean = node.addMembershipOps(envelopes)
+
+    override suspend fun membershipOps(): List<SignedMembershipOp> = withContext(blocking) { node.membershipOps() }
+
+    override suspend fun membershipHeads(): List<String> = withContext(blocking) { node.membershipHeads() }
+
+    override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
+
+    override suspend fun moveAgent(agent: AgentId, targetNodeId: String) = node.moveAgent(agent.value, targetNodeId)
 
     override fun membershipViews(): Flow<MembershipView> = stream<MembershipView> { channel ->
         node.subscribeMembership(
