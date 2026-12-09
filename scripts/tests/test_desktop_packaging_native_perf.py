@@ -41,6 +41,15 @@ class NativePerfTests(unittest.TestCase):
                     else:
                         self.assertEqual({}, native_perf.run_once(launch)["frames"])
 
+    def test_reference_ratio_is_paired_per_run_before_best_of(self):
+        runs = [
+            {"frames.route-walk.cpu_ms": 10000, "reference.cpu_ms": 2000},
+            {"frames.route-walk.cpu_ms": 12000, "reference.cpu_ms": 3000},
+        ]
+        measured = native_perf.best_of_normalized(runs)
+        self.assertEqual(4, measured["frames.route-walk.cpu_reference_ratio"])
+        self.assertEqual(10000, measured["frames.route-walk.cpu_ms"])
+
     def test_default_launch_clears_opt_in_and_rejects_any_core_store(self):
         with tempfile.TemporaryDirectory() as tmp:
             evidence = pathlib.Path(tmp)
