@@ -23,6 +23,8 @@ pub const LOG_ALPN: &[u8] = b"baken/log/1";
 pub const PLACE_ALPN: &[u8] = b"baken/place/1";
 /// `baken/member/1`: membership op push (anti-entropy).
 pub const MEMBER_ALPN: &[u8] = b"baken/member/1";
+/// `baken/blob/1`: log payloads fetched by hash (log-v1 §9.8).
+pub const BLOB_ALPN: &[u8] = b"baken/blob/1";
 
 fn codec() -> LengthDelimitedCodec {
     LengthDelimitedCodec::builder()

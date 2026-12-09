@@ -25,6 +25,7 @@ feed journal index, and one actor per agent log it stores.
 | `baken/log/1` | byte stream | core-log's replicator driver, one session per link |
 | `baken/place/1` | byte stream | one message per stream (§3.1) |
 | `baken/member/1` | byte stream | one push per stream (§3.2) |
+| `baken/blob/1` | byte stream | one payload fetch per stream (§3.3) |
 | `meridian/automerge-repo/1` | byte stream | the catalog (catalog-v1) |
 
 - N-3 One access hook: the catalog's gate for `meridian/automerge-repo/1`; for every other ALPN, members of the current
@@ -51,6 +52,15 @@ feed journal index, and one actor per agent log it stores.
   if the sender's heads miss any of its own heads, it pushes all its ops back. A node pushes all its ops when a log
   session reports `MembershipDiffers`. New ops re-evaluate the view, republish the catalog policy and re-evaluate every
   agent actor.
+
+### 3.3 `baken/blob/1`
+
+- N-7a The exchange, its bounds and its verification are log-v1 §9.8 (R-55 to R-59). The node serves payloads it holds
+  to members (N-3), at most `BLOB_SERVES` at once. A log session's stored entries with a missing payload, and at
+  session start every missing payload the node holds, are fetched from that session's peer (then from the other peers
+  the node knows for a stored entry), at most `BLOB_FETCHES` at once and one per payload hash. A verified payload is
+  attached in one transaction, and the log's actor re-evaluates (`LogChanged`). The fetch runs beside the log session:
+  acks never wait for it (log-v1 §12).
 
 ## 4. The node session (subset)
 
@@ -123,5 +133,5 @@ refused during a move's quiesce is refused by construction.
 ## 7. Not in v1 (open)
 
 The holder's self-fence (P-43) and manual takeovers under a quorum, writing the catalog placement copy,
-`materialize_branch`, payloads by hash over `baken/blob/1`, pushes on the session's push lane, and cleaning up an old
+`materialize_branch`, pushes on the session's push lane, and cleaning up an old
 copy of an agent left in the backend after a takeover.

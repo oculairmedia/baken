@@ -15,10 +15,13 @@
 //! - [`prune`]: payload pruning that keeps the chain intact, and whole-log verification.
 //! - [`fold`]: a pure fold of canonical payloads into a file tree and refs (manifest checks).
 //! - [`wire`] and [`replicator`]: `baken/log/1` messages and the session state machine.
+//! - [`blob`]: `baken/blob/1` messages, the responder's lookup and the requester's verified
+//!   assembly (payloads by hash).
 //! - [`driver`]: the async driver over a minimal byte-stream link.
 
 pub mod agent_log;
 pub mod allowlist;
+pub mod blob;
 pub mod divergence;
 pub mod driver;
 pub mod fold;
