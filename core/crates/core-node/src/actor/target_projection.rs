@@ -62,9 +62,18 @@ pub(super) fn install_stage(
 }
 
 pub(super) async fn discard_stage(jobs: &BackendJobs, staging: PathBuf) {
-    if let Ok(job) = jobs.spawn(move || std::fs::remove_dir_all(staging)) {
+    if let Ok(job) = jobs.spawn(move || remove_staging_dir(&staging)) {
         let _ = job.await;
     }
+}
+
+fn remove_staging_dir(staging: &Path) -> std::io::Result<()> {
+    std::fs::remove_dir_all(staging)
+}
+
+/// Creates `dir` and its parents; blocking, so call it from a backend job.
+pub(super) fn ensure_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)
 }
 
 fn clear_staging(staging: &Path) -> Result<(), NodeError> {

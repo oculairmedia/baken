@@ -399,7 +399,8 @@ impl<S: Store + 'static> Actor<S> {
                     .into_iter()
                     .map(|(_, value)| value);
                 let backend = &inner.config.backend_dir;
-                std::fs::create_dir_all(backend).map_err(|e| NodeError::Refused(e.to_string()))?;
+                target_projection::ensure_dir(backend)
+                    .map_err(|e| NodeError::Refused(e.to_string()))?;
                 let mut exporter = StoreExporter::new(
                     backend,
                     Gitoxide,
@@ -416,7 +417,7 @@ impl<S: Store + 'static> Actor<S> {
                         let _ = tx.send(Command::Changed);
                     })
                     .ok();
-                let _ = std::fs::create_dir_all(inner.config.hooks_dir());
+                let _ = target_projection::ensure_dir(&inner.config.hooks_dir());
                 Ok::<_, NodeError>(Holder {
                     exporter,
                     epoch: record.epoch,
