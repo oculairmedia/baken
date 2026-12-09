@@ -1318,46 +1318,11 @@ impl<S: Store + 'static> Actor<S> {
                 None
             }
             TargetAction::SendVerifyFailed => {
-                let mismatch = self
-                    .target
-                    .as_ref()
-                    .and_then(|t| t.mismatch.clone())
-                    .unwrap_or_default();
-                self.inner.send_place(
-                    source,
-                    &PlaceMessage::VerifyFailed {
-                        diffs: mismatch.diffs,
-                        refs_mismatch: mismatch.refs_mismatch,
-                    },
-                );
+                self.send_verify_failed(source);
                 None
             }
             TargetAction::WriteOpen { prior_epoch, seal } => {
-                let open = EpochOpen {
-                    agent_id: None,
-                    reason: Reason::Move,
-                    prior_epoch: Some(prior_epoch),
-                    votes: Vec::new(),
-                    store_format: core_log::allowlist::STORE_FORMAT,
-                    runtime_parity: Some(self.inner.parity.clone()),
-                    prior_head_seen: None,
-                    uncertain: Vec::new(),
-                };
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                let key = Arc::clone(&self.inner.key);
-                let ts = self.inner.clock.wall_ms();
-                match self
-                    .inner
-                    .store
-                    .write(|txn| log.claim(txn, &key, &open, seal, ts))
-                {
-                    Ok((entry, _)) => {
-                        self.inner.publish(self.log_id, &[entry]);
-                        Some(TargetEvent::OpenWritten)
-                    }
-                    Err(error) => Some(TargetEvent::PeerAborted(error.to_string())),
-                }
+                Some(self.write_move_open(prior_epoch, seal))
             }
             TargetAction::TakeOver => {
                 self.install_verified_target().await;
@@ -1382,6 +1347,49 @@ impl<S: Store + 'static> Actor<S> {
                 );
                 None
             }
+        }
+    }
+
+    fn send_verify_failed(&self, source: core_proto::NodeId) {
+        let mismatch = self
+            .target
+            .as_ref()
+            .and_then(|t| t.mismatch.clone())
+            .unwrap_or_default();
+        self.inner.send_place(
+            source,
+            &PlaceMessage::VerifyFailed {
+                diffs: mismatch.diffs,
+                refs_mismatch: mismatch.refs_mismatch,
+            },
+        );
+    }
+
+    fn write_move_open(&self, prior_epoch: Epoch, seal: Pos) -> TargetEvent {
+        let open = EpochOpen {
+            agent_id: None,
+            reason: Reason::Move,
+            prior_epoch: Some(prior_epoch),
+            votes: Vec::new(),
+            store_format: core_log::allowlist::STORE_FORMAT,
+            runtime_parity: Some(self.inner.parity.clone()),
+            prior_head_seen: None,
+            uncertain: Vec::new(),
+        };
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let key = Arc::clone(&self.inner.key);
+        let ts = self.inner.clock.wall_ms();
+        match self
+            .inner
+            .store
+            .write(|txn| log.claim(txn, &key, &open, seal, ts))
+        {
+            Ok((entry, _)) => {
+                self.inner.publish(self.log_id, &[entry]);
+                TargetEvent::OpenWritten
+            }
+            Err(error) => TargetEvent::PeerAborted(error.to_string()),
         }
     }
 
