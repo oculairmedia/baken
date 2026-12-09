@@ -134,7 +134,9 @@ class LiveRoutesDefaultTest {
     @Test fun noEnvironmentSwitchGuardsTheHandoff() {
         val root = generateSequence(java.io.File(System.getProperty("user.dir"))) { it.parentFile }
             .first { java.io.File(it, "android-compose/sharedLogic/src/jvmAndAndroid").isDirectory }
-        val voice = java.io.File(root, "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/voice")
+        val voice = java.io.File(
+            root, "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/voice",
+        )
         val switch = "BAKEN_LIVE" + "_CONTEXT\""
         val readers = voice.walkTopDown().filter { it.extension == "kt" && it.readText().contains(switch) }.toList()
         assertTrue(readers.isEmpty(), "still reads the removed switch: $readers")
