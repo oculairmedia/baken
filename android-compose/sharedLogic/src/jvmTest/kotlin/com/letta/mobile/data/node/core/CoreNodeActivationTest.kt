@@ -217,7 +217,7 @@ class CoreNodeActivationTest {
     }
 
     private companion object {
-        const val NODE_ID = "ab".repeat(32)
+        val NODE_ID = "ab".repeat(32)
         val SECRET = ByteArray(32) { it.toByte() }
     }
 }
