@@ -73,7 +73,12 @@ internal class VoiceLiveAppServer(
 )
 
 /** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
-internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
+internal class VoiceLiveRoutes(
+    private val url: String,
+    private val scope: CoroutineScope,
+    /** How much chat handoff this voice engine takes; the live-voice backend's `context.max_tokens`. */
+    private val contextBudget: ContextBudget = ContextBudget.DEFAULT,
+) : IrohNodeProtocolHandler {
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
@@ -205,14 +210,16 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         val readsChat = chat && LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
         val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
         if (!request.mayRead(context)) return slot.fail()
-        val preparation = LiveContextPreparation(request, contextReadPermission(call, request, refresh))
+        val preparation = LiveContextPreparation(
+            request, contextReadPermission(call, request, refresh), budget = contextBudget,
+        )
+        val sources = LiveSources(
+            rows = { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) },
+            meta = { mayRead -> conversations.liveMeta(call.agent, conversation, mayRead) },
+            selection = appServer.excerptDecision.evidenceSelection(call.agent),
+        )
         val prepare = scope.launch {
-            val handoff = preparation.prepare(
-                appServer.excerptDecision.evidenceSelection(call.agent), { mayRead ->
-                    conversations.liveMeta(call.agent, conversation, mayRead)
-                }, seedFollows = call.seed != null,
-            ) { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) }
-            val releasable = handoff?.takeIf { it.canRelease() }
+            val releasable = preparation.prepare(sources, seedFollows = call.seed != null)?.takeIf { it.canRelease() }
             if (slot.publish(releasable)) releasable?.observe("prepared")
         }
         call.job.invokeOnCompletion { prepare.cancel() }

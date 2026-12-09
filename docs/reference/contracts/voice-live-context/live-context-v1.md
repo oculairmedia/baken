@@ -16,8 +16,8 @@ optional and validated alone: a malformed field costs only itself.
 |---|---|---|
 | `agent_name` | the agent's display name; the adapter builds `You are <name>, speaking with the user by voice.` | one line, no `<` `>` or control characters, 48 chars |
 | `persona` | first sentence of the agent's description, when it has one | one line, same cleaning, 160 chars at the adapter (120 at the host) |
-| `summary` | running summary of what is no longer quoted verbatim: conversation title, newest compaction `summary_message`, and gists of the most informative older turns | 100 estimated tokens |
-| `evidence` | the most recent turns verbatim, oldest first, one `User: …` / `Assistant: …` line each, newline-free, markdown emphasis removed, no message ids | 100 estimated tokens, 1024 UTF-8 bytes |
+| `summary` | running summary of what is no longer quoted verbatim: conversation title, newest compaction `summary_message`, and gists of the most informative older turns | half the engine's context budget |
+| `evidence` | the most recent turns verbatim, oldest first, one `User: …` / `Assistant: …` line each, newline-free, markdown emphasis removed, no message ids | the other half of the budget, 1024 UTF-8 bytes |
 | `seed_follows` | `true` when the next message is the call's seed (`conversation.item.create`). Identity, summary and evidence all still apply: the seed is the words that opened the call, the handoff is what came before them | |
 
 `evidence` alone in the earlier shape (`role [id]: "json string"` lines) is still accepted; the adapter converts it to plain `User:`/`Assistant:` lines, dropping the ids and JSON escaping.
@@ -49,10 +49,22 @@ token after the voice prompt and its silences. A call that pins more fails at se
 seen in production logs with the earlier 1 KB evidence). Measured with `tokenizer_spm_32k_3.model`: 188 frames pinned
 with the 52-token `<system> … <system>` default, so 136 frames are overhead and the text may use 376 tokens.
 
-* The host sizes the handoff with `estimateTokens` (a pessimistic count of that vocabulary) to at most 200 estimated
-  tokens: `summary` ≤ 100 and `evidence` ≤ 100.
-* The adapter holds the whole wrapped prompt to 340 estimated tokens (`PROMPT_TOKEN_CAP`), dropping the oldest turns,
-  then the summary, then the persona line; who the voice is survives every trim.
+* **The budget is the voice engine's, not a constant.** The host sizes the handoff with `estimateTokens` (a pessimistic
+  count of that vocabulary) to a `ContextBudget`: 200 estimated tokens by default (PersonaPlex), set with
+  `BAKEN_LIVE_CONTEXT_TOKENS` (a whole number from 40 to 4000; anything else is logged as `live.context.budget.invalid` and
+  ignored, never half-applied). Its shape is the voice backend plugin manifest's `context.max_tokens`
+  (voice-backend-plugin-v1 section 8), which covers persona and context together; `ContextBudget.netOfPersona(max, persona)`
+  is the handoff's share once the persona is spent, so a plugin can supply the value with no further refactor. Every size
+  the composer uses (summary, evidence, per-turn, pinned, list item, gist) is a percentage of that one number: at 200 they
+  equal the earlier constants (100/100/56/50/14/44/...), a larger budget keeps more turns and a longer summary, a smaller
+  one fewer.
+* **The adapter's cap is configuration too.** `PROMPT_TOKEN_CAP` is derived, not fixed: `VOICE_LIVE_MAX_PINNED_FRAMES`
+  (default 512, PersonaPlex's `--max-pinned-frames`) less the voice prompt's 136 frames and a 36-token margin, so 340 on
+  PersonaPlex today. `VOICE_LIVE_PROMPT_TOKEN_CAP` may lower it (minimum 60) or, for an engine with a larger pin, is
+  clamped to what that pin allows; a value that is not a whole number or is too small is ignored and the derived value
+  used. The effective cap and any rejected value are logged at startup (`voice-live prompt budget: effective
+  prompt_token_cap=...`). Keep the host's budget at most the adapter's cap less the persona (about 130 tokens) or the
+  adapter will trim what the host spent.
 * `fixtures/token-estimates.json` fixes `estimateTokens` for both ports; each vector also lists the real token count.
 * `fixtures/handoffs/*.frame.json` are the exact frames the host emits for the synthetic conversations; the adapter suite
   measures each one with the real vocabulary and holds it to 376 tokens.

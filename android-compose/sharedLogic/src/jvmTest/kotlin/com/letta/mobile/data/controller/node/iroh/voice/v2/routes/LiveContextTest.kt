@@ -70,7 +70,7 @@ class LiveContextTest {
         val evidence = conversationEvidence("x ".repeat(3000), "Please continue.")
         assertTrue(evidence.contains("Assistant: "))
         assertTrue(evidence.contains("User: Please continue."))
-        assertTrue(estimateTokens(evidence) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(evidence) <= ContextBudget.DEFAULT.evidence.count)
     }
 
     private suspend fun conversationEvidence(assistant: String, user: String): String {
@@ -95,7 +95,7 @@ class LiveContextTest {
         val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
         assertTrue(evidence.contains("START"))
         assertTrue(evidence.contains("FINISH"))
-        assertTrue(estimateTokens(evidence) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(evidence) <= ContextBudget.DEFAULT.evidence.count)
     }
 
     @Test fun relayWaitsForLatePreparationBeforeTakingContext() = runTest {
@@ -220,17 +220,16 @@ class LiveContextTest {
         }
         val plain = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
         val withModel = assertNotNull(
-            LiveContextPreparation(request, { true }).prepare(fake.evidenceSelection(request.agent)) { fixture },
+            LiveContextPreparation(request, { true }).prepare(LiveSources({ fixture }, selection = fake.evidenceSelection(request.agent))),
         )
         fun evidenceOf(context: LiveContext) =
             Json.parseToJsonElement(context.frame()).jsonObject["evidence"]?.jsonPrimitive?.content.orEmpty()
         assertTrue(evidenceOf(withModel).startsWith("User: Defer Copper; keep Indigo first."), evidenceOf(withModel))
-        assertTrue(estimateTokens(evidenceOf(withModel)) <= EVIDENCE_TOKENS)
-        assertTrue(estimateTokens(evidenceOf(plain)) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(evidenceOf(withModel)) <= ContextBudget.DEFAULT.evidence.count)
+        assertTrue(estimateTokens(evidenceOf(plain)) <= ContextBudget.DEFAULT.evidence.count)
         var reads = 0
-        assertNull(LiveContextPreparation(request, { true }).prepare(fake.evidenceSelection(request.agent)) {
-            if (++reads == 1) fixture else rows
-        })
+        val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
+        assertNull(LiveContextPreparation(request, { true }).prepare(changing))
     }
 
     @Test fun slowDecisionFallsBackToRecency() = runTest {
@@ -241,7 +240,7 @@ class LiveContextTest {
             }
         }
         val baseline = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
-        val prepared = LiveContextPreparation(request, { true }).prepare(slow.evidenceSelection(request.agent)) { rows }
+        val prepared = LiveContextPreparation(request, { true }).prepare(LiveSources({ rows }, selection = slow.evidenceSelection(request.agent)))
         assertEquals(baseline.frame(), prepared?.frame())
     }
 
@@ -257,15 +256,16 @@ class LiveContextTest {
             }
         }
         val prepared = LiveContextPreparation(request, { request.mayRead(grants) })
-        assertNull(prepared.prepare(model.evidenceSelection(request.agent)) {
+        val revokedWhileReading = LiveSources({
             grants = allowed.copy(grantedCapabilities = emptySet())
             rows
-        })
+        }, selection = model.evidenceSelection(request.agent))
+        assertNull(prepared.prepare(revokedWhileReading))
         assertEquals(0, judgements)
 
         grants = allowed
         var reads = 0
-        assertNull(prepared.prepare(model.evidenceSelection(request.agent)) { reads++; rows })
+        assertNull(prepared.prepare(LiveSources({ reads++; rows }, selection = model.evidenceSelection(request.agent))))
         assertEquals(1, judgements)
         assertEquals(1, reads)
     }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -79,7 +80,7 @@ class LiveIdentityTest {
         val server = Server()
         val conversations = AppServerVoiceConversations(server)
         val meta = LiveMetaReader { conversations.liveMeta(AgentId("agent"), ConversationId("chat"), it) }
-        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare(meta = meta) { JsonArray(emptyList()) })
+        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare(LiveSources({ JsonArray(emptyList()) }, meta)))
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         assertEquals("Lester", frame.getValue("agent_name").jsonPrimitive.content)
         assertEquals("Lester is a dry-witted engineering assistant.", frame.getValue("persona").jsonPrimitive.content)
@@ -125,10 +126,7 @@ class LiveIdentityTest {
     @Test fun staleChatIsWithheldButTheVoiceStillLearnsWhoItIs() = runTest {
         val clock = TestTimeSource()
         val context = assertNotNull(
-            LiveContextPreparation(request, { true }, clock).prepare(meta = { LiveMeta.of("Lester", null, null) }) {
-                Json.parseToJsonElement("""[{"id":"u","role":"user","content":"Please remember the Thursday deadline."}]""")
-                    as JsonArray
-            },
+            LiveContextPreparation(request, { true }, clock).prepare(lester(chat("Please remember the Thursday deadline."))),
         )
         val fresh = Channel<Frame>(1)
         assertTrue(context.enqueue(fresh))
@@ -146,9 +144,7 @@ class LiveIdentityTest {
     @Test fun revokedAuthorizationSendsNothingAtAll() = runTest {
         var allowed = true
         val context = assertNotNull(
-            LiveContextPreparation(request, { allowed }).prepare(meta = { LiveMeta.of("Lester", null, null) }) {
-                Json.parseToJsonElement("""[{"id":"u","role":"user","content":"Hello there my friend."}]""") as JsonArray
-            },
+            LiveContextPreparation(request, { allowed }).prepare(lester(chat("Hello there my friend."))),
         )
         allowed = false
         assertFalse(context.enqueue(Channel(1)))
@@ -158,7 +154,7 @@ class LiveIdentityTest {
     @Test fun seededCallStillGetsIdentityAndSaysSeedFollows() = runTest {
         val context = assertNotNull(
             LiveContextPreparation(request.copyWith(chat = false), { true })
-                .prepare(meta = { LiveMeta.of("Lester", null, null) }, seedFollows = true) { error("no chat") },
+                .prepare(LiveSources({ error("no chat") }, { LiveMeta.of("Lester", null, null) }), seedFollows = true),
         )
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         assertEquals("true", frame.getValue("seed_follows").jsonPrimitive.content)
@@ -166,8 +162,14 @@ class LiveIdentityTest {
     }
 
     @Test fun nothingToSayMeansNoFrame() = runTest {
-        assertNull(LiveContextPreparation(request.copyWith(chat = false), { true }).prepare { error("no chat") })
+        assertNull(LiveContextPreparation(request.copyWith(chat = false), { true }).prepare(LiveSources({ error("no chat") })))
     }
+
+    private fun chat(text: String): LiveTranscriptReader = LiveTranscriptReader {
+        Json.parseToJsonElement("""[{"id":"u","role":"user","content":${JsonPrimitive(text)}}]""") as JsonArray
+    }
+
+    private fun lester(rows: LiveTranscriptReader) = LiveSources(rows, { LiveMeta.of("Lester", null, null) })
 
     private fun LiveContextRequest.copyWith(chat: Boolean) = LiveContextRequest(call, agent, conversation, chat)
 }

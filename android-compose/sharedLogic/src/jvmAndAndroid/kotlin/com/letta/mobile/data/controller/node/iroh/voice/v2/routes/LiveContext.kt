@@ -87,7 +87,7 @@ internal class LiveContext(
 
     fun observe(stage: String) = Telemetry.event(
         "VoiceLiveRoutes", "live.context.$stage", "callId" attr request.call.value, "revision" attr revision,
-        "digest" attr digest(content.digestInput()), "tokens" attr (content.handoff.tokens),
+        "digest" attr digest(content.digestInput()), "tokens" attr content.handoff.tokens.count,
         "named" attr (content.meta.agentName != null), "summary" attr (content.handoff.summary != null),
     )
 }
@@ -95,7 +95,6 @@ internal class LiveContext(
 private fun digest(text: String) = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray())
     .joinToString("") { "%02x".format(it) }
 
-private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /**
  * What a call may read. [chat] is false when the peer may address the agent but not read the selected conversation:
@@ -115,7 +114,6 @@ internal class LiveContextRequest(
     fun hasWireIds(): Boolean = listOf(call.value, agent.value, conversation.value).all(idPattern::matches)
 }
 
-private val idPattern = Regex("[A-Za-z0-9_-]{1,128}")
 
 internal fun interface LiveTranscriptReader {
     suspend fun read(mayRead: () -> Boolean): JsonArray?
@@ -126,23 +124,26 @@ internal fun interface LiveEvidenceSelection {
     suspend fun select(spans: List<TranscriptSpan>, mayRead: () -> Boolean): Set<Int>?
 }
 
+/** What one preparation reads: the chat, who the voice is, and the optional judgment of which old turns to keep. */
+internal class LiveSources(
+    val rows: LiveTranscriptReader,
+    val meta: LiveMetaReader = LiveMetaReader.None,
+    val selection: LiveEvidenceSelection = LiveEvidenceSelection { _, _ -> null },
+)
+
 /** Prepares the handoff while its connection still owns the selected conversation. */
 internal class LiveContextPreparation(
     private val request: LiveContextRequest,
     private val isAuthorized: () -> Boolean,
     private val clock: TimeSource = TimeSource.Monotonic,
+    private val budget: ContextBudget = ContextBudget.DEFAULT,
 ) {
-    suspend fun prepare(
-        selection: LiveEvidenceSelection = LiveEvidenceSelection { _, _ -> null },
-        meta: LiveMetaReader = LiveMetaReader.None,
-        seedFollows: Boolean = false,
-        rows: LiveTranscriptReader,
-    ): LiveContext? {
+    suspend fun prepare(sources: LiveSources, seedFollows: Boolean = false): LiveContext? {
         if (!request.hasWireIds() || !isAuthorized()) return null
         val started = clock.markNow()
-        val mayRead = { isAuthorized() && started.elapsedNow().inWholeMilliseconds < 1_000 }
+        val mayRead = { isAuthorized() && started.elapsedNow().inWholeMilliseconds < FRESH_MS }
         return try {
-            withTimeoutOrNull(900) { readHandoff(rows, selection, meta, seedFollows, mayRead) }
+            withTimeoutOrNull(PREPARE_MS) { readHandoff(sources, seedFollows, mayRead) }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -150,27 +151,27 @@ internal class LiveContextPreparation(
         }
     }
 
-    private suspend fun readHandoff(
-        rows: LiveTranscriptReader,
-        selection: LiveEvidenceSelection,
-        metaReader: LiveMetaReader,
-        seedFollows: Boolean,
-        mayRead: () -> Boolean,
-    ): LiveContext? = coroutineScope {
-        val meta = async { runCatchingMeta(metaReader, mayRead) }
-        val snapshot = if (request.chat) readSnapshot(rows, mayRead) else EMPTY
-        val transcript = snapshot?.let(::parseTranscript)
-        val identity = meta.await()
-        if (!mayRead()) return@coroutineScope null
-        // A chat that cannot be read, or changed while it was read, costs the excerpt and never the identity.
-        val composed = transcript?.let {
-            val pinned = if (it.spans.isEmpty()) null else selection.select(it.spans, mayRead)
-            composeHandoff(it, identity.title.takeIf { request.chat }, pinned.orEmpty())
+    /** Convenience for a caller with only a transcript reader. */
+    suspend fun prepare(rows: LiveTranscriptReader): LiveContext? = prepare(LiveSources(rows))
+
+    private suspend fun readHandoff(sources: LiveSources, seedFollows: Boolean, mayRead: () -> Boolean): LiveContext? =
+        coroutineScope {
+            val meta = async { runCatchingMeta(sources.meta, mayRead) }
+            val snapshot = if (request.chat) readSnapshot(sources.rows, mayRead) else EMPTY
+            val identity = meta.await()
+            if (!mayRead()) return@coroutineScope null
+            // A chat that cannot be read, or changed while it was read, costs the excerpt and never the identity.
+            val handoff = handoffOf(snapshot, identity, sources, mayRead)
+            if (!mayRead() || handoff.isEmpty && !identity.hasIdentity) return@coroutineScope null
+            val content = LiveContent(identity, handoff, seedFollows)
+            LiveContext(request, digest(snapshot?.toString().orEmpty()), content, mayRead, isAuthorized)
         }
-        val settled = snapshot != null && (!request.chat || sameSnapshot(rows, snapshot, mayRead))
-        val handoff = composed?.takeIf { settled } ?: LiveHandoff(null, null)
-        if (!mayRead() || (handoff.isEmpty && !identity.hasIdentity)) return@coroutineScope null
-        LiveContext(request, digest(snapshot?.toString().orEmpty()), LiveContent(identity, handoff, seedFollows), mayRead, isAuthorized)
+
+    private suspend fun handoffOf(snapshot: JsonArray?, identity: LiveMeta, sources: LiveSources, mayRead: () -> Boolean): LiveHandoff {
+        val transcript = snapshot?.let(::parseTranscript) ?: return LiveHandoff(null, null)
+        val pinned = if (transcript.spans.isEmpty()) null else sources.selection.select(transcript.spans, mayRead)
+        val composed = composeHandoff(transcript, identity.title.takeIf { request.chat }, budget, pinned.orEmpty())
+        return composed.takeIf { !request.chat || sameSnapshot(sources.rows, snapshot, mayRead) } ?: LiveHandoff(null, null)
     }
 
     private suspend fun runCatchingMeta(reader: LiveMetaReader, mayRead: () -> Boolean): LiveMeta = try {
@@ -191,44 +192,7 @@ internal class LiveContextPreparation(
 
     private companion object {
         val EMPTY = JsonArray(emptyList())
+        const val FRESH_MS = 1_000
+        const val PREPARE_MS = 900L
     }
 }
-
-internal enum class TranscriptPart { User, Assistant, Compaction, Other }
-
-/** Unsupported rows are ignored. A malformed user or assistant row invalidates the handoff. */
-internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
-    var compaction: String? = null
-    val spans = mutableListOf<TranscriptSpan>()
-    for (row in snapshot.asReversed().filterIsInstance<JsonObject>()) {
-        when (transcriptPart(row)) {
-            TranscriptPart.Compaction -> if (compaction == null) compaction = row.string("summary")?.takeIf { it.isNotBlank() }
-            TranscriptPart.Other -> Unit
-            else -> {
-                val role = if (transcriptPart(row) == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
-                val message = row.string("id")?.takeIf(idPattern::matches) ?: return null
-                transcriptText(row)?.takeIf { it.isNotBlank() }?.let { spans.add(TranscriptSpan(role, MessageId(message), it)) }
-            }
-        }
-    }
-    return LiveTranscript(spans, compaction)
-}
-
-private fun transcriptPart(row: JsonObject): TranscriptPart =
-    when (row.string("message_type") ?: row.string("role")) {
-        "user_message", "user" -> TranscriptPart.User
-        "assistant_message", "assistant" -> TranscriptPart.Assistant
-        "summary_message" -> TranscriptPart.Compaction
-        else -> TranscriptPart.Other
-    }
-
-private val automaticContext = Regex("(?is)<(system-reminder|environment_context)>.*?(?:</\\1>|\\z)")
-
-private fun transcriptText(row: JsonObject): String? {
-    val text = row.string("content") ?: (row["content"] as? JsonArray)
-        ?.mapNotNull(::textPart)?.joinToString("\n") ?: return null
-    return automaticContext.replace(text, "").trim()
-}
-
-private fun textPart(part: JsonElement): String? =
-    (part as? JsonObject)?.takeIf { it.string("type") == "text" }?.string("text")

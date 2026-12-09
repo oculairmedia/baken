@@ -14,6 +14,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LiveHandoffTest {
+    private val budget = ContextBudget.DEFAULT
+
     private fun span(role: TranscriptRole, text: String, id: String = "m") = TranscriptSpan(role, MessageId(id), text)
     private fun user(text: String) = span(TranscriptRole.User, text)
     private fun assistant(text: String) = span(TranscriptRole.Assistant, text)
@@ -69,16 +71,16 @@ class LiveHandoffTest {
         val jp = "移行は来週に延期することにしました。".repeat(300)
         val spans = listOf(user(huge), assistant(jp), user(huge), assistant(jp), user("last one: do the thing?"))
         val handoff = composeHandoff(LiveTranscript(spans, compaction = huge), "T".repeat(80))
-        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
-        assertTrue(estimateTokens(handoff.summary.orEmpty()) <= SUMMARY_TOKENS)
-        assertTrue(handoff.tokens <= HANDOFF_TOKENS, "${handoff.tokens}")
+        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= budget.evidence.count)
+        assertTrue(estimateTokens(handoff.summary.orEmpty()) <= budget.summary.count)
+        assertTrue(handoff.tokens <= budget.maxTokens, "${handoff.tokens}")
         assertTrue(handoff.evidence.orEmpty().endsWith("User: last one: do the thing?"))
     }
 
     @Test fun theNewestTurnIsAlwaysPresentEvenWhenHuge() {
         val handoff = composeHandoff(LiveTranscript(listOf(user("early question about Tuesday?"), user("y ".repeat(5000)))), null)
         assertTrue(handoff.evidence.orEmpty().lines().last().startsWith("User: y y"))
-        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= budget.evidence.count)
     }
 
     @Test fun modelPinnedOldTurnStaysVerbatimButCannotCrowdOutTheNewest() {
@@ -88,7 +90,7 @@ class LiveHandoffTest {
         val lines = handoff.evidence.orEmpty().lines()
         assertEquals("User: Defer Copper; keep Indigo first.", lines.first())
         assertTrue(lines.last().contains("Filler turn 11"))
-        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= budget.evidence.count)
     }
 
     @Test fun lineNeverCarriesLineBreaksOrMessageIds() {
@@ -99,9 +101,19 @@ class LiveHandoffTest {
 
     @Test fun clipKeepsBothEndsAndFits() {
         val text = "START " + "middle ".repeat(500) + "FINISH"
-        val clipped = clipTokens(text, 20)
+        val clipped = clipTokens(text, Tokens(20))
         assertTrue(clipped.startsWith("START") && clipped.endsWith("FINISH") && clipped.contains("..."))
         assertTrue(estimateTokens(clipped) <= 20)
-        assertEquals("short", clipTokens("short", 20))
+        assertEquals("short", clipTokens("short", Tokens(20)))
+    }
+
+    @Test fun aMalformedConversationRowInvalidatesTheWholeHandoff() {
+        fun rows(vararg row: String) = kotlinx.serialization.json.Json.parseToJsonElement("[" + row.joinToString(",") + "]")
+            as kotlinx.serialization.json.JsonArray
+        val good = """{"id":"a","role":"user","content":"Plan the migration."}"""
+        assertNotNull(parseTranscript(rows(good)))
+        assertNull(parseTranscript(rows(good, """{"role":"assistant","content":"no id"}""")), "missing id")
+        assertNull(parseTranscript(rows(good, """{"id":"bad id!","role":"assistant","content":"bad id"}""")), "id outside the contract")
+        assertNotNull(parseTranscript(rows(good, """{"role":"system","content":"ignored, so no id needed"}""")), "unsupported rows are ignored")
     }
 }

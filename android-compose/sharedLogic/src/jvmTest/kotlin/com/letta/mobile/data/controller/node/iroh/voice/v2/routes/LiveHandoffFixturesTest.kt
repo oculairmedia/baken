@@ -52,7 +52,7 @@ class LiveHandoffFixturesTest {
 
     private suspend fun prepared(fixture: Fixture, rows: JsonArray = newestFirst(fixture)): LiveContext =
         assertNotNull(
-            LiveContextPreparation(request, { true }).prepare(meta = { fixture.meta }) { JsonArray(rows.take(LIVE_CONTEXT_ROWS)) },
+            LiveContextPreparation(request, { true }).prepare(LiveSources({ JsonArray(rows.take(LIVE_CONTEXT_ROWS)) }, { fixture.meta })),
             fixture.name,
         )
 
@@ -73,7 +73,7 @@ class LiveHandoffFixturesTest {
             val frame = frameOf(prepared(fixture))
             val seen = text(frame)
             for (needle in fixture.mustKeep) assertTrue(seen.contains(needle), "${fixture.name} lost '$needle'\n$seen")
-            assertTrue(estimateTokens(seen) <= HANDOFF_TOKENS, "${fixture.name} handoff is ${estimateTokens(seen)} tokens")
+            assertTrue(estimateTokens(seen) <= ContextBudget.DEFAULT.maxTokens.count, "${fixture.name} handoff is ${estimateTokens(seen)} tokens")
             val spoken = listOfNotNull(frame["agent_name"], frame["persona"], frame["summary"], frame["evidence"])
                 .sumOf { estimateTokens(it.jsonPrimitive.content) }
             assertTrue(spoken <= SPOKEN_BUDGET_TOKENS, "${fixture.name}: $spoken tokens in the frame")
@@ -102,7 +102,7 @@ class LiveHandoffFixturesTest {
 
         val frame = frameOf(prepared(fixture))
         val sent = listOfNotNull(frame["agent_name"], frame["summary"], frame["evidence"]).joinToString("\n") { it.jsonPrimitive.content }
-        assertTrue(estimateTokens(sent) <= HANDOFF_TOKENS + 20, "$sent")
+        assertTrue(estimateTokens(sent) <= ContextBudget.DEFAULT.maxTokens.count + 20, "$sent")
         assertTrue(VOICE_PROMPT_FRAMES + estimateTokens("<system> $persona $sent <system>") + FRAME_MARGIN <= PIN_FRAMES)
         assertFalse(Regex("ui-msg|\\[m-").containsMatchIn(sent), "no message ids in model-facing text")
         assertFalse(sent.contains("\\n") || sent.contains("\\\""), "no JSON escaping in model-facing text")
@@ -173,9 +173,9 @@ class LiveHandoffFixturesTest {
     @Test fun identityOnlyFrameCarriesNameAndPersonaAndNoChat() = runTest {
         val denied = LiveContextRequest(VoiceCallId("call"), AgentId("agent"), ConversationId("chat"), chat = false)
         val context = assertNotNull(
-            LiveContextPreparation(denied, { true }).prepare(meta = { LiveMeta.of("Lester", "Lester keeps things terse.", "Hidden") }) {
-                error("the chat must not be read")
-            },
+            LiveContextPreparation(denied, { true }).prepare(
+                LiveSources({ error("the chat must not be read") }, { LiveMeta.of("Lester", "Lester keeps things terse.", "Hidden") }),
+            ),
         )
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         assertEquals("Lester", frame.getValue("agent_name").jsonPrimitive.content)
