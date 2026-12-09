@@ -153,11 +153,14 @@ async fn catalog_shows(
     check: impl Fn(&PlacementView) -> bool,
 ) -> PlacementView {
     for _ in 0..300 {
-        if let Ok(placements) = node.node.catalog_placements().await
-            && let Some(placement) = placements.get(agent)
-            && check(placement)
-        {
-            return placement.clone();
+        let found = node
+            .node
+            .catalog_placements()
+            .await
+            .ok()
+            .and_then(|placements| placements.get(agent).filter(|p| check(p)).cloned());
+        if let Some(placement) = found {
+            return placement;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
