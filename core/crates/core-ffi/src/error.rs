@@ -102,6 +102,7 @@ impl From<NodeError> for CoreError {
             },
             NodeError::MoveAborted(reason) => Self::MoveAborted { reason },
             NodeError::Refused(reason) => Self::Refused { reason },
+            NodeError::Catalog(detail) => Self::Catalog { detail },
             NodeError::Stopped => Self::Stopped,
         }
     }
