@@ -27,7 +27,7 @@ private fun String.isIn(family: ReasonFamily): Boolean =
 /** Order matters: specific families are matched before generic ones. */
 private val TERMINAL_REASON_FAMILIES = listOf(
     // The engine's own text for a closed delivery gate; first, so no generic family claims it.
-    ReasonFamily(TurnFailureNotices.DELIVERY_UNCONFIRMED_KIND, anyOf = listOf(INPUT_DELIVERY_UNCONFIRMED_REASON.lowercase())),
+    ReasonFamily(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND, anyOf = listOf(INPUT_DELIVERY_UNCONFIRMED_REASON.lowercase())),
     // Provider refusal surfaced as an OpenAI-compat finish_reason
     // (e.g. "Model provider error: Provider finish_reason: content_filter").
     ReasonFamily("content_filter", anyOf = listOf("content_filter", "refusal")),
@@ -74,5 +74,5 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     ReasonFamily("aborted", anyOf = listOf("abort", "cancel", "interrupt")),
     // A refused user message whose error names no family above: last, so a busy host or a
     // provider error keeps its own actionable copy.
-    ReasonFamily(TurnFailureNotices.ENQUEUE_FAILED_KIND, anyOf = listOf(INPUT_NOT_ENQUEUED_MARKER.trim().lowercase())),
+    ReasonFamily(DeliveryFailureNotices.ENQUEUE_FAILED_KIND, anyOf = listOf(INPUT_NOT_ENQUEUED_MARKER.trim().lowercase())),
 )

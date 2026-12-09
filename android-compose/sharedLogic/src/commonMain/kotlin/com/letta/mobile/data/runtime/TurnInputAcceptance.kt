@@ -153,23 +153,20 @@ internal suspend fun AppServerClient.sendInputAwaitingAcceptance(
     command: AppServerCommand.Input,
     requestId: String,
     deliveryGateMs: Long? = null,
-): InputAcceptance {
-    val ack = try {
-        awaitAckWithin(command.copy(requestId = requestId), deliveryGateMs)
-            ?: return InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
-    } catch (unsupported: UnsupportedOperationException) {
-        input(command)
-        return InputAcceptance.Unacknowledged("unsupported")
-    } catch (timeout: AppServerRequestTimeoutException) {
-        // The send already happened; only the ack is missing (e.g. a pre-0.32
-        // server that ignores request_id). Do not fail a turn that may be running.
-        return InputAcceptance.Unacknowledged("ack_timeout")
-    } catch (failed: AppServerRequestFailedException) {
-        return InputAcceptance.ConnectionLost(
-            failed.cause?.message ?: failed.message ?: "App Server connection lost",
-        )
-    }
-    return ack.toInputAcceptance()
+): InputAcceptance = try {
+    awaitAckWithin(command.copy(requestId = requestId), deliveryGateMs)?.toInputAcceptance()
+        ?: InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
+} catch (unsupported: UnsupportedOperationException) {
+    input(command)
+    InputAcceptance.Unacknowledged("unsupported")
+} catch (timeout: AppServerRequestTimeoutException) {
+    // The send already happened; only the ack is missing (e.g. a pre-0.32
+    // server that ignores request_id). Do not fail a turn that may be running.
+    InputAcceptance.Unacknowledged("ack_timeout")
+} catch (failed: AppServerRequestFailedException) {
+    InputAcceptance.ConnectionLost(
+        failed.cause?.message ?: failed.message ?: "App Server connection lost",
+    )
 }
 
 /** The ack for [command], or null when [gateMs] elapsed first. Without a gate it never returns null. */

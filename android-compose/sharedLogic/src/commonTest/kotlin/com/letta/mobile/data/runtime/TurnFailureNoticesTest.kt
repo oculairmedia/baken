@@ -145,12 +145,12 @@ class TurnFailureNoticesTest {
             reason = InputAcceptance.Unconfirmed.failureReason,
             deliveredAssistantContent = false,
         )
-        assertEquals(TurnFailureNotices.DELIVERY_UNCONFIRMED_KIND, notice?.kind)
+        assertEquals(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND, notice?.kind)
         assertEquals(
             "Message delivery could not be confirmed. Refresh to check before sending it again.",
             notice?.message,
         )
-        assertEquals(TurnFailureNotices.DELIVERY_UNCONFIRMED_KIND, TurnFailureNotices.kindForMessage(notice?.message))
+        assertEquals(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND, TurnFailureNotices.kindForMessage(notice?.message))
     }
 
     @Test
@@ -159,9 +159,9 @@ class TurnFailureNoticesTest {
             reason = InputAcceptance.NotEnqueued("Runtime is no longer active").failureReason,
             deliveredAssistantContent = false,
         )
-        assertEquals(TurnFailureNotices.ENQUEUE_FAILED_KIND, notice?.kind)
+        assertEquals(DeliveryFailureNotices.ENQUEUE_FAILED_KIND, notice?.kind)
         assertEquals("Failed to enqueue: Runtime is no longer active. Copy your message and try again.", notice?.message)
-        assertEquals(TurnFailureNotices.ENQUEUE_FAILED_KIND, TurnFailureNotices.kindForMessage(notice?.message))
+        assertEquals(DeliveryFailureNotices.ENQUEUE_FAILED_KIND, TurnFailureNotices.kindForMessage(notice?.message))
     }
 
     @Test
@@ -175,34 +175,34 @@ class TurnFailureNoticesTest {
 
     @Test
     fun enqueueCopyCarriedOnTheWirePassesThroughUnchanged() {
-        val copy = TurnFailureNotices.enqueueFailedMessage("Queue is full")
+        val copy = DeliveryFailureNotices.enqueueFailedMessage("Queue is full")
         val notice = TurnFailureNotices.forFailedTerminal(
             reason = copy,
             deliveredAssistantContent = false,
-            kindHint = TurnFailureNotices.ENQUEUE_FAILED_KIND,
+            kindHint = DeliveryFailureNotices.ENQUEUE_FAILED_KIND,
         )
         assertEquals(copy, notice?.message)
     }
 
     @Test
     fun enqueueCopyBoundsTheErrorAndNeverLeavesItBlank() {
-        val long = TurnFailureNotices.enqueueFailedMessage("x".repeat(1_000))
+        val long = DeliveryFailureNotices.enqueueFailedMessage("x".repeat(1_000))
         assertTrue(long.length < 300, "got ${long.length} chars")
         assertTrue(long.endsWith(". Copy your message and try again."))
         assertEquals(
             "Failed to enqueue: unknown error. Copy your message and try again.",
-            TurnFailureNotices.enqueueFailedMessage("  "),
+            DeliveryFailureNotices.enqueueFailedMessage("  "),
         )
         assertEquals(
             "Failed to enqueue: Queue is full. Copy your message and try again.",
-            TurnFailureNotices.enqueueFailedMessage("Queue is full."),
+            DeliveryFailureNotices.enqueueFailedMessage("Queue is full."),
         )
     }
 
     @Test
     fun deliveryGateKindsAreKnownToTheWire() {
-        assertTrue(TurnFailureNotices.isKnownKind(TurnFailureNotices.DELIVERY_UNCONFIRMED_KIND))
-        assertTrue(TurnFailureNotices.isKnownKind(TurnFailureNotices.ENQUEUE_FAILED_KIND))
+        assertTrue(TurnFailureNotices.isKnownKind(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND))
+        assertTrue(TurnFailureNotices.isKnownKind(DeliveryFailureNotices.ENQUEUE_FAILED_KIND))
     }
 
     @Test

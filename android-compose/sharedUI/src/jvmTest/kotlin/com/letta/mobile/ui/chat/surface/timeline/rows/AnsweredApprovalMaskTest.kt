@@ -68,7 +68,7 @@ class AnsweredApprovalMaskTest {
     }
 
     @Test
-    fun maskedExactlyWhileLessThanTheWindowHasPassedSinceTheLastAnswer() = runBlocking {
+    fun maskedExactlyWhileLessThanTheWindowHasPassedSinceTheLastAnswer() = runBlocking<Unit> {
         checkAll(PropTestConfig(iterations = ITERATIONS, seed = SEED), Arb.list(Arb.long(0L..20_000L), 1..8)) { gaps ->
             var clock = 0L
             val property = AnsweredApprovalMask(nowMs = { clock })

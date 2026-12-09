@@ -11,6 +11,7 @@ import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.runtime.TurnBoundaryGate.Companion.LOOP_WAITING_ON_INPUT
+import com.letta.mobile.data.runtime.DeliveryFailureNotices
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.timeline.RecentMessagesReconcileOutcome
@@ -337,7 +338,7 @@ class ChatSendCoordinator(
         Telemetry.event("IrohTrace", "coordinator.ensureConnected.done", "conversationId" attr conversationId, "connected" attr connected)
         if (!connected) {
             // The device has no link to its host: the message never left, so say so plainly.
-            foreground.sendFailed(ConversationId(conversationId), TurnFailureNotices.DEVICE_OFFLINE_MESSAGE)
+            foreground.sendFailed(ConversationId(conversationId), DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE)
             timer.stop("accepted" attr false, "reason" attr "not_connected")
             return
         }

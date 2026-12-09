@@ -48,7 +48,7 @@ class AppServerTurnEngineDeliveryGateTest {
         val last = turn.drafts.lastLifecycle()
         assertEquals(RuntimeRunStatus.Failed, last?.status)
         assertEquals(INPUT_DELIVERY_UNCONFIRMED_REASON, last?.reason)
-        assertEquals(TurnFailureNotices.DELIVERY_UNCONFIRMED_KIND, terminalReasonKind(last?.reason))
+        assertEquals(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND, terminalReasonKind(last?.reason))
         assertFalse(turn.isBusy, "an unconfirmed send is no longer live")
         assertTrue(testScheduler.currentTime < IDLE_TIMEOUT_MS, "the gate closes long before the watchdog")
     }

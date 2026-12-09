@@ -47,7 +47,7 @@ class InterruptCooldownTest {
     }
 
     @Test
-    fun admittedExactlyWhenTheCooldownHasPassedSinceTheLastAdmittedPress() = runBlocking {
+    fun admittedExactlyWhenTheCooldownHasPassedSinceTheLastAdmittedPress() = runBlocking<Unit> {
         checkAll(PropTestConfig(iterations = ITERATIONS, seed = SEED), Arb.list(Arb.long(0L..2_500L), 1..12)) { gaps ->
             var clock = 0L
             val gate = InterruptCooldown(nowMs = { clock })
