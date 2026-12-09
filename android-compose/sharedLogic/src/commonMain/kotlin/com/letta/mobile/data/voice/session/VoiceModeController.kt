@@ -407,7 +407,13 @@ class VoiceModeController(
         val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
         val follower = scope.launch {
-            loop.state.collect { mutableState.value = projectLoopState(it, routing.failureGap(setup, route, set)) }
+            loop.state.collect { state ->
+                mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set))
+                // A device that missed the push is refused on its next turn: it leaves the session, it does not repeat the refusal.
+                if (set.usesHostDevice && state.refusedByHostDevice()) {
+                    offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() })
+                }
+            }
         }
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
@@ -477,11 +483,20 @@ class VoiceModeController(
             return VoiceEngineRequest(session, setup, apiKey, grants, scope, VoiceSessionServices(telemetry, controls), route)
         }
 
-        /** The host moved the voice selection to another device: a running session ends, calmly, and says why. */
+        /**
+         * The host says another device took the voice selection (already confirmed against the host's current standing): a
+         * running session that takes part in device selection ends, calmly, and says why. A session on a speech server of its
+         * own is independent of the selection and is left alone, and so is a loop whose takeover is still unspent: it has
+         * not selected yet, so the push cannot be about it.
+         */
         suspend fun displaced() {
-            if (idle) return
-            end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
+            val hostLoop = live?.takeIf { it.set.usesHostDevice }
+            val takesPart = call != null || hostLoop != null
+            if (takesPart && hostLoop?.request?.deviceIntent != DeviceIntent.TAKE_OVER) leaveDevice()
         }
+
+        /** Ends the running session, calmly, for the host's voice device being another one's. */
+        suspend fun leaveDevice() = end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
 
         /**
          * Builds and starts a loop on [session], activated by [kind], with [intent] for the host's voice device. The setup and
@@ -590,7 +605,7 @@ class VoiceModeController(
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
                 controls.endSession()
-                mutableState.value = VoiceModeState.Error(outcome.code)
+                mutableState.value = failedCallState(outcome.code)
                 return
             }
             val setup = store.setup.value
@@ -707,6 +722,10 @@ class VoiceModeController(
         class Close(val done: CompletableDeferred<Unit>) : Command
     }
 }
+
+/** A refused device selection is the host's voice device being another one's, not an error; any other code is the call's failure. */
+private fun failedCallState(code: VoiceErrorCode): VoiceModeState =
+    if (code == VoiceErrorCode.DEVICE_NOT_SELECTED) VoiceModeState.MovedToAnotherDevice else VoiceModeState.Error(code)
 
 /**
  * Steps a [VoiceLevelMeter] toward the latest of [readings] and publishes it into [out]: at most

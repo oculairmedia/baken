@@ -103,6 +103,10 @@ sealed interface VoiceModeState {
     ) : VoiceModeState
 }
 
+/** Whether the host refused this loop's last turn, or the loop itself, because another device holds the voice selection. */
+internal fun VoiceLoopState.refusedByHostDevice(): Boolean =
+    turnFailure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED || failure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED
+
 /** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
 internal fun projectLoopState(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {
     // A session exists, so an idle loop is one whose first activation is still queued.

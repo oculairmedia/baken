@@ -92,11 +92,9 @@ class VoiceEngineRequest internal constructor(
      * only claim a free device, so a device that was displaced without hearing of it is refused (and says so) rather than taking
      * the device back from the one the person moved to. A retry is a new act and sets it again.
      */
-    internal fun nextDeviceIntent(): DeviceIntent {
-        val current = intent.value
-        if (current == DeviceIntent.TAKE_OVER) intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)
-        return current
-    }
+    internal fun nextDeviceIntent(): DeviceIntent =
+        // Atomic: of concurrent turns only the one that wins the swap takes the device over; the others claim.
+        if (intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)) DeviceIntent.TAKE_OVER else intent.value
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)
      * and follow controls of their own (unmuted, at the setup's speed).
@@ -133,6 +131,11 @@ class VoiceEngineSet(
     val bargeInByVoice: Boolean = true,
     /** Why the local ear handed listening over to the server mid-session; null while it has not (or never listened locally). */
     val handover: StateFlow<LocalHandoverReason?> = MutableStateFlow(null),
+    /**
+     * Whether this session's turns go through the host and so take part in the host's one active voice device (the host-triage
+     * loop). A session on a speech server of its own is independent of it: another device taking the selection cannot end it.
+     */
+    val usesHostDevice: Boolean = false,
     private val onRelease: () -> Unit,
 ) {
     /** Releases the engines' resources (the retained capture, the HTTP client). Call once, after the loop's shutdown. */

@@ -26,7 +26,11 @@ import com.letta.mobile.data.voice.responder.SentUtterance
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.responder.VoiceChatState
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,6 +167,31 @@ class VoiceModeControllerTest {
         h.settle()
         assertEquals(DeviceIntent.TAKE_OVER, h.lastRequest!!.deviceIntent)
         assertEquals(1, h.creates, "a retry keeps the running session")
+    }
+
+    @Test
+    fun ofConcurrentTurnsExactlyOneTakesTheDeviceOver() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        val request = h.lastRequest!!
+        val gate = CompletableDeferred<Unit>()
+        val turns = (1..64).map { async(Dispatchers.Default) { gate.await(); request.nextDeviceIntent() } }
+        gate.complete(Unit)
+        val intents = turns.awaitAll()
+        assertEquals(1, intents.count { it == DeviceIntent.TAKE_OVER })
+        assertEquals(63, intents.count { it == DeviceIntent.CLAIM })
+    }
+
+    @Test
+    fun aSessionWithNoDeviceIntentNeverTakesOrClaimsConcurrently() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.wake.hits.emit(VoiceActivationEvent.Activated(VoiceActivationKind.WAKE_WORD))
+        h.settle()
+        val request = h.lastRequest!!
+        val turns = (1..16).map { async(Dispatchers.Default) { request.nextDeviceIntent() } }
+        assertTrue(turns.awaitAll().all { it == DeviceIntent.NONE })
     }
 
     @Test

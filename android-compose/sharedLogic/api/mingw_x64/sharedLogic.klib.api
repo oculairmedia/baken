@@ -78328,7 +78328,7 @@ final class com.letta.mobile.data.voice.session/VoiceEngineRequest { // com.lett
 }
 
 final class com.letta.mobile.data.voice.session/VoiceEngineSet { // com.letta.mobile.data.voice.session/VoiceEngineSet|null[0]
-    constructor <init>(com.letta.mobile.data.voice.loop/VoiceEngines, kotlin/Boolean = ..., kotlin/Boolean = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.local/LocalHandoverReason?> = ..., kotlin/Function0<kotlin/Unit>) // com.letta.mobile.data.voice.session/VoiceEngineSet.<init>|<init>(com.letta.mobile.data.voice.loop.VoiceEngines;kotlin.Boolean;kotlin.Boolean;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.voice.local.LocalHandoverReason?>;kotlin.Function0<kotlin.Unit>){}[0]
+    constructor <init>(com.letta.mobile.data.voice.loop/VoiceEngines, kotlin/Boolean = ..., kotlin/Boolean = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.local/LocalHandoverReason?> = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Unit>) // com.letta.mobile.data.voice.session/VoiceEngineSet.<init>|<init>(com.letta.mobile.data.voice.loop.VoiceEngines;kotlin.Boolean;kotlin.Boolean;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.voice.local.LocalHandoverReason?>;kotlin.Boolean;kotlin.Function0<kotlin.Unit>){}[0]
 
     final val bargeInByVoice // com.letta.mobile.data.voice.session/VoiceEngineSet.bargeInByVoice|{}bargeInByVoice[0]
         final fun <get-bargeInByVoice>(): kotlin/Boolean // com.letta.mobile.data.voice.session/VoiceEngineSet.bargeInByVoice.<get-bargeInByVoice>|<get-bargeInByVoice>(){}[0]
@@ -78338,6 +78338,8 @@ final class com.letta.mobile.data.voice.session/VoiceEngineSet { // com.letta.mo
         final fun <get-engines>(): com.letta.mobile.data.voice.loop/VoiceEngines // com.letta.mobile.data.voice.session/VoiceEngineSet.engines.<get-engines>|<get-engines>(){}[0]
     final val handover // com.letta.mobile.data.voice.session/VoiceEngineSet.handover|{}handover[0]
         final fun <get-handover>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.voice.local/LocalHandoverReason?> // com.letta.mobile.data.voice.session/VoiceEngineSet.handover.<get-handover>|<get-handover>(){}[0]
+    final val usesHostDevice // com.letta.mobile.data.voice.session/VoiceEngineSet.usesHostDevice|{}usesHostDevice[0]
+        final fun <get-usesHostDevice>(): kotlin/Boolean // com.letta.mobile.data.voice.session/VoiceEngineSet.usesHostDevice.<get-usesHostDevice>|<get-usesHostDevice>(){}[0]
 
     final fun release() // com.letta.mobile.data.voice.session/VoiceEngineSet.release|release(){}[0]
 }
@@ -90771,6 +90773,7 @@ final fun (com.letta.mobile.data.transport.appserver/AppServerProbeResult?).com.
 final fun (com.letta.mobile.data.transport.appserver/AppServerTransport).com.letta.mobile.data.transport.appserver/mergedFrames(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.transport.appserver/AppServerReceivedFrame> // com.letta.mobile.data.transport.appserver/mergedFrames|mergedFrames@com.letta.mobile.data.transport.appserver.AppServerTransport(){}[0]
 final fun (com.letta.mobile.data.voice.activation/VoiceActivationKind).com.letta.mobile.data.voice.host.client/deviceIntent(): com.letta.mobile.data.voice.host.client/DeviceIntent // com.letta.mobile.data.voice.host.client/deviceIntent|deviceIntent@com.letta.mobile.data.voice.activation.VoiceActivationKind(){}[0]
 final fun (com.letta.mobile.data.voice.host.client.turn/HostTurnLink).com.letta.mobile.data.voice.pipeline.factory/asAccess(): com.letta.mobile.data.voice.pipeline.factory/HostTurnAccess // com.letta.mobile.data.voice.pipeline.factory/asAccess|asAccess@com.letta.mobile.data.voice.host.client.turn.HostTurnLink(){}[0]
+final fun (com.letta.mobile.data.voice.host.client/HostVoiceLink).com.letta.mobile.data.voice.host.client/confirmedDisplacements(): kotlinx.coroutines.flow/Flow<kotlin/Unit> // com.letta.mobile.data.voice.host.client/confirmedDisplacements|confirmedDisplacements@com.letta.mobile.data.voice.host.client.HostVoiceLink(){}[0]
 final fun (com.letta.mobile.data.voice.host.client/HostVoiceLink).com.letta.mobile.data.voice.host.client/displacements(): kotlinx.coroutines.flow/Flow<kotlin/Unit> // com.letta.mobile.data.voice.host.client/displacements|displacements@com.letta.mobile.data.voice.host.client.HostVoiceLink(){}[0]
 final fun (com.letta.mobile.data.voice.host.client/HostVoiceLink).com.letta.mobile.data.voice.pipeline.factory/turnAccess(): com.letta.mobile.data.voice.pipeline.factory/HostTurnAccess // com.letta.mobile.data.voice.pipeline.factory/turnAccess|turnAccess@com.letta.mobile.data.voice.host.client.HostVoiceLink(){}[0]
 final fun (com.letta.mobile.data.voice.host.v2.turn/VoiceDecisionOutcome).com.letta.mobile.data.voice.host.v2.turn/toVoiceDecision(): com.letta.mobile.data.voice/VoiceDecision? // com.letta.mobile.data.voice.host.v2.turn/toVoiceDecision|toVoiceDecision@com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionOutcome(){}[0]

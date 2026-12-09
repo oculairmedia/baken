@@ -2,9 +2,12 @@ package com.letta.mobile.data.voice.host.client
 
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.host.v2.DeviceFrame
+import com.letta.mobile.data.voice.host.v2.DeviceState
 import com.letta.mobile.data.voice.host.v2.DeviceStanding
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.JsonObject
 
@@ -15,6 +18,28 @@ import kotlinx.serialization.json.JsonObject
  * contract says.
  */
 fun HostVoiceLink.displacements(): Flow<Unit> = devicePushes.mapNotNull { push -> if (push.isDisplacement()) Unit else null }
+
+/**
+ * [displacements], each confirmed against the host's current standing for this device before it is passed on. The host's push is
+ * asynchronous, so one can arrive after this device took the selection back (a restarted session); reading `voice.v2.device.state`
+ * says whether the loss still stands. A device that is still active, or whose standing cannot be read, is not displaced: a missed
+ * loss is caught by the host's refusal of the device's next turn, which ends the session the same way.
+ */
+fun HostVoiceLink.confirmedDisplacements(): Flow<Unit> = displacements().filter { !stillActive() }
+
+private suspend fun HostVoiceLink.stillActive(): Boolean {
+    val reply = try {
+        call(HostVoiceV2Wire.DEVICE_STATE, JsonObject(emptyMap()))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return true
+    }
+    val state = reply.result?.takeIf { reply.success }?.let {
+        runCatching { LettaJson.wire.decodeFromJsonElement(DeviceState.serializer(), it) }.getOrNull()
+    }
+    return state == null || state.state == DeviceStanding.ACTIVE
+}
 
 private fun JsonObject.isDisplacement(): Boolean {
     val frame = runCatching { LettaJson.wire.decodeFromJsonElement(DeviceFrame.serializer(), this) }.getOrNull() ?: return false

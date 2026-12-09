@@ -4,7 +4,10 @@ import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.voice.VoiceDecision
 import com.letta.mobile.data.voice.VoiceErrorCode
+import com.letta.mobile.data.voice.VoiceError
+import com.letta.mobile.data.voice.VoicePort
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.engine.VoiceReplyEvent
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.audio.AudioFrameFormat
@@ -89,10 +92,14 @@ internal class EscalationHarness(
     private val listensOnServer: Boolean = true,
     private val failCalls: Boolean = false,
     private val transportCall: LiveVoiceCalls? = null,
+    /** Whether the loop's engines take part in the host's voice device selection (the host-triage pipeline does, a speech server of its own does not). */
+    private val usesHostDevice: Boolean = true,
 ) {
     val log = EngineLog()
     val ear = FakeEar(log)
     val chat = EscalationChat()
+    val responder = FakeResponder()
+    val engineRequests = mutableListOf<VoiceEngineRequest>()
     var allowed = microphoneAllowed
     var loops = 0
     var releases = 0
@@ -108,7 +115,8 @@ internal class EscalationHarness(
         engines = object : VoiceEngineFactory {
             override fun create(request: VoiceEngineRequest): VoiceEngineSet {
                 loops++
-                return VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
+                engineRequests += request
+                return VoiceEngineSet(VoiceEngines(ear, responder, FakeMouth(log)), usesHostDevice = usesHostDevice) { releases++ }
             }
 
             override fun listensOnServer(setup: VoiceSetup): Boolean = listensOnServer
@@ -143,12 +151,24 @@ private class SilentAudio : VoiceAudio {
     override fun speaker(): com.letta.mobile.data.voice.audio.AudioPlayer = FakeTrackingPlayer()
 }
 
-private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWire.CAPABILITY)).apply {
-    val both = VoiceFixtures.case(HostVoiceWire.SETUP_GET, "listening and speaking available")
-    answer = { method, _ ->
-        if (method == HostVoiceWire.SETUP_GET) reply(both.response) else HostVoiceReply(false, error = "voice.not_configured")
+/** A host link whose `voice.v2.device.state` answers [deviceState]: this device's standing on the host right now. */
+private fun hostLink(deviceState: () -> String = { "standby" }): FakeHostVoiceLink =
+    FakeHostVoiceLink(setOf(HostVoiceWire.CAPABILITY)).apply {
+        val both = VoiceFixtures.case(HostVoiceWire.SETUP_GET, "listening and speaking available")
+        answer = { method, _ ->
+            when (method) {
+                HostVoiceWire.SETUP_GET -> reply(both.response)
+                "voice.v2.device.state" -> HostVoiceReply(true, kotlinx.serialization.json.buildJsonObject {
+                    put("state", kotlinx.serialization.json.JsonPrimitive(deviceState()))
+                })
+                else -> HostVoiceReply(false, error = "voice.not_configured")
+            }
+        }
     }
-}
+
+private fun standbyPush() = kotlinx.serialization.json.Json.parseToJsonElement(
+    """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
+) as kotlinx.serialization.json.JsonObject
 
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -445,9 +465,9 @@ class VoiceModeEscalationTest {
         h.controller.press()
         h.settle()
         assertTrue(h.ear.listening)
-        link.devicePushes.emit(kotlinx.serialization.json.Json.parseToJsonElement(
-            """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
-        ) as kotlinx.serialization.json.JsonObject)
+        // The session's first turn spent its takeover: it now holds the device.
+        h.engineRequests.single().nextDeviceIntent()
+        link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
         assertFalse(h.state.active)
@@ -466,6 +486,89 @@ class VoiceModeEscalationTest {
     }
 
     @Test
+    fun aLateStandbyPushDoesNotKillASessionThatHasTheDeviceAgain() = runTest {
+        var standing = "standby"
+        val link = hostLink { standing }
+        val h = EscalationHarness(this, link = link)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.engineRequests.single().nextDeviceIntent()
+        // The device was lost and taken back (the session restarted and re-selected) before the old push arrived.
+        standing = "active"
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        assertTrue(h.ear.listening)
+        assertEquals(0, h.releases)
+        // The same push while the host still says standby is a real loss and stops the session.
+        standing = "standby"
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertEquals(1, h.releases)
+    }
+
+    @Test
+    fun aSessionThatHasNotSelectedTheDeviceYetIsNotEndedByAPushAboutAnEarlierLoss() = runTest {
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        // No turn yet: the takeover is unspent, so the push cannot be about this session.
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        assertTrue(h.ear.listening)
+    }
+
+    @Test
+    fun aSessionOnASpeechServerOfItsOwnIgnoresTheHostsDeviceSelection() = runTest {
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link, usesHostDevice = false)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.engineRequests.single().nextDeviceIntent()
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        assertTrue(h.ear.listening)
+        assertEquals(0, h.releases)
+    }
+
+    @Test
+    fun aDeviceThatMissedThePushLeavesTheSessionOnItsRefusedTurnInsteadOfRepeatingIt() = runTest {
+        val h = EscalationHarness(this)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.ear.say(VoiceText("what time is it"))
+        h.settle()
+        h.responder.last.send(VoiceReplyEvent.Failed(VoiceError(VoiceErrorCode.DEVICE_NOT_SELECTED, VoicePort.RESPONDER)))
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertFalse(h.ear.listening, "the microphone is released")
+        assertEquals(1, h.releases)
+        assertEquals(1, h.loops, "nothing restarts by itself")
+    }
+
+    @Test
+    fun aRefusedTurnOnASpeechServerOfItsOwnIsNotADeviceLoss() = runTest {
+        val h = EscalationHarness(this, usesHostDevice = false)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.ear.say(VoiceText("what time is it"))
+        h.settle()
+        h.responder.last.send(VoiceReplyEvent.Failed(VoiceError(VoiceErrorCode.DEVICE_NOT_SELECTED, VoicePort.RESPONDER)))
+        h.settle()
+        assertTrue(h.state is VoiceModeState.TurnFailed)
+        assertEquals(0, h.releases)
+    }
+
+    @Test
     fun aDisplacedDeviceEndsItsCallCalmly() = runTest {
         val link = hostLink()
         val h = EscalationHarness(this, link = link)
@@ -473,9 +576,7 @@ class VoiceModeEscalationTest {
         h.controller.escalate()
         h.settle()
         assertTrue(h.calls.single().capture.active)
-        link.devicePushes.emit(kotlinx.serialization.json.Json.parseToJsonElement(
-            """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
-        ) as kotlinx.serialization.json.JsonObject)
+        link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
         assertFalse(h.calls.single().capture.active, "the microphone is released")

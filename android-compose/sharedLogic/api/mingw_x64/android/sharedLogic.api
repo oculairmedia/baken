@@ -79264,6 +79264,7 @@ public final class com/letta/mobile/data/voice/host/SpeechContext {
 }
 
 public final class com/letta/mobile/data/voice/host/client/DeviceDisplacementKt {
+	public static final fun confirmedDisplacements (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;)Lkotlinx/coroutines/flow/Flow;
 	public static final fun displacements (Lcom/letta/mobile/data/voice/host/client/HostVoiceLink;)Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -83230,12 +83231,13 @@ public final class com/letta/mobile/data/voice/session/VoiceEngineRequest {
 }
 
 public final class com/letta/mobile/data/voice/session/VoiceEngineSet {
-	public fun <init> (Lcom/letta/mobile/data/voice/loop/VoiceEngines;ZZLkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/loop/VoiceEngines;ZZLkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/loop/VoiceEngines;ZZLkotlinx/coroutines/flow/StateFlow;ZLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/loop/VoiceEngines;ZZLkotlinx/coroutines/flow/StateFlow;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBargeInByVoice ()Z
 	public final fun getEchoCancelled ()Z
 	public final fun getEngines ()Lcom/letta/mobile/data/voice/loop/VoiceEngines;
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getUsesHostDevice ()Z
 	public final fun release ()V
 }
 

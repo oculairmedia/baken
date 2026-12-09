@@ -89,7 +89,7 @@ class HostTriageEngineFactory(
         val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, MouthOptions.SEQUENTIAL), telemetry)
         val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
         val echoCancelled = local.echoCancelled
-        return VoiceEngineSet(engines, echoCancelled, echoCancelled, localEar.handover) { localEar.close() }
+        return VoiceEngineSet(engines, echoCancelled, echoCancelled, localEar.handover, usesHostDevice = true) { localEar.close() }
     }
 
     override fun listensOnServer(setup: VoiceSetup): Boolean =

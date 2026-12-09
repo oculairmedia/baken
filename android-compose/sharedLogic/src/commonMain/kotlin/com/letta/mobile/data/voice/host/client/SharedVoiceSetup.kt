@@ -61,8 +61,8 @@ class SharedVoiceSetup(
     /** The host's voice endpoint over [link]. */
     val endpoint: HostVoiceEndpoint = IrohHostVoiceEndpoint(link),
 ) {
-    /** Emits each time the host says another device took the voice selection over from this one; see [displacements]. */
-    val displacements: Flow<Unit> get() = link.displacements()
+    /** Emits each time the host says another device took the voice selection over from this one; see [confirmedDisplacements]. */
+    val displacements: Flow<Unit> get() = link.confirmedDisplacements()
 
     private val mutableState = MutableStateFlow(HostVoiceState())
 
