@@ -9,7 +9,23 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
  * CJK/Indic/Arabic text (see `docs/reference/contracts/voice-live-context/README` budget table). The adapter holds
  * the same function; `fixtures/token-estimates.json` pins both ports to identical results.
  */
-internal fun estimateTokens(text: String): Int = text.encodeToByteArray().size
+internal fun estimateTokens(text: String): Int {
+    val points = text.codePoints().toArray()
+    var total = 0
+    var index = 0
+    while (index < points.size) {
+        val kind = tokenClass(points[index])
+        val end = runEnd(points, index, kind)
+        total += when (kind) {
+            TokenClass.Space -> if (end - index > 1) 1 else 0
+            TokenClass.Word -> wordTokens(points, index, end)
+            TokenClass.Punctuation -> end - index
+            TokenClass.Other -> otherTokens(points[index])
+        }
+        index = end
+    }
+    return total + total / 8
+}
 
 private enum class TokenClass { Space, Word, Punctuation, Other }
 

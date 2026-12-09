@@ -45,19 +45,33 @@ internal data class LiveHandoff(val summary: String?, val evidence: String?) {
  * summary, and the gists of the most informative older turns. Nothing here calls a model.
  */
 internal fun composeHandoff(transcript: LiveTranscript, title: String?, pinned: Set<Int> = emptySet()): LiveHandoff {
-    fun render(span: TranscriptSpan) = "${span.role.wireName} [${span.message.value}]: ${kotlinx.serialization.json.JsonPrimitive(span.text)}"
-    val spans = transcript.spans.takeLast(8)
-    val complete = spans.joinToString("\n", transform = ::render)
-    if (complete.isEmpty()) return LiveHandoff(null, null)
-    if (complete.encodeToByteArray().size <= 1024) return LiveHandoff(null, complete)
-    val selected = mutableListOf<String>()
-    for (span in spans.asReversed()) {
-        val remaining = 1024 - selected.sumOf { it.encodeToByteArray().size } - selected.size
-        val full = render(span)
-        if (remaining <= 0) break
-        selected.add(if (full.encodeToByteArray().size <= remaining) full else full.take(remaining))
+    val spans = transcript.spans
+    val chosen = sortedSetOf<Int>()
+    val lines = HashMap<Int, String>()
+    fun joined(extra: Int? = null) = (chosen + listOfNotNull(extra)).sorted().joinToString("\n") { lines.getValue(it) }
+    fun take(index: Int, cap: Int): Boolean {
+        val room = minOf(cap, EVIDENCE_TOKENS - estimateTokens(joined()) - 1)
+        if (room < MIN_SPAN_TOKENS) return false
+        lines[index] = boundedLine(spans[index], room) ?: return false
+        // The estimate is not additive (it rounds up over the whole text), so the joined text is what is held to budget.
+        if (estimateTokens(joined(index)) > EVIDENCE_TOKENS) { lines.remove(index); return false }
+        chosen += index
+        return true
     }
-    return LiveHandoff(null, selected.asReversed().joinToString("\n"))
+    var pinnedUsed = 0
+    for (index in pinned.sortedDescending()) {
+        val cost = estimateTokens(boundedLine(spans[index], SPAN_TOKENS).orEmpty()) + 1
+        if (pinnedUsed + cost <= PINNED_TOKENS && take(index, SPAN_TOKENS)) pinnedUsed += cost
+    }
+    for (index in spans.indices.reversed()) {
+        if (index in chosen) continue
+        val newest = spans.size - index <= NEWEST_ALWAYS
+        if (!newest && estimateTokens(spans[index].text) < TRIVIAL_TOKENS) continue
+        if (!take(index, SPAN_TOKENS)) break
+    }
+    val evidence = joined().ifEmpty { null }
+    val older = spans.indices.filter { it !in chosen }
+    return LiveHandoff(summaryOf(transcript, title, older), evidence)
 }
 
 private fun summaryOf(transcript: LiveTranscript, title: String?, older: List<Int>): String? {

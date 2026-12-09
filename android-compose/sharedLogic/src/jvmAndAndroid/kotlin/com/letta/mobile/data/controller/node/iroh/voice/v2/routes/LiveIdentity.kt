@@ -2,7 +2,7 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 /** Opt-out switch for the chat excerpt of a live call: on unless `BAKEN_LIVE_CONTEXT` is `0`, `false` or `off`. */
 internal fun liveContextEnabled(env: (String) -> String? = System::getenv): Boolean =
-    env("BAKEN_LIVE_CONTEXT") == "1"
+    env("BAKEN_LIVE_CONTEXT")?.trim()?.lowercase() !in setOf("0", "false", "off")
 
 /**
  * Who the voice speaks as, plus the conversation's own title. Every field is already cleaned: one line, no markup
@@ -13,7 +13,7 @@ internal data class LiveMeta(
     val persona: String? = null,
     val title: String? = null,
 ) {
-    val hasIdentity: Boolean get() = false
+    val hasIdentity: Boolean get() = agentName != null || persona != null
 
     companion object {
         fun of(name: String?, description: String?, title: String?) = LiveMeta(

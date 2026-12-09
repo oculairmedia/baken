@@ -26,7 +26,7 @@ internal sealed interface LiveContextResult {
     data class Ready(val context: LiveContext) : LiveContextResult
     data class Unavailable(val reason: String) : LiveContextResult {
         /** A missing or late handoff never stops a call; a revoked authorization or a failed send does. */
-        val degradable: Boolean get() = false
+        val degradable: Boolean get() = reason == "preparation_failed" || reason == "preparation_timeout"
     }
 }
 
@@ -76,7 +76,10 @@ internal class LiveContext(
         put("agent", request.agent.value)
         put("conversation", request.conversation.value)
         put("revision", revision)
-                if (withChat) content.handoff.evidence?.let { put("evidence", it) }
+        content.meta.agentName?.let { put("agent_name", it) }
+        content.meta.persona?.let { put("persona", it) }
+        if (withChat) content.handoff.summary?.let { put("summary", it) }
+        if (withChat) content.handoff.evidence?.let { put("evidence", it) }
         if (content.seedFollows) put("seed_follows", true)
     }.toString()
 
@@ -122,7 +125,7 @@ internal fun interface LiveEvidenceSelection {
 }
 
 /** Rows read for one handoff: the newest conversation turns, enough for several screens of chat. */
-internal const val LIVE_CONTEXT_ROWS = 8
+internal const val LIVE_CONTEXT_ROWS = 64
 
 /** Prepares the handoff while its connection still owns the selected conversation. */
 internal class LiveContextPreparation(

@@ -131,7 +131,11 @@ class LiveHandoffFixturesTest {
                 ).joinToString("\t"),
             )
         }
-        System.getenv("LIVE_HANDOFF_REPORT_DIR")?.let { File(it, "permutations.tsv").writeText(report.toString()) }
+        System.getenv("LIVE_HANDOFF_REPORT_DIR")?.let { dir ->
+            File(dir, "permutations.tsv").writeText(report.toString())
+            File(dir, "legacy").mkdirs()
+            for (fixture in fixtures) File(dir, "legacy/${fixture.name}.evidence.txt").writeText(legacyEvidence(fixture.rows).orEmpty())
+        }
     }
 
     @Test fun identityOnlyFrameCarriesNameAndPersonaAndNoChat() = runTest {
