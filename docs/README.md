@@ -451,7 +451,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/voice-live-context
 
-- [Silent live context v1](reference/contracts/voice-live-context/live-context-v1.md)
+- [Live context v1: who the voice is and what the chat was about](reference/contracts/voice-live-context/live-context-v1.md)
 
 ### reference/contracts/voice.models.list
 
