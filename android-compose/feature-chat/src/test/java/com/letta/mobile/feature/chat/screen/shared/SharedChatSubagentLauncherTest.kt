@@ -1,12 +1,15 @@
 package com.letta.mobile.feature.chat.screen.shared
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
 import com.letta.mobile.data.controller.node.iroh.AdminRpcHostServices
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcPairing
@@ -18,7 +21,6 @@ import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.SubagentStatus
-import com.letta.mobile.data.model.SubagentTodo
 import com.letta.mobile.data.repository.SubagentRepository
 import com.letta.mobile.data.repository.api.SubagentParentScope
 import com.letta.mobile.data.subagents.SubagentChipSource
@@ -26,13 +28,15 @@ import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.api.NoOpChannelTransport
 import com.letta.mobile.data.transport.api.SubagentScopeAwareChannelTransport
+import com.letta.mobile.feature.chat.screen.AdminChatViewModel
+import com.letta.mobile.feature.chat.screen.ChatPagingHost
+import com.letta.mobile.feature.chat.screen.ChatPagingPresentation
 import com.letta.mobile.feature.chat.screen.ChatScreenNavigationCallbacks
-import com.letta.mobile.feature.chat.screen.rememberChatScreenSubagentBarState
-import com.letta.mobile.feature.chat.subagent.SelfTodoSource
+import com.letta.mobile.feature.chat.screen.openedChatViewModel
 import com.letta.mobile.feature.chat.subagent.WsActiveSubagentSource
-import com.letta.mobile.ui.chat.subagents.ActiveSubagent
+import com.letta.mobile.testutil.TestData
 import com.letta.mobile.ui.chat.subagents.ActiveSubagentRingsTags
-import com.letta.mobile.ui.chat.subagents.BackgroundTasksTags
+import com.letta.mobile.ui.chat.subagents.SubagentTodoSheetTags
 import com.letta.mobile.ui.theme.LettaChatTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,20 +60,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Subagents the agent dispatches show on the phone's chat page. The host's registry holds them
- * RUNNING (source CONTROLLER_NATIVE) without a TodoWrite plan, which is how a General-purpose
- * worker runs most of its life. The page drew only rings, and a ring needs a plan, so the phone
- * received the subagents and drew nothing. The page must show them and open the Background tasks
- * pane, as desktop's header toggle does.
- *
- * Real path end to end: the host's [ControllerSubagentRegistrySource] behind the real
- * `subagent.list` handler ([AdminRpcRegistry.buildRouter], with its scope and authorization
- * checks), the real [SubagentRepository], [WsActiveSubagentSource], the bar state and
- * [SharedChatSubagentRings]. The transport sends exactly the params the Iroh client
- * (IrohSubagentRpcClient.callScopedSubagentRpc) sends: conversation_id, agent_id, all.
+ * Runs without a TodoWrite plan still surface in the phone's composer shelf and open the selected
+ * worker's details. The real scoped RPC, repository, active source, and page carry the registry
+ * entries from host to screen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], manifest = Config.NONE)
+@Config(sdk = [34], manifest = Config.NONE, qualifiers = "w412dp-h915dp-xhdpi")
 @Tag("integration")
 class SharedChatSubagentLauncherTest {
     @get:Rule val compose = createComposeRule()
@@ -87,54 +83,60 @@ class SharedChatSubagentLauncherTest {
     )
     private val transport = RouterTransport(router, peer)
     private val repository = SubagentRepository(transport, owner)
+    private val source = WsActiveSubagentSource(repository, owner, PARENT_AGENT, MutableStateFlow(PARENT_CONVERSATION))
+    private val paging = ChatPagingPresentation(flowOf(PagingData.empty()), MutableStateFlow(emptyList()), {})
+    private lateinit var viewModel: AdminChatViewModel
 
     @After
     fun tearDown() {
+        if (::viewModel.isInitialized) viewModel.viewModelScope.cancel()
         repository.close()
         owner.cancel()
     }
 
     @Test
-    fun runningPlanlessSubagentsShowOnThePageAndOpenBackgroundTasks() {
+    fun runningPlanlessSubagentsShowInTheComposerAndOpenTheSelectedWorker() {
         hostSource.ingestFromSource(PARENT_CONVERSATION, PARENT_AGENT, dispatches, SubagentChipSource.CONTROLLER_NATIVE)
-        var opened = 0
-        val navigation = ChatScreenNavigationCallbacks(onOpenBackgroundTasks = { opened++ })
-        compose.setContent { LettaChatTheme { Page(navigation) } }
+        val opened = mutableListOf<Pair<String, String>>()
+        showPage(ChatScreenNavigationCallbacks(onViewSubagentConversation = { agent, conversation ->
+            opened += agent to conversation
+        }))
 
         compose.waitUntil(WAIT_MS) { repository.currentActiveSubagents(scope).size == dispatches.size }
-        // The page shows the count one recomposition after the store has it: wait for the launcher itself,
-        // not the repository, before asserting on it.
-        val launcherMatcher = hasTestTag(BackgroundTasksTags.TOGGLE) and hasContentDescription("Background tasks · 3 running")
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(launcherMatcher).fetchSemanticsNodes().isNotEmpty() }
-        // No plan, so no ring: the cause, and why the launcher must stand in for it.
+        val toggle = hasTestTag(RUNNING_TASKS_TOGGLE) and hasText("3 tasks running")
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(toggle).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasTestTag(ActiveSubagentRingsTags.RINGS)).assertDoesNotExist()
 
-        val launcher = compose.onNode(launcherMatcher)
-        launcher.assertIsDisplayed()
-        launcher.performClick()
-        compose.runOnIdle { assertEquals(1, opened) }
+        compose.onNode(toggle).assertIsDisplayed().performTouchInput { click() }
+        dispatches.forEach { compose.onNode(hasText(it.description)).assertIsDisplayed() }
+        compose.onNode(hasText("Worker 62")).performTouchInput { click() }
+        compose.onNode(hasTestTag(SubagentTodoSheetTags.SHEET)).assertIsDisplayed()
+
+        val viewWorker = hasContentDescription("View conversation: Worker 62")
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(viewWorker).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(viewWorker).performClick()
+        compose.runOnIdle { assertEquals(listOf("agent-local-62" to "child-conversation-62"), opened) }
     }
 
     @Test
-    fun aConversationWithNothingRunningShowsNoLauncher() {
+    fun aConversationWithNothingRunningShowsNoTaskShelf() {
         val ended = dispatches.map { it.copy(status = SubagentStatus.COMPLETED) }
         hostSource.ingestFromSource(PARENT_CONVERSATION, PARENT_AGENT, ended, SubagentChipSource.CONTROLLER_NATIVE)
-        compose.setContent { LettaChatTheme { Page(ChatScreenNavigationCallbacks(onOpenBackgroundTasks = {})) } }
+        showPage(ChatScreenNavigationCallbacks())
 
-        // The page's scoped fetch answered (the host lists no ended work without all=true).
         compose.waitUntil(WAIT_MS) { transport.answered > 0 }
         compose.waitForIdle()
-        compose.onNode(hasTestTag(BackgroundTasksTags.TOGGLE)).assertDoesNotExist()
+        compose.onNode(hasTestTag(RUNNING_TASKS_TOGGLE)).assertDoesNotExist()
     }
 
-    @Composable
-    private fun Page(navigation: ChatScreenNavigationCallbacks) {
-        val source = remember {
-            WsActiveSubagentSource(repository, owner, PARENT_AGENT, MutableStateFlow(PARENT_CONVERSATION))
-        }
-        val bar = rememberChatScreenSubagentBarState(source, NoSelfPlan, PARENT_CONVERSATION)
-        val inputs = SharedChatSubagentInputs(source = source, selfTodoSource = NoSelfPlan, barState = bar)
-        SharedChatSubagentRings(rememberSharedChatSubagentSheetState(source), inputs, navigation)
+    private fun showPage(navigation: ChatScreenNavigationCallbacks) {
+        viewModel = openedChatViewModel(
+            ChatPagingHost().apply { openCanonical = { _, _, _, _ -> paging } },
+            TestData.agent(PARENT_AGENT, "Parent"),
+            PARENT_CONVERSATION,
+            "task-shelf",
+        )
+        compose.setContent { LettaChatTheme { CanonicalParityPage(viewModel, paging, source, navigation) } }
     }
 
     /** The phone's Iroh transport, reduced to the scoped `subagent.list` call through the host's router. */
@@ -174,11 +176,6 @@ class SharedChatSubagentLauncherTest {
         }
     }
 
-    private object NoSelfPlan : SelfTodoSource {
-        override fun selfEntry(conversationId: String) = flowOf<ActiveSubagent?>(null)
-        override fun todos(conversationId: String) = emptyList<SubagentTodo>()
-    }
-
     private companion object {
         const val PARENT_AGENT = "agent-c356b54a-8b37-4d53-b9d0-b43164749b6f"
         const val PARENT_CONVERSATION = "local-conv-95806527"
@@ -194,6 +191,7 @@ class SharedChatSubagentLauncherTest {
                 status = SubagentStatus.RUNNING,
                 taskId = "task_$task",
                 subagentAgentId = "agent-local-$task",
+                subagentConversationId = "child-conversation-$task",
                 parentAgentId = PARENT_AGENT,
                 parentConversationId = PARENT_CONVERSATION,
             )

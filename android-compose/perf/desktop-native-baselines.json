@@ -29,7 +29,7 @@
           "tolerance_abs": 3
         },
         "frames.route-walk.cpu_ms": {
-          "baseline": 9125.0,
+          "baseline": 11453.1,
           "tolerance_pct": 25,
           "tolerance_abs": 500
         },

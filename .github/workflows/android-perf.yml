@@ -49,8 +49,6 @@ concurrency:
 
 permissions:
   contents: read
-  # The breach control lists and downloads earlier main runs' perf summaries.
-  actions: read
 
 env:
   # Same Gradle User Home cache family as android.yml (ci-speedup-pr2): without
@@ -127,6 +125,10 @@ jobs:
 
   perf-gate:
     name: perf-gate
+    permissions:
+      contents: read
+      # The breach control lists and downloads earlier main runs' perf summaries.
+      actions: read
     needs: perf-scripts
     if: needs.perf-scripts.outputs.run_benchmark == 'true'
     runs-on: ubuntu-latest
@@ -315,12 +317,14 @@ jobs:
   # Safety net for the one failure the step above cannot report: a job killed
   # by its `timeout-minutes: 60` runs no further steps, so nothing left in
   # perf-gate can append to the summary. This tiny job runs on every
-  # perf-gate failure, reads this run's own job data (workflow permissions:
-  # contents/actions read only — no write scope of any kind) and stays silent
+  # perf-gate failure, reads this run's own job data with actions read permission,
+  # and stays silent
   # when the step above already wrote the report, so the summary carries it
   # exactly once. A hung gate is never unreported.
   report-timeout-regression:
     name: report perf regression
+    permissions:
+      actions: read
     needs: perf-gate
     if: failure()
     runs-on: ubuntu-latest
