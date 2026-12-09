@@ -67,7 +67,7 @@ class UniffiCoreNode(
 
     override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
 
-    override suspend fun moveAgent(agent: AgentId, targetNodeId: String) = node.moveAgent(agent.value, targetNodeId)
+    override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
 
     override fun membershipViews(): Flow<MembershipView> = stream<MembershipView> { channel ->
         node.subscribeMembership(

@@ -70,11 +70,11 @@ interface CoreNodeHandle : AutoCloseable {
     suspend fun createAgent(agent: AgentId)
 
     /**
-     * Moves [agent], which this node holds, to the member [targetNodeId] (hex). Returns when the move
+     * Moves [agent], which this node holds, to the member [target]. Returns when the move
      * commits; fails `CoreException.MoveAborted` when it aborts. The core bounds the move, and
      * cancelling the caller stops the wait, not the move.
      */
-    suspend fun moveAgent(agent: AgentId, targetNodeId: String)
+    suspend fun moveAgent(agent: AgentId, target: CoreNodeId)
 
     /** The membership view now, then one per change; conflated, so a slow collector sees the latest. */
     fun membershipViews(): Flow<MembershipView>

@@ -40760,11 +40760,25 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle :
 	public abstract fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
-	public abstract fun moveAgent-mT_9V4Y (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/core/CoreNodeId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/node/core/CoreNodeId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getHex ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {
@@ -40920,7 +40934,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
-	public fun moveAgent-mT_9V4Y (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
