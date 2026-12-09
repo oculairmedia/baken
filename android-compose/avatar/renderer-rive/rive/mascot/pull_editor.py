@@ -34,6 +34,13 @@ ID_ATTR = re.compile(r'\s+id="\d+:\d+"')
 UNNAMED_CONTAINERS = ("LinearAnimation", "StateMachine", "StateMachineLayer", "KeyedObject", "KeyedProperty")
 
 
+def checked_argument(value):
+    """A command-line path that cannot be read as an option or smuggle a NUL byte."""
+    if not value or value.startswith("-") or chr(0) in value:
+        raise ValueError(f"Expected a file or directory path: {value!r}")
+    return value
+
+
 @contextmanager
 def converted_project(rev_path):
     with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
@@ -169,13 +176,24 @@ def compare_project(src, destination):
     return text
 
 
+def report_destination(argv):
+    """The `--write-report` path, or None when the flag is absent."""
+    if "--write-report" not in argv:
+        return None
+    flag = argv.index("--write-report")
+    if flag + 1 >= len(argv):
+        raise ValueError("--write-report needs a path")
+    return Path(checked_argument(argv[flag + 1]))
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
-    destination = Path(argv[argv.index("--write-report") + 1]) if "--write-report" in argv else None
     try:
-        text = compare_project(argv[1], destination)
+        source = checked_argument(argv[1])
+        destination = report_destination(argv)
+        text = compare_project(source, destination)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
