@@ -106,6 +106,7 @@ impl From<NodeError> for CoreError {
             NodeError::Membership(detail) => Self::Store {
                 detail: format!("membership log: {detail}"),
             },
+            NodeError::Catalog(detail) => Self::Catalog { detail },
             NodeError::Stopped => Self::Stopped,
         }
     }
