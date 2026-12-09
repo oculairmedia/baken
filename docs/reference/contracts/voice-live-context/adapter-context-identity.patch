@@ -16,7 +16,7 @@
      stt_url: str = os.environ.get("VOICE_LIVE_STT_URL", "http://127.0.0.1:8880/v1/audio/transcriptions")
      # Partial user transcripts while the user talks: the growing turn is re-transcribed every `stt_partial_s` of new
      # audio (0 disables), one request in flight per call; only words two hypotheses in a row agree on are emitted.
-@@ -294,6 +297,164 @@
+@@ -294,6 +297,200 @@
      done_deadline: float | None = None
  
  
@@ -135,7 +135,9 @@
 +           "seed_follows": ev.get("seed_follows") is True}
 +    if not any(ctx[key] for key in ("name", "persona", "summary", "evidence")):
 +        return None
-+    parts = [ctx[key] for key in ("name", "persona", "summary", "evidence") if ctx[key]]
++    # The digest is over the fields as the host sent them (before the model-facing rewrite), so the host's and the
++    # adapter's log lines match whichever contract version the host speaks.
++    parts = [v for v in (ctx["name"], ctx["persona"], summary, evidence) if v]
 +    ctx["digest"] = hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 +    return ctx
 +
@@ -147,9 +149,31 @@
 +    return f"{line} {persona}" if persona else line
 +
 +
++def _clip_tokens(text: str, max_tokens: int) -> str:
++    """`text` cut from the middle with `...` so its estimate fits `max_tokens`; unchanged when it already does."""
++    if estimate_tokens(text) <= max_tokens:
++        return text
++    lo, hi, best = 1, len(text), 0
++    while lo <= hi:
++        mid = (lo + hi) // 2
++        cut = text[:(mid + 1) // 2].rstrip() + "..." + text[len(text) - mid // 2:].lstrip() if mid // 2 else text[:mid].rstrip() + "..."
++        if estimate_tokens(cut) <= max_tokens:
++            best, lo = mid, mid + 1
++        else:
++            hi = mid - 1
++    if not best:
++        return ""
++    return text[:(best + 1) // 2].rstrip() + "..." + (text[len(text) - best // 2:].lstrip() if best // 2 else "")
++
++
++MIN_KEPT_TOKENS = 12
++
++
 +def build_text_prompt(style: str, ctx: dict | None, with_chat: bool = True) -> str:
-+    """Identity, then style, then the chat handoff as quoted data (plain text, no ids, no JSON escaping); trimmed to PROMPT_TOKEN_CAP by dropping the oldest
-+    recent turns first, then the summary, then the persona line. Who the voice is survives every trim."""
++    """Identity, then style, then the chat handoff as quoted data (plain text, no ids, no JSON escaping); held to
++    PROMPT_TOKEN_CAP. Trimming order: drop the oldest recent turns, then clip what is left of the newest turn and of the
++    summary from the middle (so a single huge line still says something), then drop them, then the persona line. Who the
++    voice is survives every trim."""
 +    wrap = lambda text: f"<system> {text} <system>"
 +    summary = ctx["summary"] if ctx and with_chat else None
 +    turns = (ctx["evidence"].split("\n") if ctx and with_chat and ctx["evidence"] else [])
@@ -163,9 +187,22 @@
 +            prompt += CONTEXT_SUFFIX_PREFIX + "\n".join(turns)
 +        return prompt
 +
-+    while estimate_tokens(wrap(assemble())) > PROMPT_TOKEN_CAP:
++    def over() -> int:
++        return estimate_tokens(wrap(assemble())) - PROMPT_TOKEN_CAP
++
++    while over() > 0:
 +        if len(turns) > 1:
 +            turns.pop(0)
++            continue
++        excess = over()
++        # shave the larger of the newest turn and the summary first
++        target = max((("turn", estimate_tokens(turns[0])) if turns else ("turn", 0)),
++                     (("summary", estimate_tokens(summary)) if summary else ("summary", 0)), key=lambda t: t[1])
++        if target[1] - excess - 2 >= MIN_KEPT_TOKENS:
++            if target[0] == "turn":
++                turns[0] = _clip_tokens(turns[0], target[1] - excess - 2)
++            else:
++                summary = _clip_tokens(summary, target[1] - excess - 2)
 +        elif turns:
 +            turns.pop()
 +        elif summary:
@@ -177,11 +214,10 @@
 +    return assemble()
 +
 +
-+
  class Call:
      _ids = itertools.count(1)
  
-@@ -517,33 +678,32 @@
+@@ -517,33 +714,32 @@
  
      async def _read_seed(self) -> tuple[str | None, list]:
          """The host sends the seed (`conversation.item.create` with input_text) first, right after it connects.
@@ -239,7 +275,7 @@
  
      async def _setup(self, seed: str | None, early: list) -> bool:
          """Connect upstream (with retries) while still reading the client, so a hang-up or voice.end during a slow or
-@@ -623,10 +783,10 @@
+@@ -623,10 +819,10 @@
              return
  
      async def _connect_once(self, seed: str | None, timeout_s: float) -> None:
@@ -254,7 +290,7 @@
          if seed:
              q["seed_prefill"] = "1"
          if self.cfg.delegate == "client":
-@@ -637,7 +797,10 @@
+@@ -637,7 +833,10 @@
          self.up = await asyncio.wait_for(self.http.ws_connect(url, max_msg_size=0, autoping=True),
                                           timeout=timeout_s)
          if context:
