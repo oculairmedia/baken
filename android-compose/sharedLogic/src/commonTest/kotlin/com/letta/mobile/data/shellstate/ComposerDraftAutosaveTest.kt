@@ -1,6 +1,6 @@
-package com.letta.mobile.data.shellstate.drafts
+package com.letta.mobile.data.shellstate
 
-import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.shellstate.drafts.RecordingComposerDrafts
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CONVERSATION_KEY = "conv-1"
-private val CONVERSATION = ConversationId(CONVERSATION_KEY)
+private val CONVERSATION = ComposerDraftConversation(CONVERSATION_KEY)
 private const val ITERATIONS = 300
 private const val SETTLE_MS = 60_000L
 private val TEXTS = listOf("", "h", "hello", "hello there", "  ")

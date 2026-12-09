@@ -18,8 +18,9 @@ import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.MessageSearchRequest
 import com.letta.mobile.data.model.ParsedSearchMessage
 import com.letta.mobile.data.runtime.RuntimeLiveStatus
+import com.letta.mobile.data.shellstate.ComposerDraftAutosave
+import com.letta.mobile.data.shellstate.ComposerDraftConversation
 import com.letta.mobile.data.shellstate.HostComposerDrafts
-import com.letta.mobile.data.shellstate.drafts.ComposerDraftAutosave
 import com.letta.mobile.data.timeline.Timeline
 import com.letta.mobile.data.timeline.TimelineSyncEvent
 import com.letta.mobile.ui.chat.render.ChatTimelinePresenter
@@ -163,7 +164,7 @@ class TimelineChatSessionPort(
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
     private val autosave = options.drafts?.let { drafts ->
-        ComposerDraftAutosave(drafts, ConversationId(target.conversationId), scope)
+        ComposerDraftAutosave(drafts, ConversationId(target.conversationId).draftConversation(), scope)
     }
     private val run = MutableStateFlow(TimelineRunState())
     private val local = MutableStateFlow(TimelineLocalState())
@@ -581,3 +582,6 @@ private fun ChatUiState.withPageFields(fields: ChatUiState): ChatUiState = copy(
 private fun continueGoalPrompt(objective: String): String =
     "Continue working on the active goal: $objective. Take the next concrete step, and " +
         "update or complete the goal when appropriate."
+
+/** This conversation as the shell state's draft area keys it. */
+private fun ConversationId.draftConversation(): ComposerDraftConversation = ComposerDraftConversation(value)

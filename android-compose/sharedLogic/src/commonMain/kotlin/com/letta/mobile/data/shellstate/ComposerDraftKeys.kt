@@ -1,8 +1,16 @@
 package com.letta.mobile.data.shellstate
 
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.wire.ShellStateWire
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.jvm.JvmInline
+
+/**
+ * The conversation a composer draft belongs to, as the draft area knows it: the conversation's id as plain text,
+ * which [ComposerDraftKeys.keyFor] turns into an entry key. The draft area owns this type so it stays independent of
+ * the app's data model; callers convert their own conversation id at the edge.
+ */
+@JvmInline
+value class ComposerDraftConversation(val value: String)
 
 /**
  * The composer-draft area of the shell state document: one entry per conversation, holding the unsent text the
@@ -24,10 +32,11 @@ object ComposerDraftKeys {
     const val MAX_VALUE_BYTES: Int = ShellStateWire.MAX_VALUE_BYTES / 2
 
     /**
-     * The entry key of [conversationId]'s draft, or null when the id cannot form a valid key (characters outside the
+     * The entry key of [conversation]'s draft, or null when the id cannot form a valid key (characters outside the
      * key pattern, or too long); such a conversation keeps its draft in memory only.
      */
-    fun keyFor(conversationId: ConversationId): String? = (NAMESPACE + conversationId.value).takeIf(::isWritableKey)
+    fun keyFor(conversation: ComposerDraftConversation): String? =
+        (NAMESPACE + conversation.value).takeIf(::isWritableKey)
 
     /** Whether [key] is a draft entry. */
     fun isDraftKey(key: String): Boolean = key.length > NAMESPACE.length && key.startsWith(NAMESPACE)

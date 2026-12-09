@@ -1,6 +1,6 @@
 package com.letta.mobile.data.shellstate.drafts
 
-import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.shellstate.ComposerDraftConversation
 import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.shellstate.ShellStateEditOutcome
 import kotlinx.coroutines.delay
@@ -21,25 +21,25 @@ internal class RecordingComposerDrafts(
     val held = MutableStateFlow(initial)
     val writes = mutableListOf<String>()
 
-    fun valueOf(conversationId: String): String? = held.value?.get(conversationId)
+    fun valueOf(conversation: String): String? = held.value?.get(conversation)
 
-    override fun saved(conversationId: ConversationId): Flow<String?> =
-        held.filterNotNull().map { it[conversationId.value] }
+    override fun saved(conversation: ComposerDraftConversation): Flow<String?> =
+        held.filterNotNull().map { it[conversation.value] }
 
-    override suspend fun save(conversationId: ConversationId, text: String): ShellStateEditOutcome {
+    override suspend fun save(conversation: ComposerDraftConversation, text: String): ShellStateEditOutcome {
         delay(latencyMs)
-        writes += "save $conversationId $text"
+        writes += "save $conversation $text"
         held.update { current ->
             val entries = current.orEmpty()
-            if (text.isBlank()) entries - conversationId.value else entries + (conversationId.value to text)
+            if (text.isBlank()) entries - conversation.value else entries + (conversation.value to text)
         }
         return ShellStateEditOutcome.APPLIED
     }
 
-    override suspend fun clear(conversationId: ConversationId): ShellStateEditOutcome {
+    override suspend fun clear(conversation: ComposerDraftConversation): ShellStateEditOutcome {
         delay(latencyMs)
-        writes += "clear $conversationId"
-        held.update { current -> current.orEmpty() - conversationId.value }
+        writes += "clear $conversation"
+        held.update { current -> current.orEmpty() - conversation.value }
         return ShellStateEditOutcome.APPLIED
     }
 }

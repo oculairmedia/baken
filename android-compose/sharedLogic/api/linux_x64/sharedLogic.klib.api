@@ -8328,9 +8328,9 @@ abstract interface com.letta.mobile.data.shellstate/HostAppearance { // com.lett
 }
 
 abstract interface com.letta.mobile.data.shellstate/HostComposerDrafts { // com.letta.mobile.data.shellstate/HostComposerDrafts|null[0]
-    abstract fun saved(com.letta.mobile.data.model/ConversationId): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate/HostComposerDrafts.saved|saved(com.letta.mobile.data.model.ConversationId){}[0]
-    abstract suspend fun clear(com.letta.mobile.data.model/ConversationId): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.clear|clear(com.letta.mobile.data.model.ConversationId){}[0]
-    abstract suspend fun save(com.letta.mobile.data.model/ConversationId, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.save|save(com.letta.mobile.data.model.ConversationId;kotlin.String){}[0]
+    abstract fun saved(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate/HostComposerDrafts.saved|saved(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    abstract suspend fun clear(com.letta.mobile.data.shellstate/ComposerDraftConversation): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.clear|clear(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    abstract suspend fun save(com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.save|save(com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlin.String){}[0]
 
     final object Companion { // com.letta.mobile.data.shellstate/HostComposerDrafts.Companion|null[0]
         final val None // com.letta.mobile.data.shellstate/HostComposerDrafts.Companion.None|{}None[0]
@@ -68014,30 +68014,12 @@ final class com.letta.mobile.data.shellstate.appearance/SharedShellAppearance : 
     final suspend fun setThemePreset(kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.appearance/SharedShellAppearance.setThemePreset|setThemePreset(kotlin.String){}[0]
 }
 
-final class com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave { // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave|null[0]
-    constructor <init>(com.letta.mobile.data.shellstate/HostComposerDrafts, com.letta.mobile.data.model/ConversationId, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.<init>|<init>(com.letta.mobile.data.shellstate.HostComposerDrafts;com.letta.mobile.data.model.ConversationId;kotlinx.coroutines.CoroutineScope){}[0]
-
-    final val untouched // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.untouched|{}untouched[0]
-        final fun <get-untouched>(): kotlin/Boolean // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.untouched.<get-untouched>|<get-untouched>(){}[0]
-
-    final fun clear() // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.clear|clear(){}[0]
-    final fun onSendSucceeded(kotlin/Long) // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.onSendSucceeded|onSendSucceeded(kotlin.Long){}[0]
-    final fun onSent(): kotlin/Long // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.onSent|onSent(){}[0]
-    final fun onTextChanged(kotlin/String) // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.onTextChanged|onTextChanged(kotlin.String){}[0]
-    final suspend fun saved(): kotlin/String? // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.saved|saved(){}[0]
-
-    final object Companion { // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.Companion|null[0]
-        final const val WRITE_DEBOUNCE_MS // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS|{}WRITE_DEBOUNCE_MS[0]
-            final fun <get-WRITE_DEBOUNCE_MS>(): kotlin/Long // com.letta.mobile.data.shellstate.drafts/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS.<get-WRITE_DEBOUNCE_MS>|<get-WRITE_DEBOUNCE_MS>(){}[0]
-    }
-}
-
 final class com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts : com.letta.mobile.data.shellstate/HostComposerDrafts { // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts|null[0]
     constructor <init>(com.letta.mobile.data.shellstate.shared/SharedShellState) // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.<init>|<init>(com.letta.mobile.data.shellstate.shared.SharedShellState){}[0]
 
-    final fun saved(com.letta.mobile.data.model/ConversationId): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.saved|saved(com.letta.mobile.data.model.ConversationId){}[0]
-    final suspend fun clear(com.letta.mobile.data.model/ConversationId): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.clear|clear(com.letta.mobile.data.model.ConversationId){}[0]
-    final suspend fun save(com.letta.mobile.data.model/ConversationId, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.save|save(com.letta.mobile.data.model.ConversationId;kotlin.String){}[0]
+    final fun saved(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.saved|saved(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    final suspend fun clear(com.letta.mobile.data.shellstate/ComposerDraftConversation): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.clear|clear(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    final suspend fun save(com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.save|save(com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlin.String){}[0]
 }
 
 final class com.letta.mobile.data.shellstate.shared/SharedShellState { // com.letta.mobile.data.shellstate.shared/SharedShellState|null[0]
@@ -68179,6 +68161,24 @@ final class com.letta.mobile.data.shellstate/AppearanceValues { // com.letta.mob
             final fun <get-NONE>(): com.letta.mobile.data.shellstate/AppearanceValues // com.letta.mobile.data.shellstate/AppearanceValues.Companion.NONE.<get-NONE>|<get-NONE>(){}[0]
 
         final fun of(kotlin.collections/Map<kotlin/String, com.letta.mobile.data.shellstate/ShellStateEntry>?): com.letta.mobile.data.shellstate/AppearanceValues // com.letta.mobile.data.shellstate/AppearanceValues.Companion.of|of(kotlin.collections.Map<kotlin.String,com.letta.mobile.data.shellstate.ShellStateEntry>?){}[0]
+    }
+}
+
+final class com.letta.mobile.data.shellstate/ComposerDraftAutosave { // com.letta.mobile.data.shellstate/ComposerDraftAutosave|null[0]
+    constructor <init>(com.letta.mobile.data.shellstate/HostComposerDrafts, com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.<init>|<init>(com.letta.mobile.data.shellstate.HostComposerDrafts;com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val untouched // com.letta.mobile.data.shellstate/ComposerDraftAutosave.untouched|{}untouched[0]
+        final fun <get-untouched>(): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftAutosave.untouched.<get-untouched>|<get-untouched>(){}[0]
+
+    final fun clear() // com.letta.mobile.data.shellstate/ComposerDraftAutosave.clear|clear(){}[0]
+    final fun onSendSucceeded(kotlin/Long) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onSendSucceeded|onSendSucceeded(kotlin.Long){}[0]
+    final fun onSent(): kotlin/Long // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onSent|onSent(){}[0]
+    final fun onTextChanged(kotlin/String) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onTextChanged|onTextChanged(kotlin.String){}[0]
+    final suspend fun saved(): kotlin/String? // com.letta.mobile.data.shellstate/ComposerDraftAutosave.saved|saved(){}[0]
+
+    final object Companion { // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion|null[0]
+        final const val WRITE_DEBOUNCE_MS // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS|{}WRITE_DEBOUNCE_MS[0]
+            final fun <get-WRITE_DEBOUNCE_MS>(): kotlin/Long // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS.<get-WRITE_DEBOUNCE_MS>|<get-WRITE_DEBOUNCE_MS>(){}[0]
     }
 }
 
@@ -82852,6 +82852,17 @@ final value class com.letta.mobile.data.servicecredentials/ServiceId { // com.le
     }
 }
 
+final value class com.letta.mobile.data.shellstate/ComposerDraftConversation { // com.letta.mobile.data.shellstate/ComposerDraftConversation|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.shellstate/ComposerDraftConversation.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.shellstate/ComposerDraftConversation.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftConversation.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftConversation.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.shellstate/ComposerDraftConversation.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftConversation.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.subagents/SubagentViewKey { // com.letta.mobile.data.subagents/SubagentViewKey|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.subagents/SubagentViewKey.<init>|<init>(kotlin.String){}[0]
 
@@ -89268,7 +89279,7 @@ final object com.letta.mobile.data.shellstate/ComposerDraftKeys { // com.letta.m
 
     final fun fitted(kotlin/String): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftKeys.fitted|fitted(kotlin.String){}[0]
     final fun isDraftKey(kotlin/String): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftKeys.isDraftKey|isDraftKey(kotlin.String){}[0]
-    final fun keyFor(com.letta.mobile.data.model/ConversationId): kotlin/String? // com.letta.mobile.data.shellstate/ComposerDraftKeys.keyFor|keyFor(com.letta.mobile.data.model.ConversationId){}[0]
+    final fun keyFor(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlin/String? // com.letta.mobile.data.shellstate/ComposerDraftKeys.keyFor|keyFor(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
 }
 
 final object com.letta.mobile.data.shellstate/ShellStateSchema { // com.letta.mobile.data.shellstate/ShellStateSchema|null[0]

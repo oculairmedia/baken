@@ -1,8 +1,5 @@
-package com.letta.mobile.data.shellstate.drafts
+package com.letta.mobile.data.shellstate
 
-import com.letta.mobile.data.model.ConversationId
-import com.letta.mobile.data.shellstate.HostComposerDrafts
-import com.letta.mobile.data.shellstate.ShellStateEditOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class ComposerDraftAutosave(
     private val drafts: HostComposerDrafts,
-    private val conversationId: ConversationId,
+    private val conversation: ComposerDraftConversation,
     private val scope: CoroutineScope,
 ) {
     private val generation = MutableStateFlow(INITIAL_GENERATION)
@@ -39,14 +36,14 @@ class ComposerDraftAutosave(
     val untouched: Boolean get() = generation.value == INITIAL_GENERATION
 
     /** The host's saved draft for this conversation, once its document is known; null when there is none. */
-    suspend fun saved(): String? = drafts.saved(conversationId).first()
+    suspend fun saved(): String? = drafts.saved(conversation).first()
 
     /** The composer's text is now [text]: saved after the debounce, unless something newer happens first. */
     fun onTextChanged(text: String) {
         val issued = advance()
         pending = scope.launch {
             delay(WRITE_DEBOUNCE_MS)
-            launchWrite(issued) { drafts.save(conversationId, text) }
+            launchWrite(issued) { drafts.save(conversation, text) }
         }
     }
 
@@ -57,12 +54,12 @@ class ComposerDraftAutosave(
     fun onSent(): Long = advance()
 
     /** The send that [onSent] returned [token] for went out: the saved draft is removed unless the person typed since. */
-    fun onSendSucceeded(token: Long) = launchWrite(token) { drafts.clear(conversationId) }
+    fun onSendSucceeded(token: Long) = launchWrite(token) { drafts.clear(conversation) }
 
     /** The draft was emptied without a send (a command consumed it): the saved draft is removed. */
     fun clear() {
         val issued = advance()
-        launchWrite(issued) { drafts.clear(conversationId) }
+        launchWrite(issued) { drafts.clear(conversation) }
     }
 
     /** Only the debounce wait is cancellable; a write that started runs to its end, so lock order stays intent order. */

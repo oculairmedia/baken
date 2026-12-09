@@ -60351,6 +60351,35 @@ public final class com/letta/mobile/data/shellstate/AppearanceValues$Companion {
 	public final fun of (Ljava/util/Map;)Lcom/letta/mobile/data/shellstate/AppearanceValues;
 }
 
+public final class com/letta/mobile/data/shellstate/ComposerDraftAutosave {
+	public static final field Companion Lcom/letta/mobile/data/shellstate/ComposerDraftAutosave$Companion;
+	public static final field WRITE_DEBOUNCE_MS J
+	public synthetic fun <init> (Lcom/letta/mobile/data/shellstate/HostComposerDrafts;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear ()V
+	public final fun getUntouched ()Z
+	public final fun onSendSucceeded (J)V
+	public final fun onSent ()J
+	public final fun onTextChanged (Ljava/lang/String;)V
+	public final fun saved (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/shellstate/ComposerDraftAutosave$Companion {
+}
+
+public final class com/letta/mobile/data/shellstate/ComposerDraftConversation {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/shellstate/ComposerDraftConversation;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/shellstate/ComposerDraftKeys {
 	public static final field INSTANCE Lcom/letta/mobile/data/shellstate/ComposerDraftKeys;
 	public static final field MAX_SAVED_DRAFTS I
@@ -60358,7 +60387,7 @@ public final class com/letta/mobile/data/shellstate/ComposerDraftKeys {
 	public static final field NAMESPACE Ljava/lang/String;
 	public final fun fitted (Ljava/lang/String;)Ljava/lang/String;
 	public final fun isDraftKey (Ljava/lang/String;)Z
-	public final fun keyFor-LfPRSJk (Ljava/lang/String;)Ljava/lang/String;
+	public final fun keyFor-mm1ayFM (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/shellstate/HostAppearance {
@@ -60379,9 +60408,9 @@ public final class com/letta/mobile/data/shellstate/HostAppearance$Companion {
 
 public abstract interface class com/letta/mobile/data/shellstate/HostComposerDrafts {
 	public static final field Companion Lcom/letta/mobile/data/shellstate/HostComposerDrafts$Companion;
-	public abstract fun clear-1iDlvEA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun save-FCMYEXo (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun saved-LfPRSJk (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun clear-mGUVppA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun save-tI7wv10 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun saved-mm1ayFM (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/shellstate/HostComposerDrafts$Companion {
@@ -60654,26 +60683,11 @@ public final class com/letta/mobile/data/shellstate/channel/ChannelShellStateLin
 	public static final fun channelShellStateLink (Lkotlinx/coroutines/flow/StateFlow;)Lcom/letta/mobile/data/shellstate/shared/ShellStateLink;
 }
 
-public final class com/letta/mobile/data/shellstate/drafts/ComposerDraftAutosave {
-	public static final field Companion Lcom/letta/mobile/data/shellstate/drafts/ComposerDraftAutosave$Companion;
-	public static final field WRITE_DEBOUNCE_MS J
-	public synthetic fun <init> (Lcom/letta/mobile/data/shellstate/HostComposerDrafts;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun clear ()V
-	public final fun getUntouched ()Z
-	public final fun onSendSucceeded (J)V
-	public final fun onSent ()J
-	public final fun onTextChanged (Ljava/lang/String;)V
-	public final fun saved (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/letta/mobile/data/shellstate/drafts/ComposerDraftAutosave$Companion {
-}
-
 public final class com/letta/mobile/data/shellstate/drafts/SharedShellComposerDrafts : com/letta/mobile/data/shellstate/HostComposerDrafts {
 	public fun <init> (Lcom/letta/mobile/data/shellstate/shared/SharedShellState;)V
-	public fun clear-1iDlvEA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun save-FCMYEXo (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun saved-LfPRSJk (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun clear-mGUVppA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun save-tI7wv10 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun saved-mm1ayFM (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/shellstate/shared/NoShellStateLink : com/letta/mobile/data/shellstate/shared/ShellStateLink {

@@ -1,6 +1,6 @@
 package com.letta.mobile.ui.chat.session
 
-import com.letta.mobile.data.shellstate.drafts.ComposerDraftAutosave
+import com.letta.mobile.data.shellstate.ComposerDraftAutosave
 import com.letta.mobile.data.shellstate.drafts.RecordingComposerDrafts
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

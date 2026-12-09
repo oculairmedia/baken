@@ -1,6 +1,5 @@
 package com.letta.mobile.data.shellstate
 
-import com.letta.mobile.data.model.ConversationId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -15,23 +14,23 @@ import kotlinx.coroutines.flow.flowOf
  */
 interface HostComposerDrafts {
     /**
-     * [conversationId]'s saved draft as the host's document holds it, emitted once a document is known (the host's,
+     * [conversation]'s saved draft as the host's document holds it, emitted once a document is known (the host's,
      * or this device's mirror of it until the host answers); null when there is none.
      */
-    fun saved(conversationId: ConversationId): Flow<String?>
+    fun saved(conversation: ComposerDraftConversation): Flow<String?>
 
-    /** Records [text] as [conversationId]'s draft; blank text removes it. */
-    suspend fun save(conversationId: ConversationId, text: String): ShellStateEditOutcome
+    /** Records [text] as [conversation]'s draft; blank text removes it. */
+    suspend fun save(conversation: ComposerDraftConversation, text: String): ShellStateEditOutcome
 
-    /** Removes [conversationId]'s draft. */
-    suspend fun clear(conversationId: ConversationId): ShellStateEditOutcome
+    /** Removes [conversation]'s draft. */
+    suspend fun clear(conversation: ComposerDraftConversation): ShellStateEditOutcome
 
     companion object {
         /** No host behind it (tests, previews): nothing is saved and every write is refused. */
         val None: HostComposerDrafts = object : HostComposerDrafts {
-            override fun saved(conversationId: ConversationId): Flow<String?> = flowOf(null)
-            override suspend fun save(conversationId: ConversationId, text: String) = ShellStateEditOutcome.OFFLINE
-            override suspend fun clear(conversationId: ConversationId) = ShellStateEditOutcome.OFFLINE
+            override fun saved(conversation: ComposerDraftConversation): Flow<String?> = flowOf(null)
+            override suspend fun save(conversation: ComposerDraftConversation, text: String) = ShellStateEditOutcome.OFFLINE
+            override suspend fun clear(conversation: ComposerDraftConversation) = ShellStateEditOutcome.OFFLINE
         }
     }
 }

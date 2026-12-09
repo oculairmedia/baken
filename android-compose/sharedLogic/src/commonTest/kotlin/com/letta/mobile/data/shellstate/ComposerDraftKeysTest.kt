@@ -1,6 +1,5 @@
 package com.letta.mobile.data.shellstate
 
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.wire.ShellStateWire
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -15,7 +14,7 @@ class ComposerDraftKeysTest {
     @Test
     fun theDraftNamespaceIsOneTheHostAllows() {
         assertTrue(ComposerDraftKeys.NAMESPACE in ShellStateWire.KEY_NAMESPACES)
-        val key = assertNotNull(ComposerDraftKeys.keyFor(ConversationId("conv-0f3a9c")))
+        val key = assertNotNull(ComposerDraftKeys.keyFor(ComposerDraftConversation("conv-0f3a9c")))
         assertTrue(ShellStateWire.isAllowedKey(key), key)
         assertTrue(ComposerDraftKeys.isDraftKey(key))
         assertFalse(ComposerDraftKeys.isDraftKey("appearance.theme"))
@@ -23,8 +22,8 @@ class ComposerDraftKeysTest {
 
     @Test
     fun anIdThatCannotFormAKeyHasNone() {
-        assertNull(ComposerDraftKeys.keyFor(ConversationId("Conv With Spaces")))
-        assertNull(ComposerDraftKeys.keyFor(ConversationId("c".repeat(ShellStateWire.MAX_KEY_CHARS))))
+        assertNull(ComposerDraftKeys.keyFor(ComposerDraftConversation("Conv With Spaces")))
+        assertNull(ComposerDraftKeys.keyFor(ComposerDraftConversation("c".repeat(ShellStateWire.MAX_KEY_CHARS))))
     }
 
     @Test
