@@ -48,16 +48,13 @@ class RiveFramePipelinedRenderTest {
         val syncShownStates = mutableListOf<Int>()
         var state = 0
         private var pipelinedPendingState = -1
-        private var settledOnce = false
 
         override val inputSink = RiveWriteSink { }
 
+        // The state climbs one per advance, so it reaches [settleAfter] exactly once.
         override fun advance(step: RiveFrameStep) {
             state++
-            if (!settledOnce && settleAfter != null && state >= settleAfter) {
-                settledOnce = true
-                settle()
-            }
+            if (state == settleAfter) settle()
         }
 
         override fun renderImage(size: IntSize): Image {
