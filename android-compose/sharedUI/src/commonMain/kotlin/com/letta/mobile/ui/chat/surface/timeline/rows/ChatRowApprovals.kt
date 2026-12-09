@@ -91,6 +91,7 @@ import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaTonalPill
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.pill.LettaPillColors
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -137,12 +138,16 @@ internal class ApprovalOwner(
     }
 }
 
-/** The decider for [approval]: submitting while [owner] holds an answer for it, deciding through [owner]. */
+/**
+ * The decider for [approval]: submitting while [owner] holds an answer for it, deciding through [owner].
+ * Every decision it raises also starts the page's [AnsweredApprovalMask] for the request.
+ */
 @Composable
 internal fun rememberApprovalDecider(approval: UiApprovalRequest, owner: ApprovalOwner): ApprovalDecider {
     val isSubmitting = approval.requestId in owner.busyRequestIds
-    return remember(approval.requestId, approval.details?.binding, isSubmitting, owner.approvalsEnabled, owner.answer) {
-        val answer = owner.answer.takeIf { owner.approvalsEnabled }
+    val mask = LocalAnsweredApprovalMask.current
+    return remember(approval.requestId, approval.details?.binding, isSubmitting, owner.approvalsEnabled, owner.answer, mask) {
+        val answer = owner.answer.takeIf { owner.approvalsEnabled }?.maskedBy(mask, approval.answerMaskKey)
         ApprovalDecider(
             requestId = approval.requestId,
             isSubmitting = isSubmitting,
@@ -157,6 +162,16 @@ internal fun rememberApprovalDecider(approval: UiApprovalRequest, owner: Approva
                 { details, suggestionId -> send(approval.alwaysAllow(details, suggestionId)) }
             },
         )
+    }
+}
+
+/** [this] answer path, masking the gate [key] in [mask] before each answer; unchanged without a mask. */
+private fun ((ChatApprovalAnswer) -> Unit).maskedBy(mask: AnsweredApprovalMask?, key: String): (ChatApprovalAnswer) -> Unit {
+    if (mask == null) return this
+    val send = this
+    return { answer ->
+        mask.record(key)
+        send(answer)
     }
 }
 
@@ -264,7 +279,11 @@ internal fun ColumnScope.ApprovalRequestSlot(
     callbacks: ChatRowCallbacks,
 ) {
     val stepper = LocalApprovalStepper.current
-    val waiting = approval?.takeIf { it.requiresUserInput() && stepper?.shows(it.requestId) != false }
+    val mask = LocalAnsweredApprovalMask.current
+    ExpireAnswerMask(approval, mask)
+    val waiting = approval?.takeIf {
+        it.requiresUserInput() && stepper?.shows(it.requestId) != false && !context.masksAnswered(it, mask)
+    }
     // The last card drawn, so the exit animation still has its content once the request is answered.
     var last by remember { mutableStateOf(waiting) }
     SideEffect { if (waiting != null) last = waiting }
@@ -276,6 +295,31 @@ internal fun ColumnScope.ApprovalRequestSlot(
         exit = motion.expansionExit(),
     ) {
         (waiting ?: last)?.let { ApprovalRequestCard(it, context, callbacks) }
+    }
+}
+
+/**
+ * True when [approval] was answered here within the mask window and its answer is no longer on its
+ * way: a "pending" frame for it now is stale. While the answer is in flight or queued offline the
+ * card keeps showing its sending state and queued note instead.
+ */
+private fun ChatRowContext.masksAnswered(approval: UiApprovalRequest, mask: AnsweredApprovalMask?): Boolean {
+    if (mask == null || isAnswerOnItsWay(approval.requestId)) return false
+    return mask.isMasked(approval.answerMaskKey)
+}
+
+private fun ChatRowContext.isAnswerOnItsWay(requestId: String): Boolean =
+    requestId == itemState.activeApprovalRequestId || requestId in itemState.queuedApprovalRequestIds
+
+/** Lifts [approval]'s mask when its window ends, so a request that is truly still pending shows again. */
+@Composable
+private fun ExpireAnswerMask(approval: UiApprovalRequest?, mask: AnsweredApprovalMask?) {
+    val key = approval?.answerMaskKey?.takeIf { mask?.isMasked(it) == true } ?: return
+    LaunchedEffect(key, mask) {
+        mask?.let {
+            delay(it.remainingMs(key))
+            it.expire(key)
+        }
     }
 }
 
