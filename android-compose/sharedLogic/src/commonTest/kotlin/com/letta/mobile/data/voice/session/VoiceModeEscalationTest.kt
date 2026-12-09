@@ -416,6 +416,73 @@ class VoiceModeEscalationTest {
     }
 
     @Test
+    fun aCallTheHostEscalatedToClaimsAFreeDeviceAndNeverStealsOne() = runTest {
+        val h = EscalationHarness(this)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.ear.hear(VoiceEarEvent.EndOfTurn(VoiceUtterance(
+            VoiceText("call me"), decision = VoiceDecision.EscalateToCall(), turn = VoiceTurnRef("host-turn"),
+        )))
+        h.settle()
+        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.CLAIM, h.requests.single().deviceIntent)
+    }
+
+    @Test
+    fun aCallTheButtonStartsTakesTheVoiceDeviceOver() = runTest {
+        val h = EscalationHarness(this)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.TAKE_OVER, h.requests.single().deviceIntent)
+    }
+
+    @Test
+    fun aDisplacedDeviceEndsItsLoopCalmlyAndDoesNotLoop() = runTest {
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        assertTrue(h.ear.listening)
+        link.devicePushes.emit(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
+        ) as kotlinx.serialization.json.JsonObject)
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertFalse(h.state.active)
+        assertFalse(h.ear.listening)
+        assertEquals(1, h.releases, "the microphone and speaker are released")
+        assertEquals(1, h.loops, "nothing restarts by itself")
+        // A push that is not a loss of the selection changes nothing: voice mode is off, and a press starts it here again.
+        link.devicePushes.emit(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"type":"voice_v2_device","state":"active","reason":"selected"}""",
+        ) as kotlinx.serialization.json.JsonObject)
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertEquals(VoicePress.STARTED, h.controller.press())
+        h.settle()
+        assertTrue(h.ear.listening)
+    }
+
+    @Test
+    fun aDisplacedDeviceEndsItsCallCalmly() = runTest {
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        assertTrue(h.calls.single().capture.active)
+        link.devicePushes.emit(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
+        ) as kotlinx.serialization.json.JsonObject)
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertFalse(h.calls.single().capture.active, "the microphone is released")
+        assertEquals(1, h.calls.size, "no second call opens")
+    }
+
+    @Test
     fun theSeedAndTheHostRouteReachTheCallFactoryWithoutLeakingWords() = runTest {
         val h = EscalationHarness(this)
         h.settle()

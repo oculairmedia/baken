@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.live.call
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
@@ -38,6 +39,11 @@ class LiveVoiceCallRequest(
     val microphoneMuted: StateFlow<Boolean>,
     /** Wraps the call's speaker so the speaker mute applies; use it on the [AudioPlayer] given to the driver. */
     val speaker: (AudioPlayer) -> AudioPlayer,
+    /**
+     * What the call may do when the host answers that another device is active: an explicit start takes the device over, a call
+     * the host's triage escalated to claims it only when it is free.
+     */
+    val deviceIntent: DeviceIntent = DeviceIntent.CLAIM,
 ) {
     override fun toString(): String = "LiveVoiceCallRequest(seed=$seed)"
 }

@@ -9,6 +9,8 @@ import com.letta.mobile.data.voice.activation.VoiceActivationEvent
 import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrantSource
+import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.deviceIntent
 import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.local.LocalHandoverReason
@@ -213,6 +215,10 @@ class VoiceModeController(
                 }
             }
         }
+        shared?.let { host ->
+            // The host moving the voice selection to another device ends voice mode here, calmly (not an error, no retry).
+            runtime.scope.launch(runtime.dispatcher) { host.displacements.collect { offer(Command.Displaced) } }
+        }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
             runtime.scope.launch(runtime.dispatcher) { host.state.collect { offer(Command.SetupChanged) } }
@@ -263,9 +269,13 @@ class VoiceModeController(
         if (closing.value || engines.liveCalls == null) return
         // A running session keeps its own chat session; only a cold start opens one (UI thread).
         val opened = if (mutableState.value.active) null else sessions.open()
-        if (mutableState.value.active || microphone.granted()) return offer(Command.Live { callSupport.escalateNow(seed, opened) })
+        // The call button is the person choosing this device: the call takes the voice device over from another one.
+        val explicit = DeviceIntent.TAKE_OVER
+        if (mutableState.value.active || microphone.granted()) {
+            return offer(Command.Live { callSupport.escalateNow(seed, opened, explicit) })
+        }
         microphone.request { allowed ->
-            if (allowed) offer(Command.Live { callSupport.escalateNow(seed, opened) })
+            if (allowed) offer(Command.Live { callSupport.escalateNow(seed, opened, explicit) })
             else offer(Command.Idle(VoiceModeState.NeedsMicPermission))
         }
     }
@@ -306,6 +316,7 @@ class VoiceModeController(
     private suspend fun apply(command: Command) {
         when (command) {
             is Command.Start -> begin(command.session, command.kind)
+            Command.Displaced -> callSupport.displaced()
             is Command.Stop -> end(VoiceModeState.Off, command.reason)
             is Command.Retry -> retryOrBegin(command.session)
             is Command.Live -> command.action()
@@ -340,6 +351,8 @@ class VoiceModeController(
         val current = live ?: return begin(session)
         val loop = current.loop
         val state = loop.state.value
+        // Retry is the person asking again on this device (the card shown after a refused device selection included).
+        current.request.deviceIntent = DeviceIntent.TAKE_OVER
         when {
             state.retryableCapture != null -> loop.retryCapture()
             state.replyRetryable -> loop.retryReply()
@@ -367,14 +380,19 @@ class VoiceModeController(
             mutableState.value = VoiceModeState.NeedsConversation
             return
         }
-        callSupport.startLoop(session, setup, route, kind)
+        callSupport.startLoop(session, setup, route, kind, kind.deviceIntent())
     }
 
-    private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute, kind: VoiceActivationKind): LiveVoice? {
+    private fun launchLoop(
+        session: BoundVoiceChatSession,
+        setup: VoiceSetup,
+        route: VoiceRoute,
+        intent: DeviceIntent,
+    ): LiveVoice? {
         val job = SupervisorJob(runtime.scope.coroutineContext[Job])
         val scope = runtime.scope + job + runtime.dispatcher
         val request = callSupport.engineRequest(session, setup, route, scope)
-        request.selectDevice = kind == VoiceActivationKind.TAP
+        request.deviceIntent = intent
         val built = runCatching { engines.create(request) }
         val error = built.exceptionOrNull()
         if (error is CancellationException) throw error
@@ -413,12 +431,12 @@ class VoiceModeController(
             loop.escalations.collect { escalation ->
                 val seed = LiveVoiceSeed(turn = escalation.turn, wantsSeedAudio = escalation.wantsSeedAudio)
                 offer(Command.Live {
-                    if (live?.loop === loop) callSupport.escalateNow(seed, session)
+                    if (live?.loop === loop) callSupport.escalateNow(seed, session, DeviceIntent.CLAIM)
                 })
             }
         }
         val watchers = listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called)
-        return LiveVoice(loop, set, job, watchers, session)
+        return LiveVoice(loop, set, job, watchers, session, request)
     }
 
     /** Releases the live session, if any (reporting [reason]), and then publishes [next]. Completes even when cancelled. */
@@ -458,14 +476,21 @@ class VoiceModeController(
             return VoiceEngineRequest(session, setup, apiKey, grants, scope, VoiceSessionServices(telemetry, controls), route)
         }
 
+        /** The host moved the voice selection to another device: a running session ends, calmly, and says why. */
+        suspend fun displaced() {
+            if (idle) return
+            end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
+        }
+
         /** Builds and starts a loop on [session]; its failure to build is the state. */
         suspend fun startLoop(
             session: BoundVoiceChatSession,
             setup: VoiceSetup,
             route: VoiceRoute,
-            kind: VoiceActivationKind = VoiceActivationKind.TAP,
+            kind: VoiceActivationKind,
+            intent: DeviceIntent,
         ) {
-            val started = launchLoop(session, setup, route, kind) ?: return
+            val started = launchLoop(session, setup, route, intent) ?: return
             live = started
             mutableBargeInByVoice.value = started.set.bargeInByVoice
             telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
@@ -485,7 +510,7 @@ class VoiceModeController(
          * Swaps the loop (if any) for a live call on the same chat session, under the same rules as a
          * start: the setup, the host route and the conversation. Anything missing leaves the loop running.
          */
-        suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?) {
+        suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?, intent: DeviceIntent) {
             val factory = engines.liveCalls
             if (call != null || factory == null) return
             val running = live
@@ -499,7 +524,7 @@ class VoiceModeController(
             telemetry.event("live.escalated", "turnId" attr seed.turn?.value, "fromLoop" attr (running != null))
             val request = LiveVoiceCallRequest(
                 seed, route, session.state.value.conversation, session.agentId ?: session.focusedAgentId,
-                controls.microphoneMuted, controls::speaker,
+                controls.microphoneMuted, controls::speaker, intent,
             )
             startCall(prepare(factory, request), session)
         }
@@ -572,7 +597,8 @@ class VoiceModeController(
             val route = routing.resolve(setup)
             val loopCanResume = ended.resumeLoop && session != null && !closing.value
             if (loopCanResume && routing.gap(setup, route) == null) {
-                startLoop(session, setup, route)
+                // Resuming after a call is not a new start by the person: the loop claims a free device, never steals one.
+                startLoop(session, setup, route, VoiceActivationKind.TAP, DeviceIntent.CLAIM)
                 return
             }
             telemetry.stopped("liveEnded")
@@ -636,6 +662,7 @@ class VoiceModeController(
         const val CONVERSATION_CHANGED = "conversationChanged"
         const val RESTARTED = "restarted"
         const val SHUTDOWN = "shutdown"
+        const val DISPLACED = "displaced"
     }
 
     private class LiveVoice(
@@ -644,6 +671,8 @@ class VoiceModeController(
         val job: Job,
         val watchers: List<Job>,
         val session: BoundVoiceChatSession,
+        /** The request the loop's engines were built from; its device intent is read for each turn. */
+        val request: VoiceEngineRequest,
     ) {
         /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
         val healthy: Boolean get() = loop.state.value.failure == null
@@ -672,6 +701,9 @@ class VoiceModeController(
         data object Interrupt : Command
 
         data object SetupChanged : Command
+
+        /** The host moved the voice selection to another device. */
+        data object Displaced : Command
 
         data class Idle(val state: VoiceModeState) : Command
 

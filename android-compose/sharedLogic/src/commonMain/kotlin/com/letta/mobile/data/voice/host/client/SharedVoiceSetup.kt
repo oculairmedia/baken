@@ -11,6 +11,7 @@ import com.letta.mobile.data.voice.host.HostVoiceSetupCommand
 import com.letta.mobile.data.voice.host.HostVoiceSetupStatus
 import com.letta.mobile.data.voice.host.HostVoiceTestResult
 import com.letta.mobile.data.voice.host.HostVoiceWire
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,9 @@ class SharedVoiceSetup(
     /** The host's voice endpoint over [link]. */
     val endpoint: HostVoiceEndpoint = IrohHostVoiceEndpoint(link),
 ) {
+    /** Emits each time the host says another device took the voice selection over from this one; see [displacements]. */
+    val displacements: Flow<Unit> get() = link.displacements()
+
     private val mutableState = MutableStateFlow(HostVoiceState())
 
     /** What this device last learned. */

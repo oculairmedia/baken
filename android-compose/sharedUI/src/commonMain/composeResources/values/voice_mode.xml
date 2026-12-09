@@ -12,6 +12,7 @@
     <string name="voice_mode_state_hearing">On, hearing you</string>
     <string name="voice_mode_state_thinking">On, waiting for the reply</string>
     <string name="voice_mode_state_speaking">On, speaking the reply</string>
+    <string name="voice_mode_state_moved_device">Off, voice moved to another device</string>
     <string name="voice_mode_state_error">Stopped on an error</string>
 
     <!-- The one-line status strip above the chat bar while voice mode is on. -->
@@ -61,6 +62,7 @@
     <string name="voice_error_insecure">An API key is only sent over https, or to a loopback address on this device (such as localhost or 127.0.0.1).</string>
     <string name="voice_error_invalid">Use a plain http or https address, without a query or a login.</string>
     <string name="voice_error_rejected">The speech server refused the request.</string>
+    <string name="voice_status_moved_device">Voice moved to another device.</string>
     <string name="voice_error_no_conversation">Open a conversation to talk in it.</string>
     <string name="voice_error_not_delivered">Voice couldn't load the conversation or deliver your message. Try again.</string>
     <string name="voice_error_unattributed">The reply is in the chat but couldn't be spoken.</string>

@@ -49,6 +49,12 @@ sealed interface VoiceModeState {
     /** There is no conversation to talk in (none open, or it cannot send right now). */
     data object NeedsConversation : VoiceModeState
 
+    /**
+     * The host moved voice to another device (another of the person's devices started voice mode there). Voice mode on this
+     * device has stopped and nothing is recording; it is not a failure, and a press starts it here again.
+     */
+    data object MovedToAnotherDevice : VoiceModeState
+
     /** A live call is opening; the microphone has not started. */
     data object Connecting : VoiceModeState {
         override val active: Boolean get() = true

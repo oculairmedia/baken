@@ -7,6 +7,7 @@ import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.audio.AudioClip
 import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
+import com.letta.mobile.data.voice.host.client.DeviceIntent
 import kotlinx.coroutines.flow.Flow
 import kotlin.jvm.JvmInline
 
@@ -71,8 +72,8 @@ data class HostTurnRequest(
     val followUpOf: VoiceTurnRef? = null,
     /** The clip of the turn, when the host needs it. */
     val audio: AudioClip? = null,
-    /** An explicit user activation may claim an unowned device slot, never displace its owner. */
-    val selectDevice: Boolean = false,
+    /** What this turn may do about the host's active voice device: an explicit start takes it over, an automatic one never selects. */
+    val deviceIntent: DeviceIntent = DeviceIntent.NONE,
 ) {
     override fun toString(): String = "HostTurnRequest(turn=${turn.value}, textLength=${text.value.length}, audio=${audio != null})"
 }

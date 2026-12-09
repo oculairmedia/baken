@@ -6,6 +6,10 @@ import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoicePort
 import com.letta.mobile.data.voice.VoiceText
+import com.letta.mobile.data.voice.activation.VoiceActivationEvent
+import com.letta.mobile.data.voice.activation.VoiceActivationKind
+import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.session.choice.WakeActivations
 import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.engine.SpeechSegmentId
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
@@ -23,6 +27,8 @@ import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.responder.VoiceChatState
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -66,6 +72,14 @@ private class FakeMicrophone(var allowed: Boolean, var answer: Boolean = allowed
     }
 }
 
+/** A wake listener the test fires by hand. */
+private class FakeWake : WakeActivations {
+    val hits = MutableSharedFlow<VoiceActivationEvent>(extraBufferCapacity = 8)
+    override val activations: Flow<VoiceActivationEvent> = hits
+    override fun listening(on: Boolean) = Unit
+    override fun reclaim() = Unit
+}
+
 /** The controller over the loop's scripted fakes, on the test scheduler. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class ControllerHarness(
@@ -81,18 +95,25 @@ private class ControllerHarness(
     val microphone = FakeMicrophone(microphoneAllowed)
     val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
     var creates = 0
-    var selectsDevice = false
+    var intents = mutableListOf<DeviceIntent>()
+    var lastRequest: VoiceEngineRequest? = null
     var releases = 0
+    val wake = FakeWake()
     private val clock = object : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(test.testScheduler.currentTime)
     }
     val controller = VoiceModeController(
         sessions = VoiceChatSessions { chat },
         store = store,
-        engines = VoiceEngineFactory {
-            selectsDevice = it.selectDevice
-            creates++
-            VoiceEngineSet(VoiceEngines(ear, responder, mouth), bargeInByVoice = bargeInByVoice) { releases++ }
+        engines = object : VoiceEngineFactory {
+            override fun create(request: VoiceEngineRequest): VoiceEngineSet {
+                intents += request.deviceIntent
+                lastRequest = request
+                creates++
+                return VoiceEngineSet(VoiceEngines(ear, responder, mouth), bargeInByVoice = bargeInByVoice) { releases++ }
+            }
+
+            override val wakeActivations: WakeActivations = wake
         },
         microphone = microphone,
         runtime = VoiceLoopRuntime(test.backgroundScope, StandardTestDispatcher(test.testScheduler), clock),
@@ -113,13 +134,51 @@ private class ControllerHarness(
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeControllerTest {
     @Test
-    fun explicitPressCarriesDeviceSelectionIntentIntoTheEngines() = runTest {
+    fun explicitPressTakesTheVoiceDeviceOverFromAnotherDevice() = runTest {
         val h = ControllerHarness(this)
         h.configure()
         h.press()
         h.settle()
-        assertTrue(h.selectsDevice)
+        assertEquals(listOf(DeviceIntent.TAKE_OVER), h.intents)
     }
+
+    @Test
+    fun theWakePhraseNeverSelectsOrStealsTheVoiceDevice() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.wake.hits.emit(VoiceActivationEvent.Activated(VoiceActivationKind.WAKE_WORD))
+        h.settle()
+        assertEquals(listOf(DeviceIntent.NONE), h.intents)
+        assertEquals(VoiceModeState.Listening, h.state)
+    }
+
+    @Test
+    fun retryAsksForTheDeviceAgainBecauseThePersonAskedAgain() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        // The takeover was spent by the session's first turn; a failure then shows the card whose Retry asks again.
+        h.lastRequest!!.deviceIntent = DeviceIntent.CLAIM
+        h.controller.retry()
+        h.settle()
+        assertEquals(DeviceIntent.TAKE_OVER, h.lastRequest!!.deviceIntent)
+        assertEquals(1, h.creates, "a retry keeps the running session")
+    }
+
+    @Test
+    fun aTakeoverIsSpentOnItsTurnSoLaterTurnsOnlyClaimAFreeDevice() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        val request = h.lastRequest!!
+        assertEquals(DeviceIntent.TAKE_OVER, request.nextDeviceIntent())
+        assertEquals(DeviceIntent.CLAIM, request.nextDeviceIntent())
+        val wakeStarted = ControllerHarness(this).also { it.configure() }
+        wakeStarted.wake.hits.emit(VoiceActivationEvent.Activated(VoiceActivationKind.WAKE_WORD))
+        wakeStarted.settle()
+        assertEquals(DeviceIntent.NONE, wakeStarted.lastRequest!!.nextDeviceIntent())
+    }
+
     @Test
     fun withoutAnEndpointAPressOpensSetupAndStartsNothing() = runTest {
         val h = ControllerHarness(this)

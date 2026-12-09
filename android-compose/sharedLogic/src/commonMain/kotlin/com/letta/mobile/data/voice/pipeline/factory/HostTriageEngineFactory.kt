@@ -99,7 +99,7 @@ class HostTriageEngineFactory(
     private fun contextOf(
         request: VoiceEngineRequest,
         wakeModel: () -> WakeModelRef?,
-    ): TriageContext = TriageContext.of(request.selectDevice) {
+    ): TriageContext = TriageContext.of(intent = request::nextDeviceIntent) {
         val wake = wakeModel()
         val agent = request.session.focusedAgentId?.takeIf { it.isNotBlank() }
         when {

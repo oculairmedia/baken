@@ -9,6 +9,7 @@ import com.letta.mobile.data.voice.audio.PcmChunk
 import com.letta.mobile.data.voice.audio.PcmFormat
 import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
+import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -43,8 +44,9 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
         val decoder = FrameDecoder()
         var terminal = false
         try {
-            if (request.selectDevice) {
-                val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", false) })
+            if (request.deviceIntent != DeviceIntent.NONE) {
+                val takeover = request.deviceIntent == DeviceIntent.TAKE_OVER
+                val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", takeover) })
                 if (!selection.success) throw HostTurnException(codeOf(selection.error))
             }
             link.stream(TURN_START, paramsOf(request)).collect { frame ->

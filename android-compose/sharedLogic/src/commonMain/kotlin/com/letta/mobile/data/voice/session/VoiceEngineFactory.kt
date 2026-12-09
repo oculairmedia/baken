@@ -16,6 +16,7 @@ import com.letta.mobile.data.voice.endpoint.StreamingSpeechSynthesizer
 import com.letta.mobile.data.voice.SpeechEndpointUrl
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrant
 import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
+import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.HostSpeechSynthesizer
 import com.letta.mobile.data.voice.host.client.HostSpeechTranscriber
 import com.letta.mobile.data.voice.host.client.VoiceRoute
@@ -52,6 +53,7 @@ import com.letta.mobile.data.voice.local.VoiceEarFallback
 import com.letta.mobile.data.voice.session.telemetry.LocalEarTelemetry
 import com.letta.mobile.data.voice.session.telemetry.attr
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.TimeSource
@@ -73,8 +75,28 @@ class VoiceEngineRequest internal constructor(
     /** Where speech goes: through the host's shared server, or straight to this device's own. */
     val route: VoiceRoute = VoiceRoute.Direct,
 ) {
-    /** Set by the explicit session entry point; passive activation must not select a device. */
-    internal var selectDevice: Boolean = false
+    private val intent = atomic(DeviceIntent.NONE)
+
+    /**
+     * What this session's next turn may do about the host's active voice device: an explicit start sets a takeover, the wake phrase
+     * leaves it [DeviceIntent.NONE], and the controller sets a takeover again when the person explicitly retries.
+     */
+    internal var deviceIntent: DeviceIntent
+        get() = intent.value
+        set(value) {
+            intent.value = value
+        }
+
+    /**
+     * The intent for the turn being sent now. A takeover is one act, spent on the turn that makes it: the session's later turns
+     * only claim a free device, so a device that was displaced without hearing of it is refused (and says so) rather than taking
+     * the device back from the one the person moved to. A retry is a new act and sets it again.
+     */
+    internal fun nextDeviceIntent(): DeviceIntent {
+        val current = intent.value
+        if (current == DeviceIntent.TAKE_OVER) intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)
+        return current
+    }
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)
      * and follow controls of their own (unmuted, at the setup's speed).
