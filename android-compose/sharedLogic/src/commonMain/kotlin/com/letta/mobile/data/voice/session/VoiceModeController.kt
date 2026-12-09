@@ -21,8 +21,8 @@ import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
 import com.letta.mobile.data.voice.live.call.LiveVoiceSeed
 import com.letta.mobile.data.voice.live.LiveVoiceOutcome
 import com.letta.mobile.data.voice.live.LiveVoicePhase
+import com.letta.mobile.data.voice.loop.HostDeviceFollow
 import com.letta.mobile.data.voice.loop.VoiceLoop
-import com.letta.mobile.data.voice.loop.VoiceLoopState
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatSession
@@ -49,9 +49,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -418,8 +416,8 @@ class VoiceModeController(
         val loopConfig = config.copy(voiceInterrupts = config.voiceInterrupts && set.bargeInByVoice)
         val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
-        val follower = loop.followIn(
-            scope, set,
+        val follower = HostDeviceFollow.launch(
+            loop, scope, set.usesHostDevice,
             publish = { state -> mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set)) },
             leave = { offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() }) },
         )
@@ -627,7 +625,7 @@ class VoiceModeController(
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
                 controls.endSession()
-                mutableState.value = CALL_FAILURE_STATES.getOrElse(outcome.code) { VoiceModeState.Error(outcome.code) }
+                mutableState.value = callFailureState(outcome.code)
                 return
             }
             val setup = store.setup.value
@@ -701,10 +699,9 @@ class VoiceModeController(
         const val SHUTDOWN = "shutdown"
         const val DISPLACED = "displaced"
 
-        /** A call's failure code that is not a failure: the host's voice device is another one's. */
-        val CALL_FAILURE_STATES = mapOf<VoiceErrorCode, VoiceModeState>(
-            VoiceErrorCode.DEVICE_NOT_SELECTED to VoiceModeState.MovedToAnotherDevice,
-        )
+        /** Where a call that failed with [code] leaves voice mode: a refused device selection (the device is another one's) is no error. */
+        fun callFailureState(code: VoiceErrorCode): VoiceModeState =
+            if (code == VoiceErrorCode.DEVICE_NOT_SELECTED) VoiceModeState.MovedToAnotherDevice else VoiceModeState.Error(code)
     }
 
     private class LiveVoice(
@@ -752,19 +749,6 @@ class VoiceModeController(
 
         class Close(val done: CompletableDeferred<Unit>) : Command
     }
-}
-
-/**
- * Hands each state of this loop to [publish] (collected in [scope]); a host session the host refused for its device calls
- * [leave], so a device that missed the push leaves the session instead of repeating the refusal with the microphone open.
- */
-private fun VoiceLoop.followIn(
-    scope: CoroutineScope,
-    set: VoiceEngineSet,
-    publish: (VoiceLoopState) -> Unit,
-    leave: () -> Unit,
-): Job = scope.launch {
-    state.onEach(publish).filter { it.refusedByHostDevice(set.usesHostDevice) }.collect { leave() }
 }
 
 /**
