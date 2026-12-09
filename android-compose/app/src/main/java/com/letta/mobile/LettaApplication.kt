@@ -122,6 +122,8 @@ class LettaApplication : Application(), SingletonImageLoader.Factory {
             return
         }
         followNotebookProjections()
+        // The opt-in core light node runs beside the Kotlin paths while its Settings switch is on.
+        deps.processScope.launch { deps.coreNode.followOptIn(deps.coreNodeSettings.optIn.current) }
         appStartupCoordinator.start(this)
     }
 
