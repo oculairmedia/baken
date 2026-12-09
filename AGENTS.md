@@ -45,7 +45,7 @@ git push --force-with-lease                 # safe force-push to your branch
 - **Never commit on `main` / `master`.** The pre-commit hook in `.githooks/pre-commit` will refuse. Bypassing with `--no-verify` defeats the purpose — don't.
 - **Never push to `origin main`.** The pre-push hook refuses and branch protection on the remote would reject it anyway.
 - **Never merge `main` into a feature branch.** Always `git rebase origin/main`. Merging produces phantom-conflict commit chains (same content, different SHAs) that wedge the next merge to `main`. Two `Merge branch 'main' into <branch>` commits in a PR's history is a strong signal that this rule was broken.
-- **CI gates merges, not pushes.** Required status checks on `main` (branch protection, asserted by `scripts/tests/ci-policy-scripts-test.sh`): `test`, `build-apk-pass`, `shared-multiplatform`, and `detekt`. All must be green before squash-merge. `perf-gate` (the emulator macrobenchmark) is **not** a PR gate: it runs nightly and on main pushes. (`build-apk` is a matrix job; branch protection requires the stable aggregator `build-apk-pass`.) The CI map below is exactly what runs where.
+- **CI gates merges, not pushes.** Required status checks on `main` (branch protection, asserted by `scripts/tests/ci-policy-scripts-test.sh`): `test`, `build-apk-pass`, `shared-multiplatform`, `detekt`, and `rust-core-pass`. All must be green before squash-merge. `perf-gate` (the emulator macrobenchmark) is **not** a PR gate: it runs nightly and on main pushes. (`build-apk` is a matrix job; branch protection requires the stable aggregator `build-apk-pass`.) The CI map below is exactly what runs where.
 - **Run the pre-push checklist before opening the PR.** See "Pre-push PR readiness checklist" below. Skipping it is the documented root cause of every multi-iteration review loop in the last wave.
 
 ### CI map (what runs where)
@@ -62,6 +62,7 @@ A green task with no analysed files or no selected tests is not verification.
 | `shared-multiplatform` | `android.yml` | same | Bounded `:sharedLogic:jvmTest`, then one fused Gradle invocation (ci-speedup-pr2; the two sequential ones paid startup + configuration twice for batches with no ordering requirement): `:appserver-cli:test :appserver-cli:distZip :iroh-wrapper-cli:test :iroh-wrapper-cli:installDist :core:runtime:jvmTest`, host-native/WASM test compiles for `:core:runtime` and `:sharedLogic`, WASM main/test compiles for `:sharedUI`, `sharedLogic/karma.config.test.cjs`, and the `apiCheck` ABI comparison (it needs those same wasmJs/hostNative compiles; the task moved here from `test-workload` so the Android runner no longer re-compiles them, and the api dumps upload as the `api-contract-<commit>` artifact from this job). Browser tests run only in `web-wasm`. Not `:sharedLogic:allTests` (hostNativeTest hangs); `:desktop:test` runs in `shared-ui-desktop-tests`, never here (it hung this job's earlier legs). |
 | `build-apk-pass` | `android.yml` | same | `:app:assembleRootDebug`. `:app:assemblePlayRelease` + APK size/R8 validation run on **main pushes only**; on PRs that matrix leg skips its build but still reports success. |
 | `detekt` | `android.yml` | PRs + main pushes touching the workflow's paths, after the other three | `./gradlew detekt --continue -Parchitecture.strict=true` against each module's `detekt-baseline.xml`: only findings not already in the baseline fail, wherever they are (a finding in a file the PR never touched still blocks). Covers `app`, `core:android-data`, `designsystem`, `feature-chat`, `quality:detekt-rules`, and every `src/<sourceSet>/kotlin` dir of `sharedLogic`, `sharedUI`, `plugin-view`, `desktop`, `web` (by4vm.65). |
+| `rust-core-pass` | `core.yml` | All PRs + main pushes | Always reports a verdict. Requires the Rust workspace checks and Linux and Windows host contract jobs to succeed when their paths are in scope. |
 
 **Not required, but honest** (they go red on a real problem; fix it, don't wave it through):
 
@@ -236,13 +237,11 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew --no-daemon detekt
 
 # 8. Required vs advisory — know which CI checks block merge and which don't.
 #    Required (any red = merge blocked):
-#      `test`, `build-apk-pass`, `shared-multiplatform`
+#      `test`, `build-apk-pass`, `shared-multiplatform`, `detekt`, `rust-core-pass`
 #    Not a PR gate: `perf-gate` (emulator macrobenchmark) runs nightly +
 #    on main; a red run's job summary carries the regression report for
 #    triage into a bead.
-#    Not required but honest (red means a NEW problem in your diff; fix it):
-#    - `detekt` — fails only on findings outside detekt-baseline.xml.
-#    - `Platform UI gate` — new platform @Composable file / allowlist change.
+#    The platform UI gate runs within the required `test` aggregate.
 #    Advisory (findings never fail the job):
 #    - `Advisory AGENTS.md policy` — greppable rules.
 #    - `row goldens (advisory)` — shared chat row pixel diffs.

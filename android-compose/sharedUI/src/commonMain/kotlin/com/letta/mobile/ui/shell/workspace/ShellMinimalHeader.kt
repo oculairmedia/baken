@@ -30,7 +30,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The compact window's header (the phone's, and a small desktop or browser window's): the focused
- * agent's [AgentIdentityPill] as the title, the search, and on the right the black menu button that
+ * agent's identity pill as the title, the search, and on the right the black menu button that
  * opens the navigation drawer. No tab strip and no sidebar control.
  */
 @Immutable
@@ -52,7 +52,6 @@ internal fun ShellMinimalWorkspaceHeader(
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
             ShellHeaderWithPersistentControls(
-                trailing = { ShellHistoryButtons(state.history) },
                 title = minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),

@@ -256,6 +256,7 @@ The failure response's `error` is exactly one of these strings; nothing else is 
 | `voice.upstream_rejected` | no | Server refused the request (400/404/422 after fallbacks) | REJECTED |
 | `voice.upstream_bad_response` | yes | Unexpected shape, broken or non-PCM stream | BAD_RESPONSE |
 | `voice.upstream_timeout` | yes | Server too slow | TIMED_OUT |
+| `voice.context_unavailable` | yes | Live call did not start because the selected conversation could not be loaded; a transient read can succeed on retry | NOT_DELIVERED |
 | `voice.busy` | yes | Request of this kind already in flight, or host at its limit | BUSY |
 | `voice.revision_conflict` | no (re-read first) | Setup changed since `expected_revision` | REJECTED |
 | `voice.cancelled` | no | Client cancelled | CANCELLED |

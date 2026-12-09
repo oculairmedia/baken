@@ -6,11 +6,16 @@ import com.letta.mobile.feature.chat.screen.AdminChatViewModel
 import com.letta.mobile.feature.chat.screen.ChatPagingPresentation
 import com.letta.mobile.feature.chat.screen.ChatScreenNavigationCallbacks
 import com.letta.mobile.feature.chat.screen.rememberChatScreenSubagentBarState
+import com.letta.mobile.feature.chat.subagent.ActiveSubagentSource
 
 /** Common Android page fixture; assertions live independently of the host's parameter wiring. */
 @Composable
-internal fun CanonicalParityPage(viewModel: AdminChatViewModel, paging: ChatPagingPresentation) {
-    val navigation = remember { ChatScreenNavigationCallbacks() }
+internal fun CanonicalParityPage(
+    viewModel: AdminChatViewModel,
+    paging: ChatPagingPresentation,
+    subagentSource: ActiveSubagentSource = viewModel.activeSubagentSource,
+    navigation: ChatScreenNavigationCallbacks = remember { ChatScreenNavigationCallbacks() },
+) {
     SharedChatPage(
         SharedChatPageParams(
             session = rememberAdminChatPageSession(viewModel, navigation),
@@ -21,12 +26,15 @@ internal fun CanonicalParityPage(viewModel: AdminChatViewModel, paging: ChatPagi
             pagedTimeline = paging.canonical,
             openOnCanvas = false,
             subagents = SharedChatSubagentInputs(
-                source = viewModel.activeSubagentSource,
+                source = subagentSource,
                 selfTodoSource = viewModel.selfTodoSource,
                 barState = rememberChatScreenSubagentBarState(
-                    viewModel.activeSubagentSource, viewModel.selfTodoSource, viewModel.conversationId?.value,
+                    subagentSource, viewModel.selfTodoSource, viewModel.conversationId?.value,
                 ),
             ),
         ),
     )
 }
+
+internal const val RUNNING_TASKS_TOGGLE = "running_tasks_toggle"
+internal const val RUNNING_TASKS_SHELF = "background_process_shelf"

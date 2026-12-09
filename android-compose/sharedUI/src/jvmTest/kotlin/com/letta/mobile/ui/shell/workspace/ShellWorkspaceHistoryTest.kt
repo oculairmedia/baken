@@ -204,7 +204,7 @@ class ShellWorkspaceHistoryTest {
     }
 
     @Test
-    fun compactHoistedHistoryControlsUseTheSameNavigator() = runComposeUiTest {
+    fun compactHoistedHeaderHidesHistoryControlsButKeepsTheNavigator() = runComposeUiTest {
         val harness = Harness()
         var header by mutableStateOf<ShellWorkspaceHeaderState?>(null)
         val host = harness.host(ShellWindowChrome.Hoisted { header = it })
@@ -216,19 +216,23 @@ class ShellWorkspaceHistoryTest {
         }
         val title = onNodeWithText(Title).getUnclippedBoundsInRoot()
         assertEquals(lettaPageGutter(false), title.left)
-        assertTrue(onNodeWithTag(Back).getUnclippedBoundsInRoot().left >= title.right)
-        onNodeWithTag(Back).assertIsDisplayed().assertIsNotEnabled()
-        onNodeWithTag(Forward).assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag(Back).assertDoesNotExist()
+        onNodeWithTag(Forward).assertDoesNotExist()
 
         runOnIdle {
             harness.navigator.openConversation(Original)
             harness.navigator.navigate(ShellDestination.Providers)
         }
-
-        onNodeWithTag(Back).assertIsDisplayed().performClick()
-        runOnIdle { assertEquals(Original, harness.workspace.currentFocus.conversationId) }
-        onNodeWithTag(Forward).assertIsDisplayed().performClick()
-        runOnIdle { assertEquals(ShellDestination.Providers, harness.workspace.page) }
+        waitForIdle()
+        runOnIdle {
+            checkNotNull(header).history.onBack()
+            assertEquals(Original, harness.workspace.currentFocus.conversationId)
+        }
+        waitForIdle()
+        runOnIdle {
+            checkNotNull(header).history.onForward()
+            assertEquals(ShellDestination.Providers, harness.workspace.page)
+        }
     }
 
     @Test
@@ -290,7 +294,7 @@ class ShellWorkspaceHistoryTest {
         val drawerPanel = onNodeWithTag(ShellAgentPanelTags.PANEL).getUnclippedBoundsInRoot()
         assertTrue(drawerPanel.right <= page.left, "the closed drawer overlaps the page at $drawerPanel")
         onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).assertExists()
-        onNodeWithTag(Back).assertIsDisplayed().assertIsNotEnabled()
-        onNodeWithTag(Forward).assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag(Back).assertDoesNotExist()
+        onNodeWithTag(Forward).assertDoesNotExist()
     }
 }

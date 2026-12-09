@@ -27,7 +27,10 @@ import com.letta.mobile.data.voice.host.v2.live.LiveStartResult
 import com.letta.mobile.data.voice.host.v2.live.LiveStateResult
 import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
+import computer.iroh.BiStream
 import computer.iroh.Connection
+import computer.iroh.SendStream
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.header
@@ -74,7 +77,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
-        val context = AtomicReference<LiveContext?>()
+        @Volatile var context: LiveContextSlot? = null
         val job = Job()
     }
 
@@ -167,8 +170,8 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                 ?.takeIf { it.agentId.toAgentId() == call.agent }?.conversationId?.toConversationId()
             val seededConversation = destination.seededConversation
             val conversation = seededConversation ?: appServer.conversations.conversationFor(call.agent, focused)
-            if (seededConversation == null && focused == conversation) {
-                prepareSelectedContext(call, conversation, context, appServer)
+            if (seededConversation == null) {
+                focused?.takeIf { it == conversation }?.let { prepareSelectedContext(call, it, context, appServer) }
             }
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)
@@ -192,16 +195,20 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         appServer: VoiceLiveAppServer,
     ) {
         if (System.getenv("BAKEN_LIVE_CONTEXT") != "1") return
-        val conversations = appServer.conversations as? AppServerVoiceConversations ?: return
+        val slot = LiveContextSlot()
+        call.context = slot
+        call.job.invokeOnCompletion { slot.cancel() }
+        val conversations = appServer.conversations as? AppServerVoiceConversations ?: return slot.fail()
+        val refresh = context.refreshFromConnection ?: return slot.fail()
         val request = LiveContextRequest(call.id, call.agent, conversation)
-        val refresh = context.refreshFromConnection ?: return
-        if (!request.mayRead(context)) return
+        if (!request.mayRead(context)) return slot.fail()
         val preparation = LiveContextPreparation(request, contextReadPermission(call, request, refresh))
         val prepare = scope.launch {
             val handoff = preparation.prepare(appServer.excerptDecision.evidenceSelection(call.agent)) { currentAccess ->
                 conversations.contextRows(call.agent, conversation, currentAccess)
             }
-            call.installContext(handoff)
+            val releasable = handoff?.takeIf { it.canRelease() }
+            if (slot.publish(releasable)) releasable?.observe("prepared")
         }
         call.job.invokeOnCompletion { prepare.cancel() }
     }
@@ -214,12 +221,6 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         val live = runCatching(refresh).getOrNull() ?: return@permission false
         if (live.authenticatedEndpointId != call.peer || !request.mayRead(live)) return@permission false
         current.get() === call && call.job.isActive && devices.isActive(call.peer, call.epoch)
-    }
-
-    private fun Call.installContext(handoff: LiveContext?) {
-        if (handoff?.canRelease() != true) return
-        handoff.observe("prepared")
-        context.set(handoff)
     }
 
     private fun end(call: Call) {
@@ -253,56 +254,101 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
+    private suspend fun openPreparedSession(call: Call, stream: SendStream): DefaultClientWebSocketSession? {
+        val result = call.context?.take()
+        if (result is LiveContextResult.Unavailable) {
+            reportContextFailure(stream, call.id, result.reason)
+            return null
+        }
+        val context = (result as? LiveContextResult.Ready)?.context
+        if (context != null && !context.canRelease()) {
+            reportContextFailure(stream, call.id, "expired_or_revoked")
+            return null
+        }
+        val session = openRelaySession(context)
+        if (context != null && !context.enqueue(session.outgoing)) {
+            try { reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed") }
+            finally { session.cancel() }
+            return null
+        }
+        return session
+    }
+
+    private suspend fun uploadAudio(
+        call: Call,
+        stream: BiStream,
+        session: DefaultClientWebSocketSession,
+        started: kotlin.time.TimeMark,
+    ) {
+        try {
+            call.seed?.let { seed ->
+                session.send(Frame.Text(realtimeSeed(seed)))
+                Telemetry.event(
+                    TAG, "live.seedSent", "callId" attr call.id.value,
+                    "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
+                )
+            }
+            IrohFrameCodec.readAll(stream.recv()) {
+                if (LiveVoiceDelegation.acceptsDeviceEvent(it)) session.send(Frame.Text(it))
+            }
+        } finally {
+            session.cancel()
+        }
+    }
+
+    private class IncomingRelay(
+        private val call: Call,
+        private val delegation: LiveVoiceDelegation,
+        private val started: kotlin.time.TimeMark,
+        private val toDevice: suspend (String) -> Unit,
+    ) {
+        val opening = LiveOpeningFilter(seeded = call.seed != null)
+        private var answered = false
+
+        suspend fun receive(session: DefaultClientWebSocketSession) {
+            for (frame in session.incoming) {
+                if (frame is Frame.Text) accept(frame.readText())
+            }
+        }
+
+        private suspend fun accept(raw: String) {
+            if (opening.drops(raw)) return
+            observeFirstResponse(raw)
+            if (!delegation.consume(raw)) toDevice(raw)
+        }
+
+        private fun observeFirstResponse(raw: String) {
+            if (answered) return
+            if (FIRST_RESPONSE.none { it in raw }) return
+            answered = true
+            Telemetry.event(
+                TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (call.seed != null),
+                "atMs" attr started.elapsedNow().inWholeMilliseconds,
+            )
+        }
+    }
+
+    private fun observeDroppedOpening(call: Call, opening: LiveOpeningFilter) {
+        if (opening.droppedFrames == 0) return
+        Telemetry.event(TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames)
+    }
+
     private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
-        val seed = call.seed
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
-            val context = call.context.getAndSet(null)?.takeIf { it.canRelease() }
-            val session = openRelaySession(context)
+            val session = openPreparedSession(call, stream.send()) ?: return@use
             val sendLock = Mutex()
             suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
             val delegation = LiveVoiceDelegation(
                 this, call.agent, conversation, turns, { session.send(Frame.Text(it)) }, ::toDevice,
             )
-            val upload = launch {
-                try {
-                    context?.enqueue(session.outgoing)
-                    if (seed != null) {
-                        session.send(Frame.Text(realtimeSeed(seed)))
-                        Telemetry.event(
-                            TAG, "live.seedSent", "callId" attr call.id.value,
-                            "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
-                        )
-                    }
-                    IrohFrameCodec.readAll(stream.recv()) {
-                        if (LiveVoiceDelegation.acceptsDeviceEvent(it)) session.send(Frame.Text(it))
-                    }
-                } finally {
-                    session.cancel()
-                }
-            }
-            val opening = LiveOpeningFilter(seeded = seed != null)
+            val upload = launch { uploadAudio(call, stream, session, started) }
+            val incoming = IncomingRelay(call, delegation, started, ::toDevice)
             try {
-                var answered = false
-                for (frame in session.incoming) if (frame is Frame.Text) {
-                    val raw = frame.readText()
-                    if (opening.drops(raw)) continue
-                    if (!answered && FIRST_RESPONSE.any { it in raw }) {
-                        answered = true
-                        Telemetry.event(
-                            TAG, "live.firstResponse", "callId" attr call.id.value, "seeded" attr (seed != null),
-                            "atMs" attr started.elapsedNow().inWholeMilliseconds,
-                        )
-                    }
-                    if (!delegation.consume(raw)) toDevice(raw)
-                }
+                incoming.receive(session)
             } finally {
-                if (opening.droppedFrames > 0) {
-                    Telemetry.event(
-                        TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames,
-                    )
-                }
+                observeDroppedOpening(call, incoming.opening)
                 delegation.cancel()
                 upload.cancel()
                 session.cancel()
@@ -311,9 +357,26 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     }
 }
 
-private fun LiveContext.enqueue(outgoing: SendChannel<Frame>) {
+private fun LiveContextSlot.fail() { publish(null) }
+
+private suspend fun reportContextFailure(stream: SendStream, call: VoiceCallId, reason: String) {
+    Telemetry.event(
+        TAG, "live.context.unavailable", "callId" attr call.value,
+        "reason" attr reason, level = Telemetry.Level.WARN,
+    )
+    IrohFrameCodec.write(stream, liveContextFailureFrame())
+}
+
+internal fun liveContextFailureFrame(): String = buildJsonObject {
+    put("type", "error")
+    putJsonObject("error") { put("code", com.letta.mobile.data.voice.host.HostVoiceErrorCode.CONTEXT_UNAVAILABLE.wire) }
+}.toString()
+
+private fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
     val frame = Frame.Text(frame())
-    if (canRelease() && outgoing.trySend(frame).isSuccess) observe("sent")
+    if (!canRelease() || !outgoing.trySend(frame).isSuccess) return false
+    observe("sent")
+    return true
 }
 
 private const val TAG = "VoiceLive"
