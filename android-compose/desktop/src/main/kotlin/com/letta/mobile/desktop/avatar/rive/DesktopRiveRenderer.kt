@@ -31,11 +31,18 @@ internal object DesktopRiveRenderer : RiveFrameRenderer {
         val bytes = checkNotNull(mascotBytes) { "mascot.riv is not on the classpath" }
         val scene = RiveDesktopScene.create()
         // A scene that failed after creation is released, not leaked.
-        runCatching { scene.load(bytes) }.onFailure { scene.close() }.getOrThrow()
+        runCatching { scene.load(bytes, MASCOT_SCENE_TARGET) }.onFailure { scene.close() }.getOrThrow()
         return scene
     }
 
     override fun encodePng(image: Image): ByteArray? = pngOfImage(image)
+
+    /**
+     * The mascot's state machine, named as the web and Android name it. Left unnamed, the bridge
+     * falls back from the file's default machine to its first one without a word - a second machine
+     * added to the file would silently become the mascot's.
+     */
+    internal val MASCOT_SCENE_TARGET = RiveSceneTarget(stateMachine = RiveAvatarContract.STATE_MACHINE)
 }
 
 /** Every live mascot on desktop: the shared frame pipeline over the native bridge. */
