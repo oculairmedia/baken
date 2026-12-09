@@ -361,6 +361,9 @@ fun RiveFrameSurface(
 
     val node = modifier
         .onSizeChanged { nodeSize = it }
+        // boundsInWindow is the node's visible part: intersected with every clipping ancestor (a
+        // scroll container, a clipped panel) and with the window, and empty once nothing is left.
+        // A placement change of any ancestor - a scroll, a drawer sliding - re-runs this.
         .onGloballyPositioned { visible.value = !it.boundsInWindow().isEmpty }
         .rivePointerInput(scene) { size }
     Canvas(node) {
