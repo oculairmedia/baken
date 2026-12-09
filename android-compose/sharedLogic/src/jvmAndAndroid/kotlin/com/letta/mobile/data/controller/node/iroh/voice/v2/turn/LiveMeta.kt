@@ -29,7 +29,14 @@ internal const val TITLE_CHARS = 80
 
 private val whitespace = Regex("\\s+")
 private val markup = Regex("[<>\\p{Cntrl}]")
-private val genericTitles = setOf("voice", "new conversation", "untitled", "default", "conversation")
+/** Titles that name no topic: the dedicated voice chat's own and the placeholders a client gives an unnamed chat. */
+private val genericTitles = setOf(
+    "voice",
+    "untitled",
+    "default",
+    "new conversation",
+    "conversation",
+)
 
 private fun isGenericTitle(title: String) = title.lowercase() in genericTitles
 
