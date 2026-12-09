@@ -111,4 +111,32 @@ class FrameMascotHostTest {
         assertNotNull(capture.capture(MascotIdentity.seeded("b")))
         assertEquals(1, renderer.scenes.size)
     }
+
+    // The warm capture scene must not outlive the host: the native renderer frees its GPU device
+    // and file cache only with its last scene.
+    @Test
+    fun closingReleasesTheWarmCaptureScene() = runTest {
+        val renderer = FakeRenderer()
+        val capture = FrameStillCapture(renderer)
+        assertNotNull(capture.capture(MascotIdentity.seeded("a")))
+        val warm = renderer.scenes.single()
+
+        capture.close()
+
+        assertTrue(warm.closed, "the warm scene is released")
+        assertNull(capture.capture(MascotIdentity.seeded("b")), "and nothing is captured after")
+        assertEquals(1, renderer.scenes.size, "so no scene is brought up again to leak")
+    }
+
+    @Test
+    fun closeAllReleasesEveryLiveScene() = runTest {
+        val renderer = FakeRenderer()
+        val host = FrameMascotHost(renderer)
+        val entry = assertNotNull(host.entry("agent-a", MascotIdentity.seeded("agent-a")))
+        entry.ensureLoaded()
+
+        host.closeAll()
+
+        assertTrue(renderer.scenes.all { it.closed }, "no scene outlives the host")
+    }
 }

@@ -20,8 +20,10 @@ import com.letta.mobile.ui.mascot.MascotEntry
 import com.letta.mobile.ui.mascot.MascotHost
 import com.letta.mobile.ui.mascot.MascotStills
 import com.letta.mobile.util.runCatchingCancellable
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -200,7 +202,14 @@ class FrameMascotHost(private val renderer: RiveFrameRenderer) : MascotHost {
             ).also { cachedStills = it }
         }
 
-    fun closeAll() = entries.closeAll()
+    /**
+     * Releases every live mascot's scene, then the still-capture scene: the native renderer frees
+     * its shared GPU device and file cache with its last scene, so none may outlive the host.
+     */
+    fun closeAll() {
+        entries.closeAll()
+        capture.close()
+    }
 }
 
 /**
@@ -212,19 +221,38 @@ class FrameMascotHost(private val renderer: RiveFrameRenderer) : MascotHost {
 internal class FrameStillCapture(private val renderer: RiveFrameRenderer) {
     private var scene: RiveFrameScene? = null
 
+    /** Set by [close], on the renderer's dispatcher: no capture brings a scene up after it. */
+    private var closed = false
+
     private companion object {
         /** One simulated settling frame. */
         val SETTLE_STEP = RiveFrameStep(MascotStills.FRAME_SECONDS)
     }
 
     /**
+     * Releases the warm scene for good. Without this it outlived every mascot, so the native
+     * renderer's scene count never reached zero and its shared GPU device and file cache were never
+     * freed. Runs on the renderer's dispatcher like every other call on the scene - queued behind a
+     * capture in flight rather than racing it - and a capture that runs after it renders nothing.
+     */
+    fun close() {
+        CoroutineScope(renderer.dispatcher).launch {
+            closed = true
+            val warm = scene ?: return@launch
+            scene = null
+            runCatching { warm.close() }.onFailure { println("[mascot] releasing the still-capture scene threw: $it") }
+        }
+    }
+
+    /**
      * [identity] as PNG: written into the capture scene, its state machine run
      * [MascotStills.SETTLE_FRAMES] simulated frames so the view-model bindings take effect, one
-     * frame rendered, encoded off the render thread.
+     * frame rendered, encoded off the render thread. Null once [close]d.
      */
     suspend fun capture(identity: MascotIdentity): ByteArray? {
         val size = MascotStills.SIZE_PX
         val image = withContext(renderer.dispatcher) {
+            if (closed) return@withContext null
             runCatching {
                 val warm = scene ?: renderer.createScene().also { scene = it }
                 RiveAvatarContract.applyIdentity(warm.inputSink, identity)
