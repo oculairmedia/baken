@@ -8,11 +8,14 @@ import com.letta.mobile.avatar.rive.RiveWriteSink
 import com.letta.mobile.ui.mascot.MascotStillStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -46,11 +49,13 @@ class FrameMascotHostTest {
     /** Whether the fake renderer can bring a scene up. */
     private enum class SceneBringUp { WORKS, FAILS }
 
-    private class FakeRenderer(private val bringUp: SceneBringUp = SceneBringUp.WORKS) : RiveFrameRenderer {
+    private class FakeRenderer(
+        private val bringUp: SceneBringUp = SceneBringUp.WORKS,
+        override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    ) : RiveFrameRenderer {
         val scenes = mutableListOf<RecordingScene>()
         override val available = true
         override val assetVersion = "test"
-        override val dispatcher: CoroutineDispatcher = Dispatchers.Unconfined
         override val stillStore: MascotStillStore? = null
 
         override fun createScene(): RiveFrameScene {
@@ -149,5 +154,23 @@ class FrameMascotHostTest {
         host.closeAll()
 
         assertTrue(renderer.scenes.all { it.closed }, "no scene outlives the host")
+    }
+
+    // A desktop close waits for the frame in flight on the render thread; closeAll queues the
+    // releases there instead of blocking the UI thread on them.
+    @Test
+    fun closeAllQueuesTheReleasesOnTheRendererInsteadOfWaiting() = runTest {
+        val renderer = FakeRenderer(dispatcher = StandardTestDispatcher(testScheduler))
+        val host = FrameMascotHost(renderer)
+        val entry = assertNotNull(host.entry("agent-a", MascotIdentity.seeded("agent-a")))
+        entry.ensureLoaded()
+        val scene = renderer.scenes.single()
+
+        host.closeAll()
+        assertFalse(scene.closed, "closeAll returns before the renderer has run the release")
+        assertNull((entry as FrameMascotEntry).scene, "though the entry lets go of the scene at once")
+
+        runCurrent()
+        assertTrue(scene.closed, "the release runs on the renderer, in turn")
     }
 }

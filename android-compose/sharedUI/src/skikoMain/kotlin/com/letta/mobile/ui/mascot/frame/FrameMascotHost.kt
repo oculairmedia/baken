@@ -145,9 +145,19 @@ class FrameMascotEntry private constructor(
 
     override fun writeIdentity(identity: MascotIdentity) = RiveAvatarContract.applyIdentity(sink.sink, identity)
 
+    /**
+     * Releases the scene without waiting for it: the close is queued on the renderer's dispatcher,
+     * behind any frame already there. On desktop a close waits for an in-flight GPU readback, and
+     * the UI thread must not; the dispatcher runs one task at a time in order, so releases still
+     * happen in the order they were asked for.
+     */
     override fun dispose() {
-        scene?.close()
+        val released = scene ?: return
         scene = null
+        sink.detach()
+        CoroutineScope(renderer.dispatcher).launch {
+            runCatching { released.close() }.onFailure { println("[mascot] releasing a scene threw: $it") }
+        }
     }
 }
 
@@ -204,7 +214,9 @@ class FrameMascotHost(private val renderer: RiveFrameRenderer) : MascotHost {
 
     /**
      * Releases every live mascot's scene, then the still-capture scene: the native renderer frees
-     * its shared GPU device and file cache with its last scene, so none may outlive the host.
+     * its shared GPU device and file cache with its last scene, so none may outlive the host. The
+     * releases are queued on the renderer's dispatcher in that order and this returns at once,
+     * never blocking the UI thread behind a frame's readback.
      */
     fun closeAll() {
         entries.closeAll()
