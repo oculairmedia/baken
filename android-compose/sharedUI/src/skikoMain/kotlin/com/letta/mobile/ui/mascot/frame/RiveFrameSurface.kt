@@ -41,6 +41,19 @@ private val ONION_COOL = Color(0.353f, 0.588f, 1f)
 private val ONION_WARM = Color(1f, 0.588f, 0.235f)
 
 /**
+ * The most frames per second a live mascot is worth drawing. A moving companion is a small avatar
+ * beside a conversation; a desktop render is a full GPU round trip (the native draw, its blocking
+ * readback and the copy back into Skia - see [RiveRenderTarget.renderFrame]), so at display
+ * refresh - 60 Hz, 144 Hz - the mascot alone keeps the GPU busy for the whole minutes-long turn
+ * it animates through ([com.letta.mobile.ui.mascot.mascotAtWork]). Half the frames, a still-perfect
+ * avatar: nothing in the scene needs more than this to read as alive.
+ */
+internal const val MASCOT_MAX_FRAMES_PER_SECOND = 30
+
+/** The cap as the frame loop's interval: the nanoseconds between two drawn frames. */
+internal const val MASCOT_MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / MASCOT_MAX_FRAMES_PER_SECOND
+
+/**
  * Holds the ghost frames. The Skia images are owned here and closed on eviction: a ghost outlives
  * the two-slot rotation the live frame uses, so it cannot borrow one of those images.
  */
@@ -144,16 +157,28 @@ private class RiveRenderTarget(
  * minimised window stops the frame clock itself), and nothing while the scene is
  * [RiveFrameScene.settled] - its last advance left nothing to play - until an input write or a
  * pointer event [RiveFrameScene.wake]s it. The last frame stays on screen meanwhile.
+ *
+ * Frames also come no faster than [MASCOT_MIN_FRAME_INTERVAL_NANOS]: vsyncs that arrive sooner are
+ * dropped. A dropped frame costs nothing - the next drawn frame advances the scene to its own
+ * absolute time (see [RiveFrameScene.advanceTo]), so the animation keeps real time and only its
+ * sample rate drops, and the first frame after the loop (or after it paused: out of sight, or
+ * settled) is always drawn, so the mascot never appears late.
  */
 internal suspend fun RiveFrameScene.playFrames(visible: State<Boolean>, frame: suspend (nowNanos: Long) -> Unit) {
     resume()
+    var drawnAt: Long? = null
     while (true) {
         if (!visible.value) {
             snapshotFlow { visible.value }.first { it }
             resume()
         }
         if (settled) awaitMotion()
-        frame(withFrameNanos { it })
+        val now = withFrameNanos { it }
+        val last = drawnAt
+        if (last == null || now - last >= MASCOT_MIN_FRAME_INTERVAL_NANOS) {
+            drawnAt = now
+            frame(now)
+        }
     }
 }
 
