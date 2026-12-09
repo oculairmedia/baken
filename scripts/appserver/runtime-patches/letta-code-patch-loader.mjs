@@ -3489,7 +3489,8 @@ function patchLettaCodeSource(raw, path, warn) {
  * @returns {string}
  */
 export function patchIdsDigest(ids) {
-  return createHash("sha256").update([...ids].sort().join("\n"), "utf8").digest("hex");
+  const ordered = [...ids].sort((left, right) => Number(left > right) - Number(left < right));
+  return createHash("sha256").update(ordered.join("\n"), "utf8").digest("hex");
 }
 
 /**

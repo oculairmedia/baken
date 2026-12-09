@@ -33,6 +33,7 @@ test("ids digest: sha256 of the sorted ids joined by newlines, whatever order th
   assert.equal(patchIdsDigest(["beta", "gamma", "alpha"]), expected);
   assert.notEqual(patchIdsDigest(["alpha", "beta"]), expected);
   assert.equal(patchIdsDigest([]), sha256(""));
+  assert.equal(patchIdsDigest(["z", "a", "Z", "a"]), sha256("Z\na\na\nz"));
 });
 
 test("ids digest: one id per applied patch, named by its step", () => {

@@ -82,6 +82,7 @@ actual_node=$("$NODE18" --version)
 [[ "$actual_node" = "$EXPECT_NODE_VERSION" ]] ||
   { echo "::error::node is $actual_node, the device ships $EXPECT_NODE_VERSION"; exit 1; }
 [[ -f "$LETTA_JS" ]] || { echo "::error::letta.js missing at $LETTA_JS (stage the tree first)"; exit 1; }
+"$NODE18" --test "$HERE/tempdir.test.cjs"
 PRELOADS=("$HERE/android-platform-emulation.cjs")
 for preload in node18-compat.cjs regexp-polyfill.cjs android-network-polyfill.cjs child-node.cjs; do
   [[ -f "$PROJECT/$preload" ]] || { echo "::error::shipped preload $preload missing from the staged tree"; exit 1; }
@@ -120,6 +121,7 @@ EOF
 # No LETTA_CODE_VISION_MODEL_IDS match for the served model: vision must come from the fake's
 # /api/v0/models, as it does from the on-device bridge (letta-mobile-by4vm.121).
 export HOME="$WORK/home" TMPDIR="$WORK/tmp" TMP="$WORK/tmp" TEMP="$WORK/tmp" SHELL=/bin/sh NO_COLOR=1 \
+  LETTA_ANDROID_RUNTIME_TMPDIR="$WORK/tmp" \
   LETTA_LOCAL_BACKEND_EXPERIMENTAL=1 LETTA_LOCAL_BACKEND_DIR="$WORK/backend" LETTA_LOCAL_BACKEND_EXECUTOR=pi \
   UV_USE_IO_URING=0 UV_THREADPOOL_SIZE=2 LETTA_COMPAT_TRACE=1 \
   LMSTUDIO_BASE_URL="http://127.0.0.1:$LLM_PORT/v1" LMSTUDIO_API_KEY=lm-studio \
