@@ -54031,15 +54031,6 @@ public abstract interface class com/letta/mobile/data/runtime/ConversationRowsSo
 	public abstract fun newestRows (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/letta/mobile/data/runtime/DeliveryFailureNotices {
-	public static final field DELIVERY_UNCONFIRMED_KIND Ljava/lang/String;
-	public static final field DELIVERY_UNCONFIRMED_MESSAGE Ljava/lang/String;
-	public static final field DEVICE_OFFLINE_MESSAGE Ljava/lang/String;
-	public static final field ENQUEUE_FAILED_KIND Ljava/lang/String;
-	public static final field INSTANCE Lcom/letta/mobile/data/runtime/DeliveryFailureNotices;
-	public final fun enqueueFailedMessage (Ljava/lang/String;)Ljava/lang/String;
-}
-
 public final class com/letta/mobile/data/runtime/DurableTurnDelivery {
 	public static final field Companion Lcom/letta/mobile/data/runtime/DurableTurnDelivery$Companion;
 	public fun <init> ()V
@@ -54863,6 +54854,15 @@ public final class com/letta/mobile/data/runtime/TurnSessionLossCutOffKt {
 public final class com/letta/mobile/data/runtime/WorkingDirectoryScopeKey {
 	public static final field INSTANCE Lcom/letta/mobile/data/runtime/WorkingDirectoryScopeKey;
 	public final fun of (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/runtime/delivery/DeliveryFailureNotices {
+	public static final field DELIVERY_UNCONFIRMED_KIND Ljava/lang/String;
+	public static final field DELIVERY_UNCONFIRMED_MESSAGE Ljava/lang/String;
+	public static final field DEVICE_OFFLINE_MESSAGE Ljava/lang/String;
+	public static final field ENQUEUE_FAILED_KIND Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/runtime/delivery/DeliveryFailureNotices;
+	public final fun enqueueFailedMessage (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/runtime/host/JvmLocalAppServerLauncher : com/letta/mobile/data/runtime/host/LocalAppServerLauncher {
@@ -89420,21 +89420,6 @@ public final class com/letta/mobile/ui/chat/session/ClientCommandSessionPort : c
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
-public final class com/letta/mobile/ui/chat/session/ComposerDraftAutosave {
-	public static final field Companion Lcom/letta/mobile/ui/chat/session/ComposerDraftAutosave$Companion;
-	public static final field WRITE_DEBOUNCE_MS J
-	public fun <init> (Lcom/letta/mobile/data/shellstate/HostComposerDrafts;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)V
-	public final fun clear ()V
-	public final fun getUntouched ()Z
-	public final fun onSendSucceeded (J)V
-	public final fun onSent ()J
-	public final fun onTextChanged (Ljava/lang/String;)V
-	public final fun saved (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class com/letta/mobile/ui/chat/session/ComposerDraftAutosave$Companion {
-}
-
 public final class com/letta/mobile/ui/chat/session/ConversationModelBackend {
 	public static final field Companion Lcom/letta/mobile/ui/chat/session/ConversationModelBackend$Companion;
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/repository/modelcontrol/ConversationEffortGateway;)V
@@ -89832,6 +89817,21 @@ public final class com/letta/mobile/ui/chat/session/TimelineSyncLoopSession : co
 public final class com/letta/mobile/ui/chat/session/VoiceModeTelemetryKt {
 	public static final fun getLiveCallTelemetry ()Lcom/letta/mobile/data/voice/live/call/LiveCallTrace;
 	public static final fun getVoiceModeTelemetry ()Lcom/letta/mobile/data/voice/session/telemetry/VoiceTelemetrySink;
+}
+
+public final class com/letta/mobile/ui/chat/session/drafts/ComposerDraftAutosave {
+	public static final field Companion Lcom/letta/mobile/ui/chat/session/drafts/ComposerDraftAutosave$Companion;
+	public static final field WRITE_DEBOUNCE_MS J
+	public fun <init> (Lcom/letta/mobile/data/shellstate/HostComposerDrafts;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun clear ()V
+	public final fun getUntouched ()Z
+	public final fun onSendSucceeded (J)V
+	public final fun onSent ()J
+	public final fun onTextChanged (Ljava/lang/String;)V
+	public final fun saved (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/ui/chat/session/drafts/ComposerDraftAutosave$Companion {
 }
 
 public final class com/letta/mobile/ui/common/GroupPosition : java/lang/Enum {

@@ -1738,6 +1738,22 @@ sealed interface com.letta.mobile.ui.shell.workspace/ShellWindowChrome { // com.
     }
 }
 
+abstract class <#A: com.letta.mobile.ui.mascot.frame/RiveFrameScene> com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer : com.letta.mobile.ui.mascot.frame/RiveFrameRenderer { // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer|null[0]
+    constructor <init>(kotlin/Function0<kotlin/ByteArray?>) // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.<init>|<init>(kotlin.Function0<kotlin.ByteArray?>){}[0]
+
+    abstract val runtimeAvailable // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.runtimeAvailable|{}runtimeAvailable[0]
+        abstract fun <get-runtimeAvailable>(): kotlin/Boolean // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.runtimeAvailable.<get-runtimeAvailable>|<get-runtimeAvailable>(){}[0]
+    open val assetVersion // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.assetVersion|{}assetVersion[0]
+        open fun <get-assetVersion>(): kotlin/String // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.assetVersion.<get-assetVersion>|<get-assetVersion>(){}[0]
+    open val available // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.available|{}available[0]
+        open fun <get-available>(): kotlin/Boolean // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.available.<get-available>|<get-available>(){}[0]
+
+    abstract fun fingerprint(kotlin/ByteArray): kotlin/String // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.fingerprint|fingerprint(kotlin.ByteArray){}[0]
+    abstract fun loadMascot(#A, kotlin/ByteArray) // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.loadMascot|loadMascot(1:0;kotlin.ByteArray){}[0]
+    abstract fun openScene(): #A // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.openScene|openScene(){}[0]
+    open fun createScene(): com.letta.mobile.ui.mascot.frame/RiveFrameScene // com.letta.mobile.ui.mascot.frame/BundledRiveFrameRenderer.createScene|createScene(){}[0]
+}
+
 abstract class com.letta.mobile.ui.mascot.frame/RiveFrameScene { // com.letta.mobile.ui.mascot.frame/RiveFrameScene|null[0]
     constructor <init>() // com.letta.mobile.ui.mascot.frame/RiveFrameScene.<init>|<init>(){}[0]
 
@@ -14108,6 +14124,7 @@ final val com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMar
 final val com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownDocumentState$stableprop // com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownDocumentState$stableprop|#static{}com_letta_mobile_ui_markdown_StreamingMarkdownDocumentState$stableprop[0]
 final val com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownPartition$stableprop // com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownPartition$stableprop|#static{}com_letta_mobile_ui_markdown_StreamingMarkdownPartition$stableprop[0]
 final val com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownRenderPlan$stableprop // com.letta.mobile.ui.markdown/com_letta_mobile_ui_markdown_StreamingMarkdownRenderPlan$stableprop|#static{}com_letta_mobile_ui_markdown_StreamingMarkdownRenderPlan$stableprop[0]
+final val com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop|#static{}com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop[0]
 final val com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop|#static{}com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop[0]
 final val com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop|#static{}com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop[0]
 final val com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop|#static{}com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop[0]
@@ -15300,6 +15317,7 @@ final fun com.letta.mobile.ui.markdown/splitMarkdownBlocks(kotlin/String): kotli
 final fun com.letta.mobile.ui.markdown/tailHasOpenBlockFence(kotlin/String): kotlin/Boolean // com.letta.mobile.ui.markdown/tailHasOpenBlockFence|tailHasOpenBlockFence(kotlin.String){}[0]
 final fun com.letta.mobile.ui.mascot.frame/ProvideFrameMascots(com.letta.mobile.ui.mascot.frame/RiveFrameRenderer, com.letta.mobile.ui.mascot/MascotIdentityRegistry, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.mascot.frame/ProvideFrameMascots|ProvideFrameMascots(com.letta.mobile.ui.mascot.frame.RiveFrameRenderer;com.letta.mobile.ui.mascot.MascotIdentityRegistry;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.mascot.frame/RiveFrameSurface(com.letta.mobile.ui.mascot.frame/RiveFrameScene, kotlinx.coroutines/CoroutineDispatcher, androidx.compose.ui/Modifier?, kotlin/Boolean, kotlin/Function1<kotlin/Double, kotlin/Unit>?, com.letta.mobile.ui.mascot.frame/RiveOnionSkin?, kotlin/Function1<kotlin/Throwable, kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.mascot.frame/RiveFrameSurface|RiveFrameSurface(com.letta.mobile.ui.mascot.frame.RiveFrameScene;kotlinx.coroutines.CoroutineDispatcher;androidx.compose.ui.Modifier?;kotlin.Boolean;kotlin.Function1<kotlin.Double,kotlin.Unit>?;com.letta.mobile.ui.mascot.frame.RiveOnionSkin?;kotlin.Function1<kotlin.Throwable,kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop_getter|com_letta_mobile_ui_mascot_frame_BundledRiveFrameRenderer$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop_getter|com_letta_mobile_ui_mascot_frame_FrameMascotEntry$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop_getter|com_letta_mobile_ui_mascot_frame_FrameMascotHost$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mascot.frame/com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop_getter|com_letta_mobile_ui_mascot_frame_RiveDeviceFailure$stableprop_getter(){}[0]

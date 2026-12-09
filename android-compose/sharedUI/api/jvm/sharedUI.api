@@ -5334,6 +5334,20 @@ public final class com/letta/mobile/ui/mascot/NoMascotHost : com/letta/mobile/ui
 	public fun getStills ()Lcom/letta/mobile/ui/mascot/MascotStills;
 }
 
+public abstract class com/letta/mobile/ui/mascot/frame/BundledRiveFrameRenderer : com/letta/mobile/ui/mascot/frame/RiveFrameRenderer {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun createScene ()Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;
+	protected abstract fun fingerprint ([B)Ljava/lang/String;
+	public fun getAssetVersion ()Ljava/lang/String;
+	public fun getAvailable ()Z
+	protected abstract fun getRuntimeAvailable ()Z
+	protected abstract fun loadMascot (Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;[B)V
+	protected abstract fun openScene ()Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;
+	public fun post (Lkotlin/jvm/functions/Function0;)V
+	public fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/ui/mascot/frame/FrameMascotEntry : com/letta/mobile/ui/mascot/MascotEntry {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/ui/mascot/frame/RiveFrameRenderer;Lcom/letta/mobile/avatar/core/model/MascotIdentity;)V

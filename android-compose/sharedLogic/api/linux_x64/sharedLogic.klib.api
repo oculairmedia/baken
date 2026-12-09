@@ -80466,6 +80466,24 @@ final class com.letta.mobile.ui.chat.render/TimelineProjection { // com.letta.mo
     final fun toString(): kotlin/String // com.letta.mobile.ui.chat.render/TimelineProjection.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave { // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave|null[0]
+    constructor <init>(com.letta.mobile.data.shellstate/HostComposerDrafts, kotlin/String, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.<init>|<init>(com.letta.mobile.data.shellstate.HostComposerDrafts;kotlin.String;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val untouched // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.untouched|{}untouched[0]
+        final fun <get-untouched>(): kotlin/Boolean // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.untouched.<get-untouched>|<get-untouched>(){}[0]
+
+    final fun clear() // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.clear|clear(){}[0]
+    final fun onSendSucceeded(kotlin/Long) // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.onSendSucceeded|onSendSucceeded(kotlin.Long){}[0]
+    final fun onSent(): kotlin/Long // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.onSent|onSent(){}[0]
+    final fun onTextChanged(kotlin/String) // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.onTextChanged|onTextChanged(kotlin.String){}[0]
+    final suspend fun saved(): kotlin/String? // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.saved|saved(){}[0]
+
+    final object Companion { // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.Companion|null[0]
+        final const val WRITE_DEBOUNCE_MS // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS|{}WRITE_DEBOUNCE_MS[0]
+            final fun <get-WRITE_DEBOUNCE_MS>(): kotlin/Long // com.letta.mobile.ui.chat.session.drafts/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS.<get-WRITE_DEBOUNCE_MS>|<get-WRITE_DEBOUNCE_MS>(){}[0]
+    }
+}
+
 final class com.letta.mobile.ui.chat.session/ChatApprovalAnswer { // com.letta.mobile.ui.chat.session/ChatApprovalAnswer|null[0]
     constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin/Boolean, kotlin/String?, kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.runtime/ApprovalBinding? = ...) // com.letta.mobile.ui.chat.session/ChatApprovalAnswer.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Boolean;kotlin.String?;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.runtime.ApprovalBinding?){}[0]
 
@@ -81258,24 +81276,6 @@ final class com.letta.mobile.ui.chat.session/ClientCommandSessionPort : com.lett
         final fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.chat.recompile/RecompileStatus> // com.letta.mobile.ui.chat.session/ClientCommandSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
     final val uiState // com.letta.mobile.ui.chat.session/ClientCommandSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.render/ChatUiState> // com.letta.mobile.ui.chat.session/ClientCommandSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
-}
-
-final class com.letta.mobile.ui.chat.session/ComposerDraftAutosave { // com.letta.mobile.ui.chat.session/ComposerDraftAutosave|null[0]
-    constructor <init>(com.letta.mobile.data.shellstate/HostComposerDrafts, kotlin/String, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.<init>|<init>(com.letta.mobile.data.shellstate.HostComposerDrafts;kotlin.String;kotlinx.coroutines.CoroutineScope){}[0]
-
-    final val untouched // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.untouched|{}untouched[0]
-        final fun <get-untouched>(): kotlin/Boolean // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.untouched.<get-untouched>|<get-untouched>(){}[0]
-
-    final fun clear() // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.clear|clear(){}[0]
-    final fun onSendSucceeded(kotlin/Long) // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.onSendSucceeded|onSendSucceeded(kotlin.Long){}[0]
-    final fun onSent(): kotlin/Long // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.onSent|onSent(){}[0]
-    final fun onTextChanged(kotlin/String) // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.onTextChanged|onTextChanged(kotlin.String){}[0]
-    final suspend fun saved(): kotlin/String? // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.saved|saved(){}[0]
-
-    final object Companion { // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.Companion|null[0]
-        final const val WRITE_DEBOUNCE_MS // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS|{}WRITE_DEBOUNCE_MS[0]
-            final fun <get-WRITE_DEBOUNCE_MS>(): kotlin/Long // com.letta.mobile.ui.chat.session/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS.<get-WRITE_DEBOUNCE_MS>|<get-WRITE_DEBOUNCE_MS>(){}[0]
-    }
 }
 
 final class com.letta.mobile.ui.chat.session/ConversationModelBackend { // com.letta.mobile.ui.chat.session/ConversationModelBackend|null[0]
@@ -88621,6 +88621,19 @@ final object com.letta.mobile.data.runs/RunFormat { // com.letta.mobile.data.run
     final fun summaryLine(com.letta.mobile.data.model/Run): kotlin/String // com.letta.mobile.data.runs/RunFormat.summaryLine|summaryLine(com.letta.mobile.data.model.Run){}[0]
 }
 
+final object com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices { // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices|null[0]
+    final const val DELIVERY_UNCONFIRMED_KIND // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND|{}DELIVERY_UNCONFIRMED_KIND[0]
+        final fun <get-DELIVERY_UNCONFIRMED_KIND>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND.<get-DELIVERY_UNCONFIRMED_KIND>|<get-DELIVERY_UNCONFIRMED_KIND>(){}[0]
+    final const val DELIVERY_UNCONFIRMED_MESSAGE // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE|{}DELIVERY_UNCONFIRMED_MESSAGE[0]
+        final fun <get-DELIVERY_UNCONFIRMED_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE.<get-DELIVERY_UNCONFIRMED_MESSAGE>|<get-DELIVERY_UNCONFIRMED_MESSAGE>(){}[0]
+    final const val DEVICE_OFFLINE_MESSAGE // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE|{}DEVICE_OFFLINE_MESSAGE[0]
+        final fun <get-DEVICE_OFFLINE_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE.<get-DEVICE_OFFLINE_MESSAGE>|<get-DEVICE_OFFLINE_MESSAGE>(){}[0]
+    final const val ENQUEUE_FAILED_KIND // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.ENQUEUE_FAILED_KIND|{}ENQUEUE_FAILED_KIND[0]
+        final fun <get-ENQUEUE_FAILED_KIND>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.ENQUEUE_FAILED_KIND.<get-ENQUEUE_FAILED_KIND>|<get-ENQUEUE_FAILED_KIND>(){}[0]
+
+    final fun enqueueFailedMessage(kotlin/String?): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.enqueueFailedMessage|enqueueFailedMessage(kotlin.String?){}[0]
+}
+
 final object com.letta.mobile.data.runtime/ApprovalRelay { // com.letta.mobile.data.runtime/ApprovalRelay|null[0]
     final const val AGENT_ID // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID|{}AGENT_ID[0]
         final fun <get-AGENT_ID>(): kotlin/String // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID.<get-AGENT_ID>|<get-AGENT_ID>(){}[0]
@@ -88639,19 +88652,6 @@ final object com.letta.mobile.data.runtime/ApprovalRelay { // com.letta.mobile.d
     final fun decodeApprovals(kotlinx.serialization.json/JsonElement?): kotlin.collections/List<com.letta.mobile.data.runtime/PendingApprovalDetails> // com.letta.mobile.data.runtime/ApprovalRelay.decodeApprovals|decodeApprovals(kotlinx.serialization.json.JsonElement?){}[0]
     final fun encodeApprovals(kotlin.collections/List<com.letta.mobile.data.runtime/PendingApprovalDetails>): kotlinx.serialization.json/JsonArray // com.letta.mobile.data.runtime/ApprovalRelay.encodeApprovals|encodeApprovals(kotlin.collections.List<com.letta.mobile.data.runtime.PendingApprovalDetails>){}[0]
     final fun encodeFrame(com.letta.mobile.data.runtime/RelayedPendingApprovals, kotlin/String): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.runtime/ApprovalRelay.encodeFrame|encodeFrame(com.letta.mobile.data.runtime.RelayedPendingApprovals;kotlin.String){}[0]
-}
-
-final object com.letta.mobile.data.runtime/DeliveryFailureNotices { // com.letta.mobile.data.runtime/DeliveryFailureNotices|null[0]
-    final const val DELIVERY_UNCONFIRMED_KIND // com.letta.mobile.data.runtime/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND|{}DELIVERY_UNCONFIRMED_KIND[0]
-        final fun <get-DELIVERY_UNCONFIRMED_KIND>(): kotlin/String // com.letta.mobile.data.runtime/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND.<get-DELIVERY_UNCONFIRMED_KIND>|<get-DELIVERY_UNCONFIRMED_KIND>(){}[0]
-    final const val DELIVERY_UNCONFIRMED_MESSAGE // com.letta.mobile.data.runtime/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE|{}DELIVERY_UNCONFIRMED_MESSAGE[0]
-        final fun <get-DELIVERY_UNCONFIRMED_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE.<get-DELIVERY_UNCONFIRMED_MESSAGE>|<get-DELIVERY_UNCONFIRMED_MESSAGE>(){}[0]
-    final const val DEVICE_OFFLINE_MESSAGE // com.letta.mobile.data.runtime/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE|{}DEVICE_OFFLINE_MESSAGE[0]
-        final fun <get-DEVICE_OFFLINE_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE.<get-DEVICE_OFFLINE_MESSAGE>|<get-DEVICE_OFFLINE_MESSAGE>(){}[0]
-    final const val ENQUEUE_FAILED_KIND // com.letta.mobile.data.runtime/DeliveryFailureNotices.ENQUEUE_FAILED_KIND|{}ENQUEUE_FAILED_KIND[0]
-        final fun <get-ENQUEUE_FAILED_KIND>(): kotlin/String // com.letta.mobile.data.runtime/DeliveryFailureNotices.ENQUEUE_FAILED_KIND.<get-ENQUEUE_FAILED_KIND>|<get-ENQUEUE_FAILED_KIND>(){}[0]
-
-    final fun enqueueFailedMessage(kotlin/String?): kotlin/String // com.letta.mobile.data.runtime/DeliveryFailureNotices.enqueueFailedMessage|enqueueFailedMessage(kotlin.String?){}[0]
 }
 
 final object com.letta.mobile.data.runtime/LocalRuntimeProviderAuth { // com.letta.mobile.data.runtime/LocalRuntimeProviderAuth|null[0]
