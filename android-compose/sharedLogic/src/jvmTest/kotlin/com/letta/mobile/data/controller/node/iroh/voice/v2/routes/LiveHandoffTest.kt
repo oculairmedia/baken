@@ -114,6 +114,17 @@ class LiveHandoffTest {
         assertNotNull(parseTranscript(rows(good)))
         assertNull(parseTranscript(rows(good, """{"role":"assistant","content":"no id"}""")), "missing id")
         assertNull(parseTranscript(rows(good, """{"id":"bad id!","role":"assistant","content":"bad id"}""")), "id outside the contract")
-        assertNotNull(parseTranscript(rows(good, """{"role":"system","content":"ignored, so no id needed"}""")), "unsupported rows are ignored")
+        val system = """{"role":"system","content":"ignored, so no id needed"}"""
+        assertNotNull(parseTranscript(rows(good, system)), "unsupported rows are ignored")
+    }
+
+    @Test fun theNewestNonBlankCompactionSummaryIsTheOneUsed() {
+        fun summary(id: String, text: String) = """{"id":"$id","message_type":"summary_message","summary":"$text"}"""
+        // listed newest first, as the App Server returns them
+        val rows = kotlinx.serialization.json.Json.parseToJsonElement(
+            listOf(summary("s2", "   "), summary("s1", "Newest real summary."), summary("s0", "Older summary."))
+                .joinToString(",", "[", "]"),
+        ) as kotlinx.serialization.json.JsonArray
+        assertEquals("Newest real summary.", parseTranscript(rows)?.compaction)
     }
 }

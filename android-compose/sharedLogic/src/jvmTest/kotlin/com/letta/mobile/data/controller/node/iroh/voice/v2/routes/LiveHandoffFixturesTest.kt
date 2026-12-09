@@ -73,7 +73,8 @@ class LiveHandoffFixturesTest {
             val frame = frameOf(prepared(fixture))
             val seen = text(frame)
             for (needle in fixture.mustKeep) assertTrue(seen.contains(needle), "${fixture.name} lost '$needle'\n$seen")
-            assertTrue(estimateTokens(seen) <= ContextBudget.DEFAULT.maxTokens.count, "${fixture.name} handoff is ${estimateTokens(seen)} tokens")
+            val tokens = estimateTokens(seen)
+            assertTrue(tokens <= ContextBudget.DEFAULT.maxTokens.count, "${fixture.name} handoff is $tokens tokens")
             val spoken = listOfNotNull(frame["agent_name"], frame["persona"], frame["summary"], frame["evidence"])
                 .sumOf { estimateTokens(it.jsonPrimitive.content) }
             assertTrue(spoken <= SPOKEN_BUDGET_TOKENS, "${fixture.name}: $spoken tokens in the frame")

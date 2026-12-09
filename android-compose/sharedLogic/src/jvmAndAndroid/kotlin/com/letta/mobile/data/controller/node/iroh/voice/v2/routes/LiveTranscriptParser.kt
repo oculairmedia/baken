@@ -14,18 +14,13 @@ internal enum class TranscriptPart { User, Assistant, Compaction, Other }
 
 /** Unsupported rows are ignored. A malformed user or assistant row invalidates the handoff. */
 internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
-    var compaction: String? = null
-    val spans = mutableListOf<TranscriptSpan>()
-    for (row in snapshot.asReversed().filterIsInstance<JsonObject>()) {
-        val part = transcriptPart(row)
-        if (part == TranscriptPart.Other) continue
-        if (part == TranscriptPart.Compaction) {
-            compaction = compaction ?: row.string("summary")?.takeIf { it.isNotBlank() }
-            continue
-        }
-        val message = row.string("id")?.takeIf(idPattern::matches) ?: return null
-        spanOf(row, part, message)?.let(spans::add)
-    }
+    val rows = snapshot.asReversed().filterIsInstance<JsonObject>().map { it to transcriptPart(it) }
+    // Rows are oldest first here, so the last non-blank summary is the newest, which stands in for everything before it.
+    val compaction = rows.filter { it.second == TranscriptPart.Compaction }
+        .mapNotNull { it.first.string("summary")?.takeIf(String::isNotBlank) }.lastOrNull()
+    val speech = rows.filter { it.second == TranscriptPart.User || it.second == TranscriptPart.Assistant }
+    val ids = speech.map { (row, _) -> row.string("id")?.takeIf(idPattern::matches) ?: return null }
+    val spans = speech.zip(ids).mapNotNull { (row, id) -> spanOf(row.first, row.second, id) }
     return LiveTranscript(spans, compaction)
 }
 

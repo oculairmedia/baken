@@ -240,7 +240,8 @@ class LiveContextTest {
             }
         }
         val baseline = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
-        val prepared = LiveContextPreparation(request, { true }).prepare(LiveSources({ rows }, selection = slow.evidenceSelection(request.agent)))
+        val slowSources = LiveSources({ rows }, selection = slow.evidenceSelection(request.agent))
+        val prepared = LiveContextPreparation(request, { true }).prepare(slowSources)
         assertEquals(baseline.frame(), prepared?.frame())
     }
 
