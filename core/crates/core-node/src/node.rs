@@ -426,6 +426,23 @@ fn open_membership<S: Store + 'static>(
     })
 }
 
+/// Resumes one actor per agent log the store already holds.
+async fn resume_actors<S: Store + 'static>(
+    runtime: &Runtime,
+    inner: &Arc<Inner<S>>,
+) -> Result<(), NodeError> {
+    let logs = inner.store.read(|txn| txn.logs())?;
+    let starter = Arc::clone(inner);
+    runtime
+        .spawn(async move {
+            for log_id in logs {
+                starter.actor(log_id).send(Command::Resume);
+            }
+        })
+        .await
+        .map_err(|_| NodeError::Stopped)
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Starts a node on its own tokio runtime: membership from the configured ops, the catalog on
     /// `store`, and the node's actors (one per agent log the store already holds).
@@ -478,16 +495,7 @@ impl<S: Store + 'static> Node<S> {
             moves: Mutex::new(BTreeMap::new()),
             backend_jobs: backend_lease.jobs(),
         });
-        let logs = inner.store.read(|txn| txn.logs())?;
-        let starter = Arc::clone(&inner);
-        runtime
-            .spawn(async move {
-                for log_id in logs {
-                    starter.actor(log_id).send(Command::Resume);
-                }
-            })
-            .await
-            .map_err(|_| NodeError::Stopped)?;
+        resume_actors(&runtime, &inner).await?;
         Ok(Self {
             inner,
             runtime: Some(runtime),
