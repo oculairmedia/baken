@@ -336,7 +336,8 @@ class ChatSendCoordinator(
         val connected = queueTurns.ensureConnected(config, clientVersion)
         Telemetry.event("IrohTrace", "coordinator.ensureConnected.done", "conversationId" attr conversationId, "connected" attr connected)
         if (!connected) {
-            foreground.sendFailed(ConversationId(conversationId), "Chat channel is not connected")
+            // The device has no link to its host: the message never left, so say so plainly.
+            foreground.sendFailed(ConversationId(conversationId), TurnFailureNotices.DEVICE_OFFLINE_MESSAGE)
             timer.stop("accepted" attr false, "reason" attr "not_connected")
             return
         }

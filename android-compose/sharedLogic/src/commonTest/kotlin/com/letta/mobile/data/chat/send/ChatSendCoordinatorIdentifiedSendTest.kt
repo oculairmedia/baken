@@ -191,7 +191,7 @@ internal class ChatSendCoordinatorIdentifiedSendTest : ChatSendCoordinatorConver
         val offline = OfflineTransport(FakeChannelTransport(mutableListOf(true)))
         val coordinator = standalone(transport = offline) { CONV }
         assertNull(coordinator.identifiedSend.sendIdentified("hello"))
-        assertEquals("Chat channel is not connected", ui.currentError())
+        assertEquals(com.letta.mobile.data.runtime.TurnFailureNotices.DEVICE_OFFLINE_MESSAGE, ui.currentError())
     }
 
     /**
