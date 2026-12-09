@@ -132,19 +132,35 @@ private class RiveRenderTarget(
 
     /**
      * Advance (once per frame even when several surfaces share the scene) and render on the
-     * renderer's dispatcher, then show on this one. On desktop the GPU round trip and its blocking
-     * readback never run on the UI thread; a frame that takes longer than the vsync simply delays
-     * the next one.
+     * renderer's dispatcher, then show on this one. The live frame is rendered through
+     * [RiveFrameScene.renderPipelinedImage], so a platform with an expensive readback can hand
+     * back the previous frame's pixels instead of stalling the GPU on this one; on desktop the
+     * GPU round trip and its blocking readback never run on the UI thread either way, and a frame
+     * that takes longer than the vsync simply delays the next one.
+     *
+     * The frame whose advance settles the scene renders synchronously: the pipelined readback
+     * would hand back the previous frame's pixels, this is the last frame before the loop parks,
+     * and the pose on screen must be the settled one (a synchronous render also re-seeds the
+     * pipeline on the desktop bridge, so the frame after the next wake never goes backward).
      */
     suspend fun renderFrame(now: Long, onFrameStats: ((nativeMs: Double) -> Unit)?, ghost: Boolean) =
         guardFrameWork(scene, dispatcher, markFailed) {
             val (image, ghostImage) = withContext(dispatcher) {
                 scene.advanceTo(now)
+                val settledThisFrame = scene.settled
                 val started = TimeSource.Monotonic.markNow()
-                val frame = scene.renderImage(size)
+                val frame = if (settledThisFrame) scene.renderImage(size) else scene.renderPipelinedImage(size)
                 onFrameStats?.invoke(started.elapsedNow().inWholeNanoseconds / 1e6)
                 // A ghost gets its own image - the two-slot rotation closes its images a frame later.
-                frame to (if (ghost) scene.renderImage(size) else null)
+                // It stays a synchronous render, of the scene's exact current state - one frame
+                // ahead of the pipelined live image while the scene is moving.
+                val ghostImage = try {
+                    if (ghost) scene.renderImage(size) else null
+                } catch (failure: Throwable) {
+                    frame.close()
+                    throw failure
+                }
+                frame to ghostImage
             }
             slots.show(image)
             ghostImage

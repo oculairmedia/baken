@@ -81,6 +81,15 @@ abstract class RiveFrameScene {
     /** Renders the scene as it stands at [size] pixels: a new image the caller owns and closes. */
     abstract fun renderImage(size: IntSize): Image
 
+    /**
+     * Renders a frame for a live frame loop. A platform whose render has an expensive round trip
+     * may pipeline it - handing back the previous frame's pixels so the readback does not stall
+     * the GPU on this frame's work - while [renderImage] keeps returning this frame's, for still
+     * captures and anything that must match the scene's state exactly. The default is
+     * [renderImage]: pipelining is an optimization a platform opts into, never a behaviour change.
+     */
+    open fun renderPipelinedImage(size: IntSize): Image = renderImage(size)
+
     /** A pointer event, in render pixels. */
     abstract fun pointer(event: RivePointerEvent)
 

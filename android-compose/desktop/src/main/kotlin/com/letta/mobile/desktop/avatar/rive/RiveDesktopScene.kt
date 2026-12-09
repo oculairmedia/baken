@@ -32,6 +32,7 @@ class RiveDesktopScene internal constructor(
     val adapterName: String,
     private val advanceActivity: Boolean = RiveBridgeNative.ADVANCE_ACTIVITY,
     private val libraryPath: RiveLibraryPath? = RiveBridgeNative.PATH?.let(::RiveLibraryPath),
+    private val pipelinedRender: Boolean = RiveBridgeNative.PIPELINED_RENDER,
 ) : RiveFrameScene(), AutoCloseable {
     /** The bridge's `kind` argument for a pointer event. */
     private val RivePointer.code: Int
@@ -82,8 +83,13 @@ class RiveDesktopScene internal constructor(
      * Renders into a reused native buffer and copies it into a reused byte array: premultiplied
      * RGBA, top row first. The array is the scene's and is overwritten by the next render - read it
      * before then (the surface rasterises it into a Skia image at once).
+     *
+     * With [pipelined] the bridge defers the readback one render: the bytes handed back are the
+     * previous frame's, so the map does not stall the GPU pipeline on this frame's copy. Only the
+     * live frame loop renders this way (see [renderPipelinedImage]); anything that must match the
+     * scene's current state - still captures - renders synchronously.
      */
-    fun render(viewport: IntSize, clearArgb: Int = 0): ByteArray = RiveThread.call {
+    fun render(viewport: IntSize, clearArgb: Int = 0, pipelined: Boolean = false): ByteArray = RiveThread.call {
         val width = viewport.width
         val height = viewport.height
         openHandle()
@@ -94,8 +100,12 @@ class RiveDesktopScene internal constructor(
             buffer?.close()
             buffer = it
         }
-        val code = native.rive_bridge_render(openHandle(), width, height, clearArgb, target)
-        check(code == 0) { "rive_bridge_render failed ($code)" }
+        val code = if (pipelined) {
+            native.rive_bridge_render_pipelined(openHandle(), width, height, clearArgb, target)
+        } else {
+            native.rive_bridge_render(openHandle(), width, height, clearArgb, target)
+        }
+        check(code == 0) { "rive_bridge_render${if (pipelined) "_pipelined" else ""} failed ($code)" }
         val out = pixels?.takeIf { it.size.toLong() == size } ?: ByteArray(size.toInt()).also { pixels = it }
         target.read(0, out, 0, out.size)
         if (!rendererActiveReported) {
@@ -117,6 +127,18 @@ class RiveDesktopScene internal constructor(
         val info = ImageInfo(size.width, size.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         Image.makeRaster(info, render(size), size.width * 4)
     }
+
+    /**
+     * The live frame loop's render, through the bridge's pipelined readback when the loaded DLL has
+     * it: the previous frame's pixels, with no per-frame GPU stall. An older DLL falls back to the
+     * synchronous [renderImage].
+     */
+    override fun renderPipelinedImage(size: IntSize): Image =
+        if (!pipelinedRender) super.renderPipelinedImage(size)
+        else RiveThread.call {
+            val info = ImageInfo(size.width, size.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+            Image.makeRaster(info, render(size, pipelined = true), size.width * 4)
+        }
 
     override fun pointer(event: RivePointerEvent) =
         RiveThread.post { if (!closed) native.rive_bridge_pointer(handle, event.kind.code, event.position.x, event.position.y) }
@@ -188,6 +210,7 @@ class RiveDesktopScene internal constructor(
                 RiveBridgeNative.INSTANCE,
                 RiveLibraryPath(checkNotNull(RiveBridgeNative.PATH)),
                 RiveBridgeNative.ADVANCE_ACTIVITY,
+                RiveBridgeNative.PIPELINED_RENDER,
             )
         }
 
@@ -195,11 +218,12 @@ class RiveDesktopScene internal constructor(
             native: RiveBridgeNative,
             libraryPath: RiveLibraryPath,
             advanceActivity: Boolean,
+            pipelinedRender: Boolean = false,
         ): RiveDesktopScene = RiveThread.call {
             val name = ByteArray(NAME_BUFFER_BYTES)
             val handle = native.rive_bridge_create(name, name.size)
                 ?: error("rive_bridge_create failed: ${Native.toString(name)}")
-            RiveDesktopScene(native, handle, Native.toString(name), advanceActivity, libraryPath)
+            RiveDesktopScene(native, handle, Native.toString(name), advanceActivity, libraryPath, pipelinedRender)
         }
     }
 }

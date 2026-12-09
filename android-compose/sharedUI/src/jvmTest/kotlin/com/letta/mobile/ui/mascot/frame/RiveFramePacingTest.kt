@@ -38,6 +38,7 @@ class RiveFramePacingTest {
         var holdsStill = false
         val steps = mutableListOf<Float>()
         var renderedFrames = 0
+        var pipelinedFrames = 0
 
         override val inputSink = RiveWriteSink { }
 
@@ -48,6 +49,16 @@ class RiveFramePacingTest {
 
         override fun renderImage(size: IntSize): Image {
             renderedFrames++
+            return blank(size)
+        }
+
+        /** The pipelined path's one-frame delay is the thing under test: count it separately. */
+        override fun renderPipelinedImage(size: IntSize): Image {
+            pipelinedFrames++
+            return blank(size)
+        }
+
+        fun blank(size: IntSize): Image {
             val info = ImageInfo(size.width, size.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
             return Image.makeRaster(info, ByteArray(size.width * size.height * 4), size.width * 4)
         }
@@ -55,6 +66,8 @@ class RiveFramePacingTest {
         override fun pointer(event: RivePointerEvent) = Unit
 
         override fun close() = Unit
+
+        val renderRequests: Int get() = renderedFrames + pipelinedFrames
     }
 
     private class DelayedSettlingScene : RiveFrameScene() {
@@ -97,7 +110,7 @@ class RiveFramePacingTest {
         backgroundScope.launch(loop.clock) {
             scene.playFrames(loop.visible) { now ->
                 scene.advanceTo(now)
-                scene.renderImage(IntSize(1, 1)).close()
+                scene.renderPipelinedImage(IntSize(1, 1)).close()
                 loop.frames++
             }
         }
@@ -119,10 +132,14 @@ class RiveFramePacingTest {
             vsync()
             assertTrue(scene.settled)
             assertEquals(3, frames)
-            assertEquals(frames, scene.renderedFrames, "the final frame is rendered before playback pauses")
+            assertEquals(
+                frames,
+                scene.renderRequests,
+                "the final frame is requested before playback pauses",
+            )
             repeat(5) { vsync() }
             assertEquals(3, frames, "a settled scene draws nothing more")
-            assertEquals(3, scene.renderedFrames, "the final painted frame remains in place")
+            assertEquals(3, scene.renderRequests, "the final painted frame remains in place")
             assertFalse(clock.hasAwaiters, "and asks the clock for nothing")
 
             // A write through the entry (here the reduced-motion input) wakes it.
@@ -133,7 +150,7 @@ class RiveFramePacingTest {
             vsync()
             vsync()
             assertEquals(5, frames, "frames resume once the scene is woken")
-            assertEquals(5, scene.renderedFrames)
+            assertEquals(5, scene.renderRequests)
             assertEquals(ONE_FRAME_SECONDS, scene.steps[scene.steps.size - 2], 1e-6f, "picking up one frame on, not the idle gap")
         }
     }
@@ -182,7 +199,7 @@ class RiveFramePacingTest {
         backgroundScope.launch(loop.clock) {
             loop.scene.playFrames(loop.visible) { now ->
                 loop.scene.advanceTo(now)
-                loop.scene.renderImage(IntSize(1, 1)).close()
+                loop.scene.renderPipelinedImage(IntSize(1, 1)).close()
                 loop.frames++
             }
         }
