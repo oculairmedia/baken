@@ -66,44 +66,33 @@ class CoreNodeOptInTest {
     private class BooleanPreferences : SettingsPreferencesStore {
         val values = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
-        override val snapshots: Flow<SettingsPreferencesSnapshot> = values.map(::Snapshot)
+        override val snapshots: Flow<SettingsPreferencesSnapshot> = values.map { booleanEditor(it.toMutableMap()) }
 
         override suspend fun edit(block: suspend (MutableSettingsPreferencesEditor) -> Unit) {
-            val editor = Editor(values.value.toMutableMap())
-            block(editor)
-            values.value = editor.values.toMap()
+            val backing = values.value.toMutableMap()
+            block(booleanEditor(backing))
+            values.value = backing.toMap()
         }
 
         override suspend fun clearAll() {
             values.value = emptyMap()
         }
     }
+}
 
-    private open class Snapshot(open val values: Map<String, Boolean>) : SettingsPreferencesSnapshot {
-        override fun getString(key: String): String? = null
-
-        override fun getBoolean(key: String): Boolean? = values[key]
-
-        override fun getFloat(key: String): Float? = null
-
-        override fun getStringSet(key: String): Set<String>? = null
+private fun booleanEditor(backing: MutableMap<String, Boolean>) = object : MutableSettingsPreferencesEditor {
+    override fun getString(key: String): String? = null
+    override fun getBoolean(key: String): Boolean? = backing[key]
+    override fun getFloat(key: String): Float? = null
+    override fun getStringSet(key: String): Set<String>? = null
+    override fun putString(key: String, value: String) = Unit
+    override fun putBoolean(key: String, value: Boolean) {
+        backing[key] = value
     }
-
-    private class Editor(override val values: MutableMap<String, Boolean>) : Snapshot(values), MutableSettingsPreferencesEditor {
-        override fun putString(key: String, value: String) = Unit
-
-        override fun putBoolean(key: String, value: Boolean) {
-            values[key] = value
-        }
-
-        override fun putFloat(key: String, value: Float) = Unit
-
-        override fun putStringSet(key: String, value: Set<String>) = Unit
-
-        override fun remove(key: String) {
-            values.remove(key)
-        }
-
-        override fun clear() = values.clear()
+    override fun putFloat(key: String, value: Float) = Unit
+    override fun putStringSet(key: String, value: Set<String>) = Unit
+    override fun remove(key: String) {
+        backing.remove(key)
     }
+    override fun clear() = backing.clear()
 }
