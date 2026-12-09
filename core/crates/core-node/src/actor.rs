@@ -33,16 +33,15 @@ use core_placement::pipeline::{
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
 use core_projection::lint::SecretScanner;
-use core_projection::materialize::install;
-use core_projection::{
-    BackendWatcher, Gitoxide, Materialized, Materializer, NodeGitConfig, StoreExporter, diff_lines,
-};
+use core_projection::{BackendWatcher, Gitoxide, Materialized, StoreExporter, diff_lines};
 use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce};
 use crate::node::{Inner, NodeError};
+
+mod target_projection;
 
 /// Checkpoint after this many entries (E4).
 const CHECKPOINT_EVERY_ENTRIES: u64 = 500;
@@ -211,6 +210,22 @@ struct Holder {
     _watcher: Option<BackendWatcher>,
 }
 
+fn feed_heads(line: &[(Pos, Payload)]) -> BTreeMap<ConversationId, u64> {
+    let mut heads = BTreeMap::new();
+    for (_, payload) in line {
+        if let Payload::FeedAppend {
+            conversation_id,
+            feed_seq,
+            ..
+        } = payload
+        {
+            let head = heads.entry(conversation_id.clone()).or_insert(0);
+            *head = (*head).max(*feed_seq);
+        }
+    }
+    heads
+}
+
 struct SourceMove {
     machine: MoveSource,
     target: core_proto::NodeId,
@@ -362,65 +377,60 @@ impl<S: Store + 'static> Actor<S> {
         let record = self
             .record()
             .ok_or_else(|| NodeError::Refused("no placement".into()))?;
-        let agent = record.agent_id.clone();
-        let line = self.inner.canonical(self.log_id, None)?;
-        let bindings: Vec<String> = self
-            .inner
-            .store
-            .bindings()
-            .bindings()?
-            .into_iter()
-            .map(|(_, value)| value)
-            .collect();
-        let backend = self.inner.config.backend_dir.clone();
-        std::fs::create_dir_all(&backend).map_err(|e| NodeError::Refused(e.to_string()))?;
-        let mut exporter = StoreExporter::new(
-            &backend,
-            Gitoxide,
-            agent.as_str(),
-            SecretScanner::new(bindings),
-        );
-        for sub in &self.subagents {
-            exporter.add_subagent(sub.as_str());
-        }
-        exporter.seed(line.iter().map(|(_, p)| p))?;
-        let mut feed_heads = BTreeMap::new();
-        for (_, payload) in &line {
-            if let Payload::FeedAppend {
-                conversation_id,
-                feed_seq,
-                ..
-            } = payload
-            {
-                let head = feed_heads.entry(conversation_id.clone()).or_insert(0);
-                *head = (*head).max(*feed_seq);
-            }
-        }
+        let runtime = AgentRuntime {
+            agent_id: record.agent_id.clone(),
+            backend_dir: self.inner.config.backend_dir.clone(),
+            hooks_dir: self.inner.config.hooks_dir(),
+            env: BTreeMap::new(),
+        };
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
         let tx = self.tx.clone();
-        let watcher =
-            BackendWatcher::start(&backend, self.inner.config.watch_debounce, move |_| {
-                let _ = tx.send(Command::Changed);
-            })
-            .ok();
-        let hooks_dir = self.inner.config.hooks_dir();
-        let _ = std::fs::create_dir_all(&hooks_dir);
-        self.inner
-            .host
-            .start(&AgentRuntime {
-                agent_id: agent,
-                backend_dir: backend,
-                hooks_dir,
-                env: BTreeMap::new(),
-            })
-            .await?;
-        self.holder = Some(Holder {
-            exporter,
-            epoch: record.epoch,
-            feed_heads,
-            since_checkpoint: 0,
-            checkpoint_due_ms: None,
-            _watcher: watcher,
-        });
+        let subagents = self.subagents.clone();
+        let holder = self
+            .inner
+            .backend_jobs
+            .spawn(move || {
+                let line = inner.canonical(log_id, None)?;
+                let bindings = inner
+                    .store
+                    .bindings()
+                    .bindings()?
+                    .into_iter()
+                    .map(|(_, value)| value);
+                let backend = &inner.config.backend_dir;
+                target_projection::ensure_dir(backend)
+                    .map_err(|e| NodeError::Refused(e.to_string()))?;
+                let mut exporter = StoreExporter::new(
+                    backend,
+                    Gitoxide,
+                    record.agent_id.as_str(),
+                    SecretScanner::new(bindings),
+                );
+                for sub in &subagents {
+                    exporter.add_subagent(sub.as_str());
+                }
+                exporter.seed(line.iter().map(|(_, p)| p))?;
+                let feed_heads = feed_heads(&line);
+                let watcher =
+                    BackendWatcher::start(backend, inner.config.watch_debounce, move |_| {
+                        let _ = tx.send(Command::Changed);
+                    })
+                    .ok();
+                let _ = target_projection::ensure_dir(&inner.config.hooks_dir());
+                Ok::<_, NodeError>(Holder {
+                    exporter,
+                    epoch: record.epoch,
+                    feed_heads,
+                    since_checkpoint: 0,
+                    checkpoint_due_ms: None,
+                    _watcher: watcher,
+                })
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
+        self.inner.host.start(&runtime).await?;
+        self.holder = Some(holder);
         self.write_checkpoint()
     }
 
@@ -1299,7 +1309,7 @@ impl<S: Store + 'static> Actor<S> {
         let source = self.target.as_ref()?.source;
         match action {
             TargetAction::Materialize { checkpoint } => {
-                let matches = self.materialize_staging(checkpoint).unwrap_or(false);
+                let matches = self.materialize_staging(checkpoint).await.unwrap_or(false);
                 Some(TargetEvent::Materialized { matches })
             }
             TargetAction::SendVerified(checkpoint) => {
@@ -1308,61 +1318,23 @@ impl<S: Store + 'static> Actor<S> {
                 None
             }
             TargetAction::SendVerifyFailed => {
-                let mismatch = self
-                    .target
-                    .as_ref()
-                    .and_then(|t| t.mismatch.clone())
-                    .unwrap_or_default();
-                self.inner.send_place(
-                    source,
-                    &PlaceMessage::VerifyFailed {
-                        diffs: mismatch.diffs,
-                        refs_mismatch: mismatch.refs_mismatch,
-                    },
-                );
+                self.send_verify_failed(source);
                 None
             }
             TargetAction::WriteOpen { prior_epoch, seal } => {
-                let open = EpochOpen {
-                    agent_id: None,
-                    reason: Reason::Move,
-                    prior_epoch: Some(prior_epoch),
-                    votes: Vec::new(),
-                    store_format: core_log::allowlist::STORE_FORMAT,
-                    runtime_parity: Some(self.inner.parity.clone()),
-                    prior_head_seen: None,
-                    uncertain: Vec::new(),
-                };
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                let key = Arc::clone(&self.inner.key);
-                let ts = self.inner.clock.wall_ms();
-                match self
-                    .inner
-                    .store
-                    .write(|txn| log.claim(txn, &key, &open, seal, ts))
-                {
-                    Ok((entry, _)) => {
-                        self.inner.publish(self.log_id, &[entry]);
-                        Some(TargetEvent::OpenWritten)
-                    }
-                    Err(error) => Some(TargetEvent::PeerAborted(error.to_string())),
-                }
+                Some(self.write_move_open(prior_epoch, seal))
             }
             TargetAction::TakeOver => {
-                let (staging, materialized) = {
-                    let target = self.target.as_mut()?;
-                    (target.staging.clone(), target.materialized.take()?)
-                };
-                if install(&staging, &self.inner.config.backend_dir, &materialized).is_ok() {
-                    let _ = std::fs::remove_dir_all(&staging);
-                    let _ = self.become_holder().await;
-                }
+                self.install_verified_target().await;
                 None
             }
             TargetAction::DiscardStaging => {
                 if let Some(target) = &self.target {
-                    let _ = std::fs::remove_dir_all(&target.staging);
+                    target_projection::discard_stage(
+                        &self.inner.backend_jobs,
+                        target.staging.clone(),
+                    )
+                    .await;
                 }
                 None
             }
@@ -1378,40 +1350,99 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    /// Materializes the canonical line up to `checkpoint` into staging and compares it with the
-    /// checkpoint's manifest and refs.
-    fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
-        let line = self.inner.canonical(self.log_id, Some(checkpoint.seq))?;
-        let expected = match line.last() {
-            Some((pos, Payload::Checkpoint(cp))) if *pos == checkpoint => cp.clone(),
-            _ => return Ok(false),
+    fn send_verify_failed(&self, source: core_proto::NodeId) {
+        let mismatch = self
+            .target
+            .as_ref()
+            .and_then(|t| t.mismatch.clone())
+            .unwrap_or_default();
+        self.inner.send_place(
+            source,
+            &PlaceMessage::VerifyFailed {
+                diffs: mismatch.diffs,
+                refs_mismatch: mismatch.refs_mismatch,
+            },
+        );
+    }
+
+    fn write_move_open(&self, prior_epoch: Epoch, seal: Pos) -> TargetEvent {
+        let open = EpochOpen {
+            agent_id: None,
+            reason: Reason::Move,
+            prior_epoch: Some(prior_epoch),
+            votes: Vec::new(),
+            store_format: core_log::allowlist::STORE_FORMAT,
+            runtime_parity: Some(self.inner.parity.clone()),
+            prior_head_seen: None,
+            uncertain: Vec::new(),
         };
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let key = Arc::clone(&self.inner.key);
+        let ts = self.inner.clock.wall_ms();
+        match self
+            .inner
+            .store
+            .write(|txn| log.claim(txn, &key, &open, seal, ts))
+        {
+            Ok((entry, _)) => {
+                self.inner.publish(self.log_id, &[entry]);
+                TargetEvent::OpenWritten
+            }
+            Err(error) => TargetEvent::PeerAborted(error.to_string()),
+        }
+    }
+
+    async fn install_verified_target(&mut self) {
+        let Some((staging, checked)) = self.target.as_mut().and_then(|target| {
+            target
+                .materialized
+                .take()
+                .map(|checked| (target.staging.clone(), checked))
+        }) else {
+            return;
+        };
+        let backend = self.inner.config.backend_dir.clone();
+        let Ok(job) = self
+            .inner
+            .backend_jobs
+            .spawn(move || target_projection::install_stage(&staging, &backend, &checked))
+        else {
+            return;
+        };
+        if matches!(job.await, Ok(Ok(()))) {
+            let _ = self.become_holder().await;
+        }
+    }
+
+    /// Materializes the canonical line through its checkpoint while the actor awaits the result.
+    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
         let staging = self
             .target
             .as_ref()
             .ok_or(NodeError::Stopped)?
             .staging
             .clone();
-        if staging.exists() {
-            std::fs::remove_dir_all(&staging).map_err(|e| NodeError::Refused(e.to_string()))?;
-        }
-        let materializer = Materializer::new(
-            Gitoxide,
-            NodeGitConfig {
-                hooks_path: Some(self.inner.config.hooks_dir()),
-            },
-        );
-        let materialized = materializer.materialize(line.iter().map(|(_, p)| p), &staging)?;
-        let verdict = materialized.verify(&expected);
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
+        let checked = self
+            .inner
+            .backend_jobs
+            .spawn(move || {
+                target_projection::stage_checkpoint(&inner, log_id, &staging, checkpoint)
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
+        let Some(checked) = checked else {
+            return Ok(false);
+        };
         let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
-        target.materialized = Some(materialized);
-        match verdict {
-            Ok(()) => Ok(true),
-            Err(mismatch) => {
-                target.mismatch = Some(mismatch);
-                Ok(false)
-            }
+        target.materialized = Some(checked.materialized);
+        if let Some(mismatch) = checked.mismatch {
+            target.mismatch = Some(mismatch);
+            return Ok(false);
         }
+        Ok(true)
     }
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----
@@ -1518,25 +1549,14 @@ impl<S: Store + 'static> Actor<S> {
     /// becomes holder (after a claim whose own staging was not verified: failover, or an open
     /// recovered after a restart).
     async fn install_canonical(&mut self) -> Result<(), NodeError> {
-        let staging = self
-            .inner
-            .config
-            .data_dir
-            .join("staging")
-            .join(hex::encode(self.log_id.as_bytes()));
-        if staging.exists() {
-            std::fs::remove_dir_all(&staging).map_err(|e| NodeError::Refused(e.to_string()))?;
-        }
-        let line = self.inner.canonical(self.log_id, None)?;
-        let materializer = Materializer::new(
-            Gitoxide,
-            NodeGitConfig {
-                hooks_path: Some(self.inner.config.hooks_dir()),
-            },
-        );
-        let materialized = materializer.materialize(line.iter().map(|(_, p)| p), &staging)?;
-        install(&staging, &self.inner.config.backend_dir, &materialized)?;
-        let _ = std::fs::remove_dir_all(&staging);
+        let staging = self.staging_dir();
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
+        self.inner
+            .backend_jobs
+            .spawn(move || target_projection::install_canonical_stage(&inner, log_id, &staging))?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
         self.become_holder().await.map(|_| ())
     }
 
@@ -1561,7 +1581,8 @@ impl<S: Store + 'static> Actor<S> {
                     self.start_probe();
                 }
                 TargetRecovery::Nothing => {
-                    let _ = std::fs::remove_dir_all(self.staging_dir());
+                    target_projection::discard_stage(&self.inner.backend_jobs, self.staging_dir())
+                        .await;
                 }
             },
         }

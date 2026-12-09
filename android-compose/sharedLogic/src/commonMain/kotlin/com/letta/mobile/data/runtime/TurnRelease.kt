@@ -32,6 +32,13 @@ internal object TurnReleaseReason {
     /** Sending the input threw before any acknowledgement could be read. */
     const val INPUT_SEND_FAILED = "input_send_failed"
 
+    /**
+     * The delivery gate closed: a host that acknowledges inputs sent no `input_accepted` and no
+     * run of this lease was seen. The input may still have reached the host, so the release never
+     * aborts; the person refreshes to check instead.
+     */
+    const val INPUT_UNCONFIRMED = "input_unconfirmed"
+
     /** Preflight (permission mode) or `runtime_start` failed: no input was ever sent. */
     const val START_FAILED = "start_failed"
 

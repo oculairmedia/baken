@@ -35,7 +35,9 @@ import com.letta.mobile.ui.chat.session.ChatActions
 import com.letta.mobile.ui.chat.session.ChatSurfaceCapabilities
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
+import com.letta.mobile.ui.chat.surface.timeline.rows.AnsweredApprovalMask
 import com.letta.mobile.ui.chat.surface.timeline.rows.ChatImageViewer
+import com.letta.mobile.ui.chat.surface.timeline.rows.LocalAnsweredApprovalMask
 import com.letta.mobile.ui.chat.surface.timeline.rows.LocalApprovalStepper
 import com.letta.mobile.ui.chat.surface.timeline.rows.rememberApprovalStepper
 import com.letta.mobile.ui.chat.surface.touchStyle
@@ -108,8 +110,11 @@ internal fun ChatTimeline(
             // letta-mobile-bzvro.14: several approvals waiting at once are answered one at a time.
             // A host that keeps no tool step expansions (no shell around it) still keeps them for the timeline's life.
             val expansions = LocalToolStepExpansions.current ?: remember { ToolStepExpansions() }
+            // Answers given here stay answered against stale "pending" frames for a short window.
+            val answeredApprovals = remember { AnsweredApprovalMask() }
             CompositionLocalProvider(
                 LocalApprovalStepper provides rememberApprovalStepper(state.messages, actions),
+                LocalAnsweredApprovalMask provides answeredApprovals,
                 LocalToolStepExpansions provides expansions,
             ) {
                 TimelineBody(

@@ -5334,6 +5334,20 @@ public final class com/letta/mobile/ui/mascot/NoMascotHost : com/letta/mobile/ui
 	public fun getStills ()Lcom/letta/mobile/ui/mascot/MascotStills;
 }
 
+public abstract class com/letta/mobile/ui/mascot/frame/BundledRiveFrameRenderer : com/letta/mobile/ui/mascot/frame/RiveFrameRenderer {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun createScene ()Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;
+	protected abstract fun fingerprint ([B)Ljava/lang/String;
+	public fun getAssetVersion ()Ljava/lang/String;
+	public fun getAvailable ()Z
+	protected abstract fun getRuntimeAvailable ()Z
+	protected abstract fun loadMascot (Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;[B)V
+	protected abstract fun openScene ()Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;
+	public fun post (Lkotlin/jvm/functions/Function0;)V
+	public fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/ui/mascot/frame/FrameMascotEntry : com/letta/mobile/ui/mascot/MascotEntry {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/ui/mascot/frame/RiveFrameRenderer;Lcom/letta/mobile/avatar/core/model/MascotIdentity;)V
@@ -5356,6 +5370,11 @@ public final class com/letta/mobile/ui/mascot/frame/ProvideFrameMascotsKt {
 	public static final fun ProvideFrameMascots (Lcom/letta/mobile/ui/mascot/frame/RiveFrameRenderer;Lcom/letta/mobile/ui/mascot/MascotIdentityRegistry;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/mascot/frame/RiveDeviceFailure : java/lang/IllegalStateException {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+}
+
 public abstract interface class com/letta/mobile/ui/mascot/frame/RiveFrameRenderer {
 	public abstract fun createScene ()Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;
 	public abstract fun encodePng (Lorg/jetbrains/skia/Image;)[B
@@ -5363,10 +5382,12 @@ public abstract interface class com/letta/mobile/ui/mascot/frame/RiveFrameRender
 	public abstract fun getAvailable ()Z
 	public abstract fun getDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public abstract fun getStillStore ()Lcom/letta/mobile/ui/mascot/MascotStillStore;
+	public fun post (Lkotlin/jvm/functions/Function0;)V
 	public fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/ui/mascot/frame/RiveFrameRenderer$DefaultImpls {
+	public static fun post (Lcom/letta/mobile/ui/mascot/frame/RiveFrameRenderer;Lkotlin/jvm/functions/Function0;)V
 	public static fun prepare (Lcom/letta/mobile/ui/mascot/frame/RiveFrameRenderer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -5381,6 +5402,7 @@ public abstract class com/letta/mobile/ui/mascot/frame/RiveFrameScene {
 	protected final fun motionGeneration ()J
 	public abstract fun pointer (Lcom/letta/mobile/ui/mascot/frame/RivePointerEvent;)V
 	public abstract fun renderImage-ozmzZPI (J)Lorg/jetbrains/skia/Image;
+	public fun renderPipelinedImage-ozmzZPI (J)Lorg/jetbrains/skia/Image;
 	protected final fun settle ()V
 	protected final fun settleIfUnchanged (J)V
 	public final fun wake ()V
@@ -5401,7 +5423,7 @@ public final class com/letta/mobile/ui/mascot/frame/RiveFrameStep {
 }
 
 public final class com/letta/mobile/ui/mascot/frame/RiveFrameSurfaceKt {
-	public static final fun RiveFrameSurface (Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;Lkotlinx/coroutines/CoroutineDispatcher;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/mascot/frame/RiveOnionSkin;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun RiveFrameSurface (Lcom/letta/mobile/ui/mascot/frame/RiveFrameScene;Lkotlinx/coroutines/CoroutineDispatcher;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/mascot/frame/RiveOnionSkin;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/letta/mobile/ui/mascot/frame/RiveOnionSkin {

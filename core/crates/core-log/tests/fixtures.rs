@@ -147,7 +147,7 @@ fn failover_divergence_entry() -> (Vec<(&'static str, Built)>, Built) {
 
 fn sample_payloads() -> Vec<(&'static str, Payload)> {
     let blob = b"hello\n".to_vec();
-    let blob_oid = git_oid(GitAlgo::Sha1, "blob", &blob);
+    let blob_oid = git_oid(GitAlgo::Sha1, "blob", &blob).expect("valid fixture blob");
     vec![
         ("epoch_open_genesis", genesis_payload()),
         (

@@ -44,6 +44,7 @@ import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.presence.AgentActivityKind
 import com.letta.mobile.data.presence.AgentPresence
+import com.letta.mobile.ui.mascot.sync.GazeWriter
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
@@ -191,11 +192,12 @@ fun MascotLive(
     val slotKey = remember(agentId) { "$agentId#${slotCounter++}" }
     DisposableEffect(registry, slotKey) { onDispose { registry.mascotBounds.remove(slotKey) } }
     // One surface owns the entry's gaze world at a time; the others queue behind it (MascotEntry).
-    DisposableEffect(entry, slotKey) { onDispose { entry.releaseGazeWorld(slotKey) } }
+    val gazeWriter = remember(slotKey) { GazeWriter(slotKey) }
+    DisposableEffect(entry, gazeWriter) { onDispose { entry.releaseGazeWorld(gazeWriter) } }
     val minReachPx = with(LocalDensity.current) { GAZE_MIN_REACH.toPx() }
     LaunchedEffect(entry, registry, agentId, minReachPx, reducedMotion) {
         snapshotFlow { registry.gazeWindow(AgentId(agentId), tile.value, GazeReach(minReachPx)) }
-            .collect { entry.setGazeWorld(GazeWorld.fromWindow(it, reducedMotion = reducedMotion), writer = slotKey) }
+            .collect { entry.setGazeWorld(GazeWorld.fromWindow(it, reducedMotion = reducedMotion), writer = gazeWriter) }
     }
     // requiredSize: an overscaled mascot must exceed its tile so the tile's clip crops it;
     // plain size() is coerced down to the parent's constraints and never overscales.

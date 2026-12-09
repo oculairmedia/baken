@@ -4,6 +4,7 @@ import com.letta.mobile.data.transport.appserver.AppServerApprovalResponseDecisi
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.data.transport.appserver.AppServerInfoData
 import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
@@ -11,6 +12,8 @@ import com.letta.mobile.runtime.RuntimeEventDraft
 import com.letta.mobile.runtime.RuntimeEventPayload
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -166,6 +169,11 @@ internal class TurnEngineTestAckingClient(
 
     /** Holds the NEXT approval response's ack until completed (letta-mobile-qygvv.5). */
     var approvalAckGate: CompletableDeferred<AppServerInboundFrame.InputAccepted>? = null
+
+    /** What the fake advertises in `app_server_info`; null (the default) advertises nothing. */
+    val advertised = MutableStateFlow<AppServerInfoData?>(null)
+
+    override val serverInfo: StateFlow<AppServerInfoData?> get() = advertised
 
     fun approvalInputs() = acknowledgedInputs.filter { it.isApprovalResponse() }
 

@@ -39,7 +39,7 @@ object ShellStateWire {
      * namespace per area), so a paired chat device can never write arbitrary keys, and nothing outside a moved area
      * (and never a secret) has a place in it.
      */
-    val KEY_NAMESPACES: List<String> = listOf("appearance.")
+    val KEY_NAMESPACES: List<String> = listOf("appearance.", "composer_draft.")
 
     /** Whether [key] lies in one of the [KEY_NAMESPACES] with something after the prefix. */
     fun isAllowedKey(key: String): Boolean = KEY_NAMESPACES.any { key.length > it.length && key.startsWith(it) }

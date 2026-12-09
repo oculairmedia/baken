@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,19 @@ import org.jetbrains.skia.Image
 /** onion.py's `COOL` and `WARM`: the oldest frame's paper is blue, the newest is nearly untinted. */
 private val ONION_COOL = Color(0.353f, 0.588f, 1f)
 private val ONION_WARM = Color(1f, 0.588f, 0.235f)
+
+/**
+ * The most frames per second a live mascot is worth drawing. A moving companion is a small avatar
+ * beside a conversation; a desktop render is a full GPU round trip (the native draw, its blocking
+ * readback and the copy back into Skia - see [RiveRenderTarget.renderFrame]), so at display
+ * refresh - 60 Hz, 144 Hz - the mascot alone keeps the GPU busy for the whole minutes-long turn
+ * it animates through ([com.letta.mobile.ui.mascot.mascotAtWork]). Half the frames, a still-perfect
+ * avatar: nothing in the scene needs more than this to read as alive.
+ */
+internal const val MASCOT_MAX_FRAMES_PER_SECOND = 30
+
+/** The cap as the frame loop's interval: the nanoseconds between two drawn frames. */
+internal const val MASCOT_MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / MASCOT_MAX_FRAMES_PER_SECOND
 
 /**
  * Holds the ghost frames. The Skia images are owned here and closed on eviction: a ghost outlives
@@ -110,32 +124,56 @@ private class RiveRenderTarget(
     private val dispatcher: CoroutineDispatcher,
     private val size: IntSize,
     private val slots: RiveFrameSlots,
-    private val markFailed: () -> Unit,
+    private val markFailed: (Throwable) -> Unit,
 ) {
     /** One frame of the scene as it stands; whichever live surface shares it advances it. */
     suspend fun renderStill() = guardFrameWork(scene, dispatcher, markFailed) {
-        slots.show(withContext(dispatcher) { scene.renderImage(size) })
+        show(withContext(dispatcher) { scene.renderImage(size) })
+    }
+
+    /** Puts [image] on screen, and records that the scene has drawn (see [RiveFrameScene.hasDrawn]). */
+    private fun show(image: Image) {
+        slots.show(image)
+        scene.hasDrawn = true
     }
 
     /**
      * Advance (once per frame even when several surfaces share the scene) and render on the
-     * renderer's dispatcher, then show on this one. On desktop the GPU round trip and its blocking
-     * readback never run on the UI thread; a frame that takes longer than the vsync simply delays
-     * the next one.
+     * renderer's dispatcher, then show on this one. The live frame is rendered through
+     * [RiveFrameScene.renderPipelinedImage], so a platform with an expensive readback can hand
+     * back the previous frame's pixels instead of stalling the GPU on this one; on desktop the
+     * GPU round trip and its blocking readback never run on the UI thread either way, and a frame
+     * that takes longer than the vsync simply delays the next one.
+     *
+     * The frame whose advance settles the scene renders synchronously: the pipelined readback
+     * would hand back the previous frame's pixels, this is the last frame before the loop parks,
+     * and the pose on screen must be the settled one (a synchronous render also re-seeds the
+     * pipeline on the desktop bridge, so the frame after the next wake never goes backward).
      */
     suspend fun renderFrame(now: Long, onFrameStats: ((nativeMs: Double) -> Unit)?, ghost: Boolean) =
         guardFrameWork(scene, dispatcher, markFailed) {
             val (image, ghostImage) = withContext(dispatcher) {
                 scene.advanceTo(now)
+                val settledThisFrame = scene.settled
                 val started = TimeSource.Monotonic.markNow()
-                val frame = scene.renderImage(size)
+                val frame = if (settledThisFrame) scene.renderImage(size) else scene.renderPipelinedImage(size)
                 onFrameStats?.invoke(started.elapsedNow().inWholeNanoseconds / 1e6)
                 // A ghost gets its own image - the two-slot rotation closes its images a frame later.
-                frame to (if (ghost) scene.renderImage(size) else null)
+                // It stays a synchronous render, of the scene's exact current state - one frame
+                // ahead of the pipelined live image while the scene is moving.
+                val ghostImage = if (ghost) renderGhost(frame) else null
+                frame to ghostImage
             }
-            slots.show(image)
+            show(image)
             ghostImage
         }
+
+    /**
+     * A synchronous render for the onion skin. If it throws, [frame] - the live image already
+     * rendered this frame, which nothing else will close - is released before the failure goes on.
+     */
+    private fun renderGhost(frame: Image): Image =
+        runCatching { scene.renderImage(size) }.onFailure { frame.close() }.getOrThrow()
 }
 
 /**
@@ -144,16 +182,28 @@ private class RiveRenderTarget(
  * minimised window stops the frame clock itself), and nothing while the scene is
  * [RiveFrameScene.settled] - its last advance left nothing to play - until an input write or a
  * pointer event [RiveFrameScene.wake]s it. The last frame stays on screen meanwhile.
+ *
+ * Frames also come no faster than [MASCOT_MIN_FRAME_INTERVAL_NANOS]: vsyncs that arrive sooner are
+ * dropped. A dropped frame costs nothing - the next drawn frame advances the scene to its own
+ * absolute time (see [RiveFrameScene.advanceTo]), so the animation keeps real time and only its
+ * sample rate drops, and the first frame after the loop (or after it paused: out of sight, or
+ * settled) is always drawn, so the mascot never appears late.
  */
 internal suspend fun RiveFrameScene.playFrames(visible: State<Boolean>, frame: suspend (nowNanos: Long) -> Unit) {
     resume()
+    var drawnAt: Long? = null
     while (true) {
         if (!visible.value) {
             snapshotFlow { visible.value }.first { it }
             resume()
         }
         if (settled) awaitMotion()
-        frame(withFrameNanos { it })
+        val now = withFrameNanos { it }
+        val last = drawnAt
+        if (last == null || now - last >= MASCOT_MIN_FRAME_INTERVAL_NANOS) {
+            drawnAt = now
+            frame(now)
+        }
     }
 }
 
@@ -178,9 +228,10 @@ private suspend fun RiveRenderTarget.play(
 
 /**
  * Runs one piece of frame work on [scene], whose every call but a pointer event belongs on
- * [dispatcher]; if it fails with anything but a cancellation the mascot is failed ([onFailure] -
- * the host stops offering the entry, so the seat draws its fallback) and this throws [SceneFailure]
- * to end the frame loop.
+ * [dispatcher]; if it fails with anything but a cancellation the scene is released, [onFailure] is
+ * handed the failure (the host retries a [RiveDeviceFailure] with a fresh scene and otherwise stops
+ * offering the entry, so the seat draws its fallback) and this throws [SceneFailure] to end the
+ * frame loop.
  *
  * The failure never reaches the composition: an exception out of a [LaunchedEffect] fails it, and
  * one dead mascot must not cost the screen.
@@ -188,13 +239,13 @@ private suspend fun RiveRenderTarget.play(
 internal suspend fun <T> guardFrameWork(
     scene: RiveFrameScene,
     dispatcher: CoroutineDispatcher,
-    onFailure: () -> Unit,
+    onFailure: (Throwable) -> Unit,
     block: suspend () -> T,
 ): T =
     runCatchingCancellable(block).getOrElse { failure ->
-        println("[mascot] Rive scene failed while drawing, drawing the fallback: $failure")
+        println("[mascot] Rive scene failed while drawing: $failure")
         releaseFailedScene(scene, dispatcher)
-        onFailure()
+        onFailure(failure)
         throw SceneFailure(failure)
     }
 
@@ -266,9 +317,10 @@ private fun DrawScope.drawOnionGhosts(ghosts: List<ImageBitmap>, onion: RiveOnio
  * @param playing false renders the scene once as it stands and never advances it here - a still.
  * @param onion non-null turns on the bench's live onion skin; null keeps the production path
  * allocation-free.
- * @param onFailure called once when a scene call throws (never for cancellation), after the scene
- * is released: the mascot cannot be drawn, so the host stops offering it and the seat falls back to
- * its stand-in. Composition and every other surface are untouched.
+ * @param onFailure called once with the failure when a scene call throws (never for cancellation),
+ * after the scene is released: this scene cannot be drawn, so the host retries a
+ * [RiveDeviceFailure] with a fresh scene or stops offering the mascot and lets the seat fall back
+ * to its stand-in. Composition and every other surface are untouched.
  */
 @Composable
 fun RiveFrameSurface(
@@ -278,7 +330,7 @@ fun RiveFrameSurface(
     playing: Boolean = true,
     onFrameStats: ((nativeMs: Double) -> Unit)? = null,
     onion: RiveOnionSkin? = null,
-    onFailure: () -> Unit = {},
+    onFailure: (Throwable) -> Unit = {},
 ) {
     var nodeSize by remember { mutableStateOf(IntSize.Zero) }
     // Rendered at the node's physical size up to [MAX_RENDER_PX] on the long side: the cost of a
@@ -301,7 +353,7 @@ fun RiveFrameSurface(
     LaunchedEffect(scene, size, playing) {
         val pinned = size
         if (pinned.width <= 0 || pinned.height <= 0) return@LaunchedEffect
-        val target = RiveRenderTarget(scene, dispatcher, pinned, slots) { currentOnFailure.value() }
+        val target = RiveRenderTarget(scene, dispatcher, pinned, slots) { currentOnFailure.value(it) }
         try {
             if (playing) target.play(ring, currentOnion, onFrameStats, visible) else target.renderStill()
         } catch (_: SceneFailure) {
@@ -312,7 +364,7 @@ fun RiveFrameSurface(
 
     val node = modifier
         .onSizeChanged { nodeSize = it }
-        .onGloballyPositioned { visible.value = !it.boundsInWindow().isEmpty }
+        .reportsVisibility(visible)
         .rivePointerInput(scene) { size }
     Canvas(node) {
         drawOnionGhosts(ring?.ghosts.orEmpty(), onion)
@@ -325,6 +377,15 @@ fun RiveFrameSurface(
         }
     }
 }
+
+/**
+ * Writes into [visible] whether any of this node can be seen - the gate [playFrames] parks on.
+ * boundsInWindow is the node's visible part: intersected with every clipping ancestor (a scroll
+ * container, a clipped panel) and with the window, and empty once nothing is left. A placement
+ * change of any ancestor - a scroll, a drawer sliding - re-runs this.
+ */
+internal fun Modifier.reportsVisibility(visible: MutableState<Boolean>): Modifier =
+    onGloballyPositioned { visible.value = !it.boundsInWindow().isEmpty }
 
 /** The long side of a render, in physical pixels. */
 private const val MAX_RENDER_PX = 256

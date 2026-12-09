@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.delivery.DeliveryFailureNotices
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -106,7 +107,8 @@ object TurnFailureNotices {
         val kind = kindHint?.takeIf { isKnownKind(it) }
             ?: terminalReasonKind(reason)
             ?: OTHER_KIND
-        return TurnFailureNotice(kind = kind, message = messageFor(kind))
+        val message = DeliveryFailureNotices.copyFor(kind, reason) ?: messageFor(kind)
+        return TurnFailureNotice(kind = kind, message = message)
     }
 
     /**
@@ -115,6 +117,7 @@ object TurnFailureNotices {
      */
     fun kindForMessage(text: String?): String? {
         val trimmed = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        DeliveryFailureNotices.kindForCopy(trimmed)?.let { return it }
         return KNOWN_KINDS.firstOrNull { it != OTHER_KIND && messageFor(it) == trimmed }
     }
 
@@ -168,7 +171,7 @@ object TurnFailureNotices {
             "The connection to the agent host dropped during this turn, so it ended here. " +
                 "Send again to retry."
         CANCELLED_KIND -> CANCELLED_MESSAGE
-        else -> GENERIC_MESSAGE
+        else -> DeliveryFailureNotices.copyFor(kind, reason = null) ?: GENERIC_MESSAGE
     }
 
     const val CANCELLED_KIND: String = "cancelled"
@@ -198,6 +201,8 @@ object TurnFailureNotices {
         "aborted",
         CONNECTION_LOST_KIND,
         CANCELLED_KIND,
+        DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND,
+        DeliveryFailureNotices.ENQUEUE_FAILED_KIND,
         OTHER_KIND,
     )
 

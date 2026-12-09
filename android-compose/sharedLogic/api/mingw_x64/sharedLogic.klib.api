@@ -8327,6 +8327,17 @@ abstract interface com.letta.mobile.data.shellstate/HostAppearance { // com.lett
     }
 }
 
+abstract interface com.letta.mobile.data.shellstate/HostComposerDrafts { // com.letta.mobile.data.shellstate/HostComposerDrafts|null[0]
+    abstract fun saved(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate/HostComposerDrafts.saved|saved(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    abstract suspend fun clear(com.letta.mobile.data.shellstate/ComposerDraftConversation): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.clear|clear(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    abstract suspend fun save(com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate/HostComposerDrafts.save|save(com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlin.String){}[0]
+
+    final object Companion { // com.letta.mobile.data.shellstate/HostComposerDrafts.Companion|null[0]
+        final val None // com.letta.mobile.data.shellstate/HostComposerDrafts.Companion.None|{}None[0]
+            final fun <get-None>(): com.letta.mobile.data.shellstate/HostComposerDrafts // com.letta.mobile.data.shellstate/HostComposerDrafts.Companion.None.<get-None>|<get-None>(){}[0]
+    }
+}
+
 abstract interface com.letta.mobile.data.shellstate/LegacyAppearance { // com.letta.mobile.data.shellstate/LegacyAppearance|null[0]
     abstract val values // com.letta.mobile.data.shellstate/LegacyAppearance.values|{}values[0]
         abstract fun <get-values>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.shellstate/AppearanceValues> // com.letta.mobile.data.shellstate/LegacyAppearance.values.<get-values>|<get-values>(){}[0]
@@ -68003,6 +68014,14 @@ final class com.letta.mobile.data.shellstate.appearance/SharedShellAppearance : 
     final suspend fun setThemePreset(kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.appearance/SharedShellAppearance.setThemePreset|setThemePreset(kotlin.String){}[0]
 }
 
+final class com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts : com.letta.mobile.data.shellstate/HostComposerDrafts { // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts|null[0]
+    constructor <init>(com.letta.mobile.data.shellstate.shared/SharedShellState) // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.<init>|<init>(com.letta.mobile.data.shellstate.shared.SharedShellState){}[0]
+
+    final fun saved(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlinx.coroutines.flow/Flow<kotlin/String?> // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.saved|saved(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    final suspend fun clear(com.letta.mobile.data.shellstate/ComposerDraftConversation): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.clear|clear(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
+    final suspend fun save(com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlin/String): com.letta.mobile.data.shellstate/ShellStateEditOutcome // com.letta.mobile.data.shellstate.drafts/SharedShellComposerDrafts.save|save(com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlin.String){}[0]
+}
+
 final class com.letta.mobile.data.shellstate.shared/SharedShellState { // com.letta.mobile.data.shellstate.shared/SharedShellState|null[0]
     constructor <init>(com.letta.mobile.data.shellstate.shared/ShellStateLink, com.letta.mobile.data.shellstate/ShellStateSnapshotCache = ...) // com.letta.mobile.data.shellstate.shared/SharedShellState.<init>|<init>(com.letta.mobile.data.shellstate.shared.ShellStateLink;com.letta.mobile.data.shellstate.ShellStateSnapshotCache){}[0]
 
@@ -68142,6 +68161,24 @@ final class com.letta.mobile.data.shellstate/AppearanceValues { // com.letta.mob
             final fun <get-NONE>(): com.letta.mobile.data.shellstate/AppearanceValues // com.letta.mobile.data.shellstate/AppearanceValues.Companion.NONE.<get-NONE>|<get-NONE>(){}[0]
 
         final fun of(kotlin.collections/Map<kotlin/String, com.letta.mobile.data.shellstate/ShellStateEntry>?): com.letta.mobile.data.shellstate/AppearanceValues // com.letta.mobile.data.shellstate/AppearanceValues.Companion.of|of(kotlin.collections.Map<kotlin.String,com.letta.mobile.data.shellstate.ShellStateEntry>?){}[0]
+    }
+}
+
+final class com.letta.mobile.data.shellstate/ComposerDraftAutosave { // com.letta.mobile.data.shellstate/ComposerDraftAutosave|null[0]
+    constructor <init>(com.letta.mobile.data.shellstate/HostComposerDrafts, com.letta.mobile.data.shellstate/ComposerDraftConversation, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.<init>|<init>(com.letta.mobile.data.shellstate.HostComposerDrafts;com.letta.mobile.data.shellstate.ComposerDraftConversation;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val untouched // com.letta.mobile.data.shellstate/ComposerDraftAutosave.untouched|{}untouched[0]
+        final fun <get-untouched>(): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftAutosave.untouched.<get-untouched>|<get-untouched>(){}[0]
+
+    final fun clear() // com.letta.mobile.data.shellstate/ComposerDraftAutosave.clear|clear(){}[0]
+    final fun onSendSucceeded(kotlin/Long) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onSendSucceeded|onSendSucceeded(kotlin.Long){}[0]
+    final fun onSent(): kotlin/Long // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onSent|onSent(){}[0]
+    final fun onTextChanged(kotlin/String) // com.letta.mobile.data.shellstate/ComposerDraftAutosave.onTextChanged|onTextChanged(kotlin.String){}[0]
+    final suspend fun saved(): kotlin/String? // com.letta.mobile.data.shellstate/ComposerDraftAutosave.saved|saved(){}[0]
+
+    final object Companion { // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion|null[0]
+        final const val WRITE_DEBOUNCE_MS // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS|{}WRITE_DEBOUNCE_MS[0]
+            final fun <get-WRITE_DEBOUNCE_MS>(): kotlin/Long // com.letta.mobile.data.shellstate/ComposerDraftAutosave.Companion.WRITE_DEBOUNCE_MS.<get-WRITE_DEBOUNCE_MS>|<get-WRITE_DEBOUNCE_MS>(){}[0]
     }
 }
 
@@ -81416,7 +81453,7 @@ final class com.letta.mobile.ui.chat.session/TimelineChatRunControls { // com.le
 }
 
 final class com.letta.mobile.ui.chat.session/TimelineChatSessionOptions { // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions|null[0]
-    constructor <init>(com.letta.mobile.ui.chat.session/TimelineChatRunControls = ..., com.letta.mobile.ui.chat.session/ChatApprovalStateSource? = ..., com.letta.mobile.ui.chat.session/ChatWorkingDirectorySource? = ..., com.letta.mobile.ui.chat.session/ChatPermissionModeSource? = ..., com.letta.mobile.ui.chat.session/ChatModelSource? = ..., com.letta.mobile.ui.chat.session/ChatSendQueueSource? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlin/Function1<com.letta.mobile.data.a2ui/A2uiAction, kotlin/Unit>? = ..., com.letta.mobile.ui.chat.session/ChatBranchingSource? = ..., com.letta.mobile.data.chat.recompile/ConversationRecompileController? = ..., kotlinx.coroutines.flow/Flow<com.letta.mobile.data.runtime/RuntimeLiveStatus>? = ..., com.letta.mobile.data.attachment/AttachmentLimits = ..., com.letta.mobile.data.presence/ActiveTurnCoordinator? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>? = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? = ...) // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.<init>|<init>(com.letta.mobile.ui.chat.session.TimelineChatRunControls;com.letta.mobile.ui.chat.session.ChatApprovalStateSource?;com.letta.mobile.ui.chat.session.ChatWorkingDirectorySource?;com.letta.mobile.ui.chat.session.ChatPermissionModeSource?;com.letta.mobile.ui.chat.session.ChatModelSource?;com.letta.mobile.ui.chat.session.ChatSendQueueSource?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlin.Function1<com.letta.mobile.data.a2ui.A2uiAction,kotlin.Unit>?;com.letta.mobile.ui.chat.session.ChatBranchingSource?;com.letta.mobile.data.chat.recompile.ConversationRecompileController?;kotlinx.coroutines.flow.Flow<com.letta.mobile.data.runtime.RuntimeLiveStatus>?;com.letta.mobile.data.attachment.AttachmentLimits;com.letta.mobile.data.presence.ActiveTurnCoordinator?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>?;kotlin.coroutines.SuspendFunction0<com.letta.mobile.ui.chat.render.GoalStatusUi?>?){}[0]
+    constructor <init>(com.letta.mobile.ui.chat.session/TimelineChatRunControls = ..., com.letta.mobile.ui.chat.session/ChatApprovalStateSource? = ..., com.letta.mobile.ui.chat.session/ChatWorkingDirectorySource? = ..., com.letta.mobile.ui.chat.session/ChatPermissionModeSource? = ..., com.letta.mobile.ui.chat.session/ChatModelSource? = ..., com.letta.mobile.ui.chat.session/ChatSendQueueSource? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlin/Function1<com.letta.mobile.data.a2ui/A2uiAction, kotlin/Unit>? = ..., com.letta.mobile.ui.chat.session/ChatBranchingSource? = ..., com.letta.mobile.data.chat.recompile/ConversationRecompileController? = ..., kotlinx.coroutines.flow/Flow<com.letta.mobile.data.runtime/RuntimeLiveStatus>? = ..., com.letta.mobile.data.attachment/AttachmentLimits = ..., com.letta.mobile.data.presence/ActiveTurnCoordinator? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>? = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? = ..., com.letta.mobile.data.shellstate/HostComposerDrafts? = ...) // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.<init>|<init>(com.letta.mobile.ui.chat.session.TimelineChatRunControls;com.letta.mobile.ui.chat.session.ChatApprovalStateSource?;com.letta.mobile.ui.chat.session.ChatWorkingDirectorySource?;com.letta.mobile.ui.chat.session.ChatPermissionModeSource?;com.letta.mobile.ui.chat.session.ChatModelSource?;com.letta.mobile.ui.chat.session.ChatSendQueueSource?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlin.Function1<com.letta.mobile.data.a2ui.A2uiAction,kotlin.Unit>?;com.letta.mobile.ui.chat.session.ChatBranchingSource?;com.letta.mobile.data.chat.recompile.ConversationRecompileController?;kotlinx.coroutines.flow.Flow<com.letta.mobile.data.runtime.RuntimeLiveStatus>?;com.letta.mobile.data.attachment.AttachmentLimits;com.letta.mobile.data.presence.ActiveTurnCoordinator?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>?;kotlin.coroutines.SuspendFunction0<com.letta.mobile.ui.chat.render.GoalStatusUi?>?;com.letta.mobile.data.shellstate.HostComposerDrafts?){}[0]
 
     final val activeTurnCoordinator // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.activeTurnCoordinator|{}activeTurnCoordinator[0]
         final fun <get-activeTurnCoordinator>(): com.letta.mobile.data.presence/ActiveTurnCoordinator? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.activeTurnCoordinator.<get-activeTurnCoordinator>|<get-activeTurnCoordinator>(){}[0]
@@ -81432,6 +81469,8 @@ final class com.letta.mobile.ui.chat.session/TimelineChatSessionOptions { // com
         final fun <get-composerHost>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.composerHost.<get-composerHost>|<get-composerHost>(){}[0]
     final val controls // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.controls|{}controls[0]
         final fun <get-controls>(): com.letta.mobile.ui.chat.session/TimelineChatRunControls // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.controls.<get-controls>|<get-controls>(){}[0]
+    final val drafts // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.drafts|{}drafts[0]
+        final fun <get-drafts>(): com.letta.mobile.data.shellstate/HostComposerDrafts? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.drafts.<get-drafts>|<get-drafts>(){}[0]
     final val goalStatus // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.goalStatus|{}goalStatus[0]
         final fun <get-goalStatus>(): kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.goalStatus.<get-goalStatus>|<get-goalStatus>(){}[0]
     final val liveStatus // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.liveStatus|{}liveStatus[0]
@@ -81459,6 +81498,7 @@ final class com.letta.mobile.ui.chat.session/TimelineChatSessionOptions { // com
     final fun component14(): com.letta.mobile.data.presence/ActiveTurnCoordinator? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component14|component14(){}[0]
     final fun component15(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component15|component15(){}[0]
     final fun component16(): kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component16|component16(){}[0]
+    final fun component17(): com.letta.mobile.data.shellstate/HostComposerDrafts? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component17|component17(){}[0]
     final fun component2(): com.letta.mobile.ui.chat.session/ChatApprovalStateSource? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component2|component2(){}[0]
     final fun component3(): com.letta.mobile.ui.chat.session/ChatWorkingDirectorySource? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.ui.chat.session/ChatPermissionModeSource? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component4|component4(){}[0]
@@ -81467,7 +81507,7 @@ final class com.letta.mobile.ui.chat.session/TimelineChatSessionOptions { // com
     final fun component7(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component7|component7(){}[0]
     final fun component8(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component8|component8(){}[0]
     final fun component9(): kotlin/Function1<com.letta.mobile.data.a2ui/A2uiAction, kotlin/Unit>? // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.component9|component9(){}[0]
-    final fun copy(com.letta.mobile.ui.chat.session/TimelineChatRunControls = ..., com.letta.mobile.ui.chat.session/ChatApprovalStateSource? = ..., com.letta.mobile.ui.chat.session/ChatWorkingDirectorySource? = ..., com.letta.mobile.ui.chat.session/ChatPermissionModeSource? = ..., com.letta.mobile.ui.chat.session/ChatModelSource? = ..., com.letta.mobile.ui.chat.session/ChatSendQueueSource? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlin/Function1<com.letta.mobile.data.a2ui/A2uiAction, kotlin/Unit>? = ..., com.letta.mobile.ui.chat.session/ChatBranchingSource? = ..., com.letta.mobile.data.chat.recompile/ConversationRecompileController? = ..., kotlinx.coroutines.flow/Flow<com.letta.mobile.data.runtime/RuntimeLiveStatus>? = ..., com.letta.mobile.data.attachment/AttachmentLimits = ..., com.letta.mobile.data.presence/ActiveTurnCoordinator? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>? = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? = ...): com.letta.mobile.ui.chat.session/TimelineChatSessionOptions // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.copy|copy(com.letta.mobile.ui.chat.session.TimelineChatRunControls;com.letta.mobile.ui.chat.session.ChatApprovalStateSource?;com.letta.mobile.ui.chat.session.ChatWorkingDirectorySource?;com.letta.mobile.ui.chat.session.ChatPermissionModeSource?;com.letta.mobile.ui.chat.session.ChatModelSource?;com.letta.mobile.ui.chat.session.ChatSendQueueSource?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlin.Function1<com.letta.mobile.data.a2ui.A2uiAction,kotlin.Unit>?;com.letta.mobile.ui.chat.session.ChatBranchingSource?;com.letta.mobile.data.chat.recompile.ConversationRecompileController?;kotlinx.coroutines.flow.Flow<com.letta.mobile.data.runtime.RuntimeLiveStatus>?;com.letta.mobile.data.attachment.AttachmentLimits;com.letta.mobile.data.presence.ActiveTurnCoordinator?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>?;kotlin.coroutines.SuspendFunction0<com.letta.mobile.ui.chat.render.GoalStatusUi?>?){}[0]
+    final fun copy(com.letta.mobile.ui.chat.session/TimelineChatRunControls = ..., com.letta.mobile.ui.chat.session/ChatApprovalStateSource? = ..., com.letta.mobile.ui.chat.session/ChatWorkingDirectorySource? = ..., com.letta.mobile.ui.chat.session/ChatPermissionModeSource? = ..., com.letta.mobile.ui.chat.session/ChatModelSource? = ..., com.letta.mobile.ui.chat.session/ChatSendQueueSource? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlinx.coroutines.flow/StateFlow<com.letta.mobile.ui.chat.session/ChatComposerHostInputs>? = ..., kotlin/Function1<com.letta.mobile.data.a2ui/A2uiAction, kotlin/Unit>? = ..., com.letta.mobile.ui.chat.session/ChatBranchingSource? = ..., com.letta.mobile.data.chat.recompile/ConversationRecompileController? = ..., kotlinx.coroutines.flow/Flow<com.letta.mobile.data.runtime/RuntimeLiveStatus>? = ..., com.letta.mobile.data.attachment/AttachmentLimits = ..., com.letta.mobile.data.presence/ActiveTurnCoordinator? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/MessageSearchRequest, kotlin.collections/List<com.letta.mobile.data.model/ParsedSearchMessage>>? = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.ui.chat.render/GoalStatusUi?>? = ..., com.letta.mobile.data.shellstate/HostComposerDrafts? = ...): com.letta.mobile.ui.chat.session/TimelineChatSessionOptions // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.copy|copy(com.letta.mobile.ui.chat.session.TimelineChatRunControls;com.letta.mobile.ui.chat.session.ChatApprovalStateSource?;com.letta.mobile.ui.chat.session.ChatWorkingDirectorySource?;com.letta.mobile.ui.chat.session.ChatPermissionModeSource?;com.letta.mobile.ui.chat.session.ChatModelSource?;com.letta.mobile.ui.chat.session.ChatSendQueueSource?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.ui.chat.session.ChatComposerHostInputs>?;kotlin.Function1<com.letta.mobile.data.a2ui.A2uiAction,kotlin.Unit>?;com.letta.mobile.ui.chat.session.ChatBranchingSource?;com.letta.mobile.data.chat.recompile.ConversationRecompileController?;kotlinx.coroutines.flow.Flow<com.letta.mobile.data.runtime.RuntimeLiveStatus>?;com.letta.mobile.data.attachment.AttachmentLimits;com.letta.mobile.data.presence.ActiveTurnCoordinator?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.MessageSearchRequest,kotlin.collections.List<com.letta.mobile.data.model.ParsedSearchMessage>>?;kotlin.coroutines.SuspendFunction0<com.letta.mobile.ui.chat.render.GoalStatusUi?>?;com.letta.mobile.data.shellstate.HostComposerDrafts?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.chat.session/TimelineChatSessionOptions.toString|toString(){}[0]
@@ -82810,6 +82850,17 @@ final value class com.letta.mobile.data.servicecredentials/ServiceId { // com.le
         final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.servicecredentials/ServiceId // com.letta.mobile.data.servicecredentials/ServiceId.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
         final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.servicecredentials/ServiceId) // com.letta.mobile.data.servicecredentials/ServiceId.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.servicecredentials.ServiceId){}[0]
     }
+}
+
+final value class com.letta.mobile.data.shellstate/ComposerDraftConversation { // com.letta.mobile.data.shellstate/ComposerDraftConversation|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.shellstate/ComposerDraftConversation.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.shellstate/ComposerDraftConversation.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftConversation.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftConversation.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.shellstate/ComposerDraftConversation.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftConversation.toString|toString(){}[0]
 }
 
 final value class com.letta.mobile.data.subagents/SubagentViewKey { // com.letta.mobile.data.subagents/SubagentViewKey|null[0]
@@ -88581,6 +88632,19 @@ final object com.letta.mobile.data.runs/RunFormat { // com.letta.mobile.data.run
     final fun summaryLine(com.letta.mobile.data.model/Run): kotlin/String // com.letta.mobile.data.runs/RunFormat.summaryLine|summaryLine(com.letta.mobile.data.model.Run){}[0]
 }
 
+final object com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices { // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices|null[0]
+    final const val DELIVERY_UNCONFIRMED_KIND // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND|{}DELIVERY_UNCONFIRMED_KIND[0]
+        final fun <get-DELIVERY_UNCONFIRMED_KIND>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND.<get-DELIVERY_UNCONFIRMED_KIND>|<get-DELIVERY_UNCONFIRMED_KIND>(){}[0]
+    final const val DELIVERY_UNCONFIRMED_MESSAGE // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE|{}DELIVERY_UNCONFIRMED_MESSAGE[0]
+        final fun <get-DELIVERY_UNCONFIRMED_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DELIVERY_UNCONFIRMED_MESSAGE.<get-DELIVERY_UNCONFIRMED_MESSAGE>|<get-DELIVERY_UNCONFIRMED_MESSAGE>(){}[0]
+    final const val DEVICE_OFFLINE_MESSAGE // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE|{}DEVICE_OFFLINE_MESSAGE[0]
+        final fun <get-DEVICE_OFFLINE_MESSAGE>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE.<get-DEVICE_OFFLINE_MESSAGE>|<get-DEVICE_OFFLINE_MESSAGE>(){}[0]
+    final const val ENQUEUE_FAILED_KIND // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.ENQUEUE_FAILED_KIND|{}ENQUEUE_FAILED_KIND[0]
+        final fun <get-ENQUEUE_FAILED_KIND>(): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.ENQUEUE_FAILED_KIND.<get-ENQUEUE_FAILED_KIND>|<get-ENQUEUE_FAILED_KIND>(){}[0]
+
+    final fun enqueueFailedMessage(kotlin/String?): kotlin/String // com.letta.mobile.data.runtime.delivery/DeliveryFailureNotices.enqueueFailedMessage|enqueueFailedMessage(kotlin.String?){}[0]
+}
+
 final object com.letta.mobile.data.runtime/ApprovalRelay { // com.letta.mobile.data.runtime/ApprovalRelay|null[0]
     final const val AGENT_ID // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID|{}AGENT_ID[0]
         final fun <get-AGENT_ID>(): kotlin/String // com.letta.mobile.data.runtime/ApprovalRelay.AGENT_ID.<get-AGENT_ID>|<get-AGENT_ID>(){}[0]
@@ -89203,6 +89267,19 @@ final object com.letta.mobile.data.shellstate/AppearanceKeys { // com.letta.mobi
 
     final val all // com.letta.mobile.data.shellstate/AppearanceKeys.all|{}all[0]
         final fun <get-all>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.shellstate/AppearanceKeys.all.<get-all>|<get-all>(){}[0]
+}
+
+final object com.letta.mobile.data.shellstate/ComposerDraftKeys { // com.letta.mobile.data.shellstate/ComposerDraftKeys|null[0]
+    final const val MAX_SAVED_DRAFTS // com.letta.mobile.data.shellstate/ComposerDraftKeys.MAX_SAVED_DRAFTS|{}MAX_SAVED_DRAFTS[0]
+        final fun <get-MAX_SAVED_DRAFTS>(): kotlin/Int // com.letta.mobile.data.shellstate/ComposerDraftKeys.MAX_SAVED_DRAFTS.<get-MAX_SAVED_DRAFTS>|<get-MAX_SAVED_DRAFTS>(){}[0]
+    final const val MAX_VALUE_BYTES // com.letta.mobile.data.shellstate/ComposerDraftKeys.MAX_VALUE_BYTES|{}MAX_VALUE_BYTES[0]
+        final fun <get-MAX_VALUE_BYTES>(): kotlin/Int // com.letta.mobile.data.shellstate/ComposerDraftKeys.MAX_VALUE_BYTES.<get-MAX_VALUE_BYTES>|<get-MAX_VALUE_BYTES>(){}[0]
+    final const val NAMESPACE // com.letta.mobile.data.shellstate/ComposerDraftKeys.NAMESPACE|{}NAMESPACE[0]
+        final fun <get-NAMESPACE>(): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftKeys.NAMESPACE.<get-NAMESPACE>|<get-NAMESPACE>(){}[0]
+
+    final fun fitted(kotlin/String): kotlin/String // com.letta.mobile.data.shellstate/ComposerDraftKeys.fitted|fitted(kotlin.String){}[0]
+    final fun isDraftKey(kotlin/String): kotlin/Boolean // com.letta.mobile.data.shellstate/ComposerDraftKeys.isDraftKey|isDraftKey(kotlin.String){}[0]
+    final fun keyFor(com.letta.mobile.data.shellstate/ComposerDraftConversation): kotlin/String? // com.letta.mobile.data.shellstate/ComposerDraftKeys.keyFor|keyFor(com.letta.mobile.data.shellstate.ComposerDraftConversation){}[0]
 }
 
 final object com.letta.mobile.data.shellstate/ShellStateSchema { // com.letta.mobile.data.shellstate/ShellStateSchema|null[0]

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.ApprovalSubmission
 import com.letta.mobile.data.controller.ApprovalSubmitResult
@@ -113,6 +114,9 @@ internal class ApprovalResponseSender(
             is InputAcceptance.ConnectionLost -> ApprovalSubmitResult.Unacknowledged("connection_lost")
             // Only the turn engine's own send path produces this; listed so the when stays exhaustive.
             is InputAcceptance.SendFailed -> ApprovalSubmitResult.Unacknowledged(acceptance.kind)
+            // Only user messages read as these; listed so the when stays exhaustive.
+            is InputAcceptance.NotEnqueued -> ApprovalSubmitResult.Rejected(acceptance.error)
+            is InputAcceptance.Unconfirmed -> ApprovalSubmitResult.Unacknowledged(acceptance.kind)
             is InputAcceptance.Unacknowledged -> ApprovalSubmitResult.Unacknowledged(acceptance.reason)
         }
     }

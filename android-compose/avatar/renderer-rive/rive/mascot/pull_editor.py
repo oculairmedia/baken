@@ -16,28 +16,70 @@ Steps it takes:
      keyframes differ), machine layers whose transitions differ, and nodes whose attributes
      differ - enough to open gen_scene.py at the right function.
 
+The .rev export and the report destination must lie inside the working directory or this
+script's directory.
+
 Export the .rev from the editor: File > Export > Download .rev (or the Revisions panel).
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
 
-from rivecli import rive_bin
+from rivecli import rive_bin, same_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ID_ATTR = re.compile(r'\s+id="\d+:\d+"')
 UNNAMED_CONTAINERS = ("LinearAnimation", "StateMachine", "StateMachineLayer", "KeyedObject", "KeyedProperty")
 
 
-def convert_rev(rev_path):
-    out = tempfile.mkdtemp(prefix="mascot-pull-")
-    shutil.rmtree(out)
-    subprocess.run([rive_bin(), "create", out, f"--from-rev={rev_path}"], check=True)
-    return out
+def checked_argument(value):
+    """A command-line path that cannot be read as an option or smuggle a NUL byte."""
+    if not value:
+        raise ValueError("Expected a file or directory path, got an empty argument")
+    if value.startswith("-"):
+        raise ValueError(f"Expected a file or directory path, not an option: {value!r}")
+    if chr(0) in value:
+        raise ValueError(f"Expected a file or directory path without NUL bytes: {value!r}")
+    return value
+
+
+def allowed_roots():
+    """Directories the tool may read revisions from and write reports into."""
+    return (Path.cwd().resolve(), Path(HERE).resolve())
+
+
+def confined(resolved):
+    """`resolved` itself, provided it lies inside one of the allowed roots."""
+    for root in allowed_roots():
+        if resolved.is_relative_to(root):
+            return resolved
+    raise ValueError(f"Path must be inside the working directory or {HERE}: {resolved}")
+
+
+def revision_file(rev_path):
+    """The resolved, existing `.rev` export inside an allowed root, as a plain string."""
+    resolved = confined(Path(rev_path).resolve(strict=True))
+    if not resolved.is_file():
+        raise ValueError(f"Expected a revision file: {resolved}")
+    if resolved.suffix.lower() != ".rev":
+        raise ValueError(f"Expected a .rev export: {resolved}")
+    return str(resolved)
+
+
+@contextmanager
+def converted_project(rev_path):
+    revision = revision_file(rev_path)
+    with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
+        # Rive creates the project directory. Retain its private parent until comparison ends.
+        project = Path(parent) / "project"
+        command = [rive_bin(), "create", str(project), f"--from-rev={revision}"]
+        subprocess.run(command, shell=False, check=True)
+        yield project
 
 
 def load(path):
@@ -128,19 +170,77 @@ def report(ours_path, theirs_path):
     return "\n".join(out) + "\n"
 
 
+def project_scene(project_dir):
+    """The scene belongs to the selected or converted project directory."""
+    root = Path(project_dir).resolve()
+    path = root / "scene.rml"
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError(f"Expected a project scene within {root}: {path}")
+    return resolved
+
+
+def report_path(path):
+    """The report destination with its directory resolved and confined to an allowed root.
+
+    Only the parent is resolved: the final entry may be a link, and it is replaced, never followed."""
+    if Path(path).name in ("", ".", ".."):
+        raise ValueError(f"Expected a report file name: {path}")
+    return confined(Path(path).parent.resolve(strict=True) / Path(path).name)
+
+
+def write_report(path, text, inputs):
+    path = report_path(path)
+    if any(same_file(path, source) for source in inputs):
+        raise ValueError(f"Report would overwrite an input: {path}")
+
+    # Replace the directory entry so an existing symlink or hard link is never opened for writing.
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                         prefix=".pull-report-", dir=path.parent)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.write(text)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def compare_project(src, destination):
+    ours = Path(HERE) / "scene.rml"
+    project = converted_project(src) if src.lower().endswith(".rev") else nullcontext(src)
+    with project as theirs_dir:
+        theirs = project_scene(theirs_dir)
+        text = report(ours, theirs)
+        if destination is not None:
+            write_report(destination, text, (ours, theirs, src))
+    return text
+
+
+def report_destination(argv):
+    """The `--write-report` path, or None when the flag is absent."""
+    if "--write-report" not in argv:
+        return None
+    flag = argv.index("--write-report")
+    if flag + 1 >= len(argv):
+        raise ValueError("--write-report needs a path")
+    return Path(checked_argument(argv[flag + 1]))
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
-    src = argv[1]
-    theirs_dir = convert_rev(src) if src.lower().endswith(".rev") else src
-    theirs = os.path.join(theirs_dir, "scene.rml")
-    text = report(os.path.join(HERE, "scene.rml"), theirs)
+    try:
+        source = checked_argument(argv[1])
+        destination = report_destination(argv)
+        text = compare_project(source, destination)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
     print(text)
-    if "--write-report" in argv:
-        path = argv[argv.index("--write-report") + 1]
-        open(path, "w", encoding="utf-8", newline="\n").write(text)
-        print(f"wrote {path}")
+    if destination is not None:
+        print(f"wrote {destination}")
     return 0
 
 

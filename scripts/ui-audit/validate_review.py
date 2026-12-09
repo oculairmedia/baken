@@ -26,6 +26,8 @@ from pathlib import Path
 
 import jsonschema
 
+from capture_paths import read_manifest, read_review
+
 SCHEMA_PATH = Path(__file__).with_name("review.schema.json")
 CUTS = {"remove", "consolidate"}
 # Words that make an "after" a wish rather than a change.
@@ -137,8 +139,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--digest", action="store_true", help="print the manifest digest and exit")
     parser.add_argument("reviews", nargs="*", type=Path)
+    parser.add_argument("--capture-root", type=Path, help="confine an extracted manifest and its PNGs")
+    parser.add_argument("--reviews-root", type=Path, help="confine reviews selected by an automated caller")
     args = parser.parse_args(argv)
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    manifest = read_manifest(args.manifest, args.capture_root)
     if args.digest:
         print(manifest_digest(manifest))
         return 0
@@ -146,7 +150,7 @@ def main(argv: list[str]) -> int:
         parser.error("give at least one review")
     failed = False
     for path in args.reviews:
-        errors = validate(json.loads(path.read_text(encoding="utf-8")), manifest)
+        errors = validate(read_review(path, args.reviews_root), manifest)
         if errors:
             failed = True
             print(f"{path}: {len(errors)} problem(s)")
@@ -158,4 +162,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(str(error))
