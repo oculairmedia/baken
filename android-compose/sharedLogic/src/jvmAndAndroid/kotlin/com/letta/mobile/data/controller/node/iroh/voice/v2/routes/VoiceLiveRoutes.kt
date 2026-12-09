@@ -73,7 +73,11 @@ internal class VoiceLiveAppServer(
 )
 
 /** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
-internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
+internal class VoiceLiveRoutes(
+    private val url: String,
+    private val scope: CoroutineScope,
+    private val contextEnabled: () -> Boolean = ::liveContextEnabled,
+) : IrohNodeProtocolHandler {
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
@@ -170,9 +174,10 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                 ?.takeIf { it.agentId.toAgentId() == call.agent }?.conversationId?.toConversationId()
             val seededConversation = destination.seededConversation
             val conversation = seededConversation ?: appServer.conversations.conversationFor(call.agent, focused)
-            if (seededConversation == null) {
-                focused?.takeIf { it == conversation }?.let { prepareSelectedContext(call, it, context, appServer) }
-            }
+            // A seed already carries the opening words, so only the focused chat's excerpt yields to it; who the
+            // voice is never does.
+            val chat = seededConversation == null && focused == conversation && contextEnabled()
+            prepareHandoff(call, conversation, chat, context, appServer)
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)
             scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
@@ -188,25 +193,28 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         }
     }
 
-    private fun prepareSelectedContext(
+    private fun prepareHandoff(
         call: Call,
         conversation: ConversationId,
+        chat: Boolean,
         context: AdminRpcRequestContext,
         appServer: VoiceLiveAppServer,
     ) {
-        if (System.getenv("BAKEN_LIVE_CONTEXT") != "1") return
         val slot = LiveContextSlot()
         call.context = slot
         call.job.invokeOnCompletion { slot.cancel() }
         val conversations = appServer.conversations as? AppServerVoiceConversations ?: return slot.fail()
         val refresh = context.refreshFromConnection ?: return slot.fail()
-        val request = LiveContextRequest(call.id, call.agent, conversation)
+        val readsChat = chat && LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
+        val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
         if (!request.mayRead(context)) return slot.fail()
         val preparation = LiveContextPreparation(request, contextReadPermission(call, request, refresh))
         val prepare = scope.launch {
-            val handoff = preparation.prepare(appServer.excerptDecision.evidenceSelection(call.agent)) { currentAccess ->
-                conversations.contextRows(call.agent, conversation, currentAccess)
-            }
+            val handoff = preparation.prepare(
+                appServer.excerptDecision.evidenceSelection(call.agent), { mayRead ->
+                    conversations.liveMeta(call.agent, conversation, mayRead)
+                }, seedFollows = call.seed != null,
+            ) { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) }
             val releasable = handoff?.takeIf { it.canRelease() }
             if (slot.publish(releasable)) releasable?.observe("prepared")
         }
@@ -257,14 +265,17 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     private suspend fun openPreparedSession(call: Call, stream: SendStream): DefaultClientWebSocketSession? {
         val result = call.context?.take()
         if (result is LiveContextResult.Unavailable) {
-            reportContextFailure(stream, call.id, result.reason)
-            return null
+            if (!result.degradable) {
+                reportContextFailure(stream, call.id, result.reason)
+                return null
+            }
+            // Nothing prepared in time: the call starts as before, and the voice falls back to its neutral self.
+            Telemetry.event(
+                TAG, "live.context.degraded", "callId" attr call.id.value,
+                "reason" attr result.reason, level = Telemetry.Level.WARN,
+            )
         }
         val context = (result as? LiveContextResult.Ready)?.context
-        if (context != null && !context.canRelease()) {
-            reportContextFailure(stream, call.id, "expired_or_revoked")
-            return null
-        }
         val session = openRelaySession(context)
         if (context != null && !context.enqueue(session.outgoing)) {
             try { reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed") }
@@ -372,10 +383,13 @@ internal fun liveContextFailureFrame(): String = buildJsonObject {
     putJsonObject("error") { put("code", com.letta.mobile.data.voice.host.HostVoiceErrorCode.CONTEXT_UNAVAILABLE.wire) }
 }.toString()
 
-private fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
-    val frame = Frame.Text(frame())
-    if (!canRelease() || !outgoing.trySend(frame).isSuccess) return false
-    observe("sent")
+/** Sends the handoff; a chat excerpt that went stale before the call attached is withheld, not the identity. */
+internal fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
+    val withChat = canRelease()
+    if (!withChat && !stillAuthorized()) return false
+    if (!withChat && !hasIdentity) return true
+    if (!outgoing.trySend(Frame.Text(frame(withChat))).isSuccess) return false
+    observe(if (withChat) "sent" else "sent_identity_only")
     return true
 }
 

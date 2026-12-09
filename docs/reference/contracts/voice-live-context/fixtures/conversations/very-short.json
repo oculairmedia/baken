@@ -1,0 +1,23 @@
+{
+ "name": "very-short",
+ "agent_name": "Lester",
+ "title": null,
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "hi"
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Hello! What can I do for you?"
+  }
+ ],
+ "must_keep": [
+  "hi",
+  "What can I do for you?"
+ ],
+ "legacy_loses": false,
+ "note": "Both turns fit verbatim and there is nothing to summarise."
+}

@@ -50,7 +50,7 @@ class LiveContextTest {
         )
         val handoff = assertNotNull(LiveContextPreparation(request, { true }).prepare { response.messages })
         val evidence = Json.parseToJsonElement(handoff.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
-        assertTrue(evidence.contains("can we please implement?"))
+        assertEquals("user: can we please implement?", evidence)
         assertFalse(evidence.contains("system-reminder"))
         val root = generateSequence(java.io.File(System.getProperty("user.dir"))) { it.parentFile }
             .first { java.io.File(it, "docs/reference/contracts/voice-live-context").isDirectory }
@@ -67,35 +67,11 @@ class LiveContextTest {
         assertFalse(evidence.contains("noise"))
     }
 
-    @Test fun longRecentTurnLeavesRoomForEarlierSpeaker() = runTest {
-        val evidence = conversationEvidence("x".repeat(3000), "Please continue.")
-        assertTrue(evidence.contains("assistant [a]"))
-        assertFalse(evidence.contains("user [u]"))
-        assertTrue(evidence.encodeToByteArray().size <= 1024)
-    }
-
-    @Test fun fittingEightTurnsRetainEveryByte() {
-        val spans = (0 until 8).map { index ->
-            TranscriptSpan(
-                if (index % 2 == 0) TranscriptRole.User else TranscriptRole.Assistant,
-                MessageId("$index".repeat(40)),
-                if (index == 7) "N".repeat(200) else "ok",
-            )
-        }
-        val complete = spans.joinToString("\n", transform = TranscriptSpan::render)
-        assertEquals(649, complete.encodeToByteArray().size)
-        assertEquals(complete, keywordEvidence(spans))
-    }
-
-    @Test fun oversizedEvidenceKeepsNewestTurnBeforeOlderTurns() {
-        val spans = listOf(
-            TranscriptSpan(TranscriptRole.User, MessageId("old"), "old".repeat(500)),
-            TranscriptSpan(TranscriptRole.Assistant, MessageId("new"), "new".repeat(150)),
-        )
-        val evidence = assertNotNull(keywordEvidence(spans))
-        assertTrue(evidence.contains(spans.last().render()))
-        assertFalse(evidence.contains(spans.first().render()))
-        assertTrue(evidence.encodeToByteArray().size <= 1024)
+    @Test fun longRecentTurnStillLeavesRoomForTheEarlierSpeaker() = runTest {
+        val evidence = conversationEvidence("x ".repeat(3000), "Please continue.")
+        assertTrue(evidence.contains("assistant: "))
+        assertTrue(evidence.contains("user: Please continue."))
+        assertTrue(estimateTokens(evidence) <= EVIDENCE_TOKENS)
     }
 
     private suspend fun conversationEvidence(assistant: String, user: String): String {
@@ -107,7 +83,7 @@ class LiveContextTest {
         return Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
     }
 
-    @Test fun longUnicodeTurnKeepsBeginningAndEndWithinWireBudget() = runTest {
+    @Test fun longUnicodeTurnKeepsBeginningAndEndWithinTokenBudget() = runTest {
         val text = "START" + "\uD83C\uDF0D".repeat(1000) + "FINISH"
         val row = kotlinx.serialization.json.buildJsonObject {
             put("id", kotlinx.serialization.json.JsonPrimitive("long"))
@@ -120,7 +96,7 @@ class LiveContextTest {
         val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
         assertTrue(evidence.contains("START"))
         assertTrue(evidence.contains("FINISH"))
-        assertTrue(evidence.encodeToByteArray().size <= 1024)
+        assertTrue(estimateTokens(evidence) <= EVIDENCE_TOKENS)
     }
 
     @Test fun relayWaitsForLatePreparationBeforeTakingContext() = runTest {
@@ -164,6 +140,8 @@ class LiveContextTest {
         val empty = LiveContextSlot()
         empty.publish(null)
         assertEquals(LiveContextResult.Unavailable("preparation_failed"), empty.take())
+        assertTrue(LiveContextResult.Unavailable("preparation_failed").degradable)
+        assertFalse(LiveContextResult.Unavailable("expired_or_revoked").degradable)
         var allowed = true
         val prepared = assertNotNull(LiveContextPreparation(request, { allowed }).prepare { rows })
         val revoked = LiveContextSlot()
@@ -176,7 +154,7 @@ class LiveContextTest {
         val context = assertNotNull(LiveContextPreparation(request, { request.mayRead(allowed) }).prepare { rows })
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         val text = frame.getValue("evidence").jsonPrimitive.content
-        assertTrue(text.indexOf("user [u]") < text.indexOf("assistant [a]"))
+        assertTrue(text.indexOf("user:") < text.indexOf("assistant:"))
         assertTrue(text.indexOf("Linux") < text.indexOf("Windows"))
         assertEquals("call:agent:chat:${frame.getValue("revision").jsonPrimitive.content}", context.binding)
     }
@@ -224,41 +202,39 @@ class LiveContextTest {
         assertNull(LiveContextPreparation(request, { true }).prepare { delay(2_000); rows })
     }
 
-    @Test fun typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions() = runTest {
+    @Test fun typedSelectionKeepsAnOldDecisiveTurnVerbatim() = runTest {
+        val filler = (0 until 14).map { index ->
+            val role = if (index % 2 == 0) "assistant" else "user"
+            """{"id":"f$index","role":"$role","content":"Small talk number $index about nothing much at all."}"""
+        }.reversed()
         val fixture = Json.parseToJsonElement(
-            """[{"id":"noise","role":"assistant","content":"Unrelated weather aside"},
-                {"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."},
-                {"id":"options","role":"assistant","content":"First: Indigo; second: Copper."}]""",
+            "[" + (filler + """{"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."}""").joinToString(",") + "]",
         ).jsonArray
-        var calls = 0
         val fake = object : VoiceDecisionModel {
             override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement {
-                calls++
-                assertEquals(3, request.questions.size)
-                assertTrue(request.questions[0].instructions.contains("never evidence of user approval"))
-                assertTrue(request.questions[1].instructions.contains("user explicitly chose"))
-                return VoiceJudgement.Answered(mapOf(
-                    "retain_0" to VoiceProbability(0.95),
-                    "retain_1" to VoiceProbability(0.9),
-                    "retain_2" to VoiceProbability(0.1),
-                ))
+                assertEquals(15, request.questions.size)
+                assertTrue(request.questions[0].instructions.contains("user explicitly chose"))
+                return VoiceJudgement.Answered(request.questions.associate {
+                    it.id to VoiceProbability(if (it.id == "retain_0") 0.9 else 0.1)
+                })
             }
         }
-        assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
-        val prepared = LiveContextPreparation(request, { true })
-        val result = assertNotNull(prepared.prepare(fake.evidenceSelection(request.agent)) { fixture })
-        val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
-        assertEquals(
-            "assistant [options]: \"First: Indigo; second: Copper.\"\nuser [choice]: \"Defer Copper; keep Indigo first.\"",
-            evidence,
+        val plain = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
+        val withModel = assertNotNull(
+            LiveContextPreparation(request, { true }).prepare(fake.evidenceSelection(request.agent)) { fixture },
         )
-        assertTrue(evidence.encodeToByteArray().size <= 1024)
-        assertEquals(1, calls)
+        fun evidenceOf(context: LiveContext) =
+            Json.parseToJsonElement(context.frame()).jsonObject["evidence"]?.jsonPrimitive?.content.orEmpty()
+        assertTrue(evidenceOf(withModel).startsWith("user: Defer Copper; keep Indigo first."), evidenceOf(withModel))
+        assertTrue(estimateTokens(evidenceOf(withModel)) <= EVIDENCE_TOKENS)
+        assertTrue(estimateTokens(evidenceOf(plain)) <= EVIDENCE_TOKENS)
         var reads = 0
-        assertNull(prepared.prepare(fake.evidenceSelection(request.agent)) { if (++reads == 1) fixture else rows })
+        assertNull(LiveContextPreparation(request, { true }).prepare(fake.evidenceSelection(request.agent)) {
+            if (++reads == 1) fixture else rows
+        })
     }
 
-    @Test fun slowDecisionFallsBackToKeyword() = runTest {
+    @Test fun slowDecisionFallsBackToRecency() = runTest {
         val slow = object : VoiceDecisionModel {
             override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement {
                 delay(2_000)

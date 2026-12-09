@@ -1,11 +1,93 @@
-# Silent live context v1
+# Live context v1: who the voice is and what the chat was about
 
-Optional first WebSocket text frame, never a seed. The Baken host alone sends it. The call, agent, conversation, and revision must match the four colon-separated ASCII identifiers in the X-Baken-Live-Context handshake header. IDs are 1–128 characters from [A-Za-z0-9_-]. Evidence is already rendered by Baken, max 1024 UTF-8 bytes, no truncation; the adapter appends it as one JSON string after the configured persona. Missing or invalid payload uses the existing unseeded path; a normal seed takes precedence. Correlate SHA-256 over the exact UTF-8 evidence, call and revision, with no evidence in logs. Only enable on the isolated trusted adapter endpoint; production prompt URL logging is not certified.
+Optional first WebSocket text frame, never a seed. The Baken host alone sends it. The call, agent, conversation, and
+revision must match the four colon-separated ASCII identifiers in the `X-Baken-Live-Context` handshake header. IDs are
+1-128 characters from `[A-Za-z0-9_-]`. A frame whose binding does not match is ignored whole. Every other field is
+optional and validated alone: a malformed field costs only itself.
 
-Before applying a size limit, the sender removes automatic system-reminder and environment-context blocks from each stored turn. If the optional selector returns no excerpt, the sender falls back to recent conversational text. When all rendered turns fit, it retains them unchanged; otherwise it retains the newest turns first, shortening a turn from the middle when needed and dropping older turns that do not fit. The rendered evidence, including role labels and JSON escaping, remains at most 1024 UTF-8 bytes.
+```json
+{"type":"baken.live_context.v1","call":"…","agent":"…","conversation":"…","revision":"…",
+ "agent_name":"Lester","persona":"Lester is a dry-witted engineering assistant.",
+ "summary":"Topic: Choosing a database. User: move billing to Postgres 16 …",
+ "evidence":"user: …\nassistant: …","seed_follows":true}
+```
 
-The host may read the selected conversation only while the originating authenticated connection has chat-read permission and its current scope includes both the agent and the conversation. The App Server must confirm that the conversation belongs to that agent. The call must remain current and its device must hold the active epoch. The host checks authorization before reading transcripts, after asynchronous operations, and immediately before enqueueing evidence. A closed or replaced call cannot publish or send context. For a selected conversation with context enabled, the relay waits at most 900 ms for preparation before opening the adapter; if preparation fails, expires, is revoked, or times out, the call fails with an existing voice error instead of starting silently without context. The host logs the call id and reason, never evidence.
+| field | meaning | bound |
+|---|---|---|
+| `agent_name` | the agent's display name; the adapter builds `You are <name>, speaking with the user by voice.` | one line, no `<` `>` or control characters, 48 chars |
+| `persona` | first sentence of the agent's description, when it has one | one line, same cleaning, 160 chars at the adapter (120 at the host) |
+| `summary` | running summary of what is no longer quoted verbatim: conversation title, newest compaction `summary_message`, and gists of the most informative older turns | 100 estimated tokens |
+| `evidence` | the most recent turns verbatim, oldest first, one `user: …` / `assistant: …` line each, newline-free, no message ids | 100 estimated tokens, 1024 UTF-8 bytes |
+| `seed_follows` | `true` when the next message is the call's seed (`conversation.item.create`). Identity applies; `summary` and `evidence` are ignored because the seed carries the opening words | |
 
-The optional Jev selector runs only with `BAKEN_LIVE_CONTEXT=1` and `BAKEN_LIVE_CONTEXT_JEV_PORT` set to a trusted, non-forwarding loopback System One endpoint. Do not point it at a proxy to an external model. It does not use the host's external triage address or its saved credential. Without the port, the keyword baseline is used. The selector gets 400 ms inside the 900 ms preparation window; the relay waits before opening the audio session, not during audio forwarding. Tests use synthetic chat and a fake model; they are not evidence of live Jev quality. The same authorization and freshness checks apply before supplying excerpts to Jev and after the judgment returns.
+`evidence` alone (the earlier shape, with `role [id]: "json"` lines) is still accepted and applied as before.
 
-`fixtures/captured-turn.json` is the exact frame emitted by the Kotlin sender for the captured stored-turn regression. Receivers can validate it against the matching header formed from its call, agent, conversation and revision.
+## Identity
+
+The voice is the agent. With `agent_name` the persona is `You are <name>, speaking with the user by voice.` plus the
+persona line and the configured speaking style. Without a name (older host, App Server unreachable, agent without a
+name) it is the neutral `You are a warm, easygoing AI companion.` The adapter never hard-codes a persona name; the voice
+*timbre* (`VOICE_LIVE_VOICE_PROMPT`) is independent of identity. The host sends identity on every live call it
+authorizes for the agent, including seeded calls and calls whose peer may not read the chat.
+
+## Budget
+
+The adapter's system prompt is pinned in PersonaPlex's KV cache: `--max-pinned-frames` 512, one frame per SentencePiece
+token after the voice prompt and its silences. A call that pins more fails at setup (`Cannot pin 638 frames: at most 512`,
+seen in production logs with the earlier 1 KB evidence). Measured with `tokenizer_spm_32k_3.model`: 188 frames pinned
+with the 52-token `<system> … <system>` default, so 136 frames are overhead and the text may use 376 tokens.
+
+* The host sizes the handoff with `estimateTokens` (a pessimistic count of that vocabulary) to at most 200 estimated
+  tokens: `summary` ≤ 100 and `evidence` ≤ 100.
+* The adapter holds the whole wrapped prompt to 340 estimated tokens (`PROMPT_TOKEN_CAP`), dropping the oldest turns,
+  then the summary, then the persona line; who the voice is survives every trim.
+* `fixtures/token-estimates.json` fixes `estimateTokens` for both ports; each vector also lists the real token count.
+* `fixtures/handoffs/*.frame.json` are the exact frames the host emits for the synthetic conversations; the adapter suite
+  measures each one with the real vocabulary and holds it to 376 tokens.
+
+## What the host sends
+
+The host reads the 64 newest rows of the selected conversation (the earlier 8 left a long assistant answer or any task
+set up before small talk out of the excerpt). Before any limit it removes automatic system-reminder and
+environment-context blocks, and ignores tool calls, tool returns and reasoning rows. It then composes:
+
+1. **Recent turns, newest first**, each line capped at 56 tokens (a long assistant list keeps its lead-in and every
+   numbered item, each shortened, so "the second one" still resolves; any other long turn is cut from the middle),
+   until the evidence budget is spent. The newest four turns are always attempted; shorter older turns that are
+   under five tokens (acknowledgements) are skipped.
+2. **Turns the optional selector judged essential** (see below) are kept verbatim even when old, within 50 tokens.
+3. **Summary** of everything not quoted: `Topic: <conversation title>.` (the dedicated voice conversation's generic
+   title is dropped), `Earlier summary: <first sentence of the newest compaction summary>`, then one telegraphic
+   gist (`User: …`, cut at the end) of each highest-scoring older turn: user turns score by length and by a question
+   mark, assistant turns a quarter as much. No model call is needed for any of this.
+
+If the optional Jev selector is configured (`BAKEN_LIVE_CONTEXT_JEV_PORT`, a trusted loopback System One endpoint, 400 ms
+inside the 900 ms window) it only *marks* turns to keep verbatim; ranking by recency and the summary are deterministic.
+A slow or absent selector changes nothing else. No LLM summary is generated: the compaction summary Letta already
+wrote is the model-quality summary when the chat has one.
+
+## Enablement and failure
+
+Live calls prepare the handoff **by default**. `BAKEN_LIVE_CONTEXT=0` (or `false`, `off`) stops the *chat* from being
+read; the agent's name is still sent. All checks are unchanged: the originating connection must hold chat-read and its
+scope must include the agent and conversation (otherwise the frame carries identity only), the App Server confirms the
+conversation belongs to the agent, the call must be current with the active device epoch, authorization is checked
+before every read, after every asynchronous step and immediately before enqueueing, and a stale snapshot (older than one
+second, or changed between two identical reads) is discarded.
+
+The relay still waits at most 900 ms for preparation before opening the adapter, never during audio forwarding.
+Behaviour change from the 1 KB prototype: preparation that **fails or times out** now starts the call without a frame
+(logged `live.context.degraded` with the reason, never the text) instead of failing it with `voice.context_unavailable`,
+because default-on would otherwise break every call in an empty chat or when the App Server is slow. A **revoked
+authorization** or a failed send still fails the call. A chat excerpt that goes stale between preparation and attach is
+withheld and the identity-only frame is sent (`live.context.sent_identity_only`).
+
+Correlate with SHA-256 over the UTF-8 `\n`-joined present fields in the order name, persona, summary, evidence, plus
+call and revision; the host and adapter log the same digest and never the text. Only enable on the isolated trusted
+adapter endpoint; production prompt URL logging is not certified.
+
+`fixtures/captured-turn.json` is the exact frame emitted for the captured stored-turn regression. Receivers can validate
+it against the header formed from its call, agent, conversation and revision. `fixtures/conversations/*.json` are the
+synthetic conversations (topic then small talk, long assistant answer, tool-heavy, very short, Japanese, Russian,
+compaction summary, decision then chatter, pasted log) the host suite runs both through the earlier selection and the
+current one; `fixtures/handoffs/` are the golden frames.
