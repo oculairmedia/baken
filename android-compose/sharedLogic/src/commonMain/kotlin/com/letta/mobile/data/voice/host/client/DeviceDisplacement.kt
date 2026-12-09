@@ -8,6 +8,7 @@ import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.JsonObject
 
@@ -24,8 +25,13 @@ fun HostVoiceLink.displacements(): Flow<Unit> = devicePushes.mapNotNull { push -
  * asynchronous, so one can arrive after this device took the selection back (a restarted session); reading `voice.v2.device.state`
  * says whether the loss still stands. A device that is still active, or whose standing cannot be read, is not displaced: a missed
  * loss is caught by the host's refusal of the device's next turn, which ends the session the same way.
+ *
+ * Each confirmation carries the value [stamp] had just before the standing was read. The read takes time, and a new session can
+ * start and select the device while it is in flight; the caller compares the stamp with its current one and ignores a
+ * confirmation that is older than the session it would end.
  */
-fun HostVoiceLink.confirmedDisplacements(): Flow<Unit> = displacements().filter { !stillActive() }
+fun HostVoiceLink.confirmedDisplacements(stamp: () -> Long): Flow<Long> =
+    displacements().map { stamp() }.filter { !stillActive() }
 
 private suspend fun HostVoiceLink.stillActive(): Boolean {
     val reply = try {

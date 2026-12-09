@@ -45,6 +45,48 @@ class DeviceDisplacementTest : FunSpec({
         }
     }
 
+    test("a confirmation carries the stamp read before the host was asked, not the one after") {
+        runTest(UnconfinedTestDispatcher()) {
+            val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
+            var stamp = 1L
+            val link = object : HostVoiceLink {
+                override val devicePushes = pushes
+                override val hostCapabilities: Set<String> = emptySet()
+                override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
+                    // A new session starts while the standing is being read.
+                    stamp = 2L
+                    return HostVoiceReply(true, Json.parseToJsonElement("""{"state":"standby"}"""))
+                }
+                override fun stream(method: String, params: JsonObject) = error("no stream expected")
+            }
+            val seen = mutableListOf<Long>()
+            val job = launch(start = CoroutineStart.UNDISPATCHED) {
+                link.confirmedDisplacements { stamp }.collect { seen += it }
+            }
+            pushes.emit(push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""))
+            job.cancel()
+            seen shouldBe listOf(1L)
+        }
+    }
+
+    test("a push is not confirmed while the host still says this device is active") {
+        runTest(UnconfinedTestDispatcher()) {
+            val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
+            val link = object : HostVoiceLink {
+                override val devicePushes = pushes
+                override val hostCapabilities: Set<String> = emptySet()
+                override suspend fun call(method: String, params: JsonObject) =
+                    HostVoiceReply(true, Json.parseToJsonElement("""{"state":"active"}"""))
+                override fun stream(method: String, params: JsonObject) = error("no stream expected")
+            }
+            val seen = mutableListOf<Long>()
+            val job = launch(start = CoroutineStart.UNDISPATCHED) { link.confirmedDisplacements { 0L }.collect { seen += it } }
+            pushes.emit(push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""))
+            job.cancel()
+            seen shouldBe emptyList()
+        }
+    }
+
     test("the production channel hands the host's device push to the voice link") {
         runTest(UnconfinedTestDispatcher()) {
             val host = IrohHost()
