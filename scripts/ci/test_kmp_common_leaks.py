@@ -2,6 +2,7 @@
 
 import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,7 +37,7 @@ class KmpCommonLeakTest(unittest.TestCase):
         return errors, result
 
     def run_cli(self, *args):
-        return subprocess.run(["python3", str(CHECKER), "--root", str(self.root), *args],
+        return subprocess.run([sys.executable, str(CHECKER), "--root", str(self.root), *args],
                               capture_output=True, text=True)
 
     def assert_flagged(self, snippet, message, line=2):
@@ -44,7 +45,7 @@ class KmpCommonLeakTest(unittest.TestCase):
         self.write(COMMON, CLEAN + snippet)
         errors, result = self.findings()
         self.assertEqual(1, len(errors), errors)
-        self.assertTrue(errors[0].startswith(f"{COMMON}:{line}: "), errors)
+        self.assertTrue(errors[0].startswith(f"{Path(COMMON)}:{line}: "), errors)
         self.assertIn(message, errors[0])
         self.assertEqual(1, result.returncode)
         self.assertIn(message, result.stderr)
@@ -92,7 +93,7 @@ class KmpCommonLeakTest(unittest.TestCase):
     def test_leak_inside_a_block_is_found_on_its_line(self):
         self.write(COMMON, CLEAN + "fun demo() {\n // filler\n    val at = System.currentTimeMillis()\n}\n")
         errors, _ = self.findings()
-        self.assertEqual([f"{COMMON}:4: System.currentTimeMillis( is JVM-only: "
+        self.assertEqual([f"{Path(COMMON)}:4: System.currentTimeMillis( is JVM-only: "
                          "use kotlin.time (TimeSource/Clock) or an expect/actual"], errors)
 
     def test_several_leaks_all_report(self):
@@ -122,7 +123,7 @@ class KmpCommonLeakTest(unittest.TestCase):
         self.write("android-compose/fake/src/commonTest/kotlin/FakeTest.kt", "val anySleep = Thread.sleep(1)\n")
         scanned, errors = leaks.check(self.root, list(leaks.common_files(self.root)))
         self.assertEqual(2, scanned)
-        self.assertEqual(["android-compose/fake/src/commonTest/kotlin/FakeTest.kt:1: "
+        self.assertEqual([f"{Path('android-compose/fake/src/commonTest/kotlin/FakeTest.kt')}:1: "
                           "Thread.sleep( is JVM-only: use kotlinx.coroutines delay()"], errors)
 
     def test_common_kotlin_trees_recursively_and_prune_module_build_output(self):
@@ -132,9 +133,29 @@ class KmpCommonLeakTest(unittest.TestCase):
                    "val built = Thread.sleep(1)\n")
         scanned, errors = leaks.check(self.root, list(leaks.common_files(self.root)))
         self.assertEqual(2, scanned)  # the setUp fixture file plus the deep package file
-        self.assertEqual([f"{deep}:1: import java.util.UUID is JVM-only: "
+        self.assertEqual([f"{Path(deep)}:1: import java.util.UUID is JVM-only: "
                          "use a multiplatform API or move the code to a platform source set"],
                          errors)
+
+    def test_discovery_keeps_the_compose_root_and_common_files_in_scope(self):
+        with tempfile.TemporaryDirectory() as outside:
+            external = Path(outside) / "External.kt"
+            external.write_text("import java.io.File", encoding="utf-8")
+            link = (self.root / COMMON).with_name("Linked.kt")
+            try:
+                link.symlink_to(external)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"symlinks unavailable: {error}")
+            with self.assertRaisesRegex(ValueError, "outside"):
+                list(leaks.common_files(self.root))
+            self.assertIn("JVM-only", leaks.check(self.root, [external])[1][0])
+
+            # The named scan root itself is also a descendant of the selected repository.
+            empty_repo = self.root / "second-checkout"
+            empty_repo.mkdir()
+            (empty_repo / "android-compose").symlink_to(Path(outside), target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                list(leaks.common_files(empty_repo))
 
     def test_platform_and_non_common_source_sets_are_ignored(self):
         for source in ("jvmMain", "androidMain", "wasmJsMain", "hostMain", "main", "test"):
@@ -163,10 +184,10 @@ class KmpCommonLeakTest(unittest.TestCase):
 
     def test_explicit_files_and_unreadable_input_fail_closed(self):
         scratch = self.write("scratch.kt", "import java.time.Clock\n")
-        result = subprocess.run(["python3", str(CHECKER), str(scratch)], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, str(CHECKER), str(scratch)], capture_output=True, text=True)
         self.assertEqual(1, result.returncode)
         self.assertIn("scratch.kt:1:", result.stderr)
-        result = subprocess.run(["python3", str(CHECKER), str(self.root / "gone.kt")],
+        result = subprocess.run([sys.executable, str(CHECKER), str(self.root / "gone.kt")],
                                 capture_output=True, text=True)
         self.assertEqual(1, result.returncode)
         self.assertNotIn("Traceback", result.stderr)

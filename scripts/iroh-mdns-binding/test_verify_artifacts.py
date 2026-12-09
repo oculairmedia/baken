@@ -1,6 +1,7 @@
 """Path confinement and a real minimal Linux artifact fixture."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -10,6 +11,7 @@ from unittest import mock
 from zipfile import ZipFile
 
 import verify_artifacts as verifier
+from verify_matrix import verify_matrix
 
 
 class ArtifactVerifierTest(unittest.TestCase):
@@ -21,8 +23,8 @@ class ArtifactVerifierTest(unittest.TestCase):
         self.source = self.unit / "build/upstream"
         self.output = self.unit / "build/artifacts"
         self.source.mkdir(parents=True)
-        self.source_arg = str(self.source.relative_to(self.repo))
-        self.output_arg = str(self.output.relative_to(self.repo))
+        self.source_arg = self.source.relative_to(self.repo).as_posix()
+        self.output_arg = self.output.relative_to(self.repo).as_posix()
         old_cwd = Path.cwd()
         os.chdir(self.repo)
         self.addCleanup(os.chdir, old_cwd)
@@ -119,6 +121,35 @@ class ArtifactVerifierTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_verifier()
         self.assertEqual(outside.read_bytes(), b"sentinel")
+
+
+class MatrixVerifierTest(unittest.TestCase):
+    def test_matrix_reads_only_proofs_inside_the_artifact_root(self) -> None:
+        abis = {
+            "linux": ["linux-x86-64"],
+            "windows": ["win32-x86-64"],
+            "android": ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "proofs"
+            for mode, natives in abis.items():
+                proof = root / mode / "proof.json"
+                proof.parent.mkdir(parents=True)
+                proof.write_text(json.dumps({
+                    "mode": mode, "natives": natives,
+                    "generated_kotlin_sha256": "kotlin", "cargo_lock_sha256": "cargo",
+                }), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                verify_matrix(root)
+            proof = root / "linux" / "proof.json"
+            outside = Path(directory) / "unrelated-proof.json"
+            proof.replace(outside)
+            try:
+                proof.symlink_to(outside)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"symlinks unavailable: {error}")
+            with self.assertRaisesRegex(SystemExit, "escapes"):
+                verify_matrix(root)
 
 
 if __name__ == "__main__":

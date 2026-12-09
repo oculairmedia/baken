@@ -118,6 +118,19 @@ class CheckBaselinesTest(unittest.TestCase):
             2,
         )
 
+    def test_discovered_measurement_must_stay_within_the_artifact_root(self) -> None:
+        self.write_startup_case(cold_observed=100.0, warm_observed=100.0)
+        self.assertEqual(check_baselines.check(self.outputs_dir, False, self.baselines_path), 0)
+        outside = self.root / "unrelated-measurement.json"
+        outside.write_text("not benchmark JSON", encoding="utf-8")
+        link = self.outputs_dir / "unexpected-benchmarkData.json"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        with self.assertRaisesRegex(ValueError, "Benchmark output is outside"):
+            check_baselines.check(self.outputs_dir, False, self.baselines_path)
+
     def test_regression_exits_nonzero(self) -> None:
         self.write_baselines(
             {

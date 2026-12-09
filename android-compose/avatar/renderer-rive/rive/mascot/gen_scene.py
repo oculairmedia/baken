@@ -57,6 +57,7 @@ from rig.contract import AVATAR
 from rig.layers import set_animation_index
 from rig.machine import root_machine
 from rig.seams import animation_index
+from rivecli import same_file
 from rig.motion import (calm_animations, overlap_animations, sparkle_animations, enter_animations, idle_variety_animations, momentary_animations,
                         pet_animations, react_animations, shape_animations, sustained_animations,
                         wander_animations)
@@ -302,6 +303,18 @@ def _scene_document(solo=None):
 </Rive>
 '''
 
+def scene_output(path, shipping_scene, *, debug=False):
+    """Resolve the default while keeping debug exports away from the shipping scene."""
+    if not debug:
+        return shipping_scene if path is None else path
+    if not path:
+        raise SystemExit("--solo and --probe write a throwaway document: pass its output path "
+                         "(python gen_scene.py <out.rml> --probe)")
+    if same_file(path, shipping_scene):
+        raise SystemExit("--solo and --probe cannot overwrite the shipping scene")
+    return path
+
+
 if __name__ == "__main__":
     import sys
     # `python gen_scene.py [out.rml] [--solo <AnimationName>] [--probe]` - an explicit path lets a
@@ -319,15 +332,13 @@ if __name__ == "__main__":
     probe = "--probe" in argv
     if probe:
         argv.remove("--probe")
-    if (solo or probe) and not argv:
-        # A debug variant must never fall back onto the shipping document.
-        raise SystemExit("--solo and --probe write a throwaway document: pass its output path "
-                         "(python gen_scene.py <out.rml> --probe)")
+    shipping_scene = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scene.rml")
+    out = scene_output(argv[0] if argv else None, shipping_scene, debug=bool(solo or probe))
     doc = scene_document(solo)
     if probe:
         from rig.probe import inject
         doc = inject(doc)
-    out = argv[0] if argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), "scene.rml")
+
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(doc)
     print(f"wrote {out} ({doc.count(chr(10))} lines)")

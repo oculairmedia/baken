@@ -20,24 +20,35 @@ Export the .rev from the editor: File > Export > Download .rev (or the Revisions
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
 
-from rivecli import rive_bin
+from rivecli import rive_bin, same_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ID_ATTR = re.compile(r'\s+id="\d+:\d+"')
 UNNAMED_CONTAINERS = ("LinearAnimation", "StateMachine", "StateMachineLayer", "KeyedObject", "KeyedProperty")
 
 
-def convert_rev(rev_path):
-    out = tempfile.mkdtemp(prefix="mascot-pull-")
-    shutil.rmtree(out)
-    subprocess.run([rive_bin(), "create", out, f"--from-rev={rev_path}"], check=True)
-    return out
+def checked_argument(value):
+    """A command-line path that cannot be read as an option or smuggle a NUL byte."""
+    if not value or value.startswith("-") or chr(0) in value:
+        raise ValueError(f"Expected a file or directory path: {value!r}")
+    return value
+
+
+@contextmanager
+def converted_project(rev_path):
+    with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
+        # Rive creates the project directory. Retain its private parent until comparison ends.
+        project = Path(parent) / "project"
+        command = [rive_bin(), "create", str(project), f"--from-rev={rev_path}"]
+        subprocess.run(command, shell=False, check=True)
+        yield project
 
 
 def load(path):
@@ -128,19 +139,67 @@ def report(ours_path, theirs_path):
     return "\n".join(out) + "\n"
 
 
+def project_scene(project_dir):
+    """The scene belongs to the selected or converted project directory."""
+    root = Path(project_dir).resolve()
+    path = root / "scene.rml"
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError(f"Expected a project scene within {root}: {path}")
+    return resolved
+
+
+def write_report(path, text, inputs):
+    if any(same_file(path, source) for source in inputs):
+        raise ValueError(f"Report would overwrite an input: {path}")
+
+    # Replace the directory entry so an existing symlink or hard link is never opened for writing.
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", delete=False,
+                                         prefix=".pull-report-", dir=path.parent)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.write(text)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def compare_project(src, destination):
+    ours = Path(HERE) / "scene.rml"
+    project = converted_project(src) if src.lower().endswith(".rev") else nullcontext(src)
+    with project as theirs_dir:
+        theirs = project_scene(theirs_dir)
+        text = report(ours, theirs)
+        if destination is not None:
+            write_report(destination, text, (ours, theirs, src))
+    return text
+
+
+def report_destination(argv):
+    """The `--write-report` path, or None when the flag is absent."""
+    if "--write-report" not in argv:
+        return None
+    flag = argv.index("--write-report")
+    if flag + 1 >= len(argv):
+        raise ValueError("--write-report needs a path")
+    return Path(checked_argument(argv[flag + 1]))
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
-    src = argv[1]
-    theirs_dir = convert_rev(src) if src.lower().endswith(".rev") else src
-    theirs = os.path.join(theirs_dir, "scene.rml")
-    text = report(os.path.join(HERE, "scene.rml"), theirs)
+    try:
+        source = checked_argument(argv[1])
+        destination = report_destination(argv)
+        text = compare_project(source, destination)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
     print(text)
-    if "--write-report" in argv:
-        path = argv[argv.index("--write-report") + 1]
-        open(path, "w", encoding="utf-8", newline="\n").write(text)
-        print(f"wrote {path}")
+    if destination is not None:
+        print(f"wrote {destination}")
     return 0
 
 

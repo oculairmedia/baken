@@ -39,7 +39,8 @@ def run(cmd):
 
 os.makedirs(out, exist_ok=True)
 inputs = sorted(glob.glob("*.glsl") + glob.glob("*.vert") + glob.glob("*.frag"))
-run([sys.executable, "minify.py", *shlex.split(flags), "-o", out, *inputs])
+# The pinned upstream parser uses argparse; discovered filenames are operands.
+run([sys.executable, "minify.py", *shlex.split(flags), "-o", out, "--", *inputs])
 
 if "d3d" in targets:
     d3d_out = os.path.join(out, "d3d")

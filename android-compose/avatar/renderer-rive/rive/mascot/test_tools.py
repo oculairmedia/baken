@@ -16,14 +16,20 @@ Standard library only, no pytest. Read-only: nothing here writes into the workin
 """
 import io
 import os
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+from gen_scene import scene_output                 # noqa: E402
+from pull_editor import main as pull_editor_main, project_scene  # noqa: E402
 import timeline                                    # noqa: E402
 import xsheet                                      # noqa: E402
 from rig.chart import Chart, classify, profile     # noqa: E402
@@ -41,6 +47,186 @@ def run(module_main, argv):
 def ramp(n, curve):
     """n+1 samples of a 0..1 curve, one per frame."""
     return [curve(i / float(n)) for i in range(n + 1)]
+
+
+class SceneOutput(unittest.TestCase):
+    def test_shipping_default_and_explicit_debug_output_remain_available(self):
+        with TemporaryDirectory() as directory:
+            shipping = Path(directory) / "scene.rml"
+            preview = Path(directory) / "debug preview.rml"
+            self.assertEqual(scene_output(None, shipping), shipping)
+            self.assertEqual(scene_output(preview, shipping, debug=True), preview)
+            with self.assertRaisesRegex(SystemExit, "pass its output path"):
+                scene_output(None, shipping, debug=True)
+            with self.assertRaisesRegex(SystemExit, "cannot overwrite the shipping scene"):
+                scene_output(shipping, shipping, debug=True)
+
+
+class EditorProject(unittest.TestCase):
+    def test_project_scene_is_confined_to_its_selected_directory(self):
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "project"
+            project.mkdir()
+            scene = project / "scene.rml"
+            scene.write_text("<Artboard />", encoding="utf-8")
+            self.assertEqual(project_scene(project), scene.resolve())
+            outside = Path(directory) / "unrelated.rml"
+            scene.replace(outside)
+            try:
+                scene.symlink_to(outside)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"symlinks unavailable: {error}")
+            with self.assertRaisesRegex(ValueError, "within"):
+                project_scene(project)
+
+
+class EditorConversion(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.enterContext(patch("pull_editor.tempfile.tempdir", directory.name))
+        self.enterContext(patch("pull_editor.rive_bin", return_value="fake-rive"))
+        self.source = "--editor export.rev"
+        self.project = None
+
+    def create_project(self, command, *, check, shell):
+        self.assertTrue(check)
+        self.assertFalse(shell)
+        self.assertEqual(command[:2], ["fake-rive", "create"])
+        self.assertEqual(command[3:], [f"--from-rev={self.source}"])
+        self.project = Path(command[2])
+        self.assertEqual(self.project.parent.parent, self.root)
+        self.assertTrue(self.project.parent.is_dir())
+        self.assertFalse(self.project.exists())
+        self.project.mkdir()
+        (self.project / "scene.rml").write_text('<Artboard name="From editor" />', encoding="utf-8")
+
+    def test_report_uses_an_absent_child_and_cleans_up_the_parent(self):
+        destination = self.root / "editor report.md"
+        args = ["pull_editor.py", str(self.source), "--write-report", str(destination)]
+        with patch("pull_editor.subprocess.run", side_effect=self.create_project) as rive:
+            code, output = run(pull_editor_main, args)
+        rive.assert_called_once()
+        self.assertEqual(code, 0)
+        expected = "- ADDED   Artboard:From editor"
+        self.assertIn(expected, output.splitlines())
+        self.assertIn(expected, destination.read_text(encoding="utf-8").splitlines())
+        self.assertFalse(self.project.parent.exists())
+
+    def test_failed_import_cleans_up_a_partial_project(self):
+        def failed_import(command, *, check, shell):
+            self.create_project(command, check=check, shell=shell)
+            raise subprocess.CalledProcessError(5, command)
+
+        with patch("pull_editor.subprocess.run", side_effect=failed_import):
+            with self.assertRaises(subprocess.CalledProcessError):
+                pull_editor_main(["pull_editor.py", str(self.source)])
+        self.assertFalse(self.project.parent.exists())
+
+    def test_report_cannot_overwrite_the_revision_export(self):
+        source = self.root / "editor export.rev"
+        source.write_bytes(b"original revision")
+        self.source = str(source)
+        args = ["pull_editor.py", self.source, "--write-report", self.source]
+        with patch("pull_editor.subprocess.run", side_effect=self.create_project), redirect_stderr(io.StringIO()) as error:
+            code, _ = run(pull_editor_main, args)
+        self.assertEqual(code, 2)
+        self.assertIn("would overwrite an input", error.getvalue())
+        self.assertEqual(source.read_bytes(), b"original revision")
+        self.assertFalse(self.project.parent.exists())
+
+    def test_supplied_project_stays_in_place(self):
+        selected = self.root / "existing"
+        selected.mkdir()
+        scene = selected / "scene.rml"
+        scene.write_text('<Artboard name="Existing project" />', encoding="utf-8")
+        with patch("pull_editor.subprocess.run") as rive:
+            code, output = run(pull_editor_main, ["pull_editor.py", str(selected)])
+        self.assertEqual(code, 0)
+        rive.assert_not_called()
+        self.assertIn("- ADDED   Artboard:Existing project", output.splitlines())
+        self.assertTrue(scene.is_file())
+
+
+class EditorReport(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.enterContext(patch("pull_editor.HERE", directory.name))
+        self.shipping_scene = self.root / "scene.rml"
+        self.shipping_scene.write_text('<Artboard name="Shipped" />', encoding="utf-8")
+        self.selected = self.root / "project"
+        self.selected.mkdir()
+        self.inspected_scene = self.selected / "scene.rml"
+        self.inspected_scene.write_text('<Artboard name="Inspected" />', encoding="utf-8")
+        self.destination = self.root / "report.md"
+
+    def run_report(self, destination):
+        args = ["pull_editor.py", str(self.selected), "--write-report", str(destination)]
+        with redirect_stderr(io.StringIO()) as stderr:
+            code, _ = run(pull_editor_main, args)
+        return code, stderr.getvalue()
+
+    def test_report_can_replace_its_own_previous_output(self):
+        self.assertEqual(self.run_report(self.destination), (0, ""))
+        original = self.destination.read_text(encoding="utf-8")
+        self.inspected_scene.write_text('<Artboard name="Updated" />', encoding="utf-8")
+        self.assertEqual(self.run_report(self.destination), (0, ""))
+        self.assertIn("Artboard:Inspected", original)
+        report = self.destination.read_text(encoding="utf-8")
+        self.assertIn("Artboard:Updated", report)
+        self.assertNotIn("Artboard:Inspected", report)
+
+    def test_report_rejects_either_input_and_hardlink_aliases(self):
+        for scene in (self.shipping_scene, self.inspected_scene):
+            with self.subTest(scene=scene):
+                original = scene.read_bytes()
+                self.destination.hardlink_to(scene)
+                for destination in (scene, self.destination):
+                    code, error = self.run_report(destination)
+                    self.assertEqual(code, 2)
+                    self.assertIn("would overwrite an input", error)
+                    self.assertEqual(scene.read_bytes(), original)
+                self.destination.unlink()
+
+    def test_report_replaces_unrelated_hardlink_without_changing_target(self):
+        other = self.root / "other.txt"
+        other.write_text("keep", encoding="utf-8")
+        self.destination.hardlink_to(other)
+        self.assertEqual(self.run_report(self.destination), (0, ""))
+        self.assertEqual(other.read_text(encoding="utf-8"), "keep")
+        self.assertIn("Editor pull report", self.destination.read_text(encoding="utf-8"))
+
+    def test_report_replaces_unrelated_symlink_without_changing_target(self):
+        other = self.root / "other.txt"
+        other.write_text("keep", encoding="utf-8")
+        try:
+            self.destination.symlink_to(other)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        self.assertEqual(self.run_report(self.destination), (0, ""))
+        self.assertEqual(other.read_text(encoding="utf-8"), "keep")
+        self.assertFalse(self.destination.is_symlink())
+
+    def test_failed_replacement_keeps_existing_report_and_removes_temporary_file(self):
+        self.destination.write_text("prior report", encoding="utf-8")
+        before = set(self.root.iterdir())
+        with patch("pull_editor.Path.replace", side_effect=OSError("replacement failed")):
+            code, error = self.run_report(self.destination)
+        self.assertEqual(code, 2)
+        self.assertIn("replacement failed", error)
+        self.assertEqual(self.destination.read_text(encoding="utf-8"), "prior report")
+        self.assertEqual(set(self.root.iterdir()), before)
+
+
+class CubicEase(unittest.TestCase):
+    def test_boundary_and_interior_progress(self):
+        ease = timeline.Ease("cubic", (0.25, 0.1, 0.25, 1.0))
+        self.assertEqual(ease.at(0.0), 0.0)
+        self.assertEqual(ease.at(1.0), 1.0)
+        self.assertTrue(0.0 < ease.at(0.5) < 1.0)
 
 
 class Halving(unittest.TestCase):
