@@ -143,94 +143,104 @@ def run_media(directory: Path, name: str):
 
 
 # ---------------- pinned components ----------------
-hf_wt = f"{PP}/wt-handsfree"
-pb_wt = f"{PP}/wt-playback-ack"
-manifest = {
-    "schema": "voice-live-reference/1",
-    "purpose": "Known-good PersonaPlex browser reference for Baken live-call triage: compare Baken at turn, reply-item and decoded-audio boundaries; never byte-for-byte on native Opus frames.",
-    "generated_by": "scripts/voice-reference/build_manifest.py",
-    "large_files_store": STORE,
-    "host": socket.gethostname(),
-    "pass_rule": "exactly one audible, on-topic answer to the final question, no repetition (no 6-gram repeated inside the reply, no helper answer spoken twice); a greeting or session.created alone is not a pass. Machine verdict = STT/text checks; a human listen is REQUIRED before treating any run as gold.",
-    "timeline_definition": {
-        "zero": "last voiced input sample (virtual-mic sample clock, -40 dBFS trailing edge, wall ms)",
-        "final_transcript": "8444 opening turn: sidecar /hf/triage response; in-call turn: the in-call helper's first `checking` event for a new request (8443 exposes no other transcript)",
-        "route_decision": "same event (triage route/why, or helper kind)",
-        "seed_received": "server 0x07 {type: seed} on the call socket; MISSING by construction on manual calls and in-call turns",
-        "first_reply_audio": "first decoder-worker frame with RMS > 0.02 after zero",
-        "first_rendered": "first playback-worklet output frame with RMS > 0.02 after zero, at its AudioContext output timestamp",
-    },
-    "clients": {
-        "call8443": {"url": "https://privdockge.tail0a0e5.ts.net:8443/", "served_by": "moshi.server --static (tailscale serve :8443 -> 127.0.0.1:8998)",
-                     "static_dir": f"{pb_wt}/client/dist", "index_html": pin(f"{pb_wt}/client/dist/index.html"),
-                     "bundle": pin(f"{pb_wt}/client/dist/assets/index-BMlABCkX.js"),
-                     "playback_worklet": pin(f"{pb_wt}/client/dist/assets/audio-processor-CAra6tCM.js"),
-                     "source_git": {"worktree": pb_wt, "head": git(pb_wt, "rev-parse", "HEAD"), "dirty": bool(git(pb_wt, "status", "--porcelain"))},
-                     "call_params": "text_temperature=0.7 text_topk=25 audio_temperature=0.8 audio_topk=250 pad_mult=0 repetition_penalty_context=64 repetition_penalty=1 voice_prompt=alba.wav, random text/audio seeds per call (see traces ws.query)"},
-        "handsfree8444": {"url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller", "served_by": "hands-free sidecar (tailscale serve :8444 -> 127.0.0.1:18990)",
-                          "static_dir": f"{hf_wt}/client/dist-handsfree", "index_html": pin(f"{hf_wt}/client/dist-handsfree/index.html"),
-                          "bundle": pin(f"{hf_wt}/client/dist-handsfree/assets/index-DT744F2X.js"),
-                          "engine_source": pin(f"{hf_wt}/client/handsfree/engine.ts"),
-                          "entry": "Tap to ask (engine.tapToSpeak: identical capture -> /hf/triage path as a wake word, without the phrase)",
-                          "decide_mode": "sidecar /hf/triage: Fluid STT -> Jev actions.decide + addressed/needs_dialogue -> decide_route(); escalate => seeded live call (prefill)"},
-        "browser": {"engine": "headless Google Chrome", "version": "158.0.8127.88", "driver": "playwright-core 1.48.2",
-                    "virtual_mic": "getUserMedia replaced by a WebAudio MediaStreamDestination fed in real time (scripts/voice-reference/instrument.js); page audio processing unchanged"},
-    },
-    "sidecar": {"service": "hf-alba-sidecar.service", "script": pin(f"{hf_wt}/handsfree/sidecar.py"),
-                "env": {"HF_WORKER": "caller", "HF_SPECULATE": "1", "HF_SEARCH_PROVIDER": "exa", "HF_TTS_REMOTE_URL": "http://127.0.0.1:18993/tts",
-                        "HF_MOSHI_DIR": f"{hf_wt}/moshi", "PYTHONPATH": f"{pb_wt}/moshi", "VOICE_WORKER_DIR": f"{pb_wt}/worker"},
-                "thresholds": {"ADDRESSED_MIN": 0.5, "DIALOGUE_MIN": 0.6},
-                "stt": "Fluid Speech Pro (baken-voice-fluid, 127.0.0.1:8882)", "router": "TypeSafe Jev (jev-latest)",
-                "caller_agent": "Letta voice-caller (Haiku) via local App Server"},
-    "duplex_server": {"service": "personaplex-staged.service", "pid_cmd": "moshi.server --port 8998 --hf-repo kyutai/personaplex-rl-seamless",
-                      "pythonpath": f"{hf_wt}/moshi",
-                      "source_git": {"worktree": hf_wt, "head": git(hf_wt, "rev-parse", "HEAD"), "dirty_files": (git(hf_wt, "status", "--porcelain", "moshi") or "").splitlines()},
-                      "files": {k: pin(f"{hf_wt}/moshi/moshi/{k}") for k in ("server.py", "helper.py", "models/lm.py", "voice_cache.py", "speech_norm.py")},
-                      "features": "seed_prefill=1, voice token cache"},
-    "adapter": {"note": "Baken's live adapter; NOT in the reference path (the browser clients talk to the duplex server directly / via the sidecar). Pinned so Baken runs can be matched to this pack.",
-                "service": "baken-voice-live.service (127.0.0.1:8999 -> 8998)", "git": None,
-                "server_py": pin("/opt/voice-live/server.py"), "oggopus_py": pin("/opt/voice-live/oggopus.py")},
-    "model": {"hf_repo": "kyutai/personaplex-rl-seamless", "hf_revision": "3fa800309a4b743a8a6d764253eb45def0334afc",
-              "moshi_weight": {"path": f"{PP}/model/model.safetensors", "hf_etag_sha256": "09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50", "bytes": 16742874024},
-              "mimi_weight": {"path": f"{PP}/model/tokenizer-e351c8d8-checkpoint125.safetensors", "hf_etag_sha256": "ff6a7d19f3b9fecb4293ac6fa6366f165c356442aa5a9615ce649e57f374f0f6", "bytes": 384644900},
-              "text_tokenizer": pin(f"{PP}/model/tokenizer_spm_32k_3.model"), "precision": "bf16 (staged server)"},
-    "voice": {"voice_prompt": pin(f"{PP}/voices/alba.wav"),
-              "text_prompt": "You are Alba, a warm, easygoing AI companion. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. After relaying an answer, give the user room to respond.",
-              "server_tune": "patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250"},
-    "input_tts": {"engine": "Pocket TTS 4.0.1 (hf-pocket-tts, 127.0.0.1:18991)", "voice": "marius (user voice; Alba uses a different voice)", "sample_rate": 24000},
-    "stt_check_engine": "Fluid Speech Pro (127.0.0.1:8882) - check only, never the expected transcript",
-    "baken_client_refs": {"note": "Baken's live client is not on origin/main yet",
-                          "origin/letta/voice-refusal-text": git(REPO, "rev-parse", "origin/letta/voice-refusal-text"),
-                          "origin/letta/voice-live-c3": git(REPO, "rev-parse", "origin/letta/voice-live-c3"),
-                          "path": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/live/"},
-    "findings": {
-        "tea_coffee_8443": "In-call helper routes the question as a lookup: filler ('One sec.'/'Let me check.') then ONE injected helper answer (one answer segment). Transcript/route visible only as the helper `checking` event ~1.0 s after last voiced sample; first rendered reply ~2.9-3.5 s.",
-        "tea_coffee_8444": "Decide triage escalates (needs_dialogue 0.77, why=needs_dialogue) ~1.0 s after last voiced sample; seed prefilled (ok, ~50 frames, ~0.47 s server) ~1.8-2.2 s; duplex model answers natively, first rendered ~2.4-2.6 s; one answer, no helper item.",
-        "long_context": "b2 (seeded call + 5 history turns, ~55 s of context, then the same question): one on-topic answer, first rendered +3689 ms, no repetition -> ~1 min of context does not break the reference reply. b3 (one 7.9 s opening utterance ending in the question): Decide routed DIRECT (needs_dialogue 0.45 < 0.6), no live call -> a routing outcome, not a context failure.",
-        "lookup": "8443: turn 1 answered for Toronto ('I don't know where you are'); turn 2 merged by the helper into 'Where's the nearest Walmart to Georgetown, Ontario?', old answer interrupted, new answer 'Supercentre at three hundred Guelph Street in Georgetown' with Exa evidence (sidecar caller_tool_return hits=5 'Walmart Supercenter in Georgetown, ON'). 8444: turn 1 direct lookup (Toronto); the follow-up is triaged alone as escalate/small_talk and Alba talks about the town -> the reference itself loses the follow-up context on the hands-free path.",
-        "interruption": "8443: barge-in fired at n24=84010 rendered samples after the first audible reply frame; server helper paused at +7844, interrupted at +9677 (reason utterance; segment 37.2 interrupted, 37.3 cancelled), merged follow-up answered once.",
-        "transcription_reference": "Input only (no Baken run yet). Fluid cross-check exact except 'thirty seven' for 'thirty-seven'.",
-        "late_unprompted": "a2: after the single answer, the duplex model spoke an extra unprompted line at +61 s (not a repeat). Reported as late_unprompted_audio_ms in the trace.",
-    },
-    "caveats": [
-        "8443 bundle sends playback acks (0x08) but the server logged 'playback acks: {}' on every 8443 run (8444 runs: ok=N), so segment played/played_words stay 0 on 8443: use rendered-audio timing as the 8443 truth.",
-        "Text/audio seeds are random per call, as on the real pages: compare structure and timing, not wording.",
-        "Page end-of-speech mark (last loud block) is ~150-170 ms earlier than this pack's zero (last voiced sample).",
-        "Duplex server runs from a dirty worktree (dirty_files + file sha256 pinned). /opt/voice-live is not a git repo: adapter pinned by file sha256.",
-        "Machine verdict uses Fluid STT + text checks only; every run needs a human listen of reply_rendered.wav before it is gold.",
-        "Each run is a real call on the shared demo: check /hf/metrics idle (duplex_active 0, no recent events) first.",
-    ],
-    "rerun": [
-        "node scripts/voice-reference/run.mjs call8443 /opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav <out> --hold-s 22",
-        "node scripts/voice-reference/run.mjs handsfree8444 /opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav <out> --hold-s 22 [--history <json list of wavs>] [--interrupt <wav> --interrupt-at-24k 84000] [--gap-quiet-s 3]",
-        "python3 scripts/voice-reference/trace.py <out> [--expect-topic tea,coffee]   # needs numpy",
-        "python3 scripts/voice-reference/build_manifest.py",
-    ],
-    "inputs": input_entries(input_dir),
-    "runs": run_entries(run_dir),
-    "tools": {k: pin(os.path.join(HERE, k)) for k in ("run.mjs", "instrument.js", "trace.py", "build_manifest.py", "reference_paths.py", "reference_stt.py")},
-}
-# The manifest destination is explicitly operator-selected, independently of the capture store.
-with atomic_output(Path(OUT)) as manifest_output:
-    manifest_output.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-print(OUT)
+def build_manifest(input_dir: Path, run_dir: Path):
+    """The manifest document: pinned components, inputs and runs for this host."""
+    hf_wt = f"{PP}/wt-handsfree"
+    pb_wt = f"{PP}/wt-playback-ack"
+    return {
+        "schema": "voice-live-reference/1",
+        "purpose": "Known-good PersonaPlex browser reference for Baken live-call triage: compare Baken at turn, reply-item and decoded-audio boundaries; never byte-for-byte on native Opus frames.",
+        "generated_by": "scripts/voice-reference/build_manifest.py",
+        "large_files_store": STORE,
+        "host": socket.gethostname(),
+        "pass_rule": "exactly one audible, on-topic answer to the final question, no repetition (no 6-gram repeated inside the reply, no helper answer spoken twice); a greeting or session.created alone is not a pass. Machine verdict = STT/text checks; a human listen is REQUIRED before treating any run as gold.",
+        "timeline_definition": {
+            "zero": "last voiced input sample (virtual-mic sample clock, -40 dBFS trailing edge, wall ms)",
+            "final_transcript": "8444 opening turn: sidecar /hf/triage response; in-call turn: the in-call helper's first `checking` event for a new request (8443 exposes no other transcript)",
+            "route_decision": "same event (triage route/why, or helper kind)",
+            "seed_received": "server 0x07 {type: seed} on the call socket; MISSING by construction on manual calls and in-call turns",
+            "first_reply_audio": "first decoder-worker frame with RMS > 0.02 after zero",
+            "first_rendered": "first playback-worklet output frame with RMS > 0.02 after zero, at its AudioContext output timestamp",
+        },
+        "clients": {
+            "call8443": {"url": "https://privdockge.tail0a0e5.ts.net:8443/", "served_by": "moshi.server --static (tailscale serve :8443 -> 127.0.0.1:8998)",
+                         "static_dir": f"{pb_wt}/client/dist", "index_html": pin(f"{pb_wt}/client/dist/index.html"),
+                         "bundle": pin(f"{pb_wt}/client/dist/assets/index-BMlABCkX.js"),
+                         "playback_worklet": pin(f"{pb_wt}/client/dist/assets/audio-processor-CAra6tCM.js"),
+                         "source_git": {"worktree": pb_wt, "head": git(pb_wt, "rev-parse", "HEAD"), "dirty": bool(git(pb_wt, "status", "--porcelain"))},
+                         "call_params": "text_temperature=0.7 text_topk=25 audio_temperature=0.8 audio_topk=250 pad_mult=0 repetition_penalty_context=64 repetition_penalty=1 voice_prompt=alba.wav, random text/audio seeds per call (see traces ws.query)"},
+            "handsfree8444": {"url": "https://privdockge.tail0a0e5.ts.net:8444/?worker=caller", "served_by": "hands-free sidecar (tailscale serve :8444 -> 127.0.0.1:18990)",
+                              "static_dir": f"{hf_wt}/client/dist-handsfree", "index_html": pin(f"{hf_wt}/client/dist-handsfree/index.html"),
+                              "bundle": pin(f"{hf_wt}/client/dist-handsfree/assets/index-DT744F2X.js"),
+                              "engine_source": pin(f"{hf_wt}/client/handsfree/engine.ts"),
+                              "entry": "Tap to ask (engine.tapToSpeak: identical capture -> /hf/triage path as a wake word, without the phrase)",
+                              "decide_mode": "sidecar /hf/triage: Fluid STT -> Jev actions.decide + addressed/needs_dialogue -> decide_route(); escalate => seeded live call (prefill)"},
+            "browser": {"engine": "headless Google Chrome", "version": "158.0.8127.88", "driver": "playwright-core 1.48.2",
+                        "virtual_mic": "getUserMedia replaced by a WebAudio MediaStreamDestination fed in real time (scripts/voice-reference/instrument.js); page audio processing unchanged"},
+        },
+        "sidecar": {"service": "hf-alba-sidecar.service", "script": pin(f"{hf_wt}/handsfree/sidecar.py"),
+                    "env": {"HF_WORKER": "caller", "HF_SPECULATE": "1", "HF_SEARCH_PROVIDER": "exa", "HF_TTS_REMOTE_URL": "http://127.0.0.1:18993/tts",
+                            "HF_MOSHI_DIR": f"{hf_wt}/moshi", "PYTHONPATH": f"{pb_wt}/moshi", "VOICE_WORKER_DIR": f"{pb_wt}/worker"},
+                    "thresholds": {"ADDRESSED_MIN": 0.5, "DIALOGUE_MIN": 0.6},
+                    "stt": "Fluid Speech Pro (baken-voice-fluid, 127.0.0.1:8882)", "router": "TypeSafe Jev (jev-latest)",
+                    "caller_agent": "Letta voice-caller (Haiku) via local App Server"},
+        "duplex_server": {"service": "personaplex-staged.service", "pid_cmd": "moshi.server --port 8998 --hf-repo kyutai/personaplex-rl-seamless",
+                          "pythonpath": f"{hf_wt}/moshi",
+                          "source_git": {"worktree": hf_wt, "head": git(hf_wt, "rev-parse", "HEAD"), "dirty_files": (git(hf_wt, "status", "--porcelain", "moshi") or "").splitlines()},
+                          "files": {k: pin(f"{hf_wt}/moshi/moshi/{k}") for k in ("server.py", "helper.py", "models/lm.py", "voice_cache.py", "speech_norm.py")},
+                          "features": "seed_prefill=1, voice token cache"},
+        "adapter": {"note": "Baken's live adapter; NOT in the reference path (the browser clients talk to the duplex server directly / via the sidecar). Pinned so Baken runs can be matched to this pack.",
+                    "service": "baken-voice-live.service (127.0.0.1:8999 -> 8998)", "git": None,
+                    "server_py": pin("/opt/voice-live/server.py"), "oggopus_py": pin("/opt/voice-live/oggopus.py")},
+        "model": {"hf_repo": "kyutai/personaplex-rl-seamless", "hf_revision": "3fa800309a4b743a8a6d764253eb45def0334afc",
+                  "moshi_weight": {"path": f"{PP}/model/model.safetensors", "hf_etag_sha256": "09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50", "bytes": 16742874024},
+                  "mimi_weight": {"path": f"{PP}/model/tokenizer-e351c8d8-checkpoint125.safetensors", "hf_etag_sha256": "ff6a7d19f3b9fecb4293ac6fa6366f165c356442aa5a9615ce649e57f374f0f6", "bytes": 384644900},
+                  "text_tokenizer": pin(f"{PP}/model/tokenizer_spm_32k_3.model"), "precision": "bf16 (staged server)"},
+        "voice": {"voice_prompt": pin(f"{PP}/voices/alba.wav"),
+                  "text_prompt": "You are Alba, a warm, easygoing AI companion. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. After relaying an answer, give the user room to respond.",
+                  "server_tune": "patience=0.75 filler=0.0 text_temp=0.7 text_topk=25 audio_temp=0.8 audio_topk=250"},
+        "input_tts": {"engine": "Pocket TTS 4.0.1 (hf-pocket-tts, 127.0.0.1:18991)", "voice": "marius (user voice; Alba uses a different voice)", "sample_rate": 24000},
+        "stt_check_engine": "Fluid Speech Pro (127.0.0.1:8882) - check only, never the expected transcript",
+        "baken_client_refs": {"note": "Baken's live client is not on origin/main yet",
+                              "origin/letta/voice-refusal-text": git(REPO, "rev-parse", "origin/letta/voice-refusal-text"),
+                              "origin/letta/voice-live-c3": git(REPO, "rev-parse", "origin/letta/voice-live-c3"),
+                              "path": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/live/"},
+        "findings": {
+            "tea_coffee_8443": "In-call helper routes the question as a lookup: filler ('One sec.'/'Let me check.') then ONE injected helper answer (one answer segment). Transcript/route visible only as the helper `checking` event ~1.0 s after last voiced sample; first rendered reply ~2.9-3.5 s.",
+            "tea_coffee_8444": "Decide triage escalates (needs_dialogue 0.77, why=needs_dialogue) ~1.0 s after last voiced sample; seed prefilled (ok, ~50 frames, ~0.47 s server) ~1.8-2.2 s; duplex model answers natively, first rendered ~2.4-2.6 s; one answer, no helper item.",
+            "long_context": "b2 (seeded call + 5 history turns, ~55 s of context, then the same question): one on-topic answer, first rendered +3689 ms, no repetition -> ~1 min of context does not break the reference reply. b3 (one 7.9 s opening utterance ending in the question): Decide routed DIRECT (needs_dialogue 0.45 < 0.6), no live call -> a routing outcome, not a context failure.",
+            "lookup": "8443: turn 1 answered for Toronto ('I don't know where you are'); turn 2 merged by the helper into 'Where's the nearest Walmart to Georgetown, Ontario?', old answer interrupted, new answer 'Supercentre at three hundred Guelph Street in Georgetown' with Exa evidence (sidecar caller_tool_return hits=5 'Walmart Supercenter in Georgetown, ON'). 8444: turn 1 direct lookup (Toronto); the follow-up is triaged alone as escalate/small_talk and Alba talks about the town -> the reference itself loses the follow-up context on the hands-free path.",
+            "interruption": "8443: barge-in fired at n24=84010 rendered samples after the first audible reply frame; server helper paused at +7844, interrupted at +9677 (reason utterance; segment 37.2 interrupted, 37.3 cancelled), merged follow-up answered once.",
+            "transcription_reference": "Input only (no Baken run yet). Fluid cross-check exact except 'thirty seven' for 'thirty-seven'.",
+            "late_unprompted": "a2: after the single answer, the duplex model spoke an extra unprompted line at +61 s (not a repeat). Reported as late_unprompted_audio_ms in the trace.",
+        },
+        "caveats": [
+            "8443 bundle sends playback acks (0x08) but the server logged 'playback acks: {}' on every 8443 run (8444 runs: ok=N), so segment played/played_words stay 0 on 8443: use rendered-audio timing as the 8443 truth.",
+            "Text/audio seeds are random per call, as on the real pages: compare structure and timing, not wording.",
+            "Page end-of-speech mark (last loud block) is ~150-170 ms earlier than this pack's zero (last voiced sample).",
+            "Duplex server runs from a dirty worktree (dirty_files + file sha256 pinned). /opt/voice-live is not a git repo: adapter pinned by file sha256.",
+            "Machine verdict uses Fluid STT + text checks only; every run needs a human listen of reply_rendered.wav before it is gold.",
+            "Each run is a real call on the shared demo: check /hf/metrics idle (duplex_active 0, no recent events) first.",
+        ],
+        "rerun": [
+            "node scripts/voice-reference/run.mjs call8443 /opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav <out> --hold-s 22",
+            "node scripts/voice-reference/run.mjs handsfree8444 /opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav <out> --hold-s 22 [--history <json list of wavs>] [--interrupt <wav> --interrupt-at-24k 84000] [--gap-quiet-s 3]",
+            "python3 scripts/voice-reference/trace.py <out> [--expect-topic tea,coffee]   # needs numpy",
+            "python3 scripts/voice-reference/build_manifest.py",
+        ],
+        "inputs": input_entries(input_dir),
+        "runs": run_entries(run_dir),
+        "tools": {k: pin(os.path.join(HERE, k)) for k in ("run.mjs", "instrument.js", "trace.py", "build_manifest.py", "reference_paths.py", "reference_stt.py")},
+    }
+
+
+def main():
+    manifest = build_manifest(input_dir, run_dir)
+    # The manifest destination is explicitly operator-selected, independently of the capture store.
+    with atomic_output(Path(OUT)) as manifest_output:
+        manifest_output.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    print(OUT)
+
+
+if __name__ == "__main__":
+    main()

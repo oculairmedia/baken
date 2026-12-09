@@ -1,6 +1,7 @@
 """Confine capture-derived references to an operator-selected directory."""
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
+import os
 import re
 from tempfile import NamedTemporaryFile
 
@@ -39,9 +40,18 @@ def run_output(root: Path, name: str):
     return atomic_output(path)
 
 
+def checked_output(path: Path) -> Path:
+    """A normalized file destination whose directory already exists."""
+    normalized = Path(os.path.abspath(path))
+    if chr(0) in str(normalized) or normalized.is_dir() or not normalized.parent.is_dir():
+        raise ValueError("output must be a file in an existing directory")
+    return normalized
+
+
 @contextmanager
 def atomic_output(path: Path):
     """Commit a completed output beside its destination without following the final component."""
+    path = checked_output(path)
     with NamedTemporaryFile(dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
     try:
