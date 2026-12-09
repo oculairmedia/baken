@@ -48,6 +48,7 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
                 val takeover = request.deviceIntent == DeviceIntent.TAKE_OVER
                 val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", takeover) })
                 if (!selection.success) throw HostTurnException(codeOf(selection.error))
+                request.onDeviceSelected()
             }
             link.stream(TURN_START, paramsOf(request)).collect { frame ->
                 if (terminal) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)

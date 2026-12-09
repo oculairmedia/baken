@@ -36,10 +36,16 @@ fun interface TriageContext {
         /** Words only, for the primary agent. */
         val Primary: TriageContext = of { HostTurnTarget.Primary }
 
-        /** A context whose target is [target] and whose device intent is [intent], both read per turn. */
-        fun of(intent: () -> DeviceIntent = { DeviceIntent.NONE }, target: () -> HostTurnTarget): TriageContext =
-            TriageContext { turn, text, followUpOf, audio ->
-                HostTurnRequest(turn, text, target(), followUpOf, audio, intent())
-            }
+        /**
+         * A context whose target is [target] and whose device intent is [intent], both read per turn; [selected] is told when the
+         * host accepts a turn's device selection.
+         */
+        fun of(
+            intent: () -> DeviceIntent = { DeviceIntent.NONE },
+            selected: () -> Unit = {},
+            target: () -> HostTurnTarget,
+        ): TriageContext = TriageContext { turn, text, followUpOf, audio ->
+            HostTurnRequest(turn, text, target(), followUpOf, audio, intent(), selected)
+        }
     }
 }

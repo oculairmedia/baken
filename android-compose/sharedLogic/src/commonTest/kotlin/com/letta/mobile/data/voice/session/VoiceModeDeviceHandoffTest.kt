@@ -60,7 +60,7 @@ class VoiceModeDeviceHandoffTest {
         h.settle()
         assertTrue(h.ear.listening)
         // The session's first turn spent its takeover: it now holds the device.
-        h.engineRequests.single().nextDeviceIntent()
+        h.engineRequests.single().holdDevice()
         link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
@@ -87,7 +87,7 @@ class VoiceModeDeviceHandoffTest {
         h.settle()
         h.controller.press()
         h.settle()
-        h.engineRequests.single().nextDeviceIntent()
+        h.engineRequests.single().holdDevice()
         // The device was lost and taken back (the session restarted and re-selected) before the old push arrived.
         standing = "active"
         link.devicePushes.emit(standbyPush())
@@ -104,11 +104,34 @@ class VoiceModeDeviceHandoffTest {
     }
 
     @Test
+    fun aStandbyPushBeforeTheHostAcceptsTheTakeoverDoesNotEndTheNewSession() = runTest {
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        val request = h.engineRequests.single()
+        // The first turn spent the takeover and sent voice.v2.device.select, which the host has not answered yet.
+        request.nextDeviceIntent()
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        assertTrue(h.ear.listening)
+        assertEquals(0, h.releases)
+        // The host accepts the selection: the session holds the device now, and a current displacement ends it.
+        request.deviceSelected()
+        link.devicePushes.emit(standbyPush())
+        h.settle()
+        assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertEquals(1, h.releases)
+    }
+
+    @Test
     fun aStandbyReadIssuedBeforeThisLoopsTakeoverWasSpentDoesNotEndIt() = runTest {
         lateinit var request: VoiceEngineRequest
         val link = hostLink {
             // The loop's takeover is spent (it selected the device) while the host is still being asked.
-            request.nextDeviceIntent()
+            request.holdDevice()
             "standby"
         }
         val h = EscalationHarness(this, link = link)
@@ -195,7 +218,7 @@ class VoiceModeDeviceHandoffTest {
         h.settle()
         h.controller.press()
         h.settle()
-        h.engineRequests.single().nextDeviceIntent()
+        h.engineRequests.single().holdDevice()
         link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.Listening, h.state)
@@ -247,4 +270,10 @@ class VoiceModeDeviceHandoffTest {
         assertFalse(h.calls.single().capture.active, "the microphone is released")
         assertEquals(1, h.calls.size, "no second call opens")
     }
+}
+
+/** Spends the takeover on a turn and has the host accept its selection: the session holds the device. */
+private fun VoiceEngineRequest.holdDevice() {
+    nextDeviceIntent()
+    deviceSelected()
 }

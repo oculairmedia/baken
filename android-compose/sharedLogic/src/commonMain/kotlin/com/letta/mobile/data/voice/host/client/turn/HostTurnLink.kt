@@ -74,6 +74,8 @@ data class HostTurnRequest(
     val audio: AudioClip? = null,
     /** What this turn may do about the host's active voice device: an explicit start takes it over, an automatic one never selects. */
     val deviceIntent: DeviceIntent = DeviceIntent.NONE,
+    /** Called once the host has accepted this turn's device selection, so the caller knows the device is now this one's. */
+    val onDeviceSelected: () -> Unit = {},
 ) {
     override fun toString(): String = "HostTurnRequest(turn=${turn.value}, textLength=${text.value.length}, audio=${audio != null})"
 }

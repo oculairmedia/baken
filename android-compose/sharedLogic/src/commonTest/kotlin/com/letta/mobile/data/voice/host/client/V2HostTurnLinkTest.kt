@@ -126,6 +126,22 @@ class V2HostTurnLinkTest : FunSpec({
         )
     }
 
+    test("the turn tells its caller when the host has accepted the device selection, and not when it refuses it") {
+        var accepted = 0
+        val taking = request.copy(deviceIntent = DeviceIntent.TAKE_OVER, onDeviceSelected = { accepted++ })
+        val granting = FakeHostVoiceLink().apply { answer = { _, _ -> HostVoiceReply(success = true) } }
+        val (turns, _) = link(listOf(done("answered")), granting)
+        turns.startTurn(taking).toList()
+        accepted shouldBe 1
+        val refusing = FakeHostVoiceLink().apply { answer = { _, _ -> HostVoiceReply(success = false, error = "voice.v2.standby") } }
+        val (refused, _) = link(listOf(done("answered")), refusing)
+        shouldThrow<HostTurnException> { refused.startTurn(taking).toList() }
+        accepted shouldBe 1
+        // An automatic turn selects nothing and so has nothing to report.
+        link(listOf(done("answered")), FakeHostVoiceLink()).first.startTurn(request.copy(onDeviceSelected = { accepted++ })).toList()
+        accepted shouldBe 1
+    }
+
     test("an automatic turn never selects a device and is refused as standby when another device is active") {
         val host = FakeHostVoiceLink()
         val (turns, _) = link(listOf(failed("voice.v2.standby")), host)

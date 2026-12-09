@@ -716,8 +716,9 @@ class VoiceModeController(
         /** The request the loop's engines were built from; its device intent is read for each turn. */
         val request: VoiceEngineRequest,
     ) {
-        /** Whether this loop holds the host's voice device: it takes part in the selection and its takeover is spent. */
-        fun holdsDevice(): Boolean = set.usesHostDevice && request.deviceIntent != DeviceIntent.TAKE_OVER
+        /** Whether this loop holds the host's voice device: it takes part in the selection and the host accepted its takeover. */
+        fun holdsDevice(): Boolean =
+            set.usesHostDevice && request.deviceIntent != DeviceIntent.TAKE_OVER && !request.selectionPending
 
         /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
         val healthy: Boolean get() = loop.state.value.failure == null

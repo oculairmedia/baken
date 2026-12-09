@@ -92,9 +92,23 @@ class VoiceEngineRequest internal constructor(
      * only claim a free device, so a device that was displaced without hearing of it is refused (and says so) rather than taking
      * the device back from the one the person moved to. A retry is a new act and sets it again.
      */
-    internal fun nextDeviceIntent(): DeviceIntent =
+    internal fun nextDeviceIntent(): DeviceIntent {
         // Atomic: of concurrent turns only the one that wins the swap takes the device over; the others claim.
-        if (intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)) DeviceIntent.TAKE_OVER else intent.value
+        val won = intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)
+        if (won) selecting.value = true
+        return if (won) DeviceIntent.TAKE_OVER else intent.value
+    }
+
+    private val selecting = atomic(false)
+
+    /** Whether a takeover has been spent on a turn whose selection the host has not accepted yet. */
+    internal val selectionPending: Boolean get() = selecting.value
+
+    /** The host accepted the selection the turn that spent the takeover sent: the device is this session's now. */
+    internal fun deviceSelected() {
+        selecting.value = false
+    }
+
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)
      * and follow controls of their own (unmuted, at the setup's speed).
