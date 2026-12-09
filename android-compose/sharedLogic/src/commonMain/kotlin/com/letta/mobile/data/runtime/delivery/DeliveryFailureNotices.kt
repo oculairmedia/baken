@@ -1,8 +1,18 @@
-package com.letta.mobile.data.runtime
+package com.letta.mobile.data.runtime.delivery
+
+/**
+ * The failure text of a turn whose delivery the gate could not confirm; the turn's terminal reason keys the
+ * [DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND] family on it.
+ */
+internal const val INPUT_DELIVERY_UNCONFIRMED_REASON = "App Server did not confirm delivery of the input"
+
+/** Leads the failure text of a user message the host refused to enqueue; the host's error follows it. */
+internal const val INPUT_NOT_ENQUEUED_MARKER = "Input was not enqueued: "
 
 /**
  * The copy for a message that did not reach the host: delivery unconfirmed, enqueue refused, or no
- * connection at all. Kept apart from the provider families of [TurnFailureNotices], which consults
+ * connection at all. Kept apart from the provider families of
+ * [com.letta.mobile.data.runtime.TurnFailureNotices], which consults
  * it through [copyFor] and [kindForCopy].
  */
 object DeliveryFailureNotices {
@@ -25,7 +35,8 @@ object DeliveryFailureNotices {
     /**
      * The enqueue-failed copy naming [error]. Unlike every other family it carries the host's
      * refusal text, because that is what the person needs to act on. Only a refusal whose text
-     * matched no other family reaches here (see [terminalReasonKind]), so a provider error is never
+     * matched no other family reaches here (see
+     * [com.letta.mobile.data.runtime.terminalReasonKind]), so a provider error is never
      * echoed; the text is still trimmed to [MAX_ENQUEUE_ERROR_CHARS].
      */
     fun enqueueFailedMessage(error: String?): String {

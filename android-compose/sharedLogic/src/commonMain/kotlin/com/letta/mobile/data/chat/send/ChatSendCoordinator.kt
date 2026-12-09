@@ -11,7 +11,7 @@ import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.runtime.TurnBoundaryGate.Companion.LOOP_WAITING_ON_INPUT
-import com.letta.mobile.data.runtime.DeliveryFailureNotices
+import com.letta.mobile.data.runtime.delivery.DeliveryFailureNotices
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.timeline.RecentMessagesReconcileOutcome

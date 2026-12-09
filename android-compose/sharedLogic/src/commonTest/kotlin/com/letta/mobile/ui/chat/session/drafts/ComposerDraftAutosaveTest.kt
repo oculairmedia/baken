@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.chat.session
+package com.letta.mobile.ui.chat.session.drafts
 
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int

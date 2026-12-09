@@ -16,6 +16,9 @@ Steps it takes:
      keyframes differ), machine layers whose transitions differ, and nodes whose attributes
      differ - enough to open gen_scene.py at the right function.
 
+The .rev export and the report destination must lie inside the working directory or this
+script's directory.
+
 Export the .rev from the editor: File > Export > Download .rev (or the Revisions panel).
 """
 import os
@@ -36,17 +39,45 @@ UNNAMED_CONTAINERS = ("LinearAnimation", "StateMachine", "StateMachineLayer", "K
 
 def checked_argument(value):
     """A command-line path that cannot be read as an option or smuggle a NUL byte."""
-    if not value or value.startswith("-") or chr(0) in value:
-        raise ValueError(f"Expected a file or directory path: {value!r}")
+    if not value:
+        raise ValueError("Expected a file or directory path, got an empty argument")
+    if value.startswith("-"):
+        raise ValueError(f"Expected a file or directory path, not an option: {value!r}")
+    if chr(0) in value:
+        raise ValueError(f"Expected a file or directory path without NUL bytes: {value!r}")
     return value
+
+
+def allowed_roots():
+    """Directories the tool may read revisions from and write reports into."""
+    return (Path.cwd().resolve(), Path(HERE).resolve())
+
+
+def confined(resolved):
+    """`resolved` itself, provided it lies inside one of the allowed roots."""
+    for root in allowed_roots():
+        if resolved.is_relative_to(root):
+            return resolved
+    raise ValueError(f"Path must be inside the working directory or {HERE}: {resolved}")
+
+
+def revision_file(rev_path):
+    """The resolved, existing `.rev` export inside an allowed root, as a plain string."""
+    resolved = confined(Path(rev_path).resolve(strict=True))
+    if not resolved.is_file():
+        raise ValueError(f"Expected a revision file: {resolved}")
+    if resolved.suffix.lower() != ".rev":
+        raise ValueError(f"Expected a .rev export: {resolved}")
+    return str(resolved)
 
 
 @contextmanager
 def converted_project(rev_path):
+    revision = revision_file(rev_path)
     with tempfile.TemporaryDirectory(prefix="mascot-pull-") as parent:
         # Rive creates the project directory. Retain its private parent until comparison ends.
         project = Path(parent) / "project"
-        command = [rive_bin(), "create", str(project), f"--from-rev={rev_path}"]
+        command = [rive_bin(), "create", str(project), f"--from-rev={revision}"]
         subprocess.run(command, shell=False, check=True)
         yield project
 
@@ -149,7 +180,17 @@ def project_scene(project_dir):
     return resolved
 
 
+def report_path(path):
+    """The report destination with its directory resolved and confined to an allowed root.
+
+    Only the parent is resolved: the final entry may be a link, and it is replaced, never followed."""
+    if Path(path).name in ("", ".", ".."):
+        raise ValueError(f"Expected a report file name: {path}")
+    return confined(Path(path).parent.resolve(strict=True) / Path(path).name)
+
+
 def write_report(path, text, inputs):
+    path = report_path(path)
     if any(same_file(path, source) for source in inputs):
         raise ValueError(f"Report would overwrite an input: {path}")
 

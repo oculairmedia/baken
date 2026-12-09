@@ -19,7 +19,7 @@ import os
 import subprocess
 import sys
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -29,6 +29,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from gen_scene import scene_output                 # noqa: E402
+import pull_editor                                 # noqa: E402
 from pull_editor import main as pull_editor_main, project_scene  # noqa: E402
 import timeline                                    # noqa: E402
 import xsheet                                      # noqa: E402
@@ -84,19 +85,22 @@ class EditorConversion(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
-        self.enterContext(patch("pull_editor.tempfile.tempdir", directory.name))
+        self.root = Path(directory.name).resolve()
+        self.enterContext(patch("pull_editor.tempfile.tempdir", str(self.root)))
         self.enterContext(patch("pull_editor.rive_bin", return_value="fake-rive"))
-        self.source = "--editor export.rev"
+        self.enterContext(chdir(self.root))
+        source = self.root / "editor export.rev"
+        source.write_bytes(b"original revision")
+        self.source = str(source)
         self.project = None
 
     def create_project(self, command, *, check, shell):
         self.assertTrue(check)
         self.assertFalse(shell)
         self.assertEqual(command[:2], ["fake-rive", "create"])
-        self.assertEqual(command[3:], [f"--from-rev={self.source}"])
+        self.assertEqual(command[3:], [f"--from-rev={Path(self.source).resolve()}"])
         self.project = Path(command[2])
-        self.assertEqual(self.project.parent.parent, self.root)
+        self.assertEqual(self.project.parent.parent.resolve(), self.root)
         self.assertTrue(self.project.parent.is_dir())
         self.assertFalse(self.project.exists())
         self.project.mkdir()
@@ -125,16 +129,58 @@ class EditorConversion(unittest.TestCase):
         self.assertFalse(self.project.parent.exists())
 
     def test_report_cannot_overwrite_the_revision_export(self):
-        source = self.root / "editor export.rev"
-        source.write_bytes(b"original revision")
-        self.source = str(source)
         args = ["pull_editor.py", self.source, "--write-report", self.source]
         with patch("pull_editor.subprocess.run", side_effect=self.create_project), redirect_stderr(io.StringIO()) as error:
             code, _ = run(pull_editor_main, args)
         self.assertEqual(code, 2)
         self.assertIn("would overwrite an input", error.getvalue())
-        self.assertEqual(source.read_bytes(), b"original revision")
+        self.assertEqual(Path(self.source).read_bytes(), b"original revision")
         self.assertFalse(self.project.parent.exists())
+
+    def test_relative_revision_is_resolved_before_import(self):
+        with patch("pull_editor.subprocess.run", side_effect=self.create_project) as rive:
+            code, _ = run(pull_editor_main, ["pull_editor.py", "editor export.rev"])
+        self.assertEqual(code, 0)
+        rive.assert_called_once()
+
+    def test_revision_must_be_an_existing_rev_file_inside_an_allowed_root(self):
+        with TemporaryDirectory(dir=self.root.parent) as elsewhere:
+            outside = Path(elsewhere) / "outside.rev"
+            outside.write_bytes(b"revision")
+            wrong_suffix = self.root / "export.txt.rev.bak"
+            wrong_suffix.write_bytes(b"revision")
+            folder = self.root / "folder.rev"
+            folder.mkdir()
+            cases = {
+                str(outside): "inside the working directory",
+                str(self.root / "missing.rev"): "",
+                str(folder): "Expected a revision file",
+            }
+            with patch("pull_editor.subprocess.run") as rive:
+                for source, message in cases.items():
+                    with self.subTest(source=source), redirect_stderr(io.StringIO()) as error:
+                        code, _ = run(pull_editor_main, ["pull_editor.py", source])
+                        self.assertEqual(code, 2)
+                        self.assertIn(message, error.getvalue())
+                with self.assertRaisesRegex(ValueError, "Expected a .rev export"):
+                    pull_editor.revision_file(wrong_suffix)
+            rive.assert_not_called()
+
+    def test_report_outside_the_allowed_roots_is_refused(self):
+        with TemporaryDirectory(dir=self.root.parent) as elsewhere:
+            destination = Path(elsewhere) / "report.md"
+            args = ["pull_editor.py", self.source, "--write-report", str(destination)]
+            with patch("pull_editor.subprocess.run", side_effect=self.create_project), \
+                    redirect_stderr(io.StringIO()) as error:
+                code, _ = run(pull_editor_main, args)
+            self.assertEqual(code, 2)
+            self.assertIn("inside the working directory", error.getvalue())
+            self.assertFalse(destination.exists())
+
+    def test_option_like_and_nul_arguments_are_refused(self):
+        for value in ("", "--from-rev=x.rev", "export" + chr(0) + ".rev"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                pull_editor.checked_argument(value)
 
     def test_supplied_project_stays_in_place(self):
         selected = self.root / "existing"

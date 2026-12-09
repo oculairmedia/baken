@@ -260,8 +260,6 @@ internal fun ComposerActionButton(
 @Composable
 private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
     val enabled = stops || model.decisions.sendEnabled
-    val haptics = LocalHaptics.current
-    val interruptCooldown = remember { InterruptCooldown() }
     val colors = actionButtonColors(stops = stops, enabled = enabled)
     val scale by animateFloatAsState(
         targetValue = if (enabled) 1f else DisabledActionScale,
@@ -269,13 +267,7 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
         label = "composerActionScale",
     )
     Surface(
-        onClick = {
-            // A Stop inside the cooldown of the last one is a double-tap: ignored, not a second abort.
-            if (!stops || interruptCooldown.admit()) {
-                haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
-                model.runAction()
-            }
-        },
+        onClick = rememberActionPress(model, stops),
         enabled = enabled,
         modifier = Modifier
             .size(LettaDimens.Control.actionButton)
@@ -289,13 +281,34 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
         contentColor = colors.second,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (stops) Lucide.Square else Lucide.ArrowUp,
-                contentDescription = actionDescription(stops, model.decisions.stopping),
-                modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else LettaDimens.Control.icon),
-            )
+            ComposerActionIcon(stops = stops, stopping = model.decisions.stopping)
         }
     }
+}
+
+/**
+ * What a press of the action button does: the cue, then [ComposerModel.runAction]. A Stop inside the
+ * cooldown of the last one is a double-tap: ignored, not a second abort.
+ */
+@Composable
+private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Unit {
+    val haptics = LocalHaptics.current
+    val interruptCooldown = remember { InterruptCooldown() }
+    return {
+        if (!stops || interruptCooldown.admit()) {
+            haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
+            model.runAction()
+        }
+    }
+}
+
+@Composable
+private fun ComposerActionIcon(stops: Boolean, stopping: Boolean) {
+    Icon(
+        imageVector = if (stops) Lucide.Square else Lucide.ArrowUp,
+        contentDescription = actionDescription(stops, stopping),
+        modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else LettaDimens.Control.icon),
+    )
 }
 
 /**

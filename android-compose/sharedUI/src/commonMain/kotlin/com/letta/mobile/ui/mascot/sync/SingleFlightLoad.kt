@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.mascot
+package com.letta.mobile.ui.mascot.sync
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Semaphore

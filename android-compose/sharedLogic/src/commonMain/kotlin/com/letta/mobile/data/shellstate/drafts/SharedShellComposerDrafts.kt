@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.jvm.JvmInline
 
 /**
  * [HostComposerDrafts] over the shared shell state client ([SharedShellState]), the same one every other area uses.
@@ -24,20 +25,20 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 class SharedShellComposerDrafts(private val shell: SharedShellState) : HostComposerDrafts {
     override fun saved(conversationId: String): Flow<String?> {
-        val key = ComposerDraftKeys.keyFor(conversationId) ?: return flowOf(null)
-        return shell.state.mapNotNull { it.snapshot }.map { it.entries[key].draftText() }.distinctUntilChanged()
+        val key = DraftEntryKey.of(conversationId) ?: return flowOf(null)
+        return shell.state.mapNotNull { it.snapshot }.map { key.textIn(it.entries) }.distinctUntilChanged()
     }
 
     override suspend fun save(conversationId: String, text: String): ShellStateEditOutcome {
         if (text.isBlank()) return clear(conversationId)
-        val key = ComposerDraftKeys.keyFor(conversationId) ?: return ShellStateEditOutcome.REFUSED
-        val value = ComposerDraftKeys.fitted(text)
-        return proposeSettled { state -> draftSaveEdits(state.entries, key, value) }
+        val key = DraftEntryKey.of(conversationId) ?: return ShellStateEditOutcome.REFUSED
+        val draft = FittedDraft(ComposerDraftKeys.fitted(text))
+        return proposeSettled { state -> key.saveEdits(state.entries, draft) }
     }
 
     override suspend fun clear(conversationId: String): ShellStateEditOutcome {
-        val key = ComposerDraftKeys.keyFor(conversationId) ?: return ShellStateEditOutcome.REFUSED
-        return proposeSettled { state -> draftClearEdits(state, key) }
+        val key = DraftEntryKey.of(conversationId) ?: return ShellStateEditOutcome.REFUSED
+        return proposeSettled { state -> key.clearEdits(state) }
     }
 
     /** Proposes what [edits] makes of the shown state, and once more after a conflict (which re-read the document). */
@@ -52,33 +53,46 @@ class SharedShellComposerDrafts(private val shell: SharedShellState) : HostCompo
     }
 }
 
-/**
- * The edits that record [value] as [key]'s draft over [entries]: none when it is already there, else the write plus
- * the removal of the least recently written other drafts beyond [ComposerDraftKeys.MAX_SAVED_DRAFTS].
- */
-internal fun draftSaveEdits(entries: Map<String, ShellStateEntry>, key: String, value: String): List<SharedShellState.Edit> {
-    if (entries[key].draftText() == value) return emptyList()
-    val write = SharedShellState.Edit(key, JsonPrimitive(value))
-    return listOf(write) + draftEvictions(entries, key).map { SharedShellState.Edit(it, null) }
-}
+/** The draft text as it is written: already cut to fit by [ComposerDraftKeys.fitted]. */
+@JvmInline
+private value class FittedDraft(val text: String)
 
-/**
- * The removal of [key]'s draft. Skipped only when the shown document is live on this connection and has no such
- * draft; a document not yet read could still hold one, so the removal is sent (removing nothing is accepted).
- */
-internal fun draftClearEdits(state: ShellStateState, key: String): List<SharedShellState.Edit> {
-    val knownAbsent = state.editable && key !in state.entries
-    return if (knownAbsent) emptyList() else listOf(SharedShellState.Edit(key, null))
-}
+/** One conversation's draft entry key in the shell state document, as [ComposerDraftKeys.keyFor] forms it. */
+@JvmInline
+private value class DraftEntryKey(val raw: String) {
+    /** The draft this key holds in [entries]; a missing or wrongly typed value is no draft. */
+    fun textIn(entries: Map<String, ShellStateEntry>): String? =
+        (entries[raw]?.value as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** The other drafts to remove so that, with [key], the document holds at most [ComposerDraftKeys.MAX_SAVED_DRAFTS]. */
-private fun draftEvictions(entries: Map<String, ShellStateEntry>, key: String): List<String> {
-    val others = entries.filterKeys { it != key && ComposerDraftKeys.isDraftKey(it) }
-    val excess = others.size + 1 - ComposerDraftKeys.MAX_SAVED_DRAFTS
-    if (excess <= 0) return emptyList()
-    return others.entries.sortedBy { it.value.updatedAtMs }.take(excess).map { it.key }
-}
+    /**
+     * The edits that record [draft] under this key over [entries]: none when it is already there, else the write plus
+     * the removal of the least recently written other drafts beyond [ComposerDraftKeys.MAX_SAVED_DRAFTS].
+     */
+    fun saveEdits(entries: Map<String, ShellStateEntry>, draft: FittedDraft): List<SharedShellState.Edit> {
+        if (textIn(entries) == draft.text) return emptyList()
+        val write = SharedShellState.Edit(raw, JsonPrimitive(draft.text))
+        return listOf(write) + evictionsIn(entries).map { SharedShellState.Edit(it, null) }
+    }
 
-/** The draft an entry holds; a missing or wrongly typed value is no draft. */
-private fun ShellStateEntry?.draftText(): String? =
-    (this?.value as? JsonPrimitive)?.takeIf { it.isString }?.content
+    /**
+     * The removal of this key's draft. Skipped only when the shown document is live on this connection and has no
+     * such draft; a document not yet read could still hold one, so the removal is sent (removing nothing is accepted).
+     */
+    fun clearEdits(state: ShellStateState): List<SharedShellState.Edit> {
+        val knownAbsent = state.editable && raw !in state.entries
+        return if (knownAbsent) emptyList() else listOf(SharedShellState.Edit(raw, null))
+    }
+
+    /** The other drafts to remove so that, with this one, [entries] hold at most [ComposerDraftKeys.MAX_SAVED_DRAFTS]. */
+    private fun evictionsIn(entries: Map<String, ShellStateEntry>): List<String> {
+        val others = entries.filterKeys { it != raw && ComposerDraftKeys.isDraftKey(it) }
+        val excess = others.size + 1 - ComposerDraftKeys.MAX_SAVED_DRAFTS
+        if (excess <= 0) return emptyList()
+        return others.entries.sortedBy { it.value.updatedAtMs }.take(excess).map { it.key }
+    }
+
+    companion object {
+        /** [conversationId]'s draft key, or null when the id cannot form one (see [ComposerDraftKeys.keyFor]). */
+        fun of(conversationId: String): DraftEntryKey? = ComposerDraftKeys.keyFor(conversationId)?.let(::DraftEntryKey)
+    }
+}

@@ -1,5 +1,9 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.delivery.DeliveryFailureNotices
+import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_UNCONFIRMED_REASON
+import com.letta.mobile.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
+
 /**
  * Sanitized classification of a terminal failure reason.
  * Returns a fixed category token, never any substring of the reason itself,

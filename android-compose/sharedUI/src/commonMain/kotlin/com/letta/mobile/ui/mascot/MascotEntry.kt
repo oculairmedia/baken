@@ -7,6 +7,8 @@ import com.letta.mobile.avatar.core.gaze.GazeWorld
 import com.letta.mobile.avatar.core.model.AvatarState
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.presence.AgentPresence
+import com.letta.mobile.ui.mascot.sync.GazeWriter
+import com.letta.mobile.ui.mascot.sync.SingleFlightLoad
 import kotlinx.coroutines.sync.Semaphore
 import kotlin.random.Random
 
@@ -231,13 +233,4 @@ class MascotEntries<E : MascotEntry>(
         entries.values.forEach { it.dispose() }
         entries.clear()
     }
-}
-
-/**
- * One live surface writing an entry's gaze world ([MascotEntry.setGazeWorld]). Compared by
- * identity: a surface remembers its own writer for as long as it is composed, so each gaze update
- * reuses it rather than allocating a key. [slot] names the surface, for debugging.
- */
-internal class GazeWriter(val slot: String) {
-    override fun toString(): String = "GazeWriter($slot)"
 }

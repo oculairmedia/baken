@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.chat.session
+package com.letta.mobile.ui.chat.session.drafts
 
 import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.shellstate.ShellStateEditOutcome

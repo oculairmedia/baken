@@ -27,6 +27,7 @@ import com.letta.mobile.ui.chat.render.GoalStatusUi
 import com.letta.mobile.ui.chat.render.chatSearchLocalResults
 import com.letta.mobile.ui.chat.render.chatSearchRemoteHits
 import com.letta.mobile.ui.chat.render.mergeChatSearchHits
+import com.letta.mobile.ui.chat.session.drafts.ComposerDraftAutosave
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

@@ -237,7 +237,7 @@ class ChatSendCoordinatorConversationSwitchTest {
             advanceTimeBy(1_501)
             runCurrent()
             send.join()
-            assertEquals(listOf(com.letta.mobile.data.runtime.DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE), failures)
+            assertEquals(listOf(com.letta.mobile.data.runtime.delivery.DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE), failures)
             assertEquals(emptyList(), transport.sentConversationIds)
             assertEquals(0, clears)
             assertEquals(0, minted)

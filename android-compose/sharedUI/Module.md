@@ -261,6 +261,10 @@ Agent avatars/mascots, identity, presence, gaze and seat coordination. Supply [M
 
 Skia frame-pipeline binding for live Rive mascots. [ProvideFrameMascots](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.mascot.frame/-provide-frame-mascots.html) accepts the frame renderer and its host dependencies; native renderer implementation and resource ownership must remain behind [RiveFrameRenderer](https://oculairmedia.github.io/baken/api/sharedUI/com.letta.mobile.ui.mascot.frame/-rive-frame-renderer/index.html) rather than enter common avatar components.
 
+# Package com.letta.mobile.ui.mascot.sync
+
+Coordination primitives a shared mascot entry uses with the surfaces that draw it: a single-flight scene load that concurrent surfaces join, and the per-surface handle that writes its gaze world. Internal to the mascot package; no platform APIs.
+
 # Package com.letta.mobile.ui.memory
 
 Memory page, graph and block editing components. Use the page/controller and content bindings plus graph callbacks; memory persistence and synchronization remain in sharedLogic, not graph gesture state.

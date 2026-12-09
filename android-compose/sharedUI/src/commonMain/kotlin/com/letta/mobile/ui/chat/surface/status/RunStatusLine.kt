@@ -59,7 +59,7 @@ import com.letta.mobile.sharedui.resources.run_status_waiting
 import com.letta.mobile.sharedui.resources.run_status_working
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaSpinner
-import com.letta.mobile.ui.host.PointerTooltip
+import com.letta.mobile.ui.components.row.LocalLettaRowTooltip
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
@@ -208,7 +208,8 @@ private fun PhaseRow(phase: PhaseLabel, now: () -> Long) {
 @Composable
 private fun LatestPhaseSpinner() {
     val framing = stringResource(Res.string.run_status_latest_phase)
-    PointerTooltip(text = framing) {
+    // The host's hover label (none on touch hosts), so the status line stays free of host packages.
+    LocalLettaRowTooltip.current(framing) {
         LettaSpinner(
             size = LettaDimens.Control.spinnerSm,
             modifier = Modifier

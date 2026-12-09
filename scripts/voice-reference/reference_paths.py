@@ -43,9 +43,18 @@ def run_output(root: Path, name: str):
 def checked_output(path: Path) -> Path:
     """A normalized file destination whose directory already exists."""
     normalized = Path(os.path.abspath(path))
-    if chr(0) in str(normalized) or normalized.is_dir() or not normalized.parent.is_dir():
+    if chr(0) in str(normalized):
+        raise ValueError("output path cannot contain a NUL byte")
+    if not is_file_destination(normalized):
         raise ValueError("output must be a file in an existing directory")
     return normalized
+
+
+def is_file_destination(path: Path) -> bool:
+    """The path is not a directory itself, and its parent directory exists."""
+    if path.is_dir():
+        return False
+    return path.parent.is_dir()
 
 
 @contextmanager
