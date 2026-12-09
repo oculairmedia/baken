@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.letta.mobile.data.runtime.CommandActivity
 import com.letta.mobile.data.runtime.CommandState
@@ -40,6 +42,12 @@ import com.letta.mobile.sharedui.resources.run_status_command_succeeded
 import com.letta.mobile.sharedui.resources.run_status_compacted
 import com.letta.mobile.sharedui.resources.run_status_compacted_counts
 import com.letta.mobile.sharedui.resources.run_status_compacting
+import com.letta.mobile.sharedui.resources.run_status_hint_approval
+import com.letta.mobile.sharedui.resources.run_status_hint_command
+import com.letta.mobile.sharedui.resources.run_status_hint_tool
+import com.letta.mobile.sharedui.resources.run_status_hint_unreported
+import com.letta.mobile.sharedui.resources.run_status_hint_waiting
+import com.letta.mobile.sharedui.resources.run_status_latest_phase
 import com.letta.mobile.sharedui.resources.run_status_processing
 import com.letta.mobile.sharedui.resources.run_status_retry_in
 import com.letta.mobile.sharedui.resources.run_status_retry_now
@@ -51,6 +59,7 @@ import com.letta.mobile.sharedui.resources.run_status_waiting
 import com.letta.mobile.sharedui.resources.run_status_working
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaSpinner
+import com.letta.mobile.ui.host.PointerTooltip
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
@@ -61,6 +70,8 @@ import kotlin.time.Clock
 internal object RunStatusTestTags {
     const val LINE = "run-status-line"
     const val PHASE = "run-status-phase"
+    const val HINT = "run-status-hint"
+    const val SPINNER = "run-status-spinner"
     const val NOTICE = "run-status-notice"
     const val COMMAND = "run-status-command"
     const val COMMAND_OUTPUT = "run-status-command-output"
@@ -69,13 +80,14 @@ internal object RunStatusTestTags {
 }
 
 /**
- * One line above the composer saying what the agent is
- * doing right now ("Waiting for the model…", "Retrying (2/5) in 4 s"), the server's latest status
- * message, and a card per server-side command (running, then its output until dismissed).
+ * One line above the composer naming the latest phase the server reported ("Waiting for the model…",
+ * "Retrying (2/5) in 4 s"), with what to expect while it lasts ("There may be no new messages while it
+ * generates."), the server's latest status message, and a card per server-side command (running, then its
+ * output until dismissed). The line is a report, not a progress indicator, and its spinner says so.
  *
  * When [companionShowing] (the composer companion already says "Thinking…" with the elapsed time and
- * running tool) the plain phase label is dropped as a duplicate; the retry countdown, notices and
- * command cards, which the companion does not carry, stay.
+ * running tool) the plain phase label is dropped as a duplicate; the expectation hint, retry countdown,
+ * notices and command cards, which the companion does not carry, stay.
  *
  * Draws nothing when [status] has nothing to say, so it costs no space between turns.
  */
@@ -89,7 +101,8 @@ fun RunStatusLine(
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
     val commands = status.commands.filter { it.running || it.commandId !in dismissed }
     val phase = phaseLabel(status).takeUnless { companionShowing && it is PhaseLabel.Fixed }
-    if (nothingToShow(phase, status, commands)) return
+    val hint = phaseHint(status)
+    if (nothingToShow(phase, hint, status, commands)) return
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -100,20 +113,25 @@ fun RunStatusLine(
         commands.forEach { command ->
             CommandCard(command, onDismiss = { dismissed = dismissed + command.commandId })
         }
-        StatusDetails(status, phase, now)
+        StatusDetails(status, phase, hint, now)
     }
 }
 
-/** The compaction, phase and notice lines, in that order; each only when it has something to say. */
+/** The compaction, phase, hint and notice lines, in that order; each only when it has something to say. */
 @Composable
-private fun StatusDetails(status: RuntimeLiveStatus, phase: PhaseLabel?, now: () -> Long) {
+private fun StatusDetails(status: RuntimeLiveStatus, phase: PhaseLabel?, hint: StringResource?, now: () -> Long) {
     status.compaction?.let { CompactionRow(it) }
     if (phase != null) PhaseRow(phase, now)
+    hint?.let { PhaseHint(it) }
     status.notice?.let { NoticeText(it) }
 }
 
-private fun nothingToShow(phase: PhaseLabel?, status: RuntimeLiveStatus, commands: List<CommandActivity>): Boolean =
-    phase == null && commands.isEmpty() && status.hasNoDetail()
+private fun nothingToShow(
+    phase: PhaseLabel?,
+    hint: StringResource?,
+    status: RuntimeLiveStatus,
+    commands: List<CommandActivity>,
+): Boolean = phase == null && hint == null && commands.isEmpty() && status.hasNoDetail()
 
 private fun RuntimeLiveStatus.hasNoDetail(): Boolean = notice == null && compaction == null
 
@@ -140,6 +158,24 @@ internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
     return PhaseLabel.Fixed(text)
 }
 
+/**
+ * What the person should expect while the reported phase lasts ("There may be no new messages while it generates."),
+ * for the phases where the transcript can go quiet or the run is paused on them; null for the brief ones and during a
+ * retry, whose countdown already says what happens next. It stays even when the companion carries the phase label,
+ * since the companion does not say it.
+ */
+internal fun phaseHint(status: RuntimeLiveStatus): StringResource? {
+    if (status.retry != null) return null
+    return when (status.phase) {
+        LoopPhase.WaitingForResponse -> Res.string.run_status_hint_waiting
+        LoopPhase.ExecutingClientTool -> Res.string.run_status_hint_tool
+        LoopPhase.ExecutingCommand -> Res.string.run_status_hint_command
+        LoopPhase.WaitingOnApproval -> Res.string.run_status_hint_approval
+        LoopPhase.Unknown -> Res.string.run_status_hint_unreported
+        else -> null
+    }
+}
+
 /** Whole seconds until [retry] fires, rounded up, never negative. */
 internal fun retrySecondsLeft(retry: LiveRetry, nowMs: Long): Int {
     val remaining = retry.retryAtEpochMs - nowMs
@@ -153,7 +189,7 @@ private fun PhaseRow(phase: PhaseLabel, now: () -> Long) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
-        LettaSpinner(size = LettaDimens.Control.spinnerSm)
+        LatestPhaseSpinner()
         Text(
             text = phaseText(phase, now),
             style = MaterialTheme.typography.bodySmall,
@@ -163,6 +199,36 @@ private fun PhaseRow(phase: PhaseLabel, now: () -> Long) {
             modifier = Modifier.testTag(RunStatusTestTags.PHASE),
         )
     }
+}
+
+/**
+ * The phase row's spinner, saying (to a screen reader, and on hover) that the row is the latest phase the server
+ * reported rather than a live progress indicator: the spinner turns whether or not anything is happening.
+ */
+@Composable
+private fun LatestPhaseSpinner() {
+    val framing = stringResource(Res.string.run_status_latest_phase)
+    PointerTooltip(text = framing) {
+        LettaSpinner(
+            size = LettaDimens.Control.spinnerSm,
+            modifier = Modifier
+                .semantics { contentDescription = framing }
+                .testTag(RunStatusTestTags.SPINNER),
+        )
+    }
+}
+
+/** The expectation line under the phase; two lines at most, quieter than the phase itself. */
+@Composable
+private fun PhaseHint(hint: StringResource) {
+    Text(
+        text = stringResource(hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = HINT_MAX_LINES,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.testTag(RunStatusTestTags.HINT),
+    )
 }
 
 @Composable
@@ -285,4 +351,5 @@ private fun CommandActivity.headline(): StringResource = when (state) {
 private const val MILLIS_PER_SECOND = 1_000L
 private const val COUNTDOWN_TICK_MS = 250L
 private const val OUTPUT_MAX_LINES = 12
+private const val HINT_MAX_LINES = 2
 private const val DIM_ALPHA = 0.6f
