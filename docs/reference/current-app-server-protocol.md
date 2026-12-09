@@ -21,7 +21,7 @@ Regenerate with `node scripts/appserver/generate-protocol-reference.mjs --write`
 | Declaration corpus SHA-256 | f13642da6979e4ec2e6d65c8e3dbb20c4676df5127895b80bb766b497363c658 |
 | Upstream recapture command | scripts/appserver/verify-contract-baseline.mjs --package-root &lt;installed-package-root-or-npm-prefix&gt; |
 
-The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
+The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. SHA-256 fingerprints the normalized bytes. The SHA-1 column preserves compatibility with historical Git blob IDs. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
 
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |

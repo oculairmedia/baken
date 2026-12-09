@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
@@ -11,6 +12,7 @@ import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
 import com.letta.mobile.data.voice.host.v2.turn.VoiceProbability
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -20,6 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -37,6 +40,137 @@ class LiveContextTest {
         authorizedAgentIds = setOf("agent"),
         grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_READ),
     )
+
+    @Test fun capturedStoredTurnWithAutomaticRemindersProducesContext() = runTest {
+        val stored = Json.parseToJsonElement(
+            checkNotNull(javaClass.getResource("/exact-tool-turns.json")).readText(),
+        ).jsonArray.last().jsonObject.getValue("message").jsonObject
+        val response = com.letta.mobile.data.transport.appserver.AppServerInboundFrame.ConversationMessagesListResponse(
+            requestId = "request", success = true, messages = kotlinx.serialization.json.JsonArray(listOf(stored)),
+        )
+        val handoff = assertNotNull(LiveContextPreparation(request, { true }).prepare { response.messages })
+        val evidence = Json.parseToJsonElement(handoff.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
+        assertTrue(evidence.contains("can we please implement?"))
+        assertFalse(evidence.contains("system-reminder"))
+        val root = generateSequence(java.io.File(System.getProperty("user.dir"))) { it.parentFile }
+            .first { java.io.File(it, "docs/reference/contracts/voice-live-context").isDirectory }
+        val fixture = java.io.File(root, "docs/reference/contracts/voice-live-context/fixtures/captured-turn.json")
+        assertEquals(fixture.readText().trim(), handoff.frame())
+    }
+
+    @Test fun remindersNeverDisplaceConversationAndBothRolesAreSelected() = runTest {
+        val evidence = conversationEvidence(
+            "The answer is blue.", "<environment_context>${"noise".repeat(1000)}</environment_context>What color?",
+        )
+        assertTrue(evidence.contains("What color?"))
+        assertTrue(evidence.contains("The answer is blue."))
+        assertFalse(evidence.contains("noise"))
+    }
+
+    @Test fun longRecentTurnLeavesRoomForEarlierSpeaker() = runTest {
+        val evidence = conversationEvidence("x".repeat(3000), "Please continue.")
+        assertTrue(evidence.contains("assistant [a]"))
+        assertFalse(evidence.contains("user [u]"))
+        assertTrue(evidence.encodeToByteArray().size <= 1024)
+    }
+
+    @Test fun fittingEightTurnsRetainEveryByte() {
+        val spans = (0 until 8).map { index ->
+            TranscriptSpan(
+                if (index % 2 == 0) TranscriptRole.User else TranscriptRole.Assistant,
+                MessageId("$index".repeat(40)),
+                if (index == 7) "N".repeat(200) else "ok",
+            )
+        }
+        val complete = spans.joinToString("\n", transform = TranscriptSpan::render)
+        assertEquals(649, complete.encodeToByteArray().size)
+        assertEquals(complete, keywordEvidence(spans))
+    }
+
+    @Test fun oversizedEvidenceKeepsNewestTurnBeforeOlderTurns() {
+        val spans = listOf(
+            TranscriptSpan(TranscriptRole.User, MessageId("old"), "old".repeat(500)),
+            TranscriptSpan(TranscriptRole.Assistant, MessageId("new"), "new".repeat(150)),
+        )
+        val evidence = assertNotNull(keywordEvidence(spans))
+        assertTrue(evidence.contains(spans.last().render()))
+        assertFalse(evidence.contains(spans.first().render()))
+        assertTrue(evidence.encodeToByteArray().size <= 1024)
+    }
+
+    private suspend fun conversationEvidence(assistant: String, user: String): String {
+        val fixture = Json.parseToJsonElement(
+            """[{"id":"a","role":"assistant","content":${kotlinx.serialization.json.JsonPrimitive(assistant)}},
+                {"id":"u","role":"user","content":${kotlinx.serialization.json.JsonPrimitive(user)}}]""",
+        ).jsonArray
+        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
+        return Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
+    }
+
+    @Test fun longUnicodeTurnKeepsBeginningAndEndWithinWireBudget() = runTest {
+        val text = "START" + "\uD83C\uDF0D".repeat(1000) + "FINISH"
+        val row = kotlinx.serialization.json.buildJsonObject {
+            put("id", kotlinx.serialization.json.JsonPrimitive("long"))
+            put("role", kotlinx.serialization.json.JsonPrimitive("user"))
+            put("content", kotlinx.serialization.json.JsonPrimitive(text))
+        }
+        val result = assertNotNull(LiveContextPreparation(request, { true }).prepare {
+            kotlinx.serialization.json.JsonArray(listOf(row))
+        })
+        val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
+        assertTrue(evidence.contains("START"))
+        assertTrue(evidence.contains("FINISH"))
+        assertTrue(evidence.encodeToByteArray().size <= 1024)
+    }
+
+    @Test fun relayWaitsForLatePreparationBeforeTakingContext() = runTest {
+        val slot = LiveContextSlot()
+        val relay = async { slot.take() }
+        val preparation = async {
+            delay(200)
+            val prepared = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
+            slot.publish(prepared)
+            prepared
+        }
+        kotlinx.coroutines.yield()
+        assertFalse(relay.isCompleted)
+        assertEquals(LiveContextResult.Ready(preparation.await()), relay.await())
+    }
+
+    @Test fun unavailableContextEmitsDedicatedError() {
+        val frame = Json.parseToJsonElement(liveContextFailureFrame()).jsonObject
+        assertEquals("error", frame.getValue("type").jsonPrimitive.content)
+        assertEquals("voice.context_unavailable", frame.getValue("error").jsonObject.getValue("code").jsonPrimitive.content)
+    }
+
+    @Test fun contextDeadlineDiscardsLatePublication() = runTest {
+        val slot = LiveContextSlot()
+        val prepared = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
+        assertEquals(LiveContextResult.Unavailable("preparation_timeout"), slot.take())
+        assertFalse(slot.publish(prepared))
+    }
+
+    @Test fun cancelledCallCannotPublishContext() = runTest {
+        val slot = LiveContextSlot()
+        val prepared = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
+        val relay = async { slot.take() }
+        kotlinx.coroutines.yield()
+        slot.cancel()
+        assertFailsWith<kotlinx.coroutines.CancellationException> { relay.await() }
+        assertFalse(slot.publish(prepared))
+    }
+
+    @Test fun emptyAndRevokedPreparationAreReported() = runTest {
+        val empty = LiveContextSlot()
+        empty.publish(null)
+        assertEquals(LiveContextResult.Unavailable("preparation_failed"), empty.take())
+        var allowed = true
+        val prepared = assertNotNull(LiveContextPreparation(request, { allowed }).prepare { rows })
+        val revoked = LiveContextSlot()
+        revoked.publish(prepared)
+        allowed = false
+        assertEquals(LiveContextResult.Unavailable("expired_or_revoked"), revoked.take())
+    }
 
     @Test fun preservesSpeakerAndOrder() = runTest {
         val context = assertNotNull(LiveContextPreparation(request, { request.mayRead(allowed) }).prepare { rows })
@@ -110,7 +244,7 @@ class LiveContextTest {
                 ))
             }
         }
-        assertNull(LiveContextPreparation(request, { true }).prepare { fixture })
+        assertNotNull(LiveContextPreparation(request, { true }).prepare { fixture })
         val prepared = LiveContextPreparation(request, { true })
         val result = assertNotNull(prepared.prepare(fake.evidenceSelection(request.agent)) { fixture })
         val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content

@@ -772,7 +772,7 @@ branch_protection="$(
 # 2026-10-20; perf-gate left when it moved to nightly + main).
 if [[ -n "$branch_protection" ]]; then
   assert_eq "$branch_protection" \
-    'build-apk-pass,detekt,shared-multiplatform,test'
+    'build-apk-pass,detekt,rust-core-pass,shared-multiplatform,test'
 else
   echo "ci-policy-scripts-test: skipping branch-protection assertion (gh unavailable)" >&2
 fi

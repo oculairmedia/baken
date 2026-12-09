@@ -203,10 +203,11 @@ internal class TimelineFrameRecorder private constructor(
         presenter.awaitIdle()
     }
 
-    /** Scrolls to the oldest edge, as a reader would, until Paging holds every settled page. */
+    /** Visits both edges until all the fixture's settled pages are resident. */
     suspend fun readAllSettledPages() {
         step = "read older"
-        // The previous generation may already be exhausted while a reconcile is still being presented.
+        // Invalidation reloads around the last viewed row. A recentered snapshot can already be
+        // exhausted at its older edge while still needing a prepend to reach the newest identity.
         val newestIdentity = newestPageIdentities().lastOrNull()
         awaitCondition({
             "older history did not finish: newest=$newestIdentity, size=${presenter.size}, " +
@@ -219,7 +220,12 @@ internal class TimelineFrameRecorder private constructor(
             val exhausted = states != null && states.refresh is LoadState.NotLoading &&
                 (states.append as? LoadState.NotLoading)?.endOfPaginationReached == true
             val oldestIndex = presenter.size - 1
-            if (newestPresented && !exhausted && oldestIndex >= 0) presenter[oldestIndex]
+            if (oldestIndex >= 0) {
+                when {
+                    !newestPresented -> presenter[0]
+                    !exhausted -> presenter[oldestIndex]
+                }
+            }
             newestPresented && exhausted
         }
         record()

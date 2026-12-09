@@ -104,6 +104,7 @@ export function loadInputs(root = repositoryRoot) {
     provenance: files.map(({ path, bytes }) => ({
       path,
       sha256: createHash("sha256").update(bytes).digest("hex"),
+      // SHA-1 matches historical Git blob IDs for comparison. SHA-256 fingerprints the fixture bytes.
       gitBlobSha: createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex"),
     })),
   };
@@ -134,7 +135,7 @@ export function renderReference(inputs) {
       ["Protocol SHA-256", source.protocol_sha256], ["Declaration corpus SHA-256", source.protocol_corpus_sha256],
       ["Upstream recapture command", source.reproduction],
     ]),
-    "The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.",
+    "The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. SHA-256 fingerprints the normalized bytes. The SHA-1 column preserves compatibility with historical Git blob IDs. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.",
     table(["Authoritative fixture", "SHA-256 (LF-normalized bytes)", "Git blob SHA-1 (LF-normalized bytes)"], provenance.map(({ path, sha256, gitBlobSha }) => [path, sha256, gitBlobSha])),
     `Sources: [installed protocol inventory](../../${inputPaths[0]}), [admin ownership matrix](../../${inputPaths[1]}) and [contract matrix](../../${inputPaths[2]}). These source files may contain dated annotations; this generator does not upgrade their evidence dates.`,
     `## Declaration corpus (${source.protocol_corpus_files.length} files)`,

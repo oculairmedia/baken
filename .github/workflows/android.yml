@@ -1078,7 +1078,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 26
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         if: steps.dokka_gate.outputs.run == 'true'
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
@@ -1255,7 +1255,7 @@ jobs:
           bindgen_dir="$RUNNER_TEMP/wasm-bindgen-0.2.127"
           mkdir -p "$bindgen_dir"
           url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.127/wasm-bindgen-0.2.127-x86_64-unknown-linux-musl.tar.gz"
-          if curl -sSfL --retry 3 -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "$url"; then
+          if curl -sSfL --proto "=https" --proto-redir "=https" --retry 3 -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "$url"; then
             tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$bindgen_dir" --strip-components=1
             rm -f "$RUNNER_TEMP/wasm-bindgen.tar.gz"
             "$bindgen_dir/wasm-bindgen" --version

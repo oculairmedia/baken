@@ -59,6 +59,15 @@ class HostVoiceContractTest {
     }
 
     @Test
+    fun unavailableConversationIsRetryableAndDoesNotMasqueradeAsTimeout() {
+        val code = HostVoiceErrorCode.fromWire("voice.context_unavailable")
+        assertEquals(HostVoiceErrorCode.CONTEXT_UNAVAILABLE, code)
+        assertEquals(com.letta.mobile.data.voice.VoiceErrorCode.NOT_DELIVERED, code.voiceCode)
+        assertTrue(code.retryable)
+        assertEquals("\"voice.context_unavailable\"", json.encodeToString(HostVoiceErrorCode.serializer(), code))
+    }
+
+    @Test
     fun setupStatusesRoundTrip() {
         val statusMethods = setOf(HostVoiceWire.SETUP_GET, HostVoiceWire.SETUP_SET, HostVoiceWire.SETUP_CLEAR)
         val statuses = successes(statusMethods).map { roundTrip(HostVoiceSetupStatus.serializer(), it) }

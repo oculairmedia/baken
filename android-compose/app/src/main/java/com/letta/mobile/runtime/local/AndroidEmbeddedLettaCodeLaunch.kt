@@ -79,6 +79,7 @@ private fun PreparedLettaCodeProject.embeddedRuntimeEnvironment(
         put("NO_COLOR", "1")
         put("UV_USE_IO_URING", "0")
         put("UV_THREADPOOL_SIZE", "2")
+        put("LETTA_ANDROID_RUNTIME_TMPDIR", tempDirectory.absolutePath)
         put("TMPDIR", tempDirectory.absolutePath)
         put("TMP", tempDirectory.absolutePath)
         put("TEMP", tempDirectory.absolutePath)

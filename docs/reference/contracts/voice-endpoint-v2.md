@@ -451,13 +451,14 @@ The adapter also owns, and never exposes: sampling knobs (`/api/tune`), traces, 
 
 `error.error.code` and the failures of `live.start` use codes from the one family table below; a call can end with `voice.busy`,
 `voice.v2.standby`, `voice.consent_required`, `voice.v2.call_ended`, `voice.v2.unsupported_codec` (a format the client cannot do),
-`voice.upstream_unreachable`, `voice.upstream_timeout`, `voice.upstream_bad_response` and `internal`.
+`voice.upstream_unreachable`, `voice.upstream_timeout`, `voice.upstream_bad_response`, `voice.context_unavailable` and `internal`.
+`voice.context_unavailable` means the selected conversation could not be loaded and the call did not start; retrying can resolve a transient read failure.
 
 ## Errors (closed set)
 
 `error` is exactly one of these strings; nothing is appended. v1 codes keep their meaning and retryability
 (`voice.not_configured`, `voice.consent_required`, `voice.invalid_request`, `voice.payload_too_large`, `voice.upstream_*`,
-`voice.busy`, `voice.revision_conflict`, `voice.cancelled`, `forbidden`, `Unknown method`, anything else is `internal`). v2 adds:
+`voice.context_unavailable`, `voice.busy`, `voice.revision_conflict`, `voice.cancelled`, `forbidden`, `Unknown method`, anything else is `internal`). v2 adds:
 
 | `error` | Retryable | Meaning |
 | --- | --- | --- |
