@@ -33,11 +33,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Owns the desktop's optional diagnostic node within the app process's lifetime. */
+/**
+ * Owns the desktop's optional diagnostic node within the app process's lifetime. [signals] are
+ * forwarded to the node while it runs.
+ */
 class CoreIdentityProcess(
     private val processScope: CoroutineScope,
     private val keys: IrohSecretKeyStore,
     private val directory: File,
+    private val signals: PlatformSignals,
 ) {
     private val lifecycle = Any()
     private var job: Job? = null
@@ -137,7 +141,7 @@ class CoreIdentityProcess(
             options,
             Transport.Iroh("127.0.0.1:0", emptyList()),
             NoRuntimeHost(),
-            CorePlatformHooks(FixedIrohSecretKeyStore(secret), PlatformSignals(), this),
+            CorePlatformHooks(FixedIrohSecretKeyStore(secret), signals, this),
         )
     }
 
@@ -151,10 +155,18 @@ class CoreIdentityProcess(
     }
 }
 
-/** Binds the opted-in diagnostic node to the host process and stops it before returning. */
-suspend fun CoroutineScope.withCoreIdentity(keys: IrohSecretKeyStore, run: (CoreIdentityProcess?) -> Unit) {
+/**
+ * Binds the opted-in diagnostic node to the host process and stops it before returning. The node
+ * gets the host's [signals] while it runs.
+ */
+suspend fun CoroutineScope.withCoreIdentity(
+    keys: IrohSecretKeyStore,
+    signals: PlatformSignals,
+    run: (CoreIdentityProcess?) -> Unit,
+) {
     val requested = CoreNodeLaunch.identityRequested(System.getProperty("baken.coreNode"), System.getenv("BAKEN_CORE_NODE"))
-    val core = if (requested) CoreIdentityProcess(this, keys, File(System.getProperty("user.home"), ".letta-mobile/core-node")) else null
+    val directory = File(System.getProperty("user.home"), ".letta-mobile/core-node")
+    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals) else null
     try {
         run(core)
     } finally {
