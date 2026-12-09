@@ -3,6 +3,7 @@ package com.letta.mobile.data.node.core
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.repository.CachedSettingsRepository
 import com.letta.mobile.data.repository.api.FeatureFlag
+import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.settings.CORE_NODE_OPT_IN_SECTION_KEY
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.coreNodeOptInSection
@@ -16,6 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runCurrent
@@ -24,8 +26,7 @@ import kotlinx.coroutines.test.runTest
 class CoreNodeOptInTest {
     @Test
     fun theSwitchIsOffUntilTheUserTurnsItOn() = runTest {
-        val preferences = BooleanPreferences()
-        val setting = coreNodeOptInSetting(repository(preferences), backgroundScope)
+        val setting = coreNodeOptInSetting(FlagSettings(), backgroundScope)
         runCurrent()
 
         assertFalse(setting.current.value)
@@ -34,15 +35,15 @@ class CoreNodeOptInTest {
 
     @Test
     fun aWriteAppliesAtOnceAndPersistsOnThisDevice() = runTest {
-        val preferences = BooleanPreferences()
-        val setting = coreNodeOptInSetting(repository(preferences), backgroundScope)
+        val settings = FlagSettings()
+        val setting = coreNodeOptInSetting(settings, backgroundScope)
 
         setting.set(true)
         assertTrue(setting.current.value)
         runCurrent()
 
-        assertEquals(true, preferences.values.value[FeatureFlag.CORE_LIGHT_NODE.preferenceKey])
-        val reopened = coreNodeOptInSetting(repository(preferences), backgroundScope)
+        assertEquals(true, settings.flags.value[FeatureFlag.CORE_LIGHT_NODE])
+        val reopened = coreNodeOptInSetting(settings, backgroundScope)
         runCurrent()
         assertTrue(reopened.current.first())
     }
@@ -59,40 +60,22 @@ class CoreNodeOptInTest {
         assertEquals(true, changed)
     }
 
-    private fun repository(preferences: SettingsPreferencesStore) =
-        CachedSettingsRepository(preferences, InMemorySecureSettingsStore().withDevicePins())
+    /** Feature flags held in memory; every other setting is the real repository over unused storage. */
+    private class FlagSettings(
+        base: ISettingsRepository = CachedSettingsRepository(UnusedPreferences, InMemorySecureSettingsStore().withDevicePins()),
+    ) : ISettingsRepository by base {
+        val flags = MutableStateFlow<Map<FeatureFlag, Boolean>>(emptyMap())
 
-    /** Boolean-only preferences in memory: all a feature flag reads and writes. */
-    private class BooleanPreferences : SettingsPreferencesStore {
-        val values = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+        override fun getFeatureFlag(flag: FeatureFlag): Flow<Boolean> = flags.map { it[flag] ?: flag.defaultEnabled }
 
-        override val snapshots: Flow<SettingsPreferencesSnapshot> = values.map { booleanEditor(it.toMutableMap()) }
-
-        override suspend fun edit(block: suspend (MutableSettingsPreferencesEditor) -> Unit) {
-            val backing = values.value.toMutableMap()
-            block(booleanEditor(backing))
-            values.value = backing.toMap()
-        }
-
-        override suspend fun clearAll() {
-            values.value = emptyMap()
+        override suspend fun setFeatureFlag(flag: FeatureFlag, enabled: Boolean) {
+            flags.value += flag to enabled
         }
     }
-}
 
-private fun booleanEditor(backing: MutableMap<String, Boolean>) = object : MutableSettingsPreferencesEditor {
-    override fun getString(key: String): String? = null
-    override fun getBoolean(key: String): Boolean? = backing[key]
-    override fun getFloat(key: String): Float? = null
-    override fun getStringSet(key: String): Set<String>? = null
-    override fun putString(key: String, value: String) = Unit
-    override fun putBoolean(key: String, value: Boolean) {
-        backing[key] = value
+    private object UnusedPreferences : SettingsPreferencesStore {
+        override val snapshots = emptyFlow<SettingsPreferencesSnapshot>()
+        override suspend fun edit(block: suspend (MutableSettingsPreferencesEditor) -> Unit) = error("Unused")
+        override suspend fun clearAll() = Unit
     }
-    override fun putFloat(key: String, value: Float) = Unit
-    override fun putStringSet(key: String, value: Set<String>) = Unit
-    override fun remove(key: String) {
-        backing.remove(key)
-    }
-    override fun clear() = backing.clear()
 }
