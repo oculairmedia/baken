@@ -511,9 +511,7 @@ async fn runtime_membership_ops_replicate_and_an_agent_is_created_and_moved() {
     let id_a = a.start().await.expect("start a");
     let id_b = b.start().await.expect("start b");
 
-    let constellation_id = constellation.id.clone();
-    let genesis = constellation.genesis.clone();
-    admit_at_runtime(&a, &b, &id_b, &constellation_id, genesis).await;
+    admit_at_runtime(&a, &b, &id_b, &constellation).await;
     create_and_move(&a, &b, &id_a, &id_b).await;
 
     a.stop().await.expect("stop a");
@@ -521,23 +519,18 @@ async fn runtime_membership_ops_replicate_and_an_agent_is_created_and_moved() {
 }
 
 /// A connects to B; the admin signs B's add over A's heads, A takes it at runtime, B learns it.
-async fn admit_at_runtime(
-    a: &CoreNode,
-    b: &CoreNode,
-    id_b: &str,
-    constellation_id: &str,
-    genesis: Vec<u8>,
-) {
+async fn admit_at_runtime(a: &CoreNode, b: &CoreNode, id_b: &str, constellation: &Constellation) {
+    let constellation_id = &constellation.id;
     // A holds genesis alone; its head is the constellation id.
     assert_eq!(
         a.membership_heads().expect("heads"),
-        vec![constellation_id.to_owned()]
+        vec![constellation_id.clone()]
     );
     assert_eq!(
         a.membership_ops().expect("ops"),
         vec![SignedMembershipOp {
-            op_id: constellation_id.to_owned(),
-            envelope: genesis,
+            op_id: constellation_id.clone(),
+            envelope: constellation.genesis.clone(),
         }]
     );
     assert_eq!(active_members(&b.membership().expect("view")), 1);
@@ -554,7 +547,7 @@ async fn admit_at_runtime(
     let add = sign_add_member_op(
         vec![1; 32],
         AddMemberRequest {
-            constellation: constellation_id.to_owned(),
+            constellation: constellation_id.clone(),
             parents: a.membership_heads().expect("heads"),
             subject: id_b.to_owned(),
             preset: MemberPreset::DesktopNode,
