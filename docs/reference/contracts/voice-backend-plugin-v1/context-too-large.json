@@ -1,0 +1,120 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "context-too-large",
+  "description": "A session.open assembled against a stale manifest revision (the host budgeted against 800 tokens and estimated 732; the plugin now allows 375) is rejected before the backend is touched: error context_too_large with the plugin's measured size, then ended setup_failed. The plugin never truncates, never reports session.ready, and answers within its setup budget.",
+  "scope": "call",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "personaplex-2026-12-01",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "A long planning conversation about a week-long trip, covering flights, hotels, transfers, museum passes and restaurant bookings.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            },
+            {
+              "role": "assistant",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            },
+            {
+              "role": "user",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            },
+            {
+              "role": "assistant",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            },
+            {
+              "role": "user",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            },
+            {
+              "role": "assistant",
+              "text": "We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. We compared flight times, the hotel near the river, the cost of the airport transfer and whether the museum passes were worth buying before the trip. "
+            }
+          ],
+          "token_estimate": 732
+        },
+        "voice": {
+          "id": "alba"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "opus_ogg",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "opus_ogg",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "native",
+        "barge_in": "native",
+        "opening": {
+          "kind": "wait_for_user"
+        },
+        "tools": [
+          {
+            "name": "delegate_to_chat",
+            "description": "Hand a request that needs outside information or action to the user's chat agent, and wait for its answer.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "request"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "error",
+        "error": {
+          "code": "context_too_large",
+          "fatal": true,
+          "retryable": false,
+          "detail": {
+            "field": "context",
+            "max_tokens": 375,
+            "measured_tokens": 590
+          }
+        }
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "ended",
+        "reason": "setup_failed"
+      }
+    }
+  ]
+}

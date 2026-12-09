@@ -1,0 +1,77 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "barge-in-declined",
+  "description": "Resumable barge-in the client declines: the speech was not the enrolled user. The plugin releases the withheld audio contiguously and the reply completes; the declined speech never becomes a user transcript.",
+  "scope": "slice",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-3",
+        "item_id": "item-a3"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a3",
+        "rule": "user_speech",
+        "resumable": true
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "barge_in.declined",
+        "item_id": "item-a3"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 3840,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "status": "completed",
+        "audio_samples": 5760
+      }
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "unknown-event-tolerance",
+  "description": "Everything a v1 reader must tolerate: an unknown event type, an unknown field on a known event, an unknown closed-set value (status, error code, end reason, rejected here as unknown), and a non-fatal error with an unknown code. Steps with expect say what the reader must do; none of them may end the call.",
+  "scope": "slice",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.sparkle",
+        "response_id": "resp-9",
+        "intensity": 3
+      },
+      "expect": {
+        "type": "unknown"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-9",
+        "item_id": "item-a9",
+        "delta": "Hello",
+        "x_vendor_field": {
+          "anything": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "unknown_field": "x_vendor_field"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-9",
+        "item_id": "item-a9",
+        "status": "exploded",
+        "audio_samples": 0
+      },
+      "expect": {
+        "status": "unknown"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "error",
+        "error": {
+          "code": "quota_exceeded",
+          "fatal": false,
+          "retryable": true
+        }
+      },
+      "expect": {
+        "error_code": "unknown",
+        "fatal": false
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "ended",
+        "reason": "cosmic_ray"
+      },
+      "expect": {
+        "reason": "unknown"
+      }
+    }
+  ]
+}

@@ -905,6 +905,14 @@ Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisi
 
 Pure PCM utilities for voice audio: a robust WAVE reader and writer ([WavCodec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-wav-codec/index.html)) that skips unknown chunks and tolerates streaming placeholder sizes, a clip decoder that judges audio by its bytes and refuses compressed formats instead of playing noise, a chunk-independent windowed-sinc [StreamingResampler](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-streaming-resampler/index.html), loudness levels for meters and the avatar, and the typed [VoiceAudioException](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-voice-audio-exception/index.html).
 
+# Package com.letta.mobile.data.voice.backend.manifest
+
+The capability manifest of a live-voice backend plugin, as `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md` defines it: duplex or turn-based, who takes turns and detects barge-in, tool support, the context budget with its tokenizer hint, audio formats, voices, transcript support and limits. Contract models only; no host or adapter reads them yet.
+
+# Package com.letta.mobile.data.voice.backend.wire
+
+The normalized events a host relay and a live-voice backend plugin exchange over one local WebSocket, with the per-event field sets the contract test checks: handshake, session open and ready, audio, user turns and transcripts, replies, barge-in and truncation, playback progress, tool calls and results, end proposals, end and typed errors. Closed sets read an unknown value as unknown, and readers ignore unknown fields and event types. Contract models only; no host or adapter reads them yet.
+
 # Package com.letta.mobile.data.voice.catalog
 
 What a speech server offers, for the Voice settings' model and voice pickers, on any OpenAI-compatible server. [SpeechCatalogSource](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-catalog-source/index.html) is the one seam the settings read a [SpeechCatalog](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-catalog/index.html) through: the endpoint package asks a server directly (`GET /v1/models` and the common `GET /v1/audio/voices` extension) and the host client asks the host, which keeps the key. The listing reader accepts every shape servers answer with, and [SpeechChoices](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-choices/index.html) splits models into transcription and speech by id, falls back to OpenAI's documented voices, and always offers the saved name. Failures carry a fixed code only, never the address, the key or the reply.

@@ -1,0 +1,112 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "barge-in-model-yield",
+  "description": "Non-resumable native yield (AmphionLive): the model stopped the reply itself. barge_in carries resumable false and no user item; the plugin answers item.truncate itself (clamped, no text) because the model cannot be told what was heard.",
+  "scope": "slice",
+  "manifest_from": "handshake-amphionlive.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-4",
+        "item_id": "item-a4"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-4",
+        "item_id": "item-a4",
+        "delta": "The flight leaves at"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-4",
+        "item_id": "item-a4",
+        "sample_offset": 0,
+        "samples": 3840,
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "binary": {
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-4",
+        "item_id": "item-a4",
+        "sample_offset": 3840,
+        "samples": 3840,
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "binary": {
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a4",
+        "rule": "model_yield",
+        "resumable": false
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-4",
+        "item_id": "item-a4",
+        "status": "incomplete",
+        "audio_samples": 7680,
+        "text": "The flight leaves at"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "item.truncate",
+        "item_id": "item-a4",
+        "played_samples": 5000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "item.truncated",
+        "item_id": "item-a4",
+        "played_samples": 5000
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "playback.progress",
+        "item_id": "item-a4",
+        "played_samples": 5000,
+        "dropped": [
+          {
+            "from": 5000,
+            "to": 7680
+          }
+        ],
+        "buffered_samples": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "barge-in",
+  "description": "Resumable barge-in confirmed by the client. The plugin detects speech over the reply, withholds further reply audio, and the host's item.truncate (samples actually played) confirms the cut. Playback drops the unheard tail and the reply ends incomplete.",
+  "scope": "slice",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-2",
+        "item_id": "item-a2"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "delta": "Well, the flights are"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.turn.started",
+        "item_id": "item-u2",
+        "audio_start_sample": 96000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a2",
+        "user_item_id": "item-u2",
+        "audio_start_sample": 96000,
+        "rule": "user_speech",
+        "resumable": true
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "item.truncate",
+        "item_id": "item-a2",
+        "played_samples": 2880
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "item.truncated",
+        "item_id": "item-a2",
+        "played_samples": 2880,
+        "text": "Well, the"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "playback.progress",
+        "item_id": "item-a2",
+        "played_samples": 2880,
+        "dropped": [
+          {
+            "from": 2880,
+            "to": 3840
+          }
+        ],
+        "buffered_samples": 0
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "status": "incomplete",
+        "audio_samples": 3840,
+        "text": "Well, the"
+      }
+    }
+  ]
+}
