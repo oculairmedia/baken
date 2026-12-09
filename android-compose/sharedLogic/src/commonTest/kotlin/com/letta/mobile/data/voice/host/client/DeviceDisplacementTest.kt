@@ -1,10 +1,14 @@
 package com.letta.mobile.data.voice.host.client
 
+import com.letta.mobile.data.chat.conversations.IrohHost
+import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.api.AppServerClientChannel
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
-import com.letta.mobile.data.transport.ServerFrame
-import com.letta.mobile.data.chat.conversations.IrohHost
+import com.letta.mobile.data.voice.host.v2.DeviceChangeReason
+import com.letta.mobile.data.voice.host.v2.DeviceFrame
+import com.letta.mobile.data.voice.host.v2.DeviceState
+import com.letta.mobile.data.voice.host.v2.DeviceStanding
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineStart
@@ -15,74 +19,90 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+
+/** The host writes its frames with every default, the frame type included. */
+private val hostJson = Json { encodeDefaults = true }
+
+/** The host's `voice_v2_device` push as a typed frame: a standing and a reason, never raw JSON text. */
+private fun devicePush(standing: DeviceStanding, reason: DeviceChangeReason? = null): JsonObject =
+    hostJson.encodeToJsonElement(DeviceFrame.serializer(), DeviceFrame(state = standing, reason = reason)).jsonObject
+
+/** The same push with the standing as the wire string a newer host could send, which this client does not know. */
+private fun unknownStandingPush(): JsonObject = buildJsonObject {
+    put("type", JsonPrimitive("voice_v2_device"))
+    put("state", JsonPrimitive("something_new"))
+}
+
+/** A host link whose pushes the test emits and whose `voice.v2.device.state` answers [standing]; [onAsked] runs when it is asked. */
+private class PushingLink(
+    private val standing: DeviceStanding = DeviceStanding.STANDBY,
+    private val onAsked: () -> Unit = {},
+) : HostVoiceLink {
+    val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
+    override val devicePushes = pushes
+    override val hostCapabilities: Set<String> = emptySet()
+
+    override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
+        onAsked()
+        return HostVoiceReply(true, Json.encodeToJsonElement(DeviceState.serializer(), DeviceState(standing)))
+    }
+
+    override fun stream(method: String, params: JsonObject) = error("no stream expected")
+}
+
+/** Collects what [link] confirms as displaced, with the stamp each carries, while [body] drives the pushes. */
+private suspend fun kotlinx.coroutines.test.TestScope.confirmed(
+    link: PushingLink,
+    stamp: () -> Long,
+    body: suspend () -> Unit,
+): List<Long> {
+    val seen = mutableListOf<Long>()
+    val job = launch(start = CoroutineStart.UNDISPATCHED) { link.confirmedDisplacements(stamp).collect { seen += it } }
+    body()
+    job.cancel()
+    return seen
+}
 
 /** What a device reads from the host's `voice_v2_device` pushes: only a loss of the selection is a displacement. */
 class DeviceDisplacementTest : FunSpec({
-    fun push(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
-
-    fun linkOf(pushes: MutableSharedFlow<JsonObject>) = object : HostVoiceLink {
-        override val devicePushes = pushes
-        override val hostCapabilities: Set<String> = emptySet()
-        override suspend fun call(method: String, params: JsonObject) = error("no call expected")
-        override fun stream(method: String, params: JsonObject) = error("no stream expected")
-    }
-
     test("a standby push is a displacement, whatever the reason, and an active or unreadable push is not") {
         runTest(UnconfinedTestDispatcher()) {
-            val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
+            val link = PushingLink()
             val seen = mutableListOf<Unit>()
-            val job = launch(start = CoroutineStart.UNDISPATCHED) { linkOf(pushes).displacements().collect { seen += it } }
-            pushes.emit(push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""))
-            pushes.emit(push("""{"type":"voice_v2_device","state":"active","reason":"selected"}"""))
-            pushes.emit(push("""{"type":"voice_v2_device","state":"none","reason":"released"}"""))
-            pushes.emit(push("""{"type":"voice_v2_device","state":"something_new"}"""))
-            pushes.emit(push("""{"type":"voice_v2_device","state":7}"""))
-            pushes.emit(push("""{"type":"pins_updated","state":"standby"}"""))
+            val job = launch(start = CoroutineStart.UNDISPATCHED) { link.displacements().collect { seen += it } }
+            link.pushes.emit(devicePush(DeviceStanding.STANDBY, DeviceChangeReason.TAKEN_OVER))
+            link.pushes.emit(devicePush(DeviceStanding.ACTIVE, DeviceChangeReason.SELECTED))
+            link.pushes.emit(devicePush(DeviceStanding.NONE, DeviceChangeReason.RELEASED))
+            link.pushes.emit(unknownStandingPush())
+            link.pushes.emit(buildJsonObject { put("type", JsonPrimitive("pins_updated")) })
             job.cancel()
-            // taken_over standby, and a standing this client does not know (read as standby, as the contract says).
+            // The taken-over standby, and a standing this client does not know (read as standby, as the contract says).
             seen.size shouldBe 2
         }
     }
 
     test("a confirmation carries the stamp read before the host was asked, not the one after") {
         runTest(UnconfinedTestDispatcher()) {
-            val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
             var stamp = 1L
-            val link = object : HostVoiceLink {
-                override val devicePushes = pushes
-                override val hostCapabilities: Set<String> = emptySet()
-                override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
-                    // A new session starts while the standing is being read.
-                    stamp = 2L
-                    return HostVoiceReply(true, Json.parseToJsonElement("""{"state":"standby"}"""))
-                }
-                override fun stream(method: String, params: JsonObject) = error("no stream expected")
+            // A new session starts while the standing is being read.
+            val link = PushingLink(DeviceStanding.STANDBY) { stamp = 2L }
+            val seen = confirmed(link, { stamp }) {
+                link.pushes.emit(devicePush(DeviceStanding.STANDBY, DeviceChangeReason.TAKEN_OVER))
             }
-            val seen = mutableListOf<Long>()
-            val job = launch(start = CoroutineStart.UNDISPATCHED) {
-                link.confirmedDisplacements { stamp }.collect { seen += it }
-            }
-            pushes.emit(push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""))
-            job.cancel()
             seen shouldBe listOf(1L)
         }
     }
 
     test("a push is not confirmed while the host still says this device is active") {
         runTest(UnconfinedTestDispatcher()) {
-            val pushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 16)
-            val link = object : HostVoiceLink {
-                override val devicePushes = pushes
-                override val hostCapabilities: Set<String> = emptySet()
-                override suspend fun call(method: String, params: JsonObject) =
-                    HostVoiceReply(true, Json.parseToJsonElement("""{"state":"active"}"""))
-                override fun stream(method: String, params: JsonObject) = error("no stream expected")
+            val link = PushingLink(DeviceStanding.ACTIVE)
+            val seen = confirmed(link, { 0L }) {
+                link.pushes.emit(devicePush(DeviceStanding.STANDBY, DeviceChangeReason.TAKEN_OVER))
             }
-            val seen = mutableListOf<Long>()
-            val job = launch(start = CoroutineStart.UNDISPATCHED) { link.confirmedDisplacements { 0L }.collect { seen += it } }
-            pushes.emit(push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""))
-            job.cancel()
             seen shouldBe emptyList()
         }
     }
@@ -93,10 +113,12 @@ class DeviceDisplacementTest : FunSpec({
             val channel = AppServerClientChannel(host, backgroundScope)
             val frames = mutableListOf<ServerFrame>()
             val job = launch(start = CoroutineStart.UNDISPATCHED) { channel.events.toList(frames) }
-            val raw = push("""{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""")
+            val raw = devicePush(DeviceStanding.STANDBY, DeviceChangeReason.TAKEN_OVER)
             host.events.emit(AppServerProtocol.decodeFrame(raw.toString(), AppServerChannel.Stream))
             job.cancel()
-            (frames.single() as ServerFrame.Unknown).type shouldBe "voice_v2_device"
+            (frames.single() as ServerFrame.Unknown).type shouldBe DEVICE_FRAME_TYPE
         }
     }
 })
+
+private const val DEVICE_FRAME_TYPE = "voice_v2_device"

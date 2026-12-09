@@ -49,7 +49,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -625,7 +627,7 @@ class VoiceModeController(
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
                 controls.endSession()
-                mutableState.value = failedCallState(outcome.code)
+                mutableState.value = CALL_FAILURE_STATES.getOrElse(outcome.code) { VoiceModeState.Error(outcome.code) }
                 return
             }
             val setup = store.setup.value
@@ -698,6 +700,11 @@ class VoiceModeController(
         const val RESTARTED = "restarted"
         const val SHUTDOWN = "shutdown"
         const val DISPLACED = "displaced"
+
+        /** A call's failure code that is not a failure: the host's voice device is another one's. */
+        val CALL_FAILURE_STATES = mapOf<VoiceErrorCode, VoiceModeState>(
+            VoiceErrorCode.DEVICE_NOT_SELECTED to VoiceModeState.MovedToAnotherDevice,
+        )
     }
 
     private class LiveVoice(
@@ -746,10 +753,6 @@ class VoiceModeController(
     }
 }
 
-/** Whether this call holds the host's voice device: not while it is still connecting after a start that takes the device over. */
-private fun LiveVoiceCallHandle.holdsDevice(intent: DeviceIntent): Boolean =
-    intent != DeviceIntent.TAKE_OVER || driver.state.value.phase != LiveVoicePhase.CONNECTING
-
 /**
  * Hands each state of this loop to [publish] (collected in [scope]); a host session the host refused for its device calls
  * [leave], so a device that missed the push leaves the session instead of repeating the refusal with the microphone open.
@@ -760,15 +763,8 @@ private fun VoiceLoop.followIn(
     publish: (VoiceLoopState) -> Unit,
     leave: () -> Unit,
 ): Job = scope.launch {
-    state.collect { state ->
-        publish(state)
-        if (state.refusedByHostDevice(set.usesHostDevice)) leave()
-    }
+    state.onEach(publish).filter { it.refusedByHostDevice(set.usesHostDevice) }.collect { leave() }
 }
-
-/** A refused device selection is the host's voice device being another one's, not an error; any other code is the call's failure. */
-private fun failedCallState(code: VoiceErrorCode): VoiceModeState =
-    if (code == VoiceErrorCode.DEVICE_NOT_SELECTED) VoiceModeState.MovedToAnotherDevice else VoiceModeState.Error(code)
 
 /**
  * Steps a [VoiceLevelMeter] toward the latest of [readings] and publishes it into [out]: at most

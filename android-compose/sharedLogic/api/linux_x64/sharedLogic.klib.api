@@ -77500,6 +77500,8 @@ final class com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle { // com.l
         final fun <get-resumeLoop>(): kotlin/Boolean // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.resumeLoop.<get-resumeLoop>|<get-resumeLoop>(){}[0]
     final val watchers // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.watchers|{}watchers[0]
         final fun <get-watchers>(): kotlin.collections/MutableList<kotlinx.coroutines/Job> // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.watchers.<get-watchers>|<get-watchers>(){}[0]
+
+    final fun holdsDevice(com.letta.mobile.data.voice.host.client/DeviceIntent): kotlin/Boolean // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.holdsDevice|holdsDevice(com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
 }
 
 final class com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest { // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest|null[0]

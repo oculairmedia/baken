@@ -82112,6 +82112,7 @@ public final class com/letta/mobile/data/voice/live/call/LiveVoiceCallHandle {
 	public final fun getJob ()Lkotlinx/coroutines/Job;
 	public final fun getResumeLoop ()Z
 	public final fun getWatchers ()Ljava/util/List;
+	public final fun holdsDevice (Lcom/letta/mobile/data/voice/host/client/DeviceIntent;)Z
 }
 
 public final class com/letta/mobile/data/voice/live/call/LiveVoiceCallRequest {

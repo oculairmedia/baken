@@ -72,4 +72,8 @@ class LiveVoiceCallHandle(
 ) {
     /** The coroutines that follow [driver]'s state; cancelled with the call. */
     val watchers: MutableList<kotlinx.coroutines.Job> = mutableListOf()
+
+    /** Whether this call holds the host's voice device: not while it is still connecting after a [start] that takes the device over. */
+    fun holdsDevice(start: DeviceIntent): Boolean =
+        start != DeviceIntent.TAKE_OVER || driver.state.value.phase != com.letta.mobile.data.voice.live.LiveVoicePhase.CONNECTING
 }
