@@ -599,9 +599,13 @@ class VoiceModeController(
             }
             handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }
             handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
-            // The person's words of each finished turn, as the host heard them: the card shows them like the loop's.
+            // The person's words of each finished turn, as the host heard them: the card shows them like the loop's,
+            // while the reply is awaited and spoken; once the call is back to listening they are an old turn's, not shown.
             handle.watchers += scope.launch {
-                states.map { LiveCallWords(it.caption, it.transcript, it.awaitingTranscript) }
+                states.map {
+                    val heard = it.transcript.takeUnless { _ -> it.phase == LiveVoicePhase.LISTENING }
+                    LiveCallWords(it.caption, heard, it.awaitingTranscript)
+                }
                     .distinctUntilChanged().collect {
                         mutableLiveWords.value = it
                         mutablePartialTranscript.value = it.transcript
