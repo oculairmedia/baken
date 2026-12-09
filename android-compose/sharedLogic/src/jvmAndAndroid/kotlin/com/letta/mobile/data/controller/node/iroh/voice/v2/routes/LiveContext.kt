@@ -2,6 +2,8 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.LIVE_CONTEXT_ROWS
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.LiveMeta
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.MessageId
@@ -123,9 +125,6 @@ internal fun interface LiveTranscriptReader {
 internal fun interface LiveEvidenceSelection {
     suspend fun select(spans: List<TranscriptSpan>, mayRead: () -> Boolean): Set<Int>?
 }
-
-/** Rows read for one handoff: the newest conversation turns, enough for several screens of chat. */
-internal const val LIVE_CONTEXT_ROWS = 64
 
 /** Prepares the handoff while its connection still owns the selected conversation. */
 internal class LiveContextPreparation(
