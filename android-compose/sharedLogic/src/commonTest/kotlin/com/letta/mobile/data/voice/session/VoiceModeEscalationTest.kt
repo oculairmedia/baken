@@ -230,6 +230,59 @@ class VoiceModeEscalationTest {
     }
 
     @Test
+    fun onceTheReplyEndsAndTheCallListensAgainTheFinishedTurnsWordsAreNotShown() = runTest {
+        val transport = RecordingLiveTransport()
+        val player = FakeTrackingPlayer()
+        val calls = LiveVoiceCalls { request ->
+            LiveVoiceDriver(
+                com.letta.mobile.data.voice.live.call.HostLiveVoiceSession(
+                    transport, com.letta.mobile.data.voice.host.v2.live.LiveStartRequest(),
+                ),
+                FakeCapture(), request.speaker(player), FakeOpusCodec(),
+                codecDispatcher = StandardTestDispatcher(testScheduler),
+            )
+        }
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        transport.receive("""{"type":"session.created"}""")
+        transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item_u1"}""")
+        transport.receive("""{"type":"input_audio_buffer.speech_stopped","item_id":"item_u1"}""")
+        transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item_u1","type":"message","role":"user","transcript":"is it raining"}}""",
+        )
+        h.settle()
+        // Awaiting the reply: the words just finished are still there to show.
+        assertEquals(VoiceModeState.WaitingForReply, h.state)
+        assertEquals(VoiceText("is it raining"), h.controller.partialTranscript.value)
+        assertEquals(VoiceText("is it raining"), h.controller.liveWords.value?.transcript)
+        transport.receive("""{"type":"response.audio_transcript.delta","item_id":"item_a1","delta":"Not yet."}""")
+        transport.receive("""{"type":"response.audio.delta","item_id":"item_a1","delta":"AAA="}""")
+        h.settle()
+        assertEquals(VoiceModeState.Speaking, h.state)
+        assertEquals(VoiceText("Not yet."), h.controller.liveWords.value?.caption)
+        // The reply is heard in full and over: the call listens again, and the old turn's words are gone.
+        player.render(player.submitted)
+        transport.receive("""{"type":"response.audio.done","item_id":"item_a1"}""")
+        transport.receive("""{"type":"response.done"}""")
+        h.settle()
+        assertEquals(VoiceModeState.Listening, h.state)
+        assertNull(h.controller.partialTranscript.value)
+        assertNull(h.controller.liveWords.value?.transcript)
+        // A new turn's words show again.
+        transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item_u2"}""")
+        transport.receive("""{"type":"input_audio_buffer.speech_stopped","item_id":"item_u2"}""")
+        transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item_u2","type":"message","role":"user","transcript":"and tomorrow"}}""",
+        )
+        h.settle()
+        assertEquals(VoiceText("and tomorrow"), h.controller.partialTranscript.value)
+        h.controller.stop()
+        h.settle()
+    }
+
+    @Test
     fun escalationOpensAdminThenLiveStreamAndMovesFramesInBothDirections() = runTest {
         val transport = RecordingLiveTransport()
         val capture = FakeCapture()

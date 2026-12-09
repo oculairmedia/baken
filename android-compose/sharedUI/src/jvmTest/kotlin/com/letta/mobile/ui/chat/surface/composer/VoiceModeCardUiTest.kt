@@ -183,6 +183,29 @@ class VoiceModeCardUiTest {
     }
 
     @Test
+    fun backToListeningAfterTheReplyTheCardShowsTheListeningCaptionNotTheFinishedTurn() = runComposeUiTest {
+        val heard = VoiceText("hello there")
+        val caption = VoiceText("Hi, how can I help?")
+        words.value = heard
+        liveWords.value = LiveCallWords(null, heard, awaitingTranscript = false)
+        state.value = VoiceModeState.WaitingForReply
+        showCard(FakeVoiceCardFeed())
+        inCard(heard.value).assertExists()
+
+        liveWords.value = LiveCallWords(caption, heard, awaitingTranscript = false)
+        state.value = VoiceModeState.Speaking
+        inCard(caption.value).assertExists()
+
+        // The controller publishes no finished-turn words once the call listens again.
+        words.value = null
+        liveWords.value = LiveCallWords(caption, null, awaitingTranscript = false)
+        state.value = VoiceModeState.Listening
+        waitForIdle()
+        inCard(heard.value).assertDoesNotExist()
+        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assert(hasText("Listening…"))
+    }
+
+    @Test
     fun eachRunningStateShowsWhoseTurnItIsAndWhatTheyAreSaying() = runComposeUiTest {
         showCard(FakeVoiceCardFeed())
         waitForIdle()
