@@ -10,6 +10,7 @@ import com.letta.mobile.data.voice.activation.VoiceActivationKind
 import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrantSource
 import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.deviceIntent
 import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
 import com.letta.mobile.data.voice.host.client.VoiceRoute
@@ -148,8 +149,8 @@ class VoiceModeController(
     private var call: LiveVoiceCallHandle? = null
     private var callSession: BoundVoiceChatSession? = null
 
-    /** What the running call's start may do about the host's voice device; read while the call is still connecting. */
-    private var callIntent = DeviceIntent.NONE
+    /** The running call's standing with the host's voice device: whether the host has accepted it as the holder yet. */
+    private var callOwnership: DeviceOwnership? = null
 
     /** Counts session starts: a displacement the host confirmed for an earlier session never ends a later one. */
     private val sessionStamp = MutableStateFlow(0L)
@@ -419,7 +420,7 @@ class VoiceModeController(
         val follower = HostDeviceFollow(
             usesHostDevice = set.usesHostDevice,
             publish = { state -> mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set)) },
-            leave = { offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() }) },
+            leave = { offer(Command.Live { callSupport.leaveDevice(only = loop) }) },
         ).launch(scope, loop)
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
@@ -505,10 +506,16 @@ class VoiceModeController(
          * device (a loop whose takeover was then spent, a call that then connected), and is ignored.
          */
         val deviceStamp: Long
-            get() = sessionStamp.value * 2 + if (live?.holdsDevice() == true || call?.holdsDevice(callIntent) == true) 1 else 0
+            get() = sessionStamp.value * 2 + if (loopHoldsDevice || callHoldsDevice) 1 else 0
 
-        /** Ends the running session, calmly, for the host's voice device being another one's. */
-        suspend fun leaveDevice() = end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
+        private val loopHoldsDevice: Boolean get() = live?.holdsDevice() == true
+
+        private val callHoldsDevice: Boolean get() = call != null && callOwnership?.holds == true
+
+        /** Ends the running session, calmly, for the host's voice device being another one's; with [only], just if that loop still runs. */
+        suspend fun leaveDevice(only: VoiceLoop? = null) {
+            if (only == null || live?.loop === only) end(VoiceModeState.MovedToAnotherDevice, DISPLACED)
+        }
 
         /**
          * Builds and starts a loop on [session], activated by [kind], with [intent] for the host's voice device. The setup and the
@@ -550,7 +557,8 @@ class VoiceModeController(
             val setup = store.setup.value
             val route = routing.resolve(setup)
             val session = running?.session ?: opened?.let(::BoundVoiceChatSession)
-            callIntent = intent
+            val ownership = DeviceOwnership.forCall(intent)
+            callOwnership = ownership
             if (route !is VoiceRoute.Host) return refuse(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "Error")
             routing.callGap(setup, route)?.let { return refuse(VoiceModeState.NeedsSetup(it), "NeedsSetup") }
             if (session == null) return refuse(VoiceModeState.NeedsConversation, "NeedsConversation")
@@ -558,7 +566,7 @@ class VoiceModeController(
             telemetry.event("live.escalated", "turnId" attr seed.turn?.value, "fromLoop" attr (running != null))
             val request = LiveVoiceCallRequest(
                 seed, route, session.state.value.conversation, session.agentId ?: session.focusedAgentId,
-                controls.microphoneMuted, controls::speaker, intent,
+                controls.microphoneMuted, controls::speaker, ownership,
             )
             startCall(prepare(factory, request), session)
         }
@@ -714,8 +722,7 @@ class VoiceModeController(
         val request: VoiceEngineRequest,
     ) {
         /** Whether this loop holds the host's voice device: it takes part in the selection and the host accepted its takeover. */
-        fun holdsDevice(): Boolean =
-            set.usesHostDevice && request.deviceIntent != DeviceIntent.TAKE_OVER && !request.selectionPending
+        fun holdsDevice(): Boolean = set.usesHostDevice && request.holdsDevice
 
         /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
         val healthy: Boolean get() = loop.state.value.failure == null

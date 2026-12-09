@@ -60,7 +60,7 @@ class V2HostTurnLinkTest : FunSpec({
                             method shouldBe "voice.v2.device.select"
                             val takeover = params["takeover"]!!.jsonPrimitive.content.toBooleanStrict()
                             takeovers += takeover
-                            if (selected == null || selected == "phone" || takeover) {
+                            if (takeover || selected in listOf(null, "phone")) {
                                 selected = "phone"
                                 HostVoiceReply(success = true)
                             } else HostVoiceReply(success = false, error = "voice.v2.standby")
@@ -92,8 +92,11 @@ class V2HostTurnLinkTest : FunSpec({
                         DeviceIntent.CLAIM -> listOf(false)
                         DeviceIntent.TAKE_OVER -> listOf(true)
                     }
-                    if (intent == DeviceIntent.NONE || intent == DeviceIntent.CLAIM && owner == "desktop") selected shouldBe owner
-                    if (intent == DeviceIntent.TAKE_OVER) selected shouldBe "phone"
+                    when (intent) {
+                        DeviceIntent.NONE -> selected shouldBe owner
+                        DeviceIntent.CLAIM -> if (owner == "desktop") selected shouldBe owner
+                        DeviceIntent.TAKE_OVER -> selected shouldBe "phone"
+                    }
                 }
             }
         }

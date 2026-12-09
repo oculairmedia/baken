@@ -75653,6 +75653,22 @@ final class com.letta.mobile.data.voice.host.client.turn/V2HostTurnLink : com.le
     final suspend fun cancelTurn(com.letta.mobile.data.voice/VoiceTurnRef): com.letta.mobile.data.voice.engine/VoiceCancelOutcome // com.letta.mobile.data.voice.host.client.turn/V2HostTurnLink.cancelTurn|cancelTurn(com.letta.mobile.data.voice.VoiceTurnRef){}[0]
 }
 
+final class com.letta.mobile.data.voice.host.client/DeviceOwnership { // com.letta.mobile.data.voice.host.client/DeviceOwnership|null[0]
+    final val holds // com.letta.mobile.data.voice.host.client/DeviceOwnership.holds|{}holds[0]
+        final fun <get-holds>(): kotlin/Boolean // com.letta.mobile.data.voice.host.client/DeviceOwnership.holds.<get-holds>|<get-holds>(){}[0]
+    final val intent // com.letta.mobile.data.voice.host.client/DeviceOwnership.intent|{}intent[0]
+        final fun <get-intent>(): com.letta.mobile.data.voice.host.client/DeviceIntent // com.letta.mobile.data.voice.host.client/DeviceOwnership.intent.<get-intent>|<get-intent>(){}[0]
+
+    final fun accepted() // com.letta.mobile.data.voice.host.client/DeviceOwnership.accepted|accepted(){}[0]
+    final fun begin(com.letta.mobile.data.voice.host.client/DeviceIntent) // com.letta.mobile.data.voice.host.client/DeviceOwnership.begin|begin(com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
+    final fun spend(): com.letta.mobile.data.voice.host.client/DeviceIntent // com.letta.mobile.data.voice.host.client/DeviceOwnership.spend|spend(){}[0]
+
+    final object Companion { // com.letta.mobile.data.voice.host.client/DeviceOwnership.Companion|null[0]
+        final fun forCall(com.letta.mobile.data.voice.host.client/DeviceIntent): com.letta.mobile.data.voice.host.client/DeviceOwnership // com.letta.mobile.data.voice.host.client/DeviceOwnership.Companion.forCall|forCall(com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
+        final fun forLoop(com.letta.mobile.data.voice.host.client/DeviceIntent): com.letta.mobile.data.voice.host.client/DeviceOwnership // com.letta.mobile.data.voice.host.client/DeviceOwnership.Companion.forLoop|forLoop(com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
+    }
+}
+
 final class com.letta.mobile.data.voice.host.client/HostSpeechCatalog : com.letta.mobile.data.voice.catalog/SpeechCatalogSource { // com.letta.mobile.data.voice.host.client/HostSpeechCatalog|null[0]
     constructor <init>(com.letta.mobile.data.voice.host/HostVoiceEndpoint) // com.letta.mobile.data.voice.host.client/HostSpeechCatalog.<init>|<init>(com.letta.mobile.data.voice.host.HostVoiceEndpoint){}[0]
 
@@ -77503,12 +77519,10 @@ final class com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle { // com.l
         final fun <get-resumeLoop>(): kotlin/Boolean // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.resumeLoop.<get-resumeLoop>|<get-resumeLoop>(){}[0]
     final val watchers // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.watchers|{}watchers[0]
         final fun <get-watchers>(): kotlin.collections/MutableList<kotlinx.coroutines/Job> // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.watchers.<get-watchers>|<get-watchers>(){}[0]
-
-    final fun holdsDevice(com.letta.mobile.data.voice.host.client/DeviceIntent): kotlin/Boolean // com.letta.mobile.data.voice.live.call/LiveVoiceCallHandle.holdsDevice|holdsDevice(com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
 }
 
 final class com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest { // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest|null[0]
-    constructor <init>(com.letta.mobile.data.voice.live.call/LiveVoiceSeed, com.letta.mobile.data.voice.host.client/VoiceRoute.Host, com.letta.mobile.data.voice.responder/VoiceConversationKey?, kotlin/String?, kotlinx.coroutines.flow/StateFlow<kotlin/Boolean>, kotlin/Function1<com.letta.mobile.data.voice.audio/AudioPlayer, com.letta.mobile.data.voice.audio/AudioPlayer>, com.letta.mobile.data.voice.host.client/DeviceIntent = ...) // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.<init>|<init>(com.letta.mobile.data.voice.live.call.LiveVoiceSeed;com.letta.mobile.data.voice.host.client.VoiceRoute.Host;com.letta.mobile.data.voice.responder.VoiceConversationKey?;kotlin.String?;kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>;kotlin.Function1<com.letta.mobile.data.voice.audio.AudioPlayer,com.letta.mobile.data.voice.audio.AudioPlayer>;com.letta.mobile.data.voice.host.client.DeviceIntent){}[0]
+    constructor <init>(com.letta.mobile.data.voice.live.call/LiveVoiceSeed, com.letta.mobile.data.voice.host.client/VoiceRoute.Host, com.letta.mobile.data.voice.responder/VoiceConversationKey?, kotlin/String?, kotlinx.coroutines.flow/StateFlow<kotlin/Boolean>, kotlin/Function1<com.letta.mobile.data.voice.audio/AudioPlayer, com.letta.mobile.data.voice.audio/AudioPlayer>, com.letta.mobile.data.voice.host.client/DeviceOwnership = ...) // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.<init>|<init>(com.letta.mobile.data.voice.live.call.LiveVoiceSeed;com.letta.mobile.data.voice.host.client.VoiceRoute.Host;com.letta.mobile.data.voice.responder.VoiceConversationKey?;kotlin.String?;kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>;kotlin.Function1<com.letta.mobile.data.voice.audio.AudioPlayer,com.letta.mobile.data.voice.audio.AudioPlayer>;com.letta.mobile.data.voice.host.client.DeviceOwnership){}[0]
 
     final val agentId // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.agentId|{}agentId[0]
         final fun <get-agentId>(): kotlin/String? // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.agentId.<get-agentId>|<get-agentId>(){}[0]
@@ -77518,6 +77532,8 @@ final class com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest { // com.
         final fun <get-deviceIntent>(): com.letta.mobile.data.voice.host.client/DeviceIntent // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.deviceIntent.<get-deviceIntent>|<get-deviceIntent>(){}[0]
     final val microphoneMuted // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.microphoneMuted|{}microphoneMuted[0]
         final fun <get-microphoneMuted>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.microphoneMuted.<get-microphoneMuted>|<get-microphoneMuted>(){}[0]
+    final val ownership // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.ownership|{}ownership[0]
+        final fun <get-ownership>(): com.letta.mobile.data.voice.host.client/DeviceOwnership // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.ownership.<get-ownership>|<get-ownership>(){}[0]
     final val route // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.route|{}route[0]
         final fun <get-route>(): com.letta.mobile.data.voice.host.client/VoiceRoute.Host // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.route.<get-route>|<get-route>(){}[0]
     final val seed // com.letta.mobile.data.voice.live.call/LiveVoiceCallRequest.seed|{}seed[0]

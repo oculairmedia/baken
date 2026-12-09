@@ -11,13 +11,21 @@ import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.host.HostVoiceWire
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
+import com.letta.mobile.data.voice.host.client.HostVoiceLink
+import com.letta.mobile.data.voice.host.client.HostVoiceReply
 import com.letta.mobile.data.voice.host.client.VoiceFixtures
 import com.letta.mobile.data.voice.host.client.reply
 import com.letta.mobile.data.voice.live.FakeCapture
 import com.letta.mobile.data.voice.live.FakeOpusCodec
 import com.letta.mobile.data.voice.live.FakeTrackingPlayer
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.live.LiveStartRequest
+import com.letta.mobile.data.voice.live.call.HostLiveVoiceSession
 import com.letta.mobile.data.voice.live.call.LiveVoiceCalls
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -39,7 +47,7 @@ class VoiceModeDeviceHandoffTest {
             VoiceText("call me"), decision = VoiceDecision.EscalateToCall(), turn = VoiceTurnRef("host-turn"),
         )))
         h.settle()
-        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.CLAIM, h.requests.single().deviceIntent)
+        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.CLAIM, h.callIntents.single())
     }
 
     @Test
@@ -48,7 +56,7 @@ class VoiceModeDeviceHandoffTest {
         h.settle()
         h.controller.escalate()
         h.settle()
-        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.TAKE_OVER, h.requests.single().deviceIntent)
+        assertEquals(com.letta.mobile.data.voice.host.client.DeviceIntent.TAKE_OVER, h.callIntents.single())
     }
 
     @Test
@@ -146,35 +154,60 @@ class VoiceModeDeviceHandoffTest {
         assertEquals(0, h.releases)
     }
 
-    @Test
-    fun aDisplacementWhileAnExplicitCallIsStillConnectingDoesNotEndIt() = runTest {
-        val transport = RecordingLiveTransport()
-        val link = hostLink()
-        val calls = LiveVoiceCalls { request ->
-            LiveVoiceDriver(
-                com.letta.mobile.data.voice.live.call.HostLiveVoiceSession(
-                    transport, com.letta.mobile.data.voice.host.v2.live.LiveStartRequest(),
-                ),
-                FakeCapture(), request.speaker(FakeTrackingPlayer()), FakeOpusCodec(),
-                codecDispatcher = StandardTestDispatcher(testScheduler),
-            )
+    /** A call whose `live.start` the host answers only when the test says so, over the recording transport. */
+    private class GatedLiveStart(val inner: RecordingLiveTransport) : HostVoiceLink by inner {
+        val accepted = CompletableDeferred<Unit>()
+
+        override suspend fun call(method: String, params: JsonObject): HostVoiceReply {
+            if (method == HostVoiceV2Wire.LIVE_START) accepted.await()
+            return inner.call(method, params)
         }
-        val h = EscalationHarness(this, link = link, transportCall = calls)
+    }
+
+    private fun TestScope.callsOver(transport: HostVoiceLink) = LiveVoiceCalls { request ->
+        LiveVoiceDriver(
+            HostLiveVoiceSession(transport, LiveStartRequest(), ownership = request.ownership),
+            FakeCapture(), request.speaker(FakeTrackingPlayer()), FakeOpusCodec(),
+            codecDispatcher = StandardTestDispatcher(testScheduler),
+        )
+    }
+
+    @Test
+    fun aDisplacementBeforeTheHostAcceptsAnExplicitCallDoesNotEndIt() = runTest {
+        val transport = GatedLiveStart(RecordingLiveTransport())
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link, transportCall = callsOver(transport))
         h.settle()
         h.controller.escalate()
         h.settle()
         assertEquals(VoiceModeState.Connecting, h.state)
-        // The device it takes over from tells this one's earlier session it lost the device: not about this call.
+        // live.start is unanswered: a loss the host reports now is about the device's earlier holder, not this call.
         link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.Connecting, h.state)
-        // Once the call holds the device, a current displacement ends it.
-        transport.receive("""{"type":"session.created"}""")
+        transport.accepted.complete(Unit)
+        h.settle()
+        transport.inner.receive("""{"type":"session.created"}""")
         h.settle()
         assertEquals(VoiceModeState.Listening, h.state)
+    }
+
+    @Test
+    fun aDisplacementAfterTheHostAcceptsTheCallButBeforeItIsReadyEndsItCalmly() = runTest {
+        val transport = GatedLiveStart(RecordingLiveTransport())
+        val link = hostLink()
+        val h = EscalationHarness(this, link = link, transportCall = callsOver(transport))
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        transport.accepted.complete(Unit)
+        h.settle()
+        // live.start succeeded and session.created has not come: the call holds the device, so a loss is the call's.
+        assertEquals(VoiceModeState.Connecting, h.state)
         link.devicePushes.emit(standbyPush())
         h.settle()
         assertEquals(VoiceModeState.MovedToAnotherDevice, h.state)
+        assertFalse(h.state.active)
     }
 
     @Test

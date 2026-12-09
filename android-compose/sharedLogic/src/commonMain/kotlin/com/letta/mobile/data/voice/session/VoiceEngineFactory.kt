@@ -17,6 +17,7 @@ import com.letta.mobile.data.voice.SpeechEndpointUrl
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrant
 import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
 import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.HostSpeechSynthesizer
 import com.letta.mobile.data.voice.host.client.HostSpeechTranscriber
 import com.letta.mobile.data.voice.host.client.VoiceRoute
@@ -53,7 +54,6 @@ import com.letta.mobile.data.voice.local.VoiceEarFallback
 import com.letta.mobile.data.voice.session.telemetry.LocalEarTelemetry
 import com.letta.mobile.data.voice.session.telemetry.attr
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.TimeSource
@@ -75,39 +75,29 @@ class VoiceEngineRequest internal constructor(
     /** Where speech goes: through the host's shared server, or straight to this device's own. */
     val route: VoiceRoute = VoiceRoute.Direct,
 ) {
-    private val intent = atomic(DeviceIntent.NONE)
+    /** This session's standing with the host's voice device: one value, so a turn and the controller always read it whole. */
+    internal val ownership = DeviceOwnership.forLoop(DeviceIntent.NONE)
 
     /**
      * What this session's next turn may do about the host's active voice device: an explicit start sets a takeover, the wake phrase
      * leaves it [DeviceIntent.NONE], and the controller sets a takeover again when the person explicitly retries.
      */
     internal var deviceIntent: DeviceIntent
-        get() = intent.value
-        set(value) {
-            intent.value = value
-        }
+        get() = ownership.intent
+        set(value) = ownership.begin(value)
 
     /**
      * The intent for the turn being sent now. A takeover is one act, spent on the turn that makes it: the session's later turns
      * only claim a free device, so a device that was displaced without hearing of it is refused (and says so) rather than taking
      * the device back from the one the person moved to. A retry is a new act and sets it again.
      */
-    internal fun nextDeviceIntent(): DeviceIntent {
-        // Atomic: of concurrent turns only the one that wins the swap takes the device over; the others claim.
-        val won = intent.compareAndSet(DeviceIntent.TAKE_OVER, DeviceIntent.CLAIM)
-        if (won) selecting.value = true
-        return if (won) DeviceIntent.TAKE_OVER else intent.value
-    }
-
-    private val selecting = atomic(false)
-
-    /** Whether a takeover has been spent on a turn whose selection the host has not accepted yet. */
-    internal val selectionPending: Boolean get() = selecting.value
+    internal fun nextDeviceIntent(): DeviceIntent = ownership.spend()
 
     /** The host accepted the selection the turn that spent the takeover sent: the device is this session's now. */
-    internal fun deviceSelected() {
-        selecting.value = false
-    }
+    internal fun deviceSelected() = ownership.accepted()
+
+    /** Whether the host has accepted this session as the device's holder. */
+    internal val holdsDevice: Boolean get() = ownership.holds
 
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)

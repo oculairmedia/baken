@@ -13,6 +13,7 @@ import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -44,23 +45,8 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
         val decoder = FrameDecoder()
         var terminal = false
         try {
-            if (request.deviceIntent != DeviceIntent.NONE) {
-                val takeover = request.deviceIntent == DeviceIntent.TAKE_OVER
-                val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", takeover) })
-                if (!selection.success) throw HostTurnException(codeOf(selection.error))
-                request.onDeviceSelected()
-            }
-            link.stream(TURN_START, paramsOf(request)).collect { frame ->
-                if (terminal) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)
-                when (frame.text("type")) {
-                    STREAM_FRAME -> decoder.frame(frame).forEach { emit(it) }
-                    RESPONSE -> {
-                        val result = decoder.response(frame)
-                        terminal = true
-                        emit(result)
-                    }
-                }
-            }
+            selectDevice(request)
+            link.stream(TURN_START, paramsOf(request)).collect { frame -> terminal = relay(frame, decoder, terminal) }
             if (!terminal) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -69,6 +55,25 @@ class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
         } catch (_: Exception) {
             throw HostTurnException(HostVoiceErrorCode.INTERNAL.voiceCode)
         }
+    }
+
+    /** Emits what [frame] carries; true once the final response has come. A frame after it ([finished]) is malformed. */
+    private suspend fun FlowCollector<HostTurnItem>.relay(frame: JsonObject, decoder: FrameDecoder, finished: Boolean): Boolean {
+        if (finished) throw HostTurnException(VoiceErrorCode.BAD_RESPONSE)
+        return when (frame.text("type")) {
+            STREAM_FRAME -> false.also { decoder.frame(frame).forEach { emit(it) } }
+            RESPONSE -> true.also { emit(decoder.response(frame)) }
+            else -> false
+        }
+    }
+
+    /** Selects this device before the turn when its intent asks to (a takeover or a claim); the host's refusal is the turn's failure. */
+    private suspend fun selectDevice(request: HostTurnRequest) {
+        if (request.deviceIntent == DeviceIntent.NONE) return
+        val takeover = request.deviceIntent == DeviceIntent.TAKE_OVER
+        val selection = link.call("voice.v2.device.select", buildJsonObject { put("takeover", takeover) })
+        if (!selection.success) throw HostTurnException(codeOf(selection.error))
+        request.onDeviceSelected()
     }
 
     override suspend fun cancelTurn(turn: VoiceTurnRef): VoiceCancelOutcome {

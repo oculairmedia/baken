@@ -26,6 +26,7 @@ import com.letta.mobile.data.voice.responder.SentUtterance
 import com.letta.mobile.data.voice.responder.VoiceChatSession
 import com.letta.mobile.data.voice.responder.VoiceChatState
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -138,7 +139,7 @@ private class ControllerHarness(
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeControllerTest {
     @Test
-    fun explicitPressTakesTheVoiceDeviceOverFromAnotherDevice() = runTest {
+    fun explicitPressCarriesDeviceSelectionIntentIntoTheEngines() = runTest {
         val h = ControllerHarness(this)
         h.configure()
         h.press()
@@ -181,6 +182,30 @@ class VoiceModeControllerTest {
         val intents = turns.awaitAll()
         assertEquals(1, intents.count { it == DeviceIntent.TAKE_OVER })
         assertEquals(63, intents.count { it == DeviceIntent.CLAIM })
+    }
+
+    @Test
+    fun aSessionNeverReadsAsHoldingTheDeviceWhileItsTakeoverIsBeingSpentAndNotYetAccepted() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        val request = h.lastRequest!!
+        // One ownership value is swapped whole: whatever the racing turns do, no reader sees "holds" before the host accepts.
+        val observedHolding = atomic(false)
+        val stop = atomic(false)
+        val gate = CompletableDeferred<Unit>()
+        val reader = async(Dispatchers.Default) {
+            gate.await()
+            while (!stop.value) if (request.holdsDevice) observedHolding.value = true
+        }
+        val spenders = (1..32).map { async(Dispatchers.Default) { gate.await(); request.nextDeviceIntent() } }
+        gate.complete(Unit)
+        spenders.awaitAll()
+        stop.value = true
+        reader.await()
+        assertFalse(observedHolding.value, "held before the host accepted the takeover")
+        request.deviceSelected()
+        assertTrue(request.holdsDevice)
     }
 
     @Test

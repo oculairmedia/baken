@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.live.call
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.FakeHostVoiceLink
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.HostVoiceReply
@@ -106,7 +107,7 @@ class HostLiveVoiceCallsTest : FunSpec({
 
     test("an explicit start takes the device over from the one that holds it, and then the call proceeds") {
         val host = OccupiedHost()
-        val session = HostLiveVoiceSession(host, target, deviceIntent = DeviceIntent.TAKE_OVER)
+        val session = HostLiveVoiceSession(host, target, ownership = DeviceOwnership.forCall(DeviceIntent.TAKE_OVER))
         session.events.first() shouldBe LiveVoiceEvent.Ready
         host.selects shouldBe listOf(true)
         host.holder shouldBe "phone"
@@ -117,19 +118,34 @@ class HostLiveVoiceCallsTest : FunSpec({
     test("a call the host's triage escalated to claims a free device but never steals one from another device") {
         val occupied = OccupiedHost()
         shouldThrow<VoiceAudioException> {
-            HostLiveVoiceSession(occupied, target, deviceIntent = DeviceIntent.CLAIM).events.first()
+            HostLiveVoiceSession(occupied, target, ownership = DeviceOwnership.forCall(DeviceIntent.CLAIM)).events.first()
         }.code shouldBe VoiceErrorCode.DEVICE_NOT_SELECTED
         occupied.holder shouldBe "desktop"
         occupied.selects shouldBe listOf(false)
         val free = OccupiedHost(holder = null)
-        HostLiveVoiceSession(free, target, deviceIntent = DeviceIntent.CLAIM).events.first() shouldBe LiveVoiceEvent.Ready
+        val claiming = HostLiveVoiceSession(free, target, ownership = DeviceOwnership.forCall(DeviceIntent.CLAIM))
+        claiming.events.first() shouldBe LiveVoiceEvent.Ready
         free.selects shouldBe listOf(false)
+    }
+
+    test("a call holds the device once the host accepts live.start, and not when it is refused") {
+        val ownership = DeviceOwnership.forCall(DeviceIntent.TAKE_OVER)
+        ownership.holds shouldBe false
+        val session = HostLiveVoiceSession(OccupiedHost(), target, ownership = ownership)
+        session.events.first() shouldBe LiveVoiceEvent.Ready
+        ownership.holds shouldBe true
+        session.close()
+        val refused = DeviceOwnership.forCall(DeviceIntent.CLAIM)
+        shouldThrow<VoiceAudioException> {
+            HostLiveVoiceSession(OccupiedHost(), target, ownership = refused).events.first()
+        }
+        refused.holds shouldBe false
     }
 
     test("a call with no device intent never selects at all") {
         val host = OccupiedHost()
         shouldThrow<VoiceAudioException> {
-            HostLiveVoiceSession(host, target, deviceIntent = DeviceIntent.NONE).events.first()
+            HostLiveVoiceSession(host, target, ownership = DeviceOwnership.forCall(DeviceIntent.NONE)).events.first()
         }.code shouldBe VoiceErrorCode.DEVICE_NOT_SELECTED
         host.selects shouldBe emptyList()
         host.holder shouldBe "desktop"

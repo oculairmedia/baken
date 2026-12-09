@@ -103,6 +103,9 @@ internal class EscalationHarness(
     var permissionAsks = 0
     val calls = mutableListOf<CallFakes>()
     val requests = mutableListOf<LiveVoiceCallRequest>()
+
+    /** What each call's start was allowed to do about the device, read before the fake host spends it. */
+    val callIntents = mutableListOf<com.letta.mobile.data.voice.host.client.DeviceIntent>()
     val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore()).apply {
         if (acknowledgeAudio) acknowledgeHostAudio(EndpointOrigin("https://speech.example.invalid:443"))
     }
@@ -120,6 +123,10 @@ internal class EscalationHarness(
 
             override val liveCalls: LiveVoiceCalls? = transportCall ?: if (offerCalls) LiveVoiceCalls { request ->
                 requests += request
+                callIntents += request.deviceIntent
+                // The fake host accepts the call at once: it holds the device as soon as it is built.
+                request.ownership.spend()
+                request.ownership.accepted()
                 check(!failCalls) { "the call could not be prepared" }
                 CallFakes(test, request).also { calls += it }.driver
             } else null
