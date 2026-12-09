@@ -73,11 +73,7 @@ internal class VoiceLiveAppServer(
 )
 
 /** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
-internal class VoiceLiveRoutes(
-    private val url: String,
-    private val scope: CoroutineScope,
-    private val contextEnabled: () -> Boolean = ::liveContextEnabled,
-) : IrohNodeProtocolHandler {
+internal class VoiceLiveRoutes(private val url: String, private val scope: CoroutineScope) : IrohNodeProtocolHandler {
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
@@ -177,7 +173,7 @@ internal class VoiceLiveRoutes(
             // The chat handoff goes with every call that has a chat to read: the focused conversation, or the one a
             // seeded call escalated from. The seed is the words that opened the call, the handoff is what came before
             // them, so a seeded call (a client retries as one when a call fails to start) must not lose it.
-            val chat = (seededConversation != null || focused == conversation) && contextEnabled()
+            val chat = seededConversation != null || focused == conversation
             prepareHandoff(call, conversation, chat, context, appServer)
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)

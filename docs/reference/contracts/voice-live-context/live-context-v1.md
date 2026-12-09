@@ -24,8 +24,11 @@ optional and validated alone: a malformed field costs only itself.
 
 ## Identity
 
-The voice is the agent. With `agent_name` the persona is `You are <name>, speaking with the user by voice.` plus the
-persona line and the configured speaking style. Without a name (older host, App Server unreachable, agent without a
+The voice *is* the agent; it does not announce itself. With `agent_name` the persona is `You are <name>, speaking with the
+user by voice.` plus the persona line, then `Don't introduce yourself or say your name unless asked.`, then the configured
+speaking style. The name tells the model who it is so it answers naturally when asked ("who am I talking to?"); nothing in
+the prompt tells it to greet as that name. The no-introduction sentence belongs to the identity, not to the style, so an
+operator's `VOICE_LIVE_TEXT_PROMPT` cannot drop it. The voice never calls itself Alba unless the agent is named Alba. Without a name (older host, App Server unreachable, agent without a
 name) it is the neutral `You are a warm, easygoing AI companion.` The adapter never hard-codes a persona name; the voice
 *timbre* (`VOICE_LIVE_VOICE_PROMPT`) is independent of identity. The host sends identity on every live call it
 authorizes for the agent, including seeded calls and calls whose peer may not read the chat.
@@ -87,17 +90,19 @@ wrote is the model-quality summary when the chat has one.
 
 ## Enablement and failure
 
-Live calls prepare the handoff **by default**. `BAKEN_LIVE_CONTEXT=0` (or `false`, `off`) stops the *chat* from being
-read; the agent's name is still sent. All checks are unchanged: the originating connection must hold chat-read and its
-scope must include the agent and conversation (otherwise the frame carries identity only), the App Server confirms the
-conversation belongs to the agent, the call must be current with the active device epoch, authorization is checked
-before every read, after every asynchronous step and immediately before enqueueing, and a stale snapshot (older than one
-second, or changed between two identical reads) is discarded.
+The handoff is **always on**: there is no environment variable, flag or setting that turns it off, and the host source
+reads none (a test fails if `BAKEN_LIVE_CONTEXT` is read again). The earlier `BAKEN_LIVE_CONTEXT=1` opt-in is gone; setting
+it has no effect. `BAKEN_LIVE_CONTEXT_JEV_PORT` still enables the optional selector below. All checks are unchanged: the
+originating connection must hold chat-read and its scope must include the agent and conversation (a peer that lacks them
+gets an identity-only frame, which is access control, not a switch), the App Server confirms the conversation belongs to
+the agent, the call must be current with the active device epoch, authorization is checked before every read, after every
+asynchronous step and immediately before enqueueing, and a stale snapshot (older than one second, or changed between two
+identical reads) is discarded.
 
 The relay still waits at most 900 ms for preparation before opening the adapter, never during audio forwarding.
 Behaviour change from the 1 KB prototype: preparation that **fails or times out** now starts the call without a frame
 (logged `live.context.degraded` with the reason, never the text) instead of failing it with `voice.context_unavailable`,
-because default-on would otherwise break every call in an empty chat or when the App Server is slow. A **revoked
+because an always-on handoff would otherwise break every call in an empty chat or when the App Server is slow. A **revoked
 authorization** or a failed send still fails the call. A chat excerpt that goes stale between preparation and attach is
 withheld and the identity-only frame is sent (`live.context.sent_identity_only`).
 

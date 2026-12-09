@@ -71,7 +71,6 @@ class LiveRoutesDefaultTest {
     private suspend fun TestScope.liveStart(
         capabilities: Set<String>,
         seeded: Boolean = false,
-        enabled: () -> Boolean = { liveContextEnabled { null } },
     ): List<String> {
         val server = Server()
         val devices = ActiveVoiceDevices().also { it.select("peer", false) }
@@ -81,7 +80,7 @@ class LiveRoutesDefaultTest {
                 VoiceSetupState(setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = true))),
             ),
         )
-        VoiceLiveRoutes("ws://localhost:1234", backgroundScope, enabled).register(
+        VoiceLiveRoutes("ws://localhost:1234", backgroundScope).register(
             router, devices, AtomicBoolean(), VoiceLiveAppServer(AppServerVoiceConversations(server)),
             liveSeed = { _: String, _: VoiceTurnId ->
                 if (seeded) Triple(AgentId("agent"), ConversationId("chat"), "seed words") else null
@@ -107,16 +106,10 @@ class LiveRoutesDefaultTest {
         return server.asked
     }
 
-    @Test fun contextIsPreparedWithoutAnyEnvironmentSetting() = runTest {
+    @Test fun contextIsAlwaysPreparedWithNoSettingToTurnItOff() = runTest {
         val asked = liveStart(readAndSend)
         assertTrue("conversation_messages_list" in asked, "the focused chat is read by default: $asked")
         assertTrue("agent_retrieve" in asked, "the agent's name is read by default: $asked")
-    }
-
-    @Test fun explicitOptOutStopsTheChatReadButNotTheIdentityRead() = runTest {
-        val asked = liveStart(readAndSend, enabled = { false })
-        assertTrue("conversation_messages_list" !in asked, "$asked")
-        assertTrue("agent_retrieve" in asked, "who the voice is never depends on the chat opt-out: $asked")
     }
 
     @Test fun peerWithoutChatReadGetsIdentityButNoTranscript() = runTest {
@@ -131,8 +124,19 @@ class LiveRoutesDefaultTest {
         assertTrue("conversation_messages_list" in asked, "a seeded call carries the summary context too: $asked")
     }
 
-    @Test fun seededCallRespectsTheOptOutAndMissingChatRead() = runTest {
-        assertTrue("conversation_messages_list" !in liveStart(readAndSend, seeded = true, enabled = { false }))
-        assertTrue("conversation_messages_list" !in liveStart(setOf(IrohPeerCapabilities.CHAT_SEND), seeded = true))
+    @Test fun seededCallWithoutChatReadStillGetsIdentityButNoTranscript() = runTest {
+        val asked = liveStart(setOf(IrohPeerCapabilities.CHAT_SEND), seeded = true)
+        assertTrue("conversation_messages_list" !in asked, "$asked")
+        assertTrue("agent_retrieve" in asked, "$asked")
+    }
+
+    /** There is no environment switch for the chat handoff: the source never reads one. */
+    @Test fun noEnvironmentSwitchGuardsTheHandoff() {
+        val root = generateSequence(java.io.File(System.getProperty("user.dir"))) { it.parentFile }
+            .first { java.io.File(it, "android-compose/sharedLogic/src/jvmAndAndroid").isDirectory }
+        val voice = java.io.File(root, "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/voice")
+        val switch = "BAKEN_LIVE" + "_CONTEXT\""
+        val readers = voice.walkTopDown().filter { it.extension == "kt" && it.readText().contains(switch) }.toList()
+        assertTrue(readers.isEmpty(), "still reads the removed switch: $readers")
     }
 }

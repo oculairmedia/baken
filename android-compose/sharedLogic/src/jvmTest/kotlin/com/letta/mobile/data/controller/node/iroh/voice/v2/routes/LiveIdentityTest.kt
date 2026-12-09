@@ -75,13 +75,6 @@ class LiveIdentityTest {
         override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse): Unit = error("unused")
     }
 
-    @Test fun contextIsOnByDefaultAndOnlyAnExplicitOptOutTurnsItOff() {
-        assertTrue(liveContextEnabled { null })
-        assertTrue(liveContextEnabled { "1" })
-        assertTrue(liveContextEnabled { "" })
-        for (off in listOf("0", "false", "OFF", " 0 ")) assertFalse(liveContextEnabled { off }, off)
-    }
-
     @Test fun agentNameAndPersonaReachTheFrame() = runTest {
         val server = Server()
         val conversations = AppServerVoiceConversations(server)
