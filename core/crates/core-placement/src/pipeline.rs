@@ -751,7 +751,17 @@ impl MoveTarget {
         use TargetAction as A;
         use TargetPhase as P;
         match (&self.phase, event) {
-            (P::AwaitingCheckpoint { .. }, TargetEvent::CheckpointComplete(checkpoint)) => {
+            // A checkpoint the holder wrote before it gated (its post-open or a periodic one,
+            // replicated after `prepared`) looks like the move's. The source only takes
+            // `verified` for its own, written after the gate, so a later checkpoint supersedes
+            // the one verified so far; a commit still names the one that counts.
+            (
+                P::AwaitingCheckpoint { .. } | P::AwaitingCommit { .. },
+                TargetEvent::CheckpointComplete(checkpoint),
+            ) if self
+                .verified()
+                .is_none_or(|verified| checkpoint.seq > verified.seq) =>
+            {
                 self.phase = P::Verifying {
                     checkpoint: *checkpoint,
                     deadline_ms: now_ms.saturating_add(VERIFY_TIMEOUT_MS),
@@ -768,6 +778,14 @@ impl MoveTarget {
                 TargetEvent::Tick,
             ) if now_ms >= *deadline_ms => self.time_out(),
             _ => Vec::new(),
+        }
+    }
+
+    /// The checkpoint `verified` was sent for, while the target waits for the commit.
+    const fn verified(&self) -> Option<Pos> {
+        match self.phase {
+            TargetPhase::AwaitingCommit { checkpoint } => Some(checkpoint),
+            _ => None,
         }
     }
 
