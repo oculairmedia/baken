@@ -400,6 +400,32 @@ impl<S: Store + 'static> std::fmt::Debug for Node<S> {
     }
 }
 
+/// The node's own multi-thread runtime.
+fn build_runtime(worker_threads: usize) -> Result<Runtime, NodeError> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(worker_threads.max(1))
+        .thread_name("baken-node")
+        .enable_all()
+        .build()
+        .map_err(|_| NodeError::Stopped)
+}
+
+/// Opens the persisted membership for the configured constellation.
+fn open_membership<S: Store + 'static>(
+    config: &NodeConfig,
+    store: &Arc<S>,
+) -> Result<Membership, NodeError> {
+    Membership::open(
+        config.constellation,
+        config.membership_ops.clone(),
+        Arc::clone(store),
+    )
+    .map_err(|error| match error {
+        core_membership::PersistError::Store(store) => NodeError::Store(store),
+        other => NodeError::Refused(format!("membership store: {other}")),
+    })
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Starts a node on its own tokio runtime: membership from the configured ops, the catalog on
     /// `store`, and the node's actors (one per agent log the store already holds).
@@ -415,22 +441,9 @@ impl<S: Store + 'static> Node<S> {
         host: Arc<dyn RuntimeHost>,
     ) -> Result<Self, NodeError> {
         let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(config.worker_threads.max(1))
-            .thread_name("baken-node")
-            .enable_all()
-            .build()
-            .map_err(|_| NodeError::Stopped)?;
+        let runtime = build_runtime(config.worker_threads)?;
         let id = config.key.node_id();
-        let membership = Membership::open(
-            config.constellation,
-            config.membership_ops.clone(),
-            Arc::clone(&store),
-        )
-        .map_err(|error| match error {
-            core_membership::PersistError::Store(store) => NodeError::Store(store),
-            other => NodeError::Refused(format!("membership store: {other}")),
-        })?;
+        let membership = open_membership(&config, &store)?;
         let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
         let catalog_store = Arc::clone(&store);
         let catalog = runtime
