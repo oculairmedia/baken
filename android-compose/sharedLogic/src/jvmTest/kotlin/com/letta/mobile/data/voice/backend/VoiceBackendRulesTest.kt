@@ -127,6 +127,8 @@ class VoiceBackendRulesTest {
             assertEquals(open.locale, effective.locale, fixture.file)
             assertEquals(open.tools.orEmpty().map { it.name }, effective.tools, fixture.file)
             assertEquals(open.extensions, effective.extensions, fixture.file)
+            assertEquals(open.turnTaking, effective.turnTaking, "${fixture.file}: effective turn_taking")
+            assertEquals(open.bargeIn, effective.bargeIn, "${fixture.file}: effective barge_in")
         }
     }
 
@@ -187,16 +189,21 @@ class VoiceBackendRulesTest {
     fun theToleranceFixtureIsReadWithUnknownsFallingBackAndNothingThrown() {
         val fixture = BackendFixtures.load("unknown-event-tolerance.json")
         val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
-        assertEquals(BackendEventType.UNKNOWN, events[0].type)
-        assertEquals("Hello", events[1].delta)
-        assertEquals(BackendEventType.REPLY_TEXT, events[1].type)
-        assertEquals(ResponseStatus.UNKNOWN, events[2].status)
-        assertEquals(BackendErrorCode.UNKNOWN, events[3].error!!.code)
-        assertFalse(events[3].error!!.fatal, "an unknown code is acted on by its fatal flag")
-        assertEquals(BackendEndReason.UNKNOWN, events[4].reason)
-        val unknownField = fixture.frames[1].frame!!.keys - setOf("type", "t_ms", "response_id", "item_id", "delta")
-        assertEquals(setOf("x_vendor_field"), unknownField)
-        assertFalse(BackendFixtures.encode(events[1]).toString().contains("x_vendor_field"), "unknown fields are dropped, not kept")
+        val byType = events.associateBy { it.type }
+        assertEquals(2, events.count { it.type == BackendEventType.UNKNOWN }, "reply.sparkle and future.event are both unknown")
+        val future = fixture.frames.single { it.type == "future.event" }.frame!!
+        val reused = setOf("voice", "arguments", "manifest", "item")
+        assertEquals(reused, future.keys.intersect(reused), "the unknown event reuses keys of known events")
+        val text = byType.getValue(BackendEventType.REPLY_TEXT)
+        assertEquals("Hello", text.delta)
+        assertEquals(ResponseStatus.UNKNOWN, byType.getValue(BackendEventType.REPLY_DONE).status)
+        val error = byType.getValue(BackendEventType.ERROR).error!!
+        assertEquals(BackendErrorCode.UNKNOWN, error.code)
+        assertFalse(error.fatal, "an unknown code is acted on by its fatal flag")
+        assertEquals(BackendEndReason.UNKNOWN, byType.getValue(BackendEventType.ENDED).reason)
+        val textFrame = fixture.frames.single { it.type == "reply.text" }.frame!!
+        assertEquals(setOf("x_vendor_field"), textFrame.keys - setOf("type", "t_ms", "response_id", "item_id", "delta"))
+        assertFalse(BackendFixtures.encode(text).toString().contains("x_vendor_field"), "unknown fields are dropped, not kept")
     }
 
     @Test

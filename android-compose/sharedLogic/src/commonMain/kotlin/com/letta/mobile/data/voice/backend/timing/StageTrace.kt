@@ -136,9 +136,16 @@ internal class StageTrace private constructor(
             when (event.type) {
                 BackendEventType.USER_SPEECH_STARTED -> user.speechStart = t
                 BackendEventType.USER_SPEECH_ENDED -> user.speechEnd = t
-                BackendEventType.USER_TRANSCRIPT_PARTIAL -> user.firstPartial = user.firstPartial ?: t
+                BackendEventType.USER_TRANSCRIPT_PARTIAL -> partial(event, user, t)
                 else -> user.finalTranscript = t
             }
+        }
+
+        private fun partial(event: BackendEvent, user: UserTurnStages, t: StageMs) {
+            if (user.finalTranscript != null) {
+                problems += StageViolation(ViolationKind.PARTIAL_AFTER_FINAL, event.itemId?.let(::LiveItemId), event = event.type)
+            }
+            user.firstPartial = user.firstPartial ?: t
         }
 
         private fun replyOf(event: BackendEvent): ReplyStages? {

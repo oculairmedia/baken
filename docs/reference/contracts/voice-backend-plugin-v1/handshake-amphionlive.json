@@ -131,8 +131,7 @@
             },
             "session_update": {
               "fields": [
-                "voice",
-                "tools"
+                "voice"
               ]
             },
             "input_control": {

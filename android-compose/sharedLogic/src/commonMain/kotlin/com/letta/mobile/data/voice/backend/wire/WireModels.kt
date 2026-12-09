@@ -133,6 +133,7 @@ internal data class BackendEvent(
     @SerialName("persona") val persona: PersonaPayload? = null,
     @SerialName("context") val context: ContextPayload? = null,
     @SerialName("voice") val voice: VoiceSelection? = null,
+    @SerialName("voice_id") val voiceId: String? = null,
     @SerialName("locale") val locale: String? = null,
     @SerialName("audio_in") val audioIn: AudioFormat? = null,
     @SerialName("audio_out") val audioOut: AudioFormat? = null,

@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "unknown-event-tolerance",
-  "description": "Everything a v1 reader must tolerate: an unknown event type, an unknown field on a known event, an unknown closed-set value (status, error code, end reason), a non-fatal error with an unknown code, and an unknown extension name. Steps with expect say what the reader must do; none of them may end the call.",
+  "description": "Everything a v1 reader must tolerate: an unknown event type (including one whose fields reuse the keys of known events with other shapes, which are never decoded), an unknown field on a known event, an unknown closed-set value (status, error code, end reason), a non-fatal error with an unknown code, and an unknown extension name. Steps with expect say what the reader must do; none of them may end the call.",
   "scope": "slice",
   "manifest_from": "handshake-personaplex.json",
   "steps": [
@@ -16,6 +16,24 @@
       },
       "expect": {
         "type": "unknown"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "future.event",
+        "t_ms": 7005,
+        "voice": "alba",
+        "arguments": 5,
+        "manifest": true,
+        "item": [
+          1,
+          2
+        ]
+      },
+      "expect": {
+        "type": "unknown",
+        "payload": "not decoded"
       }
     },
     {

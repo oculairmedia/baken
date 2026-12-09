@@ -66,6 +66,9 @@ internal enum class ViolationKind {
     /** Two stages happened in the wrong order. */
     OUT_OF_ORDER,
 
+    /** A partial transcript written after the item's final transcript. */
+    PARTIAL_AFTER_FINAL,
+
     /** A final transcript with no speech start. */
     TRANSCRIPT_WITHOUT_SPEECH_START,
 

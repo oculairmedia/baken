@@ -77,9 +77,9 @@ internal object BackendEventShapes {
     private val extensions: Map<BackendEventType, EventShape> = mapOf(
         BackendEventType.SESSION_RESUME to EventShape(host, setOf("resume_token"), extension = "resume"),
         BackendEventType.SESSION_UPDATE to EventShape(
-            host, emptySet(), setOf("turn_detection", "voice"), extension = "session_update",
+            host, emptySet(), setOf("turn_detection", "voice_id"), extension = "session_update",
         ),
-        BackendEventType.SESSION_UPDATED to stamped(emptySet(), setOf("turn_detection", "voice"), "session_update"),
+        BackendEventType.SESSION_UPDATED to stamped(emptySet(), setOf("turn_detection", "voice_id"), "session_update"),
         BackendEventType.SESSION_NOTICE to stamped(setOf("notice"), setOf("context_tokens"), "diagnostics"),
         BackendEventType.STATS to stamped(setOf("values"), extension = "diagnostics"),
         BackendEventType.INPUT_TEXT to EventShape(host, setOf("role", "text"), extension = "input_control"),

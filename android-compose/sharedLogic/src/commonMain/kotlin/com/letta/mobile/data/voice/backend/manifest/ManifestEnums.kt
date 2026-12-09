@@ -108,9 +108,6 @@ internal enum class SessionUpdateField(val wire: String) {
     /** The voice. */
     VOICE("voice"),
 
-    /** The offered tools. */
-    TOOLS("tools"),
-
     /** A field this reader does not know. */
     UNKNOWN("unknown"),
 }

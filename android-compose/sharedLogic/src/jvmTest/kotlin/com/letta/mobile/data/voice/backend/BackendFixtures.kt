@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.backend
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
+import com.letta.mobile.data.voice.backend.wire.BackendEventCodec
 import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -66,7 +67,7 @@ internal object BackendFixtures {
 
     fun all(): List<BackendFixture> = names.map(::load)
 
-    fun decode(frame: JsonElement): BackendEvent = json.decodeFromJsonElement(BackendEvent.serializer(), frame)
+    fun decode(frame: JsonElement): BackendEvent = BackendEventCodec.decode(json, frame)
 
     fun encode(event: BackendEvent): JsonElement = json.encodeToJsonElement(BackendEvent.serializer(), event)
 }

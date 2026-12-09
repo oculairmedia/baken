@@ -107,8 +107,9 @@ backend whose turns the host decides, `input.commit`. Every plugin event carries
 **Extensions** are optional and negotiated. A plugin lists the ones it offers in `manifest.extensions` (an object: the
 member is present exactly when offered, and carries that extension's parameters). The host names the ones it will use in
 `session.open.extensions`, a subset of the manifest's; `session.ready.effective.extensions` echoes it. An event that belongs
-to an extension is invalid unless the extension was offered **and** named: the receiver answers non-fatal
-`capability_not_supported` and ignores it. Unknown extension names are ignored on read.
+to an extension is invalid unless the extension was offered **and** named. A plugin that receives one answers a non-fatal
+`error` `capability_not_supported` and ignores the event. The host has no error frame to send, so a host that receives one
+from a plugin ignores it and records the plugin's non-conformance in its own log. Unknown extension names are ignored on read.
 
 | Extension | Adds | Events |
 | --- | --- | --- |
@@ -118,7 +119,7 @@ to an extension is invalid unless the extension was offered **and** named: the r
 | `voice_cloning` | `session.open.voice.clone_sample`; `sample` states the accepted sample. | none |
 | `resume` | Reconnect within `window_ms` after a dropped socket. | `session.resume` (and `session.ready.resume_token`) |
 | `input_control` | Typed text, a seeded opening and `input.clear`. Parameters: `text_input`, `seeded_opening`. | `input.text`, `input.clear` (and `session.open.opening`) |
-| `session_update` | Mid-call changes; `fields` lists `turn_detection`, `voice`, `tools`. | `session.update`, `session.updated` |
+| `session_update` | Mid-call changes; `fields` lists `turn_detection` and `voice`. (A `tools` update has no wire form in v1; a later revision defines it.) | `session.update`, `session.updated` |
 | `end_proposals` | The plugin proposes ending (goodbye, idle). | `end.proposed`, `end.cancel` |
 | `diagnostics` | Backend notices and periodic numbers. | `session.notice`, `stats` |
 | `host_reply` | The host supplies the reply text and the plugin only speaks it: a cascade whose language model is the host's agent. | `reply.say` |
@@ -391,7 +392,7 @@ never forwards a plugin string to a client.
 | `backend_unavailable` | yes | yes | Model not loaded/ready, or the subprotocol was refused. | `voice.upstream_unreachable` |
 | `setup_timeout` | yes | yes | Setup did not finish in `limits.setup_timeout_ms`. | `voice.upstream_timeout` |
 | `backend_error` | yes | yes | The backend failed or answered something unexpected. | `voice.upstream_bad_response` |
-| `capability_not_supported` | no | no | The host sent an event of an extension not offered or not named. Ignored. | none (host bug) |
+| `capability_not_supported` | no | no | The host sent an event of an extension not offered or not named (plugin to host only; the host answers nothing in the other direction). Ignored. | none (host bug) |
 | `invalid_event` | no | no | A known event was malformed, out of range or too large. Ignored. | none |
 | `resume_unavailable` | yes | no | A resume token the plugin cannot honour (extension `resume`). | `voice.upstream_bad_response` |
 | `internal` | yes | yes | Anything else. | `internal` |
@@ -427,7 +428,7 @@ Each event is legal only when its extension (section 2) was offered and named. P
   dropped socket ends the call.
 - **`input_control`.** `input.text` (H→P) `{role, text}`: typed user text (`text_input`). `input.clear` (H→P) `{}`: drop uncommitted input.
   (`input.commit` is core, not here.)
-- **`session_update`.** `session.update` (H→P) `{turn_detection?, voice?}` (`auto` | `manual`; a voice id); `session.updated` (P→H) echoes
+- **`session_update`.** `session.update` (H→P) `{turn_detection?, voice_id?}` (`auto` | `manual`; a preset voice id string, the same name as `effective.voice_id`); `session.updated` (P→H) echoes
   the applied fields. A rejected update is a non-fatal `error` (`invalid_event` or `capability_not_supported`) and the call goes on.
 - **`end_proposals`.** `end.proposed` (P→H) `{proposal_id, reason, grace_ms}` with `reason` `user_goodbye` | `idle`; `end.cancel`
   (H→P) `{proposal_id}`.
@@ -529,7 +530,7 @@ its language model lives in the plugin**.
 | `barge_in_resume` | yes: pause, then confirm / decline / 1.5 s timeout | no: the yield is not holdable | no |
 | `voice_cloning` | no | yes: `voice_sample` (16 kHz pcm16, 1.5 to 12 s) | no (Reverb has presets) |
 | `input_control` | `input.clear`, seed opening; no typed text (`input.commit` is core: its `turn_detection: none` mode) | `input.text` typed text, seed opening | none needed (`input.commit` is core) |
-| `session_update` | `turn_detection` | `voice`, `session_tools` | optional |
+| `session_update` | `turn_detection` | `voice` (`session_tools` updates are deferred: no v1 wire form) | optional |
 | `end_proposals` | yes: goodbye regex, 120 s idle | no | optional |
 | `diagnostics` | none | `stats`, `session.continued` | per-stage service timings |
 | `host_reply` | no | no | **yes, for the existing path**: the language model is the host's agent |

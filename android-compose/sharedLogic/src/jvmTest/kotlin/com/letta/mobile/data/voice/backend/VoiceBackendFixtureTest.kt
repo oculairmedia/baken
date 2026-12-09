@@ -13,6 +13,7 @@ import com.letta.mobile.data.voice.backend.timing.Stage
 import com.letta.mobile.data.voice.backend.timing.StageTrace
 import com.letta.mobile.data.voice.backend.timing.ViolationKind
 import com.letta.mobile.data.voice.host.v2.live.LiveItemId
+import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.backend.wire.BargeInSource
 import com.letta.mobile.data.voice.backend.wire.OpeningKind
@@ -22,6 +23,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * The executable half of `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md`: every fixture frame
@@ -249,6 +253,44 @@ class VoiceBackendFixtureTest {
     }
 
     @Test
+    fun aPartialTranscriptAfterTheFinalIsAViolationButTheFirstPartialStaysTheLatencyMark() {
+        fun event(type: BackendEventType, t: Long) = BackendEvent(type = type, tMs = t, itemId = "item-u1", delta = "x", text = "x")
+        val trace = StageTrace.of(
+            listOf(
+                event(BackendEventType.USER_SPEECH_STARTED, 10), event(BackendEventType.USER_TRANSCRIPT_PARTIAL, 20),
+                event(BackendEventType.USER_TRANSCRIPT_FINAL, 30), event(BackendEventType.USER_TRANSCRIPT_PARTIAL, 30),
+            ),
+        )
+        assertEquals(listOf(ViolationKind.PARTIAL_AFTER_FINAL), trace.violations.map { it.kind })
+        assertEquals(10L, trace.firstPartialMs(U1))
+    }
+
+    @Test
+    fun theCoreOnlyFixtureShowsTheMalformedInputThatCausesItsTypedError() {
+        val fixture = BackendFixtures.load("core-only-call.json")
+        val frames = fixture.frames
+        val errorAt = frames.indexOfFirst { it.type == "error" }
+        val cause = frames[errorAt - 1]
+        assertEquals("audio.in", cause.type)
+        assertTrue(cause.fromHost)
+        val audio = (cause.frame!!.getValue("audio") as JsonPrimitive).content
+        assertTrue(runCatching { java.util.Base64.getDecoder().decode(audio) }.isFailure, "the audio is not valid base64")
+        val error = BackendFixtures.decode(frames[errorAt].frame!!).error!!
+        assertEquals(BackendErrorCode.INVALID_EVENT, error.code)
+        assertEquals("audio.in", error.detail?.event)
+    }
+
+    @Test
+    fun anEventOfAnUnknownTypeIsIgnoredWhateverItsFieldsHold() {
+        val hostile = buildJsonObject { put("type", "future.event"); put("voice", "alba"); put("arguments", 5); put("manifest", true) }
+        assertEquals(BackendEventType.UNKNOWN, BackendFixtures.decode(hostile).type)
+        val known = buildJsonObject { put("type", "session.updated"); put("voice_id", "alba"); put("t_ms", 5) }
+        assertEquals("alba", BackendFixtures.decode(known).voiceId)
+        val malformedKnown = buildJsonObject { put("type", "session.open"); put("voice", "alba") }
+        assertTrue(runCatching { BackendFixtures.decode(malformedKnown) }.isFailure, "a known type is still validated in full")
+    }
+
+    @Test
     fun aCoreOnlyBackendIsImplementedByTheCoreEventsAndNothingElse() {
         for (name in CORE_ONLY) {
             val fixture = BackendFixtures.load(name)
@@ -337,7 +379,9 @@ class VoiceBackendFixtureTest {
 
     private fun assertBoundedRequest(file: String, event: BackendEvent) {
         val arguments: JsonObject = event.arguments!!
-        val request = arguments.getValue("request").toString().trim('"')
+        val value = arguments.getValue("request") as? JsonPrimitive
+        assertTrue(value != null && value.isString, "$file: request is a JSON string")
+        val request = value!!.content
         assertTrue(request.isNotBlank() && request.length <= MAX_REQUEST_UNITS, file)
         assertTrue(ID.matches(event.callId!!), file)
     }

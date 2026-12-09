@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "core-only-call",
-  "description": "The minimal adapter: a duplex model that implements only the core events, with an empty extensions list on both sides. One whole call: handshake, a user turn with partial and final transcripts, a reply (text and audio chunks), the user barging in (the model yields, barge_in resumable false), the host's reply.cancel (idempotent on the stopped reply), a second reply that completes, a non-fatal typed error for a malformed event that is ignored, and end. No tool, playback, truncation, resume, typed-input or update event appears, and none is needed.",
+  "description": "The minimal adapter: a duplex model that implements only the core events, with an empty extensions list on both sides. One whole call: handshake, a user turn with partial and final transcripts, a reply (text and audio chunks), the user barging in (the model yields, barge_in resumable false), the host's reply.cancel (idempotent on the stopped reply), a second reply that completes, a malformed host audio.in (invalid base64) answered by a non-fatal typed invalid_event error and ignored, and end. No tool, playback, truncation, resume, typed-input or update event appears, and none is needed.",
   "scope": "call",
   "manifest_from": "core-only-call.json",
   "steps": [
@@ -294,6 +294,13 @@
       "frame": {
         "type": "reply.cancel",
         "response_id": "resp-1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "audio": "!!not-valid-base64!!"
       }
     },
     {
