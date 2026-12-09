@@ -1,5 +1,6 @@
-package com.letta.mobile.ui.chat.session.drafts
+package com.letta.mobile.data.shellstate.drafts
 
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.shellstate.ShellStateEditOutcome
 import kotlinx.coroutines.delay
@@ -22,22 +23,23 @@ internal class RecordingComposerDrafts(
 
     fun valueOf(conversationId: String): String? = held.value?.get(conversationId)
 
-    override fun saved(conversationId: String): Flow<String?> = held.filterNotNull().map { it[conversationId] }
+    override fun saved(conversationId: ConversationId): Flow<String?> =
+        held.filterNotNull().map { it[conversationId.value] }
 
-    override suspend fun save(conversationId: String, text: String): ShellStateEditOutcome {
+    override suspend fun save(conversationId: ConversationId, text: String): ShellStateEditOutcome {
         delay(latencyMs)
         writes += "save $conversationId $text"
         held.update { current ->
             val entries = current.orEmpty()
-            if (text.isBlank()) entries - conversationId else entries + (conversationId to text)
+            if (text.isBlank()) entries - conversationId.value else entries + (conversationId.value to text)
         }
         return ShellStateEditOutcome.APPLIED
     }
 
-    override suspend fun clear(conversationId: String): ShellStateEditOutcome {
+    override suspend fun clear(conversationId: ConversationId): ShellStateEditOutcome {
         delay(latencyMs)
         writes += "clear $conversationId"
-        held.update { current -> current.orEmpty() - conversationId }
+        held.update { current -> current.orEmpty() - conversationId.value }
         return ShellStateEditOutcome.APPLIED
     }
 }

@@ -1,5 +1,6 @@
-package com.letta.mobile.ui.chat.session.drafts
+package com.letta.mobile.data.shellstate.drafts
 
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.shellstate.ShellStateEditOutcome
 import kotlinx.coroutines.CancellationException
@@ -27,7 +28,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class ComposerDraftAutosave(
     private val drafts: HostComposerDrafts,
-    private val conversationId: String,
+    private val conversationId: ConversationId,
     private val scope: CoroutineScope,
 ) {
     private val generation = MutableStateFlow(INITIAL_GENERATION)
@@ -88,6 +89,7 @@ class ComposerDraftAutosave(
         }
     }
 
+    /** Timing shared by every autosave: the debounce a burst of typing waits out before one write. */
     companion object {
         /** How long typing must pause before the draft is written to the host. */
         const val WRITE_DEBOUNCE_MS: Long = 250L

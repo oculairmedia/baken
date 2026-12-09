@@ -19,6 +19,7 @@ import com.letta.mobile.data.model.MessageSearchRequest
 import com.letta.mobile.data.model.ParsedSearchMessage
 import com.letta.mobile.data.runtime.RuntimeLiveStatus
 import com.letta.mobile.data.shellstate.HostComposerDrafts
+import com.letta.mobile.data.shellstate.drafts.ComposerDraftAutosave
 import com.letta.mobile.data.timeline.Timeline
 import com.letta.mobile.data.timeline.TimelineSyncEvent
 import com.letta.mobile.ui.chat.render.ChatTimelinePresenter
@@ -27,7 +28,6 @@ import com.letta.mobile.ui.chat.render.GoalStatusUi
 import com.letta.mobile.ui.chat.render.chatSearchLocalResults
 import com.letta.mobile.ui.chat.render.chatSearchRemoteHits
 import com.letta.mobile.ui.chat.render.mergeChatSearchHits
-import com.letta.mobile.ui.chat.session.drafts.ComposerDraftAutosave
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -162,7 +162,9 @@ class TimelineChatSessionPort(
     private val draft = MutableStateFlow(TimelineComposerDraft())
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
-    private val autosave = options.drafts?.let { ComposerDraftAutosave(it, target.conversationId, scope) }
+    private val autosave = options.drafts?.let { drafts ->
+        ComposerDraftAutosave(drafts, ConversationId(target.conversationId), scope)
+    }
     private val run = MutableStateFlow(TimelineRunState())
     private val local = MutableStateFlow(TimelineLocalState())
 

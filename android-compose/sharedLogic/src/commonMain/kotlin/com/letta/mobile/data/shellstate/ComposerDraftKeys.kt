@@ -1,5 +1,6 @@
 package com.letta.mobile.data.shellstate
 
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.wire.ShellStateWire
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -26,7 +27,7 @@ object ComposerDraftKeys {
      * The entry key of [conversationId]'s draft, or null when the id cannot form a valid key (characters outside the
      * key pattern, or too long); such a conversation keeps its draft in memory only.
      */
-    fun keyFor(conversationId: String): String? = (NAMESPACE + conversationId).takeIf(::isWritableKey)
+    fun keyFor(conversationId: ConversationId): String? = (NAMESPACE + conversationId.value).takeIf(::isWritableKey)
 
     /** Whether [key] is a draft entry. */
     fun isDraftKey(key: String): Boolean = key.length > NAMESPACE.length && key.startsWith(NAMESPACE)

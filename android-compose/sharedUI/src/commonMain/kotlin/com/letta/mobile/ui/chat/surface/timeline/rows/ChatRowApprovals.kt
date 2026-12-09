@@ -304,12 +304,13 @@ internal fun ColumnScope.ApprovalRequestSlot(
  * card keeps showing its sending state and queued note instead.
  */
 private fun ChatRowContext.masksAnswered(approval: UiApprovalRequest, mask: AnsweredApprovalMask?): Boolean {
-    if (mask == null || isAnswerOnItsWay(approval.requestId)) return false
+    if (mask == null || isAnswerOnItsWay(approval)) return false
     return mask.isMasked(approval.answerMaskKey)
 }
 
-private fun ChatRowContext.isAnswerOnItsWay(requestId: String): Boolean =
-    requestId == itemState.activeApprovalRequestId || requestId in itemState.queuedApprovalRequestIds
+private fun ChatRowContext.isAnswerOnItsWay(approval: UiApprovalRequest): Boolean =
+    approval.requestId == itemState.activeApprovalRequestId ||
+        approval.requestId in itemState.queuedApprovalRequestIds
 
 /** Lifts [approval]'s mask when its window ends, so a request that is truly still pending shows again. */
 @Composable

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.shellstate.drafts
 
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.shellstate.ComposerDraftKeys
 import com.letta.mobile.data.shellstate.ShellStateActor
@@ -30,8 +31,8 @@ import kotlin.test.assertTrue
 
 /** Drafts on the host's shell state document: saved, read back, removed, bounded, and never sent when unchanged. */
 class SharedShellComposerDraftsTest {
-    private val conversation = "conv-1"
-    private val key = ComposerDraftKeys.NAMESPACE + conversation
+    private val conversation = ConversationId("conv-1")
+    private val key = ComposerDraftKeys.NAMESPACE + conversation.value
 
     @Test
     fun aSavedDraftIsReadBack() = runTest {
@@ -56,7 +57,7 @@ class SharedShellComposerDraftsTest {
         val host = FakeHost().apply { write(key, JsonPrimitive("hello")) }
         val drafts = SharedShellComposerDrafts(SharedShellState(host).also { it.refresh() })
         drafts.save(conversation, "hello")
-        drafts.clear("conv-2")
+        drafts.clear(ConversationId("conv-2"))
         assertEquals(0, host.proposals)
     }
 
@@ -87,9 +88,9 @@ class SharedShellComposerDraftsTest {
     fun aConversationWhoseIdCannotBeAKeyIsRefusedWithoutAProposal() = runTest {
         val host = FakeHost()
         val drafts = SharedShellComposerDrafts(SharedShellState(host).also { it.refresh() })
-        assertEquals(ShellStateEditOutcome.REFUSED, drafts.save("Not A Key", "hello"))
+        assertEquals(ShellStateEditOutcome.REFUSED, drafts.save(ConversationId("Not A Key"), "hello"))
         assertEquals(0, host.proposals)
-        assertNull(drafts.saved("Not A Key").first())
+        assertNull(drafts.saved(ConversationId("Not A Key")).first())
     }
 
     /** A host serving shell state v1 in memory, as the host's store does. */

@@ -741,7 +741,7 @@ The first client area kept on the host shell state document: the person's appear
 
 # Package com.letta.mobile.data.shellstate.drafts
 
-The composer-draft area of the host shell state document: `SharedShellComposerDrafts` implements the `HostComposerDrafts` port over `SharedShellState`, one entry per conversation under the `composer_draft.` namespace (`ComposerDraftKeys`). A save that would pass the draft limit removes the least recently written other drafts in the same proposal, a conflicting write is proposed once more on the re-read document, and a save or clear that would change nothing is not sent. Nothing is stored on the device.
+The composer-draft area of the host shell state document: `SharedShellComposerDrafts` implements the `HostComposerDrafts` port over `SharedShellState`, one entry per conversation under the `composer_draft.` namespace (`ComposerDraftKeys`). A save that would pass the draft limit removes the least recently written other drafts in the same proposal, a conflicting write is proposed once more on the re-read document, and a save or clear that would change nothing is not sent. Nothing is stored on the device. `ComposerDraftAutosave` mirrors one conversation's composer text to that port while the person types: it debounces writes and orders every local intent (an edit, a send, a clear) by generation, so a cleared or sent draft is never brought back by a save still in flight.
 
 # Package com.letta.mobile.data.shellstate.channel
 
@@ -1080,10 +1080,6 @@ Chat render models, timeline projection/presentation helpers and streaming-text 
 Chat session ports and action contracts consumed by shared surfaces. Hosts bind models, composer state, timelines and effects without importing platform ViewModels into product UI. Keep platform ViewModels and screen lifecycle APIs outside session contracts; provide behavior through [ChatSessionPort](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.ui.chat.session/-chat-session-port/index.html) and optional resources through [ChatModelSource](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.ui.chat.session/-chat-model-source/index.html) and [ChatWorkingDirectorySource](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.ui.chat.session/-chat-working-directory-source/index.html).
 
 The background-process shelf follows host device-status snapshots through `backgroundProcessHost`. The shelf and toolset picker share `ToolsetStatusStore` through `IChannelTransport.deviceStatuses` and `ChatGateway.deviceStatuses`, including replay and disconnect clearing. The wrapper sends one `toolset_status` envelope carrying the full device status, with per-viewer authorization on each write. Stop admission and errors are shared; an accepted stop keeps its row until the host reports that process gone. Hosts supply their captured gateway and runtime, and the wrapper forwards `monitor.stop` to the native App Server command.
-
-# Package com.letta.mobile.ui.chat.session.drafts
-
-Mirrors one conversation's composer text to the host while the person types, so a crash or a reload brings the draft back. [ComposerDraftAutosave](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.ui.chat.session.drafts/-composer-draft-autosave/index.html) debounces writes to the `HostComposerDrafts` port and orders every local intent (an edit, a send, a clear) by generation, so a cleared or sent draft is never brought back by a save still in flight. The composer's in-memory text stays the truth; the session port owns the autosave.
 
 # Package com.letta.mobile.ui.common
 

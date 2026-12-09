@@ -1,5 +1,6 @@
 package com.letta.mobile.data.shellstate.drafts
 
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shellstate.ComposerDraftKeys
 import com.letta.mobile.data.shellstate.HostComposerDrafts
 import com.letta.mobile.data.shellstate.ShellStateEditOutcome
@@ -24,19 +25,19 @@ import kotlin.jvm.JvmInline
  * would change nothing is not sent at all.
  */
 class SharedShellComposerDrafts(private val shell: SharedShellState) : HostComposerDrafts {
-    override fun saved(conversationId: String): Flow<String?> {
+    override fun saved(conversationId: ConversationId): Flow<String?> {
         val key = DraftEntryKey.of(conversationId) ?: return flowOf(null)
         return shell.state.mapNotNull { it.snapshot }.map { key.textIn(it.entries) }.distinctUntilChanged()
     }
 
-    override suspend fun save(conversationId: String, text: String): ShellStateEditOutcome {
+    override suspend fun save(conversationId: ConversationId, text: String): ShellStateEditOutcome {
         if (text.isBlank()) return clear(conversationId)
         val key = DraftEntryKey.of(conversationId) ?: return ShellStateEditOutcome.REFUSED
         val draft = FittedDraft(ComposerDraftKeys.fitted(text))
         return proposeSettled { state -> key.saveEdits(state.entries, draft) }
     }
 
-    override suspend fun clear(conversationId: String): ShellStateEditOutcome {
+    override suspend fun clear(conversationId: ConversationId): ShellStateEditOutcome {
         val key = DraftEntryKey.of(conversationId) ?: return ShellStateEditOutcome.REFUSED
         return proposeSettled { state -> key.clearEdits(state) }
     }
@@ -93,6 +94,7 @@ private value class DraftEntryKey(val raw: String) {
 
     companion object {
         /** [conversationId]'s draft key, or null when the id cannot form one (see [ComposerDraftKeys.keyFor]). */
-        fun of(conversationId: String): DraftEntryKey? = ComposerDraftKeys.keyFor(conversationId)?.let(::DraftEntryKey)
+        fun of(conversationId: ConversationId): DraftEntryKey? =
+            ComposerDraftKeys.keyFor(conversationId)?.let(::DraftEntryKey)
     }
 }

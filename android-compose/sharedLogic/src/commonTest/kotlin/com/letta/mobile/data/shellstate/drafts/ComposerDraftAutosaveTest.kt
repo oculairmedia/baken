@@ -1,5 +1,6 @@
-package com.letta.mobile.ui.chat.session.drafts
+package com.letta.mobile.data.shellstate.drafts
 
+import com.letta.mobile.data.model.ConversationId
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
@@ -17,7 +18,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val CONVERSATION = "conv-1"
+private const val CONVERSATION_KEY = "conv-1"
+private val CONVERSATION = ConversationId(CONVERSATION_KEY)
 private const val ITERATIONS = 300
 private const val SETTLE_MS = 60_000L
 private val TEXTS = listOf("", "h", "hello", "hello there", "  ")
@@ -59,17 +61,17 @@ class ComposerDraftAutosaveTest {
         advanceTimeBy(2)
         runCurrent()
         assertEquals(listOf("save $CONVERSATION hi"), host.writes)
-        assertEquals("hi", host.valueOf(CONVERSATION))
+        assertEquals("hi", host.valueOf(CONVERSATION_KEY))
     }
 
     @Test
     fun aDeliveredSendRemovesTheSavedDraft() = runTest {
-        val host = RecordingComposerDrafts(mapOf(CONVERSATION to "hello"))
+        val host = RecordingComposerDrafts(mapOf(CONVERSATION_KEY to "hello"))
         val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
         val token = autosave.onSent()
         autosave.onSendSucceeded(token)
         settle()
-        assertNull(host.valueOf(CONVERSATION))
+        assertNull(host.valueOf(CONVERSATION_KEY))
     }
 
     @Test
@@ -81,7 +83,7 @@ class ComposerDraftAutosaveTest {
         autosave.onSendSucceeded(token)
         settle()
         assertFalse(host.writes.any { it.startsWith("save") }, "${host.writes}")
-        assertNull(host.valueOf(CONVERSATION))
+        assertNull(host.valueOf(CONVERSATION_KEY))
     }
 
     @Test
@@ -92,7 +94,7 @@ class ComposerDraftAutosaveTest {
         autosave.onTextChanged("next one")
         autosave.onSendSucceeded(token)
         settle()
-        assertEquals("next one", host.valueOf(CONVERSATION))
+        assertEquals("next one", host.valueOf(CONVERSATION_KEY))
     }
 
     @Test
@@ -105,12 +107,12 @@ class ComposerDraftAutosaveTest {
         autosave.clear()
         settle()
         assertEquals(listOf("save $CONVERSATION hello", "clear $CONVERSATION"), host.writes)
-        assertNull(host.valueOf(CONVERSATION))
+        assertNull(host.valueOf(CONVERSATION_KEY))
     }
 
     @Test
     fun onlyAnUntouchedComposerMayTakeTheSavedDraft() = runTest {
-        val host = RecordingComposerDrafts(mapOf(CONVERSATION to "saved"))
+        val host = RecordingComposerDrafts(mapOf(CONVERSATION_KEY to "saved"))
         val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
         assertTrue(autosave.untouched)
         assertEquals("saved", autosave.saved())
@@ -130,7 +132,7 @@ class ComposerDraftAutosaveTest {
             val autosave = ComposerDraftAutosave(host, CONVERSATION, backgroundScope)
             val expected = play(autosave, script.map(::step))
             settle()
-            if (expected is Expectation.Holds) assertEquals(expected.text, host.valueOf(CONVERSATION), "$script / $latency")
+            if (expected is Expectation.Holds) assertEquals(expected.text, host.valueOf(CONVERSATION_KEY), "$script / $latency")
         }
     }
 
