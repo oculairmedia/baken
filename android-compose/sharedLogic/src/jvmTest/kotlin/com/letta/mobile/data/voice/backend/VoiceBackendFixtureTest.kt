@@ -89,35 +89,18 @@ class VoiceBackendFixtureTest {
     @Test
     fun replyAudioIsContiguousPerItemAndTheDoneTotalMatches() {
         for (fixture in fixtures) {
-            val delivered = mutableMapOf<String, Long>()
-            for (event in fixture.frames.map { BackendFixtures.decode(it.frame!!) }) {
-                val item = event.itemId ?: continue
-                if (event.type == BackendEventType.REPLY_AUDIO) {
-                    assertEquals(delivered[item] ?: 0L, event.sampleOffset?.value, "${fixture.file}: $item offset")
-                    delivered[item] = (delivered[item] ?: 0L) + event.samples!!.value
-                }
-                if (event.type == BackendEventType.REPLY_DONE) {
-                    assertEquals(delivered[item] ?: 0L, event.audioSamples?.value, "${fixture.file}: $item total")
-                }
-            }
+            val ledger = ItemLedger(fixture.file)
+            fixture.frames.map { BackendFixtures.decode(it.frame!!) }.forEach(ledger::observe)
         }
     }
 
     @Test
     fun playbackReportsAndTruncationStayInsideTheAudioDelivered() {
         for (fixture in fixtures) {
-            val length = mutableMapOf<String, Long>()
-            for (event in fixture.frames.map { BackendFixtures.decode(it.frame!!) }) {
-                val item = event.itemId ?: continue
-                when (event.type) {
-                    BackendEventType.REPLY_AUDIO -> length[item] = (length[item] ?: 0L) + event.samples!!.value
-                    BackendEventType.ITEM_TRUNCATE, BackendEventType.ITEM_TRUNCATED, BackendEventType.PLAYBACK_PROGRESS ->
-                        assertTrue(event.playedSamples!!.value <= (length[item] ?: 0L), "${fixture.file}: $item played")
-                    else -> Unit
-                }
-                event.dropped.orEmpty().forEach {
-                    assertTrue(it.to.value <= (length[item] ?: 0L), "${fixture.file}: $item drop")
-                }
+            val ledger = ItemLedger(fixture.file)
+            fixture.frames.map { BackendFixtures.decode(it.frame!!) }.forEach { event ->
+                ledger.observe(event)
+                ledger.checkReports(event)
             }
         }
     }
