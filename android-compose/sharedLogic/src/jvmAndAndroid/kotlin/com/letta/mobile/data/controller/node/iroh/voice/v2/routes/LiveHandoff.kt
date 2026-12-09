@@ -10,6 +10,7 @@ internal const val HANDOFF_TOKENS = 200
 private const val SPAN_TOKENS = 56
 private const val ITEM_TOKENS = 14
 private const val MIN_ITEM_TOKENS = 4
+private const val LEAD_TOKENS = 6
 private const val PINNED_TOKENS = 50
 private const val NEWEST_ALWAYS = 4
 private const val TRIVIAL_TOKENS = 5
@@ -18,14 +19,14 @@ private const val GIST_TOKENS = 44
 private const val MIN_GIST_TOKENS = 12
 private const val COMPACTION_TOKENS = 28
 
-internal enum class TranscriptRole(val wireName: String) {
-    User("user"),
-    Assistant("assistant"),
+internal enum class TranscriptRole(val label: String) {
+    User("User"),
+    Assistant("Assistant"),
 }
 
 /** One chat turn in plain text, oldest first inside a [LiveTranscript]. */
 internal data class TranscriptSpan(val role: TranscriptRole, val message: MessageId, val text: String) {
-    fun render(): String = "${role.wireName}: ${oneLine(text)}"
+    fun render(): String = "${role.label}: ${oneLine(text)}"
 }
 
 /** The readable turns of a snapshot, oldest first, and the newest compaction summary if the window holds one. */
@@ -110,7 +111,7 @@ private fun gistScore(span: TranscriptSpan): Int {
 }
 
 private fun gistOf(span: TranscriptSpan): String {
-    val label = if (span.role == TranscriptRole.User) "User:" else "You:"
+    val label = "${span.role.label}:"
     return "$label ${clipHead(telegraphic(oneLine(span.text)), GIST_TOKENS)}"
 }
 
@@ -124,7 +125,10 @@ private val FILLER = setOf(
     "in", "at", "with", "as", "just", "need", "like", "also", "me", "us", "let's", "lets", "ok", "okay", "yes", "hi", "hello",
 )
 
-internal fun oneLine(text: String): String = text.trim().replace(Regex("\\s+"), " ")
+/** One plain line: no line breaks and no markdown emphasis, which costs tokens in a pinned prompt and means nothing aloud. */
+internal fun oneLine(text: String): String = text.trim().replace(emphasis, "").replace(Regex("\\s+"), " ")
+
+private val emphasis = Regex("\\*{1,3}|_{2,3}|`")
 
 /** [text] cut from the middle with `...` so it fits [maxTokens]; unchanged when it already does. */
 internal fun clipTokens(text: String, maxTokens: Int): String {
@@ -163,7 +167,7 @@ private fun middleCut(points: IntArray, count: Int): String {
 private fun boundedLine(span: TranscriptSpan, maxTokens: Int): String? {
     val full = span.render()
     if (estimateTokens(full) <= maxTokens) return full
-    val prefix = "${span.role.wireName}: "
+    val prefix = "${span.role.label}: "
     val room = maxTokens - estimateTokens(prefix) - 1
     val body = listDigest(span.text, room) ?: clipTokens(oneLine(span.text), room)
     return if (body.isEmpty()) null else prefix + body
@@ -183,7 +187,7 @@ private fun listDigest(text: String, maxTokens: Int): String? {
     val lead = lines.take(firstItem).joinToString(" ").let(::oneLine)
     for (perItem in ITEM_TOKENS downTo MIN_ITEM_TOKENS step 2) {
         val numbered = items.mapIndexed { index, item -> "${index + 1}) ${clipHead(oneLine(item), perItem)}" }
-        val digest = (listOf(clipHead(lead, perItem)).filter { it.isNotEmpty() } + numbered).joinToString("; ")
+        val digest = (listOf(clipHead(lead, minOf(perItem, LEAD_TOKENS))).filter { it.isNotEmpty() } + numbered).joinToString("; ")
         if (estimateTokens(digest) <= maxTokens) return digest
     }
     return null

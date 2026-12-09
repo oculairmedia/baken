@@ -125,9 +125,14 @@ class LiveRoutesDefaultTest {
         assertTrue("agent_retrieve" in asked, "$asked")
     }
 
-    @Test fun seededCallStillLearnsWhoItIsButDoesNotReadTheChat() = runTest {
+    @Test fun seededCallStillLearnsWhoItIsAndStillReadsTheChat() = runTest {
         val asked = liveStart(readAndSend, seeded = true)
-        assertTrue("conversation_messages_list" !in asked, "$asked")
         assertTrue("agent_retrieve" in asked, "$asked")
+        assertTrue("conversation_messages_list" in asked, "a seeded call carries the summary context too: $asked")
+    }
+
+    @Test fun seededCallRespectsTheOptOutAndMissingChatRead() = runTest {
+        assertTrue("conversation_messages_list" !in liveStart(readAndSend, seeded = true, enabled = { false }))
+        assertTrue("conversation_messages_list" !in liveStart(setOf(IrohPeerCapabilities.CHAT_SEND), seeded = true))
     }
 }

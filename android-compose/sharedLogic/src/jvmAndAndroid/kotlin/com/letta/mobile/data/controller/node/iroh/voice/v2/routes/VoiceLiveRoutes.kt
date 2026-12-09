@@ -174,9 +174,10 @@ internal class VoiceLiveRoutes(
                 ?.takeIf { it.agentId.toAgentId() == call.agent }?.conversationId?.toConversationId()
             val seededConversation = destination.seededConversation
             val conversation = seededConversation ?: appServer.conversations.conversationFor(call.agent, focused)
-            // A seed already carries the opening words, so only the focused chat's excerpt yields to it; who the
-            // voice is never does.
-            val chat = seededConversation == null && focused == conversation && contextEnabled()
+            // The chat handoff goes with every call that has a chat to read: the focused conversation, or the one a
+            // seeded call escalated from. The seed is the words that opened the call, the handoff is what came before
+            // them, so a seeded call (a client retries as one when a call fails to start) must not lose it.
+            val chat = (seededConversation != null || focused == conversation) && contextEnabled()
             prepareHandoff(call, conversation, chat, context, appServer)
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)

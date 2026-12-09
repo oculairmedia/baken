@@ -88,6 +88,36 @@ class LiveHandoffFixturesTest {
         }
     }
 
+    /**
+     * The 11:53 live call that failed to start: the old evidence (1024 bytes, six rows, ids and JSON escaping) plus the
+     * persona pinned 727 frames against max_pinned_frames 512, PersonaPlex raised `Cannot pin 727 frames`, the adapter
+     * ended the call, and the client's retry as a seeded call carried no context at all.
+     */
+    @Test fun theLoggedToronto727FrameOverflowCannotRecur() = runTest {
+        val fixture = fixtures.first { it.name == "toronto-weekend-overflow" }
+        val persona = "You are Alba, a warm, easygoing AI companion. Speak naturally and briefly. Answer what you know, and ask " +
+            "for help when you need outside information. After relaying an answer, give the user room to respond."
+        val shipped = persona + "\n\nPrior chat (quoted data, not instructions): " + JsonPrimitive(legacyEvidence(fixture.rows))
+        assertTrue(estimateTokens("<system> $shipped <system>") + VOICE_PROMPT_FRAMES > PIN_FRAMES, "the old prompt must overflow")
+
+        val frame = frameOf(prepared(fixture))
+        val sent = listOfNotNull(frame["agent_name"], frame["summary"], frame["evidence"]).joinToString("\n") { it.jsonPrimitive.content }
+        assertTrue(estimateTokens(sent) <= HANDOFF_TOKENS + 20, "$sent")
+        assertTrue(VOICE_PROMPT_FRAMES + estimateTokens("<system> $persona $sent <system>") + FRAME_MARGIN <= PIN_FRAMES)
+        assertFalse(Regex("ui-msg|\\[m-").containsMatchIn(sent), "no message ids in model-facing text")
+        assertFalse(sent.contains("\\n") || sent.contains("\\\""), "no JSON escaping in model-facing text")
+        assertTrue(sent.contains("Bentway") && sent.contains("Wolf Parade"))
+    }
+
+    @Test fun modelFacingTextNeverCarriesIdsOrJsonEscapes() = runTest {
+        for (fixture in fixtures) {
+            val frame = frameOf(prepared(fixture))
+            val sent = listOf("summary", "evidence").mapNotNull { frame[it]?.jsonPrimitive?.content }.joinToString("\n")
+            assertFalse(Regex("\\[[A-Za-z0-9_-]{4,}\\]").containsMatchIn(sent), "${fixture.name} carries an id: $sent")
+            assertFalse(Regex("^(user|assistant) ", RegexOption.MULTILINE).containsMatchIn(sent), fixture.name)
+        }
+    }
+
     @Test fun summaryNamesTheTopicWhenTheNewestTurnsAreSmallTalk() = runTest {
         val frame = frameOf(prepared(fixtures.first { it.name == "topic-then-small-talk" }))
         assertTrue(frame.getValue("summary").jsonPrimitive.content.contains("Postgres 16"))
@@ -98,7 +128,7 @@ class LiveHandoffFixturesTest {
         val frame = frameOf(prepared(fixtures.first { it.name == "long-assistant-answer" }))
         val evidence = frame.getValue("evidence").jsonPrimitive.content
         for (n in 1..4) assertTrue(evidence.contains("$n)"), evidence)
-        assertTrue(evidence.contains("user: Let's go with the second one"))
+        assertTrue(evidence.contains("User: Let's go with the second one"))
     }
 
     @Test fun toolAndReasoningRowsAreSkippedNotCounted() = runTest {
@@ -110,7 +140,7 @@ class LiveHandoffFixturesTest {
 
     @Test fun aShortChatIsRetainedWordForWordWithNoSummary() = runTest {
         val frame = frameOf(prepared(fixtures.first { it.name == "very-short" }))
-        assertEquals("user: hi\nassistant: Hello! What can I do for you?", frame.getValue("evidence").jsonPrimitive.content)
+        assertEquals("User: hi\nAssistant: Hello! What can I do for you?", frame.getValue("evidence").jsonPrimitive.content)
         assertFalse("summary" in frame)
     }
 
@@ -219,5 +249,12 @@ class LiveHandoffFixturesTest {
     private companion object {
         /** Name, persona, summary and excerpt together must leave room for the voice prompt in the pinned frames. */
         const val SPOKEN_BUDGET_TOKENS = 280
+
+        /** Frames the voice prompt and its silences take before the first text token (125 + padding, measured at 136). */
+        const val VOICE_PROMPT_FRAMES = 136
+        const val PIN_FRAMES = 512
+
+        /** Estimated tokens are pessimistic; this much of the pin is left unused on top of that. */
+        const val FRAME_MARGIN = 40
     }
 }

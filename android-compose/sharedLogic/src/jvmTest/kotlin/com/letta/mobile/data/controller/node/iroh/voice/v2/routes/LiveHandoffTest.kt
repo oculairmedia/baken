@@ -40,7 +40,7 @@ class LiveHandoffTest {
     @Test fun everythingThatFitsIsKeptWordForWord() {
         val transcript = LiveTranscript(listOf(user("hi"), assistant("Hello! What can I do for you?")))
         val handoff = composeHandoff(transcript, null)
-        assertEquals("user: hi\nassistant: Hello! What can I do for you?", handoff.evidence)
+        assertEquals("User: hi\nAssistant: Hello! What can I do for you?", handoff.evidence)
         assertNull(handoff.summary)
     }
 
@@ -72,12 +72,12 @@ class LiveHandoffTest {
         assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
         assertTrue(estimateTokens(handoff.summary.orEmpty()) <= SUMMARY_TOKENS)
         assertTrue(handoff.tokens <= HANDOFF_TOKENS, "${handoff.tokens}")
-        assertTrue(handoff.evidence.orEmpty().endsWith("user: last one: do the thing?"))
+        assertTrue(handoff.evidence.orEmpty().endsWith("User: last one: do the thing?"))
     }
 
     @Test fun theNewestTurnIsAlwaysPresentEvenWhenHuge() {
         val handoff = composeHandoff(LiveTranscript(listOf(user("early question about Tuesday?"), user("y ".repeat(5000)))), null)
-        assertTrue(handoff.evidence.orEmpty().lines().last().startsWith("user: y y"))
+        assertTrue(handoff.evidence.orEmpty().lines().last().startsWith("User: y y"))
         assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
     }
 
@@ -86,14 +86,14 @@ class LiveHandoffTest {
         spans[0] = user("Defer Copper; keep Indigo first.")
         val handoff = composeHandoff(LiveTranscript(spans), null, pinned = setOf(0))
         val lines = handoff.evidence.orEmpty().lines()
-        assertEquals("user: Defer Copper; keep Indigo first.", lines.first())
+        assertEquals("User: Defer Copper; keep Indigo first.", lines.first())
         assertTrue(lines.last().contains("Filler turn 11"))
         assertTrue(estimateTokens(handoff.evidence.orEmpty()) <= EVIDENCE_TOKENS)
     }
 
     @Test fun lineNeverCarriesLineBreaksOrMessageIds() {
         val line = assertNotNull(composeHandoff(LiveTranscript(listOf(user("a\n\nb\n  c"))), null).evidence)
-        assertEquals("user: a b c", line)
+        assertEquals("User: a b c", line)
         assertFalse(line.contains("ui-msg"))
     }
 

@@ -49,7 +49,7 @@ class LiveContextTest {
         )
         val handoff = assertNotNull(LiveContextPreparation(request, { true }).prepare { response.messages })
         val evidence = Json.parseToJsonElement(handoff.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
-        assertEquals("user: can we please implement?", evidence)
+        assertEquals("User: can we please implement?", evidence)
         assertFalse(evidence.contains("system-reminder"))
         val root = generateSequence(java.io.File(System.getProperty("user.dir"))) { it.parentFile }
             .first { java.io.File(it, "docs/reference/contracts/voice-live-context").isDirectory }
@@ -68,8 +68,8 @@ class LiveContextTest {
 
     @Test fun longRecentTurnStillLeavesRoomForTheEarlierSpeaker() = runTest {
         val evidence = conversationEvidence("x ".repeat(3000), "Please continue.")
-        assertTrue(evidence.contains("assistant: "))
-        assertTrue(evidence.contains("user: Please continue."))
+        assertTrue(evidence.contains("Assistant: "))
+        assertTrue(evidence.contains("User: Please continue."))
         assertTrue(estimateTokens(evidence) <= EVIDENCE_TOKENS)
     }
 
@@ -153,7 +153,7 @@ class LiveContextTest {
         val context = assertNotNull(LiveContextPreparation(request, { request.mayRead(allowed) }).prepare { rows })
         val frame = Json.parseToJsonElement(context.frame()).jsonObject
         val text = frame.getValue("evidence").jsonPrimitive.content
-        assertTrue(text.indexOf("user:") < text.indexOf("assistant:"))
+        assertTrue(text.indexOf("User:") < text.indexOf("Assistant:"))
         assertTrue(text.indexOf("Linux") < text.indexOf("Windows"))
         assertEquals("call:agent:chat:${frame.getValue("revision").jsonPrimitive.content}", context.binding)
     }
@@ -224,7 +224,7 @@ class LiveContextTest {
         )
         fun evidenceOf(context: LiveContext) =
             Json.parseToJsonElement(context.frame()).jsonObject["evidence"]?.jsonPrimitive?.content.orEmpty()
-        assertTrue(evidenceOf(withModel).startsWith("user: Defer Copper; keep Indigo first."), evidenceOf(withModel))
+        assertTrue(evidenceOf(withModel).startsWith("User: Defer Copper; keep Indigo first."), evidenceOf(withModel))
         assertTrue(estimateTokens(evidenceOf(withModel)) <= EVIDENCE_TOKENS)
         assertTrue(estimateTokens(evidenceOf(plain)) <= EVIDENCE_TOKENS)
         var reads = 0
