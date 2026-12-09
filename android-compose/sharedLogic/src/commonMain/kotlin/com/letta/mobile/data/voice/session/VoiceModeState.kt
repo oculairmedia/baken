@@ -103,9 +103,9 @@ sealed interface VoiceModeState {
     ) : VoiceModeState
 }
 
-/** Whether the host refused this loop's last turn, or the loop itself, because another device holds the voice selection. */
-internal fun VoiceLoopState.refusedByHostDevice(): Boolean =
-    turnFailure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED || failure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED
+/** Whether this loop takes part in the host's device selection ([usesHostDevice]) and the host refused it for another device's. */
+internal fun VoiceLoopState.refusedByHostDevice(usesHostDevice: Boolean): Boolean =
+    usesHostDevice && (turnFailure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED || failure?.code == VoiceErrorCode.DEVICE_NOT_SELECTED)
 
 /** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
 internal fun projectLoopState(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {

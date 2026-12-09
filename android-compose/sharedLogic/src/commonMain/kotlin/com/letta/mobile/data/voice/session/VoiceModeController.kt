@@ -22,6 +22,7 @@ import com.letta.mobile.data.voice.live.call.LiveVoiceSeed
 import com.letta.mobile.data.voice.live.LiveVoiceOutcome
 import com.letta.mobile.data.voice.live.LiveVoicePhase
 import com.letta.mobile.data.voice.loop.VoiceLoop
+import com.letta.mobile.data.voice.loop.VoiceLoopState
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
 import com.letta.mobile.data.voice.output.VoiceSessionControls
 import com.letta.mobile.data.voice.responder.VoiceChatSession
@@ -406,15 +407,11 @@ class VoiceModeController(
         val loopConfig = config.copy(voiceInterrupts = config.voiceInterrupts && set.bargeInByVoice)
         val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
-        val follower = scope.launch {
-            loop.state.collect { state ->
-                mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set))
-                // A device that missed the push is refused on its next turn: it leaves the session, it does not repeat the refusal.
-                if (set.usesHostDevice && state.refusedByHostDevice()) {
-                    offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() })
-                }
-            }
-        }
+        val follower = loop.followIn(
+            scope, set,
+            publish = { state -> mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set)) },
+            leave = { offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() }) },
+        )
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
         // Half-duplex, the ear ignores the microphone while the reply plays: the level reads 0 at
@@ -720,6 +717,22 @@ class VoiceModeController(
         data class Idle(val state: VoiceModeState) : Command
 
         class Close(val done: CompletableDeferred<Unit>) : Command
+    }
+}
+
+/**
+ * Hands each state of this loop to [publish] (collected in [scope]); a host session the host refused for its device calls
+ * [leave], so a device that missed the push leaves the session instead of repeating the refusal with the microphone open.
+ */
+private fun VoiceLoop.followIn(
+    scope: CoroutineScope,
+    set: VoiceEngineSet,
+    publish: (VoiceLoopState) -> Unit,
+    leave: () -> Unit,
+): Job = scope.launch {
+    state.collect { state ->
+        publish(state)
+        if (state.refusedByHostDevice(set.usesHostDevice)) leave()
     }
 }
 
