@@ -416,11 +416,11 @@ class VoiceModeController(
         val loopConfig = config.copy(voiceInterrupts = config.voiceInterrupts && set.bargeInByVoice)
         val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
-        val follower = HostDeviceFollow.launch(
-            loop, scope, set.usesHostDevice,
+        val follower = HostDeviceFollow(
+            usesHostDevice = set.usesHostDevice,
             publish = { state -> mutableState.value = projectLoopState(state, routing.failureGap(setup, route, set)) },
             leave = { offer(Command.Live { if (live?.loop === loop) callSupport.leaveDevice() }) },
-        )
+        ).launch(scope, loop)
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
         // Half-duplex, the ear ignores the microphone while the reply plays: the level reads 0 at
