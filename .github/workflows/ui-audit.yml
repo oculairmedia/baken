@@ -72,9 +72,15 @@ jobs:
             echo "No manifest written." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          python3 - "${OUT}/manifest.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          python3 - "${OUT}" >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json, sys, collections
-          m = json.load(open(sys.argv[1]))
+          from pathlib import Path
+          out = Path(sys.argv[1])
+          capture = out.parent.resolve() / out.name
+          manifest = (capture / "manifest.json").resolve()
+          if not manifest.is_relative_to(capture):
+              raise SystemExit("Capture manifest is outside the capture directory")
+          m = json.loads(manifest.read_text(encoding="utf-8"))
           screens = m["screens"]
           routes = collections.Counter(s["route"] for s in screens)
           print(f"### UI audit capture\n\n{len(screens)} screens, {len(routes)} routes, "
@@ -129,7 +135,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ui-audit-capture-${{ github.run_id }}
-          path: capture
+          path: ${{ runner.temp }}/ui-audit-validation-capture
 
       # A review must cover the screens it was made from: on a pull request, every review it adds
       # or edits is checked against this run's capture.
@@ -137,16 +143,19 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CAPTURE_DIR: ${{ runner.temp }}/ui-audit-validation-capture
         run: |
           set -euo pipefail
-          python scripts/ui-audit/validate_review.py --manifest capture/manifest.json --digest
+          validator=(python scripts/ui-audit/validate_review.py --manifest "${CAPTURE_DIR}/manifest.json" --capture-root "${CAPTURE_DIR}")
+          "${validator[@]}" --digest
           if [[ "${EVENT_NAME}" != pull_request ]]; then
             echo "Reviews are validated on the pull request that adds them." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          mapfile -t reviews < <(git diff --name-only --diff-filter=AM "${BASE_SHA}" HEAD -- 'scripts/ui-audit/reviews/*.json')
+          git diff --name-only -z --no-renames --diff-filter=AMT "${BASE_SHA}" HEAD -- 'scripts/ui-audit/reviews/*.json' > "${RUNNER_TEMP}/ui-audit-reviews"
+          mapfile -d '' -t reviews < "${RUNNER_TEMP}/ui-audit-reviews"
           if [[ ${#reviews[@]} -eq 0 ]]; then
             echo "No review changed on this pull request." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          python scripts/ui-audit/validate_review.py --manifest capture/manifest.json "${reviews[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          "${validator[@]}" --reviews-root scripts/ui-audit/reviews -- "${reviews[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -55,6 +55,7 @@ import com.letta.mobile.sharedui.resources.rows_dismiss
 import com.letta.mobile.sharedui.resources.pending_retry_rejected
 import com.letta.mobile.sharedui.resources.pending_dismiss_rejected
 import com.letta.mobile.ui.chat.ChatColumnMaxWidth
+import com.letta.mobile.ui.chat.surface.timeline.rows.hasWaitingApproval
 import com.letta.mobile.ui.chat.surface.timeline.rows.isUserRole
 import com.letta.mobile.ui.mascot.MascotLoading
 import com.letta.mobile.ui.theme.ChatTimelineDimens
@@ -212,6 +213,9 @@ private fun rememberPagedListFollow(
         val newest = rows.itemAt(rows.leading)
         newest is ChatRenderItem.Single && isUserRole(newest.message.role)
     }
+    val awaitingApproval = remember(rows.identity) {
+        rows.itemAt(rows.leading)?.messagesInOrder()?.hasWaitingApproval() == true
+    }
     return rememberPagedFollow(
         params.presentation,
         PagedFollowInputs(
@@ -220,6 +224,7 @@ private fun rememberPagedListFollow(
             newerHistoryComplete = settled.loadState.prepend.endOfPaginationReached,
             newestKey = newestKey,
             newestIsUserPrompt = newestIsUserPrompt,
+            awaitingApproval = awaitingApproval,
         ),
     )
 }

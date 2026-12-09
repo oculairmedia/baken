@@ -30,6 +30,7 @@ use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 
 use crate::actor::{self, AgentHandle, Command};
+use crate::backend_lease::{BackendJobs, BackendLease};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
@@ -145,6 +146,7 @@ pub(crate) struct Inner<S> {
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
+    pub(crate) backend_jobs: BackendJobs,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -386,6 +388,7 @@ impl<S: Store + 'static> Inner<S> {
 pub struct Node<S: Store + 'static> {
     inner: Arc<Inner<S>>,
     runtime: Option<Runtime>,
+    _backend_lease: BackendLease,
 }
 
 impl<S: Store + 'static> std::fmt::Debug for Node<S> {
@@ -403,13 +406,15 @@ impl<S: Store + 'static> Node<S> {
     ///
     /// # Errors
     ///
-    /// [`NodeError::Stopped`] when the runtime cannot start.
+    /// [`NodeError::Stopped`] when the runtime cannot start, or [`NodeError::Refused`] if the backend
+    /// cannot be locked exclusively.
     pub async fn start(
         config: NodeConfig,
         store: Arc<S>,
         carrier: Arc<dyn Carrier>,
         host: Arc<dyn RuntimeHost>,
     ) -> Result<Self, NodeError> {
+        let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(config.worker_threads.max(1))
             .thread_name("baken-node")
@@ -450,6 +455,7 @@ impl<S: Store + 'static> Node<S> {
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
+            backend_jobs: backend_lease.jobs(),
         });
         let logs = inner.store.read(|txn| txn.logs())?;
         let starter = Arc::clone(&inner);
@@ -464,6 +470,7 @@ impl<S: Store + 'static> Node<S> {
         Ok(Self {
             inner,
             runtime: Some(runtime),
+            _backend_lease: backend_lease,
         })
     }
 

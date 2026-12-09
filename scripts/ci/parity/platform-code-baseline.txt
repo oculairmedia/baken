@@ -148,7 +148,7 @@ android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopSidebarC
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopTimeLabels.kt 22
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopWindowActivationHandler.kt 62
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/avatar/rive/DesktopMascotStills.kt 73
-android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/avatar/rive/DesktopRiveRenderer.kt 42
+android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/avatar/rive/DesktopRiveRenderer.kt 36
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/avatar/rive/RiveDesktopBridge.kt 285
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/canvas/DesktopCanvasHostSync.kt 86
 android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopAppServerChatAdapter.kt 106

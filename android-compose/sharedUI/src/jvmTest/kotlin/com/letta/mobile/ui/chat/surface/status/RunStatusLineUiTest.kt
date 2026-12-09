@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,6 +24,8 @@ import com.letta.mobile.data.runtime.NoticeLevel
 import com.letta.mobile.data.runtime.RuntimeLiveStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /** letta-mobile-bzvro.7 / .8 (F07, F08): the status line above the composer. */
 class RunStatusLineUiTest {
@@ -51,6 +54,42 @@ class RunStatusLineUiTest {
     fun theLoopPhaseIsNamed() = runComposeUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse)) } }
         onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Waiting for the model…")
+    }
+
+    @Test
+    fun waitingForTheModelSetsTheExpectationThatNothingMayArrive() = runComposeUiTest {
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse)) } }
+        onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
+    }
+
+    @Test
+    fun theSpinnerSaysItIsTheLatestReportedPhaseNotProgress() = runComposeUiTest {
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.ExecutingClientTool)) } }
+        onNodeWithTag(RunStatusTestTags.SPINNER)
+            .assertContentDescriptionEquals("This is the latest reported phase, not a live progress indicator.")
+        onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("The conversation may stay quiet until the tool returns.")
+    }
+
+    @Test
+    fun theHintStaysWhileTheCompanionShowsThePhase() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse), companionShowing = true)
+            }
+        }
+        onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
+    }
+
+    @Test
+    fun briefPhasesAndRetriesCarryNoHint() {
+        val retry = LiveRetry(attempt = 2, maxAttempts = 5, delayMs = 4_000L, atEpochMs = 0L)
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.SendingRequest)))
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse)))
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse, retry = retry)))
+        assertNull(phaseHint(RuntimeLiveStatus.Idle))
+        assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)))
+        assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.Unknown)))
     }
 
     @Test

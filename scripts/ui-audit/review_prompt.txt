@@ -8,7 +8,8 @@ For each one the manifest lists the visible actions (label, role, bounds in dp) 
 Your output is a single JSON file that passes:
 
 ```
-python scripts/ui-audit/validate_review.py --manifest <capture>/manifest.json <your-review>.json
+python scripts/ui-audit/validate_review.py --capture-root <capture> --manifest <capture>/manifest.json \
+  --reviews-root scripts/ui-audit/reviews -- <your-review>.json
 ```
 
 Its shape is `scripts/ui-audit/review.schema.json`. The run fails on any skipped screen, unknown target,

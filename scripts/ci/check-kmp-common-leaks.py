@@ -161,11 +161,20 @@ def prune(subdirs):
     subdirs[:] = sorted(name for name in subdirs if name not in PRUNED_DIRS)
 
 
+def source_path(path, root):
+    """Resolve a discovered source without allowing it to leave its scan root."""
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise ValueError(f"Discovered source is outside {root}: {path}")
+    return resolved
+
+
 def common_kotlin_trees(root):
     """Every src/common{Main,Test}/kotlin directory of the tree, without build output."""
-    for folder, subdirs, _ in os.walk(root / "android-compose"):
+    compose = source_path(root / "android-compose", root.resolve())
+    for folder, subdirs, _ in os.walk(compose):
+        directory = source_path(Path(folder), compose)
         prune(subdirs)
-        directory = Path(folder)
         if directory.parts[-3:] in COMMON_TREES:
             yield directory
 
@@ -173,7 +182,8 @@ def common_kotlin_trees(root):
 def common_files(root):
     """All android-compose/**/src/common{Main,Test}/kotlin/**/*.kt — the shared sources."""
     for directory in common_kotlin_trees(root):
-        yield from directory.rglob("*.kt")
+        for path in directory.rglob("*.kt"):
+            yield source_path(path, directory)
 
 
 def check(root, files):

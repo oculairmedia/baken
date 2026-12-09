@@ -24,8 +24,12 @@ fi
 rm -rf "${out}"
 mkdir -p "${out}"
 gh run download "${run}" --pattern 'ui-audit-capture-*' --dir "${out}/dl"
-src="$(dirname "$(ls "${out}"/dl/*/manifest.json | head -1)")"
+shopt -s nullglob
+manifests=("${out}"/dl/*/manifest.json)
+[[ ${#manifests[@]} -eq 1 ]] || { echo "expected one downloaded capture manifest" >&2; exit 1; }
+python3 "${here}/validate_review.py" --capture-root "${out}/dl" --manifest "${manifests[0]}" --digest >/dev/null
+src="$(dirname "${manifests[0]}")"
 mv "${src}"/* "${out}/"
 rm -rf "${out}/dl"
 echo "capture from run ${run} in ${out}"
-python3 "${here}/validate_review.py" --manifest "${out}/manifest.json" --digest
+python3 "${here}/validate_review.py" --capture-root "${out}" --manifest "${out}/manifest.json" --digest
