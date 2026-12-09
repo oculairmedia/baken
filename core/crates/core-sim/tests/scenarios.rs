@@ -1,9 +1,10 @@
 //! The eighteen C1 §9.3 simulator scenarios, one test each (the move crash matrix runs its nine
-//! points inside one test). Every step is followed by the safety check; `quiesce` lets the network
+//! points inside one test), and s19 for the catalog placement copy (catalog-v1 §3.4). Every step is followed by the safety check; `quiesce` lets the network
 //! settle and checks the convergence invariants per component.
 
 use std::collections::BTreeSet;
 
+use core_catalog::model::PlacementCopy;
 use core_log::payload::kind;
 use core_log::prune::FeedRetention;
 use core_log::{Payload, Reason};
@@ -923,6 +924,71 @@ fn s18_recorded_divergence_survives_failover() {
         sim.quiesce().await;
         assert_eq!(sim.holders(AGENT), vec![next]);
         check("after failover");
+    });
+}
+
+/// The placement copy `node`'s holder would write: its canonical epoch's `epoch_open`.
+fn placement_copy(sim: &Sim, node: u8) -> PlacementCopy {
+    let epoch = canonical_epoch(sim, node).expect("a canonical epoch");
+    let analysis = sim.analysis(node, AGENT);
+    let open = analysis
+        .line
+        .iter()
+        .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == epoch)
+        .expect("the canonical epoch_open");
+    PlacementCopy::of_open(open, "sim", 0).expect("an epoch_open copy")
+}
+
+/// Every live node's copy verifies to its canonical epoch and names the holder of record; a
+/// copy whose signer is not the claimant never verifies.
+fn check_copies(sim: &Sim, live: &[u8], holder: u8) -> PlacementCopy {
+    let copies: Vec<PlacementCopy> = live.iter().map(|n| placement_copy(sim, *n)).collect();
+    for (node, copy) in live.iter().zip(&copies) {
+        assert_eq!(
+            copy.verify(AGENT),
+            canonical_epoch(sim, *node),
+            "node {node}"
+        );
+        assert_eq!(
+            copy.holder,
+            core_sim::model::node_id(holder).to_hex(),
+            "node {node}"
+        );
+        let mut forged = copy.clone();
+        forged.signer = core_sim::model::node_id(if holder == 1 { 2 } else { 1 }).to_hex();
+        assert_eq!(forged.verify(AGENT), None, "node {node}: forged signer");
+        assert_eq!(
+            copy.verify("agent-other"),
+            None,
+            "node {node}: another agent's log"
+        );
+    }
+    copies[0].clone()
+}
+
+#[test]
+fn s19_placement_copy_follows_the_log() {
+    run(19, &desktops(3), 1, |sim| async move {
+        members(&sim, &[2, 3], &fast());
+        sim.create_agent(1, AGENT).expect("genesis");
+        sim.quiesce().await;
+        let genesis = check_copies(&sim, &[1, 2, 3], 1);
+        sim.move_agent(1, AGENT, 2).expect("move");
+        sim.advance(10_000).await;
+        sim.quiesce().await;
+        let moved = check_copies(&sim, &[1, 2, 3], 2);
+        assert!(
+            moved.verify(AGENT) > genesis.verify(AGENT),
+            "a move raises the epoch"
+        );
+        sim.crash(2);
+        sim.advance(3 * MIN).await;
+        let holder = sim.holders(AGENT)[0];
+        assert_ne!(holder, 2);
+        sim.quiesce().await;
+        let failover = check_copies(&sim, &[1, 3], holder);
+        // The reader's max rule: the failover copy beats the stale copy a lagging reader holds.
+        assert!(failover.verify(AGENT) > moved.verify(AGENT));
     });
 }
 

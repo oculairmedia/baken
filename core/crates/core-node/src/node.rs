@@ -62,6 +62,9 @@ pub enum NodeError {
     /// stored under another id, or belongs to another constellation. Start fails with it.
     #[error("membership log: {0}")]
     Membership(String),
+    /// The catalog failed (the reason).
+    #[error("catalog: {0}")]
+    Catalog(String),
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,
@@ -407,7 +410,7 @@ impl<S: Store + 'static> Inner<S> {
 
 /// A Baken node.
 pub struct Node<S: Store + 'static> {
-    inner: Arc<Inner<S>>,
+    pub(crate) inner: Arc<Inner<S>>,
     runtime: Option<Runtime>,
     _backend_lease: BackendLease,
 }
@@ -473,7 +476,7 @@ async fn start_catalog<S: Store + 'static>(
         .map_err(|_| NodeError::Stopped)
 }
 
-/// Resumes one actor per agent log the store already holds.
+/// Opens the catalog root, then resumes one actor per agent log the store already holds.
 async fn resume_actors<S: Store + 'static>(
     runtime: &Runtime,
     inner: &Arc<Inner<S>>,
@@ -482,6 +485,7 @@ async fn resume_actors<S: Store + 'static>(
     let starter = Arc::clone(inner);
     runtime
         .spawn(async move {
+            let _ = starter.open_catalog_root().await;
             for log_id in logs {
                 starter.actor(log_id).send(Command::Resume);
             }
@@ -554,7 +558,7 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Runs `future` on the node's runtime and waits for it from any executor.
-    async fn on_node<T: Send + 'static>(
+    pub(crate) async fn on_node<T: Send + 'static>(
         &self,
         future: impl std::future::Future<Output = T> + Send + 'static,
     ) -> Result<T, NodeError> {

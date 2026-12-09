@@ -638,17 +638,41 @@ fn agent(header: Header, root: &Value, ctx: &ViewContext<'_>, mut v: Validator) 
     }
 }
 
-/// A verified placement copy's epoch and holder.
-fn verify_placement(agent: &str, copy: &Value) -> Option<Epoch> {
-    let record = bytes_of(&copy["record"])?;
-    let sig = <[u8; 64]>::try_from(bytes_of(&copy["sig"])?).ok()?;
-    let entry = SignedEntry::from_parts(&record, &sig).ok()?;
+/// The epoch a placement copy proves (§3.4): `record` decodes as an `epoch_open` header of
+/// `agent`'s log, `signer` is its epoch claimant and `sig` verifies. `None` when any check fails.
+#[must_use]
+pub fn verify_copy(agent: &str, record: &[u8], sig: &[u8], signer: &str) -> Option<Epoch> {
+    let sig = <[u8; 64]>::try_from(sig).ok()?;
+    let entry = SignedEntry::from_parts(record, &sig).ok()?;
     let header = entry.header();
-    let signer = copy["signer"].as_str()?;
     (header.kind == kind::EPOCH_OPEN
         && header.log_id == core_log::hashes::log_id(&AgentId::new(agent))
         && header.epoch.claimant.to_hex() == signer)
         .then_some(header.epoch)
+}
+
+/// The highest verified epoch among the conflicting placement copies in an agent document's
+/// canonical JSON, or `None` when no copy verifies.
+#[must_use]
+pub fn verified_placement(root: &Value) -> Option<Epoch> {
+    let agent = root.get("agentId")?.as_str()?;
+    root.get("placement")
+        .map(values_of)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|copy| copy.is_object())
+        .filter_map(|copy| verify_placement(agent, &resolve(copy)))
+        .max()
+}
+
+/// A verified placement copy's epoch.
+fn verify_placement(agent: &str, copy: &Value) -> Option<Epoch> {
+    verify_copy(
+        agent,
+        &bytes_of(&copy["record"])?,
+        &bytes_of(&copy["sig"])?,
+        copy["signer"].as_str()?,
+    )
 }
 
 fn placement(
