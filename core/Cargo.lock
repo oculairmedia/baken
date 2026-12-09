@@ -862,6 +862,7 @@ dependencies = [
  "async-trait",
  "bytes",
  "core-carrier",
+ "core-catalog",
  "core-log",
  "core-membership",
  "core-placement",

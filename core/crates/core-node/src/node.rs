@@ -58,6 +58,9 @@ pub enum NodeError {
     /// The request was refused (the reason).
     #[error("refused: {0}")]
     Refused(String),
+    /// The catalog failed (the reason).
+    #[error("catalog: {0}")]
+    Catalog(String),
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,
@@ -386,7 +389,7 @@ impl<S: Store + 'static> Inner<S> {
 
 /// A Baken node.
 pub struct Node<S: Store + 'static> {
-    inner: Arc<Inner<S>>,
+    pub(crate) inner: Arc<Inner<S>>,
     runtime: Option<Runtime>,
     _backend_lease: BackendLease,
 }
@@ -461,6 +464,7 @@ impl<S: Store + 'static> Node<S> {
         let starter = Arc::clone(&inner);
         runtime
             .spawn(async move {
+                let _ = starter.open_catalog_root().await;
                 for log_id in logs {
                     starter.actor(log_id).send(Command::Resume);
                 }
@@ -488,7 +492,7 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Runs `future` on the node's runtime and waits for it from any executor.
-    async fn on_node<T: Send + 'static>(
+    pub(crate) async fn on_node<T: Send + 'static>(
         &self,
         future: impl std::future::Future<Output = T> + Send + 'static,
     ) -> Result<T, NodeError> {

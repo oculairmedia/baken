@@ -431,6 +431,7 @@ impl<S: Store + 'static> Actor<S> {
             .map_err(|_| NodeError::Stopped)??;
         self.inner.host.start(&runtime).await?;
         self.holder = Some(holder);
+        self.inner.copy_placement(self.log_id);
         self.write_checkpoint()
     }
 

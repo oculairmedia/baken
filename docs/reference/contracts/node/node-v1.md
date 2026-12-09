@@ -120,8 +120,32 @@ refused during a move's quiesce is refused by construction.
 - N-21 I6 parity is `letta-code@<version>+lcp:<sha256 hex of the sorted patch ids joined by "\n">`, with `unknown` for
   either part the host cannot see.
 
-## 7. Not in v1 (open)
+## 7. The catalog placement copy
 
-The holder's self-fence (P-43) and manual takeovers under a quorum, writing the catalog placement copy,
-`materialize_branch`, payloads by hash over `baken/blob/1`, pushes on the session's push lane, and cleaning up an old
+The log stays authoritative (catalog-v1 §0); the copy only lets any node list agents and their holders from the catalog.
+
+- N-22 The constellation root: the node that issued C1's genesis op materializes the root document at the id genesis
+  names (`catalog_root`), at start, when its store holds no copy: the genesis change of `baken.catalog.constellation/1`
+  with `constellationId` the genesis op id, `createdAtMs` the genesis `ts_ms`, `meta.name` the genesis label, written
+  under a fixed actor (the first 16 bytes of `blake3("baken.catalog.genesis " ‖ constellation id hex)`) so a re-run
+  yields the same change. After a `catalog_root_move` the rollover writer owns the new root. Every other node registers
+  the root id at start and finds it over sync.
+- N-23 The writer: whenever a node becomes holder (genesis, move target, failover claim, restart resume) and may
+  append (F4), it writes the `active` PlacementCopy of the current epoch's `epoch_open` (header and signature verbatim,
+  `prevHolder` the claimant of `prior_epoch`) into the agent document, in one transaction that first reads the
+  document and skips the write when a verified copy at or above that epoch is already there (catalog-v1 §6.1). A fenced
+  or former holder writes nothing; the new holder's copy supersedes its own. Failed writes retry with backoff
+  (200 ms to 5 s, 10 tries) and are then dropped; placement never waits on the catalog.
+- N-24 The agent document: the holder writes the document the constellation directory lists for the agent
+  (`agents[a].docUrl`). When none is listed it creates one and lists it (`kind: standard`, `name` the agent id until the
+  shell sets it). Two creators racing are resolved by catalog-v1 §5 (`docUrl`: lowest id wins, the other is
+  superseded); readers read both.
+- N-25 The reader: `Node::catalog_placements` finds the root, registers every document it lists (catalog-v1 §2
+  registry), and returns each listed agent with its PlacementView: the highest verified copy across the winning and
+  superseded documents, with `effective` maxed with the node's own log as the high-water mark.
+
+## 8. Not in v1 (open)
+
+The holder's self-fence (P-43) and manual takeovers under a quorum, `handoff`/`released` placement copy states,
+creating the shell document, `materialize_branch`, payloads by hash over `baken/blob/1`, pushes on the session's push lane, and cleaning up an old
 copy of an agent left in the backend after a takeover.
