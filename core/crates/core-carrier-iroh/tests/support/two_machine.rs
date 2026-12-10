@@ -185,10 +185,9 @@ async fn authenticate_then_check(dialed: &mut DialedLink, token: &str) -> Result
         .map_err(|error| format!("finish the request: {error}"))?;
     let response = call.source.recv().await.ok_or("no health.check response")?;
     let response = parse(&response);
-    if response["type"] == "admin_rpc_response"
-        && response["request_id"] == "two-2"
-        && response["success"] == true
-    {
+    let answers_the_call =
+        response["type"] == "admin_rpc_response" && response["request_id"] == "two-2";
+    if answers_the_call && response["success"] == true {
         Ok(())
     } else {
         Err(format!("health.check failed: {response}"))
