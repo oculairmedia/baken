@@ -6,7 +6,6 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AgentAdminHandlers
 import com.letta.mobile.data.controller.node.iroh.FakeNativeClient
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
-import com.letta.mobile.data.controller.node.iroh.LocalBackendFixtureStore
 import com.letta.mobile.data.controller.node.iroh.NativeReadTiers
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
@@ -23,6 +22,9 @@ import com.letta.mobile.util.textOrNull
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -61,16 +63,30 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
         InMemorySecureSettingsStore().withDevicePins(),
     )
 
-    /** A device's channel transport to a host of [size] agents, paired with [scope] (null = unscoped). */
-    private fun source(size: Int, scope: Set<String>?): IrohAdminRpcAgentSource {
+    private fun row(n: Int, hidden: Boolean): JsonObject = buildJsonObject {
+        put("id", "agent-$n")
+        put("name", "A$n")
+        if (hidden) put("hidden", true)
+        // Newest run first: agent-1 ran least recently, so it is last in the App Server's order.
+        put("last_run_completion", java.time.Instant.parse("2026-11-01T00:00:00Z").plusSeconds(n * 60L).toString())
+    }
+
+    /** A device's channel transport to a host of [size] agent files, of which agents 1..[visible] are listed and the rest hidden. */
+    private fun source(size: Int, visible: Int, scope: Set<String>?): IrohAdminRpcAgentSource {
         val dir = kotlin.io.path.createTempDirectory("scoped-sweep").toFile().also { root = it }
-        (1..size).forEach { LocalBackendFixtureStore.writeAgent(dir, "agent-$it", name = "A$it") }
+        val rows = (1..size).map { row(it, hidden = it > visible) }
+        rows.forEach { agent ->
+            val id = agent.getValue("id").jsonPrimitive.content
+            val hidden = if (agent["hidden"] != null) ""","hidden":true""" else ""
+            File(dir, "agents/$id.json").apply { parentFile.mkdirs() }
+                .writeText("""{"id":"$id","name":"A","model":"lmstudio/opus-4-7","model_settings":{}$hidden}""")
+        }
         val router = AdminRpcRouter()
         AgentAdminHandlers.register(
             router,
             controller = null,
             tiers = NativeReadTiers(
-                nativeClient = FakeNativeClient(agentRosterSize = size),
+                nativeClient = FakeNativeClient(agentRows = rows),
                 localBackendStore = LocalBackendAdminStore(dir, lmstudioBaseUrl = "http://e/v1"),
             ),
         )
@@ -101,9 +117,11 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
 
     @Test
     fun sweepOfADeviceScopedPastTheFirstPageEndsCompleteWithMatchingCount() = runTest {
-        val agents = source(size = 434, scope = setOf("agent-400")).listAgents()
+        // The live host: 434 agent files, 147 listed, the rest hidden. agent-1 ran least recently, so it is the
+        // 147th listed agent: page 3 of the host's order, and the only agent this device may see.
+        val agents = source(size = 434, visible = 147, scope = setOf("agent-1")).listAgents()
 
-        assertEquals(listOf("agent-400"), agents.map { it.id.value })
+        assertEquals(listOf("agent-1"), agents.map { it.id.value })
         assertEquals("shortPage", event("roster.sweepStopped").attrs["stop"]?.textOrNull)
         val completeness = event("roster.completeness")
         assertEquals("match", completeness.attrs["completeness"]?.textOrNull)
@@ -113,7 +131,7 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
 
     @Test
     fun sweepOfAnUnscopedDeviceStillPagesTheWholeRosterAndMatches() = runTest {
-        val agents = source(size = 120, scope = null).listAgents()
+        val agents = source(size = 120, visible = 120, scope = null).listAgents()
 
         assertEquals(120, agents.size)
         val completeness = event("roster.completeness")

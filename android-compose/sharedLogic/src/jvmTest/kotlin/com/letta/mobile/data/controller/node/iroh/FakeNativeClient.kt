@@ -68,7 +68,8 @@ internal class FakeNativeClient(
             AppServerInboundFrame.AgentListResponse(
                 requestId = command.requestId,
                 success = true,
-                agents = agentRows?.let { rows -> JsonArray(rows.filterNot(::isHiddenAgentRecord).take(limit)) }
+                agents = agentRows
+                    ?.let { rows -> JsonArray(rows.filterNot(::isHiddenAgentRecord).sortedByDescending(::lastRunOf).take(limit)) }
                     ?: buildJsonArray {
                         (1..minOf(limit, agentRosterSize)).forEach { n ->
                             add(buildJsonObject { put("id", "agent-$n"); put("name", "A$n") })
@@ -99,6 +100,13 @@ internal class FakeNativeClient(
                 success = false,
                 error = "Agent ${command.agentId} not found",
             )
+
+    /**
+     * letta-code 0.34.70 `listAgents` sorts newest run first (`last_run_completion`, the default conversation's
+     * last message time); an agent with none sorts last, and ties keep their stored order.
+     */
+    private fun lastRunOf(row: kotlinx.serialization.json.JsonObject): String =
+        (row["last_run_completion"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
 
     /** letta-code `isHiddenLocalAgentRecord`: `hidden: true`, or unset with the `role:subagent` tag. */
     private fun isHiddenAgentRecord(row: kotlinx.serialization.json.JsonObject): Boolean =

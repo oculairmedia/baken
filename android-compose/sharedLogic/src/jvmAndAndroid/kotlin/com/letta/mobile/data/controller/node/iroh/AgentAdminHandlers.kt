@@ -264,16 +264,17 @@ object AgentAdminHandlers {
     }
 
     /**
-     * What a device may know of the roster size: the host's [count] for an unscoped device, else the
-     * number of its in-scope agents that exist, which is what agent.list serves it. An empty store is
-     * checked first because [LocalBackendAdminStore.agentExists] answers true when there is no agents directory.
+     * The size of the roster a device may know of: the host's [count] for an unscoped device, else the
+     * number of its in-scope agents that exist and are listed, which is what agent.list serves it. Hidden
+     * agents are never listed (the App Server drops them), so they are not counted either. An empty store
+     * is answered first because [LocalBackendAdminStore.agentExists] says true when there is no agents directory.
      */
-    private fun scopedCount(store: LocalBackendAdminStore, count: Int, scope: Set<String>?): Int =
-        when {
-            scope == null -> count
-            count == 0 -> 0
-            else -> scope.count(store::agentExists)
-        }
+    private fun scopedCount(store: LocalBackendAdminStore, count: Int, scope: Set<String>?): Int {
+        if (scope == null) return count
+        if (count == 0) return 0
+        val hidden = store.hiddenAgentIds() ?: adminError("agent.count could not read the local backend agent store")
+        return scope.count { agent -> agent !in hidden && store.agentExists(agent) }
+    }
 
     /**
      * `agent.context` is served from the on-disk local backend store.
