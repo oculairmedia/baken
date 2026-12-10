@@ -1,6 +1,5 @@
 package com.letta.mobile.architecture
 
-import com.tngtech.archunit.core.importer.ClassFileImporter
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -9,9 +8,9 @@ import org.junit.jupiter.api.Test
 /**
  * No shell code depends on the carrier type. A shell attaches to every node through the carrier SPI and `NodeSession`,
  * whether the node runs in this process or across Iroh. Only the carriers, the node's composition (`data.node`) and the
- * in-process node host (`data.node.embedded`), all in sharedLogic, hold or name a concrete carrier. The sharedLogic
- * checks read bytecode, so a carrier reached through an inferred type or a same-package reference counts; the source
- * check covers every module and source set by the qualified names and imports it writes.
+ * in-process node host (`data.node.embedded`), all in sharedLogic, hold, declare or name a concrete carrier. The
+ * sharedLogic checks read bytecode, so a carrier reached through an inferred type or a same-package reference counts;
+ * the source checks cover every module and source set by the names it writes and the supertypes it declares.
  */
 class CarrierIsolationTest {
     @Test
@@ -37,25 +36,22 @@ class CarrierIsolationTest {
 
     @Test
     fun `no production source outside the node's composition names a concrete carrier`() {
-        val files = KotlinSourcePolicy.productionSourceRoots(projectRoot).flatMap { root ->
-            root.walkTopDown().filter { it.isFile && it.extension == "kt" && !KotlinSourcePolicy.isGenerated(it.toPath()) }
-        }
-        val paths = files.map { projectRoot.relativize(it.toPath().toAbsolutePath().normalize()).invariantSeparatorsPathString }
-        val unscanned = SHELL_MODULES.filter { module -> paths.none { it.startsWith("android-compose/$module/src/") } }
-        check(unscanned.isEmpty()) { "the source scan must cover every shell module; it read nothing from $unscanned" }
-
-        val violations = files.zip(paths).flatMap { (file, path) -> hits(file, path) }.sorted()
+        val violations = shellSources.flatMap { (file, path) ->
+            PRODUCTION.sourceHits(file.readText(), concreteCarriers).map { "$path: names $it" }
+        }.sorted()
         check(violations.isEmpty()) {
             "Shell code must reach a node through the carrier SPI, never a concrete carrier:\n" + violations.joinToString("\n")
         }
     }
 
-    private fun hits(file: File, path: String): List<String> {
-        val text = file.readText()
-        val packageName = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
-        // The exemption belongs to the node's own module: another module declaring a composition package is a shell.
-        if (path.startsWith(COMPOSITION_MODULE) && PRODUCTION.mayName(packageName)) return emptyList()
-        return PRODUCTION.sourceHits(text, concreteCarriers).map { "$path: names $it" }
+    @Test
+    fun `no production source outside the node's composition declares a carrier`() {
+        val paths = shellSources.toMap()
+        val violations = PRODUCTION.sourceImplementers(paths.keys.toList(), carrierTypes)
+            .map { (file, what) -> "${paths.getValue(file)}: $what" }.sorted()
+        check(violations.isEmpty()) {
+            "Only the carrier packages and the node's composition implement the carrier SPI:\n" + violations.joinToString("\n")
+        }
     }
 
     private companion object {
@@ -89,6 +85,22 @@ class CarrierIsolationTest {
 
         val projectRoot: Path = Path.of(requireNotNull(System.getProperty("architecture.projectRoot"))).toAbsolutePath().normalize()
 
+        /**
+         * Every production Kotlin source outside the node's composition, with its project-relative path. The composition
+         * exemption belongs to the node's own module: another module declaring a composition package is a shell.
+         */
+        val shellSources: List<Pair<File, String>> by lazy {
+            val files = KotlinSourcePolicy.productionSourceRoots(projectRoot).flatMap { root ->
+                root.walkTopDown().filter { it.isFile && it.extension == "kt" && !KotlinSourcePolicy.isGenerated(it.toPath()) }
+            }
+            val all = files.map { it to projectRoot.relativize(it.toPath().toAbsolutePath().normalize()).invariantSeparatorsPathString }
+            val unscanned = SHELL_MODULES.filter { module -> all.none { (_, path) -> path.startsWith("android-compose/$module/src/") } }
+            check(unscanned.isEmpty()) { "the source scan must cover every shell module; it read nothing from $unscanned" }
+            all.filterNot { (file, path) ->
+                path.startsWith(COMPOSITION_MODULE) && PRODUCTION.mayName(PACKAGE.find(file.readText())?.groupValues?.get(1).orEmpty())
+            }
+        }
+
         /** sharedLogic's JVM classes (commonMain, jvmAndAndroid and jvmMain compiled), read once for every check. */
         val classFiles: List<CarrierBoundary.ClassFile> by lazy {
             val classesDir = projectRoot.resolve("android-compose/sharedLogic/build/classes/kotlin/jvm/main")
@@ -96,10 +108,13 @@ class CarrierIsolationTest {
             readClassFiles(classesDir)
         }
 
-        /** Found by ArchUnit from the candidate classes alone, so it reads a few hundred classes, not the module. */
+        /** The carrier types, found by ArchUnit from candidate classes alone, so it reads a few hundred classes. */
+        val carrierClasses by lazy { PRODUCTION.importCarrierTypes(classFiles) }
+
+        val carrierTypes: Set<String> by lazy { PRODUCTION.carrierTypeNames(carrierClasses) }
+
         val concreteCarriers: Set<String> by lazy {
-            val candidates = ClassFileImporter().importPaths(PRODUCTION.carrierCandidates(classFiles))
-            PRODUCTION.concreteCarriers(candidates).also { found ->
+            PRODUCTION.concreteCarriers(carrierClasses).also { found ->
                 check(found.containsAll(KNOWN_CARRIERS)) { "the carrier scan found $found, which misses some of $KNOWN_CARRIERS" }
             }
         }
