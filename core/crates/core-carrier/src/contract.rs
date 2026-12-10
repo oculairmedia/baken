@@ -1,11 +1,12 @@
 //! The node-carrier v1 contract suite, runnable against any [`Carrier`].
 //!
-//! Each scenario of the shared fixture (`contracts/node-carrier/v1.json`, the file the Kotlin
-//! suite reads) runs from both ends at once: a scripted shell dials through the carrier under test
-//! and a scripted node, served by the same carrier, matches every frame it receives exactly. The
-//! shell sends the frames the fixture lists, byte for byte as serialized here, so the node's exact
-//! text comparison checks carrier rule 1 (frames unchanged). The rule tests that need no fixture
-//! follow the Kotlin suite's names.
+//! Each scenario of the shared fixture
+//! (`android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`, the file
+//! the Kotlin suite reads) runs from both ends at once: a scripted shell dials through the carrier
+//! under test and a scripted node, served by the same carrier, matches every frame it receives
+//! exactly. The shell sends the frames the fixture lists, byte for byte as serialized here, so the
+//! node's exact text comparison checks carrier rule 1 (frames unchanged). The rule tests that need
+//! no fixture follow the Kotlin suite's names.
 //!
 //! A carrier plugs in with a [`ContractHarness`] and [`node_carrier_contract_tests!`]:
 //!

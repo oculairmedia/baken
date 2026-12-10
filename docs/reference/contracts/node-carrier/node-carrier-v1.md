@@ -6,9 +6,9 @@ the Iroh carrier (`IrohNodeCarrier`). The node serves every peer through the car
 App Server connection it accepts to the Iroh carrier's node end (`serveIrohNodePeer`) and serves that link through
 the same `NodeConnectionWire` as the in-process shell's, so one node protocol code path serves every carrier, with
 the wire unchanged for existing Iroh clients. All three runs of the suite are part of the default
-`:sharedLogic:jvmTest`, the Iroh one over relay-less loopback endpoints. The desktop's shell attaches to its own node
-through `NodeSession` over the in-process carrier; a shell attaching to a remote node still dials it through
-`IrohAppServerTransport` until the shell migration.**
+`:sharedLogic:jvmTest`, the Iroh one over endpoints bound to 127.0.0.1 with no relay and no address lookup. The
+desktop's shell attaches to its own node through `NodeSession` over the in-process carrier; a shell attaching to a
+remote node still dials it through `IrohAppServerTransport` until the shell migration.**
 
 Code: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/node/carrier/`.
 Fixture: `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`.
@@ -179,13 +179,15 @@ and the rule tests that need no fixture:
   frame (1.5 MiB) arrives whole and unchanged.
 - `aTransportLossIsLost` (rule 7): the harness drops the transport under an open link (`NodeCarrierEndpoint.sever`)
   and both ends see `NodeLinkClosure.LOST`. A carrier whose transport a test cannot drop passes `sever = null` and
-  says why in its test; the suite then skips only this test.
+  overrides this test to skip it (reported as skipped, never as passed), saying why; a null `sever` without the
+  override fails.
 
 When the scripted node sees a frame that does not match the script, its mismatch text is the failure message, whatever
 the shell's end reported (usually `Closed` with `4900 contract_mismatch`).
 
 The suite proves the transport and the session. That the real node serves the same frames is proven separately, by
-running the real node behind the in-process carrier (`InProcessNodeRealNodeTest`), by the existing Iroh client and
+running the real node behind the in-process carrier (`InProcessNodeRealNodeTest`), by a `NodeSession` over the Iroh
+carrier against the endpoint `NodeComposition` builds (`NodeCompositionIrohRouteTest`), by the existing Iroh client and
 host tests running against the endpoint's carrier route, and by the existing `WireContractsTest`.
 
 ## How each carrier maps onto the SPI
@@ -241,11 +243,11 @@ host tests running against the endpoint's carrier route, and by the existing `Wi
 - **Wraps**: `IrohFrameCodec`, the dial path of `IrohAppServerTransport` / `IrohDialer`, `IrohNodeEndpoint`'s accept
   loop, `IrohDiagnostics`.
 - **Suite**: a `jvmTest` subclass binds two loopback Iroh endpoints, wraps each accepted connection as a
-  `NodePeerLink` handed to the suite's acceptor, and dials with the carrier. Both endpoints bind with relays disabled
-  and the minimal preset (no address lookup or publishing) and are used only once they report a direct address; the
-  carrier dials the node's loopback sockets. Nothing leaves the machine, so the subclass runs with no opt-in.
-  `unreachable` is a well-formed address of a node id nobody binds. It passes `sever = null`: every way a test can end
-  an Iroh connection is an application close, never a silent loss.
+  `NodePeerLink` handed to the suite's acceptor, and dials with the carrier. Both endpoints bind 127.0.0.1 with relays
+  disabled and the minimal preset (no address lookup or publishing) and are used only once they report their loopback
+  socket, which is the only address the carrier dials. Nothing leaves 127.0.0.1, so the subclass runs with no opt-in.
+  `unreachable` is a well-formed address of a node id nobody binds. It passes `sever = null` and skips
+  `aTransportLossIsLost`: every way a test can end an Iroh connection is an application close, never a silent loss.
 
 ## Out of scope for v1
 
