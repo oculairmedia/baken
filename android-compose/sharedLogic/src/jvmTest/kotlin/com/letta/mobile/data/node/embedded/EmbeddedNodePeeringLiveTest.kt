@@ -23,6 +23,7 @@ import com.letta.mobile.data.node.carrier.NodeOpenRequest
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.carrier.NodeSession
 import com.letta.mobile.data.node.carrier.iroh.IrohNodeCarrier
+import com.letta.mobile.data.repository.iroh.AdminRpcMethod
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.BackendId
@@ -116,7 +117,7 @@ class EmbeddedNodePeeringLiveTest {
     private val appServer: AppServerController = object : AppServerController by FakeAppServerController() {
         override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = flow {
             received.complete(command)
-            emit(remote(assistant(turnSpec.text("reply"))))
+            emit(remote(assistantReply()))
             emit(remote(stop()))
             emit(lifecycle())
         }
@@ -159,7 +160,7 @@ class EmbeddedNodePeeringLiveTest {
                 val shell = NodeSession.open(local, NodeOpenRequest(local.address, NodeCredential.CarrierIdentity), scope)
                 val claim = fixture.getValue("claim").jsonObject
                 val mint = claim.getValue("mint").jsonObject
-                val minted = call(shell, mint.text("method"), mint.getValue("params").jsonObject).jsonObject
+                val minted = call(shell, AdminRpcMethod(mint.text("method")), mint.getValue("params").jsonObject).jsonObject
                 say("claim: the shell in the node's process minted invite ${minted.text("invite_id")}, no token or terminal step")
 
                 scope.launch { peering.offer(node, endpoint) }
@@ -180,7 +181,7 @@ class EmbeddedNodePeeringLiveTest {
                 val redeem = NodeOpenRequest(address, NodeCredential.Token(minted.text("invite")))
                 val device = NodeSession.open(carrier, redeem, scope)
                 assertTrue(device.capabilities.paired, "redeeming the invite pairs the device: ${device.capabilities}")
-                val linked = call(shell, "pair.peer.list", null).jsonArray.map { it.jsonObject }
+                val linked = call(shell, PEER_LIST, null).jsonArray.map { it.jsonObject }
                 val listedAs = fixture.getValue("link").jsonObject.getValue("then_listed").jsonObject.text("name")
                 val row = linked.single { it.text("name") == listedAs }
                 val deviceId = row.text("nodeId")
@@ -189,14 +190,14 @@ class EmbeddedNodePeeringLiveTest {
                 val reply = runTurn(device)
                 say("turn: the device sent \"${turnSpec.text("input")}\" and the node's runtime answered \"$reply\"")
 
-                val revoked = call(shell, "pair.peer.revoke", buildJsonObject { put("node_id", deviceId) })
+                val revoked = call(shell, PEER_REVOKE, buildJsonObject { put("node_id", deviceId) })
                 assertEquals(fixture.getValue("revoke").jsonObject.getValue("result"), revoked)
                 val closure = device.closure.first { it != null }
                 assertEquals(NodeLinkClosure.PEER_REVOKED, closure, "revoking disconnects the live device")
                 say("revoke: the shell revoked the device; its link closed ${closure?.code} ${closure?.reason}")
 
                 assertEquals(NodeCarrierFailure.AuthRejected("pairing_required"), refusal(carrier, address))
-                assertEquals(emptyList<JsonElement>(), call(shell, "pair.peer.list", null).jsonArray.toList())
+                assertEquals(emptyList<JsonElement>(), call(shell, PEER_LIST, null).jsonArray.toList())
                 say("redial: the revoked device is refused (pairing_required) and nobody is paired")
             }
         } finally {
@@ -218,9 +219,9 @@ class EmbeddedNodePeeringLiveTest {
     private suspend fun runTurn(device: NodeSession): String {
         val pushes = Channel<NodeFrame>(Channel.UNLIMITED)
         scope.launch { device.inbound.collect { if (it.lane == NodeLane.PUSH) pushes.send(it.frame) } }
-        val started = device.request(runtimeStart(device.nextRequestId())).json
+        val started = device.request(runtimeStart(device)).json
         assertEquals(true, started["success"]?.jsonPrimitive?.boolean, "$started")
-        val accepted = device.request(input(device.nextRequestId())).json
+        val accepted = device.request(input(device)).json
         assertEquals("input_accepted", accepted.text("type"), "$accepted")
         val seen = mutableMapOf<String, JsonObject>()
         val expected = turnSpec.getValue("expect_deltas").jsonArray.map { it.jsonPrimitive.content }
@@ -234,8 +235,8 @@ class EmbeddedNodePeeringLiveTest {
         return seen.getValue("assistant_message").text("content")
     }
 
-    private suspend fun call(session: NodeSession, method: String, params: JsonObject?): JsonElement {
-        val reply = session.adminRpc(method, params).json
+    private suspend fun call(session: NodeSession, method: AdminRpcMethod, params: JsonObject?): JsonElement {
+        val reply = session.adminRpc(method.value, params).json
         assertEquals(true, reply["success"]?.jsonPrimitive?.boolean, "$method: $reply")
         return checkNotNull(reply["result"]) { "$method returned no result: $reply" }
     }
@@ -250,19 +251,19 @@ class EmbeddedNodePeeringLiveTest {
             AppServerRuntimeScope(agent, conversation),
         )
 
-    private fun runtimeStart(requestId: String) = NodeFrame(
+    private fun runtimeStart(device: NodeSession) = NodeFrame(
         buildJsonObject {
             put("type", "runtime_start")
-            put("request_id", requestId)
+            put("request_id", device.nextRequestId())
             put("agent_id", agent)
             put("conversation_id", conversation)
         },
     )
 
-    private fun input(requestId: String) = NodeFrame(
+    private fun input(device: NodeSession) = NodeFrame(
         buildJsonObject {
             put("type", "input")
-            put("request_id", requestId)
+            put("request_id", device.nextRequestId())
             put("runtime", runtimeJson)
             put(
                 "payload",
@@ -303,10 +304,10 @@ class EmbeddedNodePeeringLiveTest {
         }
     }
 
-    private fun assistant(text: String) = streamDelta {
+    private fun assistantReply() = streamDelta {
         put("message_type", "assistant_message")
         put("message_id", "msg-peering")
-        put("content", text)
+        put("content", turnSpec.text("reply"))
     }
 
     private fun stop() = streamDelta {
@@ -331,6 +332,8 @@ class EmbeddedNodePeeringLiveTest {
 
     private companion object {
         const val RUN = "run-peering"
+        val PEER_LIST = AdminRpcMethod("pair.peer.list")
+        val PEER_REVOKE = AdminRpcMethod("pair.peer.revoke")
         val TEST_TIMEOUT = 60.seconds
         val DIAL_TIMEOUT = 10.seconds
         val TEARDOWN_TIMEOUT = 10.seconds
