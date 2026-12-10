@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +115,8 @@ class IrohNodeEndpoint(
         appServerConnections[remoteId].orEmpty().forEach { it.revokeSession() }
     }
 
+    /** The bound endpoint; read from other threads (a dial hint, a canvas host id) while a background bind sets it. */
+    @Volatile
     private var endpoint: Endpoint? = null
     private var acceptJob: Job? = null
     private var _adminRpcRouter: AdminRpcRouter? = null
@@ -350,10 +353,15 @@ class IrohNodeEndpoint(
         return ticket.toString()
     }
 
+    /**
+     * Binds this endpoint and returns once it can be dialled. A bind that never gets there (its caller is cancelled
+     * while it waits, or waiting fails) releases its socket and identity before it ends, so the same identity can bind
+     * again at once.
+     */
     suspend fun create() {
         require(endpoint == null) { "IrohNodeEndpoint already created" }
         val relayMode = IrohRelayConfigMapper.toRelayMode(relayConfig)
-        endpoint = Endpoint.bind(
+        val ep = Endpoint.bind(
             EndpointOptions(
                 preset = object : Preset {
                     override fun apply(builder: EndpointBuilder) {
@@ -365,11 +373,22 @@ class IrohNodeEndpoint(
                 alpns = listOf(alpn) + canvasRelay?.alpns.orEmpty() + protocolHandlers.map { it.alpn },
                 relayMode = relayMode,
             )
-        ).also { ep ->
+        )
+        var dialable = false
+        try {
             awaitDialable(ep)
-            attachWatchers(ep)
-            emitEndpointStatus(ep, "online")
+            dialable = true
+        } finally {
+            if (!dialable) {
+                withContext(NonCancellable) {
+                    runCatching { ep.shutdown() }
+                    runCatching { ep.close() }
+                }
+            }
         }
+        endpoint = ep
+        attachWatchers(ep)
+        emitEndpointStatus(ep, "online")
     }
 
     /**
@@ -494,9 +513,20 @@ class IrohNodeEndpoint(
     }
 
     fun start(controller: AppServerController) {
-        val ep = checkNotNull(endpoint) { "IrohNodeEndpoint not created yet" }
+        checkNotNull(endpoint) { "IrohNodeEndpoint not created yet" }
         require(acceptJob == null) { "IrohNodeEndpoint already started" }
         startTurnHost(controller)
+        startAccepting()
+    }
+
+    /**
+     * Accepts peers on this bound endpoint for the turn host [startTurnHost] already started: how a node that began by
+     * serving only its own process (`NodeComposition.startLocal`) is offered to remote peers once it has bound.
+     */
+    internal fun startAccepting() {
+        val ep = checkNotNull(endpoint) { "IrohNodeEndpoint not created yet" }
+        require(acceptJob == null) { "IrohNodeEndpoint already started" }
+        checkNotNull(turnHost) { "IrohNodeEndpoint has no turn host to serve peers with" }
 
         acceptJob = scope.launch(irohExceptionHandler) {
             while (isActive) {

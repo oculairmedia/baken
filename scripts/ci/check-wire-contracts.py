@@ -18,7 +18,7 @@ FIXTURES = "android-compose/sharedLogic/src/commonTest/resources/contracts"
 INDEX = SPECS + "/README.md"
 # Explicit semantic fixtures have their own common tests; all other JSON still needs RPC coverage.
 # WireContractsTest reads this set from here, so it is the only list: keep it on one line.
-NON_RPC_FIXTURES = {"active-turn/v1.json", "object-verbs/v1.json", "current-focus/v1.json", "feed-delta/v1.json", "node-carrier/v1.json"}
+NON_RPC_FIXTURES = {"active-turn/v1.json", "object-verbs/v1.json", "current-focus/v1.json", "feed-delta/v1.json", "node-carrier/v1.json", "embedded-node-peering/v1.json"}
 NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
 

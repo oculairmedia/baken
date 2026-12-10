@@ -6299,6 +6299,7 @@ public final class com/letta/mobile/ui/pairing/PairingTags {
 	public static final field REVOKE_ALL_CONFIRM Ljava/lang/String;
 	public static final field REVOKE_ALL_OTHERS Ljava/lang/String;
 	public static final field SCAN_AGAIN Ljava/lang/String;
+	public static final field SHELL_MODULE Ljava/lang/String;
 	public static final field STATUS Ljava/lang/String;
 	public static final field THIS_DEVICE Ljava/lang/String;
 	public static final field TORCH Ljava/lang/String;
@@ -11392,6 +11393,11 @@ public final class com/letta/mobile/ui/shell/workspace/ShellOpenConversationCont
 	public static final fun OpenConversationContextMeter (Lcom/letta/mobile/ui/shell/workspace/OpenConversationContextSession;Lcom/letta/mobile/ui/shell/workspace/OpenConversation;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 	public static final fun rememberOpenConversationChat (Lcom/letta/mobile/ui/shell/workspace/OpenConversationContextSession;Lcom/letta/mobile/ui/shell/workspace/OpenConversation;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;
 	public static final fun rememberOpenConversationModelPicker (Lcom/letta/mobile/ui/shell/workspace/OpenConversationContextSession;Lcom/letta/mobile/ui/shell/workspace/OpenConversation;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;
+}
+
+public final class com/letta/mobile/ui/shell/workspace/ShellPairingModuleKt {
+	public static final fun ProvideShellPairing (Lcom/letta/mobile/ui/pairing/InstallAndPairBindings;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun getLocalShellPairing ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class com/letta/mobile/ui/shell/workspace/ShellSidebarControl {
