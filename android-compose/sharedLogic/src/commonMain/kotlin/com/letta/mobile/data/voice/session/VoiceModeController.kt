@@ -11,6 +11,7 @@ import com.letta.mobile.data.voice.audio.pcm.VoiceLevelMeter
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrantSource
 import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.DeviceOwnership
+import com.letta.mobile.data.voice.host.client.DisplacementFollow
 import com.letta.mobile.data.voice.host.client.deviceIntent
 import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
 import com.letta.mobile.data.voice.host.client.VoiceRoute
@@ -224,11 +225,9 @@ class VoiceModeController(
                 }
             }
         }
-        shared?.let { host ->
-            // The host moving the voice selection to another device ends voice mode here, calmly (not an error, no retry).
-            runtime.scope.launch(runtime.dispatcher) {
-                host.displacements(callSupport::deviceStamp).collect { stamp -> offer(Command.Live { callSupport.displaced(stamp) }) }
-            }
+        // The host moving the voice selection to another device ends voice mode here, calmly (not an error, no retry).
+        DisplacementFollow(shared, runtime.scope, runtime.dispatcher).launch(callSupport::deviceStamp) { stamp ->
+            offer(Command.Live { callSupport.displaced(stamp) })
         }
         runtime.scope.launch(runtime.dispatcher) { store.setup.collect { offer(Command.SetupChanged) } }
         shared?.let { host ->
