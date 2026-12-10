@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.model.BlockId
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -112,7 +113,9 @@ object ToolAdminHandlers {
             blockPage(page, total, offset, limit)
         }
         // A block id is a hash of agent and label that anyone can compute, so the router checks the owner.
-        val blockOwner: suspend (JsonObject?) -> String? = { params -> param(params, AdminParamKey("block_id"))?.let(store::blockOwner) }
+        val blockOwner: RecordOwnerLookup = { params ->
+            param(params, AdminParamKey("block_id"))?.let { store.blockOwner(BlockId(it))?.value }
+        }
         router.registerOwned("block.get", blockOwner) { params ->
             val blockId = params.requireParam(AdminParamKey("block_id"))
             store.getBlockProjected(blockId) ?: adminError("block $blockId not found")

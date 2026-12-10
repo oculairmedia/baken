@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.BlockId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -92,14 +93,14 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
      * is `sha256("<agentId>:<label>")`, which needs no file contents to compute.
      */
     fun getBlock(blockId: String): JsonObject? = runCatching {
-        indexEntryOf(blockId)?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
+        indexEntryOf(BlockId(blockId))?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
     }.getOrNull()
 
-    /** The agent whose memory holds the block [blockId] names, from the same index [getBlock] reads; null when none does. */
-    fun ownerOf(blockId: String): String? = runCatching { indexEntryOf(blockId)?.first }.getOrNull()
+    /** The agent whose memory holds [block], from the same index [getBlock] reads; null when none does. */
+    fun ownerOf(block: BlockId): AgentId? = runCatching { indexEntryOf(block)?.first?.let(::AgentId) }.getOrNull()
 
-    private fun indexEntryOf(blockId: String): Pair<String, String>? =
-        blockIndex().firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == blockId }
+    private fun indexEntryOf(block: BlockId): Pair<String, String>? =
+        blockIndex().firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == block.value }
 
     /** Total number of blocks the union (of [agents] only, when given) would contain; used for paging metadata. */
     fun blockCount(agents: Set<String>? = null): Int = runCatching { blockIndex(agents).size }.getOrDefault(0)
