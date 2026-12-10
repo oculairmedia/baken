@@ -1,4 +1,4 @@
-# Voice: one live call from a mini-bench chat, started with the chat's voice button and ended with the
+# Voice: one live call from the scratch agent's chat (voice-device-check), started with the chat's voice button and ended with the
 # voice card's End control (letta-mobile-4f61v layer 2). Driven by scripts/voice/device-live-call-check.sh,
 # which collects the logcat / wrapper / voice-server evidence this flow cannot see. Deliberately NOT named
 # smoke-*.yaml: run-pixel2xl-smokes.sh picks up smoke-*.yaml only, and this flow takes the host's single
@@ -8,9 +8,11 @@
 # (the voice button then starts a call). On a phone whose host has no voice v2 / no speech setup the
 # button opens Settings > Voice instead and this flow FAILS at the `voice-card` wait: that is the finding,
 # not a flow defect. Never typed here: no key, no URL, no setting is changed. The microphone is silent
-# (automated microphone input is out of scope); the agent greets first, so reply audio still flows.
+# (automated microphone input is out of scope). The host does NOT greet an unseeded call: it holds the mic until the
+# user's first speech (hold_until_speech), so in a silent room no reply audio flows and the runner's item 2 FAILS with
+# that cause. Speech at the phone's microphone is needed for it to pass.
 #
-# Flow: Home -> header menu -> mini-bench orb (opens its last chat) -> voice button -> the voice card
+# Flow: Home -> header menu -> voice-device-check orb (opens its last chat) -> voice button -> the voice card
 # appears (connecting) -> its live status -> ~9 s on the call -> End -> the card is gone. Every wait is
 # required; the on-device screenshots are named voice-1..voice-4 and the runner requires all four.
 appId: com.letta.mobile.dev
@@ -27,11 +29,12 @@ onFlowComplete:
     id: "shell-header-menu"
 - extendedWaitUntil:
     visible:
-      id: "shell-agent-rail-orb-mini-bench"
+      id: "shell-agent-rail-orb-voice-device-check"
     timeout: 10000
 - tapOn:
-    id: "shell-agent-rail-orb-mini-bench"
-# The orb opens the agent's last chat; mini-bench is the only agent this check may touch.
+    id: "shell-agent-rail-orb-voice-device-check"
+# The orb opens the agent's last chat; voice-device-check is the only agent this check may touch (it is the one
+# agent the phone's pairing is scoped to on the main host).
 - extendedWaitUntil:
     visible:
       id: "composer-input"
@@ -54,7 +57,7 @@ onFlowComplete:
       id: "voice-card-status"
     timeout: 15000
 - takeScreenshot: voice-3-live
-# Stay on the call ~9 s so the greeting is spoken and played; the whole call stays well under 20 s.
+# Stay on the call ~9 s (the host does not greet an unseeded call, see the header); the whole call stays well under 20 s.
 - extendedWaitUntil:
     visible: "zz-voice-dwell-never-present-zz"
     timeout: 9000
