@@ -3,7 +3,6 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.model.BlockId
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
