@@ -18,7 +18,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-/** The node-carrier contract fixture, `contracts/node-carrier/v1.json`, read once. */
+/**
+ * The node-carrier contract fixture, `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`
+ * (embedded at build time as [nodeCarrierContractText]), read once.
+ */
 object NodeCarrierFixture {
     private val root: JsonObject by lazy { Json.parseToJsonElement(nodeCarrierContractText).jsonObject }
 

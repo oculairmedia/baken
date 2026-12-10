@@ -67,7 +67,8 @@ fun interface NodeCarrierHarness {
 }
 
 /**
- * The node-carrier contract, one test per scenario of `contracts/node-carrier/v1.json`: auth, capability gate,
+ * The node-carrier contract (`docs/reference/contracts/node-carrier/node-carrier-v1.md`), one test per scenario of its
+ * fixture, `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`: auth, capability gate,
  * admin_rpc, turn, detach and feed resume, plus the carrier rules no fixture can script (a node close mid-call, writes
  * after close, capabilities reaching the carrier, a transport loss). A carrier is conformant when a subclass that
  * supplies its [harness] passes.

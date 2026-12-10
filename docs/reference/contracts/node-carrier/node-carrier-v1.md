@@ -5,7 +5,10 @@ passes against all three carriers: the reference loopback carrier, the in-proces
 the Iroh carrier (`IrohNodeCarrier`). The node serves every peer through the carrier: `IrohNodeEndpoint` hands each
 App Server connection it accepts to the Iroh carrier's node end (`serveIrohNodePeer`) and serves that link through
 the same `NodeConnectionWire` as the in-process shell's, so one node protocol code path serves every carrier, with
-the wire unchanged for existing Iroh clients. No shell code uses the carrier yet (that is the shell migration).**
+the wire unchanged for existing Iroh clients. All three runs of the suite are part of the default
+`:sharedLogic:jvmTest`, the Iroh one over relay-less loopback endpoints. The desktop's shell attaches to its own node
+through `NodeSession` over the in-process carrier; a shell attaching to a remote node still dials it through
+`IrohAppServerTransport` until the shell migration.**
 
 Code: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/node/carrier/`.
 Fixture: `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`.
@@ -238,9 +241,11 @@ host tests running against the endpoint's carrier route, and by the existing `Wi
 - **Wraps**: `IrohFrameCodec`, the dial path of `IrohAppServerTransport` / `IrohDialer`, `IrohNodeEndpoint`'s accept
   loop, `IrohDiagnostics`.
 - **Suite**: a `jvmTest` subclass binds two loopback Iroh endpoints, wraps each accepted connection as a
-  `NodePeerLink` handed to the suite's acceptor, and dials with the carrier. `unreachable` is a well-formed address of a
-  node id nobody binds. It passes `sever = null`: every way a test can end an Iroh connection is an application
-  close, never a silent loss.
+  `NodePeerLink` handed to the suite's acceptor, and dials with the carrier. Both endpoints bind with relays disabled
+  and the minimal preset (no address lookup or publishing) and are used only once they report a direct address; the
+  carrier dials the node's loopback sockets. Nothing leaves the machine, so the subclass runs with no opt-in.
+  `unreachable` is a well-formed address of a node id nobody binds. It passes `sever = null`: every way a test can end
+  an Iroh connection is an application close, never a silent loss.
 
 ## Out of scope for v1
 
