@@ -70,14 +70,7 @@ fn the_fixture_store_exports_materializes_and_verifies() {
         exported.iter().all(|p| !p.starts_with("memfs/")),
         "memfs travels as git objects and refs only"
     );
-    // A1-3: the agent's reflection settings and metadata move with it.
-    for settings in [
-        "reflection-settings/{agent_b64}.json",
-        "meridian/agent-metadata/{agent_b64}.json",
-    ] {
-        let path = expand(settings, &store.agent);
-        assert!(exported.contains(&path), "{path} is the agent's own state");
-    }
+    assert_settings_exported(&exported, &store.agent);
     let objects: usize = batch
         .payloads
         .iter()
@@ -137,6 +130,17 @@ fn the_fixture_store_exports_materializes_and_verifies() {
         "manifest": checkpoint.manifest.iter().map(|e| json!([e.path, hex::encode(e.sha256), e.len])).collect::<Vec<_>>(),
         "refs": checkpoint.refs.iter().map(|r| json!([r.repo, r.name, hex::encode(&r.oid)])).collect::<Vec<_>>(),
     }));
+}
+
+/// A1-3: the agent's reflection settings and metadata move with it.
+fn assert_settings_exported(exported: &[String], agent: &str) {
+    for settings in [
+        "reflection-settings/{agent_b64}.json",
+        "meridian/agent-metadata/{agent_b64}.json",
+    ] {
+        let path = expand(settings, agent);
+        assert!(exported.contains(&path), "{path} is the agent's own state");
+    }
 }
 
 /// The expected manifest and refs of the fixture store (regenerate with `BAKEN_REGEN_FIXTURES=1`).

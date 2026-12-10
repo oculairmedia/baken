@@ -76,7 +76,7 @@ fn refused(error: impl std::fmt::Display) -> NodeError {
 mod tests {
     use super::*;
     use core_projection::Materialized;
-    use core_projection::layout::{NodeLocal, PathClass, classify};
+    use core_projection::layout::{NodeLocal::Housekeeping, PathClass, classify};
     use core_projection::materialize::install;
     use std::sync::mpsc;
 
@@ -87,10 +87,7 @@ mod tests {
         let owner = BackendLease::acquire(dir.clone())
             .await
             .expect("first lease");
-        assert_eq!(
-            classify(LEASE_FILE),
-            PathClass::NodeLocal(NodeLocal::Housekeeping)
-        );
+        assert_eq!(classify(LEASE_FILE), PathClass::NodeLocal(Housekeeping));
         let staging = backend.path().join("staging");
         let repo = "memfs/agent/memory";
         let live_tree = dir.join(repo);
