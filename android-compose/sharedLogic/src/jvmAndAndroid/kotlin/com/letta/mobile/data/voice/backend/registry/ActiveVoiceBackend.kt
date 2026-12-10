@@ -26,6 +26,13 @@ internal class ActiveVoiceBackend(
     val name: BackendName get() = plugin.name
 
     /**
+     * Whether the plugin is the legacy adapter behind the host's shim, which is told who the voice is by the silent
+     * `baken.live_context.v1` handshake and ignores the contract's persona and context. Every other plugin is told by
+     * `session.open`. Goes away with the shim.
+     */
+    val isLegacyRealtime: Boolean get() = plugin is LegacyRealtimeBackend
+
+    /**
      * The active plugin's manifest: the one its last handshake returned, else a handshake made now (a preflight that opens no
      * call). Throws [com.letta.mobile.data.voice.backend.port.BackendFailure] when the plugin cannot be reached.
      */
