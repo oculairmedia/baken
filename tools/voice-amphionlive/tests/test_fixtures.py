@@ -97,7 +97,7 @@ async def test_manifest_matches_handshake_amphionlive_fixture_where_the_host_all
     same = ["pipeline", "mode", "turn_taking", "barge_in", "timing", "locales"]
     for key in same:
         assert mine[key] == fixture[key], key
-    # known, deliberate differences (README "Differences from handshake-amphionlive.json")
+    # known, deliberate differences ("Differences from handshake-amphionlive.json" in the package docstring)
     assert mine["voices"]["presets"] == fixture["voices"]["presets"] and mine["voices"]["default"] == "serena" and "default" not in fixture["voices"]
     assert fixture["user_asr"] == "partials" and mine["user_asr"] == "none"
     assert {f["codec"] for f in fixture["audio_in"]["formats"]} == {"pcm16"} and {f["codec"] for f in mine["audio_in"]["formats"]} == {"opus_ogg"}

@@ -741,7 +741,7 @@ class Session:
         The mute flag is set before the first await, so no audio chunk can be written after this call starts; then, in ONE
         locked section, the events go out in contract order: [user.speech_started], barge_in, [item.truncated], reply.done
         (with audio_stopped_ms stamped last, so it is >= barge_in and >= the last reply.audio). Cutting costs the model
-        nothing it can see: AmphionLive has no cancel frame (see README)."""
+        nothing it can see: AmphionLive has no cancel frame (see the package docstring)."""
         if r.closed or r.muted:
             return
         r.muted = True

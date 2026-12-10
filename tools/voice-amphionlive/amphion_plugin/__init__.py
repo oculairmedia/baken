@@ -1,19 +1,20 @@
-# voice-amphionlive: AmphionLive as a Voice Backend Plugin v1
+"""AmphionLive as a Voice Backend Plugin v1.
 
 An out-of-process plugin (Python 3.11+) that speaks `docs/reference/contracts/voice-backend-plugin-v1/` to the Baken host and
 AmphionLive's native WebSocket (`session.start`, binary PCM, `reply.*`, `yield`, `tool_call`) to the model.
 **Offline-tested only**: the suite runs against a fake AmphionLive peer. Nothing here starts the model or touches the GPU.
 
-```
-host --ws baken.voice-backend.v1--> [this plugin] --ws (AmphionLive native)--> batched_server.py
-        Ogg Opus mono 24k <-> binary frames        PCM16 16k in / PCM16 48k out
-```
+::
 
-## Run
+  host --ws baken.voice-backend.v1--> [this plugin] --ws (AmphionLive native)--> batched_server.py
+          Ogg Opus mono 24k <-> binary frames        PCM16 16k in / PCM16 48k out
+
+Run
+---
 
 ```
-./run.sh                       # creates /tmp/voice-amphion-plugin/venv on first run
-AMPHION_PLUGIN_PORT=19771 AMPHION_URL=ws://127.0.0.1:8771 ./run.sh
+tools/voice-amphionlive/run.sh                       # creates /tmp/voice-amphion-plugin/venv on first run
+AMPHION_PLUGIN_PORT=19771 AMPHION_URL=ws://127.0.0.1:8771 tools/voice-amphionlive/run.sh
 curl localhost:19771/voice-backend/v1/manifest      # preflight
 /tmp/voice-amphion-plugin/venv/bin/python -m pytest # tests (no GPU, no AmphionLive)
 ```
@@ -29,7 +30,8 @@ curl localhost:19771/voice-backend/v1/manifest      # preflight
 | `AMPHION_TOKENIZER_JSON` | unset | the checkpoint's `tokenizer.json` for exact counts; unset: `ceil(chars/4)` |
 | **`AMPHION_ALLOW_NULL_PERSONA`** | **off** | **TEST ONLY.** Off (default): a missing or empty `persona` is `invalid_session_open` (contract section 9). On: it is replaced by a neutral, nameless default ("You are a voice assistant on a live call. Speak naturally and briefly.") so a host that still sends `persona=null` can be tried. |
 
-## Persona and context
+Persona and context
+-------------------
 
 `persona.text` and `context` (`summary`, `recent_turns`) are rendered into AmphionLive's `session.start.instructions` with
 `base_prompt: false` (the instructions alone, so no coding-assistant prompt). Persona first, then
@@ -40,7 +42,8 @@ or exact with `AMPHION_TOKENIZER_JSON`). Over either bound: fatal `context_too_l
 (`field`, `max_tokens`/`measured_tokens` or `max_chars`/`measured_chars`) and `ended` `setup_failed`, **before** AmphionLive is
 contacted. Nothing is truncated or dropped. A host that is still sending `context=null` simply gets no `Prior chat` block.
 
-## Manifest, and why
+Manifest, and why
+-----------------
 
 `duplex` / `full_duplex` / `turn_taking: native` / `barge_in: native` (the host refuses anything else:
 `SessionOpenBuilder.kt`); `speech_boundaries: plugin_vad` (AmphionLive emits no user-turn events, so the plugin derives
@@ -53,14 +56,16 @@ opening, which AmphionLive takes as `input.text`). Not offered because AmphionLi
 because they are not implemented yet: `voice_cloning`, `session_update` and `diagnostics` (all three exist in the model's protocol).
 `revision` is `amphionlive-1.0.0-<sha256 prefix of the manifest>` so it changes with any field.
 
-### Differences from `handshake-amphionlive.json` (known, recorded)
+Differences from `handshake-amphionlive.json` (known, recorded)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The fixture describes a `pcm16` plugin with `user_asr: partials`. The host as it is (`ClientAudio.format`) only accepts Ogg Opus
 at the live rate, so the plugin offers `opus_ogg`; `--no-user-asr` makes `user_asr` `none`; `max_sessions` is 1 (not 32) to
 match `run-4b.sh`; `voices.default` is set; `voice_cloning`, `session_update`, `diagnostics` are omitted. Pinned by
 `test_manifest_matches_handshake_amphionlive_fixture_where_the_host_allows`.
 
-## Opus library: `sphn`
+Opus library: `sphn`
+--------------------
 
 Chosen over `opuslib` (ctypes over system libopus) and PyAV/ffmpeg. The host's stream is *continuous Ogg Opus per reply
 item*; `sphn` (Rust, libopus inside) has a streaming Ogg **muxer and demuxer**: it takes arbitrarily split chunks in,
@@ -75,7 +80,8 @@ at patch seams), and fed to one `OpusStreamWriter` per reply item. `reply.audio.
 each chunk adds (the encoder works in whole 960-sample frames; a trailing partial frame is zero-padded on a completed reply
 and counted, so `audio_samples` equals what a decoder produces).
 
-## Transcription
+Transcription
+-------------
 
 AmphionLive's `--user-asr` captions (`user_asr.py`: `{"type":"user.text","delta":"...","final":false}` appended to the current line,
 then `{"type":"user.text","delta":"","final":true,"text":"<line>"}`) map to `user.transcript.partial` (each delta, append-only)
@@ -90,7 +96,8 @@ those frames. AmphionLive has no user-turn events, so `user.speech_started`/`_en
 * a turn that never gets a caption gets an **empty** final after `final_grace_ms` (2.5 s) or at the end of the call (the contract
   says a final is always sent); a tags-only line (`final` with empty `text`) is likewise an empty final.
 
-## Barge-in guarantees
+Barge-in guarantees
+-------------------
 
 AmphionLive's client protocol is `session.update`, `input.text`, `session.end` and binary audio: **there is no reply cancel**. The
 model yields by itself when the user talks over it (`yield`, non-resumable), and keeps its own state either way. So the plugin
@@ -116,7 +123,8 @@ believes it is speaking (its own text, its own audio) until its own yield or `eo
 A host `reply.cancel` is reported as `reply.done cancelled` with **no** `barge_in` (the manifest says `barge_in: native`; a
 `source: host` `barge_in` belongs to `barge_in: host` plugins).
 
-## Behaviour notes
+Behaviour notes
+---------------
 
 * **Yield**: AmphionLive's `yield` becomes `barge_in {source: plugin, resumable: false}`, then `reply.done incomplete` with
   `audio_stopped_ms`; later patches of the item are dropped. A yield is also the plugin's evidence that the user is talking, so it
@@ -124,7 +132,7 @@ A host `reply.cancel` is reported as `reply.done cancelled` with **no** `barge_i
 * **`reply.cancel`**: AmphionLive has no cancel; the plugin stops forwarding and ends the reply `cancelled` with
   `audio_stopped_ms`. The model still believes it spoke (contract gap). Idempotent.
 * **Delegation**: `delegate` `tool_call` kind `task` -> `tool.call delegate_to_chat {request}`; `tool.progress` ->
-  `input.text role tool "progress\n..."`, `tool.result` -> `"result done\n..."`, `tool.error` -> `"result failed"`, each with
+  `input.text role tool "progress\\n..."`, `tool.result` -> `"result done\\n..."`, `tool.error` -> `"result failed"`, each with
   `tool_call_frame` so AmphionLive can drop a result the user has moved past. `interrupt`/`cancel` kinds have no v1
   counterpart: the model is told `result failed` and nothing is emitted.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
@@ -133,16 +141,12 @@ A host `reply.cancel` is reported as `reply.done cancelled` with **no** `barge_i
 * **Socket drop**: any AmphionLive close without `session.end` -> open reply `failed`, fatal `backend_error`, `ended` `error`.
 * **Logs**: ids, counts and timings only.
 
-## Gaps (also in the PR body, with file:line)
+Run it from the repo root (tests: ``cd tools/voice-amphionlive && python -m pytest``, no GPU, no AmphionLive). Known gaps against
+the contract and the model are tracked in the issue tracker, not here.
+"""
 
-1. ~~`user_asr: none` outside the closed set~~ Resolved: `partials` against a `--user-asr` server. `none` is still published for a server
-   without captions (outside the v1 set; the Kotlin reader maps it to `unknown` and does not refuse it).
-2. User turn boundaries are the plugin's energy VAD (plus the first caption and the model's yield as earlier signals), not the model's.
-3. **Model: no cancel.** `reply.cancel`/`item.truncate`/VAD/caption cuts cannot reach the model. **Plugin guarantees:** no audio of a cut
-   reply is written after the cut starts, late patches are dropped, the cut is within one Opus frame of the signal (measured).
-4. **Model: yield is non-resumable; `interrupt`/`cancel` delegation kinds exist.** **Plugin:** `barge_in {resumable:false}` plus
-   `reply.done incomplete` on the cut; `interrupt`/`cancel` are answered to the model as `result failed` and not emitted (no v1 counterpart).
-5. No end event from AmphionLive; `ended` is synthesised by the plugin.
-6. Host `persona=null`/`context=null` today: persona refused by default (flag above).
-7. `item.truncated` carries no `text` (no playback ledger in AmphionLive).
-8. Not exercised without the real model: real yield timing and patch cadence, real caption latency and endpointing (`--asr-final-ms`), real `tool_call` frame numbers, Opus quality on device, encode CPU, whether `session.ready.voice` is the file stem (assumed from `batched_server.py:455`), whether `/status` is reachable from the plugin in the deployment (else `user_asr` falls to `none`: force it with `AMPHION_USER_ASR=partials`).
+PLUGIN_NAME = "amphionlive"
+PLUGIN_VERSION = "1.0.0"
+SUBPROTOCOL = "baken.voice-backend.v1"
+ENDPOINT_PATH = "/voice-backend/v1"
+MANIFEST_PATH = "/voice-backend/v1/manifest"

@@ -1,4 +1,4 @@
-"""Plugin-side energy VAD. AmphionLive emits no user-turn events (README gap), so ``user.speech_*`` are derived here
+"""Plugin-side energy VAD. AmphionLive emits no user-turn events (see the package docstring and the tracker), so ``user.speech_*`` are derived here
 from the 16 kHz PCM that is forwarded to the model. This is the plugin's decision, hence ``speech_boundaries: plugin_vad``."""
 from __future__ import annotations
 
