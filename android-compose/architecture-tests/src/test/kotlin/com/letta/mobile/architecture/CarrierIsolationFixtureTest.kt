@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** [CarrierBoundary] finds concrete carriers and fails a shell that names or declares one, on fixtures with a known answer. */
+/**
+ * [CarrierBoundary] finds concrete carriers and fails a shell that names or declares one, on fixtures with a known
+ * answer, and [KotlinSources] reads declarations as the compiler parses them.
+ */
 class CarrierIsolationFixtureTest {
     private val boundary = CarrierBoundary(
         spiPackage = "$FIXTURES.spi",
@@ -21,20 +24,33 @@ class CarrierIsolationFixtureTest {
     private fun classes(vararg packages: String) = readClassFiles(testClasses, packages.map { "$FIXTURES.$it" })
 
     private val carrierClasses by lazy {
-        boundary.importCarrierTypes(classes("spi", "composition", "shell", "leak", "stray", "derived"))
+        boundary.importCarrierTypes(classes("spi", "composition", "shell", "leak", "stray", "derived", "hidden"))
     }
 
     private val concrete: Set<String> by lazy { boundary.concreteCarriers(carrierClasses) }
 
     @Test
-    fun `a class implementing the SPI directly or through a superclass or interface is a concrete carrier wherever it lives`() {
-        assertEquals(setOf(LOOP, BASE, DERIVED, STRAY, STRAY_API, ANONYMOUS), concrete)
+    fun `a class implementing the SPI directly or through a superclass, interface or alias is a concrete carrier wherever it lives`() {
+        assertEquals(setOf(LOOP, BASE, DERIVED, STRAY, STRAY_API, ANONYMOUS) + HIDDEN, concrete)
         assertEquals(concrete + SPI + "$FIXTURES.stray.StrayApi", boundary.carrierTypeNames(carrierClasses))
     }
 
     @Test
     fun `a carrier outside the carrier packages and the composition is misplaced`() {
-        assertEquals(listOf(ANONYMOUS, STRAY_API, STRAY), boundary.misplacedCarriers(concrete))
+        val all = classes("spi", "composition", "shell", "leak", "stray", "derived", "hidden")
+        assertEquals((HIDDEN + listOf(ANONYMOUS, STRAY_API, STRAY)).sorted(), boundary.misplacedCarriers(concrete, all))
+    }
+
+    @Test
+    fun `another module's class in a composition package is a shell, for carriers and for what it names`() {
+        val foreignSpi = readClassFiles(testClasses, listOf("$FIXTURES.spi"), inCompositionModule = false)
+        assertEquals(listOf(BASE, DERIVED, LOOP), boundary.misplacedCarriers(setOf(LOOP, BASE, DERIVED), foreignSpi))
+
+        val foreignComposition = readClassFiles(testClasses, listOf("$FIXTURES.composition"), inCompositionModule = false)
+        assertEquals(
+            listOf("$FIXTURES.composition.Composition -> $LOOP"),
+            boundary.bytecodeViolations(foreignComposition, concrete),
+        )
     }
 
     @Test
@@ -71,39 +87,52 @@ class CarrierIsolationFixtureTest {
             import $FIXTURES.impl.*
         """.trimIndent()
 
-        assertEquals(listOf(LOOP, "$FIXTURES.impl.serveLoop", "$FIXTURES.impl.*"), boundary.sourceHits(source, setOf(LOOP)))
-        assertEquals(listOf("$LOOP (via a star import)"), boundary.sourceHits("import $FIXTURES.spi.*\nval c = LoopCarrier()", setOf(LOOP)))
-        assertEquals(emptyList<String>(), boundary.sourceHits("import $FIXTURES.spi.*\nval c: NodeCarrier? = null", setOf(LOOP)))
+        assertEquals(listOf(LOOP, "$FIXTURES.impl.serveLoop", "$FIXTURES.impl.*"), hits(source))
+        assertEquals(listOf("$LOOP (via a star import)"), hits("import $FIXTURES.spi.*\nval c = LoopCarrier()"))
+        assertEquals(emptyList<String>(), hits("import $FIXTURES.spi.*\nval c: NodeCarrier? = null"))
     }
 
     @Test
-    fun `the source scan flags a carrier written out in full or in backticks and nothing that only starts like one`() {
-        assertEquals(listOf(LOOP), boundary.sourceHits("val carrier: $LOOP? = null", setOf(LOOP)))
-        assertEquals(listOf(LOOP), boundary.sourceHits("fun carrier() = $LOOP()", setOf(LOOP)))
-        assertEquals(listOf(LOOP), boundary.sourceHits("import $FIXTURES.spi.`LoopCarrier`", setOf(LOOP)))
-        assertEquals(emptyList<String>(), boundary.sourceHits("val carrier: $FIXTURES.spi.NodeCarrier? = null", setOf(LOOP)))
-        assertEquals(emptyList<String>(), boundary.sourceHits("val factory = ${LOOP}Factory()", setOf(LOOP)))
+    fun `the source scan flags a carrier written out in full, in backticks or imported under an alias, and nothing that only starts like one`() {
+        assertEquals(listOf(LOOP), hits("val carrier: $LOOP? = null"))
+        assertEquals(listOf(LOOP), hits("fun carrier() = $LOOP()"))
+        assertEquals(listOf(LOOP), hits("import $FIXTURES.spi.`LoopCarrier`"))
+        assertEquals(listOf(LOOP), hits("import $FIXTURES.spi.LoopCarrier as Loop\nval c = Loop()"))
+        assertEquals(listOf("$LOOP (via a star import)"), hits("import $FIXTURES.`spi`.*\nval c = `LoopCarrier`()"))
+        assertEquals(emptyList<String>(), hits("val carrier: $FIXTURES.spi.NodeCarrier? = null"))
+        assertEquals(emptyList<String>(), hits("val factory = ${LOOP}Factory()"))
     }
 
     @Test
-    fun `a carrier class or anonymous object declared outside the composition is found in source`() {
+    fun `a carrier class or anonymous object declared outside the composition is found in source, behind an alias too`() {
         val root = File(requireNotNull(System.getProperty("architecture.projectRoot")), FIXTURE_SOURCES)
-        val outside = root.walkTopDown().filter { it.isFile && it.parentFile.name !in setOf("spi", "composition") }.toList()
-        fun found(types: Set<String>) = boundary.sourceImplementers(outside, types).map { (file, what) -> "${file.name}: $what" }.sorted()
+        val all = root.walkTopDown().filter { it.isFile }.associateBy { KotlinSources.read(it.readText(), it.name) }
+        val outside = all.filterValues { it.parentFile.name !in setOf("spi", "composition") }
+        fun found(types: Set<String>) = boundary.sourceImplementers(outside.keys.toList(), all.keys.toList(), types)
+            .map { (source, what) -> "${outside.getValue(source).name}: $what" }.sorted()
         val expected = listOf(
+            "AliasedCarrier.kt: AliasedCarrier",
             "AnonymousCarrier.kt: an object implementing NodeCarrier",
+            "BacktickCarrier.kt: BacktickCarrier",
             "StrayApi.kt: StrayApiCarrier",
             "StrayCarrier.kt: StrayCarrier",
+            "TypeAliasedCarrier.kt: TypeAliasedCarrier",
         )
 
         assertEquals(expected, found(boundary.carrierTypeNames(carrierClasses)))
-        // From the SPI alone: the source scan follows a carrier interface the shell declares itself.
+        // From the SPI alone: the source scan follows a carrier interface or type alias the shell declares itself.
         assertEquals(expected, found(setOf(SPI)))
     }
 
     @Test
-    fun `declaration headers give their supertypes past type parameters, constructors, comments and strings`() {
-        val source = """
+    fun `the parser gives each declaration's supertypes past generics, constructors, delegation, comments, strings and aliases`() {
+        val parsed = KotlinSources.read(
+            """
+            package a.b
+
+            import a.b.NodeCarrier as Carrier
+            import a.c.*
+
             // class Commented : NodeCarrier
             val text = "class Quoted : NodeCarrier"
             class Plain(val x: Int = 1) : a.b.NodeCarrier
@@ -119,8 +148,15 @@ class CarrierIsolationFixtureTest {
             val carrier: NodeCarrier = object : NodeCarrier {}
             fun interface Lane : NodeCallLane
             val type = Plain::class
-        """.trimIndent()
+            class Aliased : Carrier
+            class Ticked : `NodeCarrier`
+            typealias Lanes = NodeCallLane
+            typealias Renamed<T> = Carrier
+            """.trimIndent(),
+        )
 
+        assertEquals("a.b", parsed.packageName)
+        assertEquals(listOf("a.b.NodeCarrier" to false, "a.c" to true), parsed.imports.map { it.name to it.allUnder })
         assertEquals(
             listOf(
                 Triple("Plain", false, listOf("NodeCarrier")),
@@ -129,9 +165,12 @@ class CarrierIsolationFixtureTest {
                 Triple("Marker", false, emptyList<String>()),
                 Triple("", false, listOf("NodeCarrier")),
                 Triple("Lane", true, listOf("NodeCallLane")),
+                Triple("Aliased", false, listOf("NodeCarrier")),
+                Triple("Ticked", false, listOf("NodeCarrier")),
             ),
-            source.kotlinDeclarations().map { Triple(it.name, it.isInterface, it.supertypes) },
+            parsed.declarations.map { Triple(it.name, it.isInterface, it.supertypes) },
         )
+        assertEquals(listOf("Lanes" to "NodeCallLane", "Renamed" to "NodeCarrier"), parsed.typeAliases.map { it.name to it.target })
     }
 
     @Test
@@ -144,6 +183,8 @@ class CarrierIsolationFixtureTest {
         assertFalse(boundary.mayName("${FIXTURES}x.spi"))
     }
 
+    private fun hits(source: String): List<String> = boundary.sourceHits(source, KotlinSources.read(source).imports, setOf(LOOP))
+
     private companion object {
         const val FIXTURES = "com.letta.mobile.architecture.fixtures.carrier"
         const val FIXTURE_SOURCES = "android-compose/architecture-tests/src/test/kotlin/com/letta/mobile/architecture/fixtures/carrier"
@@ -154,5 +195,8 @@ class CarrierIsolationFixtureTest {
         const val STRAY = "$FIXTURES.stray.StrayCarrier"
         const val STRAY_API = "$FIXTURES.stray.StrayApiCarrier"
         const val ANONYMOUS = "$FIXTURES.stray.AnonymousCarrierKt"
+
+        /** Carriers that name the SPI under an import alias, through a type alias, or in backticks. */
+        val HIDDEN = listOf("AliasedCarrier", "TypeAliasedCarrier", "BacktickCarrier").map { "$FIXTURES.hidden.$it" }
     }
 }
