@@ -49,6 +49,12 @@ sealed interface VoiceModeState {
     /** There is no conversation to talk in (none open, or it cannot send right now). */
     data object NeedsConversation : VoiceModeState
 
+    /**
+     * The host moved voice to another device (another of the person's devices started voice mode there). Voice mode on this
+     * device has stopped and nothing is recording; it is not a failure, and a press starts it here again.
+     */
+    data object MovedToAnotherDevice : VoiceModeState
+
     /** A live call is opening; the microphone has not started. */
     data object Connecting : VoiceModeState {
         override val active: Boolean get() = true
@@ -97,36 +103,33 @@ sealed interface VoiceModeState {
     ) : VoiceModeState
 }
 
-/** Projects the loop's state into what the chat bar shows. */
-internal object VoiceModeProjection {
-    /** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
-    fun of(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {
-        // A session exists, so an idle loop is one whose first activation is still queued.
-        VoicePhase.IDLE -> VoiceModeState.Listening
-        VoicePhase.LISTENING -> listening(loop)
-        VoicePhase.THINKING -> VoiceModeState.WaitingForReply
-        VoicePhase.SPEAKING -> VoiceModeState.Speaking
-        VoicePhase.FAILED -> failure(loop.failure, gap)
-    }
+/** The state for [loop], with [gap] the setup's current gap (it tells a refused grant from a refused microphone). */
+internal fun projectLoopState(loop: VoiceLoopState, gap: VoiceSetupGap?): VoiceModeState = when (loop.phase) {
+    // A session exists, so an idle loop is one whose first activation is still queued.
+    VoicePhase.IDLE -> VoiceModeState.Listening
+    VoicePhase.LISTENING -> listeningState(loop)
+    VoicePhase.THINKING -> VoiceModeState.WaitingForReply
+    VoicePhase.SPEAKING -> VoiceModeState.Speaking
+    VoicePhase.FAILED -> failureState(loop.failure, gap)
+}
 
-    /** Listening: hearing the person, showing the last utterance's failure, or just listening. */
-    private fun listening(loop: VoiceLoopState): VoiceModeState {
-        val failed = loop.turnFailure
-        return when {
-            loop.userSpeaking -> VoiceModeState.Hearing
-            failed != null -> VoiceModeState.TurnFailed(failed.code, loop.replyRetryable)
-            else -> VoiceModeState.Listening
-        }
+/** Listening: hearing the person, showing the last utterance's failure, or just listening. */
+private fun listeningState(loop: VoiceLoopState): VoiceModeState {
+    val failed = loop.turnFailure
+    return when {
+        loop.userSpeaking -> VoiceModeState.Hearing
+        failed != null -> VoiceModeState.TurnFailed(failed.code, loop.replyRetryable)
+        else -> VoiceModeState.Listening
     }
+}
 
-    /**
-     * A permission failure is a missing destination grant when the setup now has a gap, otherwise the
-     * microphone: the ear reports both with the same code.
-     */
-    private fun failure(error: VoiceError?, gap: VoiceSetupGap?): VoiceModeState = when {
-        error == null -> VoiceModeState.Error(VoiceErrorCode.ENGINE_FAILED)
-        error.code != VoiceErrorCode.PERMISSION_REQUIRED -> VoiceModeState.Error(error.code)
-        gap != null -> VoiceModeState.NeedsSetup(gap)
-        else -> VoiceModeState.NeedsMicPermission
-    }
+/**
+ * A permission failure is a missing destination grant when the setup now has a gap, otherwise the
+ * microphone: the ear reports both with the same code.
+ */
+private fun failureState(error: VoiceError?, gap: VoiceSetupGap?): VoiceModeState = when {
+    error == null -> VoiceModeState.Error(VoiceErrorCode.ENGINE_FAILED)
+    error.code != VoiceErrorCode.PERMISSION_REQUIRED -> VoiceModeState.Error(error.code)
+    gap != null -> VoiceModeState.NeedsSetup(gap)
+    else -> VoiceModeState.NeedsMicPermission
 }

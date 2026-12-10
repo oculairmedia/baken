@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.host.client
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -28,6 +29,9 @@ interface HostVoiceLink {
 
     /** The feature capabilities the connected host advertised; empty while disconnected. */
     val hostCapabilities: Set<String>
+
+    /** The host's pushed `voice_v2_device` frames for this device, raw; empty where the link carries no pushes. */
+    val devicePushes: Flow<JsonObject> get() = emptyFlow()
 
     /** One `admin_rpc` call with [params]: the host's reply, failed or not. Throws when the link itself fails. */
     suspend fun call(method: String, params: JsonObject): HostVoiceReply

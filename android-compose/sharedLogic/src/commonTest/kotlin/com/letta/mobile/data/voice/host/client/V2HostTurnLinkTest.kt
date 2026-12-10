@@ -49,41 +49,54 @@ class V2HostTurnLinkTest : FunSpec({
         shouldThrow<HostTurnException> { turns.startTurn(request).toList() }.code shouldBe VoiceErrorCode.BAD_RESPONSE
     }
 
-    test("device admission preserves owner and call contention across explicit and passive turns") {
+    test("device admission follows the request's intent: only an explicit start takes the device over") {
         for (owner in listOf<String?>(null, "desktop", "phone")) {
-            for (explicit in listOf(false, true)) {
+            for (intent in DeviceIntent.entries) {
                 for (callBusy in listOf(false, true)) {
                     var selected = owner
+                    val takeovers = mutableListOf<Boolean>()
                     val host = FakeHostVoiceLink().apply {
                         answer = { method, params ->
                             method shouldBe "voice.v2.device.select"
-                            params["takeover"]!!.jsonPrimitive.content shouldBe "false"
-                            if (selected == null || selected == "desktop") {
-                                selected = "desktop"
+                            val takeover = params["takeover"]!!.jsonPrimitive.content.toBooleanStrict()
+                            takeovers += takeover
+                            if (takeover || selected in listOf(null, "phone")) {
+                                selected = "phone"
                                 HostVoiceReply(success = true)
                             } else HostVoiceReply(success = false, error = "voice.v2.standby")
                         }
                         frames = {
                             flowOf(when {
-                                selected != "desktop" -> failed("voice.v2.standby")
+                                selected != "phone" -> failed("voice.v2.standby")
                                 callBusy -> failed("voice.busy")
                                 else -> done("answered")
                             })
                         }
                     }
                     val turns = V2HostTurnLink(host)
-                    val acceptedDevice = owner == "desktop" || (owner == null && explicit)
-                    if (!acceptedDevice || callBusy) {
-                        val error = shouldThrow<HostTurnException> {
-                            turns.startTurn(request.copy(selectDevice = explicit)).toList()
-                        }
-                        error.code shouldBe if (acceptedDevice) VoiceErrorCode.BUSY else VoiceErrorCode.DEVICE_NOT_SELECTED
+                    val admitted = when (intent) {
+                        DeviceIntent.NONE -> owner == "phone"
+                        DeviceIntent.CLAIM -> owner == null || owner == "phone"
+                        DeviceIntent.TAKE_OVER -> true
+                    }
+                    if (!admitted || callBusy) {
+                        val error = shouldThrow<HostTurnException> { turns.startTurn(request.copy(deviceIntent = intent)).toList() }
+                        error.code shouldBe if (admitted) VoiceErrorCode.BUSY else VoiceErrorCode.DEVICE_NOT_SELECTED
                     } else {
-                        turns.startTurn(request.copy(selectDevice = explicit)).toList() shouldContainExactly
+                        turns.startTurn(request.copy(deviceIntent = intent)).toList() shouldContainExactly
                             listOf(HostTurnItem.Done(TurnEnd.ANSWERED))
                     }
-                    if (owner == "phone") selected shouldBe "phone"
-                    if (!explicit) selected shouldBe owner
+                    // The wire says takeover exactly for an explicit start, and an automatic turn selects nothing.
+                    takeovers shouldBe when (intent) {
+                        DeviceIntent.NONE -> emptyList()
+                        DeviceIntent.CLAIM -> listOf(false)
+                        DeviceIntent.TAKE_OVER -> listOf(true)
+                    }
+                    when (intent) {
+                        DeviceIntent.NONE -> selected shouldBe owner
+                        DeviceIntent.CLAIM -> if (owner == "desktop") selected shouldBe owner
+                        DeviceIntent.TAKE_OVER -> selected shouldBe "phone"
+                    }
                 }
             }
         }
@@ -99,18 +112,44 @@ class V2HostTurnLinkTest : FunSpec({
         }
     }
 
-    test("explicit turns select without takeover before each utterance") {
+    test("an explicit start takes the device over before its turn and a claim never does") {
+        val takeovers = mutableListOf<String>()
         val host = FakeHostVoiceLink().apply {
             answer = { _, params ->
-                params["takeover"]!!.jsonPrimitive.content shouldBe "false"
+                takeovers += params["takeover"]!!.jsonPrimitive.content
                 HostVoiceReply(success = true)
             }
         }
         val (turns, _) = link(listOf(done("answered")), host)
-        repeat(2) { turns.startTurn(request.copy(selectDevice = true)).toList() }
+        turns.startTurn(request.copy(deviceIntent = DeviceIntent.TAKE_OVER)).toList()
+        turns.startTurn(request.copy(deviceIntent = DeviceIntent.CLAIM)).toList()
+        takeovers shouldContainExactly listOf("true", "false")
         host.methods() shouldContainExactly listOf(
             "voice.v2.device.select", "voice.v2.turn.start", "voice.v2.device.select", "voice.v2.turn.start",
         )
+    }
+
+    test("the turn tells its caller when the host has accepted the device selection, and not when it refuses it") {
+        var accepted = 0
+        val taking = request.copy(deviceIntent = DeviceIntent.TAKE_OVER, onDeviceSelected = { accepted++ })
+        val granting = FakeHostVoiceLink().apply { answer = { _, _ -> HostVoiceReply(success = true) } }
+        val (turns, _) = link(listOf(done("answered")), granting)
+        turns.startTurn(taking).toList()
+        accepted shouldBe 1
+        val refusing = FakeHostVoiceLink().apply { answer = { _, _ -> HostVoiceReply(success = false, error = "voice.v2.standby") } }
+        val (refused, _) = link(listOf(done("answered")), refusing)
+        shouldThrow<HostTurnException> { refused.startTurn(taking).toList() }
+        accepted shouldBe 1
+        // An automatic turn selects nothing and so has nothing to report.
+        link(listOf(done("answered")), FakeHostVoiceLink()).first.startTurn(request.copy(onDeviceSelected = { accepted++ })).toList()
+        accepted shouldBe 1
+    }
+
+    test("an automatic turn never selects a device and is refused as standby when another device is active") {
+        val host = FakeHostVoiceLink()
+        val (turns, _) = link(listOf(failed("voice.v2.standby")), host)
+        shouldThrow<HostTurnException> { turns.startTurn(request).toList() }.code shouldBe VoiceErrorCode.DEVICE_NOT_SELECTED
+        host.methods() shouldContainExactly listOf("voice.v2.turn.start")
     }
 
     test("a refused selection never starts or retries a turn") {
@@ -118,7 +157,7 @@ class V2HostTurnLinkTest : FunSpec({
             answer = { _, _ -> HostVoiceReply(success = false, error = "voice.v2.standby") }
         }
         val (turns, _) = link(listOf(done("answered")), host)
-        shouldThrow<HostTurnException> { turns.startTurn(request.copy(selectDevice = true)).toList() }
+        shouldThrow<HostTurnException> { turns.startTurn(request.copy(deviceIntent = DeviceIntent.TAKE_OVER)).toList() }
         host.methods() shouldContainExactly listOf("voice.v2.device.select")
     }
 
