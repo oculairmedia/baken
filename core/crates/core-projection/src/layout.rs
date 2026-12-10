@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
-use core_log::allowlist::{is_replicated, is_well_formed};
+use core_log::allowlist::{is_os_metadata, is_replicated, is_well_formed};
 
 /// The directory of agent records.
 pub const AGENTS_DIR: &str = "agents";
@@ -63,7 +63,7 @@ pub enum NodeLocal {
     Settings,
     /// Run records, search indexes, client read cursors and the runtime database.
     Runtime,
-    /// Locks, ids, trash, backups and temporary files.
+    /// Locks, ids, trash, backups, temporary files and operating-system metadata files.
     Housekeeping,
 }
 
@@ -150,13 +150,15 @@ fn is_transcript_sidecar(file: &str) -> bool {
         .is_some_and(|suffix| !suffix.is_empty())
 }
 
-/// A housekeeping name: trash (`.trash-…`), a backup (`….bak…`) or a temporary file (`….tmp`).
+/// A housekeeping name: trash (`.trash-…`), a backup (`….bak…`), a temporary file (`….tmp`) or an
+/// operating-system metadata file (`.DS_Store`, `Thumbs.db`, `desktop.ini`).
 fn is_housekeeping(segment: &str) -> bool {
     segment.starts_with(".trash-")
         || segment.contains(".bak")
         || segment
             .strip_suffix(".tmp")
             .is_some_and(|stem| !stem.is_empty())
+        || is_os_metadata(segment)
 }
 
 /// What lies below a backend directory, for the exporter's walk (A1-2).
@@ -482,6 +484,17 @@ mod tests {
             ),
             (
                 "memfs/a/memory/notes.tmp",
+                node_local(NodeLocal::WorkingTree),
+            ),
+            (".DS_Store", node_local(NodeLocal::Housekeeping)),
+            ("thumbs.db", node_local(NodeLocal::Housekeeping)),
+            ("meridian/desktop.ini", node_local(NodeLocal::Housekeeping)),
+            (
+                "conversations/abc/blobs/Thumbs.db",
+                node_local(NodeLocal::Housekeeping),
+            ),
+            (
+                "memfs/a/memory/.DS_Store",
                 node_local(NodeLocal::WorkingTree),
             ),
             ("runs", PathClass::Unclassified),

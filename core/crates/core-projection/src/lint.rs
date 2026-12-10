@@ -13,13 +13,18 @@ static ABSOLUTE_PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(^|[\s(\x22'=])([A-Za-z]:[\\/]|/(home|Users|root|tmp)/)").expect("valid regex")
 });
 
+/// The deny-scanner's shapes (E6). A provider key shape counts only at the start of a token: at the
+/// start of the bytes or after a byte that is not a letter, digit, `_` or `-`, so the `sk-` inside
+/// `task-…` or `ask-…`, or an `AKIA` inside a base64 run, is not a key.
 static SECRET: LazyLock<BytesRegex> = LazyLock::new(|| {
     BytesRegex::new(concat!(
+        r"(?:^|(?-u:[^A-Za-z0-9_-]))(?:",
         r"sk-ant-[A-Za-z0-9_-]{16,}",
         r"|sk-(proj-)?[A-Za-z0-9_-]{32,}",
         r"|ghp_[A-Za-z0-9]{30,}",
         r"|xox[abp]-[A-Za-z0-9-]{10,}",
         r"|AKIA[0-9A-Z]{16}",
+        r")",
         r"|-----BEGIN [A-Z ]*PRIVATE KEY-----",
         r"|(?i-u:authorization:\s*(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,})",
     ))
@@ -151,5 +156,33 @@ mod tests {
             Some("binding_value")
         );
         assert_eq!(scanner.check(b"a short note about Bearer tokens"), None);
+    }
+
+    #[test]
+    fn provider_keys_count_only_at_a_token_start() {
+        let scanner = SecretScanner::default();
+        for text in [
+            "OPENAI_API_KEY=sk-proj-0123456789abcdefghijABCDEFGHIJ0123456789",
+            "{\"key\":\"sk-ant-api03-abcdefghijklmnop\"}",
+            "sk-0123456789abcdefghijABCDEFGHIJ012345 at the start",
+            "a line\nghp_0123456789abcdefghijABCDEFGHIJ01",
+            "id AKIA0123456789ABCDEF",
+        ] {
+            assert_eq!(
+                scanner.check(text.as_bytes()),
+                Some("secret_pattern"),
+                "{text}"
+            );
+        }
+        for text in [
+            "task-0123456789abcdef0123456789abcdef01",
+            "ask-the-user-for-permission-before-running-it",
+            "desk-0123456789abcdef0123456789abcdef0123",
+            "a base64 run QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo-sk-0123456789abcdefghijABCDEFGHIJ0123",
+            "xghp_0123456789abcdefghijABCDEFGHIJ01",
+            "MAKIA0123456789ABCDEF",
+        ] {
+            assert_eq!(scanner.check(text.as_bytes()), None, "{text}");
+        }
     }
 }
