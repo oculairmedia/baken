@@ -104,27 +104,25 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
     /** Total number of blocks the union (of [agents] only, when given) would contain; used for paging metadata. */
     fun blockCount(agents: Set<String>? = null): Int = runCatching { blockIndex(agents).size }.getOrDefault(0)
 
-    /** The flat index, or only the entries of [agents] when given. */
-    private fun blockIndex(agents: Set<String>?): List<Pair<String, String>> =
-        if (agents == null) blockIndex() else blockIndex().filter { (agentId, _) -> agentId in agents }
-
     /**
-     * Flat (agentId, label) enumeration in serve order. Contents are NOT read.
+     * Flat (agentId, label) enumeration in serve order, or only the entries of [agents] when given. Contents are NOT
+     * read.
      *
      * Memoised for [INDEX_TTL_MS] because a cursor sweep would otherwise re-parse
      * every agent record under `agents/` once per page (1147 files x 29 pages on
      * the live host). The TTL is deliberately short: block values are always read
      * fresh, so a stale index can only delay a newly created label by seconds.
      */
-    private fun blockIndex(): List<Pair<String, String>> {
+    private fun blockIndex(agents: Set<String>? = null): List<Pair<String, String>> {
         val cached = indexCache
         val now = System.currentTimeMillis()
-        if (cached != null && now - cached.builtAtMs < INDEX_TTL_MS) return cached.entries
-        val entries = agentIds().flatMap { agentId ->
-            labelsForAgent(agentId).map { label -> agentId to label }
+        val entries = if (cached != null && now - cached.builtAtMs < INDEX_TTL_MS) {
+            cached.entries
+        } else {
+            agentIds().flatMap { agentId -> labelsForAgent(agentId).map { label -> agentId to label } }
+                .also { indexCache = BlockIndex(it, now) }
         }
-        indexCache = BlockIndex(entries, now)
-        return entries
+        return if (agents == null) entries else entries.filter { (agentId, _) -> agentId in agents }
     }
 
     @Volatile
