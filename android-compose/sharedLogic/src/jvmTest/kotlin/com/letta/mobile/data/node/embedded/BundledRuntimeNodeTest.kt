@@ -26,7 +26,7 @@ class BundledRuntimeNodeTest {
     )
 
     @Test
-    fun `the node reports the patch set its runtime's loader wrote`() {
+    fun `the node reports the patch set the loader of its runtime wrote`() {
         val status = File(root, "runtime/lcp-patches.status")
         val patches = node(status).spec().ports.runtimePatches
         assertEquals(RuntimePatchSet.UNKNOWN, patches.current(), "before the runtime has booted")
