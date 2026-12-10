@@ -3,7 +3,10 @@ package com.letta.mobile.desktop.probes
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
+import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.core.ffi.peerAddressFromString
+import com.letta.mobile.core.ffi.peerAddressToString
 import com.letta.mobile.data.node.core.CoreSliceLaunch
 import com.letta.mobile.data.smoke.NativeProbeRun
 import com.letta.mobile.data.smoke.NativeProbeSet
@@ -70,13 +73,18 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         return "image $image files $files text ${text?.length ?: 0} chars"
     }
 
-    /** Exercises the packaged UniFFI direct mapping, including RustBuffer and callback vtable registration. */
+    /**
+     * Exercises the packaged UniFFI direct mapping, including RustBuffer and callback vtable registration,
+     * and a record crossing both ways (the peer address text form).
+     */
     private suspend fun coreIdentity(): String = withContext(Dispatchers.IO) {
         val library = checkNotNull(CoreSliceLaunch.fromSystem().library) { "packaged baken_core is missing" }
         System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
         val nodeId = nodeIdOfSecretKey(ByteArray(32))
         check(nodeId == ZERO_SEED_NODE_ID) { "baken_core returned an unexpected node id for the probe vector" }
-        "known Ed25519 public key"
+        val address = PeerAddress(nodeId, listOf("127.0.0.1:4433"), null)
+        check(peerAddressFromString(peerAddressToString(address)) == address) { "the peer address text did not round-trip" }
+        "known Ed25519 public key, peer address text round-trips"
     }
 
     private companion object {

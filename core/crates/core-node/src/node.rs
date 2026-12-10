@@ -1,7 +1,7 @@
 //! The node: one tokio runtime holding the store, membership, the catalog, the carrier with the
 //! node's protocols, the log hub and one actor per agent log.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -371,6 +371,24 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
+    /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
+    /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
+    /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
+    /// the push.
+    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> bool {
+        let fresh = self.membership.insert(ops);
+        if fresh {
+            self.membership_changed();
+            let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
+            peers.extend(lock(&self.heard).keys().copied());
+            peers.remove(&self.id);
+            for peer in peers {
+                self.push_members(peer);
+            }
+        }
+        fresh
+    }
+
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
         self.heard(peer);
         let log_id = match &message {
@@ -657,6 +675,21 @@ impl<S: Store + 'static> Node<S> {
                 .await
         })
         .await?
+    }
+
+    /// Inserts membership ops the host hands the running node (for example an add op an admin
+    /// signed against [`Membership::heads`]). Returns whether any was new; a new op re-evaluates
+    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to every peer
+    /// the node knows over `baken/member/1`. Ops that are already held or do not verify change
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Stopped`] when the node's runtime has stopped.
+    pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_ops(ops) })
+            .await
     }
 
     /// The handle of `agent`'s actor.

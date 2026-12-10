@@ -898,6 +898,10 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_baken_core_checksum_func_peer_address_from_string(
+    ): Int
+    external fun uniffi_baken_core_checksum_func_peer_address_to_string(
+    ): Int
     external fun uniffi_baken_core_checksum_func_node_id_of_secret_key(
     ): Int
     external fun uniffi_baken_core_checksum_func_sign_add_member_op(
@@ -928,6 +932,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_runtimehost_endpoint(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_add_membership_ops(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_address(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_documents(
@@ -936,11 +942,19 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_connect(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_create_agent(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_info(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_is_running(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_membership(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_membership_heads(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_membership_ops(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_move_agent(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_node_id(
     ): Int
@@ -1044,6 +1058,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_baken_core_fn_constructor_corenode_new(`options`: RustBuffer.ByValue,`transport`: RustBuffer.ByValue,`host`: Long,`hooks`: Long,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_add_membership_ops(`ptr`: Long,`envelopes`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_address(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_catalog_documents(`ptr`: Long,
@@ -1052,12 +1068,20 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_connect(`ptr`: Long,`peer`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_create_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_info(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_is_running(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Byte
     external fun uniffi_baken_core_fn_method_corenode_membership(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_membership_heads(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_membership_ops(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_move_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_node_id(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_placement(`ptr`: Long,`agentId`: RustBuffer.ByValue,
@@ -1112,6 +1136,10 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_baken_core_fn_constructor_inprocessnetwork_new(uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_baken_core_fn_func_peer_address_from_string(`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_peer_address_to_string(`address`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_node_id_of_secret_key(`secretKey`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_sign_add_member_op(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1237,6 +1265,12 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_baken_core_checksum_func_peer_address_from_string() and 0xFFFF) != 56071) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_func_peer_address_to_string() and 0xFFFF) != 31567) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_func_node_id_of_secret_key() and 0xFFFF) != 52643) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1282,6 +1316,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_runtimehost_endpoint() and 0xFFFF) != 15147) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops() and 0xFFFF) != 2237) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_address() and 0xFFFF) != 28326) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1294,6 +1331,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_connect() and 0xFFFF) != 64041) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 28804) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_info() and 0xFFFF) != 63776) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1301,6 +1341,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership() and 0xFFFF) != 27368) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_membership_heads() and 0xFFFF) != 45447) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 3036) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 65239) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
@@ -2245,6 +2294,20 @@ public object FfiConverterTypeCatalogEventListener: FfiConverter<CatalogEventLis
 public interface CoreNodeInterface {
     
     /**
+     * Hands the running node membership op envelopes (for example an add op an admin signed with
+     * `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
+     * changes the membership view at once, wakes every agent actor and is pushed to every peer
+     * the node knows over `baken/member/1`. Ops already held, or that do not verify against the
+     * constellation, change nothing. The node does not persist them: the host keeps the ops
+     * (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+     */
+    suspend fun `addMembershipOps`(`envelopes`: List<kotlin.ByteArray>): kotlin.Boolean
+    
+    /**
      * Where other nodes can dial this one: its id and, on iroh, the direct addresses and relay its
      * endpoint knows now.
      *
@@ -2286,6 +2349,19 @@ public interface CoreNodeInterface {
     suspend fun `connect`(`peer`: PeerAddress)
     
     /**
+     * Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
+     * the agent from the backend directory, starts its runtime through the runtime host and writes
+     * the first checkpoint.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Refused`] when this node already holds a log for
+     * the agent, [`CoreError::RuntimeHost`] when the runtime host cannot start the agent,
+     * [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
+     */
+    suspend fun `createAgent`(`agentId`: kotlin.String)
+    
+    /**
      * node.info v1 for this node.
      *
      * # Errors
@@ -2307,6 +2383,40 @@ public interface CoreNodeInterface {
      * [`CoreError::NotRunning`].
      */
     fun `membership`(): MembershipView
+    
+    /**
+     * The heads of the node's membership op DAG, hex: the parents of the next op an admin signs.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    fun `membershipHeads`(): List<kotlin.String>
+    
+    /**
+     * Every membership op the node holds, as its id and envelope, so the host can persist or
+     * forward them.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    fun `membershipOps`(): List<SignedMembershipOp>
+    
+    /**
+     * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
+     * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
+     * epoch. Resolves when the move commits (the target opened its epoch) or fails when it aborts.
+     * The move is bounded inside the core (a 30 s quiesce timeout and the move's own deadlines),
+     * so it needs no handle; cancelling the call stops the wait, not the move.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
+     * [`CoreError::MoveAborted`] when the move ended without committing, [`CoreError::Refused`]
+     * when the node does not hold the agent or the target cannot take it.
+     */
+    suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String)
     
     /**
      * The node id, hex.
@@ -2524,6 +2634,40 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * Hands the running node membership op envelopes (for example an add op an admin signed with
+     * `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
+     * changes the membership view at once, wakes every agent actor and is pushed to every peer
+     * the node knows over `baken/member/1`. Ops already held, or that do not verify against the
+     * constellation, change nothing. The node does not persist them: the host keeps the ops
+     * (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addMembershipOps`(`envelopes`: List<kotlin.ByteArray>) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_add_membership_ops(
+                uniffiHandle,
+                
+        FfiConverterSequenceByteArray.lower(`envelopes`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Where other nodes can dial this one: its id and, on iroh, the direct addresses and relay its
      * endpoint knows now.
      *
@@ -2637,6 +2781,40 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
+     * the agent from the backend directory, starts its runtime through the runtime host and writes
+     * the first checkpoint.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Refused`] when this node already holds a log for
+     * the agent, [`CoreError::RuntimeHost`] when the runtime host cannot start the agent,
+     * [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createAgent`(`agentId`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_create_agent(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_void(future) },
+        // lift function
+        { },
+        
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * node.info v1 for this node.
      *
      * # Errors
@@ -2692,6 +2870,86 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     )
     }
     
+
+    
+    /**
+     * The heads of the node's membership op DAG, hex: the parents of the next op an admin signs.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    @Throws(CoreException::class)override fun `membershipHeads`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_membership_heads(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every membership op the node holds, as its id and envelope, so the host can persist or
+     * forward them.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    @Throws(CoreException::class)override fun `membershipOps`(): List<SignedMembershipOp> {
+            return FfiConverterSequenceTypeSignedMembershipOp.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_membership_ops(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
+     * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
+     * epoch. Resolves when the move commits (the target opened its epoch) or fails when it aborts.
+     * The move is bounded inside the core (a 30 s quiesce timeout and the move's own deadlines),
+     * so it needs no handle; cancelling the call stops the wait, not the move.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
+     * [`CoreError::MoveAborted`] when the move ended without committing, [`CoreError::Refused`]
+     * when the node does not hold the agent or the target cannot take it.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_move_agent(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+        FfiConverterString.lower(`target`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_void(future) },
+        // lift function
+        { },
+        
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -5624,7 +5882,7 @@ data class AddMemberRequest (
     var `constellation`: kotlin.String
     , 
     /**
-     * The issuer's current op DAG heads, hex.
+     * The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
      */
     var `parents`: List<kotlin.String>
     , 
@@ -6516,7 +6774,8 @@ public object FfiConverterTypeRuntimePatches: FfiConverterRustBuffer<RuntimePatc
 
 
 /**
- * A signed membership op: its id and the envelope a node's `membership_ops` takes.
+ * A signed membership op: its id and the envelope a node's `membership_ops` (and
+ * `CoreNode.add_membership_ops`) takes.
  */
 data class SignedMembershipOp (
     /**
@@ -7985,6 +8244,34 @@ public object FfiConverterSequenceTypeMember: FfiConverterRustBuffer<List<Member
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeSignedMembershipOp: FfiConverterRustBuffer<List<SignedMembershipOp>> {
+    override fun read(buf: ByteBuffer): List<SignedMembershipOp> {
+        val len = buf.getInt()
+        return List<SignedMembershipOp>(len) {
+            FfiConverterTypeSignedMembershipOp.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SignedMembershipOp>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSignedMembershipOp.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SignedMembershipOp>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSignedMembershipOp.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.String, kotlin.String>> {
     override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.String> {
         val len = buf.getInt()
@@ -8024,6 +8311,41 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
 
 
 
+
+        /**
+         * Reads the text form `peer_address_to_string` writes. Surrounding whitespace is ignored.
+         *
+         * # Errors
+         *
+         * [`CoreError::InvalidArgument`] when the text is not a `baken-peer:v1:` address, does not decode,
+         * or holds a bad node id or `ip:port`.
+         */
+    @Throws(CoreException::class) fun `peerAddressFromString`(`text`: kotlin.String): PeerAddress {
+            return FfiConverterTypePeerAddress.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_peer_address_from_string(
+    
+        
+        FfiConverterString.lower(`text`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The text form of `address` (`baken-peer:v1:...`): stable for the same address, safe in a URL or
+         * a QR code, and read back by `peer_address_from_string`.
+         */ fun `peerAddressToString`(`address`: PeerAddress): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_peer_address_to_string(
+    
+        
+        FfiConverterTypePeerAddress.lower(`address`),_status)
+}
+    )
+    }
+    
 
         /**
          * The node id (hex) a 32-byte secret key proves.
