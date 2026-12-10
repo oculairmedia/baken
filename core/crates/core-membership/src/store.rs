@@ -64,20 +64,7 @@ impl<S: Store> PersistentLog<S> {
     ///
     /// [`PersistError`] when the store fails, a stored op is invalid, or one belongs elsewhere.
     pub fn open(constellation: OpId, store: S) -> Result<Self, PersistError> {
-        let mut log = MembershipLog::new(constellation).with_pending_limit(usize::MAX);
-        let rows = store.read(|txn| txn.ops())?;
-        for row in rows {
-            let signed = SignedOp::decode_envelope(&row.envelope).map_err(PersistError::Corrupt)?;
-            let stored = OpId::from(row.op_id);
-            if signed.id() != stored {
-                return Err(PersistError::IdMismatch {
-                    stored,
-                    actual: signed.id(),
-                });
-            }
-            log.insert(signed)?;
-        }
-        let log = log.with_pending_limit(DEFAULT_PENDING_LIMIT);
+        let log = load(constellation, &store)?;
         Ok(Self { log, store })
     }
 
@@ -92,21 +79,7 @@ impl<S: Store> PersistentLog<S> {
     pub fn insert(&mut self, op: SignedOp, received_at_ms: u64) -> Result<Inserted, PersistError> {
         let inserted = self.log.insert(op)?;
         if let Inserted::Stored(ids) = &inserted {
-            let rows: Vec<StoredOp> = ids
-                .iter()
-                .filter_map(|id| self.log.get(id))
-                .map(|signed| stored_op(signed, received_at_ms))
-                .collect();
-            let written = self.store.write(|txn| {
-                for row in &rows {
-                    txn.put_op(row)?;
-                }
-                Ok::<_, StoreError>(())
-            });
-            if let Err(error) = written {
-                self.log.undo_stored(ids);
-                return Err(error.into());
-            }
+            write_stored(&self.store, &mut self.log, ids, received_at_ms)?;
         }
         Ok(inserted)
     }
@@ -128,6 +101,63 @@ impl<S: Store> PersistentLog<S> {
     pub fn into_store(self) -> S {
         self.store
     }
+}
+
+/// Loads the log of `constellation` from `store`, re-verifying every stored op.
+///
+/// The store returns rows in op-id order, which is not parent order, so a stored op can load
+/// before its parents. Loading therefore lifts the pending bound: every stored op was complete
+/// when it was written, so the load always completes. The bound applies again afterwards.
+///
+/// # Errors
+///
+/// [`PersistError`] when the store fails, a stored op is invalid, or one belongs elsewhere.
+pub fn load<S: Store>(constellation: OpId, store: &S) -> Result<MembershipLog, PersistError> {
+    let mut log = MembershipLog::new(constellation).with_pending_limit(usize::MAX);
+    let rows = store.read(|txn| txn.ops())?;
+    for row in rows {
+        let signed = SignedOp::decode_envelope(&row.envelope).map_err(PersistError::Corrupt)?;
+        let stored = OpId::from(row.op_id);
+        if signed.id() != stored {
+            return Err(PersistError::IdMismatch {
+                stored,
+                actual: signed.id(),
+            });
+        }
+        log.insert(signed)?;
+    }
+    Ok(log.with_pending_limit(DEFAULT_PENDING_LIMIT))
+}
+
+/// Writes the ops one insert into `log` stored (`stored`, as [`Inserted::Stored`] listed them) to
+/// `store` in one transaction. `received_at_ms` is kept as information only.
+///
+/// # Errors
+///
+/// [`PersistError::Store`] when the write fails. `log` is then put back as it was before that
+/// insert (the ops it completed wait again), so inserting the same op again retries the write.
+pub fn write_stored<S: Store>(
+    store: &S,
+    log: &mut MembershipLog,
+    stored: &[OpId],
+    received_at_ms: u64,
+) -> Result<(), PersistError> {
+    let rows: Vec<StoredOp> = stored
+        .iter()
+        .filter_map(|id| log.get(id))
+        .map(|signed| stored_op(signed, received_at_ms))
+        .collect();
+    let written = store.write(|txn| {
+        for row in &rows {
+            txn.put_op(row)?;
+        }
+        Ok::<_, StoreError>(())
+    });
+    if let Err(error) = written {
+        log.undo_stored(stored);
+        return Err(error.into());
+    }
+    Ok(())
 }
 
 fn stored_op(signed: &SignedOp, received_at_ms: u64) -> StoredOp {
