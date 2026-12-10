@@ -1,7 +1,5 @@
 package com.letta.mobile.architecture
 
-import com.lemonappdev.konsist.api.Konsist
-import com.lemonappdev.konsist.api.declaration.KoParentDeclaration
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import java.io.File
@@ -122,46 +120,29 @@ internal class CarrierBoundary(
     }
 
     /**
-     * The classes and objects declared in [sources] that implement or extend one of the carrier [types] (simple names
-     * compared), and the anonymous objects that do, as `file to what`. Only files that mention a carrier type are
-     * parsed. The caller passes the sources outside [composition]: a carrier declared there is a carrier a shell owns.
+     * The classes and objects declared in [sources], named or anonymous, that implement one of the carrier [types]
+     * (simple names compared), as `file to what`. A class or interface declared in [sources] that implements a carrier
+     * type is a carrier type too, so a carrier reached through a shell's own interface or superclass is found. The
+     * caller passes the sources outside [composition]: a carrier declared there is a carrier a shell owns.
      */
     fun sourceImplementers(sources: List<File>, types: Set<String>): List<Pair<File, String>> {
-        val simple = types.map { it.substringAfterLast('.') }.toSet()
-        val mention = Regex("""\b(?:${simple.joinToString("|") { Regex.escape(it) }})\b""")
-        val texts = sources.associateWith { it.readText() }.filterValues { mention.containsMatchIn(it) }
-        if (texts.isEmpty()) return emptyList()
-        val anonymous = texts.flatMap { (file, text) ->
-            OBJECT_EXPRESSION.findAll(text).flatMap { it.groupValues[1].split(',') }.map { it.supertypeName() }
-                .filter { it in simple }.map { file to "an object implementing $it" }
-        }
-        return declaredImplementers(texts.keys, simple) + anonymous
-    }
-
-    /** Named classes and objects in [files] whose direct supertypes include one of the [simple] names, read by Konsist. */
-    private fun declaredImplementers(files: Set<File>, simple: Set<String>): List<Pair<File, String>> {
-        val byPath = files.associateBy { it.canonicalPath }
-        val scope = Konsist.scopeFromExternalDirectories(files.map { it.parentFile.absolutePath }.distinct())
-            .slice { File(it.path).canonicalPath in byPath }
-        fun List<KoParentDeclaration>.implementCarrier() = any { it.name.supertypeName() in simple }
-        val classes = scope.classes(includeNested = true, includeLocal = true).filter { it.parents().implementCarrier() }
-            .map { byPath.getValue(File(it.containingFile.path).canonicalPath) to it.name }
-        val objects = scope.objects(includeNested = true).filter { it.parents().implementCarrier() }
-            .map { byPath.getValue(File(it.containingFile.path).canonicalPath) to it.name }
-        return classes + objects
+        val declared = sources.flatMap { file -> file.readText().kotlinDeclarations().map { file to it } }
+        val carriers = types.map { it.substringAfterLast('.') }.toMutableSet()
+        do {
+            val found = declared.mapNotNull { (_, declaration) -> declaration.name.takeIf { declaration.extendsAny(carriers) } }
+        } while (carriers.addAll(found.filter(String::isNotEmpty)))
+        return declared.filter { (_, declaration) -> !declaration.isInterface && declaration.extendsAny(carriers) }
+            .map { (file, declaration) ->
+                file to declaration.name.ifEmpty { "an object implementing ${declaration.supertypes.first { it in carriers }}" }
+            }
     }
 
     private companion object {
         val SPI_INTERFACES = listOf("NodeCarrier", "NodeLink", "NodePeerLink", "NodeCallLane")
         val IMPORT = Regex("""(?m)^\s*import\s+(\w+(?:\.\w+)*(?:\.\*)?)""")
-        val OBJECT_EXPRESSION = Regex("""\bobject\s*:\s*([^{]+)\{""")
 
         /** This qualified name written out in full: not inside a longer name, though a member or nested class may follow. */
         fun String.writtenInFull(): Regex = Regex("""(?<![\w.])${Regex.escape(this)}(?!\w)""")
-
-        /** The simple type name of one supertype entry: `a.B<T>(x)` and `B by d` are both `B`. */
-        fun String.supertypeName(): String =
-            substringBefore('(').substringBefore(" by ").substringBefore('<').trim().substringAfterLast('.')
     }
 }
 
