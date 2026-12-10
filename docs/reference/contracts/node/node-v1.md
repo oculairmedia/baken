@@ -17,6 +17,15 @@ The node store, membership (the signed op log, the view evaluated from it, a cla
 catalog node (samod), the carrier with the protocols below, the log hub (stored entries relayed to every session), the
 feed journal index, and one actor per agent log it stores.
 
+The membership op log lives in the node store's membership area. At start the node loads the stored ops (each
+re-verified), then adds the ops the platform passes; every op that joins the DAG, including ops learned over
+`baken/member/1`, is written in the same step. A stored op that no longer verifies, or belongs to another
+constellation, fails start with the node's membership error (`NodeError::Membership`, a store error over FFI); a failed
+write of a configured op fails start with the store error, since nothing else would resend it. After start, an op
+whose write fails is left out as if never received and the insert returns the failure to its caller. For a push over
+`baken/member/1` the node then answers after a retry delay rather than at once, so the peer resends at that pace and
+two nodes never loop while a store is failing.
+
 ## 3. Protocols
 
 | ALPN | Kind | Served by |

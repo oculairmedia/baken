@@ -102,6 +102,10 @@ impl From<NodeError> for CoreError {
             },
             NodeError::MoveAborted(reason) => Self::MoveAborted { reason },
             NodeError::Refused(reason) => Self::Refused { reason },
+            // The node store holds a membership log start cannot use: a store problem for the host.
+            NodeError::Membership(detail) => Self::Store {
+                detail: format!("membership log: {detail}"),
+            },
             NodeError::Stopped => Self::Stopped,
         }
     }
