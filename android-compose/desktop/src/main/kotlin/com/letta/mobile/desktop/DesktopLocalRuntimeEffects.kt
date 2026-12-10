@@ -48,7 +48,7 @@ internal fun DesktopLocalRuntimeLifecycleEffect(
     LaunchedEffect(chatController) {
         val effectScope = this
         val responder = RuntimeRestartResponder(
-            nodeRunning = { DesktopBundledRuntimeNode.host.running.value },
+            nodeRunning = { DesktopBundledRuntimeNode.running.value },
             handOff = DesktopLocalRuntimeHost::handOffAfterRestart,
             restartNode = { effectScope.launch { DesktopBundledRuntimeNode.restart() } },
         )

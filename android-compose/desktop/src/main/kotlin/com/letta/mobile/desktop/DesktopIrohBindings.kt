@@ -63,7 +63,7 @@ internal fun shouldAttachLocalNode(config: LettaConfig): Boolean =
 
 private fun localNodeTransport(sessionScope: CoroutineScope, canvasSessions: CanvasSessionRegistry): IrohChannelTransport {
     DesktopBundledRuntimeNode.tools = { desktopCanvasToolRegistry(isIroh = false, canvasSessions) }
-    return embeddedNodeTransport(DesktopBundledRuntimeNode.host, DESKTOP_DEVICE_ID, sessionScope)
+    return embeddedNodeTransport(DesktopBundledRuntimeNode.carrier, DESKTOP_DEVICE_ID, sessionScope)
 }
 
 /** iroh:// backend: one QUIC channel transport shared by the chat gateway and admin_rpc reads; closed on dispose. */
