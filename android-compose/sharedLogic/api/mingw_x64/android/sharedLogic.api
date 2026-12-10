@@ -40288,14 +40288,16 @@ public final class com/letta/mobile/data/node/NodeConfig {
 }
 
 public final class com/letta/mobile/data/node/NodeEndpointConfig {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/IrohRelayConfig;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/IrohRelayConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/NodeEndpointConfig;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/NodeEndpointConfig;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/NodeEndpointConfig;
+	public final fun component3 ()Lcom/letta/mobile/data/controller/node/IrohRelayConfig;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/IrohRelayConfig;)Lcom/letta/mobile/data/node/NodeEndpointConfig;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/NodeEndpointConfig;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/IrohRelayConfig;ILjava/lang/Object;)Lcom/letta/mobile/data/node/NodeEndpointConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBindAddr ()Ljava/lang/String;
+	public final fun getRelay ()Lcom/letta/mobile/data/controller/node/IrohRelayConfig;
 	public final fun getSecretKeyPath ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -40898,10 +40900,20 @@ public final class com/letta/mobile/data/node/embedded/EmbeddedNodeHost$Companio
 	public final fun getNODE_IDENTITY--sylO0U ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/node/embedded/EmbeddedNodePeers : java/lang/Enum {
+	public static final field None Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;
+	public static final field Paired Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;
+	public static fun values ()[Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;
+}
+
 public final class com/letta/mobile/data/node/embedded/EmbeddedNodeSpec {
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAppServer ()Lkotlin/jvm/functions/Function1;
 	public final fun getConfig ()Lkotlin/jvm/functions/Function0;
+	public final fun getPeers ()Lcom/letta/mobile/data/node/embedded/EmbeddedNodePeers;
 	public final fun getPorts ()Lcom/letta/mobile/data/node/NodePorts;
 	public final fun getTools ()Lkotlin/jvm/functions/Function0;
 }
@@ -57769,6 +57781,7 @@ public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public final fun getHostOwned ()Ljava/util/Set;
 	public final fun getNOTE-p0dNODo ()Ljava/lang/String;
 	public final fun getPAGE-p0dNODo ()Ljava/lang/String;
+	public final fun getPAIRING-p0dNODo ()Ljava/lang/String;
 	public final fun getSECRET_REQUEST-p0dNODo ()Ljava/lang/String;
 	public final fun getSIDE_PANE-p0dNODo ()Ljava/lang/String;
 	public final fun getTASKS-p0dNODo ()Ljava/lang/String;
