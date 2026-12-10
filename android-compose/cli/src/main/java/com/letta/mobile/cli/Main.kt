@@ -15,6 +15,7 @@ import com.letta.mobile.cli.commands.AppServerIrohDeviceGateCommand
 import com.letta.mobile.cli.commands.AppServerIrohProbeCommand
 import com.letta.mobile.cli.commands.AppServerIrohTwoClientProbeCommand
 import com.letta.mobile.cli.commands.AppServerSmokeCommand
+import com.letta.mobile.cli.commands.VoiceLiveProofCommand
 import com.letta.mobile.cli.commands.PeerCommand
 import com.letta.mobile.cli.commands.PeerGetCommand
 import com.letta.mobile.cli.commands.PeerInviteCommand
@@ -70,6 +71,7 @@ object Main {
                     AppServerIrohTwoClientProbeCommand(),
                     AppServerIrohDeviceGateCommand(),
                     AppServerSmokeCommand(),
+                    VoiceLiveProofCommand(),
                     // letta-mobile-jvctq: talk to the agent swarm as a paired device.
                     SwarmPairCommand(),
                     SwarmUnpairCommand(),
