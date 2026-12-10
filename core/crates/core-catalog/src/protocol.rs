@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use automerge::transaction::{CommitOptions, Transaction};
-use automerge::{AutoCommit, Automerge};
+use automerge::{ActorId, AutoCommit, Automerge};
 use core_carrier::{
     AccessDecision, AccessHook, AppClose, Carrier, LinkClosure, NodeAddr, StreamHandler,
     StreamLink, VerifiedPeer,
@@ -24,8 +24,10 @@ use core_carrier::{
 use core_proto::NodeId;
 use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
+use core_proto::crypto::blake3_hash;
 use core_store::{CatalogDoc, DocId, DocState, Store, StoreError};
 use futures::{SinkExt, StreamExt};
+use samod::storage::{Storage, StorageKey};
 use samod::{PeerId, Repo, Transport};
 use tokio::sync::{broadcast, watch};
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
@@ -77,6 +79,17 @@ pub fn system_clock() -> Clock {
                 u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
             })
     })
+}
+
+/// `doc` with the genesis change of `class` committed at `init.created_at_ms`.
+fn genesis_doc(
+    mut doc: AutoCommit,
+    class: DocClass,
+    init: &Genesis,
+) -> Result<AutoCommit, CatalogError> {
+    genesis(&mut doc, class, init)?;
+    doc.commit_with(CommitOptions::default().with_time(init.created_at_ms / 1000));
+    Ok(doc)
 }
 
 struct Shared<S> {
@@ -237,12 +250,56 @@ impl<S: Store + 'static> CatalogNode<S> {
     ///
     /// A schema, store or repository error.
     pub async fn create(&self, class: DocClass, init: &Genesis) -> Result<DocUrl, CatalogError> {
-        let mut doc = AutoCommit::new();
-        genesis(&mut doc, class, init)?;
-        doc.commit_with(CommitOptions::default().with_time(init.created_at_ms / 1000));
+        let mut doc = genesis_doc(AutoCommit::new(), class, init)?;
         let agent = init.agent_id.clone().map(core_proto::AgentId::new);
         self.import(class, agent, Automerge::load(&doc.save())?)
             .await
+    }
+
+    /// Registers `url` as `class` and, when this node's store holds no copy of it, stores the
+    /// document's genesis change under that id, for a document whose id is fixed before it exists
+    /// (the constellation root C1's genesis op names). The change is deterministic (its actor is
+    /// derived from the constellation id, its time is `init.created_at_ms`), so a re-run or a
+    /// second creator yields the same change and samod merges nothing new.
+    ///
+    /// # Errors
+    ///
+    /// A schema or store error.
+    pub async fn materialize(
+        &self,
+        class: DocClass,
+        url: &DocUrl,
+        init: &Genesis,
+    ) -> Result<(), CatalogError> {
+        let agent = init.agent_id.clone().map(core_proto::AgentId::new);
+        self.register(class, url.doc_id(), agent)?;
+        let storage = KvSamodStorage::new(Arc::clone(&self.shared.store));
+        let id = samod_id(&url.doc_id());
+        if !storage
+            .load_range(StorageKey::incremental_prefix(&id))
+            .await
+            .is_empty()
+            || !storage
+                .load_range(StorageKey::snapshot_prefix(&id))
+                .await
+                .is_empty()
+        {
+            return Ok(());
+        }
+        let actor =
+            blake3_hash(format!("baken.catalog.genesis {}", init.constellation_id).as_bytes());
+        let mut doc = genesis_doc(
+            AutoCommit::new().with_actor(ActorId::from(&actor[..16])),
+            class,
+            init,
+        )?;
+        let Some(head) = doc.get_heads().first().copied() else {
+            return Err(CatalogError::Schema("a genesis change has a head".into()));
+        };
+        storage
+            .put(StorageKey::incremental_path(&id, head), doc.save())
+            .await;
+        Ok(())
     }
 
     /// Puts an existing document (a notebook, a rollover successor) into the repository under a

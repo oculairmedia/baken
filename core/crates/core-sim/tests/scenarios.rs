@@ -1,9 +1,11 @@
 //! The eighteen C1 §9.3 simulator scenarios, one test each (the move crash matrix runs its nine
-//! points inside one test). Every step is followed by the safety check; `quiesce` lets the network
-//! settle and checks the convergence invariants per component.
+//! points inside one test), and s20 for the catalog placement copy (catalog-v1 §3.4). Every step
+//! is followed by the safety check; `quiesce` lets the network settle
+//! and checks the convergence invariants per component.
 
 use std::collections::BTreeSet;
 
+use core_catalog::model::PlacementCopy;
 use core_log::payload::kind;
 use core_log::prune::FeedRetention;
 use core_log::{Payload, Reason};
@@ -926,6 +928,85 @@ fn s18_recorded_divergence_survives_failover() {
     });
 }
 
+/// The live nodes of a scenario, whose placement copies are checked against the log.
+struct LiveCopies<'a> {
+    sim: &'a Sim,
+    nodes: &'a [u8],
+}
+
+impl LiveCopies<'_> {
+    /// The placement copy `node`'s holder would write: its canonical epoch's `epoch_open`.
+    fn copy_on(&self, node: u8) -> PlacementCopy {
+        let epoch = canonical_epoch(self.sim, node).expect("a canonical epoch");
+        let analysis = self.sim.analysis(node, AGENT);
+        let open = analysis
+            .line
+            .iter()
+            .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == epoch)
+            .expect("the canonical epoch_open");
+        PlacementCopy::of_open(open, "sim", 0).expect("an epoch_open copy")
+    }
+
+    /// Every live node's copy verifies to its canonical epoch and names the holder of record; a
+    /// copy whose signer is not the claimant never verifies.
+    fn check(&self, holder: u8) -> PlacementCopy {
+        let copies: Vec<PlacementCopy> = self.nodes.iter().map(|n| self.copy_on(*n)).collect();
+        let holder_hex = core_sim::model::node_id(holder).to_hex();
+        let other = core_sim::model::node_id(if holder == 1 { 2 } else { 1 }).to_hex();
+        for (node, copy) in self.nodes.iter().zip(&copies) {
+            assert_eq!(
+                copy.verify(AGENT),
+                canonical_epoch(self.sim, *node),
+                "node {node}"
+            );
+            assert_eq!(copy.holder, holder_hex, "node {node}");
+            let mut forged = copy.clone();
+            forged.signer.clone_from(&other);
+            assert_eq!(forged.verify(AGENT), None, "node {node}: forged signer");
+            assert_eq!(
+                copy.verify("agent-other"),
+                None,
+                "node {node}: another agent's log"
+            );
+        }
+        copies[0].clone()
+    }
+}
+
+#[test]
+fn s20_placement_copy_follows_the_log() {
+    run(19, &desktops(3), 1, |sim| async move {
+        members(&sim, &[2, 3], &fast());
+        sim.create_agent(1, AGENT).expect("genesis");
+        sim.quiesce().await;
+        let all = LiveCopies {
+            sim: &sim,
+            nodes: &[1, 2, 3],
+        };
+        let genesis = all.check(1);
+        sim.move_agent(1, AGENT, 2).expect("move");
+        sim.advance(10_000).await;
+        sim.quiesce().await;
+        let moved = all.check(2);
+        assert!(
+            moved.verify(AGENT) > genesis.verify(AGENT),
+            "a move raises the epoch"
+        );
+        sim.crash(2);
+        sim.advance(3 * MIN).await;
+        let holder = sim.holders(AGENT)[0];
+        assert_ne!(holder, 2);
+        sim.quiesce().await;
+        let survivors = LiveCopies {
+            sim: &sim,
+            nodes: &[1, 3],
+        };
+        let failover = survivors.check(holder);
+        // The reader's max rule: the failover copy beats the stale copy a lagging reader holds.
+        assert!(failover.verify(AGENT) > moved.verify(AGENT));
+    });
+}
+
 #[test]
 fn the_same_seed_and_steps_give_the_same_run() {
     let digest = || {
@@ -949,4 +1030,72 @@ fn the_same_seed_and_steps_give_the_same_run() {
         out.take()
     };
     assert_eq!(digest(), digest());
+}
+
+/// log-v1 §9.8: a payload too large to travel inline reaches the replica by hash. The replica
+/// stores the entry with its payload missing (its `complete_seq` stops before it); bytes that do
+/// not hash to the entry are refused and leave it missing; the holder's bytes are attached, after
+/// which the replica's `complete_seq` passes the entry and its line folds like the holder's.
+#[test]
+fn s19_payload_by_hash() {
+    use core_log::blob::{Assembly, BlobMessage, FetchError, Step, attach, chunks, lookup};
+    use core_log::{AgentLog, StructuralJudge};
+
+    fn exchange(bytes: &[u8], entry: &core_store::StoredEntry) -> Result<Step, FetchError> {
+        let mut assembly = Assembly::new(entry);
+        let mut step = assembly.push(BlobMessage::Blob {
+            hash: entry.payload_hash,
+            len: bytes.len() as u64,
+        })?;
+        for chunk in chunks(bytes) {
+            step = assembly.push(chunk)?;
+        }
+        Ok(step)
+    }
+
+    run(19, &desktops(2), 1, |sim| async move {
+        members(&sim, &[2], &Policy::default());
+        sim.create_agent(1, AGENT).expect("genesis");
+        let big = vec![0x42_u8; core_log::MAX_INLINE_PAYLOAD + 1_024];
+        let put = sim
+            .file_put(1, AGENT, &[("conversations/conv-1/blobs/big.png", &big)])
+            .expect("put");
+        sim.quiesce().await;
+        let log = Sim::log_id(AGENT);
+        let missing = sim.with_store(2, |s| {
+            s.read(|t| core_log::blob::missing_payloads(t, &log))
+                .expect("missing")
+        });
+        assert_eq!(missing.len(), 1);
+        let entry = missing[0].clone();
+        assert_eq!(entry.entry_hash, put.hash);
+        let complete = |node| {
+            sim.with_store(node, |s| {
+                s.read(|t| t.segments(&log))
+                    .expect("segments")
+                    .iter()
+                    .filter_map(|seg| seg.complete_seq)
+                    .max()
+            })
+        };
+        assert_eq!(complete(2), Some(put.seq - 1));
+
+        let bytes = sim
+            .with_store(1, |s| s.read(|t| lookup(t, &entry.payload_hash)))
+            .expect("lookup")
+            .expect("the holder serves its payload");
+        let mut forged = bytes.clone();
+        forged[7] ^= 1;
+        assert_eq!(exchange(&forged, &entry), Err(FetchError::HashMismatch));
+        let Ok(Step::Done(verified)) = exchange(&bytes, &entry) else {
+            panic!("the holder's bytes verify")
+        };
+        sim.with_store(2, |s| {
+            s.write(|t| attach(&AgentLog::new(log, &StructuralJudge), t, &entry, verified))
+                .expect("attach")
+        });
+        assert_eq!(complete(2), complete(1));
+        assert_eq!(sim.materialize(2, AGENT), sim.materialize(1, AGENT));
+        sim.check();
+    });
 }

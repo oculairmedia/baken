@@ -431,6 +431,7 @@ impl<S: Store + 'static> Actor<S> {
             .map_err(|_| NodeError::Stopped)??;
         self.inner.host.start(&runtime).await?;
         self.holder = Some(holder);
+        self.inner.copy_placement(self.log_id);
         self.write_checkpoint()
     }
 
@@ -1244,33 +1245,43 @@ impl<S: Store + 'static> Actor<S> {
         let Some(target) = &self.target else {
             return;
         };
+        let checkpoint_after = |seq: u64| {
+            self.tip_checkpoint(record, seq)
+                .map(TargetEvent::CheckpointComplete)
+        };
         let event = match target.machine.phase() {
-            TargetPhase::AwaitingCheckpoint { .. } => {
-                let tip_is_checkpoint = self
-                    .inner
-                    .store
-                    .read(|txn| txn.entry(&record.tip.hash))
-                    .ok()
-                    .flatten()
-                    .is_some_and(|e| {
-                        e.kind == kind::CHECKPOINT
-                            && e.payload_state == PayloadState::Stored
-                            && e.epoch == record.epoch
-                    });
-                (tip_is_checkpoint && record.tip.seq > target.complete.seq)
-                    .then_some(TargetEvent::CheckpointComplete(record.tip))
-            }
+            TargetPhase::AwaitingCheckpoint { .. } => checkpoint_after(target.complete.seq),
             // The seal must be stored with its payload before the open can name it as parent; the
-            // commit carries the checkpoint that payload names.
-            TargetPhase::AwaitingCommit { .. } => target.commit.and_then(|seal| {
-                self.seal_checkpoint(&seal)
-                    .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
-            }),
+            // commit carries the checkpoint that payload names. Until it arrives, a checkpoint
+            // later than the verified one may be the source's own, so it is verified instead.
+            TargetPhase::AwaitingCommit { checkpoint } => target
+                .commit
+                .and_then(|seal| {
+                    self.seal_checkpoint(&seal)
+                        .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
+                })
+                .or_else(|| checkpoint_after(checkpoint.seq)),
             _ => None,
         };
         if let Some(event) = event {
             self.drive_target(event).await;
         }
+    }
+
+    /// The tip, when it is a checkpoint of the current epoch stored with its payload, after `seq`.
+    fn tip_checkpoint(&self, record: &PlacementRecord, seq: u64) -> Option<Pos> {
+        let tip_is_checkpoint = self
+            .inner
+            .store
+            .read(|txn| txn.entry(&record.tip.hash))
+            .ok()
+            .flatten()
+            .is_some_and(|e| {
+                e.kind == kind::CHECKPOINT
+                    && e.payload_state == PayloadState::Stored
+                    && e.epoch == record.epoch
+            });
+        (tip_is_checkpoint && record.tip.seq > seq).then_some(record.tip)
     }
 
     async fn drive_target(&mut self, event: TargetEvent) {

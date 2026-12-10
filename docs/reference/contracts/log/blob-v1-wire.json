@@ -1,0 +1,55 @@
+{
+  "contract": "log/blob-wire",
+  "version": 1,
+  "generator": "core/crates/core-log/tests/blob.rs (BAKEN_REGEN_FIXTURES=1 cargo test -p core-log --test blob)",
+  "notes": "baken/blob/1 frames: u32 BE length then a BCBOR map, key 0 the type (1 get, 2 blob, 3 chunk, 4 error). One example of every message, then invalid bodies with their error code. The sample hash is blake3(\"hello\").",
+  "messages": [
+    {
+      "name": "get",
+      "frame_hex": "00000026a20001015820ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f"
+    },
+    {
+      "name": "blob",
+      "frame_hex": "00000028a30002015820ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f0205"
+    },
+    {
+      "name": "chunk",
+      "frame_hex": "0000000aa20003014568656c6c6f"
+    },
+    {
+      "name": "error_not_found",
+      "frame_hex": "0000000ea2000401696e6f745f666f756e64"
+    },
+    {
+      "name": "error_busy",
+      "frame_hex": "00000009a20004016462757379"
+    }
+  ],
+  "invalid_bodies": [
+    {
+      "name": "unknown_type",
+      "body_hex": "a10009",
+      "error": "unknown_type"
+    },
+    {
+      "name": "get_missing_hash",
+      "body_hex": "a10001",
+      "error": "missing_key"
+    },
+    {
+      "name": "get_short_hash",
+      "body_hex": "a2000101581f00000000000000000000000000000000000000000000000000000000000000",
+      "error": "wrong_type"
+    },
+    {
+      "name": "blob_len_above_max_payload",
+      "body_hex": "a30002015820ea8f163db38682925e4491c5e58d4bb3506ef8c14eb78a86e908c5624a67200f021a04000001",
+      "error": "invalid"
+    },
+    {
+      "name": "chunk_empty",
+      "body_hex": "a200030140",
+      "error": "invalid"
+    }
+  ]
+}

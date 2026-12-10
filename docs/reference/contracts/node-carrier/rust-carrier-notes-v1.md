@@ -59,6 +59,65 @@ only be read by whoever holds it.
 - An unserved ALPN fails the handshake; the Iroh carrier reports it as `Unreachable` (the error does not say which
   ALPN was missing), where the in-process carrier reports `NoProtocol`.
 
+## Discovery and addresses (Iroh carrier)
+
+`IrohConfig { secret_key, bind, relays }` (core-ffi's `Transport::Iroh { bind_addr, relays }`) decides everything from
+the bind address:
+
+| Bind | Relays (`relays` empty) | Address lookup |
+| --- | --- | --- |
+| loopback (`127.0.0.1`, `::1`): tests, the desktop diagnostic node | none | off: nothing leaves the host |
+| anything else (a LAN address, `0.0.0.0`) | n0's default relays (`IROH_FORCE_STAGING_RELAYS` picks staging) | n0's pkarr resolver and DNS lookup; the pkarr publisher when relays are on |
+
+- Named relays (`relays` = URLs) are used on any bind. The single entry `"none"` (`core_carrier_iroh::NO_RELAYS`) turns
+  relays off on a networked bind; such a node is reachable only through the direct addresses it hands out.
+- Address lookup is iroh 1.5's own: `PkarrPublisher::n0_dns()`, `PkarrResolver::n0_dns()` and
+  `DnsAddressLookup::n0_dns()` (what `presets::N0` installs). The publisher keeps iroh's default filter, so it publishes
+  the node's **home relay only, never its IP addresses**. A peer dialled by NodeId alone (`NodeAddr::new(id)`) is
+  therefore found through its relay, and iroh then holepunches to a direct path. With relays off there is nothing to
+  publish, so a NodeId-only dial needs the peer to have a relay.
+- LAN mDNS is not in iroh 1.5.0 itself; it lives in separate crates (`iroh-mdns-address-lookup`, and the Kotlin side's
+  binding uses `iroh-mdns-peer-lookup`). The Rust carrier does not enable mDNS yet: it should use the same lookup as the
+  Kotlin binding so the two find each other, which is a follow-up.
+- `IrohNode::addr()` returns the NodeId, the direct addresses and the first home relay. On an unspecified bind the
+  direct addresses are the host's interface addresses with the bound port (never `0.0.0.0`; loopback only when the host
+  has no other interface). `IrohNode::bind` waits, bounded, for both before it returns: up to 3 s for the first
+  interface address on a networked bind, and up to iroh's net-report timeout (5 s) for the home relay handshake when
+  relays are on. An offline node still starts, with whatever address it has; the bind is slower by at most that wait.
+  **Start latency:** core-ffi's `CoreNode::start()` holds its lifecycle lock across the bind, so on a networked bind
+  with relays on, a node that is offline or cannot reach its relay holds `start()` (and any `stop()` waiting on that
+  lock) for up to about 5 s. Loopback binds and `"none"` do not wait for a relay. This matters for a `0.0.0.0` desktop
+  bind.
+- **One bound network endpoint per key.** A NodeId is one key, and iroh's relay and pkarr record hold one home per key:
+  two endpoints bound with the same secret key at once would steal each other's relay registration and published
+  record. Bind each key once (one `IrohNode` per node); the Kotlin side keeps its keys separate (tracked separately).
+
+## Two-machine check
+
+`core-carrier-iroh/examples/two_machine.rs` runs a minimal app-server node (`serve`: admits every peer, answers `auth`
+with a token and `health.check` on a call lane) or a dialler (`dial`) that authenticates and calls `health.check` twice:
+once by the address node A printed, once by NodeId alone through address lookup. `scripts/iroh_two_machine.sh` and
+`scripts/iroh_two_machine.ps1` wrap it. Peer text is `<hex>` or `<hex>@<ip:port>[,<ip:port>...]`, optionally followed by
+`|<relay url>`.
+
+```sh
+# Machine A (prints NODE_ID and "BAKEN_PEER <peer text>", serves until Ctrl-C; open the UDP port if a firewall is on):
+scripts/iroh_two_machine.sh serve --bind 0.0.0.0:47200
+# Machine B, with A's BAKEN_PEER text:
+scripts/iroh_two_machine.sh dial '<peer text>'      # PASS/FAIL by address, then by NodeId only
+scripts/iroh_two_machine.sh test '<peer text>'      # the env-gated cargo test, same check
+# (PowerShell: scripts/iroh_two_machine.ps1 serve|dial|test ...)
+```
+
+The cargo test is `core-carrier-iroh/tests/two_machine.rs::a_remote_node_answers_by_address_and_by_node_id_alone`; it
+runs only when `BAKEN_TWO_MACHINE_PEER` is set (`BAKEN_TWO_MACHINE_TOKEN` overrides the default token). The NodeId-only
+step needs internet on both machines (n0's relays and pkarr service); the by-address step needs only a LAN route.
+`--relays none` on both sides limits the check to direct addresses. The same file's other tests run in CI with no
+internet: two endpoints bound to `0.0.0.0` with relays off connect over the interface addresses `addr()` returns, and a
+loopback endpoint fails a NodeId-only dial as `Unreachable`. The lookup gate itself is covered by core-carrier-iroh's
+unit tests, which count the endpoint's address lookup services: none on a loopback bind, the resolver and DNS lookup on
+a `0.0.0.0` bind with relays off, and the publisher as well once relays are on.
+
 ## In-process carrier
 
 `InProcessNetwork` holds nodes (by NodeId) and the fault model; `carrier(identity)` dials as that identity. Frames

@@ -47,7 +47,8 @@ core-node's. The runtime and binding model is core-architecture's §(c): one tok
 ## 3. Exported surface
 
 The surface is deliberately narrow: one object for the node, a handful of async methods, listener streams, and the
-membership bootstrap helpers. Ids cross as lowercase hex strings, agent ids as their text.
+membership bootstrap helpers, the multi-node controls (runtime membership ops, agent create and move) and the peer
+address text form. Ids cross as lowercase hex strings, agent ids as their text.
 
 | Rust | Kotlin | What |
 |---|---|---|
@@ -61,14 +62,22 @@ membership bootstrap helpers. Ids cross as lowercase hex strings, agent ids as t
 | `async catalog_documents()` | `suspend` | the catalog registry |
 | `async catalog_view_json(url)` | `suspend` | the typed view of one document (catalog-v1 §3.7) as JSON, against this node's membership |
 | `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate, or none |
+| `async add_membership_ops(envelopes) -> bool` | `suspend addMembershipOps` | decodes the envelopes, `Node::add_membership_ops`: inserts them; when any is new, the view, the catalog policy and every agent actor follow it and the node pushes its ops to every peer it knows over `baken/member/1`. Not persisted by the node: the host keeps `membership_ops()` and passes them at the next start |
+| `membership_ops() -> [SignedMembershipOp]`, `membership_heads() -> [hex]` | `suspend` (off the caller's thread) | the ops the node holds (id and envelope) and the heads of its op DAG, the parents of the next op an admin signs |
+| `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint; `Refused` when the node already holds a log for the agent |
+| `async move_agent(agent_id, target)` | `suspend moveAgent` | `AgentHandle::move_to` with a 30 s quiesce timeout; resolves when the target opened its epoch, `MoveAborted` when the move ended before the seal (F-17) |
 | `subscribe_membership(listener)` | `callbackFlow` | current view at once, then one per change |
 | `subscribe_catalog_events(listener)` | `callbackFlow` | `Violation`, `LinkClosed`, `Lagged` |
 | `subscribe_node_events(listener)` | `callbackFlow` | `Stopping`, `ForegroundChanged`, `NetworkChanged` |
 | `InProcessNetwork::new()` | constructor | nodes in one process sharing a network (tests, multi-node processes) |
 | `node_id_of_secret_key`, `sign_genesis_op`, `sign_add_member_op` | functions | membership bootstrap: core-membership's ops, filled in and signed |
+| `peer_address_to_string(address)`, `peer_address_from_string(text)` | functions (`PeerAddress.toShareText()`, `parsePeerAddress`) | a peer address as one copyable, QR-safe line: `baken-peer:v1:` + unpadded base64url of the JSON `{"id", "direct", "relay"?}`; parsing rejects another prefix, unknown fields and a bad id or `ip:port` (`InvalidArgument`) |
 
-- F-8 `Transport` is `Iroh { bind_addr, relays }` (one endpoint per node; port 0 picks one; no relays means direct
-  addresses only) or `InProcess { network }`.
+- F-8 `Transport` is `Iroh { bind_addr, relays }` (one endpoint per node; port 0 picks one) or `InProcess { network }`.
+  Empty `relays` on a loopback bind means direct addresses only, with no address lookup. Empty `relays` on any other
+  bind means n0's default relays plus pkarr/DNS address lookup and publishing of the home relay (never IPs), so peers
+  can dial the node by NodeId alone. The single entry `"none"` turns relays off on any bind. See
+  [rust-carrier-notes-v1.md](../node-carrier/rust-carrier-notes-v1.md), "Discovery and addresses".
 - F-9 Catalog views cross as JSON on purpose: the typed views are wide and still growing, and a JSON string keeps the
   boundary from churning with every additive field. The registry, membership, placement and node.info cross as records.
 - F-10 The membership view crosses as a whole snapshot on every change. Membership is small (a handful of devices);
@@ -97,7 +106,10 @@ membership bootstrap helpers. Ids cross as lowercase hex strings, agent ids as t
   fell behind reports `Lagged { missed }` (catalog events) and keeps going.
 - F-17 Cancelling a Kotlin coroutine that awaits an exported `suspend` call is best effort: the Kotlin side stops
   waiting, but work already spawned on the node's runtime runs to its end. Long operations get their own handle with
-  `cancel()` when they are exported (moves, full replica pulls); short ones are bounded inside the core.
+  `cancel()` when they are exported and the core can cancel them (full replica pulls); short ones are bounded inside
+  the core. `move_agent` is bounded: the quiesce timeout and the move's own deadlines (driven by the agent actor's
+  tick) end it in a commit or an abort, and core-node has no way to cancel a move once prepared, so it is a plain
+  `suspend` call.
 - F-18 The Kotlin adapter wraps each stream as `callbackFlow { val handle = node.subscribeX(listener); awaitClose {
   handle.cancel(); handle.close() } }`, so collecting is subscribing and cancelling the collector cancels the task.
 
