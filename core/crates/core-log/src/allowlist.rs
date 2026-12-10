@@ -19,7 +19,8 @@ pub fn is_well_formed(path: &str) -> bool {
 
 /// Whether `path` is on the store_format 1 allowlist: an agent record, a conversation record, a
 /// transcript, an attachment, or an agent's reflection settings or metadata (projection-v1 A1-1).
-/// Memfs travels as git objects and refs, never as paths.
+/// Memfs travels as git objects and refs, never as paths, and an operating-system metadata file
+/// is never an attachment.
 #[must_use]
 pub fn is_replicated(path: &str) -> bool {
     if !is_well_formed(path) {
@@ -30,10 +31,19 @@ pub fn is_replicated(path: &str) -> bool {
         ["agents" | "reflection-settings", file] | ["meridian", "agent-metadata", file] => {
             is_json_name(file)
         }
-        ["conversations", _, "conversation.json" | "messages.jsonl"]
-        | ["conversations", _, "blobs", _] => true,
+        ["conversations", _, "conversation.json" | "messages.jsonl"] => true,
+        ["conversations", _, "blobs", file] => !is_os_metadata(file),
         _ => false,
     }
+}
+
+/// Whether a file name is metadata an operating system's file browser leaves in any directory
+/// (`.DS_Store`, `Thumbs.db`, `desktop.ini`, compared without case): never agent state.
+#[must_use]
+pub fn is_os_metadata(name: &str) -> bool {
+    [".DS_Store", "Thumbs.db", "desktop.ini"]
+        .iter()
+        .any(|metadata| name.eq_ignore_ascii_case(metadata))
 }
 
 /// Whether a file name is `<stem>.json` with a non-empty stem. Names are compared exactly.
@@ -52,6 +62,9 @@ mod tests {
         assert!(is_replicated("conversations/abc/messages.jsonl"));
         assert!(is_replicated("conversations/abc/conversation.json"));
         assert!(is_replicated("conversations/abc/blobs/img.png"));
+        assert!(!is_replicated("conversations/abc/blobs/Thumbs.db"));
+        assert!(!is_replicated("conversations/abc/blobs/.DS_Store"));
+        assert!(!is_replicated("conversations/abc/blobs/Desktop.ini"));
         assert!(is_replicated("reflection-settings/YWdlbnQ.json"));
         assert!(is_replicated("meridian/agent-metadata/YWdlbnQ.json"));
         assert!(!is_replicated("reflection-settings/.json"));
