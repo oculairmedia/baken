@@ -1,0 +1,399 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "core-only-call",
+  "description": "The minimal adapter: a duplex model that implements only the core events, with an empty extensions list on both sides. One whole call: handshake, a user turn with partial and final transcripts, a reply (text and audio chunks), the user barging in (the model yields, barge_in resumable false), the host's reply.cancel (idempotent on the stopped reply), a second reply that completes, a malformed host audio.in (invalid base64) answered by a non-fatal typed invalid_event error and ignored, and end. No tool, playback, truncation, resume, typed-input or update event appears, and none is needed.",
+  "scope": "call",
+  "manifest_from": "core-only-call.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "hello",
+        "contract_versions": [
+          1
+        ],
+        "host": {
+          "name": "baken-host",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "hello.ack",
+        "contract_version": 1,
+        "plugin": {
+          "name": "duplex-core",
+          "version": "1.0.0"
+        },
+        "manifest": {
+          "revision": "duplex-core-2026-12-09",
+          "pipeline": "duplex",
+          "mode": "full_duplex",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "user_asr": "partials",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "model"
+          },
+          "context": {
+            "max_tokens": 2000,
+            "tokenizer": {
+              "family": "approximate",
+              "approx_chars_per_token": 4.0,
+              "estimate_margin": 0.2
+            }
+          },
+          "persona": {},
+          "audio_in": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 16000,
+                "channels": 1,
+                "native": true
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "audio_out": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "frame_samples": 1920,
+                "native": true
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "voices": {
+            "presets": [
+              {
+                "id": "default"
+              }
+            ],
+            "default": "default"
+          },
+          "locales": [
+            "en"
+          ],
+          "limits": {
+            "max_sessions": 1,
+            "setup_timeout_ms": 5000
+          },
+          "extensions": {}
+        }
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "duplex-core-2026-12-09",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "The user is planning a trip and has been comparing cities.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "Lisbon or Porto for the first week of May?"
+            },
+            {
+              "role": "assistant",
+              "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
+            }
+          ],
+          "token_estimate": 144
+        },
+        "voice": {
+          "id": "default"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "pcm16",
+          "sample_rate_hz": 16000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "pcm16",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "native",
+        "barge_in": "native",
+        "extensions": []
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "session.ready",
+        "effective": {
+          "audio_in": {
+            "codec": "pcm16",
+            "sample_rate_hz": 16000,
+            "channels": 1
+          },
+          "audio_out": {
+            "codec": "pcm16",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "voice_id": "default",
+          "locale": "en",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "tools": [],
+          "extensions": []
+        },
+        "t_ms": 1200
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "audio": "TUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJ"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "audio_start_sample": 16000,
+        "t_ms": 2500
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.partial",
+        "item_id": "item-u1",
+        "delta": "tell me about",
+        "t_ms": 2900
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u1",
+        "audio_end_sample": 48000,
+        "t_ms": 4100
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "Tell me about Lisbon.",
+        "t_ms": 4300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 4500
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "Lisbon is a hilly coastal city",
+        "t_ms": 4510
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 4700
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 4780
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u2",
+        "audio_start_sample": 100000,
+        "t_ms": 5200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a1",
+        "user_item_id": "item-u2",
+        "audio_start_sample": 100000,
+        "source": "plugin",
+        "t_ms": 5200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "incomplete",
+        "audio_samples": 3840,
+        "audio_stopped_ms": 5210,
+        "text": "Lisbon is a hilly coastal city",
+        "t_ms": 5230
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "reply.cancel",
+        "response_id": "resp-1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "audio": "!!not-valid-base64!!"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "error",
+        "error": {
+          "code": "invalid_event",
+          "fatal": false,
+          "retryable": false,
+          "detail": {
+            "event": "audio.in"
+          }
+        },
+        "t_ms": 5300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u2",
+        "audio_end_sample": 130000,
+        "t_ms": 6100
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u2",
+        "text": "Sorry, what about the trams?",
+        "t_ms": 6300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "in_reply_to": "item-u2",
+        "t_ms": 6500
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "delta": "The yellow trams climb the hills.",
+        "t_ms": 6510
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 6700
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "status": "completed",
+        "audio_samples": 1920,
+        "text": "The yellow trams climb the hills.",
+        "t_ms": 6720
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "end",
+        "reason": "client_end"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "ended",
+        "reason": "client_end",
+        "t_ms": 7000
+      }
+    }
+  ]
+}
