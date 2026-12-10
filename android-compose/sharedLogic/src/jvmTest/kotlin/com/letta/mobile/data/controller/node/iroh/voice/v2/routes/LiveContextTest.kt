@@ -135,7 +135,7 @@ class LiveContextTest {
         return Json.parseToJsonElement(context.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
     }
 
-    @Test fun longUnicodeTurnKeepsBeginningAndEndWithinTokenBudget() = runTest {
+    @Test fun longUnicodeTurnKeepsBeginningAndEndWithinWireBudget() = runTest {
         val text = "START" + "\uD83C\uDF0D".repeat(1000) + "FINISH"
         val row = kotlinx.serialization.json.buildJsonObject {
             put("id", kotlinx.serialization.json.JsonPrimitive("long"))
@@ -254,7 +254,7 @@ class LiveContextTest {
         assertNull(LiveContextPreparation(request, { true }).prepare { delay(2_000); rows })
     }
 
-    @Test fun typedSelectionKeepsAnOldDecisiveTurnVerbatim() = runTest {
+    @Test fun typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions() = runTest {
         val filler = (0 until 14).map { index ->
             val role = if (index % 2 == 0) "assistant" else "user"
             """{"id":"f$index","role":"$role","content":"Small talk number $index about nothing much at all."}"""
@@ -285,7 +285,41 @@ class LiveContextTest {
         assertNull(LiveContextPreparation(request, { true }).prepare(changing))
     }
 
-    @Test fun slowDecisionFallsBackToRecency() = runTest {
+    @Test fun typedSelectionStillKeepsTheUnnumberedOptionsAndTheChoiceTogether() = runTest {
+        // The original scenario of typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions, under the token budget: the options
+        // and the user's choice are both retained, in chat order, with the judgment asked once and a changed snapshot refused.
+        val fixture = Json.parseToJsonElement(
+            """[{"id":"noise","role":"assistant","content":"Unrelated weather aside"},
+                {"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."},
+                {"id":"options","role":"assistant","content":"First: Indigo; second: Copper."}]""",
+        ).jsonArray
+        var calls = 0
+        val fake = object : VoiceDecisionModel {
+            override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement {
+                calls++
+                assertEquals(3, request.questions.size)
+                assertTrue(request.questions[0].instructions.contains("never evidence of user approval"))
+                assertTrue(request.questions[1].instructions.contains("user explicitly chose"))
+                return VoiceJudgement.Answered(mapOf(
+                    "retain_0" to VoiceProbability(0.95), "retain_1" to VoiceProbability(0.9), "retain_2" to VoiceProbability(0.1),
+                ))
+            }
+        }
+        val prepared = LiveContextPreparation(request, { true })
+        val sources = LiveSources({ fixture }, selection = fake.evidenceSelection(request.agent))
+        val evidence = Json.parseToJsonElement(assertNotNull(prepared.prepare(sources)).frame())
+            .jsonObject.getValue("evidence").jsonPrimitive.content
+        assertTrue(evidence.contains("User: Defer Copper; keep Indigo first."), evidence)
+        assertTrue(evidence.contains("Assistant: First: Indigo; second: Copper."), evidence)
+        assertTrue(evidence.indexOf("Defer Copper") < evidence.indexOf("First: Indigo"), "chat order is preserved")
+        assertTrue(Tokens.of(evidence) <= HandoffBudget.DEFAULT.evidence)
+        assertEquals(1, calls)
+        var reads = 0
+        val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
+        assertNull(prepared.prepare(changing))
+    }
+
+    @Test fun slowDecisionFallsBackToKeyword() = runTest {
         val slow = object : VoiceDecisionModel {
             override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement {
                 delay(2_000)
