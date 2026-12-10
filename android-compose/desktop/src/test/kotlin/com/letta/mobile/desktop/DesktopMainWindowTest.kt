@@ -5,19 +5,13 @@ package com.letta.mobile.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.unit.DpSize
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
-import dev.nucleusframework.application.NucleusWindow
-import dev.nucleusframework.application.NucleusWindowUnsafe
-import java.util.concurrent.CopyOnWriteArrayList
+import com.letta.mobile.ui.devfixtures.FakeNucleusWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -103,71 +97,6 @@ class DesktopMainWindowTest {
 
     /** What a node attached now hears first, or null when no main window is followed. */
     private fun foreground(): Boolean? = runBlocking { withTimeoutOrNull(QUIET_MS) { platform.signals.foreground.first() } }
-
-    /** A Nucleus window that records what the shell asks of it; minimize and focus are its own flows. */
-    private class FakeNucleusWindow : NucleusWindow {
-        val calls = CopyOnWriteArrayList<String>()
-        val minimized = MutableStateFlow(false)
-        private val focus = MutableStateFlow(false)
-        private val maximized = MutableStateFlow(false)
-        private val fullscreen = MutableStateFlow(false)
-
-        override val isFocused: Boolean get() = focus.value
-        override val isMinimized: Boolean get() = minimized.value
-        override val isMaximized: Boolean get() = maximized.value
-        override val isFullscreen: Boolean get() = fullscreen.value
-        override val focusFlow: StateFlow<Boolean> = focus
-        override val minimizedFlow: StateFlow<Boolean> = minimized
-        override val maximizedFlow: StateFlow<Boolean> = maximized
-        override val fullscreenFlow: StateFlow<Boolean> = fullscreen
-        override val unsafe: NucleusWindowUnsafe = object : NucleusWindowUnsafe {}
-
-        override fun show() {
-            calls += "show"
-        }
-
-        override fun hide() {
-            calls += "hide"
-        }
-
-        override fun toFront() {
-            calls += "toFront"
-        }
-
-        // Focus stays the platform's to grant: a request alone does not focus the window.
-        override fun requestFocus() {
-            calls += "requestFocus"
-        }
-
-        override fun setMinimized(minimized: Boolean) {
-            calls += "minimized $minimized"
-            this.minimized.value = minimized
-        }
-
-        override fun setMaximized(maximized: Boolean) {
-            this.maximized.value = maximized
-        }
-
-        override fun setFullscreen(fullscreen: Boolean) {
-            this.fullscreen.value = fullscreen
-        }
-
-        override fun setAlwaysOnTop(alwaysOnTop: Boolean) {
-            calls += "alwaysOnTop $alwaysOnTop"
-        }
-
-        override fun setMinimumSize(size: DpSize?) {
-            calls += "minimumSize $size"
-        }
-
-        override fun setIcon(painter: Painter?) {
-            calls += "icon"
-        }
-
-        override fun close() {
-            calls += "close"
-        }
-    }
 
     private companion object {
         const val TIMEOUT_MS = 5_000L
