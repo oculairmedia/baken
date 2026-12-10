@@ -1,5 +1,5 @@
 //! The node session's control lane: `auth` for a member, then `node.info`; a stranger is closed by
-//! the access hook before any handler runs.
+//! the access hook before any handler runs. Also how start answers a bad stored membership log.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -10,13 +10,13 @@ use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{Carrier, Frame, NodeAddr, VerifiedPeer};
 use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
 use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, Quiesce, RuntimeError, RuntimeHost,
-    RuntimeInfo,
+    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
+    RuntimeHost, RuntimeInfo,
 };
 use core_proto::AgentId;
 use core_proto::alpn::Alpn;
 use core_proto::crypto::NodeKey;
-use core_store::MemoryStore;
+use core_store::{MemoryStore, Store, StoredOp};
 use serde_json::Value;
 
 struct IdleHost;
@@ -46,14 +46,17 @@ impl RuntimeHost for IdleHost {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_member_reads_node_info_and_a_stranger_is_refused() {
-    let key = |n: u8| NodeKey::from_seed(&[n; 32]);
-    let genesis = SignedOp::sign(
+fn key(n: u8) -> NodeKey {
+    NodeKey::from_seed(&[n; 32])
+}
+
+/// Node `n`'s genesis: a constellation of its own.
+fn genesis(n: u8) -> SignedOp {
+    SignedOp::sign(
         &Op {
             header: OpHeader {
                 constellation: None,
-                issuer: key(1).node_id(),
+                issuer: key(n).node_id(),
                 parents: BTreeSet::new(),
                 ts_ms: 1,
             },
@@ -65,9 +68,75 @@ async fn a_member_reads_node_info_and_a_stranger_is_refused() {
             },
             extensions: BTreeMap::new(),
         },
-        &key(1),
+        &key(n),
     )
-    .expect("genesis");
+    .expect("genesis")
+}
+
+/// Starts node 1 of its own constellation on `store`.
+async fn start_on(
+    store: MemoryStore,
+    temp: &tempfile::TempDir,
+) -> Result<Node<MemoryStore>, NodeError> {
+    let network = InProcessNetwork::new();
+    let genesis = genesis(1);
+    Node::start(
+        NodeConfig::new(
+            Arc::new(key(1)),
+            temp.path().join("backend"),
+            temp.path().join("data"),
+            genesis.id(),
+            vec![genesis],
+        ),
+        Arc::new(store),
+        Arc::new(network.carrier(VerifiedPeer::Node(key(1).node_id()))),
+        Arc::new(IdleHost),
+    )
+    .await
+}
+
+/// A stored membership row with `envelope` under `op_id`.
+fn stored_op(op_id: [u8; 32], envelope: Vec<u8>) -> StoredOp {
+    StoredOp {
+        op_id: core_store::OpId::from_bytes(op_id),
+        envelope,
+        issuer: key(9).node_id(),
+        kind: 0,
+        parents: Vec::new(),
+        received_at_ms: 0,
+    }
+}
+
+/// A store holding one membership row.
+fn store_with(row: &StoredOp) -> MemoryStore {
+    let store = MemoryStore::new();
+    store
+        .write(|txn| txn.put_op(row).map(|_| ()))
+        .expect("seed the row");
+    store
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn start_refuses_a_bad_stored_membership_log_with_its_own_error() {
+    let foreign = genesis(9);
+    let rows = [
+        stored_op(*foreign.id().as_bytes(), foreign.envelope()),
+        stored_op([7; 32], vec![1, 2, 3]),
+    ];
+    for row in &rows {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let started = start_on(store_with(row), &temp).await;
+        assert!(
+            matches!(started, Err(NodeError::Membership(_))),
+            "{:?}",
+            started.err()
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_reads_node_info_and_a_stranger_is_refused() {
+    let genesis = genesis(1);
     let temp = tempfile::tempdir().expect("tempdir");
     let network = InProcessNetwork::new();
     let id = key(1).node_id();

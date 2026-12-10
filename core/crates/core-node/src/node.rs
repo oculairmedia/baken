@@ -34,7 +34,7 @@ use crate::backend_lease::{BackendJobs, BackendLease};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership};
+use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
@@ -58,6 +58,10 @@ pub enum NodeError {
     /// The request was refused (the reason).
     #[error("refused: {0}")]
     Refused(String),
+    /// The stored membership log cannot be used: a stored op no longer decodes or verifies, is
+    /// stored under another id, or belongs to another constellation. Start fails with it.
+    #[error("membership log: {0}")]
+    Membership(String),
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,
@@ -329,24 +333,41 @@ impl<S: Store + 'static> Inner<S> {
         });
     }
 
+    /// Pushes every membership op to `peer` after [`MEMBER_RETRY_DELAY`]: the answer to a push
+    /// whose write failed, so the peer resends at that pace rather than at once.
+    fn push_members_later(self: &Arc<Self>, peer: NodeId) {
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(MEMBER_RETRY_DELAY).await;
+            inner.push_members(peer);
+        });
+    }
+
     fn on_member_push(self: &Arc<Self>, peer: NodeId, push: MemberPush) {
-        let fresh = self.membership.insert(push.ops);
-        if fresh {
-            let view = self.membership.view();
-            let current = self.catalog.policy();
-            self.catalog.set_policy(CatalogPolicy::new(
-                (*view).clone(),
-                &[],
-                current.grants().clone(),
-            ));
-            let _ = self.catalog.refresh_registry();
-            let handles: Vec<AgentHandle> = lock(&self.actors).values().cloned().collect();
-            for handle in handles {
-                handle.send(Command::LogChanged);
-            }
+        let received = self.membership.receive(push.ops, &push.heads);
+        if received.changed {
+            self.membership_changed();
         }
-        if self.membership.peer_lacks(&push.heads) {
-            self.push_members(peer);
+        match received.reply {
+            PushReply::Now => self.push_members(peer),
+            PushReply::Later => self.push_members_later(peer),
+            PushReply::None => {}
+        }
+    }
+
+    /// Applies a new membership view: the catalog's policy and registry, then every actor.
+    fn membership_changed(&self) {
+        let view = self.membership.view();
+        let current = self.catalog.policy();
+        self.catalog.set_policy(CatalogPolicy::new(
+            (*view).clone(),
+            &[],
+            current.grants().clone(),
+        ));
+        let _ = self.catalog.refresh_registry();
+        let handles: Vec<AgentHandle> = lock(&self.actors).values().cloned().collect();
+        for handle in handles {
+            handle.send(Command::LogChanged);
         }
     }
 
@@ -410,6 +431,9 @@ fn build_runtime(worker_threads: usize) -> Result<Runtime, NodeError> {
         .map_err(|_| NodeError::Stopped)
 }
 
+/// How long a node waits before it answers a membership push whose write failed.
+const MEMBER_RETRY_DELAY: Duration = Duration::from_secs(5);
+
 /// Opens the persisted membership for the configured constellation.
 fn open_membership<S: Store + 'static>(
     config: &NodeConfig,
@@ -422,8 +446,31 @@ fn open_membership<S: Store + 'static>(
     )
     .map_err(|error| match error {
         core_membership::PersistError::Store(store) => NodeError::Store(store),
-        other => NodeError::Refused(format!("membership store: {other}")),
+        other => NodeError::Membership(other.to_string()),
     })
+}
+
+/// Starts the catalog node on `runtime`, with a policy from the current membership view.
+async fn start_catalog<S: Store + 'static>(
+    runtime: &Runtime,
+    id: NodeId,
+    store: &Arc<S>,
+    membership: &Membership,
+) -> Result<CatalogNode<S>, NodeError> {
+    let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
+    let catalog_store = Arc::clone(store);
+    runtime
+        .spawn(async move {
+            CatalogNode::start(
+                id,
+                catalog_store,
+                policy,
+                core_catalog::protocol::system_clock(),
+            )
+            .await
+        })
+        .await
+        .map_err(|_| NodeError::Stopped)
 }
 
 /// Resumes one actor per agent log the store already holds.
@@ -450,7 +497,10 @@ impl<S: Store + 'static> Node<S> {
     /// # Errors
     ///
     /// [`NodeError::Stopped`] when the runtime cannot start, or [`NodeError::Refused`] if the backend
-    /// cannot be locked exclusively.
+    /// cannot be locked exclusively. [`NodeError::Membership`] when the stored membership log is
+    /// invalid or belongs to another constellation, and [`NodeError::Store`] when the store fails,
+    /// including the write of a configured membership op. Membership opens before the runtime is
+    /// built, so these return without dropping a runtime inside the caller's async context.
     pub async fn start(
         config: NodeConfig,
         store: Arc<S>,
@@ -458,23 +508,10 @@ impl<S: Store + 'static> Node<S> {
         host: Arc<dyn RuntimeHost>,
     ) -> Result<Self, NodeError> {
         let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
+        let membership = open_membership(&config, &store)?;
         let runtime = build_runtime(config.worker_threads)?;
         let id = config.key.node_id();
-        let membership = open_membership(&config, &store)?;
-        let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
-        let catalog_store = Arc::clone(&store);
-        let catalog = runtime
-            .spawn(async move {
-                CatalogNode::start(
-                    id,
-                    catalog_store,
-                    policy,
-                    core_catalog::protocol::system_clock(),
-                )
-                .await
-            })
-            .await
-            .map_err(|_| NodeError::Stopped)?;
+        let catalog = start_catalog(&runtime, id, &store, &membership).await?;
         let parity = runtime_parity(&host.info());
         let inner = Arc::new(Inner {
             key: Arc::clone(&config.key),
