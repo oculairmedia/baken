@@ -208,6 +208,22 @@ async def test_replay_unknown_event_tolerance_host_side(call, fake):
     assert (await h.expect("ended"))["reason"] == "client_end"
 
 
+def _runs(types: list[str]) -> list[str]:
+    """``types`` with each run of consecutive ``reply.audio`` collapsed to one entry."""
+    return [t for i, t in enumerate(types) if t != "reply.audio" or i == 0 or types[i - 1] != "reply.audio"]
+
+
+def _audio_runs(types: list[str]) -> list[int]:
+    runs, n = [], 0
+    for t in types + [""]:
+        if t == "reply.audio":
+            n += 1
+        elif n:
+            runs.append(n)
+            n = 0
+    return runs
+
+
 async def test_replay_delegation(call, fake):
     """delegation.json tail: reply, tool.call, host progress+result, spoken follow-up reply."""
     fx = plugin_frames("delegation")
@@ -225,7 +241,10 @@ async def test_replay_delegation(call, fake):
     await h.expect("reply.done")
     got = [f["type"] for f in h.frames[2:]]
     want = [f["type"] for f in fx if not f["type"].startswith("user.")]
-    assert got == want
+    # The fixture's one audio step per reply may be several contiguous chunks: the last carries the codec's flushed
+    # lookahead (see Pcm48ToOggOpus). Contiguity and the audio_samples total are checked by check_invariants below.
+    assert _runs(got) == _runs(want) and all(n >= 1 for n in _audio_runs(got))
+    assert [d["audio_samples"] for d in h.of("reply.done")] == [f["audio_samples"] for f in fx if f["type"] == "reply.done"]
     fxc = next(f for f in fx if f["type"] == "tool.call")
     assert tc["name"] == fxc["name"] == "delegate_to_chat" and tc["arguments"].keys() == fxc["arguments"].keys()
     assert [i["text"] for i in fake.inputs] == ["progress\nLooking at your calendar.", "result done\n" + hf[1]["text"]]

@@ -189,3 +189,42 @@ async def test_captions_ignored_when_the_manifest_said_none(call, fake, monkeypa
     await fake.push({"type": "user.text", "delta": "", "final": True, "text": "sneaky"})
     await asyncio.sleep(0.2)
     assert not [f for f in h.frames if f["type"].startswith("user.transcript")]
+
+
+# ---------------------------------------------------------------- a caption that arrives after the VAD ended its turn
+async def test_delayed_first_caption_attaches_to_the_turn_the_vad_just_ended(asr_call, asr_fake):
+    """The VAD ends the turn before AmphionLive's first caption for it arrives (inside the grace period, no newer speech):
+    the words belong to that turn, not to a new item with no speech boundary and an empty final on the real one."""
+    h = await open_asr(asr_call)
+    started = await speak(h)
+    await h.send_audio(silence_stream(1.0))
+    ended = await h.expect("user.speech_ended")
+    await asr_fake.caption("tell me about")
+    await asr_fake.caption(" Lisbon")
+    await asr_fake.caption_final("Tell me about Lisbon.")
+    final = await h.expect("user.transcript.final")
+    partials = h.of("user.transcript.partial")
+    assert ended["item_id"] == started["item_id"]
+    assert {p["item_id"] for p in partials} == {started["item_id"]}, f"captions landed on {[p['item_id'] for p in partials]}"
+    assert (final["item_id"], final["text"]) == (started["item_id"], "Tell me about Lisbon.")
+    await asyncio.sleep(0.2)
+    assert len(h.of("user.speech_started")) == 1 and len(h.of("user.transcript.final")) == 1
+    assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
+
+
+async def test_delayed_caption_after_the_vad_opened_a_new_turn_goes_to_the_new_turn(asr_call, asr_fake):
+    """Unchanged behaviour: once the VAD has started a newer turn, the caption belongs to it and the ended turn is closed
+    with an empty final when the new one begins."""
+    h = await open_asr(asr_call)
+    first = await speak(h, 0.8)
+    await h.send_audio(silence_stream(1.0))
+    await h.expect("user.speech_ended")
+    await h.send_audio(opus_stream(0.8))
+    second = await h.expect("user.speech_started")
+    await asr_fake.caption("and another thing")
+    partial = await h.expect("user.transcript.partial")
+    assert partial["item_id"] == second["item_id"] != first["item_id"]
+    finals = h.of("user.transcript.final")
+    assert [(f["item_id"], f["text"]) for f in finals] == [(first["item_id"], "")]
+    assert len(h.of("user.speech_started")) == 2
+    assert check_invariants(h.frames) == []

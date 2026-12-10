@@ -2,13 +2,49 @@
 # Run the AmphionLive voice backend plugin. Loopback only. Does NOT start AmphionLive.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VENV="${VENV:-/tmp/voice-amphion-plugin/venv}"
+# The venv holds programs this script executes, so it lives in a directory only this user can write: by default the
+# user's data dir (never a shared, guessable path such as /tmp, where another local user could plant an interpreter).
+# VENV points at an explicit venv (tests, CI); it is held to the same ownership and permission rules.
+DEFAULT_BASE="${XDG_DATA_HOME:-$HOME/.local/share}/voice-amphion-plugin"
+VENV="${VENV:-$DEFAULT_BASE/venv}"
+
+# Refuses a path this user does not own, or that group or others can write. Missing paths are fine (created below).
+check_private() {
+  local path="$1" owner mode
+  [ -e "$path" ] || return 0
+  owner="$(stat -c %u "$path")"
+  mode="$(stat -c %a "$path")"
+  if [ "$owner" != "$(id -u)" ] || (( 8#$mode & 8#022 )); then
+    echo "run.sh: refusing unsafe venv path $path (owner uid $owner, mode $mode): it must be owned by uid $(id -u) and not group/world-writable" >&2
+    exit 1
+  fi
+}
+
+# The directories decide who can replace what this script runs: the venv's parent, the venv and its bin/ must all be
+# private (the path is resolved first, so a symlink cannot point the checks somewhere else). Inside a private bin/,
+# python is normally a symlink to the system interpreter, which is fine; a regular file there is checked too.
+check_venv() {
+  local p
+  VENV="$(realpath -m "$VENV")"
+  for p in "$(dirname "$VENV")" "$VENV" "$VENV/bin"; do
+    check_private "$p"
+  done
+  for p in "$VENV/bin/python" "$VENV/bin/pip"; do
+    [ -L "$p" ] || check_private "$p"
+  done
+}
+
+if [ ! -e "$VENV" ]; then
+  (umask 077 && mkdir -p "$(dirname "$VENV")")
+fi
+check_venv
 # Setup is done only when the marker says so: an interpreter alone can be a venv whose `pip install` failed halfway.
 # The marker records the requirements it was installed from, so a changed requirements.txt installs again.
 MARKER="$VENV/.amphion-requirements.sha256"
 WANT="$(sha256sum "$HERE/requirements.txt" | cut -d' ' -f1)"
 if [ ! -x "$VENV/bin/python" ]; then
-  python3 -m venv "$VENV"
+  (umask 077 && python3 -m venv "$VENV")
+  check_venv
 fi
 if [ "$(cat "$MARKER" 2>/dev/null || true)" != "$WANT" ]; then
   "$VENV/bin/pip" install -q -r "$HERE/requirements.txt"

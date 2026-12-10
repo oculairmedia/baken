@@ -13,10 +13,10 @@ Run
 ---
 
 ```
-tools/voice-amphionlive/run.sh                       # creates /tmp/voice-amphion-plugin/venv and installs requirements.txt on first run (and again if that install never finished)
+tools/voice-amphionlive/run.sh                       # creates ${XDG_DATA_HOME:-~/.local/share}/voice-amphion-plugin/venv (private; VENV=... overrides, same checks) and installs requirements.txt on first run (and again if that install never finished); refuses a venv path not owned by the user or group/world-writable
 AMPHION_PLUGIN_PORT=19771 AMPHION_URL=ws://127.0.0.1:8771 tools/voice-amphionlive/run.sh
 curl localhost:19771/voice-backend/v1/manifest      # preflight
-/tmp/voice-amphion-plugin/venv/bin/python -m pytest # tests (no GPU, no AmphionLive)
+~/.local/share/voice-amphion-plugin/venv/bin/python -m pytest # tests (no GPU, no AmphionLive)
 ```
 
 | env | default | meaning |

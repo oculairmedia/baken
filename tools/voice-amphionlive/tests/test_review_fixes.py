@@ -287,3 +287,119 @@ async def test_an_untyped_object_before_session_ready_is_skipped_within_the_dead
         await h.expect("hello.ack")
         await h.send(open_frame())
         await h.expect("session.ready")
+
+
+# ---------------------------------------------------------------- audio.in: one corrupt page must not leave the mic dead
+def _ogg_pages(data: bytes) -> list[bytes]:
+    out, i = [], 0
+    while i < len(data):
+        nseg = data[i + 26]
+        end = i + 27 + nseg + sum(data[i + 27:i + 27 + nseg])
+        out.append(data[i:end])
+        i = end
+    return out
+
+
+async def test_microphone_recovers_after_a_corrupt_ogg_page(call, fake):
+    from tests.conftest import opus_stream, wait_until
+    h = await open_call(call, fake)
+    pages = _ogg_pages(opus_stream(1.0))
+    await h.send_audio(b"".join(pages[:10]))
+    await wait_until(lambda: fake.pcm_samples > 0, what="PCM before the corrupt page")
+    before = fake.pcm_samples
+    bad = bytearray(pages[10])
+    bad[0:4] = b"XggS"                                   # bad capture pattern exactly at a chunk (page) boundary
+    await h.send_audio(bytes(bad))
+    await h.expect("error")
+    for page in pages[11:]:
+        await h.send_audio(page)
+    await wait_until(lambda: fake.pcm_samples - before >= (len(pages) - 12) * 640, what="PCM after the corrupt page")
+    errs = h.of("error")
+    assert len(errs) == 1 and errs[0]["error"] == {"code": "invalid_event", "fatal": False, "retryable": False,
+                                                   "detail": {"event": "audio.in"}}
+    assert not h.of("ended")
+
+
+# ---------------------------------------------------------------- run.sh: never run code from a shared, guessable directory
+def _run(env: dict) -> subprocess.CompletedProcess:
+    """run.sh with stubs; a launcher that ignores the stubs and starts the real plugin would serve forever: fail fast."""
+    try:
+        return subprocess.run(["bash", str(ROOT / "run.sh")], env=env, capture_output=True, timeout=20)
+    except subprocess.TimeoutExpired as error:
+        raise AssertionError("run.sh did not use the stub venv (it started something that kept running)") from error
+
+
+def _stub_venv(venv: pathlib.Path, log: pathlib.Path) -> None:
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").write_text(f"#!/bin/sh\necho ran >> {log}\n")
+    (venv / "bin" / "pip").write_text(f"#!/bin/sh\necho \"$@\" >> {log}\n")
+    for name in ("python", "pip"):
+        (venv / "bin" / name).chmod(0o755)
+
+
+def _env_without_venv(**extra) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in ("VENV", "XDG_DATA_HOME")}
+    env.update(extra)
+    return env
+
+
+def test_run_sh_default_venv_is_private_under_the_users_data_dir_not_tmp(tmp_path):
+    data = tmp_path / "data"
+    log = tmp_path / "run.log"
+    _stub_venv(data / "voice-amphion-plugin" / "venv", log)
+    result = _run(env=_env_without_venv(XDG_DATA_HOME=str(data)))
+    assert result.returncode == 0, result.stderr.decode()
+    assert "ran" in log.read_text()                              # the private venv was used
+    assert "/tmp/voice-amphion-plugin" not in (ROOT / "run.sh").read_text()
+
+
+def test_run_sh_falls_back_to_home_local_share(tmp_path):
+    log = tmp_path / "run.log"
+    _stub_venv(tmp_path / ".local" / "share" / "voice-amphion-plugin" / "venv", log)
+    result = _run(env=_env_without_venv(HOME=str(tmp_path)))
+    assert result.returncode == 0, result.stderr.decode()
+    assert "ran" in log.read_text()
+
+
+@pytest.mark.parametrize("where", ["venv", "venv/bin", "parent"])
+def test_run_sh_refuses_a_group_or_world_writable_venv_before_running_anything(tmp_path, where):
+    data = tmp_path / "data"
+    venv = data / "voice-amphion-plugin" / "venv"
+    log = tmp_path / "run.log"
+    _stub_venv(venv, log)
+    target = {"venv": venv, "venv/bin": venv / "bin", "parent": venv.parent}[where]
+    target.chmod(0o777)
+    result = _run(env=_env_without_venv(XDG_DATA_HOME=str(data)))
+    assert result.returncode != 0
+    assert "unsafe" in result.stderr.decode()
+    assert not log.exists()                                      # neither pip nor python was executed
+
+
+def test_run_sh_refuses_an_explicit_venv_owned_by_another_user(tmp_path):
+    if os.geteuid() != 0:
+        pytest.skip("needs root to chown the stub venv to another user")
+    venv = tmp_path / "venv"
+    log = tmp_path / "run.log"
+    _stub_venv(venv, log)
+    os.chown(venv, 65534, 65534)
+    result = _run(env=_env_without_venv(VENV=str(venv)))
+    assert result.returncode != 0 and "unsafe" in result.stderr.decode() and not log.exists()
+
+
+def test_run_sh_creates_a_missing_default_venv_privately(tmp_path):
+    data = tmp_path / "data"
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    log = tmp_path / "run.log"
+    # a stub python3 whose `-m venv DIR` lays down a stub venv, so the test is offline
+    (bindir / "python3").write_text(
+        "#!/bin/sh\n[ \"$1\" = -m ] && [ \"$2\" = venv ] || exit 1\n"
+        f"mkdir -p \"$3/bin\" && printf '#!/bin/sh\\necho ran >> {log}\\n' > \"$3/bin/python\" && "
+        f"printf '#!/bin/sh\\necho pip >> {log}\\n' > \"$3/bin/pip\" && chmod 755 \"$3/bin/python\" \"$3/bin/pip\"\n")
+    (bindir / "python3").chmod(0o755)
+    env = _env_without_venv(XDG_DATA_HOME=str(data), PATH=f"{bindir}:{os.environ['PATH']}")
+    result = _run(env=env)
+    assert result.returncode == 0, result.stderr.decode()
+    base = data / "voice-amphion-plugin"
+    assert stat.S_IMODE(os.stat(base).st_mode) & 0o077 == 0      # created private (no group/other access)
+    assert log.read_text().split() == ["pip", "ran"]

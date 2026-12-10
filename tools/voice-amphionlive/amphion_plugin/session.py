@@ -512,9 +512,11 @@ class Session:
             return                                    # before session.ready: ignored, no error
         try:
             pcm = self.decoder.feed(data)
-        except AudioError:
+        except AudioError as bad:
+            # The damaged bytes were skipped up to the next valid page (OggOpusToPcm16): report them, keep the mic open,
+            # and still forward whatever the chunk's valid pages decoded to.
             await self.error("invalid_event", fatal=False, detail={"event": "audio.in"})
-            return
+            pcm = bad.pcm
         if not len(pcm):
             return
         for kind, sample in self.vad.feed(pcm):
@@ -875,12 +877,21 @@ class Session:
             # The user has started a new line of speech over a reply that is not answering the caption still in flight: the first caption is a second barge-in signal
             # (the energy VAD and the model's own yield are the others; whichever comes first cuts, the rest find it closed).
             await self._cut(r, "partial", "incomplete", barge=True)
+        if self.line_item is None:
+            self.line_item = await self._line_owner()
         item = self.line_item
-        if item is None:
-            item = self.current_user or await self._begin_user(None)
-            self.line_item = item
         self.line_text += delta
         await self.emit({"type": "user.transcript.partial", "item_id": item, "delta": delta})
+
+    async def _line_owner(self) -> str:
+        """The user item a new caption line belongs to: the turn being spoken; else the latest ended turn still waiting for
+        its final (the captions trail the audio, so the VAD often ends a turn before its first caption arrives); only
+        when there is neither does the caption itself open a turn."""
+        if self.current_user is not None:
+            return self.current_user
+        if self.awaiting_final:
+            return self.awaiting_final[-1]
+        return await self._begin_user(None)
 
     async def _caption_final(self, text: str) -> None:
         item = self.line_item
