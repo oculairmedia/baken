@@ -234,6 +234,41 @@ source reports `generation.replaced` for a replacement, the name the old path us
 The host journals the user's prompt echo (`user_message`) beside the turn, so a viewer's list holds the prompt; the
 initiator's redial replay still skips it.
 
+### The turns the host is running: reattach and Stop
+
+Status: additive to v1, no wire change. Fixture: `.../contracts/feed-open-turns/v1.json`; test: `FeedOpenTurnsFixtureTest`
+(commonTest) runs every case through the real `FeedTimelineSource`.
+
+A client that attaches to a conversation (a new process, another device, or a reconnect after its own stream was lost) learns
+which turn is still running from the journal it reads, never from its own stream's history. The journal is the host's record:
+a turn is **running** from its `turn_open` (or, when the snapshot horizon dropped that entry, its first parent `stream_delta`)
+until its `turn_closed`; an entry of a turn already closed never reopens it. The client keeps no lock, timer or poll of its own.
+
+- **The turn's run.** The run of a running turn is the `run_id` of the newest of its parent `stream_delta` payloads (a subagent's
+  delta, which names another agent or conversation, never counts) that carries one. Until one does, the turn is running but not
+  yet reported, because Stop names the exact run (below).
+- **What the client reports**, after every applied frame and after the last page of every read, to the session's turn owner
+  (the `RuntimeTurnEventSource` of the channel the feed is read over). Each record names the turn by its journal `turn` id (the
+  client message id of its prompt, which is the sending client's logical run for it) and carries the turn's run. There is one
+  record per running turn with a run (`open`), and one for each turn it reported running that has since closed. Ends come
+  before opens, so the owner frees a closed turn before it hears of the next one. A `turn_closed` with
+  `terminal_observed: true` ends the turn as its last terminal `stop_reason` says: `cancelled` is cancelled; the failed family
+  of `AppServerStopReason`, or a `loop_error` / `error_message` delta that is not `is_terminal: false`, is failed; anything
+  else is finished. With `terminal_observed: false` the record is `unobserved`: the host stopped watching, which is not the
+  turn's end (decision 2), so the owner stops showing it as running without ending it.
+- **Reads over several pages.** Nothing is reported until the read's last page is applied, because a page can end between an
+  old turn's deltas and its `turn_closed`. A `snapshot` page replaces what the client holds. A turn it had reported running
+  that the snapshot, once read, neither shows running nor closes is reported `unobserved`. A turn that opens and closes inside
+  one read is never reported.
+- **Reattach.** Every read (a reconnect's catch-up included) reports the full set of running turns again, so a client whose own
+  stream was lost shows the running turn as soon as it has read the journal, and a client that never saw the turn start shows
+  it too.
+- **Stop.** Stop from any attached client sends `abort_message` for that conversation with the reported `run_id`; it never
+  aborts "whatever runs now". The App Server's answer is read (`success && aborted`), and the turn ends when the journal closes
+  it, so Stop from device A stops a turn device B started.
+
+The owner side (how a report starts, reopens or ends the exact turn) is [active-turn-v1](active-turn-v1.md), "Reattach".
+
 ## Chunking and large payloads
 
 Iroh frames are capped at 1 MiB (`IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES`); a peer that advertised `frame_part` may receive
@@ -291,8 +326,9 @@ a logical frame split into parts, but a journal must not depend on that.
 | A corrupt file is a reset, not a crash | `FeedJournalStoreTest.aCorruptJournalFileIsLoggedAndResetNeverACrash`, `aTornFinalLineFromADiedWriteIsDroppedAndEverythingBeforeItIsKept` |
 | Fixtures decode on both sides | `FeedFixtureTest` (client types) and `FeedRoutesTest` / `WireContractsTest` (real route) |
 
-Invariants for later stages, named here so they are not forgotten: a client restart mid-turn rejoins the same turn; Stop from
-device A stops the turn on B; settle produces exactly one in-place update.
+A client restart mid-turn rejoins the same turn, and Stop from device A stops the turn on B: see "The turns the host is
+running" (`FeedOpenTurnsFixtureTest`, `ReattachedTurnStopUiTest`). Invariant for a later stage, named here so it is not
+forgotten: settle produces exactly one in-place update.
 
 ## Compatibility
 

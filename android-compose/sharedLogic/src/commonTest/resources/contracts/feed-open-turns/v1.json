@@ -1,0 +1,1166 @@
+{
+  "agent_id": "agent-1",
+  "conversation_id": "conv-1",
+  "cases": [
+    {
+      "name": "a turn this client never saw start is reported running under its newest run",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 4
+              },
+              "base_seq": 0,
+              "head_seq": 4,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "user_message",
+                    "id": "u-t1",
+                    "content": "Run the long task",
+                    "turn_id": "t1"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 3,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-3",
+                    "content": "Working",
+                    "run_id": "local-run-6",
+                    "turn_id": "t1"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 4,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-4",
+                    "content": "Working",
+                    "run_id": "local-run-7",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-7",
+              "state": "open"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a running turn is reported only once a delta names its run",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "user_message",
+                    "id": "u-t1",
+                    "content": "Run the long task",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": []
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 3,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "assistant_message",
+                  "id": "a-t1-3",
+                  "content": "Working",
+                  "run_id": "local-run-3",
+                  "turn_id": "t1"
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-3",
+              "state": "open"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a close reports how the turn ended",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 4,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "stop_reason",
+                  "stop_reason": "cancelled",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              },
+              {
+                "epoch": 1,
+                "seq": 4,
+                "kind": "turn_closed",
+                "turn": "t1",
+                "payload": {
+                  "terminal_observed": true
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "cancelled"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a failed stop reason ends the turn as failed and a subagent delta never names the turn's run",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 3,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "assistant_message",
+                  "id": "a-t1-3",
+                  "content": "Subagent work",
+                  "run_id": "sub-run-9",
+                  "turn_id": "t1",
+                  "agent_id": "agent-sub"
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 5,
+            "after_seq": 3,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 4,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "stop_reason",
+                  "stop_reason": "error",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              },
+              {
+                "epoch": 1,
+                "seq": 5,
+                "kind": "turn_closed",
+                "turn": "t1",
+                "payload": {
+                  "terminal_observed": true
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "failed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a close the host did not observe is unobserved, never an end",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 3,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "turn_closed",
+                "turn": "t1",
+                "payload": {
+                  "terminal_observed": false,
+                  "host_restarted": true
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "unobserved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a turn that opens and closes inside one read is never reported",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 5
+              },
+              "base_seq": 0,
+              "head_seq": 5,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "user_message",
+                    "id": "u-t1",
+                    "content": "Run the long task",
+                    "turn_id": "t1"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 3,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-3",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 4,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "stop_reason",
+                    "stop_reason": "end_turn",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 5,
+                  "kind": "turn_closed",
+                  "turn": "t1",
+                  "payload": {
+                    "terminal_observed": true
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": []
+        }
+      ]
+    },
+    {
+      "name": "a reconnect reports the running turn again",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "read": [
+            {
+              "mode": "replay",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": []
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a snapshot that no longer shows a reported turn running makes it unobserved",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 2,
+                "seq": 4
+              },
+              "base_seq": 0,
+              "head_seq": 4,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 2,
+                  "seq": 3,
+                  "kind": "turn_open",
+                  "turn": "t2",
+                  "payload": {}
+                },
+                {
+                  "epoch": 2,
+                  "seq": 4,
+                  "kind": "stream_delta",
+                  "turn": "t2",
+                  "payload": {
+                    "message_type": "user_message",
+                    "id": "u-t2",
+                    "content": "Run the long task",
+                    "turn_id": "t2"
+                  }
+                }
+              ],
+              "resync_reason": "epoch_changed"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "unobserved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a snapshot read over several pages judges a reported turn only once the whole journal is read",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 2,
+                "seq": 4
+              },
+              "base_seq": 0,
+              "head_seq": 6,
+              "has_more": true,
+              "entries": [
+                {
+                  "epoch": 2,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t0",
+                  "payload": {}
+                },
+                {
+                  "epoch": 2,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t0",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t0-2",
+                    "content": "Earlier",
+                    "run_id": "local-run-0",
+                    "turn_id": "t0"
+                  }
+                },
+                {
+                  "epoch": 2,
+                  "seq": 3,
+                  "kind": "stream_delta",
+                  "turn": "t0",
+                  "payload": {
+                    "message_type": "stop_reason",
+                    "stop_reason": "end_turn",
+                    "run_id": "local-run-0",
+                    "turn_id": "t0"
+                  }
+                },
+                {
+                  "epoch": 2,
+                  "seq": 4,
+                  "kind": "turn_closed",
+                  "turn": "t0",
+                  "payload": {
+                    "terminal_observed": true
+                  }
+                }
+              ],
+              "resync_reason": "epoch_changed"
+            },
+            {
+              "mode": "replay",
+              "cursor": {
+                "epoch": 2,
+                "seq": 6
+              },
+              "base_seq": 0,
+              "head_seq": 6,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 2,
+                  "seq": 5,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 2,
+                  "seq": 6,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-6",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ]
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a turn split across the pages of one read is told only once the whole read is in",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 6,
+              "has_more": true,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t0",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t0",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t0-2",
+                    "content": "Earlier",
+                    "run_id": "local-run-0",
+                    "turn_id": "t0"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            },
+            {
+              "mode": "replay",
+              "cursor": {
+                "epoch": 1,
+                "seq": 6
+              },
+              "base_seq": 0,
+              "head_seq": 6,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 3,
+                  "kind": "stream_delta",
+                  "turn": "t0",
+                  "payload": {
+                    "message_type": "stop_reason",
+                    "stop_reason": "end_turn",
+                    "run_id": "local-run-0",
+                    "turn_id": "t0"
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 4,
+                  "kind": "turn_closed",
+                  "turn": "t0",
+                  "payload": {
+                    "terminal_observed": true
+                  }
+                },
+                {
+                  "epoch": 1,
+                  "seq": 5,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 6,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-6",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ]
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a turn's entries after its close never reopen it",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 4,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "stop_reason",
+                  "stop_reason": "end_turn",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              },
+              {
+                "epoch": 1,
+                "seq": 4,
+                "kind": "turn_closed",
+                "turn": "t1",
+                "payload": {
+                  "terminal_observed": true
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "finished"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 5,
+            "after_seq": 4,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 5,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "assistant_message",
+                  "id": "a-t1-5",
+                  "content": "Late tail",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              }
+            ]
+          },
+          "reports": []
+        }
+      ]
+    },
+    {
+      "name": "a terminal loop_error ends the turn as failed and a recoverable one does not",
+      "steps": [
+        {
+          "read": [
+            {
+              "mode": "snapshot",
+              "cursor": {
+                "epoch": 1,
+                "seq": 2
+              },
+              "base_seq": 0,
+              "head_seq": 2,
+              "has_more": false,
+              "entries": [
+                {
+                  "epoch": 1,
+                  "seq": 1,
+                  "kind": "turn_open",
+                  "turn": "t1",
+                  "payload": {}
+                },
+                {
+                  "epoch": 1,
+                  "seq": 2,
+                  "kind": "stream_delta",
+                  "turn": "t1",
+                  "payload": {
+                    "message_type": "assistant_message",
+                    "id": "a-t1-2",
+                    "content": "Working",
+                    "run_id": "local-run-1",
+                    "turn_id": "t1"
+                  }
+                }
+              ],
+              "resync_reason": "no_cursor"
+            }
+          ],
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 3,
+            "after_seq": 2,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 3,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "loop_error",
+                  "is_terminal": false,
+                  "message": "Retrying",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "open"
+            }
+          ]
+        },
+        {
+          "push": {
+            "type": "feed_delta",
+            "conversation": "conv-1",
+            "agent_id": "agent-1",
+            "epoch": 1,
+            "seq": 5,
+            "after_seq": 3,
+            "entries": [
+              {
+                "epoch": 1,
+                "seq": 4,
+                "kind": "stream_delta",
+                "turn": "t1",
+                "payload": {
+                  "message_type": "loop_error",
+                  "message": "Model provider error",
+                  "run_id": "local-run-1",
+                  "turn_id": "t1"
+                }
+              },
+              {
+                "epoch": 1,
+                "seq": 5,
+                "kind": "turn_closed",
+                "turn": "t1",
+                "payload": {
+                  "terminal_observed": true
+                }
+              }
+            ]
+          },
+          "reports": [
+            {
+              "turn": "t1",
+              "run_id": "local-run-1",
+              "state": "failed"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

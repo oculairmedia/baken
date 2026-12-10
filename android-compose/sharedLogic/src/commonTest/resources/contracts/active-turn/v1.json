@@ -839,5 +839,334 @@
         }
       }
     ]
+  },
+  {
+    "name": "reopen a detached turn on host evidence",
+    "initial": {
+      "conversationId": "conv-1",
+      "agentId": "agent-1",
+      "runId": "run-1",
+      "turnId": "turn-1",
+      "phase": "Thinking",
+      "activeTool": null,
+      "subagentCount": 0,
+      "startedAtEpochMs": 1000
+    },
+    "steps": [
+      {
+        "boundary": "Terminal",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 6000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        }
+      },
+      {
+        "boundary": "Interrupt",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Cancelling",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        }
+      },
+      {
+        "boundary": "Terminal",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "reopen never crosses identity scope or an active turn",
+    "initial": {
+      "conversationId": "conv-1",
+      "agentId": "agent-1",
+      "runId": "run-1",
+      "turnId": "turn-1",
+      "phase": "Idle",
+      "activeTool": null,
+      "subagentCount": 0,
+      "startedAtEpochMs": null
+    },
+    "steps": [
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-2",
+          "turnId": "turn-2",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-2",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-2",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Cancelling",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 5000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Idle",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": null
+        }
+      },
+      {
+        "boundary": "Start",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-2",
+          "turnId": "turn-2",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 7000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-2",
+          "turnId": "turn-2",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 7000
+        }
+      },
+      {
+        "boundary": "Reopen",
+        "candidate": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-1",
+          "turnId": "turn-1",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 8000
+        },
+        "expected": {
+          "conversationId": "conv-1",
+          "agentId": "agent-1",
+          "runId": "run-2",
+          "turnId": "turn-2",
+          "phase": "Thinking",
+          "activeTool": null,
+          "subagentCount": 0,
+          "startedAtEpochMs": 7000
+        }
+      }
+    ]
   }
 ]
