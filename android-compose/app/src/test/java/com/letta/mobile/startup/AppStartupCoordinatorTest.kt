@@ -1,10 +1,18 @@
 package com.letta.mobile.startup
 
 import android.app.Application
+import com.letta.mobile.data.node.core.CoreNodeActivation
+import com.letta.mobile.data.settings.CoreNodeSettings
+import com.letta.mobile.data.settings.SettingValue
 import com.letta.mobile.util.Telemetry
+import dagger.Lazy
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -31,6 +39,8 @@ class AppStartupCoordinatorTest {
     }
 
     private val application = mockk<Application>(relaxed = true)
+    private val coreNode = mockk<CoreNodeActivation>(relaxed = true)
+    private val coreNodeSwitch = MutableStateFlow(false)
 
     @Before
     fun setUp() {
@@ -45,7 +55,7 @@ class AppStartupCoordinatorTest {
     @Test
     fun runStartupTasksRunsTasksInExplicitOrder() = runTest {
         val actions = FakeStartupActions()
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.runStartupTasks(application)
 
@@ -57,7 +67,7 @@ class AppStartupCoordinatorTest {
         val actions = FakeStartupActions(
             failure = StartupFailure("background notifications", IllegalStateException("boom")),
         )
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.runStartupTasks(application)
 
@@ -76,7 +86,7 @@ class AppStartupCoordinatorTest {
         val actions = FakeStartupActions(
             failure = StartupFailure("production jank monitor", CancellationException("cancelled")),
         )
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         try {
             coordinator.runStartupTasks(application)
@@ -104,7 +114,7 @@ class AppStartupCoordinatorTest {
         // including the settings / EncryptedSharedPreferences warm-up, must be deferred
         // to the startup dispatcher rather than invoked inline (letta-mobile-wyo3p).
         val actions = FakeStartupActions()
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.start(application)
 
@@ -117,7 +127,7 @@ class AppStartupCoordinatorTest {
     fun settingsWarmupDoesNotQueueBehindTheOrderedStartupTasks() = runTest {
         val databaseGate = CompletableDeferred<Unit>()
         val actions = FakeStartupActions(databaseGate = databaseGate)
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.start(application)
         runCurrent()
@@ -135,7 +145,7 @@ class AppStartupCoordinatorTest {
     fun startFollowsTheHostBesideTheStartupTasksWithoutHoldingThemUp() = runTest {
         val follow = CompletableDeferred<Unit>()
         val actions = FakeStartupActions(followGate = follow)
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.start(application)
         advanceUntilIdle()
@@ -147,23 +157,9 @@ class AppStartupCoordinatorTest {
     }
 
     @Test
-    fun startFollowsTheCoreNodeSwitchBesideTheStartupTasks() = runTest {
-        val actions = FakeStartupActions(followGate = CompletableDeferred())
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
-
-        coordinator.start(application)
-        assertEquals(0, actions.coreNodeFollows)
-        advanceUntilIdle()
-
-        // The host follow never ends here, yet the core node follow started beside it and every task ran.
-        assertEquals(ExpectedStartupOrder, actions.calls)
-        assertEquals(1, actions.coreNodeFollows)
-    }
-
-    @Test
     fun aFailureToFollowTheHostIsContainedAndDoesNotStopTheStartupTasks() = runTest {
         val actions = FakeStartupActions(followFailure = IllegalStateException("no transport"))
-        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+        val coordinator = coordinator(actions)
 
         coordinator.start(application)
         advanceUntilIdle()
@@ -172,6 +168,28 @@ class AppStartupCoordinatorTest {
         assertTrue(Telemetry.snapshot().any { it.tag == "AppStartup" && it.name == "follow_host_settings:failed" })
     }
 
+    @Test
+    fun startFollowsTheCoreNodeSwitchBesideTheStartupTasks() = runTest {
+        val follow = CompletableDeferred<Unit>()
+        val actions = FakeStartupActions(followGate = follow)
+        val coordinator = coordinator(actions)
+
+        coordinator.start(application)
+        coVerify(exactly = 0) { coreNode.followOptIn(any()) }
+        advanceUntilIdle()
+
+        // The host follow never ends here, yet the core node follows its switch beside it and every task ran.
+        assertEquals(ExpectedStartupOrder, actions.calls)
+        coVerify(exactly = 1) { coreNode.followOptIn(coreNodeSwitch) }
+    }
+
+    private fun TestScope.coordinator(actions: AppStartupActions) = AppStartupCoordinator(
+        actions,
+        StandardTestDispatcher(testScheduler),
+        coreNode = Lazy { coreNode },
+        coreNodeSettings = Lazy { CoreNodeSettings(SettingValue(coreNodeSwitch) { coreNodeSwitch.value = it }, emptyFlow()) },
+    )
+
     private class FakeStartupActions(
         private val failure: StartupFailure? = null,
         private val databaseGate: CompletableDeferred<Unit>? = null,
@@ -179,8 +197,6 @@ class AppStartupCoordinatorTest {
         private val followFailure: Throwable? = null,
     ) : AppStartupActions {
         var followStarts = 0
-            private set
-        var coreNodeFollows = 0
             private set
         val calls = mutableListOf<String>()
         var settingsWarmupFinished = false
@@ -192,10 +208,6 @@ class AppStartupCoordinatorTest {
             followStarts += 1
             followFailure?.let { throw it }
             followGate?.await()
-        }
-
-        override suspend fun followCoreNodeOptIn() {
-            coreNodeFollows += 1
         }
 
         override suspend fun prewarmSettings() {
