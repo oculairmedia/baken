@@ -20,9 +20,12 @@ struct IdleHost;
 
 #[async_trait]
 impl RuntimeHost for IdleHost {
+    /// A runtime whose version and patch set are both known, so moves between two such nodes pass
+    /// the I6 parity check (an unknown part matches nothing).
     fn info(&self) -> RuntimeInfo {
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
+            patch_ids: Some(vec!["lcp-memory-lf".into()]),
             ..RuntimeInfo::default()
         }
     }

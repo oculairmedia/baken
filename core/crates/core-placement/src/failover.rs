@@ -152,7 +152,8 @@ pub struct FailoverInput<'a> {
     pub facts: &'a PeerFacts,
     /// Observations of the holder (or, for a seal, of its target).
     pub liveness: Liveness,
-    /// Whether this node's runtime parity matches the agent's latest checkpoint.
+    /// Whether this node's runtime parity matches the agent's latest checkpoint
+    /// ([`crate::parity::matches_latest_checkpoint`]).
     pub runtime_parity_matches: bool,
     /// This node's clock.
     pub now_ms: u64,

@@ -12,6 +12,7 @@
 //! - [`record`]: the [`PlacementRecord`] derived from the log, and the input [`Gate`].
 //! - [`pipeline`]: the move as two state machines ([`MoveSource`], [`MoveTarget`]) and crash
 //!   recovery.
+//! - [`parity`]: I6 runtime parity matching (an unknown runtime matches nothing).
 //! - [`failover`]: the failover policy evaluator, self-fence and startup rules.
 //! - [`fenced`]: the fenced-holder report and its assessment.
 //! - [`feed`]: the feed v1 placement amendment.
@@ -23,6 +24,7 @@ pub mod failover;
 pub mod feed;
 pub mod fenced;
 pub mod judge;
+pub mod parity;
 pub mod pipeline;
 pub mod record;
 pub mod vote;

@@ -9,6 +9,7 @@ use common::{
 use core_log::{AgentLog, EpochOpen, Payload, Pos, Reason};
 use core_membership::{MembershipView, Preset};
 use core_placement::failover::{self, FailoverDecision, Liveness, NodeClass, PeerFacts};
+use core_placement::parity;
 use core_placement::pipeline::{
     AbortReason, CHECKPOINT_TIMEOUT_MS, MoveOptions, Prepare, PrepareRefusal, RequestRefusal,
     SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase,
@@ -20,6 +21,8 @@ use core_placement::{
 };
 use core_proto::{Epoch, NodeId};
 use core_store::{EntryHash, MemoryStore, PlacementState, SegmentState, Store};
+use core_testkit::load_value;
+use serde_json::Value as Json;
 
 fn members() -> Members {
     let mut m = Members::new();
@@ -575,6 +578,59 @@ fn prepare_checks_version_profiles_h1_and_replica() {
         ),
         Err(PrepareRefusal::NoReplica)
     );
+}
+
+/// `placement-v1-parity.json`: an unknown runtime parity matches nothing, at prepare and for
+/// failover (P-31a, P-42).
+#[test]
+fn unknown_runtime_parity_matches_nothing_per_the_parity_fixture() {
+    let fixture = load_value("placement/placement-v1-parity.json").expect("fixture loads");
+    let text = |case: &Json, key: &str| case[key].as_str().expect(key).to_owned();
+    for case in fixture["known"].as_array().expect("known") {
+        let parity = text(case, "parity");
+        assert_eq!(
+            parity::is_known(&parity),
+            case["known"].as_bool().expect("known"),
+            "{parity:?}"
+        );
+    }
+    let view = members().view();
+    for case in fixture["prepare"].as_array().expect("prepare") {
+        let prepare = Prepare {
+            log_id: log(),
+            from: epoch(1, 1),
+            proposed: epoch(2, 2),
+            store_format: 1,
+            runtime_parity: text(case, "source"),
+        };
+        let facts = TargetFacts {
+            store_format: 1,
+            runtime_parity: text(case, "target"),
+            missing_profiles: Vec::new(),
+            h1_violations: Vec::new(),
+            replica: Some(pos(9, 9)),
+        };
+        let refusal = check_prepare(&prepare, &view, &node(2), &facts)
+            .err()
+            .map(|refusal| refusal.code());
+        assert_eq!(
+            refusal,
+            case["refusal"].as_str(),
+            "{}",
+            case["name"].as_str().expect("name")
+        );
+    }
+    for case in fixture["failover"].as_array().expect("failover") {
+        assert_eq!(
+            parity::matches_latest_checkpoint(
+                case["latest_checkpoint"].as_str(),
+                &text(case, "node")
+            ),
+            case["matches"].as_bool().expect("matches"),
+            "{}",
+            case["name"].as_str().expect("name")
+        );
+    }
 }
 
 #[test]

@@ -1,7 +1,8 @@
 //! Restarts and quorum claims on real nodes over the in-process carrier: the startup probe before
 //! a restarted holder resumes (with and without a quorum), a move interrupted after its seal and
 //! finished from the log alone once both nodes restart, a failover that claims only with a
-//! majority of votes, and a create whose runtime did not start, finished by creating again.
+//! majority of votes, a create whose runtime did not start, finished by creating again, and no
+//! failover between runtimes nobody can see (I6).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -35,6 +36,8 @@ use core_testkit::contract_path;
 struct FakeHost {
     calls: Mutex<Vec<String>>,
     refuse_start: AtomicBool,
+    /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
+    unknown_runtime: bool,
 }
 
 impl FakeHost {
@@ -57,6 +60,9 @@ impl FakeHost {
 #[async_trait]
 impl RuntimeHost for FakeHost {
     fn info(&self) -> RuntimeInfo {
+        if self.unknown_runtime {
+            return RuntimeInfo::default();
+        }
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
             patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
@@ -208,6 +214,7 @@ struct Cluster {
     root: PathBuf,
     constellation: OpId,
     ops: Vec<SignedOp>,
+    unknown_runtime: bool,
 }
 
 impl Cluster {
@@ -218,7 +225,14 @@ impl Cluster {
             root: root.to_path_buf(),
             constellation,
             ops,
+            unknown_runtime: false,
         }
+    }
+
+    /// Every node this cluster starts runs on a host that cannot see its runtime.
+    fn with_unknown_runtimes(mut self) -> Self {
+        self.unknown_runtime = true;
+        self
     }
 
     /// Starts node `n` on `store` (a fresh one, or the store of an earlier run: a restart).
@@ -251,7 +265,10 @@ impl Cluster {
         );
         config.tick = Duration::from_millis(100);
         config.startup_probe = Duration::from_millis(300);
-        let host = Arc::new(FakeHost::default());
+        let host = Arc::new(FakeHost {
+            unknown_runtime: self.unknown_runtime,
+            ..FakeHost::default()
+        });
         let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
         let node = Node::start(
             config,
@@ -583,4 +600,66 @@ async fn a_quorum_failover_claims_only_with_a_majority_of_votes() {
     a.node.shutdown().await;
     b.node.shutdown().await;
     c.node.shutdown().await;
+}
+
+/// A cluster of A and B on hosts that cannot see their runtimes: automatic failover after 1 s with
+/// B the only candidate, and `runtime_mismatch_failover` set as given. A creates the agent and B
+/// replicates it; then B loses A.
+async fn unknown_runtimes_lose_their_holder(
+    root: &Path,
+    allow_mismatch: bool,
+) -> (TestNode, TestNode, AgentId) {
+    let policy = Cbor::Map(BTreeMap::from([
+        (1, Cbor::Uint(1_000)),
+        (2, Cbor::Uint(200)),
+        (3, Cbor::Array(vec![Cbor::Bytes(id(2).as_bytes().to_vec())])),
+        (10, Cbor::Bool(allow_mismatch)),
+    ]));
+    let cluster = Cluster::new(root, Some(policy)).with_unknown_runtimes();
+    let a = cluster.start(1, None).await;
+    let b = cluster.start(2, None).await;
+    assert_eq!(a.node.runtime_parity(), "letta-code@unknown+lcp:unknown");
+    assert_eq!(a.node.runtime_parity(), b.node.runtime_parity());
+    let agent = create_on(&a, &fixture()).await;
+    connect(&a, &b).await;
+    connect(&b, &a).await;
+    eventually("B to replicate A's line", || {
+        tip(&b, &agent).is_some() && tip(&b, &agent) == tip(&a, &agent)
+    })
+    .await;
+    cluster.partition(1, 2);
+    (a, b, agent)
+}
+
+/// I6 (placement-v1 P-31a, P-42): a checkpoint written by a runtime nobody could see does not
+/// match a node whose runtime is unknown too, even though the two parity strings are equal, so B
+/// never claims A's agent by failover. The same cluster with `runtime_mismatch_failover` set does
+/// claim, so nothing else held B back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unknown_runtime_parity_does_not_match_for_failover() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent) =
+        unknown_runtimes_lose_their_holder(&temp.path().join("strict"), false).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!b.host.started(), "an unknown runtime is not a match");
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert_eq!(
+        record(&b, &agent).expect("record").epoch.claimant,
+        a.node.id()
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+
+    let (a, b, agent) =
+        unknown_runtimes_lose_their_holder(&temp.path().join("allowed"), true).await;
+    eventually("B to claim by failover and hold", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started()
+    })
+    .await;
+    assert_eq!(
+        record(&b, &agent).expect("record").epoch.claimant,
+        b.node.id()
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
 }
