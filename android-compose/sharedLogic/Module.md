@@ -913,6 +913,18 @@ Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisi
 
 Pure PCM utilities for voice audio: a robust WAVE reader and writer ([WavCodec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-wav-codec/index.html)) that skips unknown chunks and tolerates streaming placeholder sizes, a clip decoder that judges audio by its bytes and refuses compressed formats instead of playing noise, a chunk-independent windowed-sinc [StreamingResampler](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-streaming-resampler/index.html), loudness levels for meters and the avatar, and the typed [VoiceAudioException](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.pcm/-voice-audio-exception/index.html).
 
+# Package com.letta.mobile.data.voice.backend.manifest
+
+The capability manifest of a live-voice backend plugin, as `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md` defines it: pipeline (duplex or cascade), turn-taking and barge-in owners, the stage clock, the context budget with its tokenizer hint, audio formats, voices, limits, and the optional extensions (tools, playback feedback, resumable barge-in, voice cloning, resume, input control, session update, end proposals, diagnostics, host-supplied reply text) a plugin offers on top of the core. Contract models only; no host or adapter reads them yet.
+
+# Package com.letta.mobile.data.voice.backend.timing
+
+The stage clock of a live-voice backend call: a trace of the plugin's millisecond stamps (speech start and end, first partial, final transcript, reply start, first audio out, barge-in received, audio stopped, end) with the contract's ordering invariants checked and the derived latencies (response, decision, first-partial, transcript, interruption stop time). Contract model only; the conformance kit will read it.
+
+# Package com.letta.mobile.data.voice.backend.wire
+
+The normalized events a host relay and a live-voice backend plugin exchange over one local WebSocket, with the per-event field sets and the extension that gates each one, which the contract test checks. The core is session open and end, audio in, user transcript partial and final, reply text and audio, barge-in and cancel, and typed errors; every plugin event carries its stage stamp. Closed sets read an unknown value as unknown, and readers ignore unknown fields and event types. Contract models only; no host or adapter reads them yet.
+
 # Package com.letta.mobile.data.voice.catalog
 
 What a speech server offers, for the Voice settings' model and voice pickers, on any OpenAI-compatible server. [SpeechCatalogSource](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-catalog-source/index.html) is the one seam the settings read a [SpeechCatalog](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-catalog/index.html) through: the endpoint package asks a server directly (`GET /v1/models` and the common `GET /v1/audio/voices` extension) and the host client asks the host, which keeps the key. The listing reader accepts every shape servers answer with, and [SpeechChoices](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.catalog/-speech-choices/index.html) splits models into transcription and speech by id, falls back to OpenAI's documented voices, and always offers the saved name. Failures carry a fixed code only, never the address, the key or the reply.

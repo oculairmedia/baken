@@ -1,0 +1,405 @@
+package com.letta.mobile.data.voice.backend
+
+import com.letta.mobile.data.voice.backend.manifest.AudioTransport
+import com.letta.mobile.data.voice.backend.manifest.BargeInMode
+import com.letta.mobile.data.voice.backend.manifest.ManifestMode
+import com.letta.mobile.data.voice.backend.manifest.Pipeline
+import com.letta.mobile.data.voice.backend.manifest.SpeechBoundaries
+import com.letta.mobile.data.voice.backend.manifest.TurnTaking
+import com.letta.mobile.data.voice.backend.manifest.PluginManifest
+import com.letta.mobile.data.voice.backend.wire.BackendEvent
+import com.letta.mobile.data.voice.backend.wire.BackendEventShapes
+import com.letta.mobile.data.voice.backend.timing.Stage
+import com.letta.mobile.data.voice.backend.timing.StageTrace
+import com.letta.mobile.data.voice.backend.timing.ViolationKind
+import com.letta.mobile.data.voice.host.v2.live.LiveItemId
+import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
+import com.letta.mobile.data.voice.backend.wire.BackendEventType
+import com.letta.mobile.data.voice.backend.wire.BargeInSource
+import com.letta.mobile.data.voice.backend.wire.OpeningKind
+import com.letta.mobile.data.voice.backend.wire.EventSender
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * The executable half of `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md`: every fixture frame
+ * decodes through the models, re-encodes to an equal JSON value, has exactly the fields its event type allows, comes from the
+ * side that may send it, and stays inside the capabilities of the manifest it runs against.
+ */
+class VoiceBackendFixtureTest {
+    private val fixtures = BackendFixtures.all()
+
+    /** Every frame of every fixture except the ones that exist to carry unknown content. */
+    private fun knownFrames() = fixtures.filter { it.file != TOLERANCE }.flatMap { fixture -> fixture.frames.map { fixture to it } }
+
+    @Test
+    fun theFixtureSetIsTheOneTheSpecListsAndNoneIsMissing() {
+        assertEquals(EXPECTED_FIXTURES, BackendFixtures.names.toSet())
+        BackendFixtures.names.forEach { assertTrue(BackendFixtures.specText.contains("`$it`"), "spec lists $it") }
+        fixtures.forEach { assertEquals(1, it.root.getValue("version").toString().toInt(), it.file) }
+    }
+
+    @Test
+    fun everyFixtureFrameRoundTripsThroughTheTypedModels() {
+        for ((fixture, step) in knownFrames()) {
+            val frame = step.frame!!
+            val event = BackendFixtures.decode(frame)
+            assertNotEquals(BackendEventType.UNKNOWN, event.type, "${fixture.file}: ${step.type}")
+            assertEquals(frame, BackendFixtures.encode(event), "${fixture.file}: ${step.type}")
+        }
+    }
+
+    @Test
+    fun everyFrameCarriesExactlyTheFieldsOfItsEventShape() {
+        for ((fixture, step) in knownFrames()) {
+            val event = BackendFixtures.decode(step.frame!!)
+            val shape = checkNotNull(BackendEventShapes.byType[event.type]) { "no shape for ${event.type}" }
+            val label = "${fixture.file}: ${step.type}"
+            val keys = step.frame.keys - "type"
+            assertTrue(shape.required.all { it in keys }, "$label misses ${shape.required - keys}")
+            assertTrue((keys - shape.required - shape.optional).isEmpty(), "$label has extra ${keys - shape.required - shape.optional}")
+            assertEquals(if (step.fromHost) EventSender.HOST else EventSender.PLUGIN, shape.sender, label)
+            if (event.type in BackendEventShapes.audioEvents) {
+                assertTrue((event.audio != null) != (event.bytes != null), "$label carries exactly one of audio and bytes")
+            }
+        }
+    }
+
+    @Test
+    fun everyEventTypeHasAShapeAndAnEntryInTheSpec() {
+        val known = BackendEventType.entries - BackendEventType.UNKNOWN
+        assertEquals(known.toSet(), BackendEventShapes.byType.keys)
+        known.forEach { assertTrue(BackendFixtures.specText.contains("`${it.wire}`"), "spec documents ${it.wire}") }
+    }
+
+    @Test
+    fun binaryAudioHeadersAreFollowedByExactlyTheirBytesAndBase64OnesByNothing() {
+        for (fixture in fixtures) {
+            val manifest = fixture.manifest()
+            fixture.steps.forEachIndexed { index, step ->
+                val event = step.frame?.let(BackendFixtures::decode) ?: return@forEachIndexed
+                if (event.type !in BackendEventShapes.audioEvents) return@forEachIndexed
+                val following = fixture.steps.getOrNull(index + 1)
+                val label = "${fixture.file}#$index"
+                if (event.bytes != null) {
+                    assertEquals(event.bytes, following?.binaryBytes, "$label binary frame")
+                } else {
+                    assertTrue(following?.binaryBytes == null, "$label has no binary frame")
+                }
+                val declared = if (step.fromHost) manifest.audioIn.transport else manifest.audioOut.transport
+                assertEquals(if (event.bytes != null) AudioTransport.BINARY else AudioTransport.BASE64, declared, label)
+            }
+        }
+    }
+
+    @Test
+    fun replyAudioIsContiguousPerItemAndTheDoneTotalMatches() {
+        for (fixture in fixtures) {
+            val ledger = ItemLedger(fixture.file)
+            fixture.frames.map { BackendFixtures.decode(it.frame!!) }.forEach(ledger::observe)
+        }
+    }
+
+    @Test
+    fun playbackReportsAndTruncationStayInsideTheAudioDelivered() {
+        for (fixture in fixtures) {
+            val ledger = ItemLedger(fixture.file)
+            fixture.frames.map { BackendFixtures.decode(it.frame!!) }.forEach { event ->
+                ledger.observe(event)
+                ledger.checkReports(event)
+            }
+        }
+    }
+
+    @Test
+    fun hostAudioNeverPrecedesSessionReadyInACall() {
+        for (fixture in fixtures.filter { it.scope == "call" || it.scope == "handshake" }) {
+            val types = fixture.frames.map { it.type }
+            val ready = types.indexOf("session.ready")
+            val firstAudio = types.indexOf("audio.in")
+            assertTrue(firstAudio == -1 || (ready in 0 until firstAudio), fixture.file)
+        }
+    }
+
+    @Test
+    fun aFatalErrorIsFollowedByEndedAndAFixtureCallEndsWithEnded() {
+        for (fixture in fixtures.filter { it.scope == "call" }) {
+            val types = fixture.frames.map { it.type }
+            assertEquals("ended", types.last(), fixture.file)
+            fixture.frames.forEachIndexed { index, step ->
+                val event = BackendFixtures.decode(step.frame!!)
+                if (event.error?.fatal == true) assertEquals("ended", types[index + 1], fixture.file)
+            }
+        }
+    }
+
+    @Test
+    fun everyEventOutsideTheCoreIsGatedByAnExtensionTheManifestOffersAndTheCallNamed() {
+        for (fixture in fixtures) {
+            val manifest = fixture.manifest()
+            val named = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+                .firstOrNull { it.type == BackendEventType.SESSION_OPEN }?.extensions
+            named?.forEach { assertTrue(manifest.extensions.offers(it), "${fixture.file}: names $it the manifest does not offer") }
+            for (event in fixture.frames.map { BackendFixtures.decode(it.frame!!) }) {
+                val extension = BackendEventShapes.byType[event.type]?.extension ?: continue
+                assertTrue(manifest.extensions.offers(extension), "${fixture.file}: ${event.type} needs $extension")
+                named?.let { assertTrue(extension in it, "${fixture.file}: ${event.type} needs $extension named in session.open") }
+            }
+            assertGated(fixture.file, manifest, fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+        }
+    }
+
+    private fun assertGated(file: String, manifest: PluginManifest, events: List<BackendEvent>) {
+        events.filter { it.type == BackendEventType.BARGE_IN }.forEach {
+            val expected = if (it.source == BargeInSource.HOST) BargeInMode.HOST else BargeInMode.NATIVE
+            assertEquals(expected, manifest.bargeIn, "$file: barge_in source matches the manifest")
+            if (manifest.extensions.bargeInResume == null) assertTrue(it.resumable != true, "$file: resumable needs barge_in_resume")
+        }
+        events.filter { it.type == BackendEventType.SESSION_OPEN }.forEach {
+            if (it.opening?.kind == OpeningKind.REPLY_TO_USER_TEXT) {
+                assertTrue(manifest.extensions.inputControl?.seededOpening == true, "$file: seeded opening")
+            }
+        }
+    }
+
+    @Test
+    fun everyPluginEventCarriesTheStageClockExceptHelloAckAndThePreOpenEndings() {
+        for ((fixture, step) in knownFrames().filter { !it.second.fromHost }) {
+            val event = BackendFixtures.decode(step.frame!!)
+            val opened = fixture.frames.any { it.type == "session.open" }
+            val exempt = event.type == BackendEventType.HELLO_ACK ||
+                (event.type in BackendEventShapes.clockOptional && !opened)
+            assertTrue(exempt || event.tMs != null, "${fixture.file}: ${event.type} has no t_ms")
+        }
+    }
+
+    @Test
+    fun everyFixtureTraceKeepsTheStageOrderingInvariants() {
+        for (fixture in fixtures) {
+            val trace = StageTrace.of(fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+            assertEquals(emptyList(), trace.violations, fixture.file)
+            if (fixture.scope == "call") assertTrue(trace.end != null, "${fixture.file}: a whole call ends with a stamped ended")
+        }
+    }
+
+    @Test
+    fun theLatencyTraceFixtureHasEveryStageInOrderAndTheDerivedLatenciesAreTheDocumentedOnes() {
+        val fixture = BackendFixtures.load("latency-trace.json")
+        val trace = StageTrace.of(fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+        assertEquals(emptyList(), trace.violations)
+        val user = trace.users.getValue(U1)
+        val reply = trace.replies.getValue(A1)
+        val stages = listOf(
+            Stage.SPEECH_START to user.speechStart, Stage.FIRST_PARTIAL to user.firstPartial, Stage.SPEECH_END to user.speechEnd,
+            Stage.FINAL_TRANSCRIPT to user.finalTranscript, Stage.REPLY_STARTED to reply.replyStarted,
+            Stage.FIRST_AUDIO_OUT to reply.firstAudioOut, Stage.BARGE_IN_RECEIVED to reply.bargeInReceived,
+            Stage.AUDIO_STOPPED to reply.audioStopped, Stage.ENDED to trace.end,
+        )
+        assertTrue(stages.all { it.second != null }, "all nine stages are stamped")
+        val times = stages.map { it.second!!.value }
+        assertEquals(listOf(3380L, 3900L, 5780L, 5990L, 6120L, 6290L, 9400L, 9410L, 15000L), times)
+        assertEquals(times.sorted(), times, "the nine stages are in non-decreasing order")
+        assertEquals(510L, trace.responseMs(U1))
+        assertEquals(10L, trace.stopMs(A1))
+        assertEquals(340L, trace.decisionMs(U1))
+        assertEquals(520L, trace.firstPartialMs(U1))
+        assertEquals(210L, trace.transcriptMs(U1))
+        assertEquals(2400L, trace.utteranceMs(U1))
+    }
+
+    @Test
+    fun theTimestampTraceSpeechSamplesLandOnTheMicClockTheSpecDefines() {
+        val fixture = BackendFixtures.load("latency-trace.json")
+        val frames = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+        val ready = frames.single { it.type == BackendEventType.SESSION_READY }.tMs!!
+        val started = frames.first { it.type == BackendEventType.USER_SPEECH_STARTED }
+        val ended = frames.first { it.type == BackendEventType.USER_SPEECH_ENDED }
+        val rate = fixture.manifest().audioIn.formats.single().sampleRateHz
+        val startedAudioMs = ready + started.audioStartSample!!.value * 1000 / rate
+        val endedAudioMs = ready + ended.audioEndSample!!.value * 1000 / rate
+        assertTrue(started.tMs!! >= startedAudioMs, "the plugin decides after the speech began")
+        assertTrue(ended.tMs!! >= endedAudioMs, "the plugin decides after the speech ended")
+        assertTrue(started.tMs!! - startedAudioMs <= MAX_DECISION_LAG_MS && ended.tMs!! - endedAudioMs <= MAX_DECISION_LAG_MS)
+    }
+
+    @Test
+    fun theStageTraceCatchesEachOrderingViolationByKind() {
+        fun trace(vararg lines: Pair<BackendEventType, Long>) = StageTrace.of(
+            lines.map { (type, t) -> BackendEvent(type = type, tMs = t, itemId = "item-u1", delta = "x", responseId = "resp-1") },
+        )
+        fun kinds(t: StageTrace) = t.violations.map { it.kind }.toSet()
+        val started = BackendEventType.USER_SPEECH_STARTED
+        val ended = BackendEventType.USER_SPEECH_ENDED
+        val final = BackendEventType.USER_TRANSCRIPT_FINAL
+        val partial = BackendEventType.USER_TRANSCRIPT_PARTIAL
+        assertEquals(setOf(ViolationKind.CLOCK_WENT_BACK, ViolationKind.OUT_OF_ORDER), kinds(trace(started to 100L, ended to 50L)))
+        assertEquals(
+            Stage.SPEECH_END to Stage.FINAL_TRANSCRIPT,
+            trace(started to 10L, ended to 100L, final to 90L).violations.single { it.kind == ViolationKind.OUT_OF_ORDER }
+                .let { it.earlier to it.later },
+        )
+        assertTrue(ViolationKind.OUT_OF_ORDER in kinds(trace(started to 100L, partial to 90L)), "partial before start")
+        assertTrue(ViolationKind.TRANSCRIPT_WITHOUT_SPEECH_START in kinds(trace(final to 90L)))
+        assertTrue(ViolationKind.CLOCK_WENT_BACK in kinds(trace(started to 100L, BackendEventType.ENDED to 90L)))
+        assertTrue(ViolationKind.NEGATIVE_STAMP in kinds(trace(started to -5L)))
+        val unstamped = StageTrace.of(listOf(BackendEvent(type = BackendEventType.REPLY_STARTED)))
+        assertEquals(listOf(ViolationKind.MISSING_STAMP), unstamped.violations.map { it.kind })
+    }
+
+    @Test
+    fun aPartialTranscriptAfterTheFinalIsAViolationButTheFirstPartialStaysTheLatencyMark() {
+        fun event(type: BackendEventType, t: Long) = BackendEvent(type = type, tMs = t, itemId = "item-u1", delta = "x", text = "x")
+        val trace = StageTrace.of(
+            listOf(
+                event(BackendEventType.USER_SPEECH_STARTED, 10), event(BackendEventType.USER_TRANSCRIPT_PARTIAL, 20),
+                event(BackendEventType.USER_TRANSCRIPT_FINAL, 30), event(BackendEventType.USER_TRANSCRIPT_PARTIAL, 30),
+            ),
+        )
+        assertEquals(listOf(ViolationKind.PARTIAL_AFTER_FINAL), trace.violations.map { it.kind })
+        assertEquals(10L, trace.firstPartialMs(U1))
+    }
+
+    @Test
+    fun theCoreOnlyFixtureShowsTheMalformedInputThatCausesItsTypedError() {
+        val fixture = BackendFixtures.load("core-only-call.json")
+        val frames = fixture.frames
+        val errorAt = frames.indexOfFirst { it.type == "error" }
+        val cause = frames[errorAt - 1]
+        assertEquals("audio.in", cause.type)
+        assertTrue(cause.fromHost)
+        val audio = (cause.frame!!.getValue("audio") as JsonPrimitive).content
+        assertTrue(runCatching { java.util.Base64.getDecoder().decode(audio) }.isFailure, "the audio is not valid base64")
+        val error = BackendFixtures.decode(frames[errorAt].frame!!).error!!
+        assertEquals(BackendErrorCode.INVALID_EVENT, error.code)
+        assertEquals("audio.in", error.detail?.event)
+    }
+
+    @Test
+    fun anEventOfAnUnknownTypeIsIgnoredWhateverItsFieldsHold() {
+        val hostile = buildJsonObject { put("type", "future.event"); put("voice", "alba"); put("arguments", 5); put("manifest", true) }
+        assertEquals(BackendEventType.UNKNOWN, BackendFixtures.decode(hostile).type)
+        val known = buildJsonObject { put("type", "session.updated"); put("voice_id", "alba"); put("t_ms", 5) }
+        assertEquals("alba", BackendFixtures.decode(known).voiceId)
+        val malformedKnown = buildJsonObject { put("type", "session.open"); put("voice", "alba") }
+        assertTrue(runCatching { BackendFixtures.decode(malformedKnown) }.isFailure, "a known type is still validated in full")
+    }
+
+    @Test
+    fun aCoreOnlyBackendIsImplementedByTheCoreEventsAndNothingElse() {
+        for (name in CORE_ONLY) {
+            val fixture = BackendFixtures.load(name)
+            assertTrue(fixture.manifest().extensions.coreOnly, "$name offers no extension")
+            val used = fixture.frames.map { BackendFixtures.decode(it.frame!!) }.map { it.type }.toSet()
+            val outside = used - BackendEventShapes.coreTypes
+            assertTrue(outside.isEmpty(), "$name uses only core events: $outside")
+        }
+        val required = setOf(
+            BackendEventType.AUDIO_IN, BackendEventType.USER_TRANSCRIPT_PARTIAL, BackendEventType.USER_TRANSCRIPT_FINAL,
+            BackendEventType.REPLY_AUDIO, BackendEventType.REPLY_TEXT, BackendEventType.BARGE_IN, BackendEventType.REPLY_CANCEL,
+            BackendEventType.SESSION_OPEN, BackendEventType.END, BackendEventType.ERROR,
+        )
+        assertTrue(BackendEventShapes.coreTypes.containsAll(required), "the owner's required core is in the core")
+    }
+
+    @Test
+    fun aCoreOnlyPluginPassesGatingBecauseNoEventItUsesNeedsAnExtension() {
+        for (name in CORE_ONLY) {
+            val fixture = BackendFixtures.load(name)
+            val manifest = fixture.manifest()
+            val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+            assertTrue(manifest.extensions.coreOnly, "$name: manifest offers nothing")
+            assertEquals(emptyList(), events.first { it.type == BackendEventType.SESSION_OPEN }.extensions, "$name: names nothing")
+            val gated = events.filter { BackendEventShapes.byType.getValue(it.type).extension != null }
+            assertEquals(emptyList(), gated.map { it.type }, "$name: no extension event")
+            val open = events.first { it.type == BackendEventType.SESSION_OPEN }
+            assertEquals(null, open.tools, "$name: no tools offered")
+            assertEquals(null, open.opening, "$name: no seeded opening")
+            assertEquals(false, open.voice?.cloneSample != null, "$name: no cloning")
+            assertEquals(emptyList(), events.first { it.type == BackendEventType.SESSION_READY }.effective!!.extensions, name)
+        }
+    }
+
+    @Test
+    fun anExtensionEventIsRefusedWhenTheManifestOffersNothing() {
+        val manifest = BackendFixtures.load("core-only-call.json").manifest()
+        for ((type, shape) in BackendEventShapes.byType) {
+            val extension = shape.extension ?: continue
+            assertEquals(false, manifest.extensions.offers(extension), "$type would be refused: $extension is not offered")
+        }
+        assertEquals(false, manifest.extensions.offers("not_an_extension"))
+    }
+
+    @Test
+    fun aCascadeWithHostVadIsExpressibleWithCoreEventsAndTheHostsCommit() {
+        val fixture = BackendFixtures.load("handshake-cascade.json")
+        val manifest = fixture.manifest()
+        assertEquals(Pipeline.CASCADE, manifest.pipeline)
+        assertEquals(ManifestMode.TURN_BASED, manifest.mode)
+        assertEquals(TurnTaking.HOST_VAD, manifest.turnTaking)
+        assertEquals(SpeechBoundaries.HOST_VAD, manifest.timing.speechBoundaries)
+        val types = fixture.frames.map { it.type }
+        assertTrue(types.indexOf("input.commit") in 0 until types.indexOf("user.speech_ended"), "commit precedes speech_end")
+        assertTrue(BackendEventType.INPUT_COMMIT in BackendEventShapes.coreTypes)
+    }
+
+    @Test
+    fun theHostReplyExtensionLetsACascadeUseTheHostsAgentAsItsLanguageModel() {
+        val fixture = BackendFixtures.load("host-reply.json")
+        val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+        val say = events.filter { it.type == BackendEventType.REPLY_SAY }
+        assertTrue(say.size >= 2 && say.last().done == true && say.dropLast(1).all { it.done == false })
+        assertTrue(say.all { it.inReplyTo == "item-u1" })
+        assertEquals(
+            say.joinToString("") { it.text!! },
+            events.filter { it.type == BackendEventType.REPLY_TEXT }.joinToString("") { it.delta!! },
+            "the spoken text is the host's text",
+        )
+    }
+
+    @Test
+    fun delegationCallsAreBoundedAnsweredOnceAndNeverCarryFreeTextErrors() {
+        for (fixture in fixtures) {
+            val answered = mutableSetOf<String>()
+            for (event in fixture.frames.map { BackendFixtures.decode(it.frame!!) }) {
+                if (event.type == BackendEventType.TOOL_CALL) assertBoundedRequest(fixture.file, event)
+                if (event.type == BackendEventType.TOOL_ERROR) assertTrue(answered.add(event.callId!!), "${fixture.file} answers twice")
+                if (event.type == BackendEventType.TOOL_RESULT) {
+                    assertTrue(event.text!!.length <= MAX_RESULT_CHARS, fixture.file)
+                    assertTrue(answered.add(event.callId!!), "${fixture.file} answers twice")
+                }
+            }
+        }
+    }
+
+    private fun assertBoundedRequest(file: String, event: BackendEvent) {
+        val arguments: JsonObject = event.arguments!!
+        val value = arguments.getValue("request") as? JsonPrimitive
+        assertTrue(value != null && value.isString, "$file: request is a JSON string")
+        val request = value!!.content
+        assertTrue(request.isNotBlank() && request.length <= MAX_REQUEST_UNITS, file)
+        assertTrue(ID.matches(event.callId!!), file)
+    }
+
+    private companion object {
+        val U1 = LiveItemId("item-u1")
+        val A1 = LiveItemId("item-a1")
+        const val TOLERANCE = "unknown-event-tolerance.json"
+        val CORE_ONLY = listOf("core-only-call.json", "handshake-cascade.json", "cancel-host-barge-in.json")
+        const val MAX_DECISION_LAG_MS = 1_000L
+        const val MAX_REQUEST_UNITS = 8_192
+        const val MAX_RESULT_CHARS = 16_384
+        val ID = Regex("[A-Za-z0-9_-]{1,128}")
+        val EXPECTED_FIXTURES = setOf(
+            "handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json", "host-reply.json",
+            "core-only-call.json", "happy-call.json", "latency-trace.json", "barge-in.json", "barge-in-declined.json",
+            "barge-in-model-yield.json",
+            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "context-too-large.json", TOLERANCE,
+        )
+    }
+}

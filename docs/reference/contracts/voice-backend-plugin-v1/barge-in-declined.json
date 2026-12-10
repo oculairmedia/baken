@@ -1,0 +1,84 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "barge-in-declined",
+  "description": "Resumable barge-in the client declines (barge_in_resume): the speech was not the enrolled user. The plugin releases the withheld audio contiguously and the reply completes; the declined speech never becomes a user transcript. No audio_stopped_ms is reported because the reply was never stopped.",
+  "scope": "slice",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "in_reply_to": "item-u1",
+        "t_ms": 11000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 11200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a3",
+        "source": "plugin",
+        "resumable": true,
+        "t_ms": 11500
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "barge_in.declined",
+        "item_id": "item-a3"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 11900
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 3840,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 11950
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "status": "completed",
+        "audio_samples": 5760,
+        "t_ms": 11960
+      }
+    }
+  ]
+}
