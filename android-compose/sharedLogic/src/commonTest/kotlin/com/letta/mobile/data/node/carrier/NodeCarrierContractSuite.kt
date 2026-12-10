@@ -190,7 +190,8 @@ abstract class NodeCarrierContractSuite {
     ) = runTest(timeout = SCENARIO_TIMEOUT) {
         withContext(Dispatchers.Default) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val endpoint = harness().start(node, scope)
+            // A harness that fails to start still gets its scope cancelled, so nothing it launched outlives the test.
+            val endpoint = runCatching { harness().start(node, scope) }.onFailure { scope.cancel() }.getOrThrow()
             try {
                 withTimeout(SCENARIO_TIMEOUT) { body(endpoint, scope) }
             } finally {

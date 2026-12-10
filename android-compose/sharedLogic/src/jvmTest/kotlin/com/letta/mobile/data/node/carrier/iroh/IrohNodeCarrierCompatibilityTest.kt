@@ -15,6 +15,7 @@ import com.letta.mobile.data.node.carrier.NodeSession
 import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
 import com.letta.mobile.data.transport.iroh.loopbackHostBinding
+import computer.iroh.Endpoint
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,16 +79,17 @@ class IrohNodeCarrierCompatibilityTest {
             authPolicy = IrohAuthPolicy.BearerToken(TOKEN),
         )
         HealthAdminHandlers.register(host.adminRpcRouter, FakeAppServerController())
-        val shell = bindLoopbackEndpoint()
+        var shell: Endpoint? = null
         try {
             withTimeout(TEST_TIMEOUT) {
+                val client = bindLoopbackEndpoint().also { shell = it }
                 host.create()
                 host.start(FakeAppServerController())
-                body(host, IrohNodeCarrier(shell, scope, connectTimeout = DIAL_TIMEOUT), scope)
+                body(host, IrohNodeCarrier(client, scope, connectTimeout = DIAL_TIMEOUT), scope)
             }
         } finally {
             withTimeoutOrNull(TEARDOWN_TIMEOUT) {
-                shell.release()
+                shell?.release()
                 host.shutdown()
             }
             scope.cancel()

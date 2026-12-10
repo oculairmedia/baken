@@ -9,6 +9,7 @@ import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import computer.iroh.Endpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -51,13 +52,15 @@ class IrohNodePeerReverseCompatibilityTest {
     fun todaysClientTalksToTheCarriersNodeEndUnchanged() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val node = ScriptedLegacyPeerNode()
-        val host = IrohLoopbackNode.start(node, scope)
-        val shell = bindLoopbackEndpoint()
+        var host: IrohLoopbackNode? = null
+        var shell: Endpoint? = null
         try {
             withTimeout(TEST_TIMEOUT) {
+                val started = IrohLoopbackNode.start(node, scope).also { host = it }
+                val client = bindLoopbackEndpoint().also { shell = it }
                 val transport = IrohAppServerTransport(
-                    endpoint = shell,
-                    remoteAddr = host.endpoint.addr(),
+                    endpoint = client,
+                    remoteAddr = started.endpoint.addr(),
                     alpn = IrohAppServerTransportAdapter.DEFAULT_ALPN,
                     scope = scope,
                     appToolRelay = null,
@@ -68,8 +71,8 @@ class IrohNodePeerReverseCompatibilityTest {
             }
         } finally {
             withTimeoutOrNull(TEARDOWN_TIMEOUT) {
-                shell.release()
-                host.stop()
+                shell?.release()
+                host?.stop()
             }
             scope.cancel()
         }

@@ -4,7 +4,10 @@ import com.letta.mobile.data.node.carrier.NodeCarrierContractSuite
 import com.letta.mobile.data.node.carrier.NodeCarrierEndpoint
 import com.letta.mobile.data.node.carrier.NodeCarrierHarness
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import computer.iroh.Endpoint
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * The node-carrier contract against the Iroh carrier, over two loopback Iroh endpoints: the suite's scripted node
@@ -15,20 +18,32 @@ import kotlin.time.Duration.Companion.seconds
 class IrohNodeCarrierContractTest : NodeCarrierContractSuite() {
     override fun harness(): NodeCarrierHarness = NodeCarrierHarness { acceptor, scope ->
         val node = IrohLoopbackNode.start(acceptor, scope)
-        val shell = bindLoopbackEndpoint()
-        NodeCarrierEndpoint(
-            carrier = IrohNodeCarrier(shell, scope, connectTimeout = DIAL_TIMEOUT),
-            address = node.address(),
-            unreachable = node.addressOfAnotherNode(),
-            stop = {
-                shell.release()
-                node.stop()
-            },
-            // No sever: every way a test can end an Iroh connection is an application close (closing a connection or
-            // the endpoint sends CONNECTION_CLOSE with a code), never a silent loss. A real loss needs the network cut
-            // under QUIC until its idle timeout, which a loopback test cannot do quickly.
-            sever = null,
-        )
+        var shell: Endpoint? = null
+        var started = false
+        try {
+            val bound = bindLoopbackEndpoint().also { shell = it }
+            NodeCarrierEndpoint(
+                carrier = IrohNodeCarrier(bound, scope, connectTimeout = DIAL_TIMEOUT),
+                address = node.address(),
+                unreachable = node.addressOfAnotherNode(),
+                stop = {
+                    bound.release()
+                    node.stop()
+                },
+                // No sever: every way a test can end an Iroh connection is an application close (closing a connection
+                // or the endpoint sends CONNECTION_CLOSE with a code), never a silent loss. A real loss needs the
+                // network cut under QUIC until its idle timeout, which a loopback test cannot do quickly.
+                sever = null,
+            ).also { started = true }
+        } finally {
+            // A setup step that failed (a bind or an address that never came up) leaves nothing bound behind it.
+            if (!started) {
+                withContext(NonCancellable) {
+                    shell?.release()
+                    node.stop()
+                }
+            }
+        }
     }
 
     private companion object {
