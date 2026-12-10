@@ -915,15 +915,31 @@ Pure PCM utilities for voice audio: a robust WAVE reader and writer ([WavCodec](
 
 # Package com.letta.mobile.data.voice.backend.manifest
 
-The capability manifest of a live-voice backend plugin, as `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md` defines it: pipeline (duplex or cascade), turn-taking and barge-in owners, the stage clock, the context budget with its tokenizer hint, audio formats, voices, limits, and the optional extensions (tools, playback feedback, resumable barge-in, voice cloning, resume, input control, session update, end proposals, diagnostics, host-supplied reply text) a plugin offers on top of the core. Contract models only; no host or adapter reads them yet.
+The capability manifest of a live-voice backend plugin, as `docs/reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md` defines it: pipeline (duplex or cascade), turn-taking and barge-in owners, the stage clock, the context budget with its tokenizer hint, audio formats, voices, limits, and the optional extensions (tools, playback feedback, resumable barge-in, voice cloning, resume, input control, session update, end proposals, diagnostics, host-supplied reply text) a plugin offers on top of the core. Contract models; the host relay reads them through the port (`data.voice.backend.port`).
 
 # Package com.letta.mobile.data.voice.backend.timing
 
-The stage clock of a live-voice backend call: a trace of the plugin's millisecond stamps (speech start and end, first partial, final transcript, reply start, first audio out, barge-in received, audio stopped, end) with the contract's ordering invariants checked and the derived latencies (response, decision, first-partial, transcript, interruption stop time). Contract model only; the conformance kit will read it.
+The stage clock of a live-voice backend call: a trace of the plugin's millisecond stamps (speech start and end, first partial, final transcript, reply start, first audio out, barge-in received, audio stopped, end) with the contract's ordering invariants checked and the derived latencies (response, decision, first-partial, transcript, interruption stop time). The telemetry recorder reports each stage once per call into the voice telemetry (`StageTelemetry`), so backends compare on latency; the conformance kit reads the trace.
 
 # Package com.letta.mobile.data.voice.backend.wire
 
-The normalized events a host relay and a live-voice backend plugin exchange over one local WebSocket, with the per-event field sets and the extension that gates each one, which the contract test checks. The core is session open and end, audio in, user transcript partial and final, reply text and audio, barge-in and cancel, and typed errors; every plugin event carries its stage stamp. Closed sets read an unknown value as unknown, and readers ignore unknown fields and event types. Contract models only; no host or adapter reads them yet.
+The normalized events a host relay and a live-voice backend plugin exchange over one local WebSocket, with the per-event field sets and the extension that gates each one, which the contract test checks. The core is session open and end, audio in, user transcript partial and final, reply text and audio, barge-in and cancel, and typed errors; every plugin event carries its stage stamp. Closed sets read an unknown value as unknown, and readers ignore unknown fields and event types. The host relay reads and writes them only through the port.
+
+# Package com.letta.mobile.data.voice.backend.port
+
+The host relay's one view of a live-voice engine: a `VoiceBackendPlugin` that handshakes (`hello` and `hello.ack`) into a `BackendConnection` carrying the plugin's manifest, which opens one `BackendCall` (the core events the host sends, the core events the plugin sends with their `t_ms`). `ContractBackendPlugin` is the one WebSocket client that speaks Voice Backend Plugin v1 (subprotocol `baken.voice-backend.v1`, JSON text frames, the binary audio frame after a `bytes` header); `SessionOpenBuilder` assembles `session.open` against the manifest and refuses what the plugin cannot serve with a typed code. Nothing here names a backend.
+
+# Package com.letta.mobile.data.voice.backend.legacy
+
+The shim that lets the existing Realtime-shaped PersonaPlex adapter keep working unchanged behind the port until the real PersonaPlex plugin replaces it: `LegacyRealtimeBackend` publishes the manifest the adapter never had, translates its frames to contract events and the host's contract events back to the frames it reads (including the silent-context handshake only it understands), and stamps each event on the call's clock. Retired with the adapter in stage 3.
+
+# Package com.letta.mobile.data.voice.backend.registry
+
+Which backend this host uses: backends configured by name and endpoint (`BAKEN_VOICE_BACKENDS`, with the built-in `personaplex` entry pointing at `LETTA_VOICE_LIVE_URL` or the adapter's default), one selected per host (`BAKEN_VOICE_BACKEND`), so swapping is configuration plus a restart. `ActiveVoiceBackend` opens calls on the selected plugin and exposes the manifest it last reported, which the context budget reads.
+
+# Package com.letta.mobile.data.voice.backend.relay
+
+The two translations between the client's Realtime-shaped live events and the contract's events, one per direction, with no state beyond what the client protocol itself carried (the item that last spoke, the helper rows already shown). The client protocol is unchanged.
 
 # Package com.letta.mobile.data.voice.catalog
 

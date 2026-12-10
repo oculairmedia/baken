@@ -7,7 +7,6 @@ import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
-import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceDelegation
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
@@ -30,12 +29,20 @@ import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import computer.iroh.BiStream
 import computer.iroh.Connection
 import computer.iroh.SendStream
-import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocketSession
-import io.ktor.client.request.header
 import io.ktor.websocket.Frame
-import io.ktor.websocket.readText
+import com.letta.mobile.data.voice.backend.manifest.PluginManifest
+import com.letta.mobile.data.voice.backend.port.BackendCall
+import com.letta.mobile.data.voice.backend.port.BackendErrors
+import com.letta.mobile.data.voice.backend.port.BackendFailure
+import com.letta.mobile.data.voice.backend.port.LegacyPreamble
+import com.letta.mobile.data.voice.backend.port.PreambleRejected
+import com.letta.mobile.data.voice.backend.port.SessionOpen
+import com.letta.mobile.data.voice.backend.registry.ActiveVoiceBackend
+import com.letta.mobile.data.voice.backend.wire.AgentIdentity
+import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
+import com.letta.mobile.data.voice.backend.wire.CallBinding
+import com.letta.mobile.data.voice.backend.wire.ToolOffer
+import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import java.util.UUID
@@ -46,23 +53,22 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
-import com.letta.mobile.data.transport.http.platformCioHttpClient
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 
@@ -72,13 +78,21 @@ internal class VoiceLiveAppServer(
     val excerptDecision: VoiceDecisionModel? = null,
 )
 
-/** The sidecar speaks Realtime JSON with Opus; the host forwards it without touching audio bytes. */
+/**
+ * The live relay between a device and the host's one voice backend. The device speaks the Realtime-shaped live protocol;
+ * everything behind it is a [VoiceBackendPlugin][com.letta.mobile.data.voice.backend.port.VoiceBackendPlugin] speaking Voice
+ * Backend Plugin v1, reached only through [backend]. The host never touches audio bytes.
+ */
 internal class VoiceLiveRoutes(
-    private val url: String,
+    private val backend: ActiveVoiceBackend,
     private val scope: CoroutineScope,
     /** How much chat handoff this voice engine takes; the live-voice backend's `context.max_tokens`. */
     private val contextBudget: HandoffBudget = HandoffBudget.DEFAULT,
 ) : IrohNodeProtocolHandler {
+    /** The existing Realtime-shaped adapter at [url], behind the port by the legacy shim. */
+    constructor(url: String, scope: CoroutineScope, contextBudget: HandoffBudget = HandoffBudget.DEFAULT) :
+        this(ActiveVoiceBackend.legacy(url), scope, contextBudget)
+
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
@@ -88,14 +102,16 @@ internal class VoiceLiveRoutes(
 
     private class CallDestination(val target: TurnTarget, val seededConversation: ConversationId?)
 
-    private val client = platformCioHttpClient(url) { install(WebSockets) }
     private val current = AtomicReference<Call?>()
     private lateinit var devices: ActiveVoiceDevices
     private var turns: VoiceTurns? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
-    init { scope.coroutineContext[Job]?.invokeOnCompletion { client.close() } }
+    init { scope.coroutineContext[Job]?.invokeOnCompletion { backend.close() } }
+
+    /** The active backend's capability manifest: what the plugin said about itself, for budgeting a call against it. */
+    suspend fun backendManifest(): PluginManifest = backend.manifest()
 
     fun register(
         router: AdminRpcRouter,
@@ -260,13 +276,7 @@ internal class VoiceLiveRoutes(
         }
     }
 
-    private suspend fun openRelaySession(context: LiveContext?) = withTimeout(10_000) {
-        client.webSocketSession(url) {
-            if (context != null) header("X-Baken-Live-Context", context.binding)
-        }
-    }
-
-    private suspend fun openPreparedSession(call: Call, stream: SendStream): DefaultClientWebSocketSession? {
+    private suspend fun openPreparedSession(call: Call, conversation: ConversationId, stream: SendStream): BackendCall? {
         val result = call.context?.take()
         if (result is LiveContextResult.Unavailable) {
             if (!result.degradable) {
@@ -280,56 +290,56 @@ internal class VoiceLiveRoutes(
             )
         }
         val context = (result as? LiveContextResult.Ready)?.context
-        val session = openRelaySession(context)
-        if (context != null && !context.enqueue(session.outgoing)) {
-            try { reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed") }
-            finally { session.cancel() }
+        return openBackendCall(call, conversation, context, stream)
+    }
+
+    /** Opens the call on the backend through the port; a refusal is told to the device as the host's own code. */
+    private suspend fun openBackendCall(call: Call, conversation: ConversationId, context: LiveContext?, stream: SendStream): BackendCall? {
+        val revision = context?.binding?.substringAfterLast(':') ?: NO_REVISION
+        val request = SessionOpen(
+            binding = CallBinding(call.id.value, call.agent.value, conversation.value, revision),
+            agent = AgentIdentity(call.agent.value),
+            persona = null,
+            context = null,
+            opening = call.seed,
+            tools = listOf(DELEGATE_TOOL),
+            legacyPreamble = context?.let { ready -> LegacyPreamble(ready.binding) { outgoing -> ready.enqueue(outgoing) } },
+        )
+        val refused: BackendErrorCode = try {
+            val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) }
+            if (opened != null) return opened
+            BackendErrorCode.SETUP_TIMEOUT
+        } catch (_: PreambleRejected) {
+            reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
+        } catch (failure: BackendFailure) {
+            failure.code
         }
-        return session
+        return reportBackendFailure(stream, call.id, backend.name.value, refused)
     }
 
-    private suspend fun uploadAudio(
-        call: Call,
-        stream: BiStream,
-        session: DefaultClientWebSocketSession,
-        started: kotlin.time.TimeMark,
-    ) {
+    private suspend fun uploadAudio(stream: BiStream, relay: BackendCallRelay, backendCall: BackendCall) {
         try {
-            call.seed?.let { seed ->
-                session.send(Frame.Text(realtimeSeed(seed)))
-                Telemetry.event(
-                    TAG, "live.seedSent", "callId" attr call.id.value,
-                    "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
-                )
-            }
-            IrohFrameCodec.readAll(stream.recv()) {
-                if (LiveVoiceDelegation.acceptsDeviceEvent(it)) session.send(Frame.Text(it))
-            }
+            IrohFrameCodec.readAll(stream.recv()) { relay.fromDevice(it) }
         } finally {
-            session.cancel()
+            backendCall.close()
         }
     }
 
-    private class IncomingRelay(
-        private val call: Call,
-        private val delegation: LiveVoiceDelegation,
-        private val started: kotlin.time.TimeMark,
-        private val toDevice: suspend (String) -> Unit,
-    ) {
+    /** What the device is shown: the opening is hidden from an unseeded call, and the first answer is timed. */
+    private class OutgoingFrames(private val call: Call, private val started: kotlin.time.TimeMark) {
         val opening = LiveOpeningFilter(seeded = call.seed != null)
         private var answered = false
 
-        suspend fun receive(session: DefaultClientWebSocketSession) {
-            for (frame in session.incoming) {
-                if (frame is Frame.Text) accept(frame.readText())
-            }
+        fun admit(raw: String): Boolean {
+            if (opening.drops(raw)) return false
+            observeFirstResponse(raw)
+            return true
         }
 
-        private suspend fun accept(raw: String) {
-            if (opening.drops(raw)) return
-            observeFirstResponse(raw)
-            if (!delegation.consume(raw)) toDevice(raw)
+        fun observeDropped() {
+            if (opening.droppedFrames == 0) return
+            Telemetry.event(TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames)
         }
 
         private fun observeFirstResponse(raw: String) {
@@ -343,36 +353,46 @@ internal class VoiceLiveRoutes(
         }
     }
 
-    private fun observeDroppedOpening(call: Call, opening: LiveOpeningFilter) {
-        if (opening.droppedFrames == 0) return
-        Telemetry.event(TAG, "live.greetingSuppressed", "callId" attr call.id.value, "droppedFrames" attr opening.droppedFrames)
-    }
-
     private suspend fun relay(connection: Connection, call: Call) = coroutineScope {
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
-        withTimeout(10_000) { connection.acceptBi() }.use { stream ->
-            val session = openPreparedSession(call, stream.send()) ?: return@use
+        withTimeout(OPEN_TIMEOUT_MS) { connection.acceptBi() }.use { stream ->
+            val backendCall = openPreparedSession(call, conversation, stream.send()) ?: return@use
+            call.seed?.let { seed ->
+                Telemetry.event(
+                    TAG, "live.seedSent", "callId" attr call.id.value,
+                    "atMs" attr started.elapsedNow().inWholeMilliseconds, "seedChars" attr seed.length,
+                )
+            }
             val sendLock = Mutex()
             suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
-            val delegation = LiveVoiceDelegation(
-                this, call.agent, conversation, turns, { session.send(Frame.Text(it)) }, ::toDevice,
-            )
-            val upload = launch { uploadAudio(call, stream, session, started) }
-            val incoming = IncomingRelay(call, delegation, started, ::toDevice)
+            val outgoing = OutgoingFrames(call, started)
+            val target = RelayedCallTarget(call.id, call.agent, conversation, backend.name.value)
+            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit)
+            val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
-                incoming.receive(session)
+                backendCall.events.collect { relay.fromBackend(it) }
             } finally {
-                observeDroppedOpening(call, incoming.opening)
-                delegation.cancel()
+                outgoing.observeDropped()
+                relay.cancel()
                 upload.cancel()
-                session.cancel()
+                backendCall.close()
             }
         }
     }
 }
 
 private fun LiveContextSlot.fail() { publish(null) }
+
+/** Tells the device the backend refused or could not open its call, as the host's own code, and logs the typed code. */
+private suspend fun reportBackendFailure(stream: SendStream, call: VoiceCallId, backend: String, code: BackendErrorCode): BackendCall? {
+    Telemetry.event(
+        TAG, "live.backend.unavailable", "callId" attr call.value, "backend" attr backend, "code" attr code.wire,
+        level = Telemetry.Level.WARN,
+    )
+    IrohFrameCodec.write(stream, liveFailureFrame(BackendErrors.hostWire(code) ?: HostVoiceErrorCode.INTERNAL.wire))
+    return null
+}
 
 private suspend fun reportContextFailure(stream: SendStream, call: VoiceCallId, reason: String) {
     Telemetry.event(
@@ -387,6 +407,12 @@ internal fun liveContextFailureFrame(): String = buildJsonObject {
     putJsonObject("error") { put("code", com.letta.mobile.data.voice.host.HostVoiceErrorCode.CONTEXT_UNAVAILABLE.wire) }
 }.toString()
 
+/** An `error` frame carrying only the host wire [code]: what a device is told when the backend could not open its call. */
+internal fun liveFailureFrame(code: String): String = buildJsonObject {
+    put("type", "error")
+    putJsonObject("error") { put("code", code) }
+}.toString()
+
 /** Sends the handoff; a chat excerpt that went stale before the call attached is withheld, not the identity. */
 internal fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
     val withChat = canRelease()
@@ -399,16 +425,21 @@ internal fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
 
 private const val TAG = "VoiceLive"
 
+private const val OPEN_TIMEOUT_MS = 10_000L
+
+/** The revision of a call that has no prepared context (a binding still names the call, agent and conversation). */
+private const val NO_REVISION = "none"
+
+/** The one tool every call offers a backend that takes tools: the hand-off to the real agent. */
+private val DELEGATE_TOOL = ToolOffer(
+    name = "delegate_to_chat",
+    description = "Hand a request that needs outside information or action to the user's chat agent, and wait for its answer.",
+    parameters = buildJsonObject {
+        put("type", "object")
+        putJsonObject("properties") { putJsonObject("request") { put("type", "string") } }
+        putJsonArray("required") { add(JsonPrimitive("request")) }
+    },
+)
+
 /** The event types that mean the model began answering; matched on the raw frame, which is never logged. */
 private val FIRST_RESPONSE = listOf("\"response.created\"", "\"response.audio.delta\"")
-
-private fun realtimeSeed(text: String): String = buildJsonObject {
-    put("type", "conversation.item.create")
-    putJsonObject("item") {
-        put("type", "message")
-        put("role", "user")
-        putJsonArray("content") {
-            addJsonObject { put("type", "input_text"); put("text", text) }
-        }
-    }
-}.toString()
