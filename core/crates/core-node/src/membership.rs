@@ -18,6 +18,8 @@ use core_proto::{AgentId, NodeId};
 use core_store::Store;
 use tokio::sync::watch;
 
+use crate::wire::MemberPush;
+
 /// Writes the ops one insert stored; on failure it puts the log back as it was before the insert.
 type Persist = Box<dyn Fn(&mut MembershipLog, &[OpId]) -> Result<(), PersistError> + Send + Sync>;
 
@@ -217,23 +219,22 @@ impl Membership {
         }
     }
 
-    /// Takes a push from `pusher`, which this node does not hold as an active member
-    /// (membership-v1 7.4): the envelopes are checked on a copy of the log under `limits`, and the
-    /// ops they add are inserted only when they make the pusher active. The answer is then as for
-    /// a member's push.
+    /// Takes `push` from `pusher`, which this node does not hold as an active member
+    /// (membership-v1 7.4): its envelopes are checked on a copy of the log under the default push
+    /// limits, and the ops they add are inserted only when they make the pusher active. The answer
+    /// is then as for a member's push.
     ///
     /// # Errors
     ///
     /// [`PushRefusal`] when the push does not admit its pusher; nothing it carried is kept.
-    pub fn receive_proof<'a>(
+    pub fn receive_proof(
         &self,
         pusher: NodeId,
-        envelopes: impl IntoIterator<Item = &'a [u8]>,
-        heads: &[OpId],
-        limits: PushLimits,
+        push: &MemberPush,
     ) -> Result<Received, PushRefusal> {
-        let ops = verify_push(&self.log(), pusher, envelopes, limits)?;
-        Ok(self.receive(ops, heads))
+        let envelopes = push.envelopes.iter().map(Vec::as_slice);
+        let ops = verify_push(&self.log(), pusher, envelopes, PushLimits::default())?;
+        Ok(self.receive(ops, &push.heads))
     }
 
     /// The envelopes that prove `node`'s membership to a peer that lacks its admission, parents

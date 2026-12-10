@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -59,6 +60,11 @@ class BakenCoreMembershipContractTest {
         fixture("membership-eval-v1.json").objects("cases").single { it.text("name") == "genesis_and_phone" }
     }
     private val constellation by lazy { vectors.text("constellation") }
+    private val contracts: File by lazy {
+        generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .first { File(it, "scripts/ci/check-wire-contracts.py").isFile }
+            .resolve("docs/reference/contracts")
+    }
 
     @BeforeTest
     fun requireLibrary() {
@@ -141,7 +147,7 @@ class BakenCoreMembershipContractTest {
      */
     @Test
     fun theRevokeGrantAndRotateSignersReproduceTheSharedVectors() = runBlocking {
-        val calls = contract("ffi/ffi-v1-signers.json").objects("calls").associateBy { it.text("signer") }
+        val calls = read(contracts.resolve("ffi/ffi-v1-signers.json")).objects("calls").associateBy { it.text("signer") }
         val grant = calls.getValue("sign_grant")
         val grantRequest = grant.request()
         val signedGrant = signGrant(
@@ -150,8 +156,8 @@ class BakenCoreMembershipContractTest {
                 constellation = constellation,
                 parents = grant.parents(),
                 subject = publicKey(grantRequest.text("subject")),
-                capsAdd = grantRequest.strings("caps_add"),
-                capsRemove = grantRequest.strings("caps_remove"),
+                capsAdd = grantRequest.getValue("caps_add").texts(),
+                capsRemove = grantRequest.getValue("caps_remove").texts(),
                 tsMs = grantRequest.text("ts_ms").toULong(),
             ),
         )
@@ -193,7 +199,7 @@ class BakenCoreMembershipContractTest {
     private fun JsonObject.parents() =
         request().getValue("parents").jsonArray.map { operations.getValue(it.jsonPrimitive.content).text("op_id") }
 
-    private fun JsonObject.strings(field: String) = getValue(field).jsonArray.map { it.jsonPrimitive.content }
+    private fun JsonElement.texts() = jsonArray.map { it.jsonPrimitive.content }
 
     private fun signGenesis(op: JsonObject): SignedMembershipOp {
         assertEquals("preset:first_device", op.text("caps_add"))
@@ -260,11 +266,7 @@ class BakenCoreMembershipContractTest {
 
     private fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }
 
-    private fun fixture(name: String): JsonObject = contract("membership/$name")
+    private fun fixture(name: String): JsonObject = read(contracts.resolve("membership/$name"))
 
-    private fun contract(path: String): JsonObject {
-        val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
-            .first { File(it, "scripts/ci/check-wire-contracts.py").isFile }
-        return Json.parseToJsonElement(File(root, "docs/reference/contracts/$path").readText()).jsonObject
-    }
+    private fun read(file: File): JsonObject = Json.parseToJsonElement(file.readText()).jsonObject
 }
