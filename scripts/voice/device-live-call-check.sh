@@ -19,8 +19,9 @@
 #   4    recorded only: did this phone take the slot over from another holder?
 #
 # Read-only on the host (reads the wrapper log and the voice journal); touches only the Pixel 2 XL.
-# The room is silent: microphone input is not automated, the user side is silence and the agent's
-# greeting is the audio that flows. Exit 0 only if every run passes PRE and items 1-3.
+# The room is silent: microphone input is not automated. NOTE the host does NOT greet an unseeded call: it holds the
+# mic until the user's first speech (hold_until_speech), so in a silent room only the phone->host leg flows and item 2
+# fails with that cause; a pass needs real speech at the phone's microphone. Exit 0 only if every run passes PRE and items 1-3.
 #
 # Env: RUNS (1) | DEVICE_SERIAL (711KPAE0914240, anything else is refused) | PKG (com.letta.mobile.dev)
 #      OUT_ROOT (/tmp/voice-device-check) | EXPECT_WRAPPER (local: the host's wrapper must be the one the
@@ -188,6 +189,14 @@ else:
     if st.get("in_packets", 0) <= 0: r2.append("server received 0 phone->host audio packets (in_packets=0)")
     if st.get("out_packets", 0) <= 0: r2.append("server sent 0 host->phone reply packets (out_packets=0)")
     if st.get("acks", 0) <= 0: r2.append("no output_audio_buffer.progress acks reached the server (acks=0): reply playback never reported")
+    # Why no reply: an unseeded call is HELD (VOICE_LIVE_HOLD_UNTIL_SPEECH=1, the server default): the mic is withheld
+    # from the model until the user's first speech, so in a silent room the agent never greets and nothing flows back.
+    # This explains the FAIL, it does not excuse it: item 2 stays FAIL until audio really flows both ways.
+    su = srv["setup"]
+    if su.get("held") and "hold_released_ms" not in su and st.get("out_packets", 0) <= 0 and st.get("user_turns", 0) <= 0:
+        r2.append("cause: the call stayed HELD for its whole length (setup held=1, no hold_released_ms): the host withholds the mic "
+                  "from the model until the user's first speech and this room was silent, so the agent never replied "
+                  "(the phone->host leg did flow: in_packets=%s)" % st.get("in_packets"))
 if not vm_has("live.firstDelta"): r2.append("phone log: no live.firstDelta (reply audio never decoded)")
 if not vm_has("live.firstRendered"): r2.append("phone log: no live.firstRendered (reply audio never played)")
 ok2 = not r2
