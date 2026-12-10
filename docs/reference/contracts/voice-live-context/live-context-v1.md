@@ -17,7 +17,7 @@ optional and validated alone: a malformed field costs only itself.
 | `agent_name` | the agent's display name; the adapter builds `You are <name>, speaking with the user by voice.` | one line, no `<` `>` or control characters, 48 chars |
 | `persona` | first sentence of the agent's description, when it has one | one line, same cleaning, 160 chars at the adapter (120 at the host) |
 | `summary` | running summary of what is no longer quoted verbatim: conversation title, newest compaction `summary_message`, and gists of the most informative older turns | half the engine's context budget |
-| `evidence` | the most recent turns verbatim, oldest first, one `User: …` / `Assistant: …` line each, newline-free, markdown emphasis removed, no message ids | the other half of the budget, 1024 UTF-8 bytes |
+| `evidence` | the most recent turns verbatim, oldest first, one `User: …` / `Assistant: …` line each, newline-free, markdown emphasis removed, no message ids | the other half of the budget |
 | `seed_follows` | `true` when the next message is the call's seed (`conversation.item.create`). Identity, summary and evidence all still apply: the seed is the words that opened the call, the handoff is what came before them | |
 
 `evidence` alone in the earlier shape (`role [id]: "json string"` lines) is still accepted; the adapter converts it to plain `User:`/`Assistant:` lines, dropping the ids and JSON escaping.
@@ -127,3 +127,7 @@ it against the header formed from its call, agent, conversation and revision. `f
 synthetic conversations (topic then small talk, long assistant answer, tool-heavy, very short, Japanese, Russian,
 compaction summary, decision then chatter, pasted log) the host suite runs both through the earlier selection and the
 current one; `fixtures/handoffs/` are the golden frames.
+
+**Field size limit.** The adapter refuses a `summary` or `evidence` field whole only when it is larger than the engine's token
+cap could ever hold (the cap times 8 bytes: 2720 bytes on PersonaPlex), never at a fixed 1024. The earlier fixed limit would
+have dropped the entire excerpt from any host configured for a larger engine; the token cap then trims what remains.
