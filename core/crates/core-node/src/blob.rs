@@ -1,13 +1,17 @@
 //! `baken/blob/1` on the node (node-v1 N-7a; the exchange is log-v1 §9.8).
 //!
-//! The responder ([`BlobHandler`]) serves payloads it holds, at most `BLOB_SERVES` at once. The
-//! requester fetches every payload a log session leaves missing: entries a session stores (from
-//! that peer first, then from every other peer the node knows) and, when a session starts, every
-//! missing payload the node holds (from that peer). At most `BLOB_FETCHES` fetches run at once and
-//! one per payload hash. Bytes are verified by `core_log::blob::Assembly` and attached in one
-//! transaction; the log's actor then re-evaluates.
+//! The responder ([`BlobHandler`]) serves payloads it holds, at most `BLOB_SERVES` at once; every
+//! frame it writes, like every frame either side reads, has `BLOB_FRAME_TIMEOUT_MS`. The requester
+//! fetches every payload a log session leaves missing: entries a session stores (from that peer
+//! first, then from every other peer the node knows) and, when a session starts, every missing
+//! payload the node holds (from that peer; the store scan runs on a blocking thread). At most
+//! `BLOB_FETCHES` fetches run at once and one per payload hash: entries that share the hash wait on
+//! that fetch and take the bytes from the local copy once it is attached, and an entry whose hash
+//! the node already holds is attached from the local copy without a fetch. Bytes are verified by
+//! `core_log::blob::Assembly` and attached in one transaction; the log's actor then re-evaluates.
 
-use std::collections::BTreeSet;
+use std::collections::btree_map::Entry as Slot;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -32,11 +36,12 @@ use crate::wire::BLOB_ALPN;
 
 type Frames = Framed<Box<dyn ByteStream>, LengthDelimitedCodec>;
 
-/// The node's blob state: the two bounds and the payload hashes being fetched.
+/// The node's blob state: the two bounds and, per payload hash being fetched, the other entries
+/// waiting for that payload.
 pub(crate) struct Blobs {
     serving: Arc<Semaphore>,
     fetching: Arc<Semaphore>,
-    in_flight: Mutex<BTreeSet<BlobHash>>,
+    in_flight: Mutex<BTreeMap<BlobHash, Vec<StoredEntry>>>,
 }
 
 impl Blobs {
@@ -44,23 +49,39 @@ impl Blobs {
         Self {
             serving: Arc::new(Semaphore::new(BLOB_SERVES)),
             fetching: Arc::new(Semaphore::new(BLOB_FETCHES)),
-            in_flight: Mutex::new(BTreeSet::new()),
+            in_flight: Mutex::new(BTreeMap::new()),
         }
     }
 
-    /// Marks `hash` in flight; `false` when it already was.
-    fn claim(&self, hash: BlobHash) -> bool {
-        self.in_flight
+    /// Claims the fetch of `entry`'s payload hash: `true` when none runs. Otherwise `entry` waits
+    /// on the running fetch, which attaches the payload to it as well, and the answer is `false`.
+    fn claim(&self, entry: &StoredEntry) -> bool {
+        let mut in_flight = self
+            .in_flight
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(hash)
+            .unwrap_or_else(PoisonError::into_inner);
+        match in_flight.entry(entry.payload_hash) {
+            Slot::Vacant(slot) => {
+                slot.insert(Vec::new());
+                true
+            }
+            Slot::Occupied(mut slot) => {
+                let waiting = slot.get_mut();
+                if !waiting.iter().any(|w| w.entry_hash == entry.entry_hash) {
+                    waiting.push(entry.clone());
+                }
+                false
+            }
+        }
     }
 
-    fn release(&self, hash: &BlobHash) {
+    /// Ends the fetch of `hash`: the entries that waited on it. A later claim starts a new fetch.
+    fn release(&self, hash: &BlobHash) -> Vec<StoredEntry> {
         self.in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(hash);
+            .remove(hash)
+            .unwrap_or_default()
     }
 }
 
@@ -78,20 +99,49 @@ async fn next_body(frames: &mut Frames) -> Result<Bytes, String> {
     }
 }
 
+/// Writes one frame. A peer that does not take it within the frame timeout (it stopped reading)
+/// ends the exchange with `timeout`, so it cannot hold a serve slot for ever.
 async fn send(frames: &mut Frames, message: &BlobMessage) -> Result<(), String> {
-    frames
-        .send(Bytes::from(message.encode_body()))
-        .await
-        .map_err(|_| "closed".to_owned())
+    let body = Bytes::from(message.encode_body());
+    match tokio::time::timeout(frame_timeout(), frames.send(body)).await {
+        Err(_) => Err("timeout".into()),
+        Ok(Err(_)) => Err("closed".into()),
+        Ok(Ok(())) => Ok(()),
+    }
 }
 
-/// Ends our side of the exchange and waits for the other side to close, so nothing written is
-/// lost to a reset.
+/// Ends our side of the exchange and waits (at most a frame timeout) for the other side to close,
+/// so nothing written is lost to a reset.
 async fn finish(frames: Frames) {
     let mut stream = frames.into_inner();
-    let _ = stream.shutdown().await;
-    let mut sink = Vec::new();
-    let _ = tokio::time::timeout(frame_timeout(), stream.read_to_end(&mut sink)).await;
+    let _ = tokio::time::timeout(frame_timeout(), async {
+        let _ = stream.shutdown().await;
+        let mut sink = Vec::new();
+        let _ = stream.read_to_end(&mut sink).await;
+    })
+    .await;
+}
+
+/// The responder's side of one exchange (R-55 to R-57): reads the first frame, answers `busy` when
+/// every serve slot is taken, else writes `answer`'s header and chunks while holding a slot.
+async fn respond(
+    frames: &mut Frames,
+    serving: &Arc<Semaphore>,
+    answer: impl FnOnce(Result<Bytes, String>) -> (BlobMessage, Option<Vec<u8>>),
+) -> Result<(), String> {
+    let body = next_body(frames).await;
+    let Ok(_permit) = Arc::clone(serving).try_acquire_owned() else {
+        let busy = BlobMessage::Error {
+            code: code::BUSY.into(),
+        };
+        return send(frames, &busy).await;
+    };
+    let (head, bytes) = answer(body);
+    send(frames, &head).await?;
+    for chunk in blob::chunks(bytes.as_deref().unwrap_or_default()) {
+        send(frames, &chunk).await?;
+    }
+    Ok(())
 }
 
 /// One requester exchange over `stream`: `get`, then the verified payload.
@@ -120,18 +170,32 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
-    /// A log session with `peer` started: ask it for every payload this node lacks (R-59).
+    /// A log session with `peer` started: ask it for every payload this node lacks (R-59). The
+    /// store scan runs on a blocking thread, never on the session's task. A scan the store fails
+    /// fetches nothing; the next session start scans again.
     pub(crate) fn sweep_missing(self: &Arc<Self>, peer: NodeId) {
-        let missing = self.store.read(|txn| {
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            let scan = Arc::clone(&inner);
+            let Ok(Ok(missing)) =
+                tokio::task::spawn_blocking(move || scan.missing_payloads()).await
+            else {
+                return;
+            };
+            for entry in missing {
+                inner.spawn_fetch(entry, peer, false);
+            }
+        });
+    }
+
+    fn missing_payloads(&self) -> Result<Vec<StoredEntry>, core_store::StoreError> {
+        self.store.read(|txn| {
             let mut out = Vec::new();
             for log_id in txn.logs()? {
                 out.extend(blob::missing_payloads(txn, &log_id)?);
             }
-            Ok::<_, core_store::StoreError>(out)
-        });
-        for entry in missing.unwrap_or_default() {
-            self.spawn_fetch(entry, peer, false);
-        }
+            Ok(out)
+        })
     }
 
     fn missing_among(&self, hashes: &[EntryHash]) -> Vec<StoredEntry> {
@@ -150,25 +214,68 @@ impl<S: Store + 'static> Inner<S> {
             .unwrap_or_default()
     }
 
-    /// Fetches `entry`'s payload in the background: from `first`, then (with `fallback`) from
-    /// every other peer the node knows, until one serves it.
+    /// Gets `entry`'s payload in the background: from the local copy when another entry already
+    /// holds it, else from `first`, then (with `fallback`) from every other peer the node knows,
+    /// until one serves it. Entries with the same payload hash that arrive meanwhile wait on this
+    /// fetch and are attached from the local copy once it lands (R-57).
     fn spawn_fetch(self: &Arc<Self>, entry: StoredEntry, first: NodeId, fallback: bool) {
-        if !self.blobs.claim(entry.payload_hash) {
+        if !self.blobs.claim(&entry) {
             return;
         }
         let inner = Arc::clone(self);
         tokio::spawn(async move {
-            let mut candidates = vec![first];
-            if fallback {
-                candidates.extend(inner.known_peers().into_iter().filter(|p| *p != first));
-            }
-            for peer in candidates {
-                if inner.fetch_from(peer, &entry).await.is_ok() {
-                    break;
+            let held = inner.attach_local(&entry) || inner.fetch_any(&entry, first, fallback).await;
+            let waiting = inner.blobs.release(&entry.payload_hash);
+            if held {
+                for other in &waiting {
+                    inner.attach_local(other);
                 }
             }
-            inner.blobs.release(&entry.payload_hash);
         });
+    }
+
+    async fn fetch_any(
+        self: &Arc<Self>,
+        entry: &StoredEntry,
+        first: NodeId,
+        fallback: bool,
+    ) -> bool {
+        let mut candidates = vec![first];
+        if fallback {
+            candidates.extend(self.known_peers().into_iter().filter(|p| *p != first));
+        }
+        for peer in candidates {
+            if self.fetch_from(peer, entry).await.is_ok() {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Attaches `entry`'s payload from the local copy another stored entry holds (R-56's
+    /// `payload_refs > 0`), through the same checks as a fetched payload. `true` when the entry's
+    /// payload is held afterwards, whether by this call or before it.
+    fn attach_local(self: &Arc<Self>, entry: &StoredEntry) -> bool {
+        let local = self.store.read(|txn| {
+            Ok::<_, core_store::StoreError>(match txn.entry(&entry.entry_hash)? {
+                Some(current) if current.payload_state == PayloadState::Missing => {
+                    blob::lookup(txn, &entry.payload_hash)?.map_or(Local::Absent, Local::Copy)
+                }
+                Some(_) => Local::Held,
+                None => Local::Absent,
+            })
+        });
+        match local {
+            Ok(Local::Held) => true,
+            Ok(Local::Copy(bytes)) => {
+                let attached = self.attach_fetched(entry, bytes).is_ok();
+                if attached {
+                    self.notify_log(entry.log_id);
+                }
+                attached
+            }
+            Ok(Local::Absent) | Err(_) => false,
+        }
     }
 
     fn known_peers(&self) -> Vec<NodeId> {
@@ -241,34 +348,28 @@ impl<S: Store + 'static> Inner<S> {
     }
 }
 
+/// What [`Inner::attach_local`] found.
+enum Local {
+    /// The entry's payload is no longer missing.
+    Held,
+    /// Another stored entry holds the payload: these bytes.
+    Copy(Vec<u8>),
+    /// No local copy (or no such entry).
+    Absent,
+}
+
 /// Serves `baken/blob/1` (members only, through the node's access hook).
 pub(crate) struct BlobHandler<S> {
     pub(crate) inner: Arc<Inner<S>>,
-}
-
-impl<S: Store + 'static> BlobHandler<S> {
-    async fn respond(&self, frames: &mut Frames) -> Result<(), String> {
-        let body = next_body(frames).await;
-        let Ok(_permit) = Arc::clone(&self.inner.blobs.serving).try_acquire_owned() else {
-            let busy = BlobMessage::Error {
-                code: code::BUSY.into(),
-            };
-            return send(frames, &busy).await;
-        };
-        let (head, bytes) = self.inner.answer(body);
-        send(frames, &head).await?;
-        for chunk in blob::chunks(bytes.as_deref().unwrap_or_default()) {
-            send(frames, &chunk).await?;
-        }
-        Ok(())
-    }
 }
 
 #[async_trait]
 impl<S: Store + 'static> StreamHandler for BlobHandler<S> {
     async fn serve(&self, link: StreamLink) {
         let mut frames = Framed::new(link.stream, frame_codec());
-        if self.respond(&mut frames).await.is_ok() {
+        let inner = &self.inner;
+        let served = respond(&mut frames, &inner.blobs.serving, |body| inner.answer(body)).await;
+        if served.is_ok() {
             finish(frames).await;
         }
     }
@@ -296,5 +397,72 @@ impl<S: Store + 'static> Node<S> {
             .await
             .map_err(|_| NodeError::Stopped)?
             .map_err(NodeError::Refused)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_store::LogId;
+
+    fn entry(n: u8, payload: u8) -> StoredEntry {
+        StoredEntry {
+            entry_hash: EntryHash::from_bytes([n; 32]),
+            log_id: LogId::from_bytes([n; 32]),
+            epoch: core_proto::Epoch {
+                n: 1,
+                claimant: NodeId::from_bytes([3; 32]),
+            },
+            seq: 1,
+            prev: EntryHash::from_bytes([0; 32]),
+            kind: 0x0100,
+            flags: 0,
+            header: vec![0; 168],
+            signature: [0; 64],
+            payload_hash: BlobHash::from_bytes([payload; 32]),
+            payload_len: 10,
+            payload_state: PayloadState::Missing,
+        }
+    }
+
+    #[test]
+    fn an_entry_sharing_a_hash_in_flight_waits_on_that_fetch() {
+        let blobs = Blobs::new();
+        let (first, second, other) = (entry(1, 7), entry(2, 7), entry(3, 8));
+        assert!(blobs.claim(&first));
+        assert!(!blobs.claim(&second));
+        assert!(!blobs.claim(&second));
+        assert!(blobs.claim(&other));
+        assert_eq!(blobs.release(&first.payload_hash), vec![second.clone()]);
+        // Once released, the next entry with that hash starts a fetch of its own.
+        assert!(blobs.claim(&second));
+        assert_eq!(blobs.release(&second.payload_hash), Vec::new());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_that_stops_reading_releases_the_serve_slot() {
+        let (client, server) = tokio::io::duplex(1024);
+        let mut client = Framed::new(client, frame_codec());
+        let hash = BlobHash::from_bytes([5; 32]);
+        let get = BlobMessage::Get { hash };
+        client
+            .send(Bytes::from(get.encode_body()))
+            .await
+            .expect("send get");
+        let serving = Arc::new(Semaphore::new(BLOB_SERVES));
+        let stream: Box<dyn core_carrier::ByteStream> = Box::new(server);
+        let mut frames = Framed::new(stream, frame_codec());
+        let payload = vec![0_u8; 4 * blob::BLOB_CHUNK];
+        let len = payload.len() as u64;
+        let outcome = tokio::time::timeout(
+            Duration::from_millis(4 * BLOB_FRAME_TIMEOUT_MS),
+            respond(&mut frames, &serving, |_| {
+                (BlobMessage::Blob { hash, len }, Some(payload))
+            }),
+        )
+        .await;
+        assert_eq!(outcome, Ok(Err("timeout".to_owned())));
+        assert_eq!(serving.available_permits(), BLOB_SERVES);
+        drop(client);
     }
 }
