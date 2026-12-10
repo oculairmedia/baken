@@ -1316,7 +1316,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_runtimehost_endpoint() and 0xFFFF) != 15147) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops() and 0xFFFF) != 2237) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops() and 0xFFFF) != 19116) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_address() and 0xFFFF) != 28326) {
@@ -1346,7 +1346,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership_heads() and 0xFFFF) != 45447) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 3036) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 33826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 65239) {
@@ -2298,12 +2298,14 @@ public interface CoreNodeInterface {
      * `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
      * changes the membership view at once, wakes every agent actor and is pushed to every peer
      * the node knows over `baken/member/1`. Ops already held, or that do not verify against the
-     * constellation, change nothing. The node does not persist them: the host keeps the ops
-     * (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+     * constellation, change nothing. The node writes every new op to its store, so it is still
+     * held after a restart.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode,
+     * [`CoreError::Store`] when writing an op fails: the ops before it took effect, and handing
+     * the ops again retries.
      */
     suspend fun `addMembershipOps`(`envelopes`: List<kotlin.ByteArray>): kotlin.Boolean
     
@@ -2394,8 +2396,7 @@ public interface CoreNodeInterface {
     fun `membershipHeads`(): List<kotlin.String>
     
     /**
-     * Every membership op the node holds, as its id and envelope, so the host can persist or
-     * forward them.
+     * Every membership op the node holds, as its id and envelope, so the host can forward them.
      *
      * # Errors
      *
@@ -2638,12 +2639,14 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
      * `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
      * changes the membership view at once, wakes every agent actor and is pushed to every peer
      * the node knows over `baken/member/1`. Ops already held, or that do not verify against the
-     * constellation, change nothing. The node does not persist them: the host keeps the ops
-     * (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+     * constellation, change nothing. The node writes every new op to its store, so it is still
+     * held after a restart.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode,
+     * [`CoreError::Store`] when writing an op fails: the ops before it took effect, and handing
+     * the ops again retries.
      */
     @Throws(CoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -2894,8 +2897,7 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
-     * Every membership op the node holds, as its id and envelope, so the host can persist or
-     * forward them.
+     * Every membership op the node holds, as its id and envelope, so the host can forward them.
      *
      * # Errors
      *

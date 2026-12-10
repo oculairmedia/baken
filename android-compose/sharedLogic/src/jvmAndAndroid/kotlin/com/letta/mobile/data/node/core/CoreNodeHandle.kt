@@ -58,12 +58,13 @@ interface CoreNodeMembershipControl {
     /**
      * Hands the running node membership op envelopes (for example an add op an admin signed over
      * [membershipHeads]). Returns whether any was new; a new op changes the view at once and is pushed
-     * to every peer the node knows. The node does not persist them: keep [membershipOps] and pass them
-     * as the options' membership ops on the next start.
+     * to every peer the node knows. The node writes each new op to its store, so it is still held
+     * after a restart. A failed write fails `CoreException.Store` after the ops before it took effect;
+     * handing the ops again retries.
      */
     suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean
 
-    /** Every membership op the node holds (id and envelope), to persist or forward. */
+    /** Every membership op the node holds (id and envelope), to forward. */
     suspend fun membershipOps(): List<SignedMembershipOp>
 
     /** The heads of the node's membership op DAG, hex: the parents of the next op an admin signs. */

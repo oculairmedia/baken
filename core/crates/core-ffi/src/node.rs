@@ -538,12 +538,14 @@ impl CoreNode {
     /// `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
     /// changes the membership view at once, wakes every agent actor and is pushed to every peer
     /// the node knows over `baken/member/1`. Ops already held, or that do not verify against the
-    /// constellation, change nothing. The node does not persist them: the host keeps the ops
-    /// (`membership_ops`) and passes them in `NodeOptions.membership_ops` on the next start.
+    /// constellation, change nothing. The node writes every new op to its store, so it is still
+    /// held after a restart.
     ///
     /// # Errors
     ///
-    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode.
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when an envelope does not decode,
+    /// [`CoreError::Store`] when writing an op fails: the ops before it took effect, and handing
+    /// the ops again retries.
     pub async fn add_membership_ops(&self, envelopes: Vec<Vec<u8>>) -> Result<bool, CoreError> {
         let running = self.current()?;
         let ops = decode_envelopes(&envelopes)?;
@@ -554,8 +556,7 @@ impl CoreNode {
         .await??)
     }
 
-    /// Every membership op the node holds, as its id and envelope, so the host can persist or
-    /// forward them.
+    /// Every membership op the node holds, as its id and envelope, so the host can forward them.
     ///
     /// # Errors
     ///
