@@ -1,0 +1,91 @@
+{
+  "description": "I6 runtime parity matching (placement-v1 P-31a, node-v1 N-21). `known` classifies one parity string. `prepare` gives the source's and the target's parity and the refusal check_prepare returns when every other fact passes (null: prepared). `failover` gives the parity of the latest checkpoint on the node's canonical line (null: the line has none) and the node's own, and whether they match for the evaluator's runtime_parity_matches input.",
+  "known": [
+    {"parity": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5", "known": true},
+    {"parity": "letta-code@0.34.70+lcp:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "known": true, "note": "an empty patch-id list is known: it digests the empty string"},
+    {"parity": "letta-code@unknown+lcp:unknown", "known": false},
+    {"parity": "letta-code@unknown+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5", "known": false},
+    {"parity": "letta-code@0.34.70+lcp:unknown", "known": false},
+    {"parity": "letta-code@+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5", "known": false},
+    {"parity": "letta-code@0.34.70+lcp:", "known": false},
+    {"parity": "letta-code@0.34.70", "known": false},
+    {"parity": "0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5", "known": false},
+    {"parity": "", "known": false}
+  ],
+  "prepare": [
+    {
+      "name": "same_known_runtime",
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "refusal": null
+    },
+    {
+      "name": "both_wholly_unknown",
+      "source": "letta-code@unknown+lcp:unknown",
+      "target": "letta-code@unknown+lcp:unknown",
+      "refusal": "runtime_parity"
+    },
+    {
+      "name": "both_version_unknown",
+      "source": "letta-code@unknown+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@unknown+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "refusal": "runtime_parity"
+    },
+    {
+      "name": "both_patches_unknown",
+      "source": "letta-code@0.34.70+lcp:unknown",
+      "target": "letta-code@0.34.70+lcp:unknown",
+      "refusal": "runtime_parity"
+    },
+    {
+      "name": "target_unknown",
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@unknown+lcp:unknown",
+      "refusal": "runtime_parity"
+    },
+    {
+      "name": "other_version",
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.71+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "refusal": "runtime_parity"
+    },
+    {
+      "name": "other_patch_set",
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.70+lcp:48238be00c2c3ac44e5c276d0c54d471f7727ce2a261545c1c740c52df90b3a1",
+      "refusal": "runtime_parity"
+    }
+  ],
+  "failover": [
+    {
+      "name": "same_known_runtime",
+      "latest_checkpoint": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "node": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "matches": true
+    },
+    {
+      "name": "both_unknown",
+      "latest_checkpoint": "letta-code@unknown+lcp:unknown",
+      "node": "letta-code@unknown+lcp:unknown",
+      "matches": false
+    },
+    {
+      "name": "node_unknown",
+      "latest_checkpoint": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "node": "letta-code@0.34.70+lcp:unknown",
+      "matches": false
+    },
+    {
+      "name": "other_patch_set",
+      "latest_checkpoint": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "node": "letta-code@0.34.70+lcp:48238be00c2c3ac44e5c276d0c54d471f7727ce2a261545c1c740c52df90b3a1",
+      "matches": false
+    },
+    {
+      "name": "no_checkpoint",
+      "latest_checkpoint": null,
+      "node": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "matches": false
+    }
+  ]
+}

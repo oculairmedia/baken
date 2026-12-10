@@ -32,7 +32,11 @@
 Compatibility (`NodeCompatibilityRule`, shared code): another `schema` makes the node unavailable;
 another `store_format.major`, or (against a reference node) another `letta_code_version` or
 runtime patch set, blocks `execute` and `store` while `ui` and `catalog` stay usable. A value
-either side reports as `unknown` is not a mismatch.
+either side reports as `unknown` is not a mismatch for this advisory display rule. Moving or failing
+over an agent is stricter: the core compares runtime parities under placement-v1 P-31a, where an
+`unknown` version or patch set matches nothing: no move to or from a node that reports either as
+`unknown` passes prepare, and such a node never claims an agent by automatic failover unless the
+failover policy sets `runtime_mismatch_failover`.
 
 The fixture is a node configured with nothing and an App Server that rejects every call. Host
 conformance uses `AdminRpcRegistry.buildRouter` and the real handler.

@@ -16,6 +16,7 @@ Fixtures beside this file:
 |---|---|
 | `placement-v1-eval.json` | `judge`: membership ops plus a log script, giving each claim's verdict, the canonical epoch, the placement state and segment states; some cases change membership afterwards (`then`). Every case MUST give the same result in script order, reversed and rotated. `failover`: evaluator inputs and the expected decision |
 | `placement-v1-vectors.json` | Epoch order pairs, feed epochs (including n = 2^32 − 1), a claim vote (body, `vote_id`, envelope), certificates under a 3-voter policy with their expected result, one framed example of every `baken/place/1` message, and frames that MUST NOT decode. Generated; see its `generator` field |
+| `placement-v1-parity.json` | I6 runtime parity (P-31a): which parity strings are known, the prepare refusal for pairs of parities, and the failover match against the latest checkpoint (including a line with none) |
 
 Test keys: `N<k>` is the Ed25519 key whose RFC 8032 seed is the byte `k` repeated 32 times. N1 founds the constellation
 with every capability.
@@ -94,9 +95,14 @@ Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, che
   target is an active member with `node.execute` and `store`. Moves of one agent are serialized by the actor.
 - **P-31 Prepare.** The source sends `prepare {log_id, from, proposed = (max_n_seen + 1, target), store_format,
   runtime_parity}`. The target refuses, in this order: `not_eligible` (not active with `node.execute` and `store`),
-  `bad_epoch` (the proposed epoch does not name it or is not above `from`), `store_format`, `runtime_parity` (I6),
-  `missing_profiles` (no binding for the agent's model profile or a conversation override's, I2), `h1_violations` (in the
-  latest checkpoint), `no_replica`. Otherwise it replies `prepared {complete}`.
+  `bad_epoch` (the proposed epoch does not name it or is not above `from`), `store_format`, `runtime_parity` (I6: the
+  two parities do not match under P-31a), `missing_profiles` (no binding for the agent's model profile or a
+  conversation override's, I2), `h1_violations` (in the latest checkpoint), `no_replica`. Otherwise it replies
+  `prepared {complete}`.
+- **P-31a Parity match (I6).** Two runtime parities match only when they are byte-equal and *known*. A parity is known
+  when it has the node-v1 N-21 shape `letta-code@<version>+lcp:<digest>` and neither `<version>` nor `<digest>` is empty
+  or `unknown`. A parity with an unknown part matches nothing, itself included: two nodes that cannot see their
+  runtimes are refused `runtime_parity` at prepare and count as mismatched for failover (P-42).
 - **P-32 Quiesce.** On `prepared` the source sets its gate to `moving`. When the in-flight turn finishes (memory committed)
   it writes a checkpoint. On `quiesce_timeout_ms` it aborts, or, if the user chose "stop the turn and move", stops the turn
   and keeps waiting.
@@ -140,7 +146,10 @@ Timeouts: `prepare` 10 s, top-up 10 min, verify 5 min, `commit` resend 5 s, quie
   - otherwise with `heard = max(last_heard, peer_heard if indirect_probe)` and `due = heard + after_ms + rank ×
     stagger_ms`: `wait {until: due}` while `now < due`; then `claim` when a dial to the watched node failed within the
     last 30 s, else `probe` (dial, then evaluate again).
-  A candidate re-checks that no higher `epoch_open` arrived before claiming.
+  A candidate re-checks that no higher `epoch_open` arrived before claiming. `runtime_mismatch` applies when the node's
+  parity does not match (P-31a) the parity of the latest `checkpoint` on its canonical line, unless the policy's
+  `runtime_mismatch_failover` is set. A line with no checkpoint matches nothing: every holder writes one right after its
+  `epoch_open` (node-v1 N-11), so a line without one comes from a runtime that never finished taking over.
 - **P-43 Self-fence.** With a quorum, a holder that has not heard `required` voters (itself counting when a voter) for
   `self_fence_ms` stops accepting new turns. Never without a quorum.
 - **P-44 Startup.** A node whose canonical segment is its own and active resumes after its probe when a store peer
