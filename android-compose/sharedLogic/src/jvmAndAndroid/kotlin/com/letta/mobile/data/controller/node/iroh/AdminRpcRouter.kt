@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun adminError(message: String): Nothing = throw AdminRpcClientError(message)
 
 /** An owner lookup that takes longer than this answers no owner (a denial), never a hung request. */
-private const val OWNER_LOOKUP_TIMEOUT_MS = 2_000L
+internal const val OWNER_LOOKUP_TIMEOUT_MS = 2_000L
 
 /** Bound on the router's resolved-owner cache; past it the cache starts over rather than growing without limit. */
 private const val MAX_KNOWN_OWNERS = 4_096
@@ -126,7 +126,7 @@ class AdminRpcRouter(
      * null when the host cannot say. Given with the handler ([registerOwned]), so such a handler is never served
      * without it; [preauthorize] checks it for every agent-scoped peer.
      */
-    internal val recordOwners = java.util.concurrent.ConcurrentHashMap<String, suspend (JsonObject?) -> String?>()
+    internal val recordOwners = java.util.concurrent.ConcurrentHashMap<String, RecordOwnerLookup>()
 
     val methodCount: Int
         get() = handlers.size
@@ -375,40 +375,6 @@ class AdminRpcRouter(
                 put("error", message)
             },
         )
-}
-
-/**
- * Registers a handler for a method that addresses one agent's record by the record's own id, with [ownerOf]: the
- * agent the host's records name as that record's owner, or null when it cannot say. An agent-scoped peer reaches
- * the handler only when its scope holds that agent; an unknown owner, a lookup that fails and one that takes too
- * long all deny it, with the same answer as a record of another agent. Unscoped peers never pay for the lookup.
- */
-internal fun AdminRpcRouter.registerOwned(
-    method: String,
-    ownerOf: suspend (JsonObject?) -> String?,
-    handler: suspend (JsonObject?) -> JsonElement,
-) {
-    recordOwners[method] = ownerOf
-    register(method, handler)
-}
-
-/**
- * Whether the record [invocation] names is owned by an agent in its peer's scope, by [ownerOf] (the owner lookup its
- * method registered with [registerOwned]). Unscoped peers and methods registered without one pass with
- * no lookup; an owner the lookup cannot name, a lookup that throws and one slower than [OWNER_LOOKUP_TIMEOUT_MS] deny.
- */
-private suspend fun recordOwnedInScope(ownerOf: (suspend (JsonObject?) -> String?)?, invocation: AdminRpcInvocation): Boolean {
-    val scope = invocation.context.authorizedAgentIds ?: return true
-    if (ownerOf == null) return true
-    val owner = try {
-        withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { ownerOf(invocation.params) }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        null
-    }
-    if (owner == null) Telemetry.event("AdminRpc", "authz.record_owner_unresolved", "method" attr invocation.method)
-    return owner != null && owner in scope
 }
 
 /**
