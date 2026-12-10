@@ -380,7 +380,7 @@ impl<G: GitBackend> StoreExporter<G> {
         }
         self.findings.remove(repo);
         push_objects(batch, repo, algo, objects);
-        push_ref_changes(batch, repo, &changed, &wanted, exported);
+        push_ref_changes(batch, repo, &wanted, exported);
         if let Some(Head::Symbolic(target)) = &disk.head
             && self.heads.get(repo) != disk.head.as_ref()
         {
@@ -458,18 +458,20 @@ fn push_change(
 fn push_ref_changes(
     batch: &mut ExportBatch,
     repo: &str,
-    changed: &[&(String, Vec<u8>)],
     wanted: &[(String, Vec<u8>)],
     exported: &ExportedRefs,
 ) {
-    for (name, id) in changed {
-        batch.payloads.push(Payload::GitRef {
-            repo: repo.to_owned(),
-            name: name.clone(),
-            old_oid: exported.get(&(repo.to_owned(), name.clone())).cloned(),
-            new_oid: Some(id.clone()),
-            symref: None,
-        });
+    for (name, id) in wanted {
+        let old_oid = exported.get(&(repo.to_owned(), name.clone()));
+        if old_oid != Some(id) {
+            batch.payloads.push(Payload::GitRef {
+                repo: repo.to_owned(),
+                name: name.clone(),
+                old_oid: old_oid.cloned(),
+                new_oid: Some(id.clone()),
+                symref: None,
+            });
+        }
     }
     for ((ref_repo, name), id) in exported {
         if ref_repo == repo && !wanted.iter().any(|(n, _)| n == name) {
