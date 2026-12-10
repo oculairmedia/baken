@@ -969,6 +969,31 @@ tasks.configureEach {
 }
 
 /*
+ * The lcp runtime patch loader and the profile-provider mod (scripts/appserver/runtime-patches, the
+ * files a Linux host loads), beside letta-code-runtime: the desktop runtime registers the loader
+ * through NODE_OPTIONS and installs the mod into letta-code's global mods directory
+ * (DesktopRuntimePatches).
+ */
+val desktopRuntimePatchesSource = rootProject.layout.projectDirectory.dir("../scripts/appserver/runtime-patches")
+val desktopBundledRuntimePatchesDir = desktopAppResourcesDir.map { it.dir("$desktopRuntimePlatform/lcp-runtime-patches") }
+val stageDesktopRuntimePatches = tasks.register<Sync>("stageDesktopRuntimePatches") {
+    from(desktopRuntimePatchesSource) {
+        include("letta-code-patch-register.mjs", "letta-code-patch-loader.mjs", "mods/profile-provider.mjs")
+    }
+    into(desktopBundledRuntimePatchesDir)
+    doLast {
+        val staged = desktopBundledRuntimePatchesDir.get().asFile
+        listOf("letta-code-patch-register.mjs", "letta-code-patch-loader.mjs", "mods/profile-provider.mjs").forEach { file ->
+            check(staged.resolve(file).isFile) { "Runtime patch file missing from $desktopRuntimePatchesSource: $file" }
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "prepareAppResources") dependsOn(stageDesktopRuntimePatches)
+}
+
+/*
  * The native Rive mascot renderer (avatar/renderer-rive/native/desktop). It is built outside Gradle -
  * VS 2022 or Linux EGL/OpenGL, scripted by build-bridge.sh - and handed in by path:
  *   -PriveBridge=C:\path\to\rive_desktop_bridge.dll   or   LETTA_RIVE_BRIDGE_DLL

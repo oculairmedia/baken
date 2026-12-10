@@ -206,6 +206,8 @@ function dryRunEmbedded(bundlePath) {
     npm(["install", "--no-audit", "--no-fund", "--prefix", work, ...EMBEDDED_TOOLCHAIN]);
     cpSync(join(repositoryRoot, EMBEDDED_PATCH_DIR), work, { recursive: true });
     cpSync(join(repositoryRoot, TOOL_GROUP_PATCH), join(work, basename(TOOL_GROUP_PATCH)));
+    // apply-lcp-patches.mjs runs the repo loader's steps; the staging task copies it beside the patches too.
+    cpSync(join(repositoryRoot, REPO_LOADER), join(work, basename(REPO_LOADER)));
     // The patches refuse a letta.js outside their own directory (patch-target.mjs).
     const lettaJs = join(work, "node_modules", ...PACKAGE.split("/"), "letta.js");
     mkdirSync(dirname(lettaJs), { recursive: true });

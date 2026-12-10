@@ -49,6 +49,7 @@ class EmbeddedAssetExclusionsTest {
             "$nested/@google/genai/dist/index.mjs",
         )
         val kept = listOf(
+            "@letta-ai/letta-code/lcp-patches.status",
             "@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js",
             "$nested/@google/genai/dist/node/index.cjs", "$nested/@google/genai/dist/node/index.mjs",
             "$nested/openai/client.js", "$nested/openai/LICENSE.md", "npm/bin/npm-cli.js",

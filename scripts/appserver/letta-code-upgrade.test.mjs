@@ -99,6 +99,7 @@ test("embeddedPatchOrder reads the real staging task in pipeline order", () => {
   const source = readFileSync(join(repositoryRoot,
     "android-compose/build-logic/src/main/kotlin/com/letta/mobile/embedded/PrepareEmbeddedLettaCodeAssetsTask.kt"), "utf8");
   assert.deepEqual(embeddedPatchOrder(source).map(({ name, nodeArgs }) => [name, nodeArgs]), [
+    ["apply-lcp-patches.mjs", []],
     ["transform-unicode-property.mjs", ["--max-old-space-size=8192"]],
     ["patch-vision-model-input.mjs", []],
     ["patch-image-url-shape.mjs", []],
