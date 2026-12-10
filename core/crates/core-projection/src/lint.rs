@@ -13,9 +13,6 @@ static ABSOLUTE_PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(^|[\s(\x22'=])([A-Za-z]:[\\/]|/(home|Users|root|tmp)/)").expect("valid regex")
 });
 
-static COUNTER_CONVERSATION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^local-conv-\d+$").expect("valid regex"));
-
 static SECRET: LazyLock<BytesRegex> = LazyLock::new(|| {
     BytesRegex::new(concat!(
         r"sk-ant-[A-Za-z0-9_-]{16,}",
@@ -32,9 +29,11 @@ static SECRET: LazyLock<BytesRegex> = LazyLock::new(|| {
 /// Bindings shorter than this are not scanned for (they would match ordinary text).
 const MIN_BINDING_LEN: usize = 8;
 
-/// The H1 lint of an agent record or conversation record about to be exported (E5). Returns one
-/// finding per broken rule, as `I<n>:<path>:<field>`. Transcripts are never linted: H1 treats
-/// persisted reminders as history.
+/// The H1 lint of an agent record or conversation record about to be exported (E5, A1-6). Returns
+/// one finding per broken rule, as `I<n>:<path>:<field>`: I2 for a model that is not a profile, I5
+/// for an absolute host path in a path field. `system` and transcripts are content and are never
+/// linted, and conversation ids are not linted (A1-5): a counter id is a path-collision hazard the
+/// move refuses as a path conflict.
 #[must_use]
 pub fn h1_lint(path: &str, content: &[u8]) -> Vec<String> {
     let is_agent = path.starts_with(&format!("{AGENTS_DIR}/"));
@@ -65,12 +64,6 @@ pub fn h1_lint(path: &str, content: &[u8]) -> Vec<String> {
         {
             findings.push(format!("I5:{path}:{field}"));
         }
-    }
-    if is_conversation
-        && let Some(Value::String(id)) = record.get("id")
-        && COUNTER_CONVERSATION.is_match(id)
-    {
-        findings.push(format!("I1:{path}:id"));
     }
     findings
 }
@@ -125,10 +118,15 @@ mod tests {
         );
         let clean = br#"{"model":"profile/main","description":"a helper"}"#;
         assert!(h1_lint("agents/YQ.json", clean).is_empty());
-        let conversation = br#"{"id":"local-conv-12","model":null}"#;
+        let conversation = br#"{"id":"local-conv-12","model":null,"system":"see /home/x"}"#;
+        assert!(
+            h1_lint("conversations/x/conversation.json", conversation).is_empty(),
+            "counter ids and system prompts are not linted"
+        );
+        let override_model = br#"{"id":"local-conv-7","model":"lmstudio/a-fast"}"#;
         assert_eq!(
-            h1_lint("conversations/x/conversation.json", conversation),
-            vec!["I1:conversations/x/conversation.json:id"]
+            h1_lint("conversations/x/conversation.json", override_model),
+            vec!["I2:conversations/x/conversation.json:model"]
         );
         assert!(h1_lint("conversations/x/messages.jsonl", agent).is_empty());
     }

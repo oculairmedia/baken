@@ -2,8 +2,8 @@
   "manifest": [
     [
       "agents/YWdlbnQtbG9jYWwtMjEyZDA4YmEtZmNlZi00ODAwLThhMTEtZTU4ZTQxNWJjOTM0.json",
-      "4f2c614d1919a35d4d2cacbee9cbe3734d4de5210d4e75a065788d7f85494c6c",
-      213
+      "9964f07b4ba8bbb2f06667c69f8be68b2afe7ca3b936ca667a4c8fbba8a82a78",
+      655
     ],
     [
       "conversations/Y29udmVyc2F0aW9uOmxvY2FsLWNvbnYtODZjODA0NmEtOTI0NS00ZmQzLTlhMDYtNmZkN2MzMTY3Yzgz/blobs/note.txt",
@@ -12,8 +12,8 @@
     ],
     [
       "conversations/Y29udmVyc2F0aW9uOmxvY2FsLWNvbnYtODZjODA0NmEtOTI0NS00ZmQzLTlhMDYtNmZkN2MzMTY3Yzgz/conversation.json",
-      "8911c90474ca2b7abd2af5e2ba03454c52c3e84372c07db55a8bb7071f0ca79e",
-      228
+      "1bdc2654b93b81eaed30db80d27dc2d72d9b3aaa2b0f5c75dfddd24ebdfd2c0c",
+      664
     ],
     [
       "conversations/Y29udmVyc2F0aW9uOmxvY2FsLWNvbnYtODZjODA0NmEtOTI0NS00ZmQzLTlhMDYtNmZkN2MzMTY3Yzgz/messages.jsonl",
@@ -22,13 +22,23 @@
     ],
     [
       "conversations/ZGVmYXVsdDphZ2VudC1sb2NhbC0yMTJkMDhiYS1mY2VmLTQ4MDAtOGExMS1lNThlNDE1YmM5MzQ/conversation.json",
-      "a88a4196f18b3ff0869df2e498347fd92eab9b02dc1da6d1361aacb5e40f468f",
-      141
+      "45a78a6db9bb6bdb58a6b6dbafde7abce73a57d4154539fb4c32b5c091065976",
+      317
     ],
     [
       "conversations/ZGVmYXVsdDphZ2VudC1sb2NhbC0yMTJkMDhiYS1mY2VmLTQ4MDAtOGExMS1lNThlNDE1YmM5MzQ/messages.jsonl",
       "d1e5e4ef9d4f0dc7ebf21b4f4f31d3baff1bcffe1d6a94256329ce597f5528ee",
       415
+    ],
+    [
+      "meridian/agent-metadata/YWdlbnQtbG9jYWwtMjEyZDA4YmEtZmNlZi00ODAwLThhMTEtZTU4ZTQxNWJjOTM0.json",
+      "a82b951001e0c3a27da149b96f88ecad1e0270bf5731dcc3988d04403966c010",
+      38
+    ],
+    [
+      "reflection-settings/YWdlbnQtbG9jYWwtMjEyZDA4YmEtZmNlZi00ODAwLThhMTEtZTU4ZTQxNWJjOTM0.json",
+      "75a97e72d021a83b035f7cd3513791162093bc4c2714358e588f195779ef9249",
+      114
     ]
   ],
   "refs": [

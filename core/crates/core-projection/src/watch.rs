@@ -63,7 +63,9 @@ impl BackendWatcher {
                     .filter(|path| {
                         matches!(
                             classify(path),
-                            PathClass::Replicated | PathClass::MemfsGit { .. }
+                            PathClass::Replicated
+                                | PathClass::MemfsGit { .. }
+                                | PathClass::Unclassified
                         )
                     })
                     .collect();

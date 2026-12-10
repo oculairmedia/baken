@@ -4,8 +4,9 @@
 //! §6 (log-v1 R-20 to R-23) and the H1 split. The projection reads letta-code's **files**, never
 //! its internals, and never rewrites a replicated byte.
 //!
-//! - [`layout`]: the local-backend layout and the H1 split (replicated, memfs git, node-local).
-//! - [`exporter`]: [`StoreExporter`], the holder's file-to-payload export (E1-E7).
+//! - [`layout`]: the local-backend layout and the H1 split (replicated, memfs git, node-local,
+//!   unclassified).
+//! - [`exporter`]: [`StoreExporter`], the holder's file-to-payload export and findings (E1-E9).
 //! - [`materialize`]: [`Materializer`], the canonical line back into files and a git checkout,
 //!   read back and compared with the checkpoint manifest; [`materialize::install`] swaps it in.
 //! - [`divergence`]: [`diff_lines`], what a `divergence` entry needs from the two lines.
@@ -30,7 +31,7 @@ use std::path::Path;
 use thiserror::Error;
 
 pub use divergence::diff_lines;
-pub use exporter::{Blocked, ExportBatch, StoreExporter};
+pub use exporter::{Blocked, ExportBatch, PART_BYTES, StoreExporter};
 pub use git::{GitBackend, GitError, Head, NodeGitConfig, RepoRefs};
 pub use gitoxide::Gitoxide;
 pub use materialize::{Materialized, Materializer, Mismatch};
