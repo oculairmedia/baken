@@ -14,10 +14,12 @@ import java.io.File
 import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,6 +142,46 @@ class CoreNodeActivationTest {
         assertTrue(native.created.isEmpty())
     }
 
+    @Test
+    fun everyConcurrentShutdownWaitsForTheNativeTeardown() = runTest {
+        val teardown = CompletableDeferred<Unit>()
+        val native = FakeNative().apply { stopGate = teardown }
+        val activation = activation(native)
+        activation.start()
+        runCurrent()
+
+        val first = launch { activation.shutdown() }
+        val second = launch { activation.shutdown() }
+        runCurrent()
+        assertFalse(first.isCompleted || second.isCompleted)
+
+        teardown.complete(Unit)
+        runCurrent()
+        assertTrue(first.isCompleted && second.isCompleted)
+        assertTrue(native.created.single().closed)
+    }
+
+    @Test
+    fun aRestartWhileTheNodeStopsWaitsForItToClose() = runTest {
+        val teardown = CompletableDeferred<Unit>()
+        val native = FakeNative().apply { stopGate = teardown }
+        val activation = activation(native)
+        activation.start()
+        runCurrent()
+
+        val stopping = launch { activation.stop() }
+        runCurrent()
+        activation.start()
+        runCurrent()
+        assertEquals(1, native.created.size)
+
+        teardown.complete(Unit)
+        runCurrent()
+        assertTrue(stopping.isCompleted && native.created.first().closed)
+        assertEquals(2, native.created.size)
+        assertSame(native.created.last(), activation.node.value)
+    }
+
     private fun TestScope.activation(native: FakeNative) = CoreNodeActivation(
         processScope = backgroundScope,
         keys = { SECRET.copyOf() },
@@ -161,6 +203,9 @@ class CoreNodeActivationTest {
         val created = mutableListOf<FakeHandle>()
         val directories = mutableListOf<File>()
 
+        /** While set, the nodes created from here on hold their stop until it completes. */
+        var stopGate: CompletableDeferred<Unit>? = null
+
         override fun load(): Boolean = loads
 
         override fun nodeIdOf(secret: ByteArray): String {
@@ -170,7 +215,7 @@ class CoreNodeActivationTest {
 
         override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle {
             directories += directory
-            return FakeHandle(coreId, memberStatus).also { created += it }
+            return FakeHandle(coreId, memberStatus, stopGate).also { created += it }
         }
     }
 
@@ -181,6 +226,7 @@ class CoreNodeActivationTest {
     private class FakeHandle(
         private val id: String,
         private val status: MemberStatus,
+        private val stopGate: CompletableDeferred<Unit>?,
     ) : CoreNodeHandle by unusedHandle() {
         var stopped = false
         var closed = false
@@ -189,6 +235,7 @@ class CoreNodeActivationTest {
 
         override suspend fun stop() {
             stopped = true
+            stopGate?.await()
         }
 
         override val isRunning: Boolean get() = !stopped

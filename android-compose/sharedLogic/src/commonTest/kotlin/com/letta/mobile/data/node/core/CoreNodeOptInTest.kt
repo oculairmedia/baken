@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 
 class CoreNodeOptInTest {
     @Test
@@ -49,6 +50,20 @@ class CoreNodeOptInTest {
     }
 
     @Test
+    fun aSaveThatFailsPutsTheSwitchBackToTheStoredValue() = runTest {
+        val settings = FailingSaves()
+        val setting = coreNodeOptInSetting(settings, backgroundScope)
+        runCurrent()
+
+        setting.set(true)
+        assertTrue(setting.current.value)
+        runCurrent()
+
+        assertFalse(setting.current.value)
+        assertFalse(settings.flags.value.containsKey(FeatureFlag.CORE_LIGHT_NODE))
+    }
+
+    @Test
     fun theSectionIsOneSwitchThatReportsItsChanges() {
         var changed: Boolean? = null
         val section = coreNodeOptInSection(enabled = false) { changed = it }
@@ -70,6 +85,15 @@ class CoreNodeOptInTest {
 
         override suspend fun setFeatureFlag(flag: FeatureFlag, enabled: Boolean) {
             flags.value += flag to enabled
+        }
+    }
+
+    /** Storage that cannot be written: every save fails the way a full disk fails a DataStore edit. */
+    private class FailingSaves(private val base: FlagSettings = FlagSettings()) : ISettingsRepository by base {
+        val flags get() = base.flags
+
+        override suspend fun setFeatureFlag(flag: FeatureFlag, enabled: Boolean) {
+            throw IOException("no space left")
         }
     }
 

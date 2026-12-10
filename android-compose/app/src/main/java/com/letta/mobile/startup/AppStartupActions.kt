@@ -6,7 +6,9 @@ import com.letta.mobile.platform.push.PhoneBackgroundDelivery
 import kotlinx.coroutines.CoroutineScope
 import com.letta.mobile.channel.ChannelNotificationPublisher
 import com.letta.mobile.data.local.LettaDatabase
+import com.letta.mobile.data.node.core.CoreNodeActivation
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import com.letta.mobile.data.settings.CoreNodeSettings
 import com.letta.mobile.debug.AutomationAuthBootstrap
 import com.letta.mobile.performance.DebugPerformanceMonitor
 import com.letta.mobile.performance.ProductionJankStatsMonitor
@@ -34,6 +36,9 @@ interface AppStartupActions {
 
     /** Follows the host's shell state until cancelled ([ISettingsRepository.followHostSettings]); runs beside the startup tasks. */
     suspend fun followHostSettings()
+
+    /** Runs this device's opt-in core node while its Settings switch is on, until cancelled; runs beside the startup tasks. */
+    suspend fun followCoreNodeOptIn()
 }
 
 @Singleton
@@ -43,6 +48,8 @@ class DefaultAppStartupActions @Inject constructor(
     private val settingsRepository: Lazy<ISettingsRepository>,
     private val backgroundPush: Lazy<PhoneBackgroundDelivery>,
     private val database: Lazy<LettaDatabase>,
+    private val coreNode: Lazy<CoreNodeActivation>,
+    private val coreNodeSettings: Lazy<CoreNodeSettings>,
 ) : AppStartupActions {
     override suspend fun ensureNotificationChannel() {
         channelNotificationPublisher.ensureChannel()
@@ -73,6 +80,12 @@ class DefaultAppStartupActions @Inject constructor(
     }
 
     override suspend fun followHostSettings() = withContext(Dispatchers.IO) { settingsRepository.get() }.followHostSettings()
+
+    override suspend fun followCoreNodeOptIn() {
+        // The switch is read through the Keystore-backed settings repository, so it is resolved on IO.
+        val optIn = withContext(Dispatchers.IO) { coreNodeSettings.get().optIn.current }
+        coreNode.get().followOptIn(optIn)
+    }
 
     override suspend fun prewarmDatabase() {
         // letta-mobile-g2ff0: Room DB init is expensive (~700ms). Pre-warm it on IO

@@ -147,6 +147,20 @@ class AppStartupCoordinatorTest {
     }
 
     @Test
+    fun startFollowsTheCoreNodeSwitchBesideTheStartupTasks() = runTest {
+        val actions = FakeStartupActions(followGate = CompletableDeferred())
+        val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
+
+        coordinator.start(application)
+        assertEquals(0, actions.coreNodeFollows)
+        advanceUntilIdle()
+
+        // The host follow never ends here, yet the core node follow started beside it and every task ran.
+        assertEquals(ExpectedStartupOrder, actions.calls)
+        assertEquals(1, actions.coreNodeFollows)
+    }
+
+    @Test
     fun aFailureToFollowTheHostIsContainedAndDoesNotStopTheStartupTasks() = runTest {
         val actions = FakeStartupActions(followFailure = IllegalStateException("no transport"))
         val coordinator = AppStartupCoordinator(actions, StandardTestDispatcher(testScheduler))
@@ -166,6 +180,8 @@ class AppStartupCoordinatorTest {
     ) : AppStartupActions {
         var followStarts = 0
             private set
+        var coreNodeFollows = 0
+            private set
         val calls = mutableListOf<String>()
         var settingsWarmupFinished = false
             private set
@@ -176,6 +192,10 @@ class AppStartupCoordinatorTest {
             followStarts += 1
             followFailure?.let { throw it }
             followGate?.await()
+        }
+
+        override suspend fun followCoreNodeOptIn() {
+            coreNodeFollows += 1
         }
 
         override suspend fun prewarmSettings() {

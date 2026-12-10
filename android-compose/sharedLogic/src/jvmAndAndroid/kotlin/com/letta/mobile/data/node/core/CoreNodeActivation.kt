@@ -6,9 +6,9 @@ import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
+import com.letta.mobile.util.runCatchingCancellable
 import java.io.File
 import kotlin.time.measureTimedValue
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,18 +65,29 @@ class CoreNodeActivation(
         handle?.let { active -> CoreDiagnosticsSource { active.readCoreDiagnostics() } }
     }
 
-    /** Starts the node off the caller's thread; does nothing while it runs or after [shutdown]. */
+    /**
+     * Starts the node off the caller's thread; does nothing while it runs or after [shutdown]. A start
+     * while the previous node is still stopping waits for that node to close before it creates one.
+     */
     fun start() {
         synchronized(lifecycle) {
             if (shuttingDown || job?.isActive == true) return
-            job = processScope.launch(config.dispatcher) { activate() }
+            val previous = job
+            job = processScope.launch(config.dispatcher) {
+                // Two nodes must never hold the same store, so the stopping one finishes first.
+                withContext(NonCancellable) { previous?.join() }
+                ensureActive()
+                activate()
+            }
         }
     }
 
-    /** Withdraws the handle and waits for the native node to stop; [start] may run it again. */
+    /**
+     * Withdraws the handle and waits for the native node to stop; [start] may run it again. Every
+     * caller waits for the same teardown, however many stop at once.
+     */
     suspend fun stop() {
-        val task = synchronized(lifecycle) { job.also { job = null } }
-        task?.cancelAndJoin()
+        synchronized(lifecycle) { job }?.cancelAndJoin()
     }
 
     /** Withdraws the handle and finishes native shutdown; nothing starts the node again. */
@@ -95,16 +106,15 @@ class CoreNodeActivation(
     }
 
     private suspend fun CoroutineScope.activate() {
-        try {
-            if (!config.native.load()) return log("library unavailable")
-            runNode()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: LinkageError) {
-            log("library could not be linked")
-        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            // Foreign failures can carry arbitrary strings. Only record the error type.
-            log("activation failed (${failure.javaClass.simpleName})")
+        runCatchingCancellable {
+            if (config.native.load()) runNode() else log("library unavailable")
+        }.onFailure { failure ->
+            when (failure) {
+                is LinkageError -> log("library could not be linked")
+                // Foreign failures can carry arbitrary strings. Only record the error type.
+                is Exception -> log("activation failed (${failure.javaClass.simpleName})")
+                else -> throw failure
+            }
         }
     }
 

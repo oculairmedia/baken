@@ -31,6 +31,10 @@ class AppStartupCoordinator @Inject constructor(
         scope.launch {
             runTask(AppStartupTask("follow host settings") { actions.followHostSettings() })
         }
+        // Also its own coroutine: the opt-in core node runs beside the Kotlin paths while its switch is on.
+        scope.launch {
+            runTask(AppStartupTask("follow core node opt-in") { actions.followCoreNodeOptIn() })
+        }
     }
 
     /** Critical warmups start concurrently with the ordered tasks, without delaying the first Activity. */
