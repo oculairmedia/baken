@@ -7,7 +7,7 @@ import com.letta.mobile.data.settings.SettingsContribution
 import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
-import com.letta.mobile.data.settings.persistedSetting
+import com.letta.mobile.data.settings.featureFlagSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -48,6 +48,4 @@ fun inMemoryLiveViewsSetting(initial: Boolean = false): SettingValue<Boolean> {
  * once and is saved on [scope].
  */
 fun liveViewsSetting(settings: ISettingsRepository, scope: CoroutineScope): SettingValue<Boolean> =
-    FeatureFlag.LIVE_PLUGIN_VIEWS.let { flag ->
-        persistedSetting(flag.defaultEnabled, settings.getFeatureFlag(flag), scope) { settings.setFeatureFlag(flag, it) }
-    }
+    featureFlagSetting(settings, FeatureFlag.LIVE_PLUGIN_VIEWS, scope)

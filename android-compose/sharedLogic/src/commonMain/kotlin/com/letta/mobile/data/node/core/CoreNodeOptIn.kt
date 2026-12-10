@@ -3,7 +3,7 @@ package com.letta.mobile.data.node.core
 import com.letta.mobile.data.repository.api.FeatureFlag
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.settings.SettingValue
-import com.letta.mobile.data.settings.persistedSetting
+import com.letta.mobile.data.settings.featureFlagSetting
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -12,6 +12,4 @@ import kotlinx.coroutines.CoroutineScope
  * stored value arrives; a write applies at once and is saved on [scope].
  */
 fun coreNodeOptInSetting(settings: ISettingsRepository, scope: CoroutineScope): SettingValue<Boolean> =
-    FeatureFlag.CORE_LIGHT_NODE.let { flag ->
-        persistedSetting(flag.defaultEnabled, settings.getFeatureFlag(flag), scope) { settings.setFeatureFlag(flag, it) }
-    }
+    featureFlagSetting(settings, FeatureFlag.CORE_LIGHT_NODE, scope)
