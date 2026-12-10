@@ -972,7 +972,7 @@ tasks.configureEach {
  * The lcp runtime patch loader and the profile-provider mod (scripts/appserver/runtime-patches, the
  * files a Linux host loads), beside letta-code-runtime: the desktop runtime registers the loader
  * through NODE_OPTIONS and installs the mod into letta-code's global mods directory
- * (DesktopRuntimePatches).
+ * (LettaCodeRuntimePatches.prepareLaunch).
  */
 val desktopRuntimePatchesSource = rootProject.layout.projectDirectory.dir("../scripts/appserver/runtime-patches")
 val desktopBundledRuntimePatchesDir = desktopAppResourcesDir.map { it.dir("$desktopRuntimePlatform/lcp-runtime-patches") }
