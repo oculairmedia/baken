@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import dev.nucleusframework.window.styling.DecoratedWindowColors
 import dev.nucleusframework.window.styling.DecoratedWindowMetrics
 import dev.nucleusframework.window.styling.DecoratedWindowStyle
@@ -16,16 +17,27 @@ import dev.nucleusframework.window.tao.v2.WindowSizeProvider
 import dev.nucleusframework.window.tao.v2.WindowState
 import dev.nucleusframework.window.tao.v2.rememberWindowState
 
-/** Centers the requested initial bounds on the primary screen where the compositor permits it. */
+/**
+ * Centers the requested initial bounds on the primary screen where the compositor permits it. A side
+ * given as [Dp.Unspecified] is sized to the window's content (an alert window passes only a width).
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWindowState(
     initialScreenProvider = WindowScreenProvider.Primary,
     initialBoundsProvider = WindowBoundsProvider(
-        sizeProvider = WindowSizeProvider.Fixed(width, height),
+        sizeProvider = desktopWindowSize(width, height),
         positionProvider = WindowPositionProvider.CenteredInScreenBounds,
     ),
 )
+
+/** Nucleus' Fixed size needs both sides finite; an unspecified side falls back to the content's size. */
+private fun desktopWindowSize(width: Dp, height: Dp): WindowSizeProvider = when {
+    width.isSpecified && height.isSpecified -> WindowSizeProvider.Fixed(width, height)
+    width.isSpecified -> WindowSizeProvider.PreferredWidth(width)
+    height.isSpecified -> WindowSizeProvider.PreferredHeight(height)
+    else -> WindowSizeProvider.Unconstrained
+}
 
 /** Styles the native window frame from the current shared Material colors. */
 @Composable
