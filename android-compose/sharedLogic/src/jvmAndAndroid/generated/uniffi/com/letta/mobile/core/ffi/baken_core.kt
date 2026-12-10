@@ -908,6 +908,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_func_sign_genesis_op(
     ): Int
+    external fun uniffi_baken_core_checksum_func_sign_grant(
+    ): Int
+    external fun uniffi_baken_core_checksum_func_sign_revoke(
+    ): Int
+    external fun uniffi_baken_core_checksum_func_sign_rotate(
+    ): Int
     external fun uniffi_baken_core_checksum_method_platformevents_foreground_changed(
     ): Int
     external fun uniffi_baken_core_checksum_method_platformevents_network_changed(
@@ -1146,6 +1152,12 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_sign_genesis_op(`secretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_sign_grant(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_sign_revoke(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_sign_rotate(`issuerSecretKey`: RustBuffer.ByValue,`newSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun ffi_baken_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_baken_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -1278,6 +1290,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_func_sign_genesis_op() and 0xFFFF) != 57331) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_func_sign_grant() and 0xFFFF) != 53465) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_func_sign_revoke() and 0xFFFF) != 1368) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_func_sign_rotate() and 0xFFFF) != 65081) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_platformevents_foreground_changed() and 0xFFFF) != 50274) {
@@ -6169,6 +6190,85 @@ public object FfiConverterTypeGenesisRequest: FfiConverterRustBuffer<GenesisRequ
 
 
 /**
+ * An op changing an active member's capabilities.
+ */
+data class GrantRequest (
+    /**
+     * The constellation id, hex.
+     */
+    var `constellation`: kotlin.String
+    , 
+    /**
+     * The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+     */
+    var `parents`: List<kotlin.String>
+    , 
+    /**
+     * The member, hex.
+     */
+    var `subject`: kotlin.String
+    , 
+    /**
+     * Capabilities to add (for example `node.execute`).
+     */
+    var `capsAdd`: List<kotlin.String>
+    , 
+    /**
+     * Capabilities to remove.
+     */
+    var `capsRemove`: List<kotlin.String>
+    , 
+    /**
+     * The op's timestamp (informational).
+     */
+    var `tsMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGrantRequest: FfiConverterRustBuffer<GrantRequest> {
+    override fun read(buf: ByteBuffer): GrantRequest {
+        return GrantRequest(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GrantRequest) = (
+            FfiConverterString.allocationSize(value.`constellation`) +
+            FfiConverterSequenceString.allocationSize(value.`parents`) +
+            FfiConverterString.allocationSize(value.`subject`) +
+            FfiConverterSequenceString.allocationSize(value.`capsAdd`) +
+            FfiConverterSequenceString.allocationSize(value.`capsRemove`) +
+            FfiConverterULong.allocationSize(value.`tsMs`)
+    )
+
+    override fun write(value: GrantRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`constellation`, buf)
+            FfiConverterSequenceString.write(value.`parents`, buf)
+            FfiConverterString.write(value.`subject`, buf)
+            FfiConverterSequenceString.write(value.`capsAdd`, buf)
+            FfiConverterSequenceString.write(value.`capsRemove`, buf)
+            FfiConverterULong.write(value.`tsMs`, buf)
+    }
+}
+
+
+
+/**
  * One id the membership log names.
  */
 data class Member (
@@ -6654,6 +6754,132 @@ public object FfiConverterTypePlacementStatus: FfiConverterRustBuffer<PlacementS
             FfiConverterOptionalULong.write(value.`retryAfterMs`, buf)
             FfiConverterString.write(value.`gate`, buf)
             FfiConverterULong.write(value.`tipSeq`, buf)
+    }
+}
+
+
+
+/**
+ * An op revoking a node for good (it can never be a member again).
+ */
+data class RevokeRequest (
+    /**
+     * The constellation id, hex.
+     */
+    var `constellation`: kotlin.String
+    , 
+    /**
+     * The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+     */
+    var `parents`: List<kotlin.String>
+    , 
+    /**
+     * The node revoked, hex.
+     */
+    var `subject`: kotlin.String
+    , 
+    /**
+     * Why, for display (at most 256 bytes).
+     */
+    var `reason`: kotlin.String?
+    , 
+    /**
+     * The op's timestamp (informational).
+     */
+    var `tsMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRevokeRequest: FfiConverterRustBuffer<RevokeRequest> {
+    override fun read(buf: ByteBuffer): RevokeRequest {
+        return RevokeRequest(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RevokeRequest) = (
+            FfiConverterString.allocationSize(value.`constellation`) +
+            FfiConverterSequenceString.allocationSize(value.`parents`) +
+            FfiConverterString.allocationSize(value.`subject`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterULong.allocationSize(value.`tsMs`)
+    )
+
+    override fun write(value: RevokeRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`constellation`, buf)
+            FfiConverterSequenceString.write(value.`parents`, buf)
+            FfiConverterString.write(value.`subject`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterULong.write(value.`tsMs`, buf)
+    }
+}
+
+
+
+/**
+ * An op moving the issuer to a new key; the new key keeps the issuer's capabilities and name.
+ */
+data class RotateRequest (
+    /**
+     * The constellation id, hex.
+     */
+    var `constellation`: kotlin.String
+    , 
+    /**
+     * The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+     */
+    var `parents`: List<kotlin.String>
+    , 
+    /**
+     * The op's timestamp (informational).
+     */
+    var `tsMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRotateRequest: FfiConverterRustBuffer<RotateRequest> {
+    override fun read(buf: ByteBuffer): RotateRequest {
+        return RotateRequest(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RotateRequest) = (
+            FfiConverterString.allocationSize(value.`constellation`) +
+            FfiConverterSequenceString.allocationSize(value.`parents`) +
+            FfiConverterULong.allocationSize(value.`tsMs`)
+    )
+
+    override fun write(value: RotateRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`constellation`, buf)
+            FfiConverterSequenceString.write(value.`parents`, buf)
+            FfiConverterULong.write(value.`tsMs`, buf)
     }
 }
 
@@ -8425,6 +8651,73 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         
         FfiConverterByteArray.lower(`secretKey`),
         FfiConverterTypeGenesisRequest.lower(`request`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Changes a member's capabilities: a grant op issued by the admin whose key is
+         * `issuer_secret_key`.
+         *
+         * # Errors
+         *
+         * [`CoreError::InvalidArgument`] when a key, id or parent does not parse, or a capability is not
+         * a capability string.
+         */
+    @Throws(CoreException::class) fun `signGrant`(`issuerSecretKey`: kotlin.ByteArray, `request`: GrantRequest): SignedMembershipOp {
+            return FfiConverterTypeSignedMembershipOp.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_sign_grant(
+    
+        
+        FfiConverterByteArray.lower(`issuerSecretKey`),
+        FfiConverterTypeGrantRequest.lower(`request`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Revokes a node: a revoke op issued by the admin whose key is `issuer_secret_key`. The core
+         * accepts it only from an active `admin.full` holder, never for the last admin
+         * (membership-v1 5.2).
+         *
+         * # Errors
+         *
+         * [`CoreError::InvalidArgument`] when a key, id or parent does not parse, or the reason is longer
+         * than 256 bytes.
+         */
+    @Throws(CoreException::class) fun `signRevoke`(`issuerSecretKey`: kotlin.ByteArray, `request`: RevokeRequest): SignedMembershipOp {
+            return FfiConverterTypeSignedMembershipOp.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_sign_revoke(
+    
+        
+        FfiConverterByteArray.lower(`issuerSecretKey`),
+        FfiConverterTypeRevokeRequest.lower(`request`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Moves a member to a new key: a rotate op issued by the member whose key is
+         * `issuer_secret_key`, carrying the proof of possession `new_secret_key` signs.
+         *
+         * # Errors
+         *
+         * [`CoreError::InvalidArgument`] when a key, id or parent does not parse.
+         */
+    @Throws(CoreException::class) fun `signRotate`(`issuerSecretKey`: kotlin.ByteArray, `newSecretKey`: kotlin.ByteArray, `request`: RotateRequest): SignedMembershipOp {
+            return FfiConverterTypeSignedMembershipOp.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_sign_rotate(
+    
+        
+        FfiConverterByteArray.lower(`issuerSecretKey`),
+        FfiConverterByteArray.lower(`newSecretKey`),
+        FfiConverterTypeRotateRequest.lower(`request`),_status)
 }
     )
     }
