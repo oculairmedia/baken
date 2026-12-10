@@ -29,6 +29,8 @@ import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceV2Routes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.HandoffBudget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceLiveRoutes
+import com.letta.mobile.data.voice.backend.registry.ActiveVoiceBackend
+import com.letta.mobile.data.voice.backend.registry.VoiceBackendConfig
 import com.letta.mobile.data.node.carrier.InProcessNodeCarrier
 import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
@@ -79,10 +81,10 @@ class NodeComposition(
         FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed"))
     }
 
-    private val liveVoice = System.getenv("LETTA_VOICE_LIVE_URL")?.takeIf { url ->
-        val uri = runCatching { java.net.URI(url) }.getOrNull()
-        uri?.scheme == "wss" && uri.host != null || uri?.scheme == "ws" && uri.host in setOf("localhost", "127.0.0.1", "[::1]")
-    }?.let { VoiceLiveRoutes(it, scope, HandoffBudget.fromEnvironment()) }
+    /** The host's one live-voice backend, chosen by configuration (`BAKEN_VOICE_BACKEND`, `BAKEN_VOICE_BACKENDS`, `LETTA_VOICE_LIVE_URL`). */
+    private val liveVoice = VoiceBackendConfig.from(System::getenv)
+        ?.let(ActiveVoiceBackend::from)
+        ?.let { VoiceLiveRoutes(it, scope, HandoffBudget.fromEnvironment()) }
 
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 
