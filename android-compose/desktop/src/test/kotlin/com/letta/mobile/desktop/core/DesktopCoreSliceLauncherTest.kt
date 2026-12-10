@@ -6,13 +6,16 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.core.CoreSliceLaunch
 import com.letta.mobile.data.node.core.CoreSliceLauncher
+import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.NoRuntimeHost
+import com.letta.mobile.data.node.core.PlatformSignals
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.AfterTest
@@ -41,7 +44,7 @@ class DesktopCoreSliceLauncherTest {
 
     @Test
     fun theDesktopKeepsTheSliceStoreApart() {
-        assertTrue(DesktopCoreSliceLauncher.dataDir().path.endsWith("core-slice"))
+        assertTrue(DesktopCoreSliceLauncher(DesktopPlatformSignals(emptyFlow()).signals).dataDir().path.endsWith("core-slice"))
     }
 
     @Test
@@ -67,6 +70,7 @@ class DesktopCoreSliceLauncherTest {
         val launcher = object : CoreSliceLauncher() {
             override fun keys(): IrohSecretKeyStore = FixedIrohSecretKeyStore(key)
             override fun host(): RuntimeHost = NoRuntimeHost()
+            override fun signals(): PlatformSignals = DesktopPlatformSignals(emptyFlow()).signals
             override fun dataDir(): File = dir
         }
         val report = launcher.run(library, scope)

@@ -13003,3 +13003,35 @@ public final class com/letta/mobile/ui/window/desktop/DesktopWindowCapabilitiesK
 	public static final fun DesktopWindowCapabilities (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/window/desktop/PresenceTrackedWindow : dev/nucleusframework/application/NucleusWindow {
+	public static final field $stable I
+	public fun <init> (Ldev/nucleusframework/application/NucleusWindow;Z)V
+	public fun boundsOnScreen ()Ldev/nucleusframework/application/NucleusWindowBounds;
+	public fun close ()V
+	public fun getFocusFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getFullscreenFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getMaximizedFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getMinimizedFlow ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPresence ()Lcom/letta/mobile/data/node/core/DesktopWindowPresence;
+	public fun getUnsafe ()Ldev/nucleusframework/application/NucleusWindowUnsafe;
+	public fun hide ()V
+	public fun isFocused ()Z
+	public fun isFullscreen ()Z
+	public fun isMaximized ()Z
+	public fun isMinimized ()Z
+	public fun requestFocus ()V
+	public fun setAlwaysOnTop (Z)V
+	public fun setFullscreen (Z)V
+	public fun setIcon (Landroidx/compose/ui/graphics/painter/Painter;)V
+	public fun setMaximized (Z)V
+	public fun setMinimized (Z)V
+	public fun setMinimumSize-06wGZ9Y (Landroidx/compose/ui/unit/DpSize;)V
+	public fun show ()V
+	public fun toFront ()V
+	public final fun visibilityRequested (Z)V
+}
+
+public final class com/letta/mobile/ui/window/desktop/PresenceTrackedWindowKt {
+	public static final fun rememberPresenceTrackedWindow (Ldev/nucleusframework/application/NucleusWindow;ZLcom/letta/mobile/data/node/core/DesktopPlatformSignals;Landroidx/compose/runtime/Composer;I)Ldev/nucleusframework/application/NucleusWindow;
+}
+

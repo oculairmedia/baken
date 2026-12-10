@@ -478,7 +478,7 @@ The desktop workspace binds FileKit dialogs to its native window; the parent han
 
 # Package com.letta.mobile.ui.window.desktop
 
-JVM composition of the desktop window's capabilities and the FileKit actions for plugin installation and transcript export.
+JVM composition of the desktop window's capabilities and the FileKit actions for plugin installation and transcript export. PresenceTrackedWindow is the main window as the shell drives it: Nucleus reports minimize and focus but not visibility, so every show and hide goes through it, and the core node's foreground follows what it reports.
 
 # Package com.letta.mobile.ui.share.anchor
 
