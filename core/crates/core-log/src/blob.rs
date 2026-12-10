@@ -28,7 +28,7 @@ pub const BLOB_CHUNK: usize = 768 * 1024;
 pub const BLOB_SERVES: usize = 4;
 /// Fetches a requester runs at once.
 pub const BLOB_FETCHES: usize = 4;
-/// How long a requester waits for each frame.
+/// How long either side waits for each frame it reads, and for each frame it writes to be taken.
 pub const BLOB_FRAME_TIMEOUT_MS: u64 = 30_000;
 
 /// Message type numbers.

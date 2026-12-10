@@ -362,8 +362,11 @@ that is empty or above `BLOB_CHUNK` is `invalid`.
   stored (`payload_refs > 0`); any other hash, a pruned payload included, is `not_found`. Nothing else in the blob
   area is reachable. Access is the node's (node-v1 N-3: members only).
 - **R-57 Bounds.** A responder serves at most `BLOB_SERVES` = 4 exchanges at once and answers more with `busy`; a
-  requester runs at most `BLOB_FETCHES` = 4 fetches at once and one per payload hash. A requester waits at most
-  `BLOB_FRAME_TIMEOUT_MS` (30 s) for each frame.
+  requester runs at most `BLOB_FETCHES` = 4 fetches at once and one per payload hash. Every other entry whose payload
+  has that hash waits on the running fetch and, once it lands, is attached from the local copy (R-58's checks
+  apply); an entry whose payload hash the node already holds for another stored entry is attached the same way,
+  without a fetch. Each side waits at most `BLOB_FRAME_TIMEOUT_MS` (30 s) for each frame it reads and for each frame
+  it writes to be taken: a peer that stops reading ends the exchange (`timeout`) and frees its serve slot.
 - **R-58 Verification.** The requester fetches only entries whose payload is missing (never pruned ones). `blob.len`
   must equal the header's `payload_len` and `blob.payload_hash` the hash it asked for; a chunk past `len`, or any
   frame other than `chunk` after `blob`, ends the exchange (`protocol`). Once `len` bytes are in, `blake3(bytes)` must
@@ -372,7 +375,8 @@ that is empty or above `BLOB_CHUNK` is `invalid`.
   transaction that also recomputes the segment's `complete_seq`; the entry's payload is then stored.
 - **R-59 When.** A node fetches a missing payload when a log session stores its entry (from that session's peer first,
   then from every other peer it knows, until one serves it), and, when a log session starts, every payload it lacks
-  from that session's peer. A `not_found` or a failed exchange leaves the payload missing for a later trigger.
+  from that session's peer. The scan for missing payloads runs beside the session, never on its path. A `not_found`
+  or a failed exchange leaves the payload missing for a later trigger.
 
 ## 10. Retention and pruning
 

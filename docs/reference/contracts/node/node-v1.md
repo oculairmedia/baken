@@ -58,9 +58,10 @@ feed journal index, and one actor per agent log it stores.
 - N-7a The exchange, its bounds and its verification are log-v1 §9.8 (R-55 to R-59). The node serves payloads it holds
   to members (N-3), at most `BLOB_SERVES` at once. A log session's stored entries with a missing payload, and at
   session start every missing payload the node holds, are fetched from that session's peer (then from the other peers
-  the node knows for a stored entry), at most `BLOB_FETCHES` at once and one per payload hash. A verified payload is
-  attached in one transaction, and the log's actor re-evaluates (`LogChanged`). The fetch runs beside the log session:
-  acks never wait for it (log-v1 §12).
+  the node knows for a stored entry), at most `BLOB_FETCHES` at once and one per payload hash; entries sharing that
+  hash are attached from the local copy once it lands. A verified payload is attached in one transaction, and the
+  log's actor re-evaluates (`LogChanged`). The fetch and the session-start scan run beside the log session: acks
+  never wait for them (log-v1 §12).
 
 ## 4. The node session (subset)
 

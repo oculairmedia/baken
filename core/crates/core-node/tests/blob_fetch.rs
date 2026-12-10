@@ -8,18 +8,27 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use bytes::Bytes;
 use core_carrier::in_process::InProcessNetwork;
-use core_carrier::{NodeAddr, VerifiedPeer};
+use core_carrier::{ByteStream, Carrier, NodeAddr, VerifiedPeer};
+use core_log::blob::{BLOB_SERVES, BlobMessage};
 use core_log::payload::Payload;
-use core_log::{AgentLog, EpochOpen, MAX_INLINE_PAYLOAD, Reason, StructuralJudge};
+use core_log::wire::frame_codec;
+use core_log::{
+    AgentLog, EpochOpen, Incoming, LogError, MAX_INLINE_PAYLOAD, Reason, SignedEntry,
+    StructuralJudge,
+};
 use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
+use core_node::wire::BLOB_ALPN;
 use core_node::{
     AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
     RuntimeHost, RuntimeInfo,
 };
-use core_proto::AgentId;
 use core_proto::crypto::NodeKey;
-use core_store::{EntryHash, MemoryStore, PayloadState, Store, StoredEntry};
+use core_proto::{AgentId, NodeId};
+use core_store::{BlobHash, EntryHash, MemoryStore, PayloadState, Store, StoreError, StoredEntry};
+use futures::{SinkExt as _, StreamExt as _};
+use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
 struct IdleHost;
 
@@ -56,7 +65,7 @@ fn sign(op: &Op) -> SignedOp {
     SignedOp::sign(op, &key(1)).expect("op")
 }
 
-/// Node 1 founds the constellation; node 2 joins as a desktop node.
+/// Node 1 founds the constellation; nodes 2 and 3 join as desktop nodes.
 fn membership() -> (core_membership::OpId, Vec<SignedOp>) {
     let genesis = sign(&Op {
         header: OpHeader {
@@ -88,7 +97,21 @@ fn membership() -> (core_membership::OpId, Vec<SignedOp>) {
         },
         extensions: BTreeMap::new(),
     });
-    (constellation, vec![genesis, add])
+    let add_third = sign(&Op {
+        header: OpHeader {
+            constellation: Some(constellation),
+            issuer: key(1).node_id(),
+            parents: BTreeSet::from([add.id()]),
+            ts_ms: 3,
+        },
+        payload: OpPayload::Add {
+            subject: key(3).node_id(),
+            caps: Preset::DesktopNode.capabilities(),
+            name: None,
+        },
+        extensions: BTreeMap::new(),
+    });
+    (constellation, vec![genesis, add, add_third])
 }
 
 async fn start_node(
@@ -118,8 +141,8 @@ async fn start_node(
     node
 }
 
-fn big_put(fill: u8) -> Payload {
-    let content = vec![fill; MAX_INLINE_PAYLOAD + 8_192];
+fn big_put(fill: u8, size: usize) -> Payload {
+    let content = vec![fill; size];
     Payload::FilePut {
         path: "conversations/conv-1/blobs/big.png".into(),
         sha256: core_log::hashes::sha256(&content),
@@ -132,10 +155,20 @@ fn big_put(fill: u8) -> Payload {
 /// `forge`, the blob area already holds other bytes of the same length under the put's hash (a
 /// corrupted disk); the append keeps them. Returns the put's entry hash and payload bytes.
 fn write_log(store: &MemoryStore, agent: &str, fill: u8, forge: bool) -> (EntryHash, Vec<u8>) {
+    write_sized_log(store, agent, fill, MAX_INLINE_PAYLOAD + 8_192, forge)
+}
+
+fn write_sized_log(
+    store: &MemoryStore,
+    agent: &str,
+    fill: u8,
+    size: usize,
+    forge: bool,
+) -> (EntryHash, Vec<u8>) {
     let agent = AgentId::new(agent);
     let judge = StructuralJudge;
     let log = AgentLog::new(core_log::hashes::log_id(&agent), &judge);
-    let put = big_put(fill);
+    let put = big_put(fill, size);
     let bytes = put.encode();
     let entry = store
         .write(|txn| {
@@ -159,6 +192,75 @@ fn write_log(store: &MemoryStore, agent: &str, fill: u8, forge: bool) -> (EntryH
         })
         .expect("write log");
     (entry.hash(), bytes)
+}
+
+/// Copies `agent`'s log from `from` into `to` the way replication delivers it, every payload above
+/// `MAX_INLINE_PAYLOAD` by hash: `to` holds the entries and lacks those payloads.
+fn copy_by_hash(from: &MemoryStore, to: &MemoryStore, agent: &str) {
+    let log_id = core_log::hashes::log_id(&AgentId::new(agent));
+    let entries = from
+        .read(|txn| {
+            let mut out = Vec::new();
+            for segment in txn.segments(&log_id)? {
+                for entry in txn.segment_entries(&log_id, &segment.epoch, 0, usize::MAX)? {
+                    let payload = txn.blob(&entry.payload_hash)?;
+                    out.push((entry, payload));
+                }
+            }
+            Ok::<_, StoreError>(out)
+        })
+        .expect("read log");
+    let judge = StructuralJudge;
+    let log = AgentLog::new(log_id, &judge);
+    to.write(|txn| {
+        for (entry, payload) in &entries {
+            let signed = SignedEntry::from_stored(entry).expect("header");
+            let incoming = if entry.payload_len > MAX_INLINE_PAYLOAD as u64 {
+                Incoming::ByHash
+            } else {
+                Incoming::Inline(payload.clone().expect("payload"))
+            };
+            log.receive(txn, &signed, &incoming)?;
+        }
+        Ok::<_, LogError>(())
+    })
+    .expect("copy log");
+}
+
+type Frames = Framed<Box<dyn ByteStream>, LengthDelimitedCodec>;
+
+/// A raw `baken/blob/1` stream from node `from`'s identity to `to`.
+async fn open_blob(network: &InProcessNetwork, from: u8, to: NodeId) -> Frames {
+    let carrier = network.carrier(VerifiedPeer::Node(key(from).node_id()));
+    let link = carrier
+        .dial_stream(&NodeAddr::new(to), BLOB_ALPN)
+        .await
+        .expect("dial blob");
+    Framed::new(link.stream, frame_codec())
+}
+
+async fn send(frames: &mut Frames, message: &BlobMessage) {
+    frames
+        .send(Bytes::from(message.encode_body()))
+        .await
+        .expect("send");
+}
+
+async fn recv(frames: &mut Frames) -> BlobMessage {
+    let body = tokio::time::timeout(Duration::from_secs(10), frames.next())
+        .await
+        .expect("a frame in time")
+        .expect("a frame")
+        .expect("a readable frame");
+    BlobMessage::decode_body(&body).expect("decode")
+}
+
+fn refused(code: &str) -> BlobMessage {
+    BlobMessage::Error { code: code.into() }
+}
+
+fn payload_state(node: &Node<MemoryStore>, hash: &EntryHash) -> Option<PayloadState> {
+    stored(node, hash).map(|e| e.payload_state)
 }
 
 fn stored(node: &Node<MemoryStore>, hash: &EntryHash) -> Option<StoredEntry> {
@@ -217,6 +319,121 @@ async fn a_replica_fetches_a_payload_by_hash_and_refuses_one_that_does_not_match
 
     // An entry B already holds is a no-op.
     assert_eq!(b.fetch_payload(a.id(), good).await, Ok(()));
+    b.shutdown().await;
+    a.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_responder_answers_bad_request_not_found_and_busy_over_the_wire() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let ops = membership();
+    let a = start_node(1, temp.path(), &network, &ops).await;
+    // Far larger than the stream buffers, so a reader that stops reading stalls the responder.
+    let (_, bytes) = write_sized_log(a.store(), "agent-huge", 0x11, 4 * 1024 * 1024, false);
+    let hash = core_log::hashes::payload_hash(&bytes);
+    let len = bytes.len() as u64;
+
+    let mut stream = open_blob(&network, 2, a.id()).await;
+    send(&mut stream, &BlobMessage::Chunk(vec![1])).await;
+    assert_eq!(recv(&mut stream).await, refused("bad_request"));
+
+    let mut stream = open_blob(&network, 2, a.id()).await;
+    let unknown = BlobHash::from_bytes([9; 32]);
+    send(&mut stream, &BlobMessage::Get { hash: unknown }).await;
+    assert_eq!(recv(&mut stream).await, refused("not_found"));
+
+    // Readers that take the header and then stop reading hold every serve slot.
+    let mut stalled = Vec::new();
+    for _ in 0..BLOB_SERVES {
+        let mut stream = open_blob(&network, 2, a.id()).await;
+        send(&mut stream, &BlobMessage::Get { hash }).await;
+        assert_eq!(recv(&mut stream).await, BlobMessage::Blob { hash, len });
+        stalled.push(stream);
+    }
+    let mut stream = open_blob(&network, 2, a.id()).await;
+    send(&mut stream, &BlobMessage::Get { hash }).await;
+    assert_eq!(recv(&mut stream).await, refused("busy"));
+
+    drop(stalled);
+    a.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn entries_that_share_a_payload_hash_all_get_the_payload() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let ops = membership();
+    let a = start_node(1, temp.path(), &network, &ops).await;
+    let b = start_node(2, temp.path(), &network, &ops).await;
+    let (first, bytes) = write_log(a.store(), "agent-one", 0x42, false);
+    let (second, same) = write_log(a.store(), "agent-two", 0x42, false);
+    assert_eq!(bytes, same);
+
+    b.connect(NodeAddr::new(a.id())).await.expect("connect");
+
+    eventually("both entries hold the shared payload", || {
+        payload_state(&b, &first) == Some(PayloadState::Stored)
+            && payload_state(&b, &second) == Some(PayloadState::Stored)
+    })
+    .await;
+    b.shutdown().await;
+    a.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_payload_left_missing_is_fetched_when_a_later_session_starts() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let ops = membership();
+    let a = start_node(1, temp.path(), &network, &ops).await;
+    let b = start_node(2, temp.path(), &network, &ops).await;
+    let p = start_node(3, temp.path(), &network, &ops).await;
+    let (put, _) = write_log(a.store(), "agent-swept", 0x77, false);
+    copy_by_hash(a.store(), p.store(), "agent-swept");
+    assert_eq!(payload_state(&p, &put), Some(PayloadState::Missing));
+
+    // B gets the entry from P, which lacks the payload; A, the only holder, is unreachable.
+    network.stop(&a.id());
+    b.connect(NodeAddr::new(p.id())).await.expect("connect P");
+    eventually("the entry replicated from P", || stored(&b, &put).is_some()).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(payload_state(&b, &put), Some(PayloadState::Missing));
+
+    // A session with A starts: the sweep asks A for every payload B lacks.
+    network.serve(a.id(), a.protocols());
+    b.connect(NodeAddr::new(a.id())).await.expect("connect A");
+    eventually("the swept payload", || {
+        payload_state(&b, &put) == Some(PayloadState::Stored)
+    })
+    .await;
+    p.shutdown().await;
+    b.shutdown().await;
+    a.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stored_entry_falls_back_to_another_known_peer() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let ops = membership();
+    let a = start_node(1, temp.path(), &network, &ops).await;
+    let b = start_node(2, temp.path(), &network, &ops).await;
+    let p = start_node(3, temp.path(), &network, &ops).await;
+
+    // B knows A, and their session is up before A holds the log.
+    b.connect(NodeAddr::new(a.id())).await.expect("connect A");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let (put, _) = write_log(a.store(), "agent-fallback", 0x19, false);
+    copy_by_hash(a.store(), p.store(), "agent-fallback");
+
+    // P stores the entry on B but answers `not_found`; B then asks A.
+    b.connect(NodeAddr::new(p.id())).await.expect("connect P");
+    eventually("the payload from the fallback peer", || {
+        payload_state(&b, &put) == Some(PayloadState::Stored)
+    })
+    .await;
+    p.shutdown().await;
     b.shutdown().await;
     a.shutdown().await;
 }
