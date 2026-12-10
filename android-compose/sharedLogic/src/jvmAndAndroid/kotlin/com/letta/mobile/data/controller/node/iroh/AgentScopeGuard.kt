@@ -13,18 +13,21 @@ import kotlinx.serialization.json.contentOrNull
  * Enforcement is centralized here so it cannot be forgotten by a handler:
  *  - requests: any admin_rpc params / runtime frame naming an out-of-scope
  *    `agent_id` (top level or under `runtime`; all of them) are denied before dispatch;
- *  - results: listings (`agent.list`, `conversation.list`, …) drop rows that
+ *  - results: listings (`agent.list`, `conversation.list`, `cron.list`, …) drop rows that
  *    belong to out-of-scope agents.
  *
  * Conversation-addressed requests (any `conversation_id`, top level or under
  * `runtime`) are resolved to their host-recorded owner by
- * [AdminRpcRouter.conversationsInScope] before dispatch or viewer observation.
+ * [AdminRpcRouter.conversationsInScope] before dispatch or viewer observation, and requests that name one agent's
+ * record by its own id (a memory block, a scheduled task) by the owner their handler registered with
+ * [registerOwned].
  */
 object AgentScopeGuard {
     const val DENIED = "forbidden: agent not in this device's scope"
 
     private val AGENT_ID_KEYS = listOf("agent_id", "agentId")
-    private val LIST_KEYS = listOf("agents", "conversations", "items", "data")
+    // `tasks` is cron.list's rows and `scheduled_messages` schedule.list's: each row names its agent.
+    private val LIST_KEYS = listOf("agents", "conversations", "items", "data", "tasks", "scheduled_messages")
 
     /**
      * Every agent a runtime/admin frame names: the top-level `agent_id` and `runtime.agent_id`,

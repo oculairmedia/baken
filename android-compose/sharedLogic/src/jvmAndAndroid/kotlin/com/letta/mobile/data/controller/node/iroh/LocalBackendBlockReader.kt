@@ -50,8 +50,8 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
      * agent list serves, with labels sorted inside each agent, so a cursor sweep
      * over successive offsets is stable.
      */
-    fun listAllBlocks(limit: Int?, offset: Int?): JsonArray? = runCatching {
-        projectWithinByteBudget(window(blockIndex(), limit, offset))
+    fun listAllBlocks(limit: Int?, offset: Int?, agents: Set<String>? = null): JsonArray? = runCatching {
+        projectWithinByteBudget(window(blockIndex(agents), limit, offset))
     }.getOrNull()
 
     /** The requested slice of the flat index, clamped to its bounds. */
@@ -92,13 +92,21 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
      * is `sha256("<agentId>:<label>")`, which needs no file contents to compute.
      */
     fun getBlock(blockId: String): JsonObject? = runCatching {
-        blockIndex()
-            .firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == blockId }
-            ?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
+        indexEntryOf(blockId)?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
     }.getOrNull()
 
-    /** Total number of blocks the union would contain; used for paging metadata. */
-    fun blockCount(): Int = runCatching { blockIndex().size }.getOrDefault(0)
+    /** The agent whose memory holds the block [blockId] names, from the same index [getBlock] reads; null when none does. */
+    fun ownerOf(blockId: String): String? = runCatching { indexEntryOf(blockId)?.first }.getOrNull()
+
+    private fun indexEntryOf(blockId: String): Pair<String, String>? =
+        blockIndex().firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == blockId }
+
+    /** Total number of blocks the union (of [agents] only, when given) would contain; used for paging metadata. */
+    fun blockCount(agents: Set<String>? = null): Int = runCatching { blockIndex(agents).size }.getOrDefault(0)
+
+    /** The flat index, or only the entries of [agents] when given. */
+    private fun blockIndex(agents: Set<String>?): List<Pair<String, String>> =
+        if (agents == null) blockIndex() else blockIndex().filter { (agentId, _) -> agentId in agents }
 
     /**
      * Flat (agentId, label) enumeration in serve order. Contents are NOT read.
