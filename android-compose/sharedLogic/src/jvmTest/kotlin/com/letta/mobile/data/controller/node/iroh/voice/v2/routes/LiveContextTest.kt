@@ -287,7 +287,7 @@ class LiveContextTest {
 
     @Test fun typedSelectionStillKeepsTheUnnumberedOptionsAndTheChoiceTogether() = runTest {
         // The original scenario of typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions, under the token budget: the options
-        // and the user's choice are both retained, in chat order, with the judgment asked once and a changed snapshot refused.
+        // and the user's choice are both retained, with the judgment asked once and a changed snapshot refused.
         val fixture = Json.parseToJsonElement(
             """[{"id":"noise","role":"assistant","content":"Unrelated weather aside"},
                 {"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."},
@@ -311,7 +311,8 @@ class LiveContextTest {
             .jsonObject.getValue("evidence").jsonPrimitive.content
         assertTrue(evidence.contains("User: Defer Copper; keep Indigo first."), evidence)
         assertTrue(evidence.contains("Assistant: First: Indigo; second: Copper."), evidence)
-        assertTrue(evidence.indexOf("Defer Copper") < evidence.indexOf("First: Indigo"), "chat order is preserved")
+        // The fixture lists rows newest first, as the App Server does, so "options" is the OLDEST turn: quoted first, in chat order.
+        assertTrue(evidence.indexOf("First: Indigo") < evidence.indexOf("Defer Copper"), "oldest first: $evidence")
         assertTrue(Tokens.of(evidence) <= HandoffBudget.DEFAULT.evidence)
         assertEquals(1, calls)
         var reads = 0
