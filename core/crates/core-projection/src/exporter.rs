@@ -254,24 +254,37 @@ impl<G: GitBackend> StoreExporter<G> {
     ) -> Result<(), ProjectionError> {
         let mut seen = BTreeSet::new();
         for path in files {
-            let native = layout::to_native(&self.root, path);
-            let content = match std::fs::read(&native) {
-                Ok(content) => content,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(ProjectionError::io(&native, &error)),
+            let Some(content) = self.read(path)? else {
+                continue;
             };
             seen.insert(path.clone());
             examined.insert(path.clone());
             self.export_file(path, &content, batch);
         }
-        for entry in self.fold.manifest() {
-            if !seen.contains(&entry.path) {
-                batch
-                    .payloads
-                    .push(Payload::FileDelete { path: entry.path });
-            }
-        }
+        self.push_deletes(&seen, batch);
         Ok(())
+    }
+
+    /// The bytes of `path`, or `None` when it is gone.
+    fn read(&self, path: &str) -> Result<Option<Vec<u8>>, ProjectionError> {
+        let native = layout::to_native(&self.root, path);
+        match std::fs::read(&native) {
+            Ok(content) => Ok(Some(content)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(ProjectionError::io(&native, &error)),
+        }
+    }
+
+    /// A `file_delete` for each exported file that is no longer on disk.
+    fn push_deletes(&self, seen: &BTreeSet<String>, batch: &mut ExportBatch) {
+        let gone = self
+            .fold
+            .manifest()
+            .into_iter()
+            .filter(|entry| !seen.contains(&entry.path));
+        batch
+            .payloads
+            .extend(gone.map(|entry| Payload::FileDelete { path: entry.path }));
     }
 
     /// Pushes what `content` adds to the log's copy of `path` and sets the file's findings. An
