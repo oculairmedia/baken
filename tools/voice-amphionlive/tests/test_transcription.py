@@ -4,11 +4,12 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+import websockets
 
 from amphion_plugin.config import Config
 from amphion_plugin.probe import probe_user_asr, resolve_user_asr
 from tests.conformance import check_invariants, check_shapes
-from tests.conftest import open_frame, opus_stream, silence_stream
+from tests.conftest import Host, open_frame, opus_stream, silence_stream
 from tests.fake_amphion import FakeAmphion
 
 
@@ -31,15 +32,21 @@ async def test_manifest_publishes_partials_when_server_runs_user_asr(asr_call):
     assert h.of("hello.ack")[0]["manifest"]["user_asr"] == "partials"
 
 
-async def test_manifest_publishes_none_when_server_has_no_captions(call):
-    h = await call()
-    assert h.of("hello.ack")[0]["manifest"]["user_asr"] == "none"
+async def test_server_without_captions_is_refused_at_hello(plugin_factory):
+    """Was "publish none": v1 has no such value, so the plugin refuses (full coverage in test_review_fixes)."""
+    async with FakeAmphion(user_asr=False) as bare:
+        _, url = await plugin_factory(bare.url)
+        ws = await websockets.connect(url, subprotocols=["baken.voice-backend.v1"])
+        h = Host(ws)
+        await h.send({"type": "hello", "contract_versions": [1]})
+        await h.wait_closed()
+    assert not h.of("hello.ack") and h.of("error")[0]["error"]["code"] == "backend_error"
 
 
-async def test_manifest_none_when_server_unreachable(plugin_factory, call):
+async def test_manifest_still_partials_when_server_unreachable(plugin_factory, call):
     _, url = await plugin_factory("ws://127.0.0.1:19998")
     h = await call(url)
-    assert h.of("hello.ack")[0]["manifest"]["user_asr"] == "none"
+    assert h.of("hello.ack")[0]["manifest"]["user_asr"] == "partials"       # checked against session.ready at setup
 
 
 async def test_manifest_preflight_endpoint_follows_the_server_too(asr_fake, plugin_factory):
@@ -53,15 +60,21 @@ async def test_manifest_preflight_endpoint_follows_the_server_too(asr_fake, plug
 
 async def test_probe_reads_status(asr_fake, fake):
     assert await probe_user_asr(asr_fake.url) is True
-    assert await probe_user_asr(fake.url) is False
+    async with FakeAmphion(user_asr=False) as bare:
+        assert await probe_user_asr(bare.url) is False
     assert await probe_user_asr("ws://127.0.0.1:19998") is None
 
 
-async def test_forced_partials_against_a_server_without_captions_fails_setup(fake, plugin_factory, call):
+async def test_forced_partials_against_a_server_without_captions_fails_setup(plugin_factory):
     """All-or-nothing: the manifest promised captions the server cannot give."""
-    h = await call(user_asr="partials")
-    await h.send(open_frame())
-    await h.wait_closed()
+    async with FakeAmphion(user_asr=False) as bare:
+        _, url = await plugin_factory(bare.url, user_asr="partials")
+        ws = await websockets.connect(url, subprotocols=["baken.voice-backend.v1"])
+        h = Host(ws)
+        await h.send({"type": "hello", "contract_versions": [1]})
+        await h.expect("hello.ack")
+        await h.send(open_frame())
+        await h.wait_closed()
     assert h.of("error")[0]["error"]["code"] == "backend_error" and h.of("ended")[0]["reason"] == "setup_failed"
 
 
@@ -163,8 +176,14 @@ async def test_a_line_spanning_two_vad_turns_is_final_on_each_item_in_order(asr_
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
 
 
-async def test_captions_ignored_when_the_manifest_said_none(call, fake):
+async def test_captions_ignored_when_the_manifest_said_none(call, fake, monkeypatch):
+    """Defensive guard: if the session ever promised no captions, a stray user.text is never forwarded."""
+    from amphion_plugin import session as sess
     from tests.conftest import open_call
+
+    async def none(cfg):
+        return "none"
+    monkeypatch.setattr(sess, "resolve_user_asr", none)
     h = await open_call(call, fake)
     await fake.push({"type": "user.text", "delta": "sneaky", "final": False})
     await fake.push({"type": "user.text", "delta": "", "final": True, "text": "sneaky"})

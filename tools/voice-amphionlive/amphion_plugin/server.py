@@ -13,7 +13,7 @@ from websockets.http11 import Response
 from . import ENDPOINT_PATH, MANIFEST_PATH, SUBPROTOCOL
 from .config import Config
 from .manifest import build_manifest
-from .probe import resolve_user_asr
+from .probe import CaptionsUnavailable, resolve_user_asr
 from .session import Session
 
 log = logging.getLogger("amphion_plugin")
@@ -29,7 +29,10 @@ def make_server(cfg: Config, connector=None):
     async def process_request(connection, request):
         path = request.path.split("?")[0]
         if path == MANIFEST_PATH:
-            body = json.dumps(build_manifest(cfg, await resolve_user_asr(cfg))).encode()
+            try:
+                body = json.dumps(build_manifest(cfg, await resolve_user_asr(cfg))).encode()
+            except CaptionsUnavailable:     # no honest v1 value to publish: a preflight must not cache a lie
+                return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "no user captions from the backend\n")
             return Response(200, "OK", Headers([("Content-Type", "application/json"), ("Content-Length", str(len(body)))]), body)
         if path != ENDPOINT_PATH:
             return connection.respond(HTTPStatus.NOT_FOUND, "not found\n")

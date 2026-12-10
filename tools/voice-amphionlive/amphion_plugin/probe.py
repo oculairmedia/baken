@@ -34,14 +34,32 @@ async def probe_user_asr(url: str, timeout: float = 1.5) -> bool | None:
         return None
 
 
+class CaptionsUnavailable(Exception):
+    """AmphionLive reports it runs without ``--user-asr``: no v1 ``user_asr`` value is honest (``code``: the typed error)."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 async def resolve_user_asr(cfg: Config) -> str:
-    """The manifest's ``user_asr``: forced by config, else what the server reports (``none`` when unknown)."""
-    if cfg.user_asr in ("partials", "none"):
-        return cfg.user_asr
+    """The manifest's ``user_asr``: always ``partials`` (AmphionLive's ``--user-asr`` captions are deltas then a final).
+
+    v1's closed set is ``partials | final``: a plugin that cannot produce a final transcript has no value to publish, so a
+    server that says it runs without ``--user-asr`` raises :class:`CaptionsUnavailable` (``backend_error``) instead of
+    returning ``none``. When the server cannot be asked (unreachable, no field), the promise is not withdrawn: it is
+    checked against ``session.ready`` at setup, which fails with a typed error if captions are not delivered (and an
+    unreachable server fails there as ``backend_unavailable``). Only a positive answer is cached.
+    """
+    if cfg.user_asr == "partials":
+        return "partials"
     now = time.monotonic()
     hit = _CACHE.get(cfg.amphion_url)
     if hit and now - hit[0] < TTL_S:
         return hit[1]
-    value = "partials" if await probe_user_asr(cfg.amphion_url) else "none"
-    _CACHE[cfg.amphion_url] = (now, value)
-    return value
+    status = await probe_user_asr(cfg.amphion_url)
+    if status is False:
+        raise CaptionsUnavailable("backend_error")
+    if status:
+        _CACHE[cfg.amphion_url] = (now, "partials")
+    return "partials"

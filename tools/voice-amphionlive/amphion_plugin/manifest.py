@@ -31,9 +31,10 @@ def build_manifest(cfg: Config, user_asr: str | None = None) -> dict:
         "mode": "full_duplex",
         "turn_taking": "native",
         "barge_in": "native",
-        # `partials` when AmphionLive runs --user-asr (captions are user.text deltas then a final). `none` is outside
-        # the v1 closed set {partials, final}: it is published only for a server that has NO captions (--no-user-asr).
-        "user_asr": user_asr or ("partials" if cfg.user_asr == "partials" else "none"),
+        # AmphionLive's --user-asr captions are user.text deltas then a final: `partials`. The v1 closed set is
+        # {partials, final} (a final is the minimum), so there is no value for a server without captions: the plugin
+        # refuses at hello instead (probe.resolve_user_asr), or fails setup if session.ready denies captions and this field is never anything else.
+        "user_asr": user_asr or "partials",
         "timing": {"clock": "session_open_monotonic_ms", "speech_boundaries": "plugin_vad"},
         "context": {
             "max_tokens": BUDGET_TOKENS,

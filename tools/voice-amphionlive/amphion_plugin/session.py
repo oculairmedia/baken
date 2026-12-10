@@ -15,8 +15,8 @@ import websockets
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
-from .context import NEUTRAL_PERSONA, ContextTooLarge, TokenCounter, render
-from .probe import resolve_user_asr
+from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, render
+from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
 from .vad import EnergyVad
 
@@ -42,6 +42,11 @@ class SetupFailed(Exception):
     def __init__(self, code: str, retryable: bool = False, detail: dict | None = None):
         super().__init__(code)
         self.code, self.retryable, self.detail = code, retryable, detail
+
+
+def end_reason(value: Any) -> str:
+    """A host ``end.reason`` is a closed set read as ``unknown`` when unrecognised, whatever JSON type it arrived as."""
+    return value if isinstance(value, str) and value in END_REASONS else "unknown"
 
 
 def map_amphion_error(frame: dict, ready: bool) -> tuple[str, bool]:
@@ -242,12 +247,19 @@ class Session:
         if hello is None or hello["type"] != "hello":
             await self.finish("setup_failed")
             return False
-        versions = [v for v in hello.get("contract_versions", []) if isinstance(v, int)]
+        offered = hello.get("contract_versions")
+        versions = [v for v in offered if isinstance(v, int)] if isinstance(offered, list) else []
         if 1 not in versions:
             await self.error("unsupported_contract_version", fatal=True)
             await self.finish("setup_failed")
             return False
-        self.promised_asr = await resolve_user_asr(self.cfg)
+        try:
+            self.promised_asr = await resolve_user_asr(self.cfg)
+        except CaptionsUnavailable as unavailable:
+            # v1 has no "no transcripts" manifest value: refuse honestly before any hello.ack rather than publish one.
+            await self.error(unavailable.code, fatal=True, retryable=True)
+            await self.finish("setup_failed")
+            return False
         self.manifest = build_manifest(self.cfg, self.promised_asr)
         await self.emit({"type": "hello.ack", "contract_version": 1,
                          "plugin": {"name": PLUGIN_NAME, "version": PLUGIN_VERSION}, "manifest": self.manifest})
@@ -260,7 +272,7 @@ class Session:
             if frame["type"] == "session.open":
                 break
             if frame["type"] == "end":
-                await self.finish(frame.get("reason") if frame.get("reason") in END_REASONS else "unknown")
+                await self.finish(end_reason(frame.get("reason")))
                 return False
         self.start_clock()
         try:
@@ -315,7 +327,11 @@ class Session:
         if not fmt_ok(a_in, AUDIO_IN_RATES) or not fmt_ok(a_out, AUDIO_OUT_RATES):
             raise SetupFailed("unsupported_audio_format")
 
-        voice = f.get("voice") or {}
+        voice = f.get("voice")
+        if voice is None:
+            voice = {}
+        if not isinstance(voice, dict):
+            raise bad("voice")
         if voice.get("clone_sample") is not None:
             raise SetupFailed("unsupported_voice")
         voice_id = voice.get("id") or DEFAULT_VOICE
@@ -327,9 +343,13 @@ class Session:
 
         opening = f.get("opening")
         if opening is not None:
+            if not isinstance(opening, dict):
+                raise bad("opening")
             if "input_control" not in named or opening.get("kind") != "reply_to_user_text" or not opening.get("text"):
                 raise bad("opening")
         tools = f.get("tools")
+        if tools is not None and not isinstance(tools, list):
+            raise bad("tools")
         tool_names: list[str] = []
         if tools:
             if "tools" not in named:
@@ -342,6 +362,8 @@ class Session:
             rendered = render(text, f.get("context"), self.counter)
         except ContextTooLarge as too_large:
             raise SetupFailed("context_too_large", False, too_large.detail) from None
+        except InvalidContext:
+            raise bad("context") from None
 
         return {
             "instructions": rendered.instructions, "voice": voice_id, "locale": locale, "opening": opening,
@@ -383,7 +405,12 @@ class Session:
                 raise SetupFailed("backend_error", True) from None
             if isinstance(raw, bytes):
                 continue
-            frame = json.loads(raw)
+            try:
+                frame = json.loads(raw)
+            except ValueError:
+                raise SetupFailed("backend_error", True) from None      # the model's own protocol is broken: typed, never a hang
+            if not isinstance(frame, dict):
+                raise SetupFailed("backend_error", True)
             if frame.get("type") == "error":
                 code, retry = map_amphion_error(frame, False)
                 raise SetupFailed(code, retry)
@@ -433,8 +460,7 @@ class Session:
     async def _on_host(self, f: dict) -> None:
         t = f["type"]
         if t == "end":
-            reason = f.get("reason")
-            await self.finish(reason if reason in END_REASONS else "unknown")
+            await self.finish(end_reason(f.get("reason")))
         elif t == "audio.in":
             await self._on_audio_header(f)
         elif t == "reply.cancel":
@@ -463,6 +489,9 @@ class Session:
         try:
             data = base64.b64decode(f["audio"], validate=True)
         except (binascii.Error, TypeError, ValueError):
+            await self.error("invalid_event", fatal=False, detail={"event": "audio.in"})
+            return
+        if len(data) > MAX_EVENT_BYTES:             # the same decoded-size bound as the binary placement
             await self.error("invalid_event", fatal=False, detail={"event": "audio.in"})
             return
         await self._audio(data)
@@ -625,6 +654,14 @@ class Session:
             pass
         except asyncio.CancelledError:
             raise
+        except Exception:
+            # A frame the handlers cannot digest must end the call with a typed error, not kill this task silently.
+            log.exception("upstream handler crashed")
+            if not self.ended:
+                if self.reply is not None and not self.reply.closed:
+                    await self._close_reply(self.reply, "failed", stopped=True)
+                await self.fatal("backend_error", True, None, "error")
+            return
         if not self.ended:
             # The socket dropped without a session end: contract `ended` with error (host would otherwise synthesize it).
             if self.reply is not None and not self.reply.closed:
@@ -779,9 +816,11 @@ class Session:
         await self._cut(r, "yield", "incomplete", barge=True)
 
     async def _on_tool_call(self, f: dict) -> None:
-        args = f.get("arguments") or {}
         if f.get("name") != "delegate" or "tools" not in self.extensions:
             return
+        args = f.get("arguments")
+        if not isinstance(args, dict):
+            args = {}                                  # answered below as an unusable kind: the model is told, not left waiting
         kind, text = args.get("kind"), args.get("text")
         if kind != "task" or not isinstance(text, str) or not text.strip():
             # `interrupt` and `cancel` have no v1 counterpart (contract section 10 gaps). Tell the model, once.

@@ -99,7 +99,7 @@ async def test_manifest_matches_handshake_amphionlive_fixture_where_the_host_all
         assert mine[key] == fixture[key], key
     # known, deliberate differences ("Differences from handshake-amphionlive.json" in the package docstring)
     assert mine["voices"]["presets"] == fixture["voices"]["presets"] and mine["voices"]["default"] == "serena" and "default" not in fixture["voices"]
-    assert fixture["user_asr"] == "partials" and mine["user_asr"] == "none"
+    assert fixture["user_asr"] == "partials" and mine["user_asr"] == "partials"
     assert {f["codec"] for f in fixture["audio_in"]["formats"]} == {"pcm16"} and {f["codec"] for f in mine["audio_in"]["formats"]} == {"opus_ogg"}
     assert mine["limits"]["max_sessions"] == 1 and fixture["limits"]["max_sessions"] == 32
     assert set(fixture["extensions"]) - set(mine["extensions"]) == {"voice_cloning", "session_update", "diagnostics"}
@@ -134,14 +134,19 @@ async def test_replay_core_only_call(call, fake):
     await h.wait_closed()
     got = [f["type"] for f in h.frames[2:]]
     # the fixture's per-turn skeleton (started, partial?, ended, final?, reply..., barge_in, done, error, reply..., ended)
-    # minus the user transcript events (no user ASR) that the manifest does not claim:
-    skeleton = [t for t in expected_types if not t.startswith("user.transcript")]
+    # minus the partials: the fake model sends no captions here, so each ended turn gets the contract's empty final
+    # (a final is always sent) at the latest at `ended`, and there is no first partial:
+    skeleton = [t for t in expected_types if t != "user.transcript.partial"]
     assert err["error"] == fx[[f["type"] for f in fx].index("error")]["error"]            # identical typed error body
+    finals = h.of("user.transcript.final")
+    assert {f["item_id"] for f in h.of("user.speech_ended")} == {f["item_id"] for f in finals} and all(f["text"] == "" for f in finals)
+    assert not h.of("user.transcript.partial")
+    got = [t for t in got if t != "user.transcript.final"]
+    skeleton = [t for t in skeleton if t != "user.transcript.final"]
     assert got[-1] == "ended" == skeleton[-1] and h.frames[-1]["reason"] == fx[-1]["reason"]
     assert got.index("barge_in") < got.index("reply.done") and "barge_in" in skeleton
     for t in ("user.speech_started", "user.speech_ended", "reply.started", "reply.text", "reply.audio", "reply.done", "barge_in", "error", "ended"):
         assert t in got and t in skeleton
-    assert not any(t.startswith("user.transcript") for t in got)
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
 
 

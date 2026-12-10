@@ -34,8 +34,12 @@ ERROR_CODES = {"unsupported_contract_version", "unsupported_audio_format", "unsu
                "backend_error", "capability_not_supported", "invalid_event", "resume_unavailable", "internal"}
 
 
-def check_shapes(frames: list[dict], tolerate_unknown: bool = False) -> list[str]:
+def check_shapes(frames: list[dict], tolerate_unknown: bool = False, session_opened: bool = False) -> list[str]:
+    """``session_opened``: the plugin received ``session.open`` before these frames (so every event, ``error`` and ``ended``
+    included, needs ``t_ms``). Without it the clock is taken as started by the first stamped event: only an ``error``/``ended``
+    that precedes every stamped event may go without one (the plugin never received ``session.open``: section 5)."""
     bad: list[str] = []
+    clock_started = session_opened
     for i, f in enumerate(frames):
         t = f.get("type")
         if t not in SHAPES:
@@ -45,8 +49,10 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False) -> list[str
         required, optional = SHAPES[t]
         keys = set(f) - {"type"}
         need = required | ({"t_ms"} if t != "hello.ack" else set())
-        if t in ("error", "ended") and "t_ms" not in f:
+        if t in ("error", "ended") and "t_ms" not in f and not clock_started:
             need = required      # contract: error/ended carry t_ms unless session.open was never received
+        if "t_ms" in f and t != "hello.ack":
+            clock_started = True
         missing, extra = need - keys, keys - (required | optional | {"t_ms"})
         if missing:
             bad.append(f"#{i} {t} missing {sorted(missing)}")
@@ -70,10 +76,16 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False) -> list[str
     return bad
 
 
-def check_invariants(frames: list[dict]) -> list[str]:
+def check_invariants(frames: list[dict], session_opened: bool = False) -> list[str]:
     """Section 5 ordering invariants 1 to 6, plus sample contiguity (section 4) and `error` -> `ended`."""
     bad: list[str] = []
     ev = [f for f in frames if f.get("type") in SHAPES and f["type"] != "hello.ack"]
+    clock = session_opened
+    for f in ev:
+        if "t_ms" in f:
+            clock = True
+        elif clock:
+            bad.append(f"1: {f['type']} without t_ms after the session clock started")
     stamps = [f["t_ms"] for f in ev if "t_ms" in f]
     if any((not isinstance(s, int)) or s < 0 for s in stamps):
         bad.append("1: stamp not a non-negative integer")
@@ -99,6 +111,9 @@ def check_invariants(frames: list[dict]) -> list[str]:
             r = replies.get(f["item_id"])
             if r is None:
                 bad.append("reply.audio before reply.started")
+                continue
+            if "done" in r:
+                bad.append(f"reply.audio after reply.done on {f['item_id']}")
                 continue
             r.setdefault("first_audio", ts)
             r["last_audio"] = ts
@@ -149,11 +164,11 @@ def check_invariants(frames: list[dict]) -> list[str]:
                     bad.append(f"4: {item} audio_stopped > reply.done")
                 if "last_audio" in r and stopped < r["last_audio"]:
                     bad.append(f"4: {item} audio_stopped < last reply.audio")
-    ended = [f for f in ev if f["type"] == "ended"]
-    if ended:
-        if ended[-1] is not ev[-1]:
+    first_ended = next((i for i, f in enumerate(ev) if f["type"] == "ended"), None)
+    if first_ended is not None:
+        if first_ended != len(ev) - 1:
             bad.append("events after ended")
-        if "t_ms" in ended[-1] and ended[-1]["t_ms"] < max(stamps):
+        if "t_ms" in ev[first_ended] and stamps and ev[first_ended]["t_ms"] < max(stamps):
             bad.append("6: ended.t_ms below another stamp")
     for i, f in enumerate(ev):
         if f["type"] == "error" and f["error"].get("fatal") and not any(g["type"] == "ended" for g in ev[i + 1:]):

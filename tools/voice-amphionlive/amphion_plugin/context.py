@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 from .manifest import AMPHION_INSTRUCTIONS_MAX_CHARS, BUDGET_CHARS, BUDGET_TOKENS, CHARS_PER_TOKEN
 
@@ -14,6 +15,23 @@ class ContextTooLarge(Exception):
     def __init__(self, detail: dict):
         super().__init__("context_too_large")
         self.detail = detail
+
+
+class InvalidContext(ValueError):
+    """``session.open.context`` is not shaped as the contract says (section 6): maps to ``invalid_session_open``."""
+
+
+def validate_context(context: Any) -> None:
+    """Absent (None) and an empty history are valid; anything else must be ``{summary?: str|null, recent_turns?: [{role, text: str}]}``."""
+    if context is None:
+        return
+    if not isinstance(context, dict):
+        raise InvalidContext("context")
+    summary, turns = context.get("summary"), context.get("recent_turns")
+    if summary is not None and not isinstance(summary, str):
+        raise InvalidContext("summary")
+    if turns is not None and (not isinstance(turns, list) or not all(isinstance(t, dict) and isinstance(t.get("text"), str) for t in turns)):
+        raise InvalidContext("recent_turns")
 
 
 class TokenCounter:
@@ -40,9 +58,10 @@ class Rendered:
 
 def render(persona_text: str, context: dict | None, counter: TokenCounter) -> Rendered:
     """Measure and render. Raises :class:`ContextTooLarge`; never truncates, never drops a turn."""
+    validate_context(context)
     summary = (context or {}).get("summary") or ""
     turns = (context or {}).get("recent_turns") or []
-    texts = [persona_text] + ([summary] if summary else []) + [str(t.get("text", "")) for t in turns]
+    texts = [persona_text] + ([summary] if summary else []) + [t["text"] for t in turns]
     chars = sum(len(t) for t in texts)
     tokens = sum(counter.count(t) for t in texts)
 
@@ -60,7 +79,7 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter) -> Re
             lines.append(f"Summary: {summary}")
         for t in turns:
             who = "User" if t.get("role") == "user" else "Assistant"
-            lines.append(f"{who}: {t.get('text', '')}")
+            lines.append(f"{who}: {t['text']}")
         parts.append("\n".join(lines))
     instructions = "\n\n".join(parts)
     # AmphionLive's own hard cap, after our framing: the last line of defence against a rejected session.start.

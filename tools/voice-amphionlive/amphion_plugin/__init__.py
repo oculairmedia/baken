@@ -13,7 +13,7 @@ Run
 ---
 
 ```
-tools/voice-amphionlive/run.sh                       # creates /tmp/voice-amphion-plugin/venv on first run
+tools/voice-amphionlive/run.sh                       # creates /tmp/voice-amphion-plugin/venv and installs requirements.txt on first run (and again if that install never finished)
 AMPHION_PLUGIN_PORT=19771 AMPHION_URL=ws://127.0.0.1:8771 tools/voice-amphionlive/run.sh
 curl localhost:19771/voice-backend/v1/manifest      # preflight
 /tmp/voice-amphion-plugin/venv/bin/python -m pytest # tests (no GPU, no AmphionLive)
@@ -25,10 +25,11 @@ curl localhost:19771/voice-backend/v1/manifest      # preflight
 | `AMPHION_URL` | `ws://127.0.0.1:8771` | AmphionLive (`run-4b.sh`'s port) |
 | `AMPHION_MAX_SESSIONS` | `1` | manifest `limits.max_sessions`; `run-4b.sh` uses `--max-sessions 1` |
 | `AMPHION_SETUP_TIMEOUT_MS` | `8000` | `session.ready` budget, capped at 10 000 |
-| `AMPHION_USER_ASR` | `auto` | `auto`: at `hello` the plugin reads AmphionLive's `GET /status` `user_asr` and publishes `partials` if the server runs `--user-asr`, else `none` (also `none` if the server is unreachable). `partials`/`none` force it; a forced `partials` against a server whose `session.ready` says `user_asr: false` fails setup (`backend_error`): the plugin never promises captions it cannot get |
+| `AMPHION_USER_ASR` | `auto` | `auto`: at `hello` the plugin reads AmphionLive's `GET /status` `user_asr`. The manifest always says `partials` (v1's closed set is `partials`/`final`: there is **no** "no transcripts" value). A server that reports it runs without `--user-asr` is refused at `hello` with a typed `error` `backend_error` and `ended` `setup_failed`, and no `hello.ack`; the preflight `GET /manifest` answers 503. A server that cannot be asked (unreachable) keeps the promise and fails setup as `backend_unavailable`. `partials` skips the probe; either way a `session.ready` that says `user_asr: false` fails setup (`backend_error`): the plugin never promises captions it cannot get. `none` is not accepted |
+| `AMPHION_OPEN_WAIT_MS` | `15000` | how long to wait for `session.open` after `hello.ack`; must be at least `AMPHION_SETUP_TIMEOUT_MS` (contract section 1), else the plugin refuses to start |
 | `AMPHION_BARGE_SIGNALS` | `partial,vad,yield` | which signals may cut a reply: the model's `yield`, the plugin's energy `vad`, the first `partial` caption during a reply. First wins |
 | `AMPHION_TOKENIZER_JSON` | unset | the checkpoint's `tokenizer.json` for exact counts; unset: `ceil(chars/4)` |
-| **`AMPHION_ALLOW_NULL_PERSONA`** | **off** | **TEST ONLY.** Off (default): a missing or empty `persona` is `invalid_session_open` (contract section 9). On: it is replaced by a neutral, nameless default ("You are a voice assistant on a live call. Speak naturally and briefly.") so a host that still sends `persona=null` can be tried. |
+| **`AMPHION_ALLOW_NULL_PERSONA`** | **off** | **TEST ONLY.** Off (default): a missing or empty `persona` is `invalid_session_open` (contract section 9). On: it is replaced by a neutral, nameless default ("You are a voice assistant on a live call. Speak naturally and briefly.") for a client that really sends `session.open` with a null or empty `persona` over the wire (a test client, or a host that does so). It does not make a host that refuses to build `session.open` without a persona (`SessionOpenBuilder.kt` throws `INVALID_SESSION_OPEN` first, so the plugin never receives a request) start working: the flag only relaxes this plugin's own check. |
 
 Persona and context
 -------------------
@@ -47,7 +48,7 @@ Manifest, and why
 
 `duplex` / `full_duplex` / `turn_taking: native` / `barge_in: native` (the host refuses anything else:
 `SessionOpenBuilder.kt`); `speech_boundaries: plugin_vad` (AmphionLive emits no user-turn events, so the plugin derives
-`user.speech_*` from an energy VAD on the 16 kHz audio it forwards); **`user_asr: "partials"`** when AmphionLive runs `--user-asr` (the owner's deployment), `"none"` only for a server without captions (the plugin then never claims or emits `user.transcript.*`); audio is **`opus_ogg` mono both ways** at 16/24/48 kHz in and 24/48 kHz out, transport
+`user.speech_*` from an energy VAD on the 16 kHz audio it forwards); **`user_asr: "partials"`** (AmphionLive runs `--user-asr`, the owner's deployment; v1 has no `none`, so a server without captions is refused at `hello`, not advertised); audio is **`opus_ogg` mono both ways** at 16/24/48 kHz in and 24/48 kHz out, transport
 `binary`, because that is the only format the host offers (`BackendRules.kt` `ClientAudio.format`; no relay transcoding);
 voices `serena vivian sohee ono_anna ryan` (AmphionLive's `voices/*_ref_16k.wav`), locales `en zh` (`prompt_language`);
 extensions **`playback_feedback`** (only `item.truncate`, answered by the plugin itself, see below), **`tools`** (AmphionLive's `delegate` `tool_call`, kind `task`) and **`input_control`** (typed text and the seeded
@@ -60,7 +61,7 @@ Differences from `handshake-amphionlive.json` (known, recorded)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The fixture describes a `pcm16` plugin with `user_asr: partials`. The host as it is (`ClientAudio.format`) only accepts Ogg Opus
-at the live rate, so the plugin offers `opus_ogg`; `--no-user-asr` makes `user_asr` `none`; `max_sessions` is 1 (not 32) to
+at the live rate, so the plugin offers `opus_ogg`; a server without `--user-asr` is refused at `hello` (v1 has no `none`); `max_sessions` is 1 (not 32) to
 match `run-4b.sh`; `voices.default` is set; `voice_cloning`, `session_update`, `diagnostics` are omitted. Pinned by
 `test_manifest_matches_handshake_amphionlive_fixture_where_the_host_allows`.
 

@@ -18,6 +18,8 @@ INPUT_RATE = 16_000
 MODEL_OUT_RATE = 48_000
 #: sphn's Opus encoder frame, in samples at the writer's rate (it buffers a partial frame internally).
 OPUS_FRAME = 960
+#: Fixed part of an Ogg page header (RFC 3533): capture pattern through the segment count.
+OGG_HEADER = 27
 
 
 class AudioError(ValueError):
@@ -120,8 +122,15 @@ def ogg_page_granules(data: bytes) -> list[int]:
     while i < len(data):
         if data[i:i + 4] != b"OggS":
             raise AudioError("not an Ogg page boundary")
-        granule = int.from_bytes(data[i + 6:i + 14], "little", signed=True)
+        if i + OGG_HEADER > len(data):
+            raise AudioError("truncated Ogg page header")
         nseg = data[i + 26]
-        i += 27 + nseg + sum(data[i + 27:i + 27 + nseg])
-        out.append(granule)
+        table_end = i + OGG_HEADER + nseg
+        if table_end > len(data):
+            raise AudioError("truncated Ogg segment table")
+        end = table_end + sum(data[i + OGG_HEADER:table_end])
+        if end > len(data):
+            raise AudioError("truncated Ogg page body")
+        out.append(int.from_bytes(data[i + 6:i + 14], "little", signed=True))
+        i = end
     return out

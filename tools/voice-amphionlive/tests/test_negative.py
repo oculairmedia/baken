@@ -27,7 +27,7 @@ def assert_setup_failed(h, code, fatal=True, retryable=False):
     assert h.of("ended")[0]["reason"] == "setup_failed" and h.frames[-1]["type"] == "ended"
     assert h.closed_code == 1000
     assert not h.of("session.ready")
-    assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
+    assert check_shapes(h.frames[1:], session_opened=True) == [] and check_invariants(h.frames, session_opened=True) == []
 
 
 async def test_unknown_host_event_and_fields_are_tolerated(call, fake):
@@ -177,7 +177,7 @@ async def test_free_text_amphion_error_never_reaches_the_host(call, fake):
 
 
 async def test_setup_timeout(plugin_factory):
-    async with FakeAmphion(ready_delay=5) as slow:
+    async with FakeAmphion(ready_delay=5, user_asr=True) as slow:
         _, url = await plugin_factory(slow.url, setup_timeout_ms=300)
         ws = await websockets.connect(url, subprotocols=["baken.voice-backend.v1"])
         h = Host(ws)

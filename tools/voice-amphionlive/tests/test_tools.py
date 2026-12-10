@@ -7,7 +7,7 @@ import json
 import pytest
 
 from tests.conformance import check_invariants, check_shapes
-from tests.conftest import open_call, open_frame
+from tests.conftest import open_call, open_frame, wait_until
 
 
 TOOLS = [{"name": "delegate_to_chat", "description": "Hand a request to the chat agent.",
@@ -32,14 +32,14 @@ async def test_task_delegation_round_trip(call, fake):
     assert tc["name"] == "delegate_to_chat" and tc["arguments"] == {"request": "What is on my calendar tomorrow?"}
     await h.send({"type": "tool.progress", "call_id": tc["call_id"], "phase": "checking", "text": "Looking at your calendar."})
     await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "Two meetings."})
-    await asyncio.sleep(0.2)
+    await wait_until(lambda: len(fake.inputs) >= 2, what="both tool notes at AmphionLive")
     notes = [i for i in fake.inputs]
     assert [n["text"] for n in notes] == ["progress\nLooking at your calendar.", "result done\nTwo meetings."]
     assert all(n["role"] == "tool" and n["tool_call_frame"] == 77 for n in notes)
     # a second result for the same call id is not forwarded again
     await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "again"})
-    await asyncio.sleep(0.1)
-    assert len(fake.inputs) == 2 and h.of("error")[-1]["error"]["code"] == "invalid_event"
+    err = await h.expect("error")                      # the plugin has processed the duplicate once it answers
+    assert len(fake.inputs) == 2 and err["error"]["code"] == "invalid_event"
 
 
 async def test_tool_error_is_result_failed(call, fake):
@@ -47,7 +47,7 @@ async def test_tool_error_is_result_failed(call, fake):
     await fake.push({"type": "tool_call", "frame": 5, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
     tc = await h.expect("tool.call")
     await h.send({"type": "tool.error", "call_id": tc["call_id"], "code": "delegation_failed"})
-    await asyncio.sleep(0.1)
+    await wait_until(lambda: fake.inputs, what="the result-failed note at AmphionLive")
     assert fake.inputs[-1]["text"] == "result failed"
 
 
@@ -55,7 +55,7 @@ async def test_interrupt_and_cancel_kinds_have_no_v1_counterpart(call, fake):
     h = await open_tools(call, fake)
     for kind in ("interrupt", "cancel"):
         await fake.push({"type": "tool_call", "frame": 9, "name": "delegate", "arguments": {"kind": kind, "text": "stop"}})
-    await asyncio.sleep(0.2)
+    await wait_until(lambda: len(fake.inputs) >= 2, what="both result-failed notes at AmphionLive")
     assert not h.of("tool.call")
     assert [i["text"] for i in fake.inputs] == ["result failed", "result failed"]   # the model is told, not left waiting
 
@@ -63,7 +63,8 @@ async def test_interrupt_and_cancel_kinds_have_no_v1_counterpart(call, fake):
 async def test_tool_call_without_tools_extension_is_not_emitted(call, fake):
     h = await open_call(call, fake)
     await fake.push({"type": "tool_call", "frame": 9, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
-    await asyncio.sleep(0.2)
+    await fake.push({"type": "reply.started", "frame": 10})        # same upstream socket, so it is handled after the tool_call
+    await h.expect("reply.started")
     assert not h.of("tool.call")
 
 
@@ -78,7 +79,7 @@ async def test_opening_is_sent_as_user_text_and_needs_input_control(call, fake):
     h = await call()
     await h.send(open_frame(extensions=["input_control"], opening={"kind": "reply_to_user_text", "text": "Remind me about the trip."}))
     await h.expect("session.ready")
-    await asyncio.sleep(0.1)
+    await wait_until(lambda: fake.inputs, what="the seeded opening at AmphionLive")
     assert fake.inputs == [{"type": "input.text", "role": "user", "text": "Remind me about the trip.", "respond": True}]
     h2 = await call()
     fake.active = 0
@@ -90,7 +91,7 @@ async def test_opening_is_sent_as_user_text_and_needs_input_control(call, fake):
 async def test_typed_input_forwarded_with_input_control(call, fake):
     h = await open_call(call, fake, extensions=["input_control"])
     await h.send({"type": "input.text", "role": "user", "text": "typed words"})
-    await asyncio.sleep(0.1)
+    await wait_until(lambda: fake.inputs, what="the typed text at AmphionLive")
     assert fake.inputs == [{"type": "input.text", "role": "user", "text": "typed words"}]
 
 

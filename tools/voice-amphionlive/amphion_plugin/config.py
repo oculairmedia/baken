@@ -25,10 +25,12 @@ class Config:
     open_wait_ms: int = 15000
     #: Accept a missing/empty persona and use a neutral default (TEST ONLY). Default: refuse (contract section 9).
     allow_null_persona: bool = False
-    #: ``auto`` (default): ask AmphionLive's ``GET /status`` (``user_asr``) when the host says hello and publish
-    #: ``partials`` if the server runs --user-asr, else ``none``; an unreachable server publishes ``none``.
-    #: ``partials`` / ``none`` force the value (session.ready must still agree: a promised ``partials`` the server cannot
-    #: deliver fails setup with ``backend_error``).
+    #: ``auto`` (default): ask AmphionLive's ``GET /status`` (``user_asr``) when the host says hello and publish ``partials``
+    #: if the server runs --user-asr. v1 has no "no transcripts" value (a final is the minimum), so a server without
+    #: captions is refused at ``hello`` with a typed error (``none`` is never published); one that cannot be asked keeps the
+    #: promise and is checked against ``session.ready`` at setup.
+    #: ``partials`` skips the probe (``session.ready`` must still agree: a promised ``partials`` the server cannot deliver
+    #: fails setup with ``backend_error``).
     user_asr: str = "auto"
     #: Signals that may cut a reply: ``yield`` (the model's own), ``vad`` (plugin energy VAD over the mic) and
     #: ``partial`` (first user caption during a reply). Whichever comes first wins; later ones find the reply already cut.
@@ -41,6 +43,13 @@ class Config:
     vad_rms: float = 0.015           # fraction of full scale
     vad_start_ms: int = 160          # speech must persist this long before speech_started
     vad_end_ms: int = 640            # silence this long ends the user's turn
+
+    def __post_init__(self) -> None:
+        # Contract section 1: the plugin waits at least limits.setup_timeout_ms for session.open after hello.ack.
+        if self.open_wait_ms < self.setup_timeout_ms:
+            raise ValueError(f"open_wait_ms ({self.open_wait_ms}) must be at least setup_timeout_ms ({self.setup_timeout_ms})")
+        if self.user_asr not in ("auto", "partials"):
+            raise ValueError(f"user_asr must be 'auto' or 'partials', not {self.user_asr!r}: v1 has no value for a server without captions")
 
     @staticmethod
     def from_env() -> "Config":

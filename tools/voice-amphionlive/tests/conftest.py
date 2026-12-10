@@ -126,7 +126,8 @@ class Host:
 
 @pytest_asyncio.fixture
 async def fake():
-    async with FakeAmphion() as f:
+    """AmphionLive as the owner runs it (--user-asr): a server without captions is refused at hello (see test_review_fixes)."""
+    async with FakeAmphion(user_asr=True) as f:
         yield f
 
 
@@ -197,6 +198,15 @@ async def call(fake, plugin_factory):
     for h in hosts:
         await h.ws.close()
         h.task.cancel()
+
+
+async def wait_until(predicate, timeout: float = 5.0, interval: float = 0.01, what: str = "condition"):
+    """Poll until ``predicate()`` is truthy; fail with ``what`` after ``timeout``. Replaces fixed sleeps in tests."""
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out after {timeout}s waiting for {what}")
+        await asyncio.sleep(interval)
 
 
 async def open_call(call, fake, *, extensions=(), **over) -> Host:

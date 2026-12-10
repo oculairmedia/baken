@@ -34,12 +34,14 @@ MODES = ("qa", "delegation")
 
 
 class FakeAmphion:
-    def __init__(self, max_sessions: int = 1, user_asr: bool = False, voices=VOICES, ready_delay: float = 0.0, fail_start: str | None = None):
+    def __init__(self, max_sessions: int = 1, user_asr: bool = False, voices=VOICES, ready_delay: float = 0.0, fail_start: str | None = None,
+                 pre_ready: list | None = None):
         self.max_sessions = max_sessions
         self.user_asr = user_asr
         self.voices = set(voices)
         self.ready_delay = ready_delay
         self.fail_start = fail_start         # free-text error to answer session.start with
+        self.pre_ready = list(pre_ready or [])   # raw text frames sent after session.start and before session.ready (malformed-model tests)
         self.active = 0
         self.start_frames: list[dict] = []
         self.pcm_bytes = 0
@@ -132,6 +134,8 @@ class FakeAmphion:
             if self.fail_start:
                 await ws.send(json.dumps({"type": "error", "message": self.fail_start}))
                 return
+            for raw in self.pre_ready:
+                await ws.send(raw)
             if self.ready_delay:
                 await asyncio.sleep(self.ready_delay)
             voice = str(first.get("voice") or "").lower()
