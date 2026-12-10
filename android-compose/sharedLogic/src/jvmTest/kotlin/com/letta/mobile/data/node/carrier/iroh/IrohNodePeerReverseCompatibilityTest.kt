@@ -8,7 +8,7 @@ import com.letta.mobile.data.node.carrier.NodePeerLink
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
-import kotlin.test.BeforeTest
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -35,7 +35,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.junit.Assume.assumeTrue
 
 /**
  * The other direction of [IrohNodeCarrierCompatibilityTest]: today's client, [IrohAppServerTransport], unchanged,
@@ -45,14 +44,9 @@ import org.junit.Assume.assumeTrue
  * `admin_rpc_stream` frames arrive before its response and whose early stop reaches the node as `admin_rpc_cancel`
  * carrying the call's `request_id`, followed by the finished send half.
  *
- * Live QUIC, so opt-in: `./gradlew :sharedLogic:jvmTest -DrunIrohLiveE2E=true --tests '<this class>'`.
+ * Real QUIC on loopback only (relays disabled, no address lookup), so it runs in the default `:sharedLogic:jvmTest`.
  */
 class IrohNodePeerReverseCompatibilityTest {
-    @BeforeTest
-    fun requireOptIn() {
-        assumeTrue("Live Iroh requires -DrunIrohLiveE2E=true", System.getProperty("runIrohLiveE2E") == "true")
-    }
-
     @Test
     fun todaysClientTalksToTheCarriersNodeEndUnchanged() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
