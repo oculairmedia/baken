@@ -31,11 +31,12 @@ use tokio::sync::oneshot;
 
 use crate::actor::{self, AgentHandle, Command};
 use crate::backend_lease::{BackendJobs, BackendLease};
+use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
-use crate::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
+use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -144,6 +145,7 @@ pub(crate) struct Inner<S> {
     pub(crate) catalog: CatalogNode<S>,
     pub(crate) clock: NodeClock,
     pub(crate) parity: String,
+    pub(crate) blobs: Blobs,
     actors: Mutex<BTreeMap<LogId, AgentHandle>>,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
     heard: Mutex<BTreeMap<NodeId, u64>>,
@@ -267,6 +269,13 @@ impl<S: Store + 'static> Inner<S> {
         lock(&self.heard).get(node).copied()
     }
 
+    /// Every peer the node was told to connect to or has heard.
+    pub(crate) fn peer_ids(&self) -> Vec<NodeId> {
+        let mut ids: Vec<NodeId> = lock(&self.peers).keys().copied().collect();
+        ids.extend(lock(&self.heard).keys().copied());
+        ids
+    }
+
     pub(crate) fn dial_failed(&self, node: NodeId) {
         lock(&self.dial_failures).insert(node, self.clock.mono_ms());
     }
@@ -293,6 +302,7 @@ impl<S: Store + 'static> Inner<S> {
     /// Runs one `baken/log/1` session with `peer` over `stream` until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
         self.heard(peer);
+        self.sweep_missing(peer);
         let (reader, writer) = tokio::io::split(stream);
         let judge = self.judge();
         let observer = Arc::clone(self);
@@ -304,7 +314,10 @@ impl<S: Store + 'static> Inner<S> {
             &self.hub,
             &self.clock,
             self.session_config(),
-            move |event| observer.on_session_event(peer, event),
+            move |event| {
+                observer.on_blob_event(peer, event);
+                observer.on_session_event(peer, event);
+            },
         )
         .await;
     }
@@ -429,7 +442,7 @@ impl<S: Store + 'static> Inner<S> {
 
 /// A Baken node.
 pub struct Node<S: Store + 'static> {
-    inner: Arc<Inner<S>>,
+    pub(crate) inner: Arc<Inner<S>>,
     runtime: Option<Runtime>,
     _backend_lease: BackendLease,
 }
@@ -552,6 +565,7 @@ impl<S: Store + 'static> Node<S> {
             catalog,
             clock: NodeClock::new(),
             parity,
+            blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
             heard: Mutex::new(BTreeMap::new()),
@@ -592,7 +606,7 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// The protocols the node serves, for its transport: the node session (`/letta/appserver/0`),
-    /// `baken/log/1`, `baken/place/1`, `baken/member/1` and the catalog's
+    /// `baken/log/1`, `baken/place/1`, `baken/member/1`, `baken/blob/1` and the catalog's
     /// `meridian/automerge-repo/1`, behind one access hook (members only; membership pushes are
     /// open to all; the catalog applies its own gate).
     #[must_use]
@@ -626,6 +640,12 @@ impl<S: Store + 'static> Node<S> {
             .accept_stream(
                 MEMBER_ALPN,
                 MemberHandler {
+                    inner: Arc::clone(inner),
+                },
+            )
+            .accept_stream(
+                BLOB_ALPN,
+                BlobHandler {
                     inner: Arc::clone(inner),
                 },
             )
