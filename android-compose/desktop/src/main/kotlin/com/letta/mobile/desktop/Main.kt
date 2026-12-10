@@ -24,9 +24,11 @@ import com.letta.mobile.data.desktop.lifecycle.DesktopStallMonitor
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
+import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.core.desktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
+import com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
@@ -104,7 +106,13 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
                 this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
                 { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-                afterPrewarm = { coreIdentity?.start() },
+                afterPrewarm = {
+                    coreIdentity?.let { core ->
+                        // With the core node on, the desktop's node admits turn input only through the core's gate.
+                        DesktopBundledRuntimeNode.placement = CorePlacementGate { core.node.value }
+                        core.start()
+                    }
+                },
             ).start()
             // Start observability before composing, so it captures startup.
             com.letta.mobile.data.observability.startKotzillaMonitoring()

@@ -9,6 +9,7 @@ import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.node.info.NodeCapability
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.node.info.NodeOs
+import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.transport.iroh.IrohCanvasRelay
 import java.io.File
 
@@ -96,12 +97,15 @@ data class NodeAdminConfig(
  * @property pairingService the paired-peer and invite stores; null when pairing is off.
  * @property canvasRelay the canvas relay the endpoint serves; null serves none.
  * @property protocolHandlers extra protocols served on the same endpoint.
+ * @property placement the Rust core's gate every turn input passes (node-protocol-v1 N-4.6a); open on a node with no
+ *   core.
  */
 class NodeEndpointParts(
     val authPolicy: IrohAuthPolicy,
     val pairingService: IrohPairingService? = null,
     val canvasRelay: IrohCanvasRelay? = null,
     val protocolHandlers: List<IrohNodeProtocolHandler> = emptyList(),
+    val placement: AgentPlacementGate = AgentPlacementGate.Open,
 )
 
 /**

@@ -11,6 +11,7 @@ import com.letta.mobile.data.node.NodePorts
 import com.letta.mobile.data.node.NodeToolsSocket
 import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.host.NodeHostBindings
+import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import java.io.File
 import java.io.IOException
@@ -49,6 +50,13 @@ open class BundledRuntimeNode(
     @Volatile
     var tools: () -> ExternalToolRegistry = { ExternalToolRegistry.factoryDefault() }
 
+    /**
+     * The gate every turn input passes before it starts a turn (node-protocol-v1 N-4.6a). The host sets it when it runs
+     * the Rust core; until then every input is admitted. Read for every input, so a later setting applies at once.
+     */
+    @Volatile
+    var placement: AgentPlacementGate = AgentPlacementGate.Open
+
     /** The node, started by the shell's first dial and restarted with the bundled runtime. */
     val host: EmbeddedNodeHost by lazy {
         EmbeddedNodeHost(spec(), scope).also { node -> Runtime.getRuntime().addShutdownHook(Thread(node::close, "node-shutdown")) }
@@ -63,6 +71,7 @@ open class BundledRuntimeNode(
         ports = nodePorts(NodeHostBindings.current()),
         tools = { tools() },
         appServer = appServer,
+        placement = AgentPlacementGate { agent -> placement.admission(agent) },
     )
 
     private fun nodeConfig(backendDirectory: File): NodeConfig = NodeConfig(

@@ -80,6 +80,11 @@ class IrohNodeEndpoint(
     private val connectionRegistry: ConnectionRegistry = ConnectionRegistry(),
     /** The host's durable turn journal; the default keeps none, so a redial replays nothing. */
     private val turnJournal: TurnJournal = NoTurnJournal,
+    /**
+     * The placement gate an input passes before it starts a turn (node-protocol-v1 N-4.6a): the fields of its
+     * `input_accepted` refusal, or null to admit it. The default admits every input.
+     */
+    private val placementRefusal: suspend (AgentId) -> JsonObject? = { null },
 ) {
     private val alpn = binding.alpn
     private val relayConfig = binding.relayConfig
@@ -452,7 +457,7 @@ class IrohNodeEndpoint(
      * itself, so they reach the feed and the conversation's viewers like a client's turn.
      */
     internal fun startTurnHost(controller: AppServerController): NodeTurnHost {
-        val host = NodeTurnHost.childOf(scope, turnJournal)
+        val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal)
         turnHost = host
         servingController = controller
         attachFollowedRuntimes(host, controller)
