@@ -156,8 +156,8 @@ private fun MainLane(slots: List<ModuleSlot>, views: Map<RuntimeViewId, ShellMod
 
 /**
  * The added views with the shell's own bound over them: the page, the side pane, a canvas board,
- * the tasks of the [openConversation], the shared notes and the pending secret request card are
- * never replaced.
+ * the tasks of the [openConversation], the shared notes, the constellation's devices and the pending
+ * secret request card are never replaced.
  */
 private fun LettaShellWorkspaceHost.moduleViews(
     modules: ShellModules,
@@ -173,6 +173,7 @@ private fun LettaShellWorkspaceHost.moduleViews(
     ShellViews.NOTE to { slot, modifier -> ShellNoteModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
     ShellViews.TASKS to { _, modifier -> ShellTasksModule(openConversation(), modifier) },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
+    ShellViews.MEMBERS to { _, modifier -> ShellMembersModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )
 

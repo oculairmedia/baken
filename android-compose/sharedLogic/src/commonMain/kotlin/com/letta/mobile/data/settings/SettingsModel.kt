@@ -143,6 +143,18 @@ sealed interface SettingsRow {
 
     /** A progress bar; a null [fraction] is indeterminate. */
     data class Progress(override val key: String, val fraction: Float?, val label: String? = null) : SettingsRow
+
+    /**
+     * A QR code to scan from another device: a [size] by [size] grid whose dark modules [isDark]
+     * names, read aloud as [description]. Show what it encodes in another row too, for a device that
+     * cannot scan.
+     */
+    data class Qr(
+        override val key: String,
+        val size: Int,
+        val description: String,
+        val isDark: (row: Int, col: Int) -> Boolean,
+    ) : SettingsRow
 }
 
 /** What a destructive row asks before it acts: the consequence, and whether it can be undone. */
