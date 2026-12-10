@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -40,6 +41,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -56,6 +59,7 @@ import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
 import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.foundation.LettaCard
 import com.letta.mobile.ui.components.foundation.LettaControlRow
+import com.letta.mobile.ui.components.foundation.LettaQrCode
 import com.letta.mobile.ui.components.foundation.LettaRowLabel
 import com.letta.mobile.ui.components.foundation.LettaToggleRow
 import com.letta.mobile.ui.components.picker.LettaPicker
@@ -395,6 +399,21 @@ object SettingsScope {
                 LettaBusyBar()
             }
             row.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+
+    /** A code to scan from another device, centred, as wide as the row allows up to the QR width. */
+    @Composable
+    fun QrRow(row: SettingsRow.Qr) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
+            contentAlignment = Alignment.Center,
+        ) {
+            LettaQrCode(
+                row.size,
+                row.isDark,
+                Modifier.widthIn(max = LettaDimens.Pane.qrCodeMaxWidth).semantics { contentDescription = row.description },
+            )
         }
     }
 }

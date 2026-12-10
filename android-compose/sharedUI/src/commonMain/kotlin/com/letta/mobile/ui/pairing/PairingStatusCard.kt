@@ -1,10 +1,8 @@
 package com.letta.mobile.ui.pairing
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -21,9 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -40,6 +35,7 @@ import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaSpinner
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.foundation.LettaIcon
+import com.letta.mobile.ui.components.foundation.LettaQrCode
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
 
 /** What the joining device can do from the status card and the scanner. */
@@ -268,22 +264,5 @@ internal fun PairLinkField(enabled: Boolean, onSubmit: (String) -> Unit, onPaste
  */
 @Composable
 fun QrModulesImage(modules: QrModules, modifier: Modifier = Modifier, dimmed: Boolean = false) {
-    val ink = if (dimmed) Color.LightGray else Color.Black
-    Canvas(modifier = modifier.fillMaxWidth().aspectRatio(1f)) {
-        val total = modules.size + QUIET_ZONE_MODULES * 2
-        val cell = size.minDimension / total
-        drawRect(color = Color.White, size = Size(size.minDimension, size.minDimension))
-        for (row in 0 until modules.size) {
-            for (col in 0 until modules.size) {
-                if (!modules.isDark(row, col)) continue
-                drawRect(
-                    color = ink,
-                    topLeft = Offset((col + QUIET_ZONE_MODULES) * cell, (row + QUIET_ZONE_MODULES) * cell),
-                    size = Size(cell, cell),
-                )
-            }
-        }
-    }
+    LettaQrCode(modules.size, modules::isDark, modifier, dimmed)
 }
-
-private const val QUIET_ZONE_MODULES = 4
