@@ -1,0 +1,315 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "handshake-amphionlive",
+  "description": "Versioned handshake with the AmphionLive plugin. The host asks for pcm16 at the client's 24 kHz; the plugin converts to and from the model's 16 kHz in and 48 kHz out. Audio travels as a JSON header with bytes followed by one binary frame. The call opens with a seed text (opening reply_to_user_text, which needs input_control with seeded_opening).",
+  "scope": "handshake",
+  "manifest_from": "handshake-amphionlive.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "hello",
+        "contract_versions": [
+          1
+        ],
+        "host": {
+          "name": "baken-host",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "hello.ack",
+        "contract_version": 1,
+        "plugin": {
+          "name": "amphionlive",
+          "version": "1.0.0"
+        },
+        "manifest": {
+          "revision": "amphionlive-1.0-2026-12-09",
+          "pipeline": "duplex",
+          "mode": "full_duplex",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "user_asr": "partials",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "plugin_vad"
+          },
+          "context": {
+            "max_tokens": 3000,
+            "max_chars": 12000,
+            "tokenizer": {
+              "family": "approximate",
+              "approx_chars_per_token": 4.0,
+              "estimate_margin": 0.25
+            }
+          },
+          "persona": {
+            "max_chars": 12000
+          },
+          "audio_in": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "native": false
+              },
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 16000,
+                "channels": 1,
+                "native": true
+              }
+            ],
+            "transport": "binary",
+            "max_event_bytes": 65536
+          },
+          "audio_out": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "frame_samples": 3840,
+                "native": false
+              },
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 48000,
+                "channels": 1,
+                "frame_samples": 7680,
+                "native": true
+              }
+            ],
+            "transport": "binary",
+            "max_event_bytes": 65536
+          },
+          "voices": {
+            "presets": [
+              {
+                "id": "serena"
+              },
+              {
+                "id": "vivian"
+              },
+              {
+                "id": "sohee"
+              },
+              {
+                "id": "ono_anna"
+              },
+              {
+                "id": "ryan"
+              }
+            ]
+          },
+          "locales": [
+            "en",
+            "zh"
+          ],
+          "limits": {
+            "max_sessions": 32,
+            "setup_timeout_ms": 8000
+          },
+          "extensions": {
+            "tools": {
+              "delegation_tool": "delegate_to_chat",
+              "accepts_progress": true
+            },
+            "voice_cloning": {
+              "sample": {
+                "codec": "pcm16",
+                "sample_rate_hz": 16000,
+                "min_ms": 1500,
+                "max_ms": 12000
+              }
+            },
+            "session_update": {
+              "fields": [
+                "voice"
+              ]
+            },
+            "input_control": {
+              "text_input": true,
+              "seeded_opening": true
+            },
+            "diagnostics": {}
+          }
+        }
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "amphionlive-1.0-2026-12-09",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "The user is planning a trip and has been comparing cities.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "Lisbon or Porto for the first week of May?"
+            },
+            {
+              "role": "assistant",
+              "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
+            }
+          ],
+          "token_estimate": 150
+        },
+        "voice": {
+          "id": "serena"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "pcm16",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "pcm16",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "native",
+        "barge_in": "native",
+        "extensions": [
+          "tools",
+          "input_control"
+        ],
+        "opening": {
+          "kind": "reply_to_user_text",
+          "text": "Can you remind me what we decided about the trip?"
+        },
+        "tools": [
+          {
+            "name": "delegate_to_chat",
+            "description": "Hand a request that needs outside information or action to the user's chat agent, and wait for its answer.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "request"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "session.ready",
+        "effective": {
+          "audio_in": {
+            "codec": "pcm16",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "audio_out": {
+            "codec": "pcm16",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "voice_id": "serena",
+          "locale": "en",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "tools": [
+            "delegate_to_chat"
+          ],
+          "extensions": [
+            "tools",
+            "input_control"
+          ]
+        },
+        "t_ms": 3180
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "bytes": 3840
+      }
+    },
+    {
+      "from": "host",
+      "binary": {
+        "bytes": 3840
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "t_ms": 3420
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "You picked Lisbon.",
+        "t_ms": 3430
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 3840,
+        "bytes": 7680,
+        "t_ms": 3900
+      }
+    },
+    {
+      "from": "plugin",
+      "binary": {
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "completed",
+        "audio_samples": 3840,
+        "text": "You picked Lisbon.",
+        "t_ms": 3910
+      }
+    }
+  ]
+}

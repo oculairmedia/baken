@@ -1,0 +1,174 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "delegation",
+  "description": "Delegation round trip on AmphionLive (tools extension): the model speaks a holding line, calls delegate_to_chat, the host sends progress then the result, and the model speaks the answer. Speech boundaries come from the plugin's own detector; every plugin event is stamped.",
+  "scope": "slice",
+  "manifest_from": "handshake-amphionlive.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "audio_start_sample": 5000,
+        "t_ms": 4000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.partial",
+        "item_id": "item-u1",
+        "delta": "what's on my",
+        "t_ms": 4300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u1",
+        "audio_end_sample": 29000,
+        "t_ms": 5200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "What's on my calendar tomorrow?",
+        "t_ms": 5400
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 5600
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "Let me check.",
+        "t_ms": 5610
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 3840,
+        "bytes": 7680,
+        "t_ms": 5900
+      }
+    },
+    {
+      "from": "plugin",
+      "binary": {
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "completed",
+        "audio_samples": 3840,
+        "text": "Let me check.",
+        "t_ms": 5910
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "tool.call",
+        "call_id": "delegate_7",
+        "name": "delegate_to_chat",
+        "arguments": {
+          "request": "What is on my calendar tomorrow?"
+        },
+        "t_ms": 5950
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "delegate_7",
+        "phase": "checking",
+        "text": "Looking at your calendar."
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.result",
+        "call_id": "delegate_7",
+        "text": "You have two meetings tomorrow: standup at nine and a design review at two."
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "t_ms": 8200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "delta": "You have two meetings tomorrow.",
+        "t_ms": 8210
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "sample_offset": 0,
+        "samples": 3840,
+        "bytes": 7680,
+        "t_ms": 8500
+      }
+    },
+    {
+      "from": "plugin",
+      "binary": {
+        "bytes": 7680
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "status": "completed",
+        "audio_samples": 3840,
+        "text": "You have two meetings tomorrow.",
+        "t_ms": 8510
+      }
+    }
+  ]
+}

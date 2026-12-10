@@ -449,6 +449,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [toolset.update v1](reference/contracts/toolset.update/toolset-v1.md)
 
+### reference/contracts/voice-backend-plugin-v1
+
+- [Voice Backend Plugin v1: the host relay and an out-of-process live-voice backend](reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md)
+
 ### reference/contracts/voice-live-context
 
 - [Live context v1: who the voice is and what the chat was about](reference/contracts/voice-live-context/live-context-v1.md)
