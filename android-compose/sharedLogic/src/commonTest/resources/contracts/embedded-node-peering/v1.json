@@ -1,0 +1,49 @@
+{
+  "contract": "embedded-node-peering",
+  "version": 1,
+  "spec": "docs/reference/contracts/embedded-node-peering/embedded-node-peering-v1.md",
+  "note": "Synthetic names only. The steps run in order against one node offered to paired devices: the in-process shell claims it and mints an invite, a second device is refused until it redeems the invite, runs one turn, is revoked while connected and is refused when it dials again. EmbeddedNodePeeringTest runs the claim step through the real EmbeddedNodeHost; EmbeddedNodePeeringLiveTest runs every step over real Iroh.",
+  "files": {
+    "peer_store": "paired-peers.json",
+    "invite_store": "paired-peers.invites.json"
+  },
+  "claim": {
+    "on_a_fresh_node": {
+      "method": "pair.peer.list",
+      "result": []
+    },
+    "mint": {
+      "method": "pair.invite.create",
+      "params": {"name": "Test phone", "role": "chat", "qr": true},
+      "result_has": ["invite", "invite_id", "qr_invite", "pair_link", "expires_at_ms", "capabilities"],
+      "invite_prefix": "invite:",
+      "qr_invite_prefix": "letta-qr-v1.",
+      "qr_names_the_endpoint_node_id": true
+    }
+  },
+  "unpaired": {
+    "credential": {"kind": "carrier_identity"},
+    "expect": {"auth_rejected": "pairing_required"}
+  },
+  "link": {
+    "credential": {"kind": "token", "token": "<claim.mint.result.invite>"},
+    "expect": {"paired": true},
+    "then_listed": {"method": "pair.peer.list", "name": "Test phone"}
+  },
+  "turn": {
+    "runtime": {"agent_id": "agent-desk", "conversation_id": "conv-desk"},
+    "input": "hello from the phone",
+    "reply": "hello from the desk",
+    "expect_deltas": ["assistant_message", "stop_reason"]
+  },
+  "revoke": {
+    "method": "pair.peer.revoke",
+    "params": {"node_id": "<the linked device's node id>"},
+    "result": {"revoked": true},
+    "expect_close": {"code": 4403, "reason": "peer_revoked"}
+  },
+  "redial": {
+    "credential": {"kind": "carrier_identity"},
+    "expect": {"auth_rejected": "pairing_required"}
+  }
+}
