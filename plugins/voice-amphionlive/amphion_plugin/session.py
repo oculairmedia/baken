@@ -755,8 +755,8 @@ class Session:
             if barge:
                 if user_item is None:
                     if self.vad is not None and signal != "vad":
-                        onset16 = self.vad.position if onset16 is None else onset16
                         self.vad.force_start()      # the model/caption heard speech first: the VAD joins that turn
+                        onset16 = None              # onset unknown (we learned of it late): audio_start_sample is optional, omitted
                     user_item = await self._begin_user_locked(onset16)
                 ev = {"type": "barge_in", "reply_item_id": r.item_id, "user_item_id": user_item,
                       "source": "plugin", "resumable": False}
@@ -832,7 +832,7 @@ class Session:
         r = self.reply
         new_line = self.line_item is None and not self.line_done
         if (new_line and r is not None and not r.closed and "partial" in self.cfg.barge_signals
-                and r.in_reply_to not in (self.current_user, *self.awaiting_final)):
+                and (r.in_reply_to is None or r.in_reply_to not in (self.current_user, *self.awaiting_final))):
             # The user has started a new line of speech over a reply that is not answering the caption still in flight: the first caption is a second barge-in signal
             # (the energy VAD and the model's own yield are the others; whichever comes first cuts, the rest find it closed).
             await self._cut(r, "partial", "incomplete", barge=True)
