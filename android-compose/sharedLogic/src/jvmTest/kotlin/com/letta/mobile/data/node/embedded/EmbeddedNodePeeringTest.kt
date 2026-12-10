@@ -12,6 +12,7 @@ import com.letta.mobile.data.node.NodePorts
 import com.letta.mobile.data.node.carrier.NodeCredential
 import com.letta.mobile.data.node.carrier.NodeOpenRequest
 import com.letta.mobile.data.node.carrier.NodeSession
+import com.letta.mobile.data.repository.iroh.AdminRpcMethod
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -67,13 +68,13 @@ class EmbeddedNodePeeringTest {
         }
     }
 
-    private fun host(peers: EmbeddedNodePeers, keyPath: String? = keyFile.path) = EmbeddedNodeHost(
+    private fun host(peers: EmbeddedNodePeers, key: File? = keyFile) = EmbeddedNodeHost(
         EmbeddedNodeSpec(
             config = {
                 NodeConfig(
                     modelExposureFile = File(stateDir, "model-exposure.json").path,
                     requestTimeoutMs = 1_000,
-                    endpoint = NodeEndpointConfig(bindAddr = "127.0.0.1:0", secretKeyPath = keyPath, relay = IrohRelayConfig.Disabled),
+                    endpoint = NodeEndpointConfig(bindAddr = "127.0.0.1:0", secretKeyPath = key?.path, relay = IrohRelayConfig.Disabled),
                 )
             },
             ports = NodePorts(httpClients = JvmAppServerHttpClients, log = log),
@@ -96,10 +97,10 @@ class EmbeddedNodePeeringTest {
         val shell = open(host(EmbeddedNodePeers.Paired))
         val claim = fixture.getValue("claim").jsonObject
         val fresh = claim.getValue("on_a_fresh_node").jsonObject
-        assertEquals(fresh.getValue("result"), call(shell, fresh.text("method"), null), "a fresh node has nobody paired")
+        assertEquals(fresh.getValue("result"), call(shell, fresh.method(), null), "a fresh node has nobody paired")
 
         val mint = claim.getValue("mint").jsonObject
-        val minted = call(shell, mint.text("method"), mint.getValue("params").jsonObject).jsonObject
+        val minted = call(shell, mint.method(), mint.getValue("params").jsonObject).jsonObject
         for (key in mint.getValue("result_has").jsonArray.map { it.jsonPrimitive.content }) {
             assertTrue(key in minted, "the minted invite carries $key: ${minted.keys}")
         }
@@ -109,13 +110,14 @@ class EmbeddedNodePeeringTest {
         val envelope = assertNotNull(PairQrEnvelope.decode(qr), "the code decodes")
         assertEquals(ownNodeId(), envelope.nodeIdHex, "the code names the node's own identity, the key in its state directory")
         assertEquals(minted.text("invite"), envelope.signedSecret)
-        assertTrue(File(stateDir, fixture.files("invite_store")).isFile, "the pending invite is kept in the node's state")
+        val inviteStore = File(stateDir, fixture.getValue("files").jsonObject.text("invite_store"))
+        assertTrue(inviteStore.isFile, "the pending invite is kept in the node's state")
     }
 
     @Test
     fun theNodeBindsItsOwnIdentityForPairedDevicesWithoutHoldingTheShell() = scenario {
         open(host(EmbeddedNodePeers.Paired))
-        awaitLine("peers: paired devices reach this node as ${ownNodeId()}")
+        awaitReachable()
         assertTrue(lines.none { it.startsWith("ERROR peers:") }, "$lines")
     }
 
@@ -123,18 +125,18 @@ class EmbeddedNodePeeringTest {
     fun pairingsAndInvitesOutliveAGeneration() = scenario {
         val node = host(EmbeddedNodePeers.Paired)
         val mint = fixture.getValue("claim").jsonObject.getValue("mint").jsonObject
-        val inviteId = call(open(node), mint.text("method"), mint.getValue("params").jsonObject).jsonObject.text("invite_id")
-        awaitLine("peers: paired devices reach this node as ${ownNodeId()}")
+        val inviteId = call(open(node), mint.method(), mint.getValue("params").jsonObject).jsonObject.text("invite_id")
+        awaitReachable()
         node.restart()
 
-        val pending = call(open(node), "pair.invite.list", null).jsonArray.map { it.jsonObject.text("invite_id") }
+        val pending = call(open(node), INVITE_LIST, null).jsonArray.map { it.jsonObject.text("invite_id") }
         assertEquals(listOf(inviteId), pending, "the next generation keeps the invite")
-        awaitLine("peers: paired devices reach this node as ${ownNodeId()}", times = 2)
+        awaitReachable(times = 2)
     }
 
     @Test
     fun aNodeOfferedToNobodyHasNoPairingAndNoIdentity() = scenario {
-        val shell = open(host(EmbeddedNodePeers.None, keyPath = null))
+        val shell = open(host(EmbeddedNodePeers.None, key = null))
         val reply = shell.adminRpc("pair.invite.create", null).json
         assertEquals(false, reply["success"]?.jsonPrimitive?.boolean, "$reply")
         assertFalse(keyFile.exists(), "a node nobody reaches never creates an identity")
@@ -143,14 +145,16 @@ class EmbeddedNodePeeringTest {
 
     @Test
     fun aNodeOfferedToPairedDevicesWithoutItsOwnKeyIsRefused() = scenario {
-        val refused = runCatching { open(host(EmbeddedNodePeers.Paired, keyPath = null)) }.exceptionOrNull()
+        val refused = runCatching { open(host(EmbeddedNodePeers.Paired, key = null)) }.exceptionOrNull()
         val messages = generateSequence(refused) { it.cause }.mapNotNull { it.message }.toList()
         assertTrue(messages.any { "identity key" in it }, "the generation refuses to start: $messages")
     }
 
     private fun ownNodeId(): String = IrohNodeIdentity.nodeIdHexFromSecretBytes(keyFile.readBytes())
 
-    private suspend fun awaitLine(line: String, times: Int = 1) {
+    /** Waits until the node has logged [times] binds of its own identity for paired devices, failing on a failed bind. */
+    private suspend fun awaitReachable(times: Int = 1) {
+        val line = "peers: paired devices reach this node as ${ownNodeId()}"
         while (lines.count { it == line } < times) {
             assertTrue(lines.none { it.startsWith("ERROR peers:") }, "$lines")
             delay(POLL)
@@ -160,19 +164,20 @@ class EmbeddedNodePeeringTest {
     private suspend fun open(node: EmbeddedNodeHost): NodeSession =
         NodeSession.open(node, NodeOpenRequest(EmbeddedNodeHost.ADDRESS, NodeCredential.CarrierIdentity), scope)
 
-    private suspend fun call(session: NodeSession, method: String, params: JsonObject?): kotlinx.serialization.json.JsonElement {
-        val reply = session.adminRpc(method, params).json
+    private suspend fun call(session: NodeSession, method: AdminRpcMethod, params: JsonObject?): kotlinx.serialization.json.JsonElement {
+        val reply = session.adminRpc(method.value, params).json
         assertEquals(true, reply["success"]?.jsonPrimitive?.boolean, "$method: $reply")
         return reply["result"] ?: JsonArray(emptyList())
     }
 
     private fun JsonObject.text(key: String): String = (getValue(key) as JsonPrimitive).content
 
-    private fun JsonObject.files(key: String): String = getValue("files").jsonObject.text(key)
+    private fun JsonObject.method(): AdminRpcMethod = AdminRpcMethod(text("method"))
 
     private fun scenario(body: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(TIMEOUT) { body() } }
 
     private companion object {
+        val INVITE_LIST = AdminRpcMethod("pair.invite.list")
         val TIMEOUT = 30.seconds
         val POLL = 50.milliseconds
     }
