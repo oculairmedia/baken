@@ -26,7 +26,9 @@ use core_node::{
 };
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, NodeId};
-use core_store::{BlobHash, EntryHash, MemoryStore, PayloadState, Store, StoreError, StoredEntry};
+use core_store::{
+    BlobHash, EntryHash, LogId, MemoryStore, PayloadState, Store, StoreError, StoredEntry,
+};
 use futures::{SinkExt as _, StreamExt as _};
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
@@ -155,20 +157,18 @@ fn big_put(fill: u8, size: usize) -> Payload {
 /// `forge`, the blob area already holds other bytes of the same length under the put's hash (a
 /// corrupted disk); the append keeps them. Returns the put's entry hash and payload bytes.
 fn write_log(store: &MemoryStore, agent: &str, fill: u8, forge: bool) -> (EntryHash, Vec<u8>) {
-    write_sized_log(store, agent, fill, MAX_INLINE_PAYLOAD + 8_192, forge)
+    write_put(
+        store,
+        agent,
+        &big_put(fill, MAX_INLINE_PAYLOAD + 8_192),
+        forge,
+    )
 }
 
-fn write_sized_log(
-    store: &MemoryStore,
-    agent: &str,
-    fill: u8,
-    size: usize,
-    forge: bool,
-) -> (EntryHash, Vec<u8>) {
+fn write_put(store: &MemoryStore, agent: &str, put: &Payload, forge: bool) -> (EntryHash, Vec<u8>) {
     let agent = AgentId::new(agent);
     let judge = StructuralJudge;
     let log = AgentLog::new(core_log::hashes::log_id(&agent), &judge);
-    let put = big_put(fill, size);
     let bytes = put.encode();
     let entry = store
         .write(|txn| {
@@ -188,39 +188,50 @@ fn write_sized_log(
                 uncertain: Vec::new(),
             };
             log.genesis(txn, &key(1), open, 1_000)?;
-            log.append(txn, &key(1), &put, 1_001)
+            log.append(txn, &key(1), put, 1_001)
         })
         .expect("write log");
     (entry.hash(), bytes)
 }
 
-/// Copies `agent`'s log from `from` into `to` the way replication delivers it, every payload above
-/// `MAX_INLINE_PAYLOAD` by hash: `to` holds the entries and lacks those payloads.
-fn copy_by_hash(from: &MemoryStore, to: &MemoryStore, agent: &str) {
-    let log_id = core_log::hashes::log_id(&AgentId::new(agent));
-    let entries = from
+/// Every entry of `log_id` on `store`, with its payload when the store holds it.
+fn entries_with_payloads(
+    store: &MemoryStore,
+    log_id: &LogId,
+) -> Vec<(StoredEntry, Option<Vec<u8>>)> {
+    store
         .read(|txn| {
             let mut out = Vec::new();
-            for segment in txn.segments(&log_id)? {
-                for entry in txn.segment_entries(&log_id, &segment.epoch, 0, usize::MAX)? {
+            for segment in txn.segments(log_id)? {
+                for entry in txn.segment_entries(log_id, &segment.epoch, 0, usize::MAX)? {
                     let payload = txn.blob(&entry.payload_hash)?;
                     out.push((entry, payload));
                 }
             }
             Ok::<_, StoreError>(out)
         })
-        .expect("read log");
+        .expect("read log")
+}
+
+/// How replication delivers `entry`: by hash above `MAX_INLINE_PAYLOAD`, else inline.
+fn as_replicated(entry: &StoredEntry, payload: Option<&[u8]>) -> Incoming {
+    if entry.payload_len > MAX_INLINE_PAYLOAD as u64 {
+        return Incoming::ByHash;
+    }
+    Incoming::Inline(payload.expect("payload").to_vec())
+}
+
+/// Copies `agent`'s log from `from` into `to` the way replication delivers it, every payload above
+/// `MAX_INLINE_PAYLOAD` by hash: `to` holds the entries and lacks those payloads.
+fn copy_by_hash(from: &MemoryStore, to: &MemoryStore, agent: &str) {
+    let log_id = core_log::hashes::log_id(&AgentId::new(agent));
+    let entries = entries_with_payloads(from, &log_id);
     let judge = StructuralJudge;
     let log = AgentLog::new(log_id, &judge);
     to.write(|txn| {
         for (entry, payload) in &entries {
             let signed = SignedEntry::from_stored(entry).expect("header");
-            let incoming = if entry.payload_len > MAX_INLINE_PAYLOAD as u64 {
-                Incoming::ByHash
-            } else {
-                Incoming::Inline(payload.clone().expect("payload"))
-            };
-            log.receive(txn, &signed, &incoming)?;
+            log.receive(txn, &signed, &as_replicated(entry, payload.as_deref()))?;
         }
         Ok::<_, LogError>(())
     })
@@ -330,7 +341,8 @@ async fn the_responder_answers_bad_request_not_found_and_busy_over_the_wire() {
     let ops = membership();
     let a = start_node(1, temp.path(), &network, &ops).await;
     // Far larger than the stream buffers, so a reader that stops reading stalls the responder.
-    let (_, bytes) = write_sized_log(a.store(), "agent-huge", 0x11, 4 * 1024 * 1024, false);
+    let huge = big_put(0x11, 4 * 1024 * 1024);
+    let (_, bytes) = write_put(a.store(), "agent-huge", &huge, false);
     let hash = core_log::hashes::payload_hash(&bytes);
     let len = bytes.len() as u64;
 

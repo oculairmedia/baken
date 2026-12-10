@@ -256,26 +256,33 @@ impl<S: Store + 'static> Inner<S> {
     /// `payload_refs > 0`), through the same checks as a fetched payload. `true` when the entry's
     /// payload is held afterwards, whether by this call or before it.
     fn attach_local(self: &Arc<Self>, entry: &StoredEntry) -> bool {
-        let local = self.store.read(|txn| {
-            Ok::<_, core_store::StoreError>(match txn.entry(&entry.entry_hash)? {
-                Some(current) if current.payload_state == PayloadState::Missing => {
-                    blob::lookup(txn, &entry.payload_hash)?.map_or(Local::Absent, Local::Copy)
-                }
-                Some(_) => Local::Held,
-                None => Local::Absent,
-            })
-        });
-        match local {
+        match self.local_copy(entry) {
             Ok(Local::Held) => true,
-            Ok(Local::Copy(bytes)) => {
-                let attached = self.attach_fetched(entry, bytes).is_ok();
-                if attached {
-                    self.notify_log(entry.log_id);
-                }
-                attached
-            }
+            Ok(Local::Copy(bytes)) => self.attach_and_notify(entry, bytes),
             Ok(Local::Absent) | Err(_) => false,
         }
+    }
+
+    /// What the store holds for `entry`'s payload.
+    fn local_copy(&self, entry: &StoredEntry) -> Result<Local, core_store::StoreError> {
+        self.store.read(|txn| {
+            let Some(current) = txn.entry(&entry.entry_hash)? else {
+                return Ok(Local::Absent);
+            };
+            if current.payload_state != PayloadState::Missing {
+                return Ok(Local::Held);
+            }
+            Ok(blob::lookup(txn, &entry.payload_hash)?.map_or(Local::Absent, Local::Copy))
+        })
+    }
+
+    /// Attaches `bytes` as `entry`'s payload; on success the log's actor re-evaluates.
+    fn attach_and_notify(self: &Arc<Self>, entry: &StoredEntry, bytes: Vec<u8>) -> bool {
+        let attached = self.attach_fetched(entry, bytes).is_ok();
+        if attached {
+            self.notify_log(entry.log_id);
+        }
+        attached
     }
 
     fn known_peers(&self) -> Vec<NodeId> {
