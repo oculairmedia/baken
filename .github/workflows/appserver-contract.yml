@@ -11,6 +11,7 @@ on:
       - ".github/workflows/appserver-contract.yml"
       - "scripts/appserver/**"
       - "android-compose/sharedLogic/src/jvmTest/resources/appserver/**"
+      - "docs/reference/contracts/teleport-v1/**"
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:

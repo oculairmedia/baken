@@ -60,7 +60,8 @@ internal suspend fun IrohNodeConnection.controlFrame(frameJson: String): String?
     }
 }
 
-private fun refusingController(): AppServerController = AppServerController::class.java.cast(
+/** An App Server controller that fails on every call: a frame that reaches a turn or the App Server fails loudly. */
+internal fun refusingController(): AppServerController = AppServerController::class.java.cast(
     Proxy.newProxyInstance(AppServerController::class.java.classLoader, arrayOf(AppServerController::class.java)) { proxy, method, args ->
         when (method.name) {
             "toString" -> "RefusingController"
