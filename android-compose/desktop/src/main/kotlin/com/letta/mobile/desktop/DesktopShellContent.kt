@@ -42,7 +42,6 @@ import com.letta.mobile.ui.shell.workspace.LettaShellWorkspace
 import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceHost
 import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceSlots
 import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceState
-import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.shell.workspace.LocalShellTaskRegistry
 import com.letta.mobile.ui.shell.workspace.ShellWindowChrome
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceDrawer
@@ -81,14 +80,12 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
     val shortcuts = rememberDesktopShortcuts(context, frame)
     val dialogs = rememberDesktopFileDialogs()
     val onWindowWidthChanged: (Float) -> Unit = { if (phone == null) layout.controller.dispatch(ShellLayoutEvent.WindowWidthChanged(it)) }
-    val members = LocalDesktopCoreIdentity.current?.members?.collectAsState()?.value
     CompositionLocalProvider(
         LocalDesktopPermissionModeSettings provides context.core.bootstrap.dataBindings.permissionModeSettings,
         LocalAttentionPrefs provides context.core.attentionPrefs,
         com.letta.mobile.ui.runtime.LocalAgentDefaults provides context.core.agentDefaults,
         LocalReducedMotion provides layout.reducedMotion,
         LocalShellTaskRegistry provides context.panels.subagents.repository,
-        LocalShellMembers provides members?.model,
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
         PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
