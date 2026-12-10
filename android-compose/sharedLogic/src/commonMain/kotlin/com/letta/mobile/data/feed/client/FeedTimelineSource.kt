@@ -11,6 +11,10 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.LettaMessage
 import com.letta.mobile.data.model.resolveConversationReadTarget
 import com.letta.mobile.data.serialization.LettaJson
+import com.letta.mobile.data.transport.api.HostTurnRecord
+import com.letta.mobile.data.transport.api.RuntimeTurnEventSource
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.runtime.RunId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import com.letta.mobile.util.runCatchingCancellable
@@ -57,13 +61,16 @@ data class FeedTimelineMetrics(
  * [ConversationFeedWire.PUSH_CAPABILITY] ([isAvailable]); against any other the caller keeps the path it had. [sink] receives
  * every message an applied entry carries, for a consumer that writes them into its own timeline instead of drawing [rows].
  * [conversation] is the id the client views the conversation by; an agent's default conversation is viewed by its
- * `conv-default-<agent>` alias, which is how the host knows whom to push to.
+ * `conv-default-<agent>` alias, which is how the host knows whom to push to. [turns] is told, after every applied frame and
+ * the last page of every read, which turns the journal shows the host running and which of those have closed since: how a
+ * client that attaches mid-turn shows that turn as running and can stop it.
  */
 class FeedTimelineSource(
     private val link: FeedLink,
     agent: AgentId,
     conversation: ConversationId,
     private val scope: CoroutineScope,
+    private val turns: RuntimeTurnEventSource? = null,
     private val sink: suspend (LettaMessage) -> Unit = {},
 ) {
     private val agentId = agent
@@ -71,6 +78,7 @@ class FeedTimelineSource(
     private val journalConversation = resolveConversationReadTarget(conversation)?.first ?: conversation
     private val follower = FeedFollower()
     private val projector = FeedRowProjector(agent, journalConversation)
+    private val openTurns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journalConversation.value))
     private val events = Channel<Event>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
@@ -124,6 +132,7 @@ class FeedTimelineSource(
                 bump { it.copy(framesApplied = it.framesApplied + 1) }
                 outcome.entries.forEach { apply(it) }
                 publish(replaced = false)
+                reportTurns(complete = true)
                 follower.cursor?.let(flight::applied)
             }
             FeedFrameOutcome.Stale -> Unit
@@ -146,9 +155,13 @@ class FeedTimelineSource(
         while (more) {
             val page = read() ?: return
             val outcome = follower.onPage(page)
-            if (outcome.replaced) projector.reset()
+            if (outcome.replaced) {
+                projector.reset()
+                openTurns.reset()
+            }
             outcome.entries.forEach { apply(it) }
             publish(replaced = outcome.replaced)
+            reportTurns(complete = !outcome.hasMore)
             more = outcome.hasMore
             flight.page(page)
         }
@@ -181,7 +194,15 @@ class FeedTimelineSource(
 
     private suspend fun apply(entry: FeedDelta) {
         flight.entry(entry)
+        openTurns.apply(entry)
         projector.apply(entry).forEach { sink(it) }
+    }
+
+    private fun reportTurns(complete: Boolean) {
+        val target = turns ?: return
+        val reports = openTurns.report(complete)
+        if (reports.isEmpty()) return
+        target.reportHostTurns(reports.map { HostTurnRecord(agentId, viewedAs, RunId(it.turn), RunId(it.run), it.state) })
     }
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
@@ -235,10 +256,18 @@ class FeedTimelineSource(
 
         /**
          * The rows a presentation draws for [conversation] over [link] when its host serves and pushes the feed, else null
-         * (the presentation then keeps the ledger). Each call of the result starts one source in the scope it is given.
+         * (the presentation then keeps the ledger). Each call of the result starts one source in the scope it is given, which
+         * reports the conversation's running turns to [turns].
          */
-        fun rowsFor(link: FeedLink, agent: AgentId, conversation: ConversationId): FeedRowsFactory? = when {
-            isAvailable(link) -> { scope -> FeedTimelineSource(link, agent, conversation, scope).also { it.start() }.presented }
+        fun rowsFor(
+            link: FeedLink,
+            agent: AgentId,
+            conversation: ConversationId,
+            turns: RuntimeTurnEventSource? = null,
+        ): FeedRowsFactory? = when {
+            isAvailable(link) -> { scope ->
+                FeedTimelineSource(link, agent, conversation, scope, turns = turns).also { it.start() }.presented
+            }
             else -> null
         }
 

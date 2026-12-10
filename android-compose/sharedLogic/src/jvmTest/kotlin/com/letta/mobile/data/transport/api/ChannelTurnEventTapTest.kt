@@ -5,6 +5,9 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.presence.ActiveTurnPhase
 import com.letta.mobile.data.presence.ActiveTurnRuntimeEvent
 import com.letta.mobile.data.presence.ActiveTurnSession
+import com.letta.mobile.data.presence.ActiveTurnTerminalKind
+import com.letta.mobile.data.runtime.TurnFailureNotices
+import com.letta.mobile.data.session.graph.bindSessionTurns
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.runtime.RunId
 import kotlinx.coroutines.test.runTest
@@ -57,6 +60,31 @@ class ChannelTurnEventTapTest {
         tap.publish(ServerFrame.TurnDone(id = "late", ts = "", turnId = "turn-one", runId = "server-one", status = "completed"))
         assertEquals("turn-two", owner.state.value.runId)
         assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase)
+        detach()
+        session.close()
+    }
+
+    @Test
+    fun onlyAConnectionLostFailureDetachesTheTurnEveryOtherFailureEndsIt() = runTest {
+        val session = ActiveTurnSession(backgroundScope)
+        val tap = ChannelTurnEventTap(logicalRun = { RunId(it.turnId) }, abort = { _, _, _ -> error("No stop pressed") })
+        val detach = bindSessionTurns(session, tap)
+        val owner = session.owner(ConversationId("conversation"), AgentId("agent"))
+        fun start(turn: String) = tap.publish(ServerFrame.TurnStarted(id = "s-$turn", ts = "", agentId = "agent",
+            conversationId = "conversation", turnId = turn, runId = "server-$turn"))
+        fun failed(turn: String) = tap.publish(ServerFrame.TurnDone(id = "d-$turn", ts = "", turnId = turn,
+            runId = "server-$turn", status = "failed"))
+
+        start("one")
+        tap.publish(ServerFrame.Error(id = "e", ts = "", code = TurnFailureNotices.CONNECTION_LOST_KIND,
+            conversationId = "conversation", turnId = "one", runId = "server-one"))
+        failed("one")
+        assertEquals(ActiveTurnPhase.Idle, owner.state.value.phase)
+        assertEquals(ActiveTurnTerminalKind.Detached, owner.outcome.value, "the host still runs a turn whose stream was lost")
+
+        start("two")
+        failed("two")
+        assertEquals(ActiveTurnTerminalKind.Failed, owner.outcome.value, "a failure without a lost stream ends the turn")
         detach()
         session.close()
     }

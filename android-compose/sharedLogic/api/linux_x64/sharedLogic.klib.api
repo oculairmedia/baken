@@ -2844,6 +2844,7 @@ final enum class com.letta.mobile.data.presence/ActiveTurnBoundary : kotlin/Enum
     enum entry Delete // com.letta.mobile.data.presence/ActiveTurnBoundary.Delete|null[0]
     enum entry Interrupt // com.letta.mobile.data.presence/ActiveTurnBoundary.Interrupt|null[0]
     enum entry Progress // com.letta.mobile.data.presence/ActiveTurnBoundary.Progress|null[0]
+    enum entry Reopen // com.letta.mobile.data.presence/ActiveTurnBoundary.Reopen|null[0]
     enum entry Start // com.letta.mobile.data.presence/ActiveTurnBoundary.Start|null[0]
     enum entry Terminal // com.letta.mobile.data.presence/ActiveTurnBoundary.Terminal|null[0]
 
@@ -2881,6 +2882,7 @@ final enum class com.letta.mobile.data.presence/ActiveTurnPhase : kotlin/Enum<co
 final enum class com.letta.mobile.data.presence/ActiveTurnTerminalKind : kotlin/Enum<com.letta.mobile.data.presence/ActiveTurnTerminalKind> { // com.letta.mobile.data.presence/ActiveTurnTerminalKind|null[0]
     enum entry Cancelled // com.letta.mobile.data.presence/ActiveTurnTerminalKind.Cancelled|null[0]
     enum entry Deleted // com.letta.mobile.data.presence/ActiveTurnTerminalKind.Deleted|null[0]
+    enum entry Detached // com.letta.mobile.data.presence/ActiveTurnTerminalKind.Detached|null[0]
     enum entry Failed // com.letta.mobile.data.presence/ActiveTurnTerminalKind.Failed|null[0]
     enum entry Finished // com.letta.mobile.data.presence/ActiveTurnTerminalKind.Finished|null[0]
     enum entry LocalClear // com.letta.mobile.data.presence/ActiveTurnTerminalKind.LocalClear|null[0]
@@ -4384,6 +4386,20 @@ final enum class com.letta.mobile.data.tooloutput/JsonRootKind : kotlin/Enum<com
 
     final fun valueOf(kotlin/String): com.letta.mobile.data.tooloutput/JsonRootKind // com.letta.mobile.data.tooloutput/JsonRootKind.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<com.letta.mobile.data.tooloutput/JsonRootKind> // com.letta.mobile.data.tooloutput/JsonRootKind.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.transport.api/HostTurnState : kotlin/Enum<com.letta.mobile.data.transport.api/HostTurnState> { // com.letta.mobile.data.transport.api/HostTurnState|null[0]
+    enum entry Cancelled // com.letta.mobile.data.transport.api/HostTurnState.Cancelled|null[0]
+    enum entry Failed // com.letta.mobile.data.transport.api/HostTurnState.Failed|null[0]
+    enum entry Finished // com.letta.mobile.data.transport.api/HostTurnState.Finished|null[0]
+    enum entry Open // com.letta.mobile.data.transport.api/HostTurnState.Open|null[0]
+    enum entry Unobserved // com.letta.mobile.data.transport.api/HostTurnState.Unobserved|null[0]
+
+    final val entries // com.letta.mobile.data.transport.api/HostTurnState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.transport.api/HostTurnState> // com.letta.mobile.data.transport.api/HostTurnState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.transport.api/HostTurnState // com.letta.mobile.data.transport.api/HostTurnState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.transport.api/HostTurnState> // com.letta.mobile.data.transport.api/HostTurnState.values|values#static(){}[0]
 }
 
 final enum class com.letta.mobile.data.transport.appserver/AppServerChannel : kotlin/Enum<com.letta.mobile.data.transport.appserver/AppServerChannel> { // com.letta.mobile.data.transport.appserver/AppServerChannel|null[0]
@@ -8667,7 +8683,9 @@ abstract interface com.letta.mobile.data.transport.api/RedialAwareChannelTranspo
 }
 
 abstract interface com.letta.mobile.data.transport.api/RuntimeTurnEventSource { // com.letta.mobile.data.transport.api/RuntimeTurnEventSource|null[0]
+    abstract fun observeHostTurns(kotlin/Function1<com.letta.mobile.data.transport.api/HostTurnRecord, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.transport.api/RuntimeTurnEventSource.observeHostTurns|observeHostTurns(kotlin.Function1<com.letta.mobile.data.transport.api.HostTurnRecord,kotlin.Unit>){}[0]
     abstract fun observeTurns(kotlin/Function3<com.letta.mobile.runtime/RuntimeEventDraft, com.letta.mobile.runtime/RunId, com.letta.mobile.runtime/RunId?, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.transport.api/RuntimeTurnEventSource.observeTurns|observeTurns(kotlin.Function3<com.letta.mobile.runtime.RuntimeEventDraft,com.letta.mobile.runtime.RunId,com.letta.mobile.runtime.RunId?,kotlin.Unit>){}[0]
+    abstract fun reportHostTurns(kotlin.collections/List<com.letta.mobile.data.transport.api/HostTurnRecord>) // com.letta.mobile.data.transport.api/RuntimeTurnEventSource.reportHostTurns|reportHostTurns(kotlin.collections.List<com.letta.mobile.data.transport.api.HostTurnRecord>){}[0]
     abstract suspend fun abortExact(com.letta.mobile.data.model/AgentId, com.letta.mobile.runtime/ConversationId, com.letta.mobile.runtime/RunId): kotlin/Boolean // com.letta.mobile.data.transport.api/RuntimeTurnEventSource.abortExact|abortExact(com.letta.mobile.data.model.AgentId;com.letta.mobile.runtime.ConversationId;com.letta.mobile.runtime.RunId){}[0]
 }
 
@@ -45199,7 +45217,7 @@ final class com.letta.mobile.data.feed.client/FeedTimelineMetrics { // com.letta
 }
 
 final class com.letta.mobile.data.feed.client/FeedTimelineSource { // com.letta.mobile.data.feed.client/FeedTimelineSource|null[0]
-    constructor <init>(com.letta.mobile.data.feed.client/FeedLink, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlinx.coroutines/CoroutineScope, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/LettaMessage, kotlin/Unit> = ...) // com.letta.mobile.data.feed.client/FeedTimelineSource.<init>|<init>(com.letta.mobile.data.feed.client.FeedLink;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlinx.coroutines.CoroutineScope;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.LettaMessage,kotlin.Unit>){}[0]
+    constructor <init>(com.letta.mobile.data.feed.client/FeedLink, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlinx.coroutines/CoroutineScope, com.letta.mobile.data.transport.api/RuntimeTurnEventSource? = ..., kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/LettaMessage, kotlin/Unit> = ...) // com.letta.mobile.data.feed.client/FeedTimelineSource.<init>|<init>(com.letta.mobile.data.feed.client.FeedLink;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlinx.coroutines.CoroutineScope;com.letta.mobile.data.transport.api.RuntimeTurnEventSource?;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.LettaMessage,kotlin.Unit>){}[0]
 
     final val cursor // com.letta.mobile.data.feed.client/FeedTimelineSource.cursor|{}cursor[0]
         final fun <get-cursor>(): com.letta.mobile.data.feed.wire/FeedCursor? // com.letta.mobile.data.feed.client/FeedTimelineSource.cursor.<get-cursor>|<get-cursor>(){}[0]
@@ -45215,7 +45233,7 @@ final class com.letta.mobile.data.feed.client/FeedTimelineSource { // com.letta.
 
     final object Companion { // com.letta.mobile.data.feed.client/FeedTimelineSource.Companion|null[0]
         final fun isAvailable(com.letta.mobile.data.feed.client/FeedLink): kotlin/Boolean // com.letta.mobile.data.feed.client/FeedTimelineSource.Companion.isAvailable|isAvailable(com.letta.mobile.data.feed.client.FeedLink){}[0]
-        final fun rowsFor(com.letta.mobile.data.feed.client/FeedLink, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Function1<kotlinx.coroutines/CoroutineScope, kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.chat.projection/ChatRenderItem>?>>? // com.letta.mobile.data.feed.client/FeedTimelineSource.Companion.rowsFor|rowsFor(com.letta.mobile.data.feed.client.FeedLink;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
+        final fun rowsFor(com.letta.mobile.data.feed.client/FeedLink, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.transport.api/RuntimeTurnEventSource? = ...): kotlin/Function1<kotlinx.coroutines/CoroutineScope, kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.chat.projection/ChatRenderItem>?>>? // com.letta.mobile.data.feed.client/FeedTimelineSource.Companion.rowsFor|rowsFor(com.letta.mobile.data.feed.client.FeedLink;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.transport.api.RuntimeTurnEventSource?){}[0]
     }
 }
 
@@ -61302,12 +61320,32 @@ final class com.letta.mobile.data.presence/ActiveTurnCoordinator { // com.letta.
 
     final fun awaitApproval(com.letta.mobile.data.presence/ActiveTurnIdentity, com.letta.mobile.data.presence/ActiveTurnApproval) // com.letta.mobile.data.presence/ActiveTurnCoordinator.awaitApproval|awaitApproval(com.letta.mobile.data.presence.ActiveTurnIdentity;com.letta.mobile.data.presence.ActiveTurnApproval){}[0]
     final fun delete() // com.letta.mobile.data.presence/ActiveTurnCoordinator.delete|delete(){}[0]
+    final fun detach(com.letta.mobile.data.presence/ActiveTurnIdentity) // com.letta.mobile.data.presence/ActiveTurnCoordinator.detach|detach(com.letta.mobile.data.presence.ActiveTurnIdentity){}[0]
     final fun interrupt(com.letta.mobile.data.presence/ActiveTurnIdentity, kotlin/String, kotlin.coroutines/SuspendFunction0<kotlin/Boolean>) // com.letta.mobile.data.presence/ActiveTurnCoordinator.interrupt|interrupt(com.letta.mobile.data.presence.ActiveTurnIdentity;kotlin.String;kotlin.coroutines.SuspendFunction0<kotlin.Boolean>){}[0]
     final fun progress(com.letta.mobile.data.presence/ActiveTurnIdentity, kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/Int? = ...) // com.letta.mobile.data.presence/ActiveTurnCoordinator.progress|progress(com.letta.mobile.data.presence.ActiveTurnIdentity;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.Int?){}[0]
     final fun start(com.letta.mobile.data.presence/ActiveTurnIdentity) // com.letta.mobile.data.presence/ActiveTurnCoordinator.start|start(com.letta.mobile.data.presence.ActiveTurnIdentity){}[0]
     final fun terminate(com.letta.mobile.data.presence/ActiveTurnIdentity, com.letta.mobile.data.presence/ActiveTurnTerminalKind) // com.letta.mobile.data.presence/ActiveTurnCoordinator.terminate|terminate(com.letta.mobile.data.presence.ActiveTurnIdentity;com.letta.mobile.data.presence.ActiveTurnTerminalKind){}[0]
     final suspend fun submitApproval(com.letta.mobile.data.presence/ActiveTurnIdentity, com.letta.mobile.runtime/ToolApprovalId, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.presence/ActiveTurnCoordinator.submitApproval|submitApproval(com.letta.mobile.data.presence.ActiveTurnIdentity;com.letta.mobile.runtime.ToolApprovalId;kotlin.Boolean){}[0]
     final suspend fun submitApproval(com.letta.mobile.runtime/ToolApprovalId, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.presence/ActiveTurnCoordinator.submitApproval|submitApproval(com.letta.mobile.runtime.ToolApprovalId;kotlin.Boolean){}[0]
+}
+
+final class com.letta.mobile.data.presence/ActiveTurnHostReport { // com.letta.mobile.data.presence/ActiveTurnHostReport|null[0]
+    constructor <init>(com.letta.mobile.runtime/RunId, com.letta.mobile.runtime/RunId, com.letta.mobile.data.presence/ActiveTurnTerminalKind?) // com.letta.mobile.data.presence/ActiveTurnHostReport.<init>|<init>(com.letta.mobile.runtime.RunId;com.letta.mobile.runtime.RunId;com.letta.mobile.data.presence.ActiveTurnTerminalKind?){}[0]
+
+    final val ended // com.letta.mobile.data.presence/ActiveTurnHostReport.ended|{}ended[0]
+        final fun <get-ended>(): com.letta.mobile.data.presence/ActiveTurnTerminalKind? // com.letta.mobile.data.presence/ActiveTurnHostReport.ended.<get-ended>|<get-ended>(){}[0]
+    final val logicalRunId // com.letta.mobile.data.presence/ActiveTurnHostReport.logicalRunId|{}logicalRunId[0]
+        final fun <get-logicalRunId>(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.presence/ActiveTurnHostReport.logicalRunId.<get-logicalRunId>|<get-logicalRunId>(){}[0]
+    final val serverRunId // com.letta.mobile.data.presence/ActiveTurnHostReport.serverRunId|{}serverRunId[0]
+        final fun <get-serverRunId>(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.presence/ActiveTurnHostReport.serverRunId.<get-serverRunId>|<get-serverRunId>(){}[0]
+
+    final fun component1(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.presence/ActiveTurnHostReport.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.presence/ActiveTurnHostReport.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.data.presence/ActiveTurnTerminalKind? // com.letta.mobile.data.presence/ActiveTurnHostReport.component3|component3(){}[0]
+    final fun copy(com.letta.mobile.runtime/RunId = ..., com.letta.mobile.runtime/RunId = ..., com.letta.mobile.data.presence/ActiveTurnTerminalKind? = ...): com.letta.mobile.data.presence/ActiveTurnHostReport // com.letta.mobile.data.presence/ActiveTurnHostReport.copy|copy(com.letta.mobile.runtime.RunId;com.letta.mobile.runtime.RunId;com.letta.mobile.data.presence.ActiveTurnTerminalKind?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.presence/ActiveTurnHostReport.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.presence/ActiveTurnHostReport.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.presence/ActiveTurnHostReport.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.presence/ActiveTurnIdentity { // com.letta.mobile.data.presence/ActiveTurnIdentity|null[0]
@@ -61363,6 +61401,7 @@ final class com.letta.mobile.data.presence/ActiveTurnSession : kotlin/AutoClosea
     final fun close() // com.letta.mobile.data.presence/ActiveTurnSession.close|close(){}[0]
     final fun delete(com.letta.mobile.data.model/ConversationId): kotlin/Unit? // com.letta.mobile.data.presence/ActiveTurnSession.delete|delete(com.letta.mobile.data.model.ConversationId){}[0]
     final fun onEvent(com.letta.mobile.data.presence/ActiveTurnRuntimeEvent) // com.letta.mobile.data.presence/ActiveTurnSession.onEvent|onEvent(com.letta.mobile.data.presence.ActiveTurnRuntimeEvent){}[0]
+    final fun onHostTurn(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.presence/ActiveTurnHostReport) // com.letta.mobile.data.presence/ActiveTurnSession.onHostTurn|onHostTurn(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.presence.ActiveTurnHostReport){}[0]
     final fun owner(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.presence/ActiveTurnCoordinator // com.letta.mobile.data.presence/ActiveTurnSession.owner|owner(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId){}[0]
     final fun start(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.presence/ActiveTurnIdentity) // com.letta.mobile.data.presence/ActiveTurnSession.start|start(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.presence.ActiveTurnIdentity){}[0]
     final fun terminate(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.presence/ActiveTurnIdentity, com.letta.mobile.data.presence/ActiveTurnTerminalKind) // com.letta.mobile.data.presence/ActiveTurnSession.terminate|terminate(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.presence.ActiveTurnIdentity;com.letta.mobile.data.presence.ActiveTurnTerminalKind){}[0]
@@ -72987,6 +73026,31 @@ final class com.letta.mobile.data.transport.api/FrameCollectorOverflowIncident {
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/FrameCollectorOverflowIncident.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/FrameCollectorOverflowIncident.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/FrameCollectorOverflowIncident.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.transport.api/HostTurnRecord { // com.letta.mobile.data.transport.api/HostTurnRecord|null[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.runtime/RunId, com.letta.mobile.runtime/RunId, com.letta.mobile.data.transport.api/HostTurnState) // com.letta.mobile.data.transport.api/HostTurnRecord.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.runtime.RunId;com.letta.mobile.runtime.RunId;com.letta.mobile.data.transport.api.HostTurnState){}[0]
+
+    final val agentId // com.letta.mobile.data.transport.api/HostTurnRecord.agentId|{}agentId[0]
+        final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.transport.api/HostTurnRecord.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val conversationId // com.letta.mobile.data.transport.api/HostTurnRecord.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.transport.api/HostTurnRecord.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val logicalRunId // com.letta.mobile.data.transport.api/HostTurnRecord.logicalRunId|{}logicalRunId[0]
+        final fun <get-logicalRunId>(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.transport.api/HostTurnRecord.logicalRunId.<get-logicalRunId>|<get-logicalRunId>(){}[0]
+    final val serverRunId // com.letta.mobile.data.transport.api/HostTurnRecord.serverRunId|{}serverRunId[0]
+        final fun <get-serverRunId>(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.transport.api/HostTurnRecord.serverRunId.<get-serverRunId>|<get-serverRunId>(){}[0]
+    final val state // com.letta.mobile.data.transport.api/HostTurnRecord.state|{}state[0]
+        final fun <get-state>(): com.letta.mobile.data.transport.api/HostTurnState // com.letta.mobile.data.transport.api/HostTurnRecord.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.transport.api/HostTurnRecord.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.transport.api/HostTurnRecord.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.transport.api/HostTurnRecord.component3|component3(){}[0]
+    final fun component4(): com.letta.mobile.runtime/RunId // com.letta.mobile.data.transport.api/HostTurnRecord.component4|component4(){}[0]
+    final fun component5(): com.letta.mobile.data.transport.api/HostTurnState // com.letta.mobile.data.transport.api/HostTurnRecord.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.runtime/RunId = ..., com.letta.mobile.runtime/RunId = ..., com.letta.mobile.data.transport.api/HostTurnState = ...): com.letta.mobile.data.transport.api/HostTurnRecord // com.letta.mobile.data.transport.api/HostTurnRecord.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.runtime.RunId;com.letta.mobile.runtime.RunId;com.letta.mobile.data.transport.api.HostTurnState){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/HostTurnRecord.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/HostTurnRecord.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/HostTurnRecord.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.transport.api/RedialWhileTurnActive { // com.letta.mobile.data.transport.api/RedialWhileTurnActive|null[0]
@@ -91070,6 +91134,7 @@ final fun com.letta.mobile.data.schedules.leases/leaseSpan(com.letta.mobile.data
 final fun com.letta.mobile.data.schedules.runs/cronRunRecords(com.letta.mobile.data.transport.appserver/AppServerInboundFrame.CronRunsResponse): kotlin.collections/List<com.letta.mobile.data.schedules/RunRecord> // com.letta.mobile.data.schedules.runs/cronRunRecords|cronRunRecords(com.letta.mobile.data.transport.appserver.AppServerInboundFrame.CronRunsResponse){}[0]
 final fun com.letta.mobile.data.schedules.runs/cronRunRecords(kotlinx.serialization.json/JsonObject?): kotlin.collections/List<com.letta.mobile.data.schedules/RunRecord> // com.letta.mobile.data.schedules.runs/cronRunRecords|cronRunRecords(kotlinx.serialization.json.JsonObject?){}[0]
 final fun com.letta.mobile.data.schedules.runs/leaseRecords(com.letta.mobile.data.transport.appserver/AppServerInboundFrame.AdminRpcResponse): kotlin.collections/List<com.letta.mobile.data.schedules.leases/Lease> // com.letta.mobile.data.schedules.runs/leaseRecords|leaseRecords(com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse){}[0]
+final fun com.letta.mobile.data.session.graph/bindSessionTurns(com.letta.mobile.data.presence/ActiveTurnSession, com.letta.mobile.data.transport.api/RuntimeTurnEventSource): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.session.graph/bindSessionTurns|bindSessionTurns(com.letta.mobile.data.presence.ActiveTurnSession;com.letta.mobile.data.transport.api.RuntimeTurnEventSource){}[0]
 final fun com.letta.mobile.data.session.graph/hostRemoteLettaDescriptor(com.letta.mobile.data.backend/SessionPlatform, com.letta.mobile.data.model/LettaConfig?): com.letta.mobile.runtime/BackendDescriptor // com.letta.mobile.data.session.graph/hostRemoteLettaDescriptor|hostRemoteLettaDescriptor(com.letta.mobile.data.backend.SessionPlatform;com.letta.mobile.data.model.LettaConfig?){}[0]
 final fun com.letta.mobile.data.session.graph/hostServedKind(com.letta.mobile.data.model/LettaConfig?): com.letta.mobile.data.model/BackendKind? // com.letta.mobile.data.session.graph/hostServedKind|hostServedKind(com.letta.mobile.data.model.LettaConfig?){}[0]
 final fun com.letta.mobile.data.session.graph/unservedBrowserSessionStatus(com.letta.mobile.data.model/LettaConfig): com.letta.mobile.data.model/BackendConnectionStatus? // com.letta.mobile.data.session.graph/unservedBrowserSessionStatus|unservedBrowserSessionStatus(com.letta.mobile.data.model.LettaConfig){}[0]
