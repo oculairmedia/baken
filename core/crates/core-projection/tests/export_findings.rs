@@ -103,40 +103,66 @@ fn an_unclassified_path_is_reported_once() {
     let temp = tempfile::tempdir().expect("tempdir");
     let root = temp.path();
     store.write(&Gitoxide, root).expect("write store");
-    let unclassified = value["unclassified"].as_object().expect("unclassified");
-    let mut expected = BTreeSet::new();
-    for (path, finding) in unclassified {
-        write_file(root, &expand(path, &store.agent), b"stray\n").expect("write");
-        expected.insert(expand(finding.as_str().expect("finding"), &store.agent));
+    let strays = strays(&value, &store.agent);
+    for (path, _) in &strays {
+        write_file(root, path, b"stray\n").expect("write");
     }
-    let expected: Vec<String> = expected.into_iter().collect();
+    let expected: Vec<String> = strays
+        .iter()
+        .map(|(_, finding)| finding.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
 
     let mut exporter = exporter(root, &store.agent);
     let batch = exporter.scan().expect("scan");
     assert_eq!(exporter.findings(), expected);
     assert_eq!(exporter.checkpoint(Vec::new(), "p").h1_violations, expected);
-    for payload in &batch.payloads {
-        if let Payload::FilePut { path, .. } = payload {
-            assert_ne!(classify(path), PathClass::Unclassified, "{path} exported");
-        }
-    }
+    let exported_unclassified: Vec<&str> = batch
+        .payloads
+        .iter()
+        .filter_map(|payload| match payload {
+            Payload::FilePut { path, .. } => Some(path.as_str()),
+            _ => None,
+        })
+        .filter(|path| classify(path) == PathClass::Unclassified)
+        .collect();
+    assert!(
+        exported_unclassified.is_empty(),
+        "{exported_unclassified:?}"
+    );
     // Once per path, scan after scan; gone when the path is.
     exporter.scan().expect("rescan");
     assert_eq!(exporter.findings(), expected);
-    for (path, finding) in unclassified {
-        let finding = expand(finding.as_str().expect("finding"), &store.agent);
-        let native = match finding.strip_prefix("U:").and_then(|f| f.strip_suffix('/')) {
-            Some(dir) => layout::to_native(root, dir),
-            None => layout::to_native(root, &expand(path, &store.agent)),
-        };
-        if native.is_dir() {
-            std::fs::remove_dir_all(native).expect("remove dir");
-        } else if native.exists() {
-            std::fs::remove_file(native).expect("remove");
-        }
+    for (path, finding) in &strays {
+        remove_stray(root, path, finding);
     }
     exporter.scan().expect("scan after cleanup");
     assert!(exporter.findings().is_empty(), "{:?}", exporter.findings());
+}
+
+/// The fixture's unclassified paths for `agent`, each with the finding it must produce.
+fn strays(value: &Value, agent: &str) -> Vec<(String, String)> {
+    value["unclassified"]
+        .as_object()
+        .expect("unclassified")
+        .iter()
+        .map(|(path, finding)| {
+            let finding = finding.as_str().expect("finding");
+            (expand(path, agent), expand(finding, agent))
+        })
+        .collect()
+}
+
+/// Removes a stray path, or the whole directory its `U:<dir>/` finding names.
+fn remove_stray(root: &Path, path: &str, finding: &str) {
+    let dir = finding.strip_prefix("U:").and_then(|f| f.strip_suffix('/'));
+    let native = layout::to_native(root, dir.unwrap_or(path));
+    if native.is_dir() {
+        std::fs::remove_dir_all(native).expect("remove dir");
+    } else if native.exists() {
+        std::fs::remove_file(native).expect("remove");
+    }
 }
 
 #[test]
