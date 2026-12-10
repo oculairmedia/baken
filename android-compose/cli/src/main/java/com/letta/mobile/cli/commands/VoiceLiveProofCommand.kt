@@ -12,10 +12,7 @@ import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
 import com.letta.mobile.data.serialization.LettaJson
 import java.io.File
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -156,18 +153,16 @@ internal class VoiceLiveProofCommand : CliktCommand(name = "voice-live-proof") {
         }
     }
 
-    private suspend fun runCalls(dir: File, under: List<BuildUnderTest>) {
+    private suspend fun runCalls(dir: File, under: List<BuildUnderTest>) = coroutineScope {
         val session = LettaJson.persisted.decodeFromString(ProofSession.serializer(), File(dir, SESSION_FILE).readText())
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val peers = under.associateWith { ProofPeer(it, deviceKey(it)) }
         try {
             peers.forEach { (build, peer) -> peer.connect(); check(peer.hasVoiceV2()) { "${build.label} lacks voice v2" }; check(peer.selectDevice()) }
             val plan = CallPlan(under.map { it.label }, clips.split(',').map(String::trim), callsPerCell, extraAttempts)
-            val runner = ProofRun(dir, session, scope, ProofClips(File(clipsDir), secondClip), AdapterHealth(), idleWaitMs.toLong(), adapterJournal)
+            val runner = ProofRun(dir, session, this, ProofClips(File(clipsDir), secondClip), AdapterHealth(), idleWaitMs.toLong(), adapterJournal)
             runner.execute(plan, under.associateBy { it.label }, peers.mapKeys { it.key.label }, onlyCalls)
         } finally {
             peers.values.forEach { it.close() }
-            scope.cancel()
         }
     }
 

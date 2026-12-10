@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class VoiceLiveProofSupportTest {
     @Test fun frameParsingKeepsTypesIdsAndAudioButNoText() {
         val delta = """{"type":"response.audio.delta","response_id":"r1","item_id":"a1","sample_offset":480,"delta":"${Base64.encode(byteArrayOf(9, 8))}"}"""
