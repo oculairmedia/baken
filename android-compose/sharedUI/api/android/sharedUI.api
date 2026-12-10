@@ -2748,10 +2748,6 @@ public final class com/letta/mobile/ui/components/foundation/LettaProgressKt {
 	public static final fun LettaSpinner-9IZ8Weo (Landroidx/compose/ui/Modifier;FJLandroidx/compose/runtime/Composer;II)V
 }
 
-public final class com/letta/mobile/ui/components/foundation/LettaQrCodeKt {
-	public static final fun LettaQrCode (ILkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
-}
-
 public final class com/letta/mobile/ui/components/foundation/LettaRowLabel {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZI)V

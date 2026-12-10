@@ -36,6 +36,7 @@ import com.letta.mobile.ui.components.foundation.LettaSpinner
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaQrCode
+import com.letta.mobile.ui.components.foundation.LettaQrModules
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
 
 /** What the joining device can do from the status card and the scanner. */
@@ -264,5 +265,5 @@ internal fun PairLinkField(enabled: Boolean, onSubmit: (String) -> Unit, onPaste
  */
 @Composable
 fun QrModulesImage(modules: QrModules, modifier: Modifier = Modifier, dimmed: Boolean = false) {
-    LettaQrCode(modules.size, modules::isDark, modifier, dimmed)
+    LettaQrCode(LettaQrModules(modules.size, modules::isDark), modifier, dimmed)
 }

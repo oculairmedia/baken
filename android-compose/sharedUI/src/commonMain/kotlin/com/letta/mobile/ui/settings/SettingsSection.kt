@@ -60,6 +60,7 @@ import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.foundation.LettaCard
 import com.letta.mobile.ui.components.foundation.LettaControlRow
 import com.letta.mobile.ui.components.foundation.LettaQrCode
+import com.letta.mobile.ui.components.foundation.LettaQrModules
 import com.letta.mobile.ui.components.foundation.LettaRowLabel
 import com.letta.mobile.ui.components.foundation.LettaToggleRow
 import com.letta.mobile.ui.components.picker.LettaPicker
@@ -410,8 +411,7 @@ object SettingsScope {
             contentAlignment = Alignment.Center,
         ) {
             LettaQrCode(
-                row.size,
-                row.isDark,
+                LettaQrModules(row.size, row.isDark),
                 Modifier.widthIn(max = LettaDimens.Pane.qrCodeMaxWidth).semantics { contentDescription = row.description },
             )
         }

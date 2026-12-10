@@ -12,11 +12,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -117,24 +117,26 @@ class ShellMembersModuleTest {
             block()
         }
 
-    private fun ComposeUiTest.bounds(tag: String): DpRect = onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun ComposeUiTest.bounds(node: SemanticsMatcher): DpRect = onNode(node, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
-    private fun ComposeUiTest.exists(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.exists(node: SemanticsMatcher) = onAllNodes(node, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun row(key: String) = SettingsSectionTags.ROW_PREFIX + key
+    /** The section's row keyed [key]. */
+    private fun row(key: String) = hasTestTag(SettingsSectionTags.ROW_PREFIX + key)
 
-    private fun ComposeUiTest.assertInside(outer: DpRect, tag: String, width: Dp) {
-        val inner = bounds(tag)
-        assertTrue(inner.left >= outer.left - Slack && inner.right <= outer.right + Slack, "$tag $inner leaves $outer at $width")
+    private fun ComposeUiTest.assertInside(outer: DpRect, node: SemanticsMatcher, width: Dp) {
+        val inner = bounds(node)
+        val inside = inner.left >= outer.left - Slack && inner.right <= outer.right + Slack
+        assertTrue(inside, "${node.description} $inner leaves $outer at $width")
     }
 
     private fun fitsAt(width: Dp) = module(width, section.model) {
-        onNodeWithTag(row(ConstellationMembersSection.Keys.INVITE)).performScrollTo().performClick()
+        onNode(row(ConstellationMembersSection.Keys.INVITE)).performScrollTo().performClick()
         waitUntil(TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.INVITE_QR)) }
 
-        val module = bounds(SHELL_MEMBERS_MODULE_TAG)
+        val module = bounds(hasTestTag(SHELL_MEMBERS_MODULE_TAG))
         assertEquals(width.value, module.width.value, absoluteTolerance = 1f, message = "the module takes its slot at $width")
-        val card = bounds(SettingsSectionTags.SECTION_PREFIX + ConstellationMembersSection.Keys.SECTION)
+        val card = bounds(Card)
         assertTrue(card.left >= module.left && card.right <= module.right, "the section stays in the module at $width")
         listOf(
             row(ConstellationMembersSection.Keys.MEMBER + Admin.hex),
@@ -143,7 +145,7 @@ class ShellMembersModuleTest {
             row(ConstellationMembersSection.Keys.INVITE_ADDRESS),
             row(ConstellationMembersSection.Keys.INVITE_NODE),
             row(ConstellationMembersSection.Keys.JOINER),
-            SettingsSectionTags.ACTION_PREFIX + ConstellationMembersSection.Keys.ADMIT,
+            AdmitAction,
         ).forEach { assertInside(card, it, width) }
 
         val code = onNodeWithContentDescription("Code with this device's address").performScrollTo().getUnclippedBoundsInRoot()
@@ -166,16 +168,16 @@ class ShellMembersModuleTest {
 
     @Test
     fun anAdminAdmitsADeviceAndRevokesIt() = module(1200.dp, section.model) {
-        onNodeWithTag(row(ConstellationMembersSection.Keys.JOINER)).performScrollTo().performTextInput(Joiner.hex)
-        onNodeWithTag(SettingsSectionTags.ACTION_PREFIX + ConstellationMembersSection.Keys.ADMIT).performScrollTo().performClick()
+        onNode(row(ConstellationMembersSection.Keys.JOINER)).performScrollTo().performTextInput(Joiner.hex)
+        onNode(AdmitAction).performScrollTo().performClick()
         waitUntil(TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
         assertEquals(listOf(Joiner), core.admitted)
 
-        onNodeWithTag(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)).performScrollTo().performClick()
+        onNode(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)).performScrollTo().performClick()
         onNode(hasText("Revoke") and hasAnyAncestor(hasTestTag(LettaPaneTags.CONFIRM)), useUnmergedTree = true).performClick()
         waitUntil(TimeoutMillis) { !exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
         assertEquals(listOf(Joiner), core.revoked)
-        val joinerRow = hasAnyAncestor(hasTestTag(row(ConstellationMembersSection.Keys.MEMBER + Joiner.hex)))
+        val joinerRow = hasAnyAncestor(row(ConstellationMembersSection.Keys.MEMBER + Joiner.hex))
         onNode(hasText("Revoked") and joinerRow, useUnmergedTree = true).assertExists()
     }
 
@@ -200,8 +202,8 @@ class ShellMembersModuleTest {
             if (width < TouchBelow) {
                 onNodeWithTag(SHELL_MEMBERS_MODULE_TAG).assertDoesNotExist()
             } else {
-                val page = bounds(Page)
-                val module = bounds(SHELL_MEMBERS_MODULE_TAG)
+                val page = bounds(hasTestTag(Page))
+                val module = bounds(hasTestTag(SHELL_MEMBERS_MODULE_TAG))
                 assertTrue(module.left >= page.right - Slack, "the module follows the page at $width")
                 assertTrue(module.right <= width + Slack, "the module ends inside the window at $width")
                 assertTrue(module.height >= WindowHeight / 2, "the module takes the lane's height at $width")
@@ -223,10 +225,9 @@ class ShellMembersModuleTest {
                     SettingsPage(SettingsPageState(config), services)
                 }
             }
-            val card = SettingsSectionTags.SECTION_PREFIX + ConstellationMembersSection.Keys.SECTION
-            waitUntil(TimeoutMillis) { exists(card) }
-            onNodeWithTag(row(ConstellationMembersSection.Keys.MEMBER + Laptop.hex)).performScrollTo().assertExists()
-            val bounds = bounds(card)
+            waitUntil(TimeoutMillis) { exists(Card) }
+            onNode(row(ConstellationMembersSection.Keys.MEMBER + Laptop.hex)).performScrollTo().assertExists()
+            val bounds = bounds(Card)
             assertTrue(bounds.left >= 0.dp && bounds.right <= width + Slack, "the section fits the page at $width")
         }
     }
@@ -296,5 +297,7 @@ class ShellMembersModuleTest {
 
     private companion object {
         val Slack = 1.dp
+        val Card = hasTestTag(SettingsSectionTags.SECTION_PREFIX + ConstellationMembersSection.Keys.SECTION)
+        val AdmitAction = hasTestTag(SettingsSectionTags.ACTION_PREFIX + ConstellationMembersSection.Keys.ADMIT)
     }
 }
