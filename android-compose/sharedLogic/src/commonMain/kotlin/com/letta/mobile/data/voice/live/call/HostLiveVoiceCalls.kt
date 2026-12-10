@@ -8,6 +8,8 @@ import com.letta.mobile.data.voice.audio.opus.OpusCodec
 import com.letta.mobile.data.voice.audio.pcm.VoiceAudioException
 import com.letta.mobile.data.voice.audio.port.VoiceAudio
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
+import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
@@ -91,7 +93,7 @@ class HostLiveVoiceCalls(
         )
         lateinit var session: HostLiveVoiceSession
         val marks: (LiveVoiceTiming) -> Unit = { timing -> trace.mark(session.callId, timing) }
-        session = HostLiveVoiceSession(link, start, trace = marks)
+        session = HostLiveVoiceSession(link, start, ownership = request.ownership, trace = marks)
         val capture = FrameAudioCapture(audio::microphone)
         val speaker = request.speaker(audio.speaker())
         val gate = bargeInGate() ?: return LiveVoiceDriver(
@@ -126,6 +128,8 @@ internal class HostLiveVoiceSession(
     private val request: LiveStartRequest,
     private val setupTimeout: Duration = 10.seconds,
     private val answerTimeout: Duration = 20.seconds,
+    /** The call's standing with the host's voice device: what it may do when another device is active, and whether the host accepted it. */
+    private val ownership: DeviceOwnership = DeviceOwnership.forCall(DeviceIntent.CLAIM),
     private val trace: (LiveVoiceTiming) -> Unit = {},
 ) : LiveVoiceSession {
     /** The host's id of the call, once `live.start` answered and until the call is closed. */
@@ -172,14 +176,18 @@ internal class HostLiveVoiceSession(
 
     private suspend fun start(): LiveStartResult {
         val params = json.encodeToJsonElement(request).jsonObject
+        val intent = ownership.spend()
         var result = link.call(HostVoiceV2Wire.LIVE_START, params)
-        if (result.error == HostVoiceV2ErrorCode.STANDBY.wire) {
-            val selection = json.encodeToJsonElement(DeviceSelectRequest(takeover = false)).jsonObject
+        if (result.error == HostVoiceV2ErrorCode.STANDBY.wire && intent != DeviceIntent.NONE) {
+            val selection = json.encodeToJsonElement(DeviceSelectRequest(takeover = intent == DeviceIntent.TAKE_OVER)).jsonObject
             if (link.call(HostVoiceV2Wire.DEVICE_SELECT, selection).success) {
+                // The host took this device as its voice device: a loss from here on is this call's.
+                ownership.accepted()
                 result = link.call(HostVoiceV2Wire.LIVE_START, params)
             }
         }
         if (!result.success) throw VoiceAudioException(liveError(result.error))
+        ownership.accepted()
         return json.decodeFromString<LiveStartResult>(checkNotNull(result.result).toString())
     }
 

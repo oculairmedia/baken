@@ -89,16 +89,23 @@ internal class EscalationHarness(
     private val listensOnServer: Boolean = true,
     private val failCalls: Boolean = false,
     private val transportCall: LiveVoiceCalls? = null,
+    /** Whether the loop's engines take part in the host's voice device selection (the host-triage pipeline does, a speech server of its own does not). */
+    private val usesHostDevice: Boolean = true,
 ) {
     val log = EngineLog()
     val ear = FakeEar(log)
     val chat = EscalationChat()
+    val responder = FakeResponder()
+    val engineRequests = mutableListOf<VoiceEngineRequest>()
     var allowed = microphoneAllowed
     var loops = 0
     var releases = 0
     var permissionAsks = 0
     val calls = mutableListOf<CallFakes>()
     val requests = mutableListOf<LiveVoiceCallRequest>()
+
+    /** What each call's start was allowed to do about the device, read before the fake host spends it. */
+    val callIntents = mutableListOf<com.letta.mobile.data.voice.host.client.DeviceIntent>()
     val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore()).apply {
         if (acknowledgeAudio) acknowledgeHostAudio(EndpointOrigin("https://speech.example.invalid:443"))
     }
@@ -108,13 +115,18 @@ internal class EscalationHarness(
         engines = object : VoiceEngineFactory {
             override fun create(request: VoiceEngineRequest): VoiceEngineSet {
                 loops++
-                return VoiceEngineSet(VoiceEngines(ear, FakeResponder(), FakeMouth(log))) { releases++ }
+                engineRequests += request
+                return VoiceEngineSet(VoiceEngines(ear, responder, FakeMouth(log)), usesHostDevice = usesHostDevice) { releases++ }
             }
 
             override fun listensOnServer(setup: VoiceSetup): Boolean = listensOnServer
 
             override val liveCalls: LiveVoiceCalls? = transportCall ?: if (offerCalls) LiveVoiceCalls { request ->
                 requests += request
+                callIntents += request.deviceIntent
+                // The fake host accepts the call at once: it holds the device as soon as it is built.
+                request.ownership.spend()
+                request.ownership.accepted()
                 check(!failCalls) { "the call could not be prepared" }
                 CallFakes(test, request).also { calls += it }.driver
             } else null
@@ -143,12 +155,24 @@ private class SilentAudio : VoiceAudio {
     override fun speaker(): com.letta.mobile.data.voice.audio.AudioPlayer = FakeTrackingPlayer()
 }
 
-private fun hostLink(): FakeHostVoiceLink = FakeHostVoiceLink(setOf(HostVoiceWire.CAPABILITY)).apply {
-    val both = VoiceFixtures.case(HostVoiceWire.SETUP_GET, "listening and speaking available")
-    answer = { method, _ ->
-        if (method == HostVoiceWire.SETUP_GET) reply(both.response) else HostVoiceReply(false, error = "voice.not_configured")
+/** A host link whose `voice.v2.device.state` answers [deviceState]: this device's standing on the host right now. */
+internal fun hostLink(deviceState: () -> String = { "standby" }): FakeHostVoiceLink =
+    FakeHostVoiceLink(setOf(HostVoiceWire.CAPABILITY)).apply {
+        val both = VoiceFixtures.case(HostVoiceWire.SETUP_GET, "listening and speaking available")
+        answer = { method, _ ->
+            when (method) {
+                HostVoiceWire.SETUP_GET -> reply(both.response)
+                "voice.v2.device.state" -> HostVoiceReply(true, kotlinx.serialization.json.buildJsonObject {
+                    put("state", kotlinx.serialization.json.JsonPrimitive(deviceState()))
+                })
+                else -> HostVoiceReply(false, error = "voice.not_configured")
+            }
+        }
     }
-}
+
+internal fun standbyPush() = kotlinx.serialization.json.Json.parseToJsonElement(
+    """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}""",
+) as kotlinx.serialization.json.JsonObject
 
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)

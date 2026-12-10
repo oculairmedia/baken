@@ -16,6 +16,8 @@ import com.letta.mobile.data.voice.endpoint.StreamingSpeechSynthesizer
 import com.letta.mobile.data.voice.SpeechEndpointUrl
 import com.letta.mobile.data.voice.consent.VoiceEndpointGrant
 import com.letta.mobile.data.voice.consent.VoiceEndpointPayload
+import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.HostSpeechSynthesizer
 import com.letta.mobile.data.voice.host.client.HostSpeechTranscriber
 import com.letta.mobile.data.voice.host.client.VoiceRoute
@@ -73,8 +75,30 @@ class VoiceEngineRequest internal constructor(
     /** Where speech goes: through the host's shared server, or straight to this device's own. */
     val route: VoiceRoute = VoiceRoute.Direct,
 ) {
-    /** Set by the explicit session entry point; passive activation must not select a device. */
-    internal var selectDevice: Boolean = false
+    /** This session's standing with the host's voice device: one value, so a turn and the controller always read it whole. */
+    internal val ownership = DeviceOwnership.forLoop(DeviceIntent.NONE)
+
+    /**
+     * What this session's next turn may do about the host's active voice device: an explicit start sets a takeover, the wake phrase
+     * leaves it [DeviceIntent.NONE], and the controller sets a takeover again when the person explicitly retries.
+     */
+    internal var deviceIntent: DeviceIntent
+        get() = ownership.intent
+        set(value) = ownership.begin(value)
+
+    /**
+     * The intent for the turn being sent now. A takeover is one act, spent on the turn that makes it: the session's later turns
+     * only claim a free device, so a device that was displaced without hearing of it is refused (and says so) rather than taking
+     * the device back from the one the person moved to. A retry is a new act and sets it again.
+     */
+    internal fun nextDeviceIntent(): DeviceIntent = ownership.spend()
+
+    /** The host accepted the selection the turn that spent the takeover sent: the device is this session's now. */
+    internal fun deviceSelected() = ownership.accepted()
+
+    /** Whether the host has accepted this session as the device's holder. */
+    internal val holdsDevice: Boolean get() = ownership.holds
+
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)
      * and follow controls of their own (unmuted, at the setup's speed).
@@ -111,6 +135,11 @@ class VoiceEngineSet(
     val bargeInByVoice: Boolean = true,
     /** Why the local ear handed listening over to the server mid-session; null while it has not (or never listened locally). */
     val handover: StateFlow<LocalHandoverReason?> = MutableStateFlow(null),
+    /**
+     * Whether this session's turns go through the host and so take part in the host's one active voice device (the host-triage
+     * loop). A session on a speech server of its own is independent of it: another device taking the selection cannot end it.
+     */
+    val usesHostDevice: Boolean = false,
     private val onRelease: () -> Unit,
 ) {
     /** Releases the engines' resources (the retained capture, the HTTP client). Call once, after the loop's shutdown. */

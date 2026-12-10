@@ -47,6 +47,8 @@ import com.letta.mobile.ui.chat.voice.VoiceModeTags
 import com.letta.mobile.ui.chat.voice.voiceErrorText
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.voice_action_dismiss
+import com.letta.mobile.sharedui.resources.voice_mode_state_moved_device
+import com.letta.mobile.sharedui.resources.voice_status_moved_device
 import com.letta.mobile.sharedui.resources.voice_action_notice_close
 import com.letta.mobile.sharedui.resources.voice_action_retry
 import com.letta.mobile.sharedui.resources.voice_action_setup
@@ -205,6 +207,7 @@ private fun voiceNotice(state: VoiceModeState): VoiceNotice? = when (state) {
     is VoiceModeState.NeedsSetup -> VoiceNotice(Res.string.voice_status_setup, NoticeAction.SETUP, dismissible = true)
     VoiceModeState.NeedsMicPermission -> VoiceNotice(Res.string.voice_status_permission, NoticeAction.PRESS_AGAIN, dismissible = true)
     VoiceModeState.NeedsConversation -> VoiceNotice(Res.string.voice_error_no_conversation, null, dismissible = true)
+    VoiceModeState.MovedToAnotherDevice -> VoiceNotice(Res.string.voice_status_moved_device, NoticeAction.PRESS_AGAIN, dismissible = true)
     else -> null
 }
 
@@ -240,6 +243,7 @@ private fun buttonLook(state: VoiceModeState): ButtonLook {
         VoiceModeState.NeedsMicPermission -> off(Lucide.MicOff, scheme.error, Res.string.voice_mode_state_permission)
         is VoiceModeState.Error -> off(Lucide.MicOff, scheme.error, Res.string.voice_mode_state_error)
         is VoiceModeState.NeedsSetup -> off(Lucide.AudioLines, scheme.onSurface, Res.string.voice_mode_state_setup)
+        VoiceModeState.MovedToAnotherDevice -> off(Lucide.AudioLines, scheme.onSurface, Res.string.voice_mode_state_moved_device)
         VoiceModeState.NeedsConversation, VoiceModeState.Off -> off(Lucide.AudioLines, scheme.onSurface, Res.string.voice_mode_state_off)
     }
 }

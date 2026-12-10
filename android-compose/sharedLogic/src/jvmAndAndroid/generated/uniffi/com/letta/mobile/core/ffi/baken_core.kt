@@ -7589,7 +7589,10 @@ sealed class Transport: Disposable  {
     
     /**
      * iroh QUIC: one endpoint per node, bound to `bind_addr` (`ip:port`, port 0 picks one), using
-     * these relay URLs (none: direct addresses only).
+     * these relay URLs. Empty `relays` on a loopback bind means direct addresses only, with no
+     * address lookup. Empty `relays` on any other bind means n0's default relays plus pkarr/DNS
+     * address lookup and publishing of the home relay, so peers can dial the node by NodeId
+     * alone. The single entry `"none"` turns relays off on any bind.
      */
     data class Iroh(
         /**
@@ -7597,7 +7600,7 @@ sealed class Transport: Disposable  {
          */
         val `bindAddr`: kotlin.String, 
         /**
-         * Relay URLs.
+         * Relay URLs, or the single entry `"none"`.
          */
         val `relays`: List<kotlin.String>) : Transport()
         

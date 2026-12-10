@@ -9,6 +9,7 @@ import com.letta.mobile.data.voice.host.voiceSetupTestContractText
 import com.letta.mobile.data.voice.host.voiceSpeechContractText
 import com.letta.mobile.data.voice.host.voiceTranscribeContractText
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
@@ -28,6 +29,9 @@ internal class FakeHostVoiceLink(var capabilities: Set<String> = setOf(HostVoice
 
     /** The frames of a streamed request. */
     var frames: (JsonObject) -> Flow<JsonObject> = { emptyFlow() }
+
+    /** The host's pushed `voice_v2_device` frames, as the test emits them. */
+    override val devicePushes = MutableSharedFlow<JsonObject>(extraBufferCapacity = 8)
 
     override val hostCapabilities: Set<String> get() = capabilities
 
