@@ -1,0 +1,124 @@
+{
+  "contract": "docs/reference/contracts/ffi/ffi-v1.md F-20a",
+  "version": 1,
+  "desktop": {
+    "rules": {
+      "foreground": "after a window is attached: shown && (!minimized || focused); while not shown, background until focus is gained after the hide; nothing before; repeats are not reported",
+      "network": "each change of the connectivity reading after the first; null (unknown) readings are left out"
+    },
+    "steps": "each step sets exactly one input: attach (a new window with shown, minimized, focused), detach (the last attached window), shown, minimized or focused (on the last attached window) or connected (a reading, null for unknown); hears lists the events the node hears after it, in order",
+    "cases": [
+      {
+        "name": "nothing is heard of the window before the shell attaches one; network changes arrive meanwhile",
+        "steps": [
+          { "connected": true, "hears": [] },
+          { "connected": false, "hears": ["network"] },
+          { "attach": { "shown": false, "minimized": false, "focused": false }, "hears": ["foreground false"] },
+          { "shown": true, "hears": ["foreground true"] },
+          { "connected": true, "hears": ["network"] }
+        ]
+      },
+      {
+        "name": "a window shown at launch: focus alone changes nothing; minimize, restore, hide to the tray and show again",
+        "steps": [
+          { "attach": { "shown": true, "minimized": false, "focused": false }, "hears": ["foreground true"] },
+          { "focused": true, "hears": [] },
+          { "focused": false, "hears": [] },
+          { "minimized": true, "hears": ["foreground false"] },
+          { "minimized": false, "hears": ["foreground true"] },
+          { "minimized": true, "hears": ["foreground false"] },
+          { "shown": false, "hears": [] },
+          { "shown": true, "hears": [] },
+          { "minimized": false, "hears": ["foreground true"] }
+        ]
+      },
+      {
+        "name": "a window hidden at a login launch is background until it is opened from the tray",
+        "steps": [
+          { "attach": { "shown": false, "minimized": false, "focused": false }, "hears": ["foreground false"] },
+          { "minimized": true, "hears": [] },
+          { "minimized": false, "hears": [] },
+          { "shown": true, "hears": ["foreground true"] }
+        ]
+      },
+      {
+        "name": "a hide is background at once, even while the focus flag from before it is still set",
+        "steps": [
+          { "attach": { "shown": true, "minimized": false, "focused": true }, "hears": ["foreground true"] },
+          { "shown": false, "hears": ["foreground false"] },
+          { "focused": false, "hears": [] },
+          { "shown": true, "hears": ["foreground true"] }
+        ]
+      },
+      {
+        "name": "a hidden window that gains focus is on screen even where the shell has no record of its show",
+        "steps": [
+          { "attach": { "shown": false, "minimized": true, "focused": false }, "hears": ["foreground false"] },
+          { "focused": true, "hears": ["foreground true"] },
+          { "focused": false, "hears": ["foreground false"] }
+        ]
+      },
+      {
+        "name": "connectivity: the first reading is no change, unknown readings are left out, repeats are no change",
+        "steps": [
+          { "connected": true, "hears": [] },
+          { "connected": null, "hears": [] },
+          { "connected": true, "hears": [] },
+          { "connected": false, "hears": ["network"] },
+          { "connected": false, "hears": [] },
+          { "connected": null, "hears": [] },
+          { "connected": true, "hears": ["network"] }
+        ]
+      },
+      {
+        "name": "a newly attached window takes over and a detached one is no longer heard",
+        "steps": [
+          { "attach": { "shown": true, "minimized": false, "focused": false }, "hears": ["foreground true"] },
+          { "attach": { "shown": true, "minimized": false, "focused": true }, "hears": [] },
+          { "attach": { "shown": false, "minimized": false, "focused": false }, "hears": ["foreground false"] },
+          { "detach": true, "hears": [] },
+          { "shown": true, "hears": [] },
+          { "attach": { "shown": true, "minimized": false, "focused": false }, "hears": ["foreground true"] }
+        ]
+      }
+    ]
+  },
+  "android": {
+    "rules": {
+      "foreground": "the started state of whatever runs the node: the first reading, then each change; repeats are not reported",
+      "network": "the default network's readings (the network, or null while there is none): each change after the first reading, a network appearing or going away included"
+    },
+    "steps": "each step sets exactly one input: started (whether some activity of what runs the node is visible) or defaultNetwork (the default network's identity, null while there is none); the first defaultNetwork step is the reading at registration; hears lists the events the node hears after it, in order",
+    "cases": [
+      {
+        "name": "foreground follows the started state and repeats are not reported",
+        "steps": [
+          { "started": false, "hears": ["foreground false"] },
+          { "started": false, "hears": [] },
+          { "started": true, "hears": ["foreground true"] },
+          { "started": true, "hears": [] },
+          { "started": false, "hears": ["foreground false"] }
+        ]
+      },
+      {
+        "name": "the reading at registration is no change, nor is the callback that repeats it; each later change is one",
+        "steps": [
+          { "defaultNetwork": "wifi", "hears": [] },
+          { "defaultNetwork": "wifi", "hears": [] },
+          { "defaultNetwork": "cellular", "hears": ["network"] },
+          { "defaultNetwork": null, "hears": ["network"] },
+          { "defaultNetwork": null, "hears": [] },
+          { "defaultNetwork": "wifi", "hears": ["network"] }
+        ]
+      },
+      {
+        "name": "no default network at registration: the first network to appear is a change",
+        "steps": [
+          { "defaultNetwork": null, "hears": [] },
+          { "started": true, "hears": ["foreground true"] },
+          { "defaultNetwork": "wifi", "hears": ["network"] }
+        ]
+      }
+    ]
+  }
+}
