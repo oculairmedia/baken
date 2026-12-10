@@ -21,6 +21,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -178,6 +179,31 @@ class CoreNodeActivationTest {
         teardown.complete(Unit)
         runCurrent()
         assertTrue(stopping.isCompleted && native.created.first().closed)
+        assertEquals(2, native.created.size)
+        assertSame(native.created.last(), activation.node.value)
+    }
+
+    @Test
+    fun aRestartCancelledBeforeItRunsStillWaitsForTheOldNodeToClose() = runTest {
+        val teardown = CompletableDeferred<Unit>()
+        val native = FakeNative().apply { stopGate = teardown }
+        val activation = activation(native)
+        activation.start()
+        runCurrent()
+        val firstStop = launch { activation.stop() }
+        runCurrent()
+
+        activation.start()
+        // Cancels the queued restart before its body has run.
+        val secondStop = launch(start = CoroutineStart.UNDISPATCHED) { activation.stop() }
+        activation.start()
+        runCurrent()
+        assertFalse(secondStop.isCompleted)
+        assertEquals(1, native.created.size)
+
+        teardown.complete(Unit)
+        runCurrent()
+        assertTrue(firstStop.isCompleted && secondStop.isCompleted && native.created.first().closed)
         assertEquals(2, native.created.size)
         assertSame(native.created.last(), activation.node.value)
     }
