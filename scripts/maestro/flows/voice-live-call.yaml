@@ -1,0 +1,70 @@
+# Voice: one live call from a mini-bench chat, started with the chat's voice button and ended with the
+# voice card's End control (letta-mobile-4f61v layer 2). Driven by scripts/voice/device-live-call-check.sh,
+# which collects the logcat / wrapper / voice-server evidence this flow cannot see. Deliberately NOT named
+# smoke-*.yaml: run-pixel2xl-smokes.sh picks up smoke-*.yaml only, and this flow takes the host's single
+# voice slot (the owner's other devices lose it), so it must never run as part of a routine smoke pass.
+#
+# Pre-conditions: the phone is paired with a host that advertises voice v2 and has a shared speech setup
+# (the voice button then starts a call). On a phone whose host has no voice v2 / no speech setup the
+# button opens Settings > Voice instead and this flow FAILS at the `voice-card` wait: that is the finding,
+# not a flow defect. Never typed here: no key, no URL, no setting is changed. The microphone is silent
+# (automated microphone input is out of scope); the agent greets first, so reply audio still flows.
+#
+# Flow: Home -> header menu -> mini-bench orb (opens its last chat) -> voice button -> the voice card
+# appears (connecting) -> its live status -> ~9 s on the call -> End -> the card is gone. Every wait is
+# required; the on-device screenshots are named voice-1..voice-4 and the runner requires all four.
+appId: com.letta.mobile.dev
+onFlowComplete:
+  # Runs on pass and on fail: what the screen showed when the flow stopped.
+  - takeScreenshot: voice-9-final
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home_page"
+    timeout: 20000
+- tapOn:
+    id: "shell-header-menu"
+- extendedWaitUntil:
+    visible:
+      id: "shell-agent-rail-orb-mini-bench"
+    timeout: 10000
+- tapOn:
+    id: "shell-agent-rail-orb-mini-bench"
+# The orb opens the agent's last chat; mini-bench is the only agent this check may touch.
+- extendedWaitUntil:
+    visible:
+      id: "composer-input"
+    timeout: 20000
+- assertVisible:
+    id: "voice-mode-button"
+- takeScreenshot: voice-1-before
+- tapOn:
+    id: "voice-mode-button"
+# Captured straight after the press: the card's "Connecting" caption where the call is still opening.
+- takeScreenshot: voice-2-connecting
+# A live call shows the voice card (state Connecting and every state after). If the press opened
+# Settings instead (no voice setup), this wait fails: that is the "voice does not start" result.
+- extendedWaitUntil:
+    visible:
+      id: "voice-card"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "voice-card-status"
+    timeout: 15000
+- takeScreenshot: voice-3-live
+# Stay on the call ~9 s so the greeting is spoken and played; the whole call stays well under 20 s.
+- extendedWaitUntil:
+    visible: "zz-voice-dwell-never-present-zz"
+    timeout: 9000
+    optional: true
+- takeScreenshot: voice-3b-live-later
+# End with the app's own control: the card's End button.
+- tapOn:
+    id: "voice-card-end"
+- extendedWaitUntil:
+    notVisible:
+      id: "voice-card"
+    timeout: 15000
+- takeScreenshot: voice-4-ended
