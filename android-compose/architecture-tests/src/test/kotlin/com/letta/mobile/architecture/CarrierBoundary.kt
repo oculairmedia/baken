@@ -23,7 +23,19 @@ internal class CarrierBoundary(
     private val composition: List<String>,
 ) {
     /** One compiled class: its binary name, its file, and its bytes as Latin-1 text (one char per byte). */
-    class ClassFile(val name: String, val path: Path, val text: String)
+    class ClassFile(val name: String, val path: Path, val text: String) {
+        val packageName: String get() = name.substringBeforeLast('.', "")
+
+        /** Whether the constant pool holds [internalName] whole: followed by a nested-class `$`, a `;` or a non-name byte. */
+        fun names(internalName: String): Boolean {
+            var at = text.indexOf(internalName)
+            while (at >= 0) {
+                if (text.getOrNull(at + internalName.length)?.isNamePart() != true) return true
+                at = text.indexOf(internalName, at + 1)
+            }
+            return false
+        }
+    }
 
     /**
      * The class files that can be a concrete carrier, for ArchUnit to read: every class in an implementation package,
@@ -34,8 +46,7 @@ internal class CarrierBoundary(
     fun carrierCandidates(classes: List<ClassFile>): List<Path> {
         val spi = SPI_INTERFACES.map { "$spiPackage.$it".replace('.', '/') }
         return classes.filter { cls ->
-            implementationPackages.any { inPackage(cls.name.substringBeforeLast('.', ""), it) } ||
-                spi.any { namesClass(cls.text, it) }
+            implementationPackages.any { cls.packageName.isWithin(it) } || spi.any { cls.names(it) }
         }.map { it.path }
     }
 
@@ -43,7 +54,7 @@ internal class CarrierBoundary(
     fun concreteCarriers(classes: JavaClasses): Set<String> {
         val spi = SPI_INTERFACES.map { "$spiPackage.$it" }
         val implementing = classes.filter { cls -> !cls.isInterface && spi.any { cls.isAssignableTo(it) } }
-        val implementation = classes.filter { cls -> implementationPackages.any { inPackage(cls.packageName, it) } }
+        val implementation = classes.filter { cls -> implementationPackages.any { cls.packageName.isWithin(it) } }
         return (implementing + implementation).map { it.name.substringBefore('$') }.toSet()
     }
 
@@ -60,15 +71,15 @@ internal class CarrierBoundary(
         val names = concrete.map { it.replace('.', '/') }
         val packages = implementationPackages.map { it.replace('.', '/') + "/" }
         return classes.flatMap { cls ->
-            if (mayName(cls.name.substringBeforeLast('.', ""))) return@flatMap emptyList()
-            val named = names.filter { name -> namesClass(cls.text, name) } + packages.filter { it in cls.text }
+            if (mayName(cls.packageName)) return@flatMap emptyList()
+            val named = names.filter { cls.names(it) } + packages.filter { it in cls.text }
             named.map { "${cls.name.substringBefore('$')} -> ${it.removeSuffix("/").replace('/', '.')}" }
         }.distinct().sorted()
     }
 
     /** Whether a source file or class in [packageName] may name a concrete carrier. */
     fun mayName(packageName: String): Boolean = composition.any { id ->
-        if (id.endsWith("..")) inPackage(packageName, id.removeSuffix("..")) else packageName == id
+        if (id.endsWith("..")) packageName.isWithin(id.removeSuffix("..")) else packageName == id
     }
 
     /**
@@ -77,7 +88,7 @@ internal class CarrierBoundary(
      * when the carrier's simple name then appears in the file. SPI names never count.
      */
     fun sourceHits(source: String, concrete: Set<String>): List<String> {
-        val qualified = concrete.filter { qualifiedName(it).containsMatchIn(source) }
+        val qualified = concrete.filter { it.writtenInFull().containsMatchIn(source) }
         val implementation = implementationPackages.flatMap { pkg ->
             Regex("""(?<![\w.])${Regex.escape(pkg)}\.(\w+|\*)""").findAll(source).map { "$pkg.${it.groupValues[1]}" }
         }
@@ -93,24 +104,15 @@ internal class CarrierBoundary(
         val SPI_INTERFACES = listOf("NodeCarrier", "NodeLink", "NodePeerLink", "NodeCallLane")
         val IMPORT = Regex("""(?m)^\s*import\s+([\w`]+(?:\.[\w`]+)*(?:\.\*)?)""")
 
-        fun inPackage(packageName: String, root: String): Boolean = packageName == root || packageName.startsWith("$root.")
-
-        /** [name] written out in full: not inside a longer name, though a member (`.x`) or nested class may follow. */
-        fun qualifiedName(name: String): Regex = Regex("""(?<![\w.])${Regex.escape(name)}(?!\w)""")
-
-        /** Whether [text] holds the internal name [name] whole: followed by a nested-class `$`, a `;` or a non-name byte. */
-        fun namesClass(text: String, name: String): Boolean {
-            var at = text.indexOf(name)
-            while (at >= 0) {
-                if (text.getOrNull(at + name.length)?.isNamePart() != true) return true
-                at = text.indexOf(name, at + 1)
-            }
-            return false
-        }
-
-        fun Char.isNamePart(): Boolean = isLetterOrDigit() || this == '_'
+        /** This qualified name written out in full: not inside a longer name, though a member or nested class may follow. */
+        fun String.writtenInFull(): Regex = Regex("""(?<![\w.])${Regex.escape(this)}(?!\w)""")
     }
 }
+
+/** Whether this package is [root] or one of its subpackages. */
+private fun String.isWithin(root: String): Boolean = this == root || startsWith("$root.")
+
+private fun Char.isNamePart(): Boolean = isLetterOrDigit() || this == '_'
 
 /**
  * Every class file under the class root [classesDir] in the [scanned] packages (subpackages included; `""` is all of
