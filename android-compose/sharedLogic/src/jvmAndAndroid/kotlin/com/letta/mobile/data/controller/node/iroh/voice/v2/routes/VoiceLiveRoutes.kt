@@ -8,6 +8,8 @@ import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.NAME_CHARS
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PERSONA_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
@@ -33,6 +35,9 @@ import com.letta.mobile.data.voice.backend.manifest.PluginManifest
 import com.letta.mobile.data.voice.backend.port.BackendCall
 import com.letta.mobile.data.voice.backend.port.BackendErrors
 import com.letta.mobile.data.voice.backend.port.BackendFailure
+import com.letta.mobile.data.voice.backend.port.ChatHandoff
+import com.letta.mobile.data.voice.backend.port.ContractPrompt
+import com.letta.mobile.data.voice.backend.port.ContractPrompts
 import com.letta.mobile.data.voice.backend.port.LegacyPreamble
 import com.letta.mobile.data.voice.backend.port.PreambleRejected
 import com.letta.mobile.data.voice.backend.port.SessionOpen
@@ -40,6 +45,8 @@ import com.letta.mobile.data.voice.backend.registry.ActiveVoiceBackend
 import com.letta.mobile.data.voice.backend.wire.AgentIdentity
 import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
 import com.letta.mobile.data.voice.backend.wire.CallBinding
+import com.letta.mobile.data.voice.backend.wire.ContextTurn
+import com.letta.mobile.data.voice.backend.wire.TurnRole
 import com.letta.mobile.data.voice.backend.wire.ToolOffer
 import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import com.letta.mobile.util.Telemetry
@@ -234,9 +241,9 @@ internal class VoiceLiveRoutes(
         )
         val prepare = scope.launch {
             // A contract plugin takes what its own manifest budgets; the legacy adapter what the host is configured for.
-            val sizing = ContractPrompts.sizing(backend, contextBudget, call.id)
-            call.manifest = sizing.manifest
-            val budget = sizing.budget
+            val manifest = if (backend.isLegacyRealtime) null else readManifest(backend, call.id)
+            call.manifest = manifest
+            val budget = if (backend.isLegacyRealtime) contextBudget else manifest?.let(::contractBudget)
             // No budget (a manifest that cannot be read or leaves no room) costs the chat, never the identity.
             val sized = if (budget == null) LiveContextRequest(call.id, call.agent, conversation, chat = false) else request
             val preparation = LiveContextPreparation(
@@ -310,7 +317,7 @@ internal class VoiceLiveRoutes(
     /** Opens the call on the backend through the port; a refusal is told to the device as the host's own code. */
     private suspend fun openBackendCall(call: Call, conversation: ConversationId, context: LiveContext?, stream: FrameSink): BackendCall? {
         val revision = context?.binding?.substringAfterLast(':') ?: NO_REVISION
-        val prompt = if (backend.isLegacyRealtime) null else ContractPrompts.assemble(context, call.manifest)
+        val prompt = if (backend.isLegacyRealtime) null else contractPrompt(context, call.manifest)
         if (!backend.isLegacyRealtime && prompt == null) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
@@ -405,6 +412,54 @@ internal class VoiceLiveRoutes(
 }
 
 private fun LiveContextSlot.fail() { publish(null) }
+
+/** The active contract plugin's manifest, to size [call]'s handoff by; null (logged) when the plugin cannot be reached. */
+private suspend fun readManifest(backend: ActiveVoiceBackend, call: VoiceCallId): PluginManifest? = try {
+    backend.manifest()
+} catch (failure: BackendFailure) {
+    Telemetry.event(
+        TAG, "live.context.manifestUnavailable", "callId" attr call.value, "code" attr failure.code.wire,
+        level = Telemetry.Level.WARN,
+    )
+    null
+}
+
+/** The longest persona the host can write: what a contract plugin's handoff is sized around before the agent has been read. */
+private val LONGEST_PERSONA = ContractPrompts.persona("x".repeat(NAME_CHARS), "x".repeat(PERSONA_CHARS)).text
+
+/**
+ * The handoff budget a contract plugin's [manifest] leaves after the longest persona: its `context.max_tokens` less the persona by
+ * the manifest's own tokenizer hint (section 8), capped at the largest handoff the composer sizes. Null when it leaves none (a
+ * configuration error); the call then keeps its identity and loses the chat. [ContractPrompts] holds the result to both bounds.
+ */
+private fun contractBudget(manifest: PluginManifest): HandoffBudget? {
+    val reserve = manifest.context.tokenizer.estimateTokens(LONGEST_PERSONA.length)
+    val ceiling = HandoffBudget.RANGE.endInclusive.count + reserve
+    return HandoffBudget.netOfPersona(minOf(manifest.context.maxTokens, ceiling), reserve)
+}
+
+/**
+ * What a contract plugin is told for [context]: the agent's identity, and the chat while it may still be released (authorized
+ * and fresh; identity does not go stale), fitted to [manifest]. Without a prepared context, the neutral persona. Null when the
+ * call may no longer be told anything (authorization was revoked).
+ */
+private fun contractPrompt(context: LiveContext?, manifest: PluginManifest?): ContractPrompt? {
+    val withChat = context?.canRelease() == true
+    if (context != null && !withChat && !context.stillAuthorized()) return null
+    val meta = context?.content?.meta
+    val chat = context?.content?.handoff?.takeIf { withChat }?.let(::chatHandoff)
+    return ContractPrompts.assemble(meta?.agentName, meta?.persona, chat, manifest)
+}
+
+/** The prepared handoff as the contract carries it: roles as fields, not `User:` / `Assistant:` text. */
+private fun chatHandoff(handoff: LiveHandoff) =
+    ChatHandoff(handoff.summary, handoff.evidence?.lines().orEmpty().mapNotNull(::contextTurn))
+
+private fun contextTurn(line: String): ContextTurn? = TURN_ROLES.firstNotNullOfOrNull { (role, label) ->
+    line.takeIf { it.startsWith("$label: ") }?.let { ContextTurn(role, it.removePrefix("$label: ")) }
+}
+
+private val TURN_ROLES = listOf(TurnRole.USER to TranscriptRole.User.label, TurnRole.ASSISTANT to TranscriptRole.Assistant.label)
 
 /** Where the one `error` frame that tells a device its call was refused goes. */
 internal fun interface FrameSink {
