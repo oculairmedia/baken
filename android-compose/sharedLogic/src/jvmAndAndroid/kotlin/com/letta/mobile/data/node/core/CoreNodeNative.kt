@@ -1,0 +1,92 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.Transport
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.core.ffi.signGenesisOp
+import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import java.io.File
+import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
+
+/**
+ * The calls [CoreNodeActivation] makes into the Rust core. [BakenCoreNative] binds them to the
+ * `baken_core` library; tests bind fakes so the activation runs without native code.
+ */
+interface CoreNodeNative {
+    /** Makes the library loadable; false when this installation does not carry it. */
+    fun load(): Boolean
+
+    /** The core's node id (hex) for [secret]: the first call that crosses into the library. */
+    fun nodeIdOf(secret: ByteArray): String
+
+    /** A stopped node keeping its store in [directory], keyed by [secret]; signals forward from [scope]. */
+    fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle
+}
+
+/**
+ * What kind of node a platform runs: its [nodeClass], the [appVersion] node.info reports, the core's
+ * [workerThreads], and the [signals] its platform hooks forward. Every such node runs no agents
+ * ([NoRuntimeHost]) and listens on loopback only.
+ */
+class CoreNodeSpec(
+    val nodeClass: NodeClass,
+    val appVersion: String,
+    val workerThreads: UInt,
+    val signals: PlatformSignals = PlatformSignals(),
+)
+
+/**
+ * [CoreNodeNative] over the generated bindings. [locateLibrary] finds the library file where the
+ * platform's loader cannot (the desktop's app resources); null leaves the search to JNA, which on
+ * Android finds `libbaken_core.so` among the APK's native libraries.
+ */
+class BakenCoreNative(
+    private val spec: CoreNodeSpec,
+    private val locateLibrary: (() -> File?)? = null,
+) : CoreNodeNative {
+    override fun load(): Boolean {
+        val locate = locateLibrary ?: return true
+        val library = locate() ?: return false
+        System.setProperty(LIBRARY_OVERRIDE, library.absolutePath)
+        return true
+    }
+
+    override fun nodeIdOf(secret: ByteArray): String = nodeIdOfSecretKey(secret)
+
+    override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle {
+        val genesis = CoreGenesisFile(directory).loadOrCreate {
+            val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
+            signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
+        }
+        val backend = directory.resolve("backend")
+        check(backend.isDirectory || backend.mkdirs()) { "cannot create core node backend" }
+        val options = NodeOptions(
+            backendDir = backend.path,
+            dataDir = directory.path,
+            `class` = spec.nodeClass,
+            appVersion = spec.appVersion,
+            workerThreads = spec.workerThreads,
+            constellation = genesis.opId,
+            membershipOps = listOf(genesis.envelope),
+            tickMs = TICK_MS,
+            watchDebounceMs = WATCH_DEBOUNCE_MS,
+        )
+        return UniffiCoreNode.create(
+            options,
+            Transport.Iroh(LOOPBACK_BIND, emptyList()),
+            NoRuntimeHost(),
+            CorePlatformHooks(FixedIrohSecretKeyStore(secret), spec.signals, scope),
+        )
+    }
+
+    private companion object {
+        const val LIBRARY_OVERRIDE = "uniffi.component.baken_core.libraryOverride"
+        const val LOOPBACK_BIND = "127.0.0.1:0"
+        const val CATALOG_ROOT_BYTES = 16
+        const val TICK_MS = 1_000uL
+        const val WATCH_DEBOUNCE_MS = 250uL
+    }
+}

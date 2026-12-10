@@ -1,0 +1,55 @@
+package com.letta.mobile.di
+
+import android.content.Context
+import ca.oculair.meridian.BuildConfig
+import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.data.node.core.AndroidCoreNodeDirs
+import com.letta.mobile.data.node.core.BakenCoreNative
+import com.letta.mobile.data.node.core.CoreNodeActivation
+import com.letta.mobile.data.node.core.CoreNodeActivationConfig
+import com.letta.mobile.data.node.core.CoreNodeSpec
+import com.letta.mobile.data.node.core.ProcessPlatformSignals
+import com.letta.mobile.data.node.core.coreNodeOptInSetting
+import com.letta.mobile.data.repository.api.ISettingsRepository
+import com.letta.mobile.data.security.KeystoreIrohIdentityStore
+import com.letta.mobile.data.session.ProcessScope
+import com.letta.mobile.data.settings.CoreNodeSettings
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+
+/**
+ * The phone's opt-in core node: a process-scoped light node (no agents, loopback only for now) with
+ * this device's Iroh identity, its store under no-backup files, and the process's foreground and
+ * network signals. The application follows the switch; Settings shows it. This module only binds;
+ * the activation and its settings are sharedLogic's.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object CoreNodeModule {
+    private const val TAG = "BakenCoreNode"
+    private const val WORKER_THREADS = 2u
+
+    @Provides
+    @Singleton
+    fun provideCoreNodeActivation(
+        @ApplicationContext context: Context,
+        @ProcessScope scope: CoroutineScope,
+    ): CoreNodeActivation {
+        val spec = CoreNodeSpec(NodeClass.PHONE, BuildConfig.VERSION_NAME, WORKER_THREADS, ProcessPlatformSignals.of(context))
+        val config = CoreNodeActivationConfig(AndroidCoreNodeDirs.lightNode(context), BakenCoreNative(spec), TAG)
+        return CoreNodeActivation(scope, KeystoreIrohIdentityStore.forApp(context), config)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCoreNodeSettings(
+        settings: ISettingsRepository,
+        activation: CoreNodeActivation,
+        @ProcessScope scope: CoroutineScope,
+    ): CoreNodeSettings = CoreNodeSettings(coreNodeOptInSetting(settings, scope), activation.diagnostics)
+}
