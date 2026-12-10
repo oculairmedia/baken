@@ -5,10 +5,7 @@ import android.content.Context
 import com.letta.mobile.platform.push.PhoneBackgroundDelivery
 import com.letta.mobile.channel.ChannelNotificationPublisher
 import com.letta.mobile.data.local.LettaDatabase
-import com.letta.mobile.data.node.core.CoreNodeActivation
 import com.letta.mobile.data.repository.api.ISettingsRepository
-import com.letta.mobile.data.settings.CoreNodeSettings
-import com.letta.mobile.data.settings.SettingValue
 import com.letta.mobile.debug.AutomationAuthBootstrap
 import com.letta.mobile.performance.DebugPerformanceMonitor
 import com.letta.mobile.performance.ProductionJankStatsMonitor
@@ -18,16 +15,11 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
-import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 
@@ -39,8 +31,6 @@ class AppStartupActionsTest {
     private val backgroundPush: PhoneBackgroundDelivery = mockk(relaxed = true)
     private val application: Application = mockk()
     private val database: Lazy<LettaDatabase> = mockk()
-    private val coreNode: CoreNodeActivation = mockk()
-    private val coreNodeSwitch = MutableStateFlow(false)
 
     private lateinit var startupActions: DefaultAppStartupActions
 
@@ -57,9 +47,7 @@ class AppStartupActionsTest {
             channelNotificationPublisher = channelNotificationPublisher,
             settingsRepository = lazySettingsRepository,
             backgroundPush = Lazy { backgroundPush },
-            database = database,
-            coreNode = Lazy { coreNode },
-            coreNodeSettings = Lazy { CoreNodeSettings(SettingValue(coreNodeSwitch) { coreNodeSwitch.value = it }, emptyFlow()) },
+            database = database
         )
     }
 
@@ -118,16 +106,6 @@ class AppStartupActionsTest {
 
         assertEquals(1, follows)
         coVerify(exactly = 1) { settingsRepository.followHostSettings() }
-    }
-
-    @Test
-    fun `followCoreNodeOptIn runs the core node from the Settings switch`() = runTest {
-        val followed = slot<Flow<Boolean>>()
-        coEvery { coreNode.followOptIn(capture(followed)) } returns Unit
-
-        startupActions.followCoreNodeOptIn()
-
-        assertSame(coreNodeSwitch, followed.captured)
     }
 
     @Test
