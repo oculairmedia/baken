@@ -33,6 +33,8 @@ import com.letta.mobile.ui.launcher.DesktopLauncherIntegration
 import com.letta.mobile.ui.launcher.nucleusDesktopLauncherIntegration
 import com.letta.mobile.ui.shell.rememberShellQuit
 import com.letta.mobile.ui.window.DesktopWorkEnergy
+import com.letta.mobile.ui.window.desktop.rememberPresenceTrackedWindow
+import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import androidx.compose.ui.platform.LocalClipboard
 import com.letta.mobile.data.smoke.UnattendedLaunch
 import com.letta.mobile.data.smoke.BindingProbes
@@ -75,6 +77,27 @@ internal fun rememberDesktopNucleusController(scope: CoroutineScope): DesktopNuc
         onDispose { controller.close() }
     }
     return controller
+}
+
+/**
+ * The main window as everything that shows or hides it sees it: [nucleusWindow] tracked for the
+ * core's foreground ([rememberPresenceTrackedWindow]; [visible] is its `visible` parameter) and
+ * driven by [activationHandler], so the tray's hide and restore change what [platform] reports. The
+ * shell gets the returned window, never [nucleusWindow].
+ */
+@Composable
+internal fun rememberDesktopMainWindow(
+    nucleusWindow: NucleusWindow,
+    visible: Boolean,
+    platform: DesktopPlatformSignals,
+    activationHandler: DesktopWindowActivationHandler,
+): NucleusWindow {
+    val window = rememberPresenceTrackedWindow(nucleusWindow, visible, platform)
+    LaunchedEffect(window) {
+        activationHandler.attach(window)
+        activationHandler.completeHides(window)
+    }
+    return window
 }
 
 @Immutable

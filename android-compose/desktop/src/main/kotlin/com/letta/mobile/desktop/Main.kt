@@ -12,7 +12,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,11 +159,7 @@ private fun runDesktopApplication(
                 visible = visible,
                 header = headerChrome,
             ) {
-                val window = com.letta.mobile.ui.window.desktop.rememberPresenceTrackedWindow(nucleusWindow, visible, platform)
-                LaunchedEffect(window) {
-                    activationHandler.attach(window)
-                    activationHandler.completeHides(window)
-                }
+                val window = rememberDesktopMainWindow(nucleusWindow, visible, platform, activationHandler)
                 // Unattended launches only (CI smoke, native metadata tracing).
                 DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
                     onDeepLink(java.net.URI(link))

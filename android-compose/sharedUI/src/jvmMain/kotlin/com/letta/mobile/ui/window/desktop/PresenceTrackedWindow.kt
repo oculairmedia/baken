@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * minimize and focus but not visibility, so the shell's shows and hides go through this window, and
  * [visibilityRequested] follows the window's `visible` parameter, whose first value is [visible].
  */
-class PresenceTrackedWindow(private val window: NucleusWindow, visible: Boolean) : NucleusWindow by window {
+internal class PresenceTrackedWindow(private val window: NucleusWindow, visible: Boolean) : NucleusWindow by window {
     private var requested = visible
     private val shown = MutableStateFlow(visible)
 
@@ -40,9 +40,10 @@ class PresenceTrackedWindow(private val window: NucleusWindow, visible: Boolean)
 }
 
 /**
- * [window] tracked for the core's foreground ([PresenceTrackedWindow]): while composed it is the
- * main window [signals] follow. [visible] is the window's `visible` parameter. Everything that shows
- * or hides the window gets the returned window, not [window].
+ * [window] tracked for the core's foreground: while composed it is the main window [signals]
+ * follow. [visible] is the window's `visible` parameter. Everything that shows or hides the window
+ * gets the returned window, not [window]: Nucleus does not report visibility, so a show or hide
+ * made on [window] itself is not seen.
  */
 @Composable
 fun rememberPresenceTrackedWindow(window: NucleusWindow, visible: Boolean, signals: DesktopPlatformSignals): NucleusWindow {
