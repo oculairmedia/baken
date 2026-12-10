@@ -357,7 +357,9 @@ class IrohNodeEndpoint(
             EndpointOptions(
                 preset = object : Preset {
                     override fun apply(builder: EndpointBuilder) {
-                        builder.applyN0()
+                        // A direct-only endpoint uses nothing of n0's: no address publishing or lookup either, so it is
+                        // reached only at the direct addresses its ticket names.
+                        if (relayConfig is IrohRelayConfig.Disabled) builder.applyMinimal() else builder.applyN0()
                     }
                 },
                 bindAddr = bindAddr,

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node
 
+import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
@@ -36,10 +37,13 @@ data class NodeConfig(
 /**
  * @property bindAddr the UDP socket address the Iroh endpoint binds, e.g. `0.0.0.0:0`.
  * @property secretKeyPath the persisted secret key that keeps the node id stable; null makes one per run.
+ * @property relay the relays the endpoint uses; [IrohRelayConfig.Disabled] leaves it reachable only at its direct
+ *   addresses, with no relay and no n0 address lookup.
  */
 data class NodeEndpointConfig(
     val bindAddr: String,
     val secretKeyPath: String? = null,
+    val relay: IrohRelayConfig = IrohRelayConfig.Default,
 )
 
 /**

@@ -39,6 +39,8 @@ sealed class IrohRelayConfig {
      * Disable relay entirely — direct connections only.
      * Nodes will only be able to connect if they can establish a direct QUIC connection.
      * This will fail if both peers are behind NAT without hole-punching support.
+     * An endpoint bound this way also neither publishes nor looks up addresses through n0: peers reach it only at the
+     * direct addresses its ticket names.
      */
     data object Disabled : IrohRelayConfig()
 }
