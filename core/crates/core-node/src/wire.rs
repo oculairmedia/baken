@@ -60,11 +60,21 @@ pub async fn send_one(
 
 /// Reads the one framed body of an accepted stream.
 pub async fn read_one(stream: Box<dyn ByteStream>) -> Option<Vec<u8>> {
+    handle_one(stream, |body| body).await
+}
+
+/// Reads the one framed body of an accepted stream and hands it to `handle` before closing this
+/// end, so the dialler's [`send_one`] returns only after `handle` ran.
+pub async fn handle_one<T>(
+    stream: Box<dyn ByteStream>,
+    handle: impl FnOnce(Vec<u8>) -> T,
+) -> Option<T> {
     let mut framed = Framed::new(stream, codec());
     let body = framed.next().await?.ok()?;
+    let handled = handle(body.to_vec());
     let mut stream = framed.into_inner();
     let _ = stream.shutdown().await;
-    Some(body.to_vec())
+    Some(handled)
 }
 
 /// Encodes a place message body.
@@ -73,17 +83,28 @@ pub fn encode_place(message: &PlaceMessage) -> Vec<u8> {
     message.encode_body()
 }
 
-/// A `baken/member/1` push: the sender's heads and the ops it sends (C9's anti-entropy flow:
-/// a receiver whose heads the sender lacks pushes everything back).
+/// A `baken/member/1` push: the sender's heads and the op envelopes it sends (C9's anti-entropy
+/// flow: a receiver whose heads the sender lacks pushes everything back). The envelopes stay as
+/// received until the receiver decides how to read them: a member's are all decoded, a
+/// non-member's are charged against its push budget first (membership-v1 7.4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemberPush {
     /// The sender's membership heads.
     pub heads: Vec<OpId>,
-    /// Signed op envelopes.
-    pub ops: Vec<SignedOp>,
+    /// Signed op envelopes, not yet decoded.
+    pub envelopes: Vec<Vec<u8>>,
 }
 
 impl MemberPush {
+    /// A push of `ops`.
+    #[must_use]
+    pub fn of_ops(heads: Vec<OpId>, ops: &[SignedOp]) -> Self {
+        Self {
+            heads,
+            envelopes: ops.iter().map(SignedOp::envelope).collect(),
+        }
+    }
+
     /// `{0: 1, 1: [head bstr32…], 2: [envelope bstr…]}`.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
@@ -100,17 +121,12 @@ impl MemberPush {
         );
         map.insert(
             2,
-            Value::Array(
-                self.ops
-                    .iter()
-                    .map(|op| Value::Bytes(op.envelope()))
-                    .collect(),
-            ),
+            Value::Array(self.envelopes.iter().cloned().map(Value::Bytes).collect()),
         );
         bcbor::encode(&Value::Map(map))
     }
 
-    /// Decodes a push; undecodable ops are dropped (each op is verified on insert anyway).
+    /// Decodes a push's structure; the envelopes are not decoded (see [`MemberPush::ops`]).
     #[must_use]
     pub fn decode(body: &[u8]) -> Option<Self> {
         let Value::Map(map) = bcbor::decode(body).ok()? else {
@@ -131,16 +147,26 @@ impl MemberPush {
                 .collect(),
             _ => return None,
         };
-        let ops = match map.get(&2) {
+        let envelopes = match map.get(&2) {
             Some(Value::Array(items)) => items
                 .iter()
                 .filter_map(|item| match item {
-                    Value::Bytes(b) => SignedOp::decode_envelope(b).ok(),
+                    Value::Bytes(b) => Some(b.clone()),
                     _ => None,
                 })
                 .collect(),
             _ => return None,
         };
-        Some(Self { heads, ops })
+        Some(Self { heads, envelopes })
+    }
+
+    /// The envelopes decoded as ops; one that does not decode is dropped (each op is verified on
+    /// insert anyway).
+    #[must_use]
+    pub fn ops(&self) -> Vec<SignedOp> {
+        self.envelopes
+            .iter()
+            .filter_map(|envelope| SignedOp::decode_envelope(envelope).ok())
+            .collect()
     }
 }

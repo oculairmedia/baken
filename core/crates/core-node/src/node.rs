@@ -9,25 +9,27 @@ use std::time::Duration;
 use async_trait::async_trait;
 use backon::{BackoffBuilder as _, ExponentialBuilder};
 use core_carrier::{
-    AcceptedLink, AccessDecision, AccessHook, ByteStream, Carrier, Frame, MembershipAccess,
-    NodeAddr, ProtocolHandler, Protocols, StreamHandler, StreamLink, VerifiedPeer,
+    AcceptedLink, AccessDecision, AccessHook, AppClose, ByteStream, Carrier, CarrierError, Frame,
+    LinkClosure, MembershipAccess, NodeAddr, ProtocolHandler, Protocols, StreamHandler, StreamLink,
+    VerifiedPeer,
 };
 use core_catalog::{CatalogAccess, CatalogNode, CatalogPolicy};
 use core_log::allowlist::STORE_FORMAT;
 use core_log::driver::{Hub, Notice, run_session};
 use core_log::payload::Payload;
 use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, SignedEntry};
-use core_membership::{OpId, SignedOp};
+use core_membership::{Admission, MembershipView, OpId, PushLimits, SignedOp};
 use core_placement::{Gate, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
+use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::frames::{AdminRpcResponse, AuthResponse, ControlFrame, ErrorFrame, Pairing};
 use core_proto::{AgentId, NodeId};
 use core_store::{LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 use crate::actor::{self, AgentHandle, Command};
 use crate::backend_lease::{BackendJobs, BackendLease};
@@ -35,7 +37,7 @@ use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
+use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply, Received};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
@@ -335,10 +337,7 @@ impl<S: Store + 'static> Inner<S> {
 
     /// Pushes every membership op to `peer` (anti-entropy).
     fn push_members(self: &Arc<Self>, peer: NodeId) {
-        let push = MemberPush {
-            heads: self.membership.heads(),
-            ops: self.membership.ops(),
-        };
+        let push = MemberPush::of_ops(self.membership.heads(), &self.membership.ops());
         let inner = Arc::clone(self);
         tokio::spawn(async move {
             let target = inner.addr(peer);
@@ -356,8 +355,34 @@ impl<S: Store + 'static> Inner<S> {
         });
     }
 
-    fn on_member_push(self: &Arc<Self>, peer: NodeId, push: MemberPush) {
-        let received = self.membership.receive(push.ops, &push.heads);
+    /// One `baken/member/1` body from `peer`. An active member's push is taken whole; any other
+    /// id's is bounded and kept only when it proves the pusher's membership (membership-v1 7.4),
+    /// after which it is answered as a member's. A tombstoned pusher's is dropped (the access hook
+    /// already refuses it; a revoke may have landed since).
+    fn on_member_body(self: &Arc<Self>, peer: NodeId, body: &[u8]) {
+        let Some(push) = MemberPush::decode(body) else {
+            return;
+        };
+        match self.membership.view().admission(&peer) {
+            Admission::Member => {
+                let received = self.membership.receive(push.ops(), &push.heads);
+                self.answer_push(peer, received);
+            }
+            Admission::Stranger => {
+                let envelopes = push.envelopes.iter().map(Vec::as_slice);
+                let limits = PushLimits::default();
+                if let Ok(received) =
+                    self.membership
+                        .receive_proof(peer, envelopes, &push.heads, limits)
+                {
+                    self.answer_push(peer, received);
+                }
+            }
+            Admission::Refused => {}
+        }
+    }
+
+    fn answer_push(self: &Arc<Self>, peer: NodeId, received: Received) {
         if received.changed {
             self.membership_changed();
         }
@@ -366,6 +391,19 @@ impl<S: Store + 'static> Inner<S> {
             PushReply::Later => self.push_members_later(peer),
             PushReply::None => {}
         }
+    }
+
+    /// Pushes this node's membership proof to `peer`, which refused it as a non-member
+    /// (membership-v1 7.4). Nothing when this node holds no proof within the push limits.
+    async fn push_proof(&self, peer: &NodeAddr) {
+        let Ok(envelopes) = self.membership.proof_of(&self.id, PushLimits::default()) else {
+            return;
+        };
+        let push = MemberPush {
+            heads: self.membership.heads(),
+            envelopes,
+        };
+        let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, push.encode()).await;
     }
 
     /// Applies a new membership view: the catalog's policy and registry, then every actor.
@@ -607,17 +645,16 @@ impl<S: Store + 'static> Node<S> {
 
     /// The protocols the node serves, for its transport: the node session (`/letta/appserver/0`),
     /// `baken/log/1`, `baken/place/1`, `baken/member/1`, `baken/blob/1` and the catalog's
-    /// `meridian/automerge-repo/1`, behind one access hook (members only; membership pushes are
-    /// open to all; the catalog applies its own gate).
+    /// `meridian/automerge-repo/1`, behind one access hook (members only; membership pushes from
+    /// every id the view has not tombstoned; the catalog applies its own gate).
     #[must_use]
     pub fn protocols(&self) -> Protocols {
         let inner = &self.inner;
-        let members = MembershipAccess::new(MemberQuery(inner.membership.subscribe()))
-            .open_to_all(MEMBER_ALPN);
         Protocols::builder()
             .access(NodeAccess {
                 catalog: inner.catalog.access_hook(),
-                members,
+                members: MembershipAccess::new(MemberQuery(inner.membership.subscribe())),
+                view: inner.membership.subscribe(),
             })
             .accept(
                 Alpn::AppServer.as_bytes(),
@@ -679,7 +716,12 @@ impl<S: Store + 'static> Node<S> {
                             delays = schedule();
                             dialer.run_log_session(peer.id, link.stream).await;
                         }
-                        Err(_) => dialer.dial_failed(peer.id),
+                        Err(error) => {
+                            dialer.dial_failed(peer.id);
+                            if refused_as_stranger(&error) {
+                                dialer.push_proof(&peer).await;
+                            }
+                        }
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
                     tokio::time::sleep(delay).await;
@@ -819,10 +861,19 @@ impl<S: Store + 'static> Drop for Node<S> {
     }
 }
 
-/// The node's access hook: the catalog's gate for its ALPN, membership for everything else.
+/// Whether a dial failed because the peer does not hold this node as a member: its access hook
+/// closed the dial `4403 peer_not_allowed`.
+fn refused_as_stranger(error: &CarrierError) -> bool {
+    matches!(error, CarrierError::Closed(LinkClosure::App(close))
+        if *close == AppClose::from(Closure::PEER_NOT_ALLOWED))
+}
+
+/// The node's access hook: the catalog's gate for its ALPN, membership pushes from every id the
+/// view has not tombstoned, members for everything else.
 struct NodeAccess {
     catalog: CatalogAccess,
     members: MembershipAccess<MemberQuery>,
+    view: watch::Receiver<Arc<MembershipView>>,
 }
 
 #[async_trait]
@@ -830,6 +881,14 @@ impl AccessHook for NodeAccess {
     async fn check(&self, peer: &VerifiedPeer, alpn: &[u8]) -> AccessDecision {
         if alpn == core_catalog::ALPN {
             self.catalog.check(peer, alpn).await
+        } else if alpn == MEMBER_ALPN {
+            let revoked = matches!(peer, VerifiedPeer::Node(id)
+                if self.view.borrow().admission(id) == Admission::Refused);
+            if revoked {
+                AccessDecision::Reject(Closure::PEER_NOT_ALLOWED.into())
+            } else {
+                AccessDecision::Admit
+            }
         } else {
             self.members.check(peer, alpn).await
         }
@@ -877,11 +936,8 @@ impl<S: Store + 'static> StreamHandler for MemberHandler<S> {
         let Some(peer) = link.control.remote().node_id().copied() else {
             return;
         };
-        if let Some(body) = wire::read_one(link.stream).await
-            && let Some(push) = MemberPush::decode(&body)
-        {
-            self.inner.on_member_push(peer, push);
-        }
+        let inner = Arc::clone(&self.inner);
+        wire::handle_one(link.stream, move |body| inner.on_member_body(peer, &body)).await;
     }
 }
 
