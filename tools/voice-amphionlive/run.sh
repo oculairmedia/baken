@@ -20,6 +20,40 @@ check_private() {
   fi
 }
 
+# A symlinked interpreter is followed when it runs, so the checks apply to what it resolves to: the final target must be
+# owned by this user or root and not group/world-writable, and so must every directory on its resolved path (a directory
+# someone else can write lets them swap the target). A root-owned system interpreter passes: /usr/bin/python3.x and its
+# root-owned parents. A sticky root-owned directory (/tmp) is accepted as a parent: others cannot replace entries in it.
+check_trusted() {
+  local path="$1" owner mode
+  owner="$(stat -c %u "$path")"
+  mode="$(stat -c %a "$path")"
+  if [ "$owner" != "$(id -u)" ] && [ "$owner" != 0 ]; then
+    echo "run.sh: refusing $path (owner uid $owner): it must be owned by uid $(id -u) or root" >&2
+    exit 1
+  fi
+  if (( 8#$mode & 8#022 )); then
+    if [ -d "$path" ] && [ "$owner" = 0 ] && (( 8#$mode & 8#1000 )); then
+      return 0
+    fi
+    echo "run.sh: refusing $path (mode $mode): group/world-writable" >&2
+    exit 1
+  fi
+}
+
+check_resolved() {
+  local link="$1" target dir
+  [ -e "$link" ] || return 0
+  target="$(realpath -e "$link")"
+  check_trusted "$target"
+  dir="$(dirname "$target")"
+  while :; do
+    check_trusted "$dir"
+    [ "$dir" = / ] && break
+    dir="$(dirname "$dir")"
+  done
+}
+
 # The directories decide who can replace what this script runs: the venv's parent, the venv and its bin/ must all be
 # private (the path is resolved first, so a symlink cannot point the checks somewhere else). Inside a private bin/,
 # python is normally a symlink to the system interpreter, which is fine; a regular file there is checked too.
@@ -30,7 +64,7 @@ check_venv() {
     check_private "$p"
   done
   for p in "$VENV/bin/python" "$VENV/bin/pip"; do
-    [ -L "$p" ] || check_private "$p"
+    if [ -L "$p" ]; then check_resolved "$p"; else check_private "$p"; fi
   done
 }
 

@@ -228,3 +228,51 @@ async def test_delayed_caption_after_the_vad_opened_a_new_turn_goes_to_the_new_t
     assert [(f["item_id"], f["text"]) for f in finals] == [(first["item_id"], "")]
     assert len(h.of("user.speech_started")) == 2
     assert check_invariants(h.frames) == []
+
+
+# ---------------------------------------------------------------- caption race: partial-before-final, one final per item
+async def test_a_caption_delta_during_the_close_of_an_ended_turn_never_follows_its_final_nor_gives_it_two():
+    """Turn A ended and awaits its caption. A new VAD turn starts and `_move_line_locked` is suspended mid-send of A's empty
+    final (A is still in `awaiting_final`). A caption delta that arrives right then must not be bound to A (a partial after
+    A's final, and later a second final for A): it goes to the new turn, or waits until A is closed."""
+    import json
+
+    from amphion_plugin.session import Session
+
+    sent: list[dict] = []
+    in_final_send, release = asyncio.Event(), asyncio.Event()
+
+    class Ws:
+        async def send(self, data):
+            frame = json.loads(data)
+            if frame["type"] == "user.transcript.final" and frame["item_id"] == "item-u1" and not release.is_set():
+                in_final_send.set()
+                await release.wait()                 # the final is being sent: suspended mid-write
+            sent.append(frame)
+
+    s = Session(Ws(), Config())
+    s.promised_asr = "partials"
+    s.ready = True
+    s.start_clock()
+    await s._begin_user(None)                        # A
+    await s._end_user(None)                          # A ended, awaiting its caption
+    a = s.last_ended_user
+    assert s.awaiting_final == [a]
+
+    begin_b = asyncio.ensure_future(s._begin_user(None))          # new VAD turn: closes A with an empty final
+    await asyncio.wait_for(in_final_send.wait(), 5)
+    delta = asyncio.ensure_future(s._on_user_text({"delta": "hello"}))   # caption arrives while A's final is mid-send
+    await asyncio.sleep(0.05)
+    release.set()
+    b = await asyncio.wait_for(begin_b, 5)
+    await asyncio.wait_for(delta, 5)
+    await s._caption_final("hello")                  # the caption's own final, later
+    await s.finish("host_hangup")
+
+    for item in {f["item_id"] for f in sent if f["type"].startswith("user.transcript.")}:
+        kinds = [f["type"] for f in sent if f.get("item_id") == item and f["type"].startswith("user.transcript.")]
+        assert kinds.count("user.transcript.final") <= 1, (item, kinds)
+        if "user.transcript.final" in kinds:
+            assert kinds.index("user.transcript.final") == len(kinds) - 1, (item, kinds)     # nothing after the final
+    assert [f["delta"] for f in sent if f["type"] == "user.transcript.partial"] == ["hello"]
+    assert [f["item_id"] for f in sent if f["type"] == "user.transcript.partial"] == [b]

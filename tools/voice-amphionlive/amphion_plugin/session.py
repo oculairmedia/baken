@@ -877,21 +877,26 @@ class Session:
             # The user has started a new line of speech over a reply that is not answering the caption still in flight: the first caption is a second barge-in signal
             # (the energy VAD and the model's own yield are the others; whichever comes first cuts, the rest find it closed).
             await self._cut(r, "partial", "incomplete", barge=True)
-        if self.line_item is None:
-            self.line_item = await self._line_owner()
-        item = self.line_item
-        self.line_text += delta
-        await self.emit({"type": "user.transcript.partial", "item_id": item, "delta": delta})
+        # Choosing the owner, recording the delta and writing the partial are ONE locked section, the same lock that
+        # finalises a turn: otherwise a turn that `_move_line_locked` is still closing (its empty final suspended mid-send,
+        # item not yet out of `awaiting_final`) could be picked as owner and get a partial AFTER its final (contract:
+        # partial-before-final), and a later caption final would give it a second final.
+        async with self._send_lock:
+            if self.line_item is None:
+                self.line_item = await self._line_owner_locked()
+            item = self.line_item
+            self.line_text += delta
+            await self._write({"type": "user.transcript.partial", "item_id": item, "delta": delta})
 
-    async def _line_owner(self) -> str:
+    async def _line_owner_locked(self) -> str:
         """The user item a new caption line belongs to: the turn being spoken; else the latest ended turn still waiting for
         its final (the captions trail the audio, so the VAD often ends a turn before its first caption arrives); only
-        when there is neither does the caption itself open a turn."""
+        when there is neither does the caption itself open a turn. Caller holds ``_send_lock``."""
         if self.current_user is not None:
             return self.current_user
         if self.awaiting_final:
             return self.awaiting_final[-1]
-        return await self._begin_user(None)
+        return await self._begin_user_locked(None)
 
     async def _caption_final(self, text: str) -> None:
         item = self.line_item

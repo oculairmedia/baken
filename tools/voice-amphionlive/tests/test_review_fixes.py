@@ -220,6 +220,56 @@ def test_run_sh_does_not_record_completion_when_pip_fails(tmp_path):
     assert "-r" in log.read_text()
 
 
+def _symlinked_venv(tmp_path, *, target_mode: int, target_dir_mode: int = 0o755, only: str | None = None):
+    """A venv whose bin/python and bin/pip are symlinks to stubs under tmp_path/real with the given modes."""
+    venv, log = _run_sh(tmp_path, marker=False)
+    real = tmp_path / "real"
+    real.mkdir()
+    for name in ("python", "pip"):
+        link = venv / "bin" / name
+        body = link.read_text()
+        link.unlink()
+        (real / name).write_text(body)
+        (real / name).chmod(target_mode if only in (None, name) else 0o755)
+        link.symlink_to(real / name)
+    real.chmod(target_dir_mode)
+    return venv, log
+
+
+def _run_sh_rc(venv):
+    return subprocess.run(["bash", str(ROOT / "run.sh")], env={**os.environ, "VENV": str(venv)}, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("which", ["python", "pip"])
+def test_run_sh_refuses_a_symlinked_interpreter_whose_target_is_world_writable(tmp_path, which):
+    venv, log = _symlinked_venv(tmp_path, target_mode=0o777, only=which)
+    done = _run_sh_rc(venv)
+    assert done.returncode != 0 and "refusing" in done.stderr
+    assert not log.exists()
+
+
+def test_run_sh_refuses_a_symlinked_interpreter_in_a_directory_others_can_write(tmp_path):
+    venv, log = _symlinked_venv(tmp_path, target_mode=0o755, target_dir_mode=0o777)
+    done = _run_sh_rc(venv)
+    assert done.returncode != 0 and "refusing" in done.stderr
+    assert not log.exists()
+
+
+def test_run_sh_accepts_a_symlinked_interpreter_with_a_safe_target(tmp_path):
+    venv, log = _symlinked_venv(tmp_path, target_mode=0o755)
+    done = _run_sh_rc(venv)
+    assert done.returncode == 0, done.stderr
+    assert "-r" in log.read_text()
+
+
+def test_run_sh_accepts_a_root_owned_system_interpreter_symlink(tmp_path):
+    venv, _ = _run_sh(tmp_path, marker=False)
+    for name in ("python", "pip"):
+        (venv / "bin" / name).unlink()
+        (venv / "bin" / name).symlink_to("/usr/bin/true")
+    assert _run_sh_rc(venv).returncode == 0
+
+
 # ---------------------------------------------------------------- user_asr: never advertise a value outside the v1 closed set
 async def no_captions_hello(plugin_factory, url, **cfg):
     import websockets
