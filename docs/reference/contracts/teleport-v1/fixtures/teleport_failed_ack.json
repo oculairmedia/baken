@@ -1,0 +1,23 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_failed_ack",
+  "field": "type",
+  "upstream_interface": "TeleportFailedAckMessage",
+  "direction": "node_to_client",
+  "cases": [
+    {
+      "name": "accepted",
+      "answers": "teleport_failed/with-request-id",
+      "frame": {
+        "type": "teleport_failed_ack",
+        "request_id": "req-fail-1",
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "accepted": true
+      }
+    }
+  ]
+}
