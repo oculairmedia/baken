@@ -1,0 +1,290 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "latency-trace",
+  "description": "The full stage-timestamp trace of one PersonaPlex turn that the user interrupts. The mic timeline starts at session.ready (t_ms 2140), so a sample position s is plugin time 2140 + s/24 ms. Speech began at sample 24000 (the model decided at t 3380, after its start window); the user stopped at sample 72000 and the plugin decided at 5780 after its 640 ms hangover. The reply audio is paced in one-second chunks (24 000 samples each, one every 1000 ms), so the interruption lands while chunks are still being produced. All nine stages are present in order: speech_start 3380, first_partial 3900, speech_end 5780, final_transcript 5990, reply_started 6120, first_audio_out 6290, barge_in_received 9400, audio_stopped_after_barge_in 9410, end 15000. Derived: response latency (first_audio_out - speech_end) 510 ms, interruption stop time 10 ms.",
+  "scope": "call",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "personaplex-2026-12-09",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "The user is planning a trip and has been comparing cities.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "Lisbon or Porto for the first week of May?"
+            },
+            {
+              "role": "assistant",
+              "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
+            }
+          ],
+          "token_estimate": 158
+        },
+        "voice": {
+          "id": "alba"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "opus_ogg",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "opus_ogg",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "native",
+        "barge_in": "native",
+        "extensions": [
+          "tools",
+          "playback_feedback",
+          "barge_in_resume"
+        ],
+        "tools": [
+          {
+            "name": "delegate_to_chat",
+            "description": "Hand a request that needs outside information or action to the user's chat agent, and wait for its answer.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "request"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "session.ready",
+        "effective": {
+          "audio_in": {
+            "codec": "opus_ogg",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "audio_out": {
+            "codec": "opus_ogg",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "voice_id": "alba",
+          "locale": "en",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "tools": [
+            "delegate_to_chat"
+          ],
+          "extensions": [
+            "tools",
+            "playback_feedback",
+            "barge_in_resume"
+          ]
+        },
+        "t_ms": 2140
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "audio": "TUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJ"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "audio_start_sample": 24000,
+        "t_ms": 3380
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.partial",
+        "item_id": "item-u1",
+        "delta": "what did we",
+        "t_ms": 3900
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.partial",
+        "item_id": "item-u1",
+        "delta": " decide about",
+        "t_ms": 4300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u1",
+        "audio_end_sample": 72000,
+        "t_ms": 5780
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "What did we decide about the trip?",
+        "t_ms": 5990
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 6120
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "Well, the flights are",
+        "t_ms": 6130
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 24000,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 6290
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 24000,
+        "samples": 24000,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 7290
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 48000,
+        "samples": 24000,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 8290
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 72000,
+        "samples": 24000,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 9290
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u2",
+        "audio_start_sample": 168480,
+        "t_ms": 9400
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a1",
+        "user_item_id": "item-u2",
+        "audio_start_sample": 168480,
+        "source": "plugin",
+        "resumable": true,
+        "t_ms": 9400
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "reply.cancel",
+        "response_id": "resp-1"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "incomplete",
+        "audio_samples": 96000,
+        "audio_stopped_ms": 9410,
+        "text": "Well, the flights are",
+        "t_ms": 9450
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "end",
+        "reason": "client_end"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "ended",
+        "reason": "client_end",
+        "t_ms": 15000
+      }
+    }
+  ]
+}

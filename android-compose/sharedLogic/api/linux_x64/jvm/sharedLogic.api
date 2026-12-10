@@ -40988,7 +40988,7 @@ public final class com/letta/mobile/data/node/core/CoreDiagnosticsKt {
 }
 
 public final class com/letta/mobile/data/node/core/CoreIdentityProcess {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Ljava/io/File;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Ljava/io/File;Lcom/letta/mobile/data/node/core/PlatformSignals;)V
 	public final fun getDiagnostics ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getNode ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -40997,7 +40997,7 @@ public final class com/letta/mobile/data/node/core/CoreIdentityProcess {
 
 public final class com/letta/mobile/data/node/core/CoreIdentityProcessKt {
 	public static final fun resetCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lkotlin/jvm/functions/Function0;)V
-	public static final fun withCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun withCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : java/lang/AutoCloseable {
@@ -41134,6 +41134,10 @@ public abstract class com/letta/mobile/data/node/core/CoreSliceLauncher {
 }
 
 public final class com/letta/mobile/data/node/core/CoreSliceLauncher$Companion {
+}
+
+public final class com/letta/mobile/data/node/core/DesktopPlatformSignalsKt {
+	public static final fun desktopPlatformSignals (Lkotlinx/coroutines/flow/Flow;)Lcom/letta/mobile/data/node/core/PlatformSignals;
 }
 
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {

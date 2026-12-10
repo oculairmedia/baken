@@ -1,0 +1,68 @@
+{
+ "name": "non-english-russian",
+ "agent_name": "Лестер",
+ "title": null,
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "Давай перенесём миграцию базы данных на следующую неделю и сначала выпустим исправление авторизации."
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Хорошо: миграция переносится на следующую неделю, исправление авторизации выходит первым."
+  },
+  {
+   "id": "m003",
+   "role": "user",
+   "content": "Да. И проверь, пожалуйста, что в тестовом кластере достаточно места на диске до пятницы."
+  },
+  {
+   "id": "m004",
+   "role": "assistant",
+   "content": "Спасибо, всё понятно."
+  },
+  {
+   "id": "m005",
+   "role": "user",
+   "content": "Пожалуйста."
+  },
+  {
+   "id": "m006",
+   "role": "assistant",
+   "content": "Кстати, как погода?"
+  },
+  {
+   "id": "m007",
+   "role": "user",
+   "content": "Солнечно и тепло."
+  },
+  {
+   "id": "m008",
+   "role": "assistant",
+   "content": "Отлично."
+  },
+  {
+   "id": "m009",
+   "role": "user",
+   "content": "Договорились."
+  },
+  {
+   "id": "m010",
+   "role": "assistant",
+   "content": "Хорошего дня."
+  },
+  {
+   "id": "m011",
+   "role": "user",
+   "content": "И тебе."
+  }
+ ],
+ "must_keep": [
+  "миграци",
+  "Договорились"
+ ],
+ "legacy_loses": true,
+ "note": "A Russian request followed by short pleasantries."
+}
