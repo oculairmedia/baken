@@ -716,6 +716,7 @@ dependencies = [
  "core-proto",
  "core-store",
  "core-store-sqlite",
+ "core-testkit",
  "hex",
  "serde",
  "serde_json",
