@@ -76,6 +76,22 @@ class PresenceTrackedWindowTest {
     }
 
     @Test
+    fun aHideIsBackgroundAtOnceEvenBeforeTheWindowLosesFocus() = runTest {
+        native.focus.value = true
+        val window = PresenceTrackedWindow(native, visible = true)
+        val heard = hear(window)
+
+        window.hide()
+        runCurrent()
+        native.focus.value = false
+        runCurrent()
+        window.show()
+        runCurrent()
+
+        assertEquals(listOf(true, false, true), heard)
+    }
+
+    @Test
     fun theVisibleParameterCountsOnlyWhenItChanges() = runTest {
         val window = PresenceTrackedWindow(native, visible = false)
         val heard = hear(window)
@@ -179,11 +195,11 @@ class PresenceTrackedWindowTest {
             calls += "alwaysOnTop $alwaysOnTop"
         }
 
-        override fun setMinimumSize(size: DpSize) {
+        override fun setMinimumSize(size: DpSize?) {
             calls += "minimumSize $size"
         }
 
-        override fun setIcon(painter: Painter) {
+        override fun setIcon(painter: Painter?) {
             calls += "icon"
         }
 

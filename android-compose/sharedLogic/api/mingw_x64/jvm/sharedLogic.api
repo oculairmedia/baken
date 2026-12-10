@@ -41151,10 +41151,10 @@ public final class com/letta/mobile/data/node/core/DesktopPlatformSignals {
 }
 
 public final class com/letta/mobile/data/node/core/DesktopWindowPresence {
-	public fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
-	public final fun getFocused ()Lkotlinx/coroutines/flow/Flow;
-	public final fun getMinimized ()Lkotlinx/coroutines/flow/Flow;
-	public final fun getShown ()Lkotlinx/coroutines/flow/Flow;
+	public fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;)V
+	public final fun getFocused ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getMinimized ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getShown ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {
@@ -41189,6 +41189,11 @@ public final class com/letta/mobile/data/node/core/NoRuntimeHost : com/letta/mob
 public final class com/letta/mobile/data/node/core/PeerAddressTextKt {
 	public static final fun parsePeerAddress (Ljava/lang/String;)Lcom/letta/mobile/core/ffi/PeerAddress;
 	public static final fun toShareText (Lcom/letta/mobile/core/ffi/PeerAddress;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/PlatformSignalFlowsKt {
+	public static final fun foregroundSignals (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun networkChangesAfterFirstReading (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/node/core/PlatformSignals {

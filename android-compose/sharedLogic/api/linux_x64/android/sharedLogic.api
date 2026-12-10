@@ -40885,6 +40885,11 @@ public final class com/letta/mobile/data/node/core/PeerAddressTextKt {
 	public static final fun toShareText (Lcom/letta/mobile/core/ffi/PeerAddress;)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/node/core/PlatformSignalFlowsKt {
+	public static final fun foregroundSignals (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun networkChangesAfterFirstReading (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+}
+
 public final class com/letta/mobile/data/node/core/PlatformSignals {
 	public fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
 	public final fun getForeground ()Lkotlinx/coroutines/flow/Flow;
