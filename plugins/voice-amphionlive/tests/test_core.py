@@ -21,10 +21,10 @@ async def test_handshake_manifest_is_honest(call, fake):
     m = ack["manifest"]
     assert ack["contract_version"] == 1 and "t_ms" not in ack
     assert (m["turn_taking"], m["barge_in"], m["mode"]) == ("native", "native", "full_duplex")
-    assert m["user_asr"] == "none"                               # --no-user-asr: no user transcripts claimed
+    assert m["user_asr"] == "none"                               # fake runs without --user-asr: no transcripts claimed
     assert {f["codec"] for f in m["audio_in"]["formats"] + m["audio_out"]["formats"]} == {"opus_ogg"}
     assert any(f["sample_rate_hz"] == 24000 for f in m["audio_in"]["formats"] + m["audio_out"]["formats"])
-    assert set(m["extensions"]) == {"tools", "input_control"}
+    assert set(m["extensions"]) == {"tools", "input_control", "playback_feedback"}
     assert m["limits"]["setup_timeout_ms"] <= 10_000
     assert m["context"]["max_chars"] < 12_000                    # room under AmphionLive's cap for the framing
 

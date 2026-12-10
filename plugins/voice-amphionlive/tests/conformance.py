@@ -24,6 +24,7 @@ SHAPES: dict[str, tuple[set[str], set[str]]] = {
     "barge_in": ({"reply_item_id", "source"}, {"user_item_id", "audio_start_sample", "resumable"}),
     "ended": (set(), {"reason"}),
     "error": ({"error"}, set()),
+    "item.truncated": ({"item_id", "played_samples"}, {"text"}),
     "tool.call": ({"call_id", "name", "arguments"}, set()),
 }
 ENDED_REASONS = {"client_end", "app_stopped", "device_changed", "agent_unavailable", "user_goodbye", "idle",

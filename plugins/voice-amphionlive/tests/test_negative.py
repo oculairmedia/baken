@@ -127,7 +127,7 @@ async def test_mismatched_turn_taking_is_invalid_session_open(call, fake):
 
 
 async def test_unoffered_extension_named_is_invalid_session_open(call, fake):
-    assert_setup_failed(await failed_open(call, extensions=["playback_feedback"]), "invalid_session_open")
+    assert_setup_failed(await failed_open(call, extensions=["resume"]), "invalid_session_open")
 
 
 async def test_unknown_extension_name_is_ignored(call, fake):
@@ -221,7 +221,7 @@ async def test_bad_audio_in_is_nonfatal_invalid_event(call, fake):
 async def test_extension_event_not_named_is_capability_not_supported(call, fake):
     h = await open_call(call, fake)                                     # no extensions named
     await h.send({"type": "tool.result", "call_id": "delegate_1", "text": "hi"})
-    await h.send({"type": "item.truncate", "item_id": "item-a1", "played_samples": 1})
+    await h.send({"type": "barge_in.declined"})
     await h.send({"type": "input.text", "role": "user", "text": "typed"})
     await asyncio.sleep(0.2)
     assert [e["error"]["code"] for e in h.of("error")] == ["capability_not_supported"] * 3

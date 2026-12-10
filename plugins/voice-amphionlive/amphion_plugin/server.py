@@ -13,6 +13,7 @@ from websockets.http11 import Response
 from . import ENDPOINT_PATH, MANIFEST_PATH, SUBPROTOCOL
 from .config import Config
 from .manifest import build_manifest
+from .probe import resolve_user_asr
 from .session import Session
 
 log = logging.getLogger("amphion_plugin")
@@ -25,10 +26,10 @@ def make_server(cfg: Config, connector=None):
             return
         await Session(ws, cfg, connector).run()
 
-    def process_request(connection, request):
+    async def process_request(connection, request):
         path = request.path.split("?")[0]
         if path == MANIFEST_PATH:
-            body = json.dumps(build_manifest(cfg)).encode()
+            body = json.dumps(build_manifest(cfg, await resolve_user_asr(cfg))).encode()
             return Response(200, "OK", Headers([("Content-Type", "application/json"), ("Content-Length", str(len(body)))]), body)
         if path != ENDPOINT_PATH:
             return connection.respond(HTTPStatus.NOT_FOUND, "not found\n")

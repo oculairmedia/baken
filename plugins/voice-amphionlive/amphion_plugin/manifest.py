@@ -25,15 +25,15 @@ AUDIO_IN_RATES = [16_000, 24_000, 48_000]
 AUDIO_OUT_RATES = [24_000, 48_000]
 
 
-def build_manifest(cfg: Config) -> dict:
+def build_manifest(cfg: Config, user_asr: str | None = None) -> dict:
     manifest = {
         "pipeline": "duplex",
         "mode": "full_duplex",
         "turn_taking": "native",
         "barge_in": "native",
-        # --no-user-asr: AmphionLive sends no user text. "none" is outside the v1 closed set {partials, final}
-        # (gap 1 in the README); hosts read it as `unknown`, which they do not refuse for this field.
-        "user_asr": cfg.user_asr,
+        # `partials` when AmphionLive runs --user-asr (captions are user.text deltas then a final). `none` is outside
+        # the v1 closed set {partials, final}: it is published only for a server that has NO captions (--no-user-asr).
+        "user_asr": user_asr or ("partials" if cfg.user_asr == "partials" else "none"),
         "timing": {"clock": "session_open_monotonic_ms", "speech_boundaries": "plugin_vad"},
         "context": {
             "max_tokens": BUDGET_TOKENS,
@@ -59,6 +59,8 @@ def build_manifest(cfg: Config) -> dict:
         "limits": {"max_sessions": cfg.max_sessions, "setup_timeout_ms": cfg.setup_timeout_ms},
         "extensions": {
             "tools": {"delegation_tool": DELEGATION_TOOL, "accepts_progress": True},
+            # AmphionLive has no playback input: the plugin answers item.truncate itself, clamped, with no text.
+            "playback_feedback": {},
             "input_control": {"text_input": True, "seeded_opening": True},
         },
     }
@@ -66,10 +68,10 @@ def build_manifest(cfg: Config) -> dict:
     return {"revision": f"{PLUGIN_NAME}-{PLUGIN_VERSION}-{digest}", **manifest}
 
 
-def hello_ack(cfg: Config, version: int = 1) -> dict:
+def hello_ack(cfg: Config, version: int = 1, user_asr: str | None = None) -> dict:
     return {
         "type": "hello.ack",
         "contract_version": version,
         "plugin": {"name": PLUGIN_NAME, "version": PLUGIN_VERSION},
-        "manifest": build_manifest(cfg),
+        "manifest": build_manifest(cfg, user_asr),
     }

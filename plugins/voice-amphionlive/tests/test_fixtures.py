@@ -103,6 +103,7 @@ async def test_manifest_matches_handshake_amphionlive_fixture_where_the_host_all
     assert {f["codec"] for f in fixture["audio_in"]["formats"]} == {"pcm16"} and {f["codec"] for f in mine["audio_in"]["formats"]} == {"opus_ogg"}
     assert mine["limits"]["max_sessions"] == 1 and fixture["limits"]["max_sessions"] == 32
     assert set(fixture["extensions"]) - set(mine["extensions"]) == {"voice_cloning", "session_update", "diagnostics"}
+    assert set(mine["extensions"]) - set(fixture["extensions"]) == {"playback_feedback"}
     assert mine["extensions"]["tools"] == fixture["extensions"]["tools"]
     assert mine["extensions"]["input_control"] == fixture["extensions"]["input_control"]
 

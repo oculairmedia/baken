@@ -9,6 +9,12 @@
   (an odd trailing byte is dropped, as the real server does) and the byte count is recorded;
 * ``input.text`` needs role user|tool and non-empty text; ``session.update`` is not forwarded by this plugin;
 * ``session.end`` ends the call.
+* ``GET /status`` answers JSON with ``user_asr`` (batched_server.process_request: ``self.args.user_asr``) and ``GET /healthz``;
+* ``user.text`` captions exist ONLY when the server runs ``--user-asr`` (session.ready ``user_asr: true``); exactly as
+  user_asr.py documents them: ``{"type":"user.text","delta":"...","final":false}`` appended to the current line, then
+  ``{"type":"user.text","delta":"","final":true,"text":"<whole line>"}``. ``caption``/``caption_final`` record a violation if
+  the fake was built without ``user_asr``.
+* ``record`` timestamps (monotonic) every send of a patch, so tests measure yield/cancel -> last forwarded audio.
 
 Tests script the model side with ``push`` / ``push_patch`` / ``drop``.
 """
@@ -16,9 +22,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 import websockets
 from websockets.asyncio.server import serve
+from websockets.datastructures import Headers
+from websockets.http11 import Response
 
 VOICES = {"serena", "vivian", "sohee", "ono_anna", "ryan"}
 MODES = ("qa", "delegation")
@@ -42,9 +51,10 @@ class FakeAmphion:
         self._server = None
         self.port = 0
         self.connected = asyncio.Event()
+        self.t_pushed: dict[str, float] = {}      # label -> monotonic time the fake sent it
 
     async def __aenter__(self):
-        self._server = await serve(self._handle, "127.0.0.1", 0)
+        self._server = await serve(self._handle, "127.0.0.1", 0, process_request=self._http)
         self.port = self._server.sockets[0].getsockname()[1]
         return self
 
@@ -60,14 +70,38 @@ class FakeAmphion:
     def pcm_samples(self) -> int:
         return self.pcm_bytes // 2
 
-    async def push(self, event: dict) -> None:
+    async def _http(self, connection, request):
+        path = request.path.split("?", 1)[0]
+        if path == "/status":
+            body = json.dumps({"ready": True, "user_asr": self.user_asr, "active_sessions": self.active}).encode()
+        elif path == "/healthz":
+            body = b"ready\n"
+        else:
+            return None
+        return Response(200, "OK", Headers([("Content-Type", "application/json"), ("Content-Length", str(len(body)))]), body)
+
+    async def push(self, event: dict, label: str | None = None) -> None:
+        if label:
+            self.t_pushed[label] = time.monotonic()
         await self.ws.send(json.dumps(event))
 
-    async def push_patch(self, samples: int = 7680, value: int = 3000) -> None:
+    async def caption(self, delta: str) -> None:
+        if not self.user_asr:
+            self.violations.append("user.text sent by a server without --user-asr")
+        await self.push({"type": "user.text", "delta": delta, "final": False})
+
+    async def caption_final(self, text: str) -> None:
+        if not self.user_asr:
+            self.violations.append("user.text sent by a server without --user-asr")
+        await self.push({"type": "user.text", "delta": "", "final": True, "text": text})
+
+    async def push_patch(self, samples: int = 7680, value: int = 3000, label: str | None = None) -> None:
         """One 160 ms patch of 48 kHz PCM16 (7 680 samples)."""
         import numpy as np
         t = np.arange(samples)
         pcm = (np.sin(t * 0.07) * value).astype("<i2")
+        if label:
+            self.t_pushed[label] = time.monotonic()
         await self.ws.send(pcm.tobytes())
 
     async def drop(self) -> None:

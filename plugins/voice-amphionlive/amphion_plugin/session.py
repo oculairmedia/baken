@@ -16,6 +16,7 @@ from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
 from .context import NEUTRAL_PERSONA, ContextTooLarge, TokenCounter, render
+from .probe import resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
 from .vad import EnergyVad
 
@@ -66,6 +67,8 @@ class Reply:
         self.closed = False       # reply.done already sent
         self.muted = False        # no more audio of this item is forwarded
         self.pending = b""        # Ogg bytes not yet reported (a chunk that completes no whole Opus frame)
+        self.late_dropped = 0     # model patches that arrived after this reply was cut: counted, never forwarded
+        self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | model
 
 
 class Session:
@@ -78,7 +81,8 @@ class Session:
         self.cfg = cfg
         self.connector = connector or (lambda url: websockets.connect(url, max_size=None, open_timeout=cfg.setup_timeout_ms / 1000))
         self.counter = TokenCounter(cfg.tokenizer_json)
-        self.manifest = build_manifest(cfg)
+        self.manifest = build_manifest(cfg)       # replaced at hello with the user_asr this server really has
+        self.promised_asr = self.manifest["user_asr"]
         # stage clock
         self._t0: float | None = None
         self._last_t = 0
@@ -98,9 +102,13 @@ class Session:
         self.user_n = 0
         self.current_user: str | None = None      # item id while speaking
         self.last_ended_user: str | None = None   # ended, not yet answered
-        self.final_pending: dict[str, str] = {}   # item -> final text waiting for speech_ended
+        self._grace: list = []
+        self.awaiting_final: list[str] = []       # ended user items whose final transcript has not been written
+        self.line_item: str | None = None         # the user item the open caption line is bound to
+        self.line_text = ""                        # deltas of the open caption line bound to line_item
+        self.line_done = ""                        # words of the same line already finalised on earlier items
         self.ended_users: set[str] = set()
-        self.partial_item: str | None = None
+        self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
         self.tool_n = 0
         self._up_task: asyncio.Task | None = None
@@ -109,6 +117,7 @@ class Session:
         self._ready_frame: dict | None = None
         self._counted = False
         self.stats = {"unknown_amphion_events": 0, "dropped_audio_chunks": 0, "interrupt_cancel_kinds": 0}
+        self.cuts: list[dict] = []                # per cut: signal, reply item, plugin-clock stamps (test and log evidence)
 
     # ------------------------------------------------------------------ clock and output
     def start_clock(self) -> None:
@@ -119,21 +128,29 @@ class Session:
         self._last_t = max(self._last_t, int((time.monotonic() - self._t0) * 1000))
         return self._last_t
 
-    async def emit(self, event: dict, binary: bytes | None = None) -> None:
-        """Write one plugin event. The stamp is taken under the write lock, so t_ms is non-decreasing in socket order."""
+    async def emit(self, event: dict, binary: bytes | None = None, guard=None) -> bool:
+        """Write one plugin event. The stamp is taken under the write lock, so t_ms is non-decreasing in socket order.
+
+        ``guard`` is re-checked UNDER the lock: reply audio passes ``lambda: not reply.muted`` so a cut that took the lock
+        first can never be followed by a ``reply.audio`` write (the guarantee behind ``audio_stopped_ms``)."""
         async with self._send_lock:
-            if self.ended and event["type"] != "ended":
-                return
-            if self._t0 is not None:
-                event["t_ms"] = self.stamp()
-            try:
-                await self.ws.send(json.dumps(event, ensure_ascii=False))
-                if binary is not None:
-                    await self.ws.send(binary)
-            except websockets.ConnectionClosed:
-                self.ended = True
-            if event["type"] == "ended":
-                self.ended = True
+            return await self._write(event, binary, guard)
+
+    async def _write(self, event: dict, binary: bytes | None = None, guard=None) -> bool:
+        """``emit`` for a caller that already holds ``_send_lock``."""
+        if (self.ended and event["type"] != "ended") or (guard is not None and not guard()):
+            return False
+        if self._t0 is not None:
+            event["t_ms"] = self.stamp()
+        try:
+            await self.ws.send(json.dumps(event, ensure_ascii=False))
+            if binary is not None:
+                await self.ws.send(binary)
+        except websockets.ConnectionClosed:
+            self.ended = True
+        if event["type"] == "ended":
+            self.ended = True
+        return True
 
     async def error(self, code: str, *, fatal: bool, retryable: bool = False, detail: dict | None = None) -> None:
         body: dict[str, Any] = {"code": code, "fatal": fatal, "retryable": retryable}
@@ -145,6 +162,17 @@ class Session:
         """Last event, then close both sockets (host with 1000)."""
         if reason not in END_REASONS:
             reason = "unknown"
+        for h in self._grace:
+            h.cancel()
+        if not self.ended and self.ready and self.promised_asr == "partials":
+            async with self._send_lock:                 # every ended user turn gets its final before `ended`
+                if self.line_item in self.awaiting_final or (self.line_item is not None and self.line_item in self.ended_users):
+                    await self._write({"type": "user.transcript.final", "item_id": self.line_item, "text": self.line_text.strip()})
+                    if self.line_item in self.awaiting_final:
+                        self.awaiting_final.remove(self.line_item)
+                for item in list(self.awaiting_final):
+                    await self._write({"type": "user.transcript.final", "item_id": item, "text": ""})
+                self.awaiting_final.clear()
         if not self.ended:
             await self.emit({"type": "ended", "reason": reason})
         self.ended = True
@@ -219,6 +247,8 @@ class Session:
             await self.error("unsupported_contract_version", fatal=True)
             await self.finish("setup_failed")
             return False
+        self.promised_asr = await resolve_user_asr(self.cfg)
+        self.manifest = build_manifest(self.cfg, self.promised_asr)
         await self.emit({"type": "hello.ack", "contract_version": 1,
                          "plugin": {"name": PLUGIN_NAME, "version": PLUGIN_VERSION}, "manifest": self.manifest})
         # Nothing is sent between hello.ack and session.open except error/ended.
@@ -364,8 +394,8 @@ class Session:
             raise SetupFailed("backend_error", True)
         if not str(frame.get("voice", "")).startswith(plan["voice"]):
             raise SetupFailed("unsupported_voice")      # AmphionLive falls back silently; the plugin does not
-        if bool(frame.get("user_asr")) != (self.cfg.user_asr == "partials"):
-            raise SetupFailed("backend_error", True)
+        if self.promised_asr == "partials" and not frame.get("user_asr"):
+            raise SetupFailed("backend_error", True)      # the manifest promised captions the server cannot give
         eff = plan["effective"]
         self.extensions = plan["named"]
         self.in_rate = eff["audio_in"]["sample_rate_hz"]
@@ -470,31 +500,58 @@ class Session:
 
     async def _on_vad(self, kind: str, sample: int) -> None:
         if kind == "start":
-            if self.current_user is None:
+            r = self.reply
+            if r is not None and not r.closed and "vad" in self.cfg.barge_signals:
+                await self._cut(r, "vad", "incomplete", barge=True, onset16=sample)
+            elif self.current_user is None:
                 await self._begin_user(sample)
         elif self.current_user is not None:
             await self._end_user(sample)
 
-    async def _begin_user(self, onset16: int) -> str:
+    def _new_user_item(self, onset16: int | None) -> tuple[str, dict]:
         self.user_n += 1
         item = f"item-u{self.user_n}"
         self.current_user = item
-        await self.emit({"type": "user.speech_started", "item_id": item, "audio_start_sample": self._mic(onset16)})
+        ev: dict[str, Any] = {"type": "user.speech_started", "item_id": item}
+        if onset16 is not None:
+            ev["audio_start_sample"] = self._mic(onset16)
+        return item, ev
+
+    async def _begin_user(self, onset16: int | None) -> str:
+        """Open a user item. A caption line still open on the previous (ended) item moves to this one: see ``_move_line``."""
+        async with self._send_lock:
+            return await self._begin_user_locked(onset16)
+
+    async def _begin_user_locked(self, onset16: int | None) -> str:
+        await self._move_line_locked()
+        item, ev = self._new_user_item(onset16)
+        await self._write(ev)
         return item
 
-    async def _end_user(self, end16: int) -> None:
+    async def _end_user(self, end16: int | None) -> None:
+        async with self._send_lock:
+            await self._end_user_locked(end16)
+
+    async def _end_user_locked(self, end16: int | None) -> None:
         item, self.current_user = self.current_user, None
+        if item is None:
+            return
         self.ended_users.add(item)
         self.last_ended_user = item
-        await self.emit({"type": "user.speech_ended", "item_id": item, "audio_end_sample": self._mic(end16)})
-        if item in self.final_pending:
-            await self.emit({"type": "user.transcript.final", "item_id": item, "text": self.final_pending.pop(item)})
+        if self.promised_asr == "partials":
+            self.awaiting_final.append(item)
+            self._grace.append(asyncio.get_running_loop().call_later(
+                self.cfg.final_grace_ms / 1000, lambda i=item: asyncio.ensure_future(self._grace_final(i))))
+        ev: dict[str, Any] = {"type": "user.speech_ended", "item_id": item}
+        if end16 is not None:
+            ev["audio_end_sample"] = self._mic(end16)
+        await self._write(ev)
 
     async def _on_cancel(self, f: dict) -> None:
         r = self.reply
         if r is None or r.closed or (f.get("response_id") and f["response_id"] != r.response_id):
             return                                    # idempotent: nothing to cancel
-        await self._close_reply(r, "cancelled", stopped=True)
+        await self._cut(r, "host_cancel", "cancelled")
 
     async def _on_extension(self, t: str, f: dict) -> None:
         if self.upstream is None or not self.ready:
@@ -518,6 +575,10 @@ class Session:
                 return
             await self._tool_note(f["call_id"], "result failed")
             self.tool_calls.pop(f["call_id"], None)
+        elif t == "playback.progress":
+            return                                    # AmphionLive has no playback input; accepted, nothing to do
+        elif t == "item.truncate":
+            await self._on_truncate(f)
         elif t == "input.text":
             if f.get("role") not in ("user", "tool") or not isinstance(f.get("text"), str) or not f["text"]:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
@@ -525,6 +586,18 @@ class Session:
             await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": f["text"]}))
         else:       # input.clear: AmphionLive has no way to drop typed input
             await self.error("capability_not_supported", fatal=False, detail={"event": t})
+
+    async def _on_truncate(self, f: dict) -> None:
+        item, played = f.get("item_id"), f.get("played_samples")
+        known = self.item_samples
+        if item not in known or not isinstance(played, int) or isinstance(played, bool) or played < 0:
+            await self.error("invalid_event", fatal=False, detail={"event": "item.truncate"})
+            return
+        r = self.reply
+        if r is not None and r.item_id == item and not r.closed:
+            await self._cut(r, "host_truncate", "incomplete", truncate=played)    # item.truncated, then reply.done
+        else:
+            await self.emit({"type": "item.truncated", "item_id": item, "played_samples": min(played, known[item])})
 
     async def _tool_note(self, call_id: str, text: str) -> None:
         frame: dict[str, Any] = {"type": "input.text", "role": "tool", "text": text}
@@ -600,15 +673,20 @@ class Session:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
+        self.item_samples[r.item_id] = 0
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
         if item:
             ev["in_reply_to"] = item
         await self.emit(ev)
 
     async def _on_patch(self, pcm: bytes) -> None:
+        """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
+        (its patches precede its reply.done); a reply this plugin has cut is muted, and every patch for it is dropped."""
         r = self.reply
         if r is None or r.closed or r.muted or r.encoder is None:
-            self.stats["dropped_audio_chunks"] += 1        # after a yield / cancel: not forwarded
+            self.stats["dropped_audio_chunks"] += 1
+            if r is not None:
+                r.late_dropped += 1
             return
         try:
             ogg, samples = r.encoder.feed(pcm)
@@ -616,47 +694,89 @@ class Session:
             return
         await self._send_audio(r, ogg, samples)
 
-    async def _send_audio(self, r: Reply, ogg: bytes, samples: int) -> None:
+    async def _send_audio(self, r: Reply, ogg: bytes, samples: int, final: bool = False) -> None:
         r.pending += ogg
         if samples == 0:
             return                      # hold the bytes (e.g. Ogg headers) until a chunk carries decoded samples
-        ogg, r.pending = r.pending, b""
-        await self.emit({"type": "reply.audio", "response_id": r.response_id, "item_id": r.item_id,
-                         "sample_offset": r.sample_offset, "samples": samples, "bytes": len(ogg)}, ogg)
-        r.sample_offset += samples
-        r.samples += samples
+        async with self._send_lock:
+            if r.muted and not final:   # a cut took the lock first: this chunk is never written
+                r.pending = b""
+                r.late_dropped += 1
+                return
+            chunk, r.pending = r.pending, b""
+            await self._write({"type": "reply.audio", "response_id": r.response_id, "item_id": r.item_id,
+                               "sample_offset": r.sample_offset, "samples": samples, "bytes": len(chunk)}, chunk)
+            r.sample_offset += samples
+            r.samples += samples
+            self.item_samples[r.item_id] = r.samples
 
     async def _close_reply(self, r: Reply, status: str, stopped: bool) -> None:
+        """End a reply the MODEL ended (or replaced). Cuts by yield/VAD/caption/host go through ``_cut``."""
         if r.closed:
             return
-        r.closed = r.muted = True
         if status == "completed" and r.encoder is not None:
             ogg, samples = r.encoder.finish()
             if ogg or samples:
-                await self._send_audio(r, ogg, samples)
+                await self._send_audio(r, ogg, samples, final=True)
+        async with self._send_lock:
+            if r.closed:
+                return
+            r.closed = r.muted = True
+            await self._write(self._done_event(r, status, stopped))
+
+    def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
                                 "status": status, "audio_samples": r.samples}
         if r.text:
             done["text"] = r.text
         if stopped:
-            done["audio_stopped_ms"] = self.stamp()     # no audio of the item is written after this instant (muted above)
-        await self.emit(done)
+            done["audio_stopped_ms"] = self.stamp()     # nothing of this item is written after this instant (r.muted)
+        return done
+
+    async def _cut(self, r: Reply, signal: str, status: str, *, barge: bool = False, onset16: int | None = None,
+                   truncate: int | None = None) -> None:
+        """Stop a reply NOW. Whichever signal (model yield, plugin VAD, first caption, host cancel/truncate) gets here first
+        wins; the others find ``r.closed``.
+
+        The mute flag is set before the first await, so no audio chunk can be written after this call starts; then, in ONE
+        locked section, the events go out in contract order: [user.speech_started], barge_in, [item.truncated], reply.done
+        (with audio_stopped_ms stamped last, so it is >= barge_in and >= the last reply.audio). Cutting costs the model
+        nothing it can see: AmphionLive has no cancel frame (see README)."""
+        if r.closed or r.muted:
+            return
+        r.muted = True
+        r.cut_by = signal
+        record = {"signal": signal, "item": r.item_id, "received_ms": self.stamp(), "late_at_cut": r.late_dropped}
+        async with self._send_lock:
+            if r.closed:
+                return
+            r.closed = True
+            user_item = self.current_user
+            if barge:
+                if user_item is None:
+                    if self.vad is not None and signal != "vad":
+                        onset16 = self.vad.position if onset16 is None else onset16
+                        self.vad.force_start()      # the model/caption heard speech first: the VAD joins that turn
+                    user_item = await self._begin_user_locked(onset16)
+                ev = {"type": "barge_in", "reply_item_id": r.item_id, "user_item_id": user_item,
+                      "source": "plugin", "resumable": False}
+                await self._write(ev)
+                record["barge_ms"] = ev["t_ms"]
+            if truncate is not None:
+                await self._write({"type": "item.truncated", "item_id": r.item_id,
+                                   "played_samples": min(truncate, r.samples)})
+            done = self._done_event(r, status, True)
+            await self._write(done)
+            record["stopped_ms"] = done["audio_stopped_ms"]
+        r.pending = b""
+        self.cuts.append(record)
 
     async def _on_yield(self) -> None:
         r = self.reply
         if r is None or r.closed:
-            return
-        # The model has stopped. AmphionLive emits no user-turn events, so a yield confirms the user is speaking now.
-        user_item = self.current_user
-        if user_item is None:
-            onset = self.vad.position if self.vad else 0
-            self.vad.force_start()
-            user_item = await self._begin_user(onset)
-        r.muted = True                                  # the model already stopped: forward no further patch
-        await self.emit({"type": "barge_in", "reply_item_id": r.item_id, "user_item_id": user_item,
-                         "source": "plugin", "resumable": False})
-        # AmphionLive's own reply.done (reason yield) follows and is ignored: this reply is ended here.
-        await self._close_reply(r, "incomplete", stopped=True)
+            return                                      # already cut by an earlier signal, or nothing playing
+        # The model has stopped. A yield also tells us the user is speaking now (AmphionLive has no user-turn events).
+        await self._cut(r, "yield", "incomplete", barge=True)
 
     async def _on_tool_call(self, f: dict) -> None:
         args = f.get("arguments") or {}
@@ -677,17 +797,70 @@ class Session:
         await self.emit({"type": "tool.call", "call_id": call_id, "name": DELEGATION_TOOL,
                          "arguments": {"request": text[:8192]}})
 
+    # ------------------------------------------------------------------ captions -> user.transcript.*
+    async def _move_line_locked(self) -> None:
+        """A new user item is starting. A caption line still open on the previous, ended item is closed on it now (its final
+        carries what it heard so far); the rest of the line, if AmphionLive keeps appending, goes to the new item. Ended
+        items that never got a caption get an empty final: the contract says a final is always sent."""
+        item = self.line_item
+        if item is not None and item in self.ended_users:
+            await self._write({"type": "user.transcript.final", "item_id": item, "text": self.line_text.strip()})
+            self.awaiting_final = [i for i in self.awaiting_final if i != item]
+            self.line_done += self.line_text
+            self.line_item, self.line_text = None, ""
+        for stale in [i for i in self.awaiting_final if i != self.line_item]:
+            await self._write({"type": "user.transcript.final", "item_id": stale, "text": ""})
+            self.awaiting_final.remove(stale)
+
+    async def _grace_final(self, item: str) -> None:
+        """No caption line reached this ended turn within the grace period (noise, or words the head could not read): the
+        contract says a final is always sent, so it is empty. An item the open line is bound to waits for its real final."""
+        async with self._send_lock:
+            if item in self.awaiting_final and item != self.line_item and not self.ended:
+                self.awaiting_final.remove(item)
+                await self._write({"type": "user.transcript.final", "item_id": item, "text": ""})
+
     async def _on_user_text(self, f: dict) -> None:
-        if self.cfg.user_asr != "partials":
-            return
-        item = self.current_user or self.last_ended_user
-        if item is None:
+        if self.promised_asr != "partials":
             return
         if f.get("final") is True:
-            text = f.get("text") if isinstance(f.get("text"), str) else ""
-            if item not in self.ended_users:
-                self.final_pending[item] = text      # the final may not precede speech_ended (contract 5.2)
-            else:
-                await self.emit({"type": "user.transcript.final", "item_id": item, "text": text})
-        elif isinstance(f.get("delta"), str) and f["delta"]:
-            await self.emit({"type": "user.transcript.partial", "item_id": item, "delta": f["delta"]})
+            await self._caption_final(f.get("text") if isinstance(f.get("text"), str) else "")
+            return
+        delta = f.get("delta")
+        if not isinstance(delta, str) or not delta:
+            return
+        r = self.reply
+        new_line = self.line_item is None and not self.line_done
+        if (new_line and r is not None and not r.closed and "partial" in self.cfg.barge_signals
+                and r.in_reply_to not in (self.current_user, *self.awaiting_final)):
+            # The user has started a new line of speech over a reply that is not answering the caption still in flight: the first caption is a second barge-in signal
+            # (the energy VAD and the model's own yield are the others; whichever comes first cuts, the rest find it closed).
+            await self._cut(r, "partial", "incomplete", barge=True)
+        item = self.line_item
+        if item is None:
+            item = self.current_user or await self._begin_user(None)
+            self.line_item = item
+        self.line_text += delta
+        await self.emit({"type": "user.transcript.partial", "item_id": item, "delta": delta})
+
+    async def _caption_final(self, text: str) -> None:
+        item = self.line_item
+        mine = text[len(self.line_done):] if text.startswith(self.line_done) else text
+        mine = mine.strip()
+        if item is None:
+            if not mine:
+                self._reset_line()
+                return
+            item = self.awaiting_final[-1] if self.awaiting_final else self.current_user
+            if item is None:
+                self._reset_line()
+                return
+        async with self._send_lock:
+            if item == self.current_user:           # the caption line ended before the VAD did: the turn ends with it
+                await self._end_user_locked(None)
+            await self._write({"type": "user.transcript.final", "item_id": item, "text": mine})
+            self.awaiting_final = [i for i in self.awaiting_final if i != item]
+        self._reset_line()
+
+    def _reset_line(self) -> None:
+        self.line_item, self.line_text, self.line_done = None, "", ""

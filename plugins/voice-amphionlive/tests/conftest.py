@@ -5,6 +5,7 @@ import base64
 import json
 import pathlib
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -60,6 +61,8 @@ class Host:
     def __init__(self, ws):
         self.ws = ws
         self.frames: list[dict] = []
+        self.times: list[float] = []           # monotonic arrival time of each text frame (parallel to frames)
+        self.binary_times: list[float] = []
         self.binaries: list[bytes] = []
         self._pending_bytes: int | None = None
         self._q: asyncio.Queue = asyncio.Queue()
@@ -72,11 +75,13 @@ class Host:
                 if isinstance(raw, bytes):
                     assert self._pending_bytes is not None and len(raw) == self._pending_bytes, "binary frame not announced"
                     self.binaries.append(raw)
+                    self.binary_times.append(time.monotonic())
                     self._pending_bytes = None
                     continue
                 assert self._pending_bytes is None, "text frame interleaved before the announced binary frame"
                 f = json.loads(raw)
                 self.frames.append(f)
+                self.times.append(time.monotonic())
                 if "bytes" in f and f["type"] == "reply.audio":
                     self._pending_bytes = f["bytes"]
                 await self._q.put(f)
@@ -114,6 +119,10 @@ class Host:
     def of(self, type_: str) -> list[dict]:
         return [f for f in self.frames if f["type"] == type_]
 
+    def at(self, frame: dict) -> float:
+        """Monotonic arrival time of ``frame`` (an object from ``self.frames``)."""
+        return self.times[next(i for i, f in enumerate(self.frames) if f is frame)]
+
 
 @pytest_asyncio.fixture
 async def fake():
@@ -143,6 +152,32 @@ async def plugin_factory():
 
 
 @pytest_asyncio.fixture
+async def asr_fake():
+    """AmphionLive started WITH --user-asr."""
+    async with FakeAmphion(user_asr=True) as f:
+        yield f
+
+
+@pytest_asyncio.fixture
+async def asr_call(asr_fake, plugin_factory):
+    hosts = []
+
+    async def connect(**cfg):
+        _, url = await plugin_factory(asr_fake.url, **cfg)
+        ws = await websockets.connect(url, subprotocols=[SUBPROTOCOL])
+        h = Host(ws)
+        hosts.append(h)
+        await h.send({"type": "hello", "contract_versions": [1], "host": {"name": "baken-host", "version": "1.0.0"}})
+        await h.expect("hello.ack")
+        return h
+
+    yield connect
+    for h in hosts:
+        await h.ws.close()
+        h.task.cancel()
+
+
+@pytest_asyncio.fixture
 async def call(fake, plugin_factory):
     """connect() -> Host with hello/hello.ack done."""
     hosts = []
@@ -169,3 +204,11 @@ async def open_call(call, fake, *, extensions=(), **over) -> Host:
     await h.send(open_frame(extensions=list(extensions), **over))
     await h.expect("session.ready")
     return h
+
+
+@pytest.fixture(autouse=True)
+def _fresh_probe_cache():
+    from amphion_plugin import probe
+    probe._CACHE.clear()
+    yield
+    probe._CACHE.clear()

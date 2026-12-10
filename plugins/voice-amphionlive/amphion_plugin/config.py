@@ -25,12 +25,19 @@ class Config:
     open_wait_ms: int = 15000
     #: Accept a missing/empty persona and use a neutral default (TEST ONLY). Default: refuse (contract section 9).
     allow_null_persona: bool = False
-    #: ``none``: AmphionLive runs with --no-user-asr and there are no user transcripts (run-4b.sh).
-    #: ``partials``: AmphionLive runs with --user-asr; user.text is forwarded as user.transcript.*.
-    user_asr: str = "none"
+    #: ``auto`` (default): ask AmphionLive's ``GET /status`` (``user_asr``) when the host says hello and publish
+    #: ``partials`` if the server runs --user-asr, else ``none``; an unreachable server publishes ``none``.
+    #: ``partials`` / ``none`` force the value (session.ready must still agree: a promised ``partials`` the server cannot
+    #: deliver fails setup with ``backend_error``).
+    user_asr: str = "auto"
+    #: Signals that may cut a reply: ``yield`` (the model's own), ``vad`` (plugin energy VAD over the mic) and
+    #: ``partial`` (first user caption during a reply). Whichever comes first wins; later ones find the reply already cut.
+    barge_signals: frozenset = frozenset({"yield", "vad", "partial"})
     #: Optional tokenizer.json for exact token counts (the checkpoint's own tokenizer). Unset: ceil(chars / 4).
     tokenizer_json: str | None = None
     #: Plugin-side energy VAD for user.speech_* (AmphionLive emits no user-turn events).
+    #: After speech_ended, how long to wait for a caption line before sending an empty user.transcript.final.
+    final_grace_ms: int = 2500
     vad_rms: float = 0.015           # fraction of full scale
     vad_start_ms: int = 160          # speech must persist this long before speech_started
     vad_end_ms: int = 640            # silence this long ends the user's turn
@@ -48,5 +55,6 @@ class Config:
             open_wait_ms=int(e.get("AMPHION_OPEN_WAIT_MS", d.open_wait_ms)),
             allow_null_persona=_flag("AMPHION_ALLOW_NULL_PERSONA"),
             user_asr=e.get("AMPHION_USER_ASR", d.user_asr),
+            barge_signals=frozenset(x.strip() for x in e.get("AMPHION_BARGE_SIGNALS", ",".join(sorted(d.barge_signals))).split(",") if x.strip()),
             tokenizer_json=e.get("AMPHION_TOKENIZER_JSON") or None,
         )
