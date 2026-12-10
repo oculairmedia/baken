@@ -374,9 +374,13 @@ impl<S: Store + 'static> Inner<S> {
     /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
     /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
     /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
-    /// the push.
-    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> bool {
-        let fresh = self.membership.insert(ops);
+    /// the push. A failed store write is returned after the ops before it take effect, so the host
+    /// can hand the ops again.
+    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let (fresh, failed) = match self.membership.insert(ops) {
+            Ok(fresh) => (fresh, None),
+            Err(failed) => (failed.fresh, Some(failed.error)),
+        };
         if fresh {
             self.membership_changed();
             let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
@@ -386,7 +390,7 @@ impl<S: Store + 'static> Inner<S> {
                 self.push_members(peer);
             }
         }
-        fresh
+        failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
 
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
@@ -462,10 +466,15 @@ fn open_membership<S: Store + 'static>(
         config.membership_ops.clone(),
         Arc::clone(store),
     )
-    .map_err(|error| match error {
+    .map_err(persist_error)
+}
+
+/// A membership store failure as a node error: the store's own error when the store failed.
+fn persist_error(error: core_membership::PersistError) -> NodeError {
+    match error {
         core_membership::PersistError::Store(store) => NodeError::Store(store),
         other => NodeError::Membership(other.to_string()),
-    })
+    }
 }
 
 /// Starts the catalog node on `runtime`, with a policy from the current membership view.
@@ -685,11 +694,12 @@ impl<S: Store + 'static> Node<S> {
     ///
     /// # Errors
     ///
-    /// [`NodeError::Stopped`] when the node's runtime has stopped.
+    /// [`NodeError::Stopped`] when the node's runtime has stopped. [`NodeError::Store`] when
+    /// writing an op fails; the ops before it took effect, and handing the ops again retries.
     pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move { inner.add_membership_ops(ops) })
-            .await
+            .await?
     }
 
     /// The handle of `agent`'s actor.
