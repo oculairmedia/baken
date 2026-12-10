@@ -88,6 +88,8 @@ class EmbeddedRuntimePlugin : Plugin<Project> {
             notCompatibleWithConfigurationCache("Runs npm install and copies embedded LettaCode assets.")
             patchesDirectory.set(project.rootProject.layout.projectDirectory.dir("$RUNTIME_DIR/patches"))
             runtimeDirectory.set(project.rootProject.layout.projectDirectory.dir("$RUNTIME_DIR/runtime"))
+            lcpPatchLoader.set(repoScripts.resolve("appserver/runtime-patches/letta-code-patch-loader.mjs"))
+            profileProviderMod.set(repoScripts.resolve("appserver/runtime-patches/mods/profile-provider.mjs"))
             lettaCodeVersion.set(pins.lettaCodeVersion)
             deviceNpmVersion.set(pins.deviceNpmVersion)
             toolGroupPatchScript.set(repoScripts.resolve("patch-embedded-letta-code-tool-groups.cjs"))

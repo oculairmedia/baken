@@ -3544,6 +3544,18 @@ export function patchLettaCodeSourceResultForTest(raw) {
   return patchLettaCodeSource(raw, "<test>", false);
 }
 
+/**
+ * Applies every patch step to [raw] ahead of time, for a runtime whose node cannot run module hooks
+ * (the Android asset build patches letta.js before it ships). Same steps, ids and boot summary as
+ * the hook; each step that misses its anchor warns on stderr.
+ *
+ * @param {string} raw
+ * @returns {{ source: string; appliedPatches: number; skippedPatches: number; appliedIds: string[] }}
+ */
+export function patchLettaCodeBundle(raw) {
+  return patchLettaCodeSource(raw, "<bundle>", true);
+}
+
 // Exported for tests that eval the helper definition against a stub backend
 // to exercise the kind-dispatch semantics of `__lcpConversationLastRunAt`.
 // The body is unchanged — only the export is new.

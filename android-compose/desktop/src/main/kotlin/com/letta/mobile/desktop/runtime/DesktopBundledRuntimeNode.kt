@@ -9,4 +9,5 @@ internal object DesktopBundledRuntimeNode : BundledRuntimeNode(
     backendDirectory = DesktopLocalRuntimeHost::backendDirectory,
     appServer = DesktopLocalRuntimeHost.appServer::acquire,
     logFile = File(System.getProperty("user.home"), ".letta-mobile/logs/local-runtime.log"),
+    runtimePatchStatusFile = DesktopLocalRuntimeHost.runtimePatchStatusFile,
 )

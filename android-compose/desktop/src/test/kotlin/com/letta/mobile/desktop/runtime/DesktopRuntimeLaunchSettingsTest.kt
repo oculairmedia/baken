@@ -1,13 +1,16 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
 import com.letta.mobile.data.storage.SecureSettingsStore
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** letta-mobile-bzvro.5 (F05): heap, stable instance id and working directory of the child. */
 class DesktopRuntimeLaunchSettingsTest {
@@ -148,12 +151,105 @@ class DesktopRuntimeLaunchSettingsTest {
             installation = installation,
             backendDirectory = File(root, "backend"),
             context = desktopRuntimeLaunchContext(DesktopRuntimeLaunchInputs(16L shl 30, "install-1", work)),
+            patchStatusFile = File(root, "lcp-patches.status"),
         )
 
         assertEquals(listOf(installation.nodeExecutable.absolutePath, installation.lettaEntryPoint.absolutePath), launch.command)
         assertEquals(File(root, "backend").absolutePath, launch.backendDir)
         assertEquals(work.absolutePath, launch.workingDirectory)
         assertEquals("--max-old-space-size=8192", launch.environment["NODE_OPTIONS"])
+        assertNull(launch.environment[LettaCodeRuntimePatches.CLI_PATH_ENV], "a runtime without the loader runs unpatched")
+        assertNull(launch.environment[LettaCodeRuntimePatches.STATUS_FILE_ENV])
+    }
+
+    @Test
+    fun `the patch loader shipped beside the runtime is registered for its own letta js`() {
+        // A path with a space, as under Program Files: the import must stay one NODE_OPTIONS option.
+        val resources = File(root, "Program Files/Baken/resources").apply { mkdirs() }
+        val runtime = File(resources, "letta-code-runtime")
+        val node = File(runtime, "node.exe").apply { touch() }
+        val lettaJs = File(runtime, "node_modules/@letta-ai/letta-code/letta.js").apply { touch() }
+        val patches = shippedPatches(File(resources, DesktopRuntimePatches.DIRECTORY))
+        val installation = assertNotNull(
+            DesktopLettaCodeRuntimeLocator.locate(
+                DesktopRuntimeLocationInputs(
+                    property = { null },
+                    environment = { null },
+                    resourcesRoot = resources,
+                    isWindows = true,
+                ),
+            ),
+        )
+        assertEquals(DesktopLettaCodeInstallation(node, lettaJs, patches), installation)
+        val status = File(root, "runtime/lcp-patches.status")
+
+        val environment = desktopLocalAppServerLaunch(
+            installation = installation,
+            backendDirectory = File(root, "backend"),
+            context = desktopRuntimeLaunchContext(DesktopRuntimeLaunchInputs(16L shl 30, "install-1", root)),
+            patchStatusFile = status,
+        ).environment
+
+        val options = environment.getValue(LettaCodeRuntimePatches.NODE_OPTIONS_ENV).split(' ')
+        val register = patches.register.absoluteFile.toPath().toUri().toString()
+        assertEquals(listOf("--import=$register", "--max-old-space-size=8192"), options)
+        assertTrue(register.startsWith("file:///") && ' ' !in register, register)
+        assertEquals(lettaJs.absolutePath, environment[LettaCodeRuntimePatches.CLI_PATH_ENV])
+        assertEquals(status.absolutePath, environment[LettaCodeRuntimePatches.STATUS_FILE_ENV])
+        assertEquals(
+            "--import=$register --max-old-space-size=8192",
+            LettaCodeRuntimePatches.loaderEnvironment(patches.register, lettaJs, "--import=$register --max-old-space-size=8192", status)
+                .getValue(LettaCodeRuntimePatches.NODE_OPTIONS_ENV),
+            "options that already import the loader are kept as they are",
+        )
+    }
+
+    @Test
+    fun `the profile-provider mod is installed in the runtime's config dir`() {
+        val patches = shippedPatches(File(root, DesktopRuntimePatches.DIRECTORY))
+        val home = File(root, "home")
+        val noEnvironment: (String) -> String? = { null }
+
+        val mods = LettaCodeRuntimePatches.globalModsDirectory(noEnvironment, home)
+        assertEquals(File(home, ".letta/mods"), mods)
+        val installed = LettaCodeRuntimePatches.installProfileProvider(patches.profileProvider, mods)
+        assertEquals(File(home, ".letta/mods/${LettaCodeRuntimePatches.PROFILE_PROVIDER}"), installed)
+        assertContentEquals(patches.profileProvider.readBytes(), installed.readBytes())
+        assertEquals(listOf(LettaCodeRuntimePatches.PROFILE_PROVIDER), mods.list().orEmpty().toList(), "no temp file is left")
+
+        // A newer shipped mod replaces the installed one; the same bytes are left alone.
+        patches.profileProvider.writeText("// profile-provider v2\n")
+        LettaCodeRuntimePatches.installProfileProvider(patches.profileProvider, mods)
+        assertEquals("// profile-provider v2\n", installed.readText())
+
+        // letta-code's own overrides decide the directory, as in resolveDefaultGlobalModsDirectory.
+        val configured = File(root, "config")
+        val withConfigRoot = mapOf(LettaCodeRuntimePatches.CONFIG_DIR_ENV to configured.path)
+        assertEquals(File(configured, "mods"), LettaCodeRuntimePatches.globalModsDirectory(withConfigRoot::get, home))
+        File(configured, "extensions").mkdirs()
+        assertEquals(File(configured, "extensions"), LettaCodeRuntimePatches.globalModsDirectory(withConfigRoot::get, home))
+        val explicit = File(root, "explicit-mods")
+        val withModsDir = withConfigRoot + (LettaCodeRuntimePatches.MODS_DIR_ENV to explicit.path)
+        assertEquals(explicit, LettaCodeRuntimePatches.globalModsDirectory(withModsDir::get, home))
+    }
+
+    @Test
+    fun `the repository ships every file the desktop runtime loads`() {
+        val shipped = DesktopRuntimePatches(File("../../scripts/appserver/runtime-patches"))
+        assertTrue(shipped.isComplete(), "missing under ${shipped.directory.absolutePath}")
+    }
+
+    private fun shippedPatches(directory: File): DesktopRuntimePatches {
+        val patches = DesktopRuntimePatches(directory)
+        patches.register.apply { touch() }.writeText("import \"./letta-code-patch-loader.mjs\";\n")
+        File(directory, LettaCodeRuntimePatches.LOADER).apply { touch() }.writeText("export async function load() {}\n")
+        patches.profileProvider.apply { touch() }.writeText("// profile-provider\n")
+        return patches
+    }
+
+    private fun File.touch() {
+        parentFile.mkdirs()
+        createNewFile()
     }
 
     private class InMemoryStore : SecureSettingsStore {

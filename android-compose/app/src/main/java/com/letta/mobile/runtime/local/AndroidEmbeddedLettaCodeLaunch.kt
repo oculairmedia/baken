@@ -2,6 +2,7 @@ package com.letta.mobile.runtime.local
 
 import android.content.Context
 import android.util.Log
+import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -68,6 +69,7 @@ private fun PreparedLettaCodeProject.embeddedRuntimeEnvironment(
     workingDirectory.mkdirs()
     storageDirectory.mkdirs()
     homeDirectory.mkdirs()
+    installProfileProviderMod()
     val tempDirectory = File(storageDirectory.parentFile, "tmp").apply { mkdirs() }
     val backgroundDirectory = File(storageDirectory.parentFile, "background").apply { mkdirs() }
     return buildMap {
@@ -90,6 +92,31 @@ private fun PreparedLettaCodeProject.embeddedRuntimeEnvironment(
         put("NODE_OPTIONS", heap.flags.joinToString(" "))
     }
 }
+
+/**
+ * Where the asset build ships the profile-provider mod in the nodejs-project tree. letta.js itself
+ * ships with the lcp runtime patches already applied (apply-lcp-patches.mjs), their boot summary in
+ * [LettaCodeRuntimePatches.STATUS_FILE] beside it.
+ */
+internal const val PROFILE_PROVIDER_ASSET = "mods/${LettaCodeRuntimePatches.PROFILE_PROVIDER}"
+
+/**
+ * Puts the shipped profile-provider mod into letta-code's global mods directory (`.letta/mods` in the
+ * device home, which no variable overrides here), so a `profile/<id>` model resolves through this
+ * device's binding. A build without the mod, or a failed copy, leaves the runtime as it was.
+ */
+private fun PreparedLettaCodeProject.installProfileProviderMod() {
+    val shipped = File(projectDir, PROFILE_PROVIDER_ASSET)
+    if (!shipped.isFile) {
+        Log.w(LAUNCH_TAG, "profile-provider mod not packaged; profile/<id> models will not resolve")
+        return
+    }
+    val mods = LettaCodeRuntimePatches.globalModsDirectory({ null }, homeDirectory)
+    runCatching { LettaCodeRuntimePatches.installProfileProvider(shipped, mods) }
+        .onFailure { error -> Log.w(LAUNCH_TAG, "profile-provider mod not installed in $mods", error) }
+}
+
+private const val LAUNCH_TAG = "LettaCodeLaunch"
 
 /** The V8 heap; the flags go on argv and into NODE_OPTIONS. */
 private enum class NodeHeap(oldSpaceMb: Int) {
