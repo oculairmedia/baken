@@ -921,6 +921,44 @@ fn a_failed_checkpoint_write_aborts_and_reopens_the_gate() {
     );
 }
 
+/// runtime-host-v1 RH-7c: after "stop the turn and move", a runtime host that cannot confirm the
+/// stopped turn is gone ends the move instead of leaving it quiescing with no deadline.
+#[test]
+fn a_stopped_turn_the_host_cannot_confirm_aborts_and_reopens_the_gate() {
+    let (mut source, _) = MoveSource::start(
+        &record(PlacementState::Active),
+        node(2),
+        1,
+        common::PARITY.into(),
+        MoveOptions {
+            quiesce_timeout_ms: 1_000,
+            stop_turn: true,
+        },
+        0,
+    );
+    source.handle(
+        &SourceEvent::Prepared {
+            complete: pos(2, 2),
+        },
+        0,
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::Tick, 1_000),
+        vec![SourceAction::StopTurn]
+    );
+    assert_eq!(
+        source.handle(&SourceEvent::CheckpointFailed, 1_100),
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointFailed),
+            SourceAction::GateReopen
+        ]
+    );
+    assert_eq!(
+        source.phase(),
+        &SourcePhase::Aborted(AbortReason::CheckpointFailed)
+    );
+}
+
 #[test]
 fn a_checkpoint_write_that_never_reports_back_times_out() {
     let mut source = source_checkpointing();

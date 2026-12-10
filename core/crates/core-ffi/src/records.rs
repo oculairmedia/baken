@@ -338,6 +338,9 @@ pub struct RuntimeInfo {
     pub patches_skipped: Option<u32>,
     /// The model handles `model.list` shows by default.
     pub models: Vec<String>,
+    /// The patch loader's boot-summary digest (`ids_sha256`), for a host that sees it but not the
+    /// ids (runtime-host-v1 RH-9).
+    pub patch_ids_sha256: Option<String>,
 }
 
 impl From<RuntimeInfo> for core_node::RuntimeInfo {
@@ -349,6 +352,7 @@ impl From<RuntimeInfo> for core_node::RuntimeInfo {
                 .patches_applied
                 .map(|applied| (applied, info.patches_skipped.unwrap_or(0))),
             models: info.models,
+            patch_ids_sha256: info.patch_ids_sha256,
         }
     }
 }

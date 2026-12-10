@@ -275,7 +275,8 @@ pub enum SourceEvent {
     TurnIdle,
     /// The checkpoint entry was appended.
     CheckpointWritten(Pos),
-    /// The checkpoint append failed.
+    /// The checkpoint append failed, or after a stopped turn the runtime host could not confirm the
+    /// agent was settled.
     CheckpointFailed,
     /// The target acked this position of the source's segment.
     Acked(Pos),
@@ -467,7 +468,8 @@ impl MoveSource {
                 };
                 vec![A::WriteCheckpoint]
             }
-            (P::Checkpointing { .. }, SourceEvent::CheckpointFailed) => {
+            // Quiescing: the runtime host could not confirm a stopped turn was gone.
+            (P::Quiescing { .. } | P::Checkpointing { .. }, SourceEvent::CheckpointFailed) => {
                 self.abort(AbortReason::CheckpointFailed, gate_set)
             }
             (P::Checkpointing { .. }, SourceEvent::CheckpointWritten(checkpoint)) => {

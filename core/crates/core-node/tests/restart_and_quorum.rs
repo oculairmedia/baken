@@ -62,6 +62,7 @@ impl RuntimeHost for FakeHost {
             patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
             patches_applied: Some((2, 0)),
             models: vec!["profile/main".into(), "profile/fast".into()],
+            patch_ids_sha256: None,
         }
     }
 
