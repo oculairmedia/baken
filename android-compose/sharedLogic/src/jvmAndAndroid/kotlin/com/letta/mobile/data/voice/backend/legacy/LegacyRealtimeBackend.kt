@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,21 +98,29 @@ private class LegacyCall(
 
     @Volatile private var ended = false
 
-    override val events: Flow<BackendEvent> = flow {
+    override val events: Flow<BackendEvent> = flow { readUntilEnded() }
+
+    /** Emits the translated frames until `voice.ended`; a socket that drops first ends with `ended: error`. */
+    private suspend fun FlowCollector<BackendEvent>.readUntilEnded() {
         for (frame in session.incoming) {
-            if (frame !is Frame.Text) continue
-            for (event in toContract.translate(frame.readText())) {
-                if (event.type == BackendEventType.SESSION_READY) ready = true
-                emit(event)
-                if (event.type == BackendEventType.ENDED) {
-                    ended = true
-                    return@flow
-                }
-            }
+            if (frame is Frame.Text && !relay(frame.readText())) return
         }
         toContract.finish().forEach { emit(it) }
         // The socket dropped without voice.ended: the contract has the host say so.
         emit(BackendEvent(type = BackendEventType.ENDED, tMs = toContract.now(), reason = BackendEndReason.ERROR))
+    }
+
+    /** Emits what [text] stands for; false once the call has ended. */
+    private suspend fun FlowCollector<BackendEvent>.relay(text: String): Boolean {
+        for (event in toContract.translate(text)) {
+            if (event.type == BackendEventType.SESSION_READY) ready = true
+            emit(event)
+            if (event.type == BackendEventType.ENDED) {
+                ended = true
+                return false
+            }
+        }
+        return true
     }
 
     override suspend fun send(event: BackendEvent) {

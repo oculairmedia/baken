@@ -5,6 +5,7 @@ import java.io.File
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -26,8 +27,27 @@ internal object ReferenceTraces {
     fun load(name: String): JsonObject = Json.parseToJsonElement(File(root, "$name/trace.json").readText()).jsonObject
 }
 
+/** How a scripted reply ended in the trace. */
+private enum class ReplyEnd(val status: String) {
+    SENT("completed"),
+    CANCELLED("cancelled"),
+    INTERRUPTED("incomplete"),
+}
+
+/** The response and item ids of one scripted reply. */
+private class ReplyIds(val response: String, val item: String)
+
+/** Who a scripted row belongs to. */
+private enum class Speaker(val wire: String, val content: String) {
+    USER("user", "input_audio"),
+    ASSISTANT("assistant", "audio"),
+}
+
 /** One reply the adapter voices in a script: its words, its audio length in 80 ms frames and how it ended. */
-private class ScriptedReply(val n: Int, val words: String, val frames: Int, val end: String)
+private class ScriptedReply(val n: Int, val words: String, val frames: Int, val end: ReplyEnd) {
+    val ids = ReplyIds("resp_$n", "item_a$n")
+    val cut: Boolean get() = end != ReplyEnd.SENT
+}
 
 /**
  * The frames the legacy adapter sends for a reference trace, in the adapter's own words (`/opt/voice-live/server.py`): the
@@ -83,9 +103,9 @@ internal class TraceScript(private val trace: JsonObject) {
         add(buildJsonObject {
             put("type", "input_audio_buffer.committed"); put("item_id", item); lastUser?.let { put("previous_item_id", it) }
         })
-        add(buildJsonObject { put("type", "conversation.item.created"); put("item", message(item, "user", null)) })
+        add(buildJsonObject { put("type", "conversation.item.created"); put("item", message(item, Speaker.USER, null)) })
         lastUser = item
-        add(buildJsonObject { put("type", "conversation.item.done"); put("item", message(item, "user", text)) })
+        add(buildJsonObject { put("type", "conversation.item.done"); put("item", message(item, Speaker.USER, text)) })
     }
 
     private fun helperEvents(): List<Pair<Long, () -> Unit>> =
@@ -113,7 +133,7 @@ internal class TraceScript(private val trace: JsonObject) {
         return segments.mapIndexed { index, (_, value) ->
             val segment = value.jsonObject
             val frames = segment.long("tokens").toInt().coerceAtLeast(1)
-            val reply = ScriptedReply(index + 1, take(segment.long("words").toInt()), frames, segment.str("state"))
+            val reply = ScriptedReply(index + 1, take(segment.long("words").toInt()), frames, replyEnd(segment.str("state")))
             segment.long("first_t") to { voice(reply) }
         }
     }
@@ -121,7 +141,7 @@ internal class TraceScript(private val trace: JsonObject) {
     /** A trace that logged no segments (a seeded call) still has the model's reply text: one completed reply. */
     private fun singleReply(): List<Pair<Long, () -> Unit>> {
         if (words.isEmpty()) return emptyList()
-        val reply = ScriptedReply(1, take(words.size), words.size.coerceAtLeast(1), "sent")
+        val reply = ScriptedReply(1, take(words.size), words.size.coerceAtLeast(1), ReplyEnd.SENT)
         return listOf(0L to { voice(reply) })
     }
 
@@ -129,89 +149,95 @@ internal class TraceScript(private val trace: JsonObject) {
         words.drop(wordAt).take(count).also { wordAt += count }.joinToString(" ")
 
     /** The reply's words and audio; returns how many samples it voiced. */
-    private fun speak(reply: ScriptedReply, response: String, item: String, cut: Boolean): Int {
+    private fun speak(reply: ScriptedReply): Int {
         val writer = OggOpusWriter(serial = reply.n)
         var offset = 0
         var granule = 0L
-        val chunks = if (cut) reply.frames / 2 + 1 else reply.frames
+        val chunks = if (reply.cut) reply.frames / 2 + 1 else reply.frames
         reply.words.split(" ").filter { it.isNotEmpty() }.forEachIndexed { i, word ->
-            add(buildJsonObject {
-                put("type", "response.audio_transcript.delta"); put("response_id", response); put("item_id", item)
-                put("delta", if (i == 0) word else " $word")
-            })
+            add(
+                buildJsonObject {
+                    reply.ids.put(this, "response.audio_transcript.delta")
+                    put("delta", if (i == 0) word else " $word")
+                },
+            )
         }
         repeat(chunks) {
             granule += FRAME_GRANULES
             val page = writer.page(ByteArray(PACKET) { it.toByte() }, granule)
-            add(delta(response, item, offset, page))
+            add(delta(reply.ids, offset, page))
             offset += FRAME_SAMPLES
         }
         return offset
     }
 
     private fun interrupt() {
-        add(
-            buildJsonObject {
-                put("type", "input_audio_buffer.speech_started"); put("item_id", "item_u${++user}"); put("audio_start_sample", 96_000)
-            },
-        )
+        val item = "item_u${++user}"
+        add(buildJsonObject { put("type", "input_audio_buffer.speech_started"); put("item_id", item); put("audio_start_sample", 96_000) })
     }
 
     private fun voice(reply: ScriptedReply) {
-        val response = "resp_${reply.n}"
-        val item = "item_a${reply.n}"
-        add(buildJsonObject {
-            put("type", "response.created"); putJsonObject("response") { put("id", response); put("status", "in_progress") }
-        })
-        add(buildJsonObject { put("type", "conversation.item.created"); put("item", message(item, "assistant", null)) })
-        val cut = reply.end != "sent"
-        val offset = speak(reply, response, item, cut)
-        if (cut) interrupt()
+        val ids = reply.ids
         add(
             buildJsonObject {
-                put("type", "response.audio.done"); put("response_id", response); put("item_id", item)
-                put("content_index", 0); put("audio_samples", offset)
+                put("type", "response.created")
+                putJsonObject("response") { put("id", ids.response); put("status", "in_progress") }
             },
         )
+        add(buildJsonObject { put("type", "conversation.item.created"); put("item", message(ids.item, Speaker.ASSISTANT, null)) })
+        val offset = speak(reply)
+        if (reply.cut) interrupt()
+        add(buildJsonObject { ids.put(this, "response.audio.done"); put("content_index", 0); put("audio_samples", offset) })
+        add(buildJsonObject { ids.put(this, "response.audio_transcript.done"); put("transcript", reply.words) })
+        if (!reply.cut) add(done(message(ids.item, Speaker.ASSISTANT, reply.words)))
         add(
             buildJsonObject {
-                put("type", "response.audio_transcript.done"); put("response_id", response); put("item_id", item)
-                put("transcript", reply.words)
+                put("type", "response.done")
+                putJsonObject("response") { put("id", ids.response); put("status", reply.end.status) }
             },
         )
-        if (!cut) add(buildJsonObject { put("type", "conversation.item.done"); put("item", message(item, "assistant", reply.words)) })
-        val status = END_STATUS[reply.end] ?: "incomplete"
-        add(buildJsonObject { put("type", "response.done"); putJsonObject("response") { put("id", response); put("status", status) } })
-        if (cut) {
-            add(
-                buildJsonObject {
-                    put("type", "conversation.item.truncated"); put("item_id", item); put("content_index", 0)
-                    put("audio_end_sample", offset / 2)
-                },
-            )
-            val heard = reply.words.take(reply.words.length / 2)
-            add(buildJsonObject { put("type", "conversation.item.done"); put("item", message(item, "assistant", heard)) })
-        }
+        if (reply.cut) truncate(reply, offset)
     }
 
-    private fun delta(response: String, item: String, offset: Int, page: ByteArray) = buildJsonObject {
-        put("type", "response.audio.delta"); put("response_id", response); put("item_id", item); put("content_index", 0)
+    private fun truncate(reply: ScriptedReply, offset: Int) {
+        add(
+            buildJsonObject {
+                put("type", "conversation.item.truncated"); put("item_id", reply.ids.item); put("content_index", 0)
+                put("audio_end_sample", offset / 2)
+            },
+        )
+        add(done(message(reply.ids.item, Speaker.ASSISTANT, reply.words.take(reply.words.length / 2))))
+    }
+
+    private fun done(item: JsonObject) = buildJsonObject { put("type", "conversation.item.done"); put("item", item) }
+
+    private fun ReplyIds.put(into: JsonObjectBuilder, type: String) {
+        into.put("type", type); into.put("response_id", response); into.put("item_id", item)
+    }
+
+    private fun delta(ids: ReplyIds, offset: Int, page: ByteArray) = buildJsonObject {
+        ids.put(this, "response.audio.delta"); put("content_index", 0)
         put("sample_offset", offset); put("delta", Base64.encode(page))
     }
 
-    private fun message(id: String, role: String, transcript: String?) = buildJsonObject {
-        put("id", id); put("type", "message"); put("role", role)
+    private fun message(id: String, speaker: Speaker, transcript: String?) = buildJsonObject {
+        put("id", id); put("type", "message"); put("role", speaker.wire)
         putJsonArray("content") {
-            add(buildJsonObject { put("type", if (role == "user") "input_audio" else "audio"); transcript?.let { put("transcript", it) } })
+            add(buildJsonObject { put("type", speaker.content); transcript?.let { put("transcript", it) } })
         }
         transcript?.let { put("transcript", it) }
+    }
+
+    private fun replyEnd(state: String): ReplyEnd = when (state) {
+        "sent" -> ReplyEnd.SENT
+        "cancelled" -> ReplyEnd.CANCELLED
+        else -> ReplyEnd.INTERRUPTED
     }
 
     private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
     private fun JsonObject.long(key: String): Long = (this[key] as? JsonPrimitive)?.contentOrNull?.toDouble()?.toLong() ?: 0L
 
     private companion object {
-        val END_STATUS = mapOf("sent" to "completed", "cancelled" to "cancelled")
         val HELPER_PHASES = mapOf("superseded" to "dropped", "action" to "ready")
         val TERMINAL_PHASES = setOf("played", "interrupted", "dropped", "cancelled", "failed", "refused")
         val ANSWER_PHASES = setOf("ready", "spoken")
