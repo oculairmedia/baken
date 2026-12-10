@@ -120,6 +120,14 @@ class AdminRpcRouter(
      */
     internal val handlerOwnedConversationScope: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /**
+     * For each method that addresses a record by an id of its own (a memory block, a scheduled task) rather than by
+     * an agent or a conversation: the agent that owns the record the request names, from the host's own records, or
+     * null when the host cannot say. Given with the handler ([registerOwned]), so such a handler is never served
+     * without it; [preauthorize] checks it for every agent-scoped peer.
+     */
+    internal val recordOwners = java.util.concurrent.ConcurrentHashMap<String, suspend (JsonObject?) -> String?>()
+
     val methodCount: Int
         get() = handlers.size
 
@@ -226,6 +234,8 @@ class AdminRpcRouter(
         conversationOwner = other.conversationOwner
         handlerOwnedConversationScope.clear()
         handlerOwnedConversationScope.addAll(other.handlerOwnedConversationScope)
+        recordOwners.clear()
+        recordOwners.putAll(other.recordOwners)
         return requireNonEmpty(other.methodCount)
     }
 
@@ -241,20 +251,18 @@ class AdminRpcRouter(
      * so no conversation-addressed handler can forget it.
      */
     internal suspend fun preauthorize(invocation: AdminRpcInvocation): String? {
-        val handler = handlers[invocation.method]
-        if (handler == null) {
+        if (handlers[invocation.method] == null) {
             Telemetry.event("AdminRpc", "method.not_found", "method" attr invocation.method)
             return encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
-        if (isAgentScopeDenied(invocation)) {
-            Telemetry.event("AdminRpc", "authz.agent_scope_denied", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
+        val denial = when {
+            isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
+            !conversationsInScope(invocation.method, invocation.params, invocation.context) -> "authz.conversation_owner_denied"
+            !recordOwnedInScope(recordOwners[invocation.method], invocation) -> "authz.record_owner_denied"
+            else -> return null
         }
-        if (!conversationsInScope(invocation.method, invocation.params, invocation.context)) {
-            Telemetry.event("AdminRpc", "authz.conversation_owner_denied", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
-        }
-        return null
+        Telemetry.event("AdminRpc", denial, "method" attr invocation.method)
+        return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
     }
 
     private fun isAgentScopeDenied(invocation: AdminRpcInvocation): Boolean {
@@ -367,6 +375,40 @@ class AdminRpcRouter(
                 put("error", message)
             },
         )
+}
+
+/**
+ * Registers a handler for a method that addresses one agent's record by the record's own id, with [ownerOf]: the
+ * agent the host's records name as that record's owner, or null when it cannot say. An agent-scoped peer reaches
+ * the handler only when its scope holds that agent; an unknown owner, a lookup that fails and one that takes too
+ * long all deny it, with the same answer as a record of another agent. Unscoped peers never pay for the lookup.
+ */
+internal fun AdminRpcRouter.registerOwned(
+    method: String,
+    ownerOf: suspend (JsonObject?) -> String?,
+    handler: suspend (JsonObject?) -> JsonElement,
+) {
+    recordOwners[method] = ownerOf
+    register(method, handler)
+}
+
+/**
+ * Whether the record [invocation] names is owned by an agent in its peer's scope, by [ownerOf] (the owner lookup its
+ * method registered with [registerOwned]). Unscoped peers and methods registered without one pass with
+ * no lookup; an owner the lookup cannot name, a lookup that throws and one slower than [OWNER_LOOKUP_TIMEOUT_MS] deny.
+ */
+private suspend fun recordOwnedInScope(ownerOf: (suspend (JsonObject?) -> String?)?, invocation: AdminRpcInvocation): Boolean {
+    val scope = invocation.context.authorizedAgentIds ?: return true
+    if (ownerOf == null) return true
+    val owner = try {
+        withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { ownerOf(invocation.params) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+    if (owner == null) Telemetry.event("AdminRpc", "authz.record_owner_unresolved", "method" attr invocation.method)
+    return owner != null && owner in scope
 }
 
 /**

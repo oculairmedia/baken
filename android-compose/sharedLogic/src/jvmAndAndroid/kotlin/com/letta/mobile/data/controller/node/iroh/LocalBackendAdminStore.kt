@@ -150,8 +150,18 @@ open class LocalBackendAdminStore(
     /** See [LocalBackendBlockReader.blockCount]. */
     fun blockCountProjected(): Int = blockReader.blockCount()
 
+    /** The same window over the blocks of [agents] only. */
+    internal fun listBlocksProjected(limit: Int?, offset: Int?, agents: Set<String>): JsonArray? =
+        blockReader.listAllBlocks(limit, offset, agents)
+
+    /** How many blocks [agents] hold together. */
+    internal fun blockCountProjected(agents: Set<String>): Int = blockReader.blockCount(agents)
+
     /** See [LocalBackendBlockReader.getBlock]. */
     fun getBlockProjected(blockId: String): JsonObject? = blockReader.getBlock(blockId)
+
+    /** See [LocalBackendBlockReader.ownerOf]. */
+    internal fun blockOwner(blockId: String): String? = blockReader.ownerOf(blockId)
 
     /** See [LocalBackendBlockReader.blocksForAgent]. */
     fun blocksForAgentProjected(agentId: String): JsonArray = blockReader.blocksForAgent(agentId)

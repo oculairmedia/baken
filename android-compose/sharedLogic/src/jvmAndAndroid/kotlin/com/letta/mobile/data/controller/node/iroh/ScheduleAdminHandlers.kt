@@ -62,7 +62,7 @@ object ScheduleAdminHandlers {
             page(all, after = param(params, AdminParamKey("after")), limit = param(params, AdminParamKey("limit"))?.toIntOrNull())
         }
 
-        router.register("schedule.get") { params ->
+        router.registerOwned("schedule.get", CronAdminHandlers.taskOwner(nativeClient, "schedule_id")) { params ->
             val scheduleId = params.requireParam(AdminParamKey("schedule_id"))
             val agentId = param(params, AdminParamKey("agent_id"))
             val response = requireClient().cronGet(
@@ -85,7 +85,7 @@ object ScheduleAdminHandlers {
             cronTaskToScheduledMessage(response.task ?: adminError("cron_add returned no task"))
         }
 
-        router.register("schedule.delete") { params ->
+        router.registerOwned("schedule.delete", CronAdminHandlers.taskOwner(nativeClient, "schedule_id")) { params ->
             val scheduleId = params.requireParam(AdminParamKey("schedule_id"))
             val response = requireClient().cronDelete(
                 AppServerCommand.CronDelete(requestId = NativeAdmin.requestId(), taskId = scheduleId),
