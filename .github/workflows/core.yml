@@ -158,13 +158,13 @@ jobs:
           java-version: |
             17
             21
-      - name: Run the Kotlin core membership contract
+      - name: Run the Kotlin core contracts (membership, runtime host)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Generated Kotlin bindings match the library
         run: |
@@ -224,13 +224,13 @@ jobs:
           java-version: |
             17
             21
-      - name: Run the Kotlin core membership contract
+      - name: Run the Kotlin core contracts (membership, runtime host)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Size report (report-only)
         shell: bash

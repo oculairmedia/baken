@@ -1,0 +1,168 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.InProcessNetwork
+import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.Transport
+import com.letta.mobile.core.ffi.signGenesisOp
+import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.info.RuntimePatchBootLine
+import com.letta.mobile.data.node.info.RuntimePatchSet
+import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import com.letta.mobile.data.runtime.host.LocalAppServerHost
+import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
+import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
+import com.letta.mobile.data.runtime.host.LocalAppServerProcess
+import java.io.File
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.io.TempDir
+
+/**
+ * The real core on the composition a desktop core node runs on (runtime-host-v1 RH-1, RH-2, RH-9):
+ * node.info carries what the runtime reports, an adopted agent's runtime starts on the App Server's
+ * own backend directory, and a second node on that directory is refused. Needs `baken_core`
+ * (`bakenCore.libraryDir`), as CI's core job passes it.
+ */
+class BakenCoreRuntimeHostTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val launches = CopyOnWriteArrayList<LocalAppServerLaunch>()
+
+    @BeforeTest
+    fun requireLibrary() {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi with the ffi-release profile")
+    }
+
+    @AfterTest
+    fun stopEverything(): Unit = runBlocking {
+        scope.cancel()
+        // The Rust runtime finishes shutdown in the background; Windows holds files until it does.
+        val root = directory.toFile()
+        withTimeout(5.seconds) {
+            while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) delay(50.milliseconds)
+        }
+    }
+
+    @Test
+    fun aCoreNodeOnTheDesktopRuntimeReportsItAndStartsAgentsOnTheLiveBackend(): Unit = runBlocking {
+        val live = directory.resolve("live-backend").toFile()
+        val runtime = CoreNodeRuntime(
+            appServer = fakeAppServer(live),
+            launchBackendDir = { live },
+            turns = TurnLedgerRegistry(),
+            info = CoreRuntimeInfo(
+                lettaCodeVersion = { "0.34.70" },
+                patches = RuntimePatchSetSource { RuntimePatchBootLine.parse(BOOT_SUMMARY) ?: RuntimePatchSet.UNKNOWN },
+                models = { listOf("profile/main") },
+            ),
+        )
+        val network = InProcessNetwork()
+        val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val node = coreNode(runtime, "first", KEY, genesis.opId, genesis.envelope, network)
+        val second = coreNode(runtime, "second", OTHER_KEY, genesis.opId, genesis.envelope, network)
+        try {
+            node.start()
+
+            val info = node.info()
+            assertEquals("0.34.70", info.lettaCodeVersion)
+            assertEquals("boot_line", info.runtimePatches.source)
+            assertEquals(DIGEST, info.runtimePatches.patchIdsSha256)
+            assertEquals(listOf("profile/main"), info.models)
+
+            val agent = AgentId("agent-runtime-host")
+            node.createAgent(agent)
+            assertEquals("active", node.placement(agent)?.state)
+            assertEquals(listOf(live.path), launches.map { it.backendDir }, "the runtime started on the live backend")
+
+            val refused = assertFailsWith<CoreException> { second.start() }
+            assertTrue(refused.message.orEmpty().contains("backend lease"), refused.message)
+        } finally {
+            node.stop()
+            node.close()
+            second.close()
+        }
+    }
+
+    private fun coreNode(
+        runtime: CoreNodeRuntime,
+        name: String,
+        key: ByteArray,
+        constellation: String,
+        genesis: ByteArray,
+        network: InProcessNetwork,
+    ): CoreNodeHandle = UniffiCoreNode.create(
+        NodeOptions(
+            backendDir = runtime.backendDir().path,
+            dataDir = directory.resolve("$name-data").toString(),
+            `class` = NodeClass.DESKTOP,
+            appVersion = "1.0.0",
+            workerThreads = 2u,
+            constellation = constellation,
+            membershipOps = listOf(genesis),
+            tickMs = 200uL,
+            watchDebounceMs = 50uL,
+        ),
+        Transport.InProcess(network),
+        runtime.host,
+        CorePlatformHooks(FixedIrohSecretKeyStore(key), PlatformSignals(), scope),
+    )
+
+    /** An App Server that is ready at once on a fixed port and records each launch; no process runs. */
+    private fun fakeAppServer(backend: File) = LocalAppServerHost(
+        launcher = LocalAppServerLauncher { launch, _, _ ->
+            launches += launch
+            ReadyProcess()
+        },
+        launch = { LocalAppServerLaunch(command = listOf("letta"), backendDir = backend.path) },
+        readyz = { true },
+        scope = scope,
+    )
+
+    private class ReadyProcess : LocalAppServerProcess {
+        private val exit = CompletableDeferred<Int?>()
+        override val stdout: Flow<String> = flowOf("Listening on ws://127.0.0.1:$PORT")
+        override val stderr: Flow<String> = emptyFlow()
+        override val isAlive: Boolean get() = !exit.isCompleted
+
+        override suspend fun awaitExit(): Int? = exit.await()
+
+        override fun kill() {
+            exit.complete(0)
+        }
+    }
+
+    private companion object {
+        val KEY = ByteArray(32) { 5 }
+        val OTHER_KEY = ByteArray(32) { 6 }
+        const val CATALOG_ROOT_BYTES = 16
+        const val PORT = 40_123
+        const val DIGEST = "95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5"
+        const val BOOT_SUMMARY = "[letta-code-patch] lcp-patches applied=2 skipped=0 ids_sha256=$DIGEST"
+    }
+}

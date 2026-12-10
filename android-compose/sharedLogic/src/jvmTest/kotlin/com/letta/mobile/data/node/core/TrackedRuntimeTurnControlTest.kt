@@ -1,12 +1,17 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.core.ffi.AgentRuntimeSpec
 import com.letta.mobile.core.ffi.HostException
 import com.letta.mobile.core.ffi.QuiesceOutcome
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.node.core.RuntimeHostFixture.name
+import com.letta.mobile.data.node.core.RuntimeHostFixture.textOrNull
+import com.letta.mobile.data.node.core.RuntimeHostFixture.texts
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
+import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,12 +25,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonPrimitive
 
 class TrackedRuntimeTurnControlTest {
     private val agent = AgentId("agent-1")
     private val other = AgentId("agent-2")
     private val first = ConversationId("conv-1")
     private val second = ConversationId("conv-2")
+    private val liveBackend = File("/srv/live-backend")
 
     @Test
     fun `an idle agent quiesces at once`() = runTest {
@@ -101,7 +109,8 @@ class TrackedRuntimeTurnControlTest {
         }
         val host = LocalAppServerRuntimeHost(
             appServer = idleAppServer(),
-            runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList()) },
+            runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList(), null) },
+            launchBackendDir = { liveBackend },
             turns = TrackedRuntimeTurnControl(ledger),
         )
 
@@ -116,7 +125,8 @@ class TrackedRuntimeTurnControlTest {
         val ledger = FakeLedger().apply { busy(agent, first) }
         val host = LocalAppServerRuntimeHost(
             appServer = idleAppServer(),
-            runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList()) },
+            runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList(), null) },
+            launchBackendDir = { liveBackend },
             turns = TrackedRuntimeTurnControl(ledger),
         )
 
@@ -141,6 +151,43 @@ class TrackedRuntimeTurnControlTest {
         chatHandle.close()
         assertEquals(emptySet(), registry.inFlight(agent))
         assertFalse(registry.abort(agent, first))
+    }
+
+    @Test
+    fun `the host checkpoint fails naming every turn still in flight`() = runTest {
+        for (row in RuntimeHostFixture.rows("checkpoint")) {
+            val ledger = FakeLedger().apply { row.texts("in_flight").forEach { busy(agent, ConversationId(it)) } }
+            ledger.busy(other, ConversationId("conv-other"))
+            val host = LocalAppServerRuntimeHost(
+                appServer = idleAppServer(),
+                runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList(), null) },
+                launchBackendDir = { liveBackend },
+                turns = TrackedRuntimeTurnControl(ledger),
+            )
+
+            if (row.getValue("ok").jsonPrimitive.boolean) {
+                host.checkpoint(agent.value)
+            } else {
+                val failure = assertFailsWith<HostException.Failed>(row.name) { host.checkpoint(agent.value) }
+                assertEquals(row.textOrNull("error"), failure.detail, row.name)
+            }
+        }
+    }
+
+    @Test
+    fun `start refuses a spec on another backend directory than the App Server's`() = runTest {
+        val host = LocalAppServerRuntimeHost(
+            appServer = idleAppServer(),
+            runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList(), null) },
+            launchBackendDir = { liveBackend },
+        )
+        fun spec(dir: String) = AgentRuntimeSpec(agent.value, dir, "/srv/core/hooks", mapOf("LETTA_LOCAL_BACKEND_DIR" to dir))
+
+        val refused = assertFailsWith<HostException.Failed> { host.start(spec("/srv/core/backend")) }
+        assertEquals("backend_dir_mismatch: /srv/core/backend is not ${liveBackend.path}", refused.detail)
+        // The same directory passes the check and goes on to lease the App Server, which this test never launches.
+        val leased = assertFailsWith<HostException.Failed> { host.start(spec("/srv/live-backend")) }
+        assertFalse(leased.detail.startsWith("backend_dir_mismatch"), leased.detail)
     }
 
     /** No process is ever launched: only the turn calls are exercised. */

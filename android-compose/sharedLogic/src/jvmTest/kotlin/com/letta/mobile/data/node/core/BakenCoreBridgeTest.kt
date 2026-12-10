@@ -148,7 +148,7 @@ class BakenCoreBridgeTest {
 
     /** A runtime host with nothing to run; it reports a letta-code version for node.info. */
     private object IdleRuntimeHost : RuntimeHost {
-        override fun info() = RuntimeInfo("0.34.70", null, null, null, emptyList())
+        override fun info() = RuntimeInfo("0.34.70", null, null, null, emptyList(), null)
 
         override suspend fun start(spec: AgentRuntimeSpec): String = throw HostException.NotRunning()
 
