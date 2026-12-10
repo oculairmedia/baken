@@ -73,8 +73,11 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `node_id_of_secret_key`, `sign_genesis_op`, `sign_add_member_op` | functions | membership bootstrap: core-membership's ops, filled in and signed |
 | `peer_address_to_string(address)`, `peer_address_from_string(text)` | functions (`PeerAddress.toShareText()`, `parsePeerAddress`) | a peer address as one copyable, QR-safe line: `baken-peer:v1:` + unpadded base64url of the JSON `{"id", "direct", "relay"?}`; parsing rejects another prefix, unknown fields and a bad id or `ip:port` (`InvalidArgument`) |
 
-- F-8 `Transport` is `Iroh { bind_addr, relays }` (one endpoint per node; port 0 picks one; no relays means direct
-  addresses only) or `InProcess { network }`.
+- F-8 `Transport` is `Iroh { bind_addr, relays }` (one endpoint per node; port 0 picks one) or `InProcess { network }`.
+  Empty `relays` on a loopback bind means direct addresses only, with no address lookup. Empty `relays` on any other
+  bind means n0's default relays plus pkarr/DNS address lookup and publishing of the home relay (never IPs), so peers
+  can dial the node by NodeId alone. The single entry `"none"` turns relays off on any bind. See
+  [rust-carrier-notes-v1.md](../node-carrier/rust-carrier-notes-v1.md), "Discovery and addresses".
 - F-9 Catalog views cross as JSON on purpose: the typed views are wide and still growing, and a JSON string keeps the
   boundary from churning with every additive field. The registry, membership, placement and node.info cross as records.
 - F-10 The membership view crosses as a whole snapshot on every change. Membership is small (a handful of devices);
