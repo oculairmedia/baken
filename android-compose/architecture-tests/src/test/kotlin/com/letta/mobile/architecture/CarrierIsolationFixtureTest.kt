@@ -18,39 +18,45 @@ class CarrierIsolationFixtureTest {
     /** This module's compiled test classes, where the fixtures are. */
     private val testClasses: Path = Path.of(javaClass.protectionDomain.codeSource.location.toURI())
 
-    private val concrete: Set<String> by lazy { boundary.concreteCarriers(ClassFileImporter().importPackages("$FIXTURES.spi")) }
+    private fun classes(vararg packages: String) = readClassFiles(testClasses, packages.map { "$FIXTURES.$it" })
+
+    private val concrete: Set<String> by lazy {
+        val candidates = boundary.carrierCandidates(classes("spi", "composition", "shell", "leak", "stray"))
+        boundary.concreteCarriers(ClassFileImporter().importPaths(candidates))
+    }
 
     @Test
-    fun `a class implementing the SPI is a concrete carrier and the SPI itself is not`() {
-        assertEquals(setOf("$FIXTURES.spi.LoopCarrier"), concrete)
+    fun `a class implementing the SPI is a concrete carrier wherever it lives and the SPI itself is not`() {
+        assertEquals(setOf(LOOP, STRAY), concrete)
+    }
+
+    @Test
+    fun `a carrier outside the carrier packages and the composition is misplaced`() {
+        assertEquals(listOf(STRAY), boundary.misplacedCarriers(concrete))
     }
 
     @Test
     fun `a shell that holds only the SPI passes while the composition names the carrier`() {
-        val scanned = listOf("$FIXTURES.spi", "$FIXTURES.composition", "$FIXTURES.shell")
-
-        assertEquals(emptyList<String>(), boundary.bytecodeViolations(testClasses, concrete, scanned))
+        assertEquals(emptyList<String>(), boundary.bytecodeViolations(classes("spi", "composition", "shell"), concrete))
     }
 
     @Test
     fun `a shell that builds a concrete carrier fails`() {
-        val scanned = listOf("$FIXTURES.spi", "$FIXTURES.shell", "$FIXTURES.leak")
-
         assertEquals(
-            listOf("$FIXTURES.leak.LeakyShell -> $FIXTURES.spi.LoopCarrier"),
-            boundary.bytecodeViolations(testClasses, concrete, scanned),
+            listOf("$FIXTURES.leak.LeakyShell -> $LOOP"),
+            boundary.bytecodeViolations(classes("spi", "shell", "leak"), concrete),
         )
     }
 
     @Test
-    fun `the bytecode scan fails when it reads no classes`() {
-        val scan = runCatching { boundary.bytecodeViolations(testClasses, concrete, listOf("$FIXTURES.absent")) }
+    fun `reading no classes fails`() {
+        val read = runCatching { classes("absent") }
 
-        assertTrue(scan.isFailure, "a scan of nothing returned ${scan.getOrNull()}")
+        assertTrue(read.isFailure, "a read of nothing returned ${read.getOrNull()}")
     }
 
     @Test
-    fun `the import scan flags a carrier, its members, an implementation package and a star import that uses one`() {
+    fun `the source scan flags a carrier, a member, an implementation package and a star import that uses one`() {
         val source = """
             import $FIXTURES.spi.NodeCarrier
             import $FIXTURES.spi.LoopCarrier
@@ -59,15 +65,17 @@ class CarrierIsolationFixtureTest {
             import $FIXTURES.impl.*
         """.trimIndent()
 
-        assertEquals(
-            listOf("$FIXTURES.spi.LoopCarrier", "$FIXTURES.spi.LoopCarrier.Companion", "$FIXTURES.impl.serveLoop", "$FIXTURES.impl.*"),
-            boundary.importHits(source, concrete),
-        )
-        assertEquals(
-            listOf("$FIXTURES.spi.LoopCarrier (via a star import)"),
-            boundary.importHits("import $FIXTURES.spi.*\nval carrier = LoopCarrier()", concrete),
-        )
-        assertEquals(emptyList<String>(), boundary.importHits("import $FIXTURES.spi.*\nval carrier: NodeCarrier? = null", concrete))
+        assertEquals(listOf(LOOP, "$FIXTURES.impl.serveLoop", "$FIXTURES.impl.*"), boundary.sourceHits(source, setOf(LOOP)))
+        assertEquals(listOf("$LOOP (via a star import)"), boundary.sourceHits("import $FIXTURES.spi.*\nval c = LoopCarrier()", setOf(LOOP)))
+        assertEquals(emptyList<String>(), boundary.sourceHits("import $FIXTURES.spi.*\nval c: NodeCarrier? = null", setOf(LOOP)))
+    }
+
+    @Test
+    fun `the source scan flags a carrier written out in full and nothing that only starts like one`() {
+        assertEquals(listOf(LOOP), boundary.sourceHits("val carrier: $LOOP? = null", setOf(LOOP)))
+        assertEquals(listOf(LOOP), boundary.sourceHits("fun carrier() = $LOOP()", setOf(LOOP)))
+        assertEquals(emptyList<String>(), boundary.sourceHits("val carrier: $FIXTURES.spi.NodeCarrier? = null", setOf(LOOP)))
+        assertEquals(emptyList<String>(), boundary.sourceHits("val factory = ${LOOP}Factory()", setOf(LOOP)))
     }
 
     @Test
@@ -82,5 +90,7 @@ class CarrierIsolationFixtureTest {
 
     private companion object {
         const val FIXTURES = "com.letta.mobile.architecture.fixtures.carrier"
+        const val LOOP = "$FIXTURES.spi.LoopCarrier"
+        const val STRAY = "$FIXTURES.stray.StrayCarrier"
     }
 }
