@@ -52,7 +52,8 @@ import kotlinx.coroutines.coroutineScope
  * 1. [endpoint] builds the endpoint with every protocol handler; the host then binds it.
  * 2. [connect] builds the controller over the App Server (a [LocalAppServerLease] or an endpoint).
  * 3. [installAdminRpc] builds the router and its publishers and attaches them to the endpoint.
- * 4. [start] starts the tools socket and begins accepting peers.
+ * 4. [start] starts the tools socket and begins accepting peers. A node that serves its own process first starts with
+ *    [startLocal] instead, and [offerToPeers] later binds the endpoint and accepts peers on it.
  *
  * @property scope the node's lifetime; cancelling it stops everything the node launched.
  */
@@ -89,7 +90,11 @@ class NodeComposition(
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
     fun endpoint(parts: NodeEndpointParts): IrohNodeEndpoint = IrohNodeEndpoint(
         scope = scope,
-        binding = IrohEndpointBinding(bindAddr = config.endpoint.bindAddr, secretKeyPath = config.endpoint.secretKeyPath),
+        binding = IrohEndpointBinding(
+            relayConfig = config.endpoint.relay,
+            bindAddr = config.endpoint.bindAddr,
+            secretKeyPath = config.endpoint.secretKeyPath,
+        ),
         authPolicy = parts.authPolicy,
         appServerLinks = ::serveIrohCarrierLink,
         pairingService = parts.pairingService,
@@ -167,6 +172,16 @@ class NodeComposition(
     suspend fun startLocal(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection) {
         ports.toolsSocket.start(scope, connection.client)
         endpoint.startTurnHost(connection.controller)
+    }
+
+    /**
+     * Offers a node started with [startLocal] to remote peers as well: binds [endpoint], returning once it can be
+     * dialled, and accepts peers on it under the endpoint's own policy, served by the turn host [startLocal] started.
+     * The shell in this process keeps its link throughout.
+     */
+    suspend fun offerToPeers(endpoint: IrohNodeEndpoint) {
+        endpoint.create()
+        endpoint.startAccepting()
     }
 
     /**

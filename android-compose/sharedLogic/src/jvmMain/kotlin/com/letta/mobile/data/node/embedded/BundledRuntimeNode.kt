@@ -31,6 +31,9 @@ import kotlinx.coroutines.SupervisorJob
  * @property appServer leases the bundled App Server for each generation.
  * @property logFile where the node's lines go, tagged, beside the bundled runtime's own.
  * @property stateDirectory the node's host-held state.
+ * @property peers who reaches the node besides this process. With [EmbeddedNodePeers.Paired] the node binds on every
+ *   interface under its own identity, [NODE_KEY_FILE] in [stateDirectory] (never the key another endpoint of this
+ *   process binds), and keeps its pairings beside it.
  */
 open class BundledRuntimeNode(
     private val ownedProcess: AppServerProcessSource.Owned,
@@ -38,6 +41,7 @@ open class BundledRuntimeNode(
     private val appServer: suspend () -> LocalAppServerLease?,
     private val logFile: File,
     val stateDirectory: File = File(System.getProperty("user.home"), ".letta-mobile/node"),
+    private val peers: EmbeddedNodePeers = EmbeddedNodePeers.None,
 ) {
     @Suppress("NoDetachedCoroutineLifecycle") // Lives as long as the host process, like the runtime it supervises.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -63,18 +67,28 @@ open class BundledRuntimeNode(
         ports = nodePorts(NodeHostBindings.current()),
         tools = { tools() },
         appServer = appServer,
+        peers = peers,
     )
 
     private fun nodeConfig(backendDirectory: File): NodeConfig = NodeConfig(
         modelExposureFile = File(stateDirectory, "model-exposure.json").path,
         requestTimeoutMs = REQUEST_TIMEOUT_MS,
-        // Never bound here: only this process reaches the node until a host offers it over Iroh.
-        endpoint = NodeEndpointConfig(bindAddr = LOOPBACK_ANY_PORT),
+        endpoint = endpointConfig(),
         admin = NodeAdminConfig(
             subagentRegistryFile = File(stateDirectory, "subagent-registry.json").path,
             localBackendDir = backendDirectory.absolutePath,
         ),
     )
+
+    private fun endpointConfig(): NodeEndpointConfig = when (peers) {
+        // Never bound: only this process reaches the node.
+        EmbeddedNodePeers.None -> NodeEndpointConfig(bindAddr = LOOPBACK_ANY_PORT)
+        // Reached by paired devices on any network the computer is on, or through a relay.
+        EmbeddedNodePeers.Paired -> NodeEndpointConfig(
+            bindAddr = ANY_INTERFACE_ANY_PORT,
+            secretKeyPath = File(stateDirectory, NODE_KEY_FILE).path,
+        )
+    }
 
     /** The local tools socket stays off: the host runs agent tools natively, so nothing needs the endpoint. */
     private fun nodePorts(bindings: NodeHostBindings) = NodePorts(
@@ -100,8 +114,12 @@ open class BundledRuntimeNode(
         }
     }
 
-    private companion object {
-        const val REQUEST_TIMEOUT_MS = 30_000L
-        const val LOOPBACK_ANY_PORT = "127.0.0.1:0"
+    companion object {
+        /** The node's own Iroh identity key, in its state directory. */
+        const val NODE_KEY_FILE = "iroh-node.key"
+
+        private const val REQUEST_TIMEOUT_MS = 30_000L
+        private const val LOOPBACK_ANY_PORT = "127.0.0.1:0"
+        private const val ANY_INTERFACE_ANY_PORT = "0.0.0.0:0"
     }
 }
