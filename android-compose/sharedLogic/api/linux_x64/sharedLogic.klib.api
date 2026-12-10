@@ -75654,6 +75654,8 @@ final class com.letta.mobile.data.voice.host.client.turn/V2HostTurnLink : com.le
 }
 
 final class com.letta.mobile.data.voice.host.client/DeviceOwnership { // com.letta.mobile.data.voice.host.client/DeviceOwnership|null[0]
+    final val armed // com.letta.mobile.data.voice.host.client/DeviceOwnership.armed|{}armed[0]
+        final fun <get-armed>(): kotlin/Boolean // com.letta.mobile.data.voice.host.client/DeviceOwnership.armed.<get-armed>|<get-armed>(){}[0]
     final val holds // com.letta.mobile.data.voice.host.client/DeviceOwnership.holds|{}holds[0]
         final fun <get-holds>(): kotlin/Boolean // com.letta.mobile.data.voice.host.client/DeviceOwnership.holds.<get-holds>|<get-holds>(){}[0]
     final val intent // com.letta.mobile.data.voice.host.client/DeviceOwnership.intent|{}intent[0]

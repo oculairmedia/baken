@@ -21,6 +21,9 @@ class DeviceOwnership private constructor(intent: DeviceIntent, held: Boolean) {
     /** What the next selection may do: an unspent takeover, a claim, or nothing. */
     val intent: DeviceIntent get() = standing.value.intent
 
+    /** Whether a takeover is waiting to be spent: an explicit start or a retry that no turn has sent yet. */
+    val armed: Boolean get() = standing.value.intent == DeviceIntent.TAKE_OVER
+
     /** Whether the host has accepted this session as the device's holder, and no new takeover is waiting to be spent. */
     val holds: Boolean get() = standing.value.held
 

@@ -265,6 +265,8 @@ class VoiceModeDeviceHandoffTest {
         h.settle()
         h.controller.press()
         h.settle()
+        // The first turn spent the takeover and the host accepted it; this device then lost the device without hearing of it.
+        h.engineRequests.single().holdDevice()
         h.ear.say(VoiceText("what time is it"))
         h.settle()
         h.responder.last.send(VoiceReplyEvent.Failed(VoiceError(VoiceErrorCode.DEVICE_NOT_SELECTED, VoicePort.RESPONDER)))
@@ -273,6 +275,23 @@ class VoiceModeDeviceHandoffTest {
         assertFalse(h.ear.listening, "the microphone is released")
         assertEquals(1, h.releases)
         assertEquals(1, h.loops, "nothing restarts by itself")
+    }
+
+    @Test
+    fun aRetryQueuedBeforeAnOldRefusalIsActedOnIsNotEndedByIt() = runTest {
+        val h = EscalationHarness(this)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.engineRequests.single().holdDevice()
+        h.ear.say(VoiceText("what time is it"))
+        h.settle()
+        h.responder.last.send(VoiceReplyEvent.Failed(VoiceError(VoiceErrorCode.DEVICE_NOT_SELECTED, VoicePort.RESPONDER)))
+        // The person presses Retry in the same instant, before the refusal has been acted on.
+        h.controller.retry()
+        h.settle()
+        assertFalse(h.state == VoiceModeState.MovedToAnotherDevice, "the retry's new turn was ended by the old turn's refusal")
+        assertEquals(0, h.releases)
     }
 
     @Test

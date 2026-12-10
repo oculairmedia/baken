@@ -81482,6 +81482,7 @@ public final class com/letta/mobile/data/voice/host/client/DeviceOwnership {
 	public static final field Companion Lcom/letta/mobile/data/voice/host/client/DeviceOwnership$Companion;
 	public final fun accepted ()V
 	public final fun begin (Lcom/letta/mobile/data/voice/host/client/DeviceIntent;)V
+	public final fun getArmed ()Z
 	public final fun getHolds ()Z
 	public final fun getIntent ()Lcom/letta/mobile/data/voice/host/client/DeviceIntent;
 	public final fun spend ()Lcom/letta/mobile/data/voice/host/client/DeviceIntent;
