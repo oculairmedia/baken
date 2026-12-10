@@ -144,7 +144,7 @@ private fun InstallAppSection(qrEncoder: QrEncoder) {
 }
 
 @Composable
-private fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBindings) {
+internal fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBindings) {
     val scope = rememberCoroutineScope()
     val session = remember(rpc) { PairInviteSession(PairingAdminRepository(rpc), bindings.qrEncoder, scope, bindings.nowMs) }
     LaunchedEffect(session) { session.identifySelf(runCatching { bindings.selfNodeId() }.getOrNull()) }
