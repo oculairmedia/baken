@@ -70,6 +70,14 @@ fn the_fixture_store_exports_materializes_and_verifies() {
         exported.iter().all(|p| !p.starts_with("memfs/")),
         "memfs travels as git objects and refs only"
     );
+    // A1-3: the agent's reflection settings and metadata move with it.
+    for settings in [
+        "reflection-settings/{agent_b64}.json",
+        "meridian/agent-metadata/{agent_b64}.json",
+    ] {
+        let path = expand(settings, &store.agent);
+        assert!(exported.contains(&path), "{path} is the agent's own state");
+    }
     let objects: usize = batch
         .payloads
         .iter()
@@ -326,15 +334,22 @@ fn a_secret_blocks_its_export_and_an_h1_violation_reaches_the_checkpoint() {
     assert_eq!(batch.blocked[0].rule, "secret_pattern");
     let checkpoint = exporter.checkpoint(Vec::new(), "p");
     let record = layout::agent_record_path(agent);
+    let transcript = format!("conversations/{dir}/messages.jsonl");
     assert_eq!(
         checkpoint.h1_violations,
         vec![
+            format!("E6:{transcript}:secret_pattern"),
             format!("I2:{record}:model"),
             format!("I5:{record}:description")
         ]
     );
     // Still blocked on the next scan (it alarms again, nothing is appended).
     assert_eq!(exporter.scan().expect("scan").blocked.len(), 1);
+    assert!(
+        exporter
+            .findings()
+            .contains(&format!("E6:{transcript}:secret_pattern"))
+    );
 }
 
 #[test]

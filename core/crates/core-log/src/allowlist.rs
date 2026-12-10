@@ -18,20 +18,28 @@ pub fn is_well_formed(path: &str) -> bool {
 }
 
 /// Whether `path` is on the store_format 1 allowlist: an agent record, a conversation record, a
-/// transcript or an attachment. Memfs travels as git objects and refs, never as paths.
+/// transcript, an attachment, or an agent's reflection settings or metadata (projection-v1 A1-1).
+/// Memfs travels as git objects and refs, never as paths.
 #[must_use]
-#[allow(clippy::case_sensitive_file_extension_comparisons)] // Paths are compared exactly.
 pub fn is_replicated(path: &str) -> bool {
     if !is_well_formed(path) {
         return false;
     }
     let segments: Vec<&str> = path.split('/').collect();
     match segments.as_slice() {
-        ["agents", file] => file.len() > ".json".len() && file.ends_with(".json"),
+        ["agents" | "reflection-settings", file] | ["meridian", "agent-metadata", file] => {
+            is_json_name(file)
+        }
         ["conversations", _, "conversation.json" | "messages.jsonl"]
         | ["conversations", _, "blobs", _] => true,
         _ => false,
     }
+}
+
+/// Whether a file name is `<stem>.json` with a non-empty stem. Names are compared exactly.
+fn is_json_name(file: &str) -> bool {
+    file.strip_suffix(".json")
+        .is_some_and(|stem| !stem.is_empty())
 }
 
 #[cfg(test)]
@@ -44,6 +52,13 @@ mod tests {
         assert!(is_replicated("conversations/abc/messages.jsonl"));
         assert!(is_replicated("conversations/abc/conversation.json"));
         assert!(is_replicated("conversations/abc/blobs/img.png"));
+        assert!(is_replicated("reflection-settings/YWdlbnQ.json"));
+        assert!(is_replicated("meridian/agent-metadata/YWdlbnQ.json"));
+        assert!(!is_replicated("reflection-settings/.json"));
+        assert!(!is_replicated("meridian/agent-metadata/YWdlbnQ.json.tmp"));
+        assert!(!is_replicated("meridian/other/YWdlbnQ.json"));
+        assert!(!is_replicated("agents/.json"));
+        assert!(!is_replicated("agents/YWdlbnQ.JSON"));
         assert!(!is_replicated("settings.json"));
         assert!(!is_replicated("memfs/agent/.git/config"));
         assert!(!is_replicated("conversations/abc/system-prompt.json"));

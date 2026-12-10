@@ -1,0 +1,429 @@
+//! Projection amendment A1 at the exporter: every store entry has a class, unclassified paths
+//! and blocked or oversize exports are findings, files over the part size export in parts, and
+//! an agent's reflection settings and metadata move with it.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use core_log::fold::StateFold;
+use core_log::payload::Payload;
+use core_projection::exporter::ExportBatch;
+use core_projection::layout::{self, ConversationKey, PathClass, classify};
+use core_projection::lint::SecretScanner;
+use core_projection::testing::{CommitSpec, FixtureStore, commit, expand, write_file};
+use core_projection::{Gitoxide, PART_BYTES, StoreExporter};
+use core_testkit::contract_path;
+use serde_json::Value;
+
+fn fixture() -> (Value, FixtureStore) {
+    let text = std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+        .expect("fixture");
+    let value: Value = serde_json::from_str(&text).expect("json");
+    let store = FixtureStore::from_json(&value);
+    (value, store)
+}
+
+fn exporter(root: &Path, agent: &str) -> StoreExporter<Gitoxide> {
+    StoreExporter::new(root, Gitoxide, agent, SecretScanner::default())
+}
+
+fn transcript_of(agent: &str) -> String {
+    let dir = ConversationKey::Default {
+        agent: agent.to_owned(),
+    }
+    .dir_name();
+    format!("conversations/{dir}/messages.jsonl")
+}
+
+/// I-H3: no `file_put` or `file_append` carries more than a part of content.
+fn assert_parts_fit(batch: &ExportBatch) {
+    for payload in &batch.payloads {
+        let len = match payload {
+            Payload::FilePut { content, .. } => content.len(),
+            Payload::FileAppend { bytes, .. } => bytes.len(),
+            _ => 0,
+        };
+        assert!(len <= PART_BYTES, "a payload carries {len} bytes");
+    }
+}
+
+fn fold_of<'a>(payloads: impl IntoIterator<Item = &'a Payload>) -> StateFold {
+    let mut fold = StateFold::new();
+    for payload in payloads {
+        fold.apply(payload).expect("fold");
+    }
+    fold
+}
+
+/// Lines of `width` bytes (newline included) until at least `total` bytes.
+fn lines(total: usize, width: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(total + width);
+    let mut n = 0_u64;
+    while out.len() < total {
+        let head = format!("{{\"type\":\"message\",\"id\":\"m{n:08}\",\"text\":\"");
+        let pad = width - head.len() - 3;
+        out.extend_from_slice(head.as_bytes());
+        out.extend(std::iter::repeat_n(b'x', pad));
+        out.extend_from_slice(b"\"}\n");
+        n += 1;
+    }
+    out
+}
+
+#[test]
+fn every_fixture_path_has_a_class() {
+    let (value, store) = fixture();
+    let classes = value["classes"].as_object().expect("classes");
+    for (path, class) in classes {
+        let path = expand(path, &store.agent);
+        assert_eq!(
+            classify(&path).name(),
+            class.as_str().expect("class"),
+            "{path}"
+        );
+    }
+    for path in value["files"].as_object().expect("files").keys() {
+        assert!(classes.contains_key(path), "{path} has no expected class");
+        let class = classify(&expand(path, &store.agent));
+        assert_ne!(class, PathClass::Unclassified, "{path}");
+    }
+    for path in value["unclassified"]
+        .as_object()
+        .expect("unclassified")
+        .keys()
+    {
+        let path = expand(path, &store.agent);
+        assert_eq!(classify(&path), PathClass::Unclassified, "{path}");
+    }
+}
+
+#[test]
+fn an_unclassified_path_is_reported_once() {
+    let (value, store) = fixture();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    store.write(&Gitoxide, root).expect("write store");
+    let unclassified = value["unclassified"].as_object().expect("unclassified");
+    let mut expected = BTreeSet::new();
+    for (path, finding) in unclassified {
+        write_file(root, &expand(path, &store.agent), b"stray\n").expect("write");
+        expected.insert(expand(finding.as_str().expect("finding"), &store.agent));
+    }
+    let expected: Vec<String> = expected.into_iter().collect();
+
+    let mut exporter = exporter(root, &store.agent);
+    let batch = exporter.scan().expect("scan");
+    assert_eq!(exporter.findings(), expected);
+    assert_eq!(exporter.checkpoint(Vec::new(), "p").h1_violations, expected);
+    for payload in &batch.payloads {
+        if let Payload::FilePut { path, .. } = payload {
+            assert_ne!(classify(path), PathClass::Unclassified, "{path} exported");
+        }
+    }
+    // Once per path, scan after scan; gone when the path is.
+    exporter.scan().expect("rescan");
+    assert_eq!(exporter.findings(), expected);
+    for (path, finding) in unclassified {
+        let finding = expand(finding.as_str().expect("finding"), &store.agent);
+        let native = match finding.strip_prefix("U:").and_then(|f| f.strip_suffix('/')) {
+            Some(dir) => layout::to_native(root, dir),
+            None => layout::to_native(root, &expand(path, &store.agent)),
+        };
+        if native.is_dir() {
+            std::fs::remove_dir_all(native).expect("remove dir");
+        } else if native.exists() {
+            std::fs::remove_file(native).expect("remove");
+        }
+    }
+    exporter.scan().expect("scan after cleanup");
+    assert!(exporter.findings().is_empty(), "{:?}", exporter.findings());
+}
+
+#[test]
+fn a_blocked_transcript_is_a_finding() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let transcript = transcript_of(agent);
+    write_file(
+        root,
+        &transcript,
+        b"{\"text\":\"my key is sk-ant-api03-abcdefghijklmnopqrstuvwxyz\"}\n",
+    )
+    .expect("write");
+    let mut exporter = exporter(root, agent);
+    let batch = exporter.scan().expect("scan");
+    assert!(
+        batch.payloads.is_empty(),
+        "a blocked file is never appended"
+    );
+    let finding = format!("E6:{transcript}:secret_pattern");
+    assert_eq!(exporter.findings(), vec![finding.clone()]);
+
+    write_file(root, &transcript, b"{\"text\":\"my key is redacted\"}\n").expect("clean");
+    let batch = exporter.scan().expect("scan");
+    assert_eq!(batch.payloads.len(), 1, "the clean transcript is exported");
+    assert!(exporter.findings().is_empty());
+
+    // A blocked file that is then deleted never reached the log; its finding goes with it.
+    let other = format!(
+        "conversations/{}/blobs/request.txt",
+        ConversationKey::Default {
+            agent: agent.into()
+        }
+        .dir_name()
+    );
+    write_file(
+        root,
+        &other,
+        b"{\"text\":\"Authorization: Bearer abcdefghijklmnop\"}\n",
+    )
+    .expect("write");
+    exporter.scan().expect("scan");
+    assert_eq!(
+        exporter.findings(),
+        vec![format!("E6:{other}:secret_pattern")]
+    );
+    std::fs::remove_file(layout::to_native(root, &other)).expect("remove");
+    exporter.scan().expect("scan");
+    assert!(exporter.findings().is_empty());
+}
+
+#[test]
+fn a_file_over_the_part_size_exports_in_parts() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let transcript = transcript_of(agent);
+    let dir = ConversationKey::Default {
+        agent: agent.into(),
+    }
+    .dir_name();
+    let blob = format!("conversations/{dir}/blobs/scan.bin");
+    let text = lines(2 * PART_BYTES + PART_BYTES / 2, 1000);
+    let bytes: Vec<u8> = (0..(2 * PART_BYTES + 17))
+        .map(|i| u8::try_from(i % 251).expect("byte"))
+        .collect();
+    write_file(root, &transcript, &text).expect("transcript");
+    write_file(root, &blob, &bytes).expect("blob");
+
+    let mut exporter = exporter(root, agent);
+    let batch = exporter.scan().expect("scan");
+    assert_parts_fit(&batch);
+    for path in [&transcript, &blob] {
+        let parts: Vec<&Payload> = batch
+            .payloads
+            .iter()
+            .filter(|p| {
+                matches!(p, Payload::FilePut { path: q, .. } | Payload::FileAppend { path: q, .. } if q == path)
+            })
+            .collect();
+        assert_eq!(parts.len(), 3, "{path} in three parts");
+        assert!(matches!(parts[0], Payload::FilePut { .. }), "{path}");
+        assert!(
+            parts[1..]
+                .iter()
+                .all(|p| matches!(p, Payload::FileAppend { .. })),
+            "{path}"
+        );
+    }
+    for payload in &batch.payloads {
+        if let Payload::FilePut { path, content, .. }
+        | Payload::FileAppend {
+            path,
+            bytes: content,
+            ..
+        } = payload
+            && path == &transcript
+        {
+            assert_eq!(
+                content.last(),
+                Some(&b'\n'),
+                "a transcript part ends a line"
+            );
+        }
+    }
+    let fold = fold_of(&batch.payloads);
+    assert_eq!(fold.file(&transcript), Some(text.as_slice()));
+    assert_eq!(fold.file(&blob), Some(bytes.as_slice()));
+    assert!(exporter.findings().is_empty());
+    assert!(exporter.scan().expect("rescan").is_empty());
+}
+
+#[test]
+fn a_crash_between_parts_resumes_from_the_exported_length() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let transcript = transcript_of(agent);
+    let text = lines(PART_BYTES + PART_BYTES / 2, 700);
+    write_file(root, &transcript, &text).expect("transcript");
+    let batch = exporter(root, agent).scan().expect("scan");
+    let first = batch.payloads.first().expect("first part").clone();
+    let Payload::FilePut { content, .. } = &first else {
+        panic!("the first part is a file_put");
+    };
+    let exported = content.len() as u64;
+
+    // Only the first part's transaction committed: a new exporter seeds from the log.
+    let mut resumed = exporter(root, agent);
+    resumed.seed([&first]).expect("seed");
+    let batch = resumed.scan().expect("scan");
+    assert_parts_fit(&batch);
+    match batch.payloads.first() {
+        Some(Payload::FileAppend { path, offset, .. }) => {
+            assert_eq!(path, &transcript);
+            assert_eq!(*offset, exported, "continues at the exported length");
+        }
+        other => panic!("expected a file_append, got {other:?}"),
+    }
+    let fold = fold_of(std::iter::once(&first).chain(&batch.payloads));
+    assert_eq!(fold.file(&transcript), Some(text.as_slice()));
+}
+
+#[test]
+fn a_line_over_the_part_size_is_e8() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let transcript = transcript_of(agent);
+    let mut text = b"{\"type\":\"session\"}\n".to_vec();
+    let before = text.len();
+    text.extend(std::iter::repeat_n(b'y', PART_BYTES + 10));
+    text.extend_from_slice(b"\n{\"type\":\"message\"}\n");
+    write_file(root, &transcript, &text).expect("transcript");
+
+    let mut exporter = exporter(root, agent);
+    let batch = exporter.scan().expect("scan");
+    assert_parts_fit(&batch);
+    let finding = format!("E8:{transcript}:too_large");
+    assert_eq!(exporter.findings(), vec![finding.clone()]);
+    assert_eq!(batch.blocked.len(), 1);
+    assert_eq!(batch.blocked[0].rule, "too_large");
+    let fold = fold_of(&batch.payloads);
+    assert_eq!(
+        fold.file(&transcript),
+        Some(&text[..before]),
+        "the lines before it are exported"
+    );
+    // It waits there, scan after scan.
+    let again = exporter.scan().expect("rescan");
+    assert!(again.payloads.is_empty());
+    assert_eq!(exporter.findings(), vec![finding]);
+
+    // Without the long line the file is clean again.
+    let mut short = text[..before].to_vec();
+    short.extend_from_slice(b"{\"type\":\"message\"}\n");
+    write_file(root, &transcript, &short).expect("rewrite");
+    let batch = exporter.scan().expect("scan");
+    assert!(matches!(
+        batch.payloads.as_slice(),
+        [Payload::FileAppend { offset, .. }] if *offset == before as u64
+    ));
+    assert!(exporter.findings().is_empty());
+}
+
+#[test]
+fn per_agent_settings_are_exported_with_the_agent() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-local-a";
+    let sub = "agent-local-sub";
+    let other = "agent-local-other";
+    let encoded = |id: &str| {
+        use base64::Engine as _;
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(id)
+    };
+    let ours = [
+        format!("reflection-settings/{}.json", encoded(agent)),
+        format!("meridian/agent-metadata/{agent}.json"),
+        format!("reflection-settings/{}.json", encoded(sub)),
+    ];
+    let theirs = [
+        format!("reflection-settings/{}.json", encoded(other)),
+        format!("meridian/agent-metadata/{}.json", encoded(other)),
+    ];
+    for path in ours.iter().chain(&theirs) {
+        write_file(root, path, b"{\"trigger\":\"off\"}\n").expect("write");
+    }
+    let mut exporter = exporter(root, agent);
+    exporter.add_subagent(sub);
+    let batch = exporter.scan().expect("scan");
+    let puts: BTreeSet<String> = batch
+        .payloads
+        .iter()
+        .filter_map(|p| match p {
+            Payload::FilePut { path, .. } => Some(path.clone()),
+            _ => None,
+        })
+        .collect();
+    let expected: BTreeSet<String> = ours.iter().cloned().collect();
+    assert_eq!(puts, expected);
+    assert!(exporter.findings().is_empty());
+
+    std::fs::remove_file(layout::to_native(root, &ours[0])).expect("remove");
+    let batch = exporter.scan().expect("scan");
+    assert_eq!(
+        batch.payloads,
+        vec![Payload::FileDelete {
+            path: ours[0].clone()
+        }]
+    );
+}
+
+#[test]
+fn a_new_holder_keeps_the_lint_findings_of_seeded_records() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let record = layout::agent_record_path(agent);
+    write_file(
+        root,
+        &record,
+        br#"{"id":"agent-a","model":"lmstudio/a-main"}"#,
+    )
+    .expect("write");
+    let mut first = exporter(root, agent);
+    let batch = first.scan().expect("scan");
+    let finding = format!("I2:{record}:model");
+    assert_eq!(first.findings(), vec![finding.clone()]);
+
+    // A new holder (a restart, or the target after a move) seeds from the log; the record is
+    // unchanged, so it is not exported again, and its finding still stands.
+    let mut holder = exporter(root, agent);
+    holder.seed(&batch.payloads).expect("seed");
+    assert_eq!(holder.findings(), vec![finding.clone()]);
+    assert!(holder.scan().expect("scan").is_empty());
+    assert_eq!(holder.findings(), vec![finding]);
+}
+
+#[test]
+fn an_object_over_the_part_size_blocks_its_repository() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let agent = "agent-a";
+    let repo = format!("memfs/{agent}/memory");
+    let mut files = std::collections::BTreeMap::new();
+    files.insert("big.md".to_owned(), "z".repeat(PART_BYTES + 1));
+    commit(
+        &Gitoxide,
+        &layout::to_native(root, &repo),
+        agent,
+        &[CommitSpec {
+            message: "a large note".into(),
+            files,
+            time: 1_764_100_800,
+        }],
+    )
+    .expect("commit");
+    let mut exporter = exporter(root, agent);
+    let batch = exporter.scan().expect("scan");
+    assert!(
+        batch
+            .payloads
+            .iter()
+            .all(|p| !matches!(p, Payload::GitObjects { .. } | Payload::GitRef { .. })),
+        "a blocked repository exports none of its changes"
+    );
+    assert_eq!(exporter.findings(), vec![format!("E8:{repo}:too_large")]);
+}

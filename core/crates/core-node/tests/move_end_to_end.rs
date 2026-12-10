@@ -12,7 +12,7 @@ use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{NodeAddr, VerifiedPeer};
 use core_membership::{CatalogRoot, MembershipLog, Op, OpHeader, OpPayload, Preset, SignedOp};
 use core_node::{
-    AgentRuntime, AppServerEndpoint, FeedEntry, MoveOptions, Node, NodeConfig, Quiesce,
+    AgentRuntime, AppServerEndpoint, FeedEntry, MoveOptions, Node, NodeConfig, NodeError, Quiesce,
     RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_placement::Gate;
@@ -451,6 +451,83 @@ async fn a_turn_replicates_and_the_agent_moves_with_a_byte_identical_store() {
         a.node.agent(&agent).flush().await.is_err(),
         "A may not write"
     );
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// Projection E9 and placement P-31: a finding in the latest checkpoint refuses the move at
+/// prepare. Here the finding is a path no A1 rule classifies in the holder's backend; once it is
+/// gone and a clean checkpoint has replicated, the same move goes through. The agent's reflection
+/// settings and metadata move with it (A1-3).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    let store = FixtureStore::from_json(&fixture);
+    let agent = AgentId::new(store.agent.clone());
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let a = start_node(1, temp.path(), &network, constellation, &ops).await;
+    let b = start_node(2, temp.path(), &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    let stray = a.backend.join("mystery.db");
+    std::fs::write(&stray, b"what is this").expect("stray file");
+    a.node.create_agent(&agent).await.expect("create agent");
+    let handle_a = a.node.agent(&agent);
+    handle_a.checkpoint().await.expect("checkpoint");
+    a.node
+        .connect(NodeAddr::new(b.node.id()))
+        .await
+        .expect("connect");
+    eventually("B to replicate A's line", || {
+        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    let options = || MoveOptions {
+        quiesce_timeout_ms: 10_000,
+        stop_turn: false,
+    };
+
+    let refused = handle_a.move_to(b.node.id(), options()).await;
+    assert!(
+        matches!(&refused, Err(NodeError::MoveAborted(reason)) if reason == "refused"),
+        "{refused:?}"
+    );
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(!b.host.calls().iter().any(|c| c.starts_with("start")));
+
+    std::fs::remove_file(&stray).expect("remove stray file");
+    handle_a.checkpoint().await.expect("clean checkpoint");
+    eventually("B to replicate the clean checkpoint", || {
+        tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    handle_a
+        .move_to(b.node.id(), options())
+        .await
+        .expect("the move goes through once the finding is gone");
+    eventually("B to hold the agent and start its runtime", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+            && b.host.calls().iter().any(|c| c.starts_with("start"))
+    })
+    .await;
+    for settings in [
+        "reflection-settings/{agent_b64}.json",
+        "meridian/agent-metadata/{agent_b64}.json",
+    ] {
+        let path = expand(settings, &store.agent);
+        assert_eq!(
+            std::fs::read(layout::to_native(&b.backend, &path)).expect("moved settings"),
+            std::fs::read(layout::to_native(&a.backend, &path)).expect("source settings"),
+            "{path}"
+        );
+    }
 
     a.node.shutdown().await;
     b.node.shutdown().await;
