@@ -1,6 +1,9 @@
 //! The catalog's value types, shared by the writers (which serialize them into new map objects)
 //! and the typed views (which read them back). Field names are the exact catalog-v1 keys.
 
+use core_log::payload::kind;
+use core_proto::Epoch;
+use core_store::StoredEntry;
 use serde::{Deserialize, Serialize};
 
 /// Who asked for a write. Display only and unauthenticated (catalog-v1 §3.6).
@@ -341,6 +344,34 @@ pub struct PlacementCopy {
     pub copied_at_ms: i64,
     /// Which node wrote it.
     pub copied_by: String,
+}
+
+impl PlacementCopy {
+    /// The `active` copy of a stored `epoch_open` entry, written by `copied_by` at `copied_at_ms`,
+    /// with no previous holder. `None` when the entry is not an `epoch_open`.
+    #[must_use]
+    pub fn of_open(open: &StoredEntry, copied_by: &str, copied_at_ms: i64) -> Option<Self> {
+        let claimant = open.epoch.claimant.to_hex();
+        (open.kind == kind::EPOCH_OPEN).then(|| Self {
+            holder: claimant.clone(),
+            epoch_n: i64::try_from(open.epoch.n).unwrap_or(i64::MAX),
+            epoch_claimant: claimant.clone(),
+            state: "active".into(),
+            prev_holder: None,
+            record: open.header.clone(),
+            sig: open.signature.to_vec(),
+            signer: claimant,
+            copied_at_ms,
+            copied_by: copied_by.to_owned(),
+        })
+    }
+
+    /// The epoch this copy proves for `agent` (the signed record, never the plain fields), or
+    /// `None` when it does not verify.
+    #[must_use]
+    pub fn verify(&self, agent: &str) -> Option<Epoch> {
+        crate::view::verify_copy(agent, &self.record, &self.sig, &self.signer)
+    }
 }
 
 /// An agent directory entry (fields edited in place).
