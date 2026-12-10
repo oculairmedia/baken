@@ -6,6 +6,7 @@
 //! `<hex>@<ip:port>[,<ip:port>...]`, optionally followed by `|<relay url>`.
 
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use core_carrier::{
@@ -16,6 +17,9 @@ use core_proto::NodeId;
 use core_proto::alpn::Alpn;
 use core_proto::capability::{EVENT_SEQ_ORDERED_V1, FRAME_PART};
 use serde_json::{Value, json};
+
+/// How long the authentication and `health.check` exchange may take once the link is up.
+const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Parses peer text into an address.
 pub(crate) fn parse_peer(text: &str) -> Result<NodeAddr, String> {
@@ -114,14 +118,26 @@ impl HealthNode {
     }
 }
 
+/// What health.check status-v1 (`docs/reference/contracts/health.check/status-v1.md`) answers on
+/// a host without a controller: a degraded result whose controller is unavailable. Any other
+/// method gets the router's unknown-method error, never a made-up healthy result.
 fn health_reply(request: &Value) -> Frame {
-    let healthy = request["type"] == "admin_rpc" && request["method"] == "health.check";
-    let reply = json!({
-        "type": "admin_rpc_response",
-        "request_id": request["request_id"],
-        "success": healthy,
-        "result": {"status": if healthy { "ok" } else { "unknown_method" }},
-    });
+    let method = request["method"].as_str().unwrap_or_default();
+    let reply = if request["type"] == "admin_rpc" && method == "health.check" {
+        json!({
+            "type": "admin_rpc_response",
+            "request_id": request["request_id"],
+            "success": true,
+            "result": {"status": "degraded", "controller_state": "unavailable", "native": true},
+        })
+    } else {
+        json!({
+            "type": "admin_rpc_response",
+            "request_id": request["request_id"],
+            "success": false,
+            "error": format!("Unknown method: {method}"),
+        })
+    };
     Frame::new(reply.to_string())
 }
 
@@ -129,7 +145,9 @@ fn parse(frame: &Frame) -> Value {
     serde_json::from_str(frame.as_str()).unwrap_or(Value::Null)
 }
 
-/// Dials `target` on the app-server ALPN, authenticates with `token` and calls `health.check`.
+/// Dials `target` on the app-server ALPN, authenticates with `token` and calls `health.check`,
+/// giving the exchange at most [`EXCHANGE_TIMEOUT`] once the link is up. The link is closed either
+/// way.
 pub(crate) async fn auth_and_health(
     carrier: &dyn Carrier,
     target: &NodeAddr,
@@ -139,7 +157,16 @@ pub(crate) async fn auth_and_health(
         .dial(target, Alpn::AppServer.as_bytes())
         .await
         .map_err(|error| format!("dial {}: {error}", format_peer(target)))?;
-    let outcome = authenticate_then_check(&mut dialed, token).await;
+    let outcome = tokio::time::timeout(
+        EXCHANGE_TIMEOUT,
+        authenticate_then_check(&mut dialed, token),
+    )
+    .await
+    .unwrap_or_else(|_| {
+        Err(format!(
+            "no auth and health.check answers within {EXCHANGE_TIMEOUT:?}"
+        ))
+    });
     dialed.link.close(AppClose::closed());
     outcome
 }
@@ -158,7 +185,10 @@ async fn authenticate_then_check(dialed: &mut DialedLink, token: &str) -> Result
         .map_err(|error| format!("finish the request: {error}"))?;
     let response = call.source.recv().await.ok_or("no health.check response")?;
     let response = parse(&response);
-    if response["type"] == "admin_rpc_response" && response["success"] == true {
+    if response["type"] == "admin_rpc_response"
+        && response["request_id"] == "two-2"
+        && response["success"] == true
+    {
         Ok(())
     } else {
         Err(format!("health.check failed: {response}"))

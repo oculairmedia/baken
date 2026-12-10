@@ -75,16 +75,21 @@ async fn serve(options: Options) -> Result<(), String> {
 
 async fn dial(peer: &str, options: Options) -> Result<(), String> {
     let target = two_machine::parse_peer(peer)?;
-    let node = bind(&options, core_carrier::Protocols::none()).await?;
-    println!("dialler {}", two_machine::format_peer(&node.addr()));
-    let carrier = node.carrier();
-    let by_address = two_machine::auth_and_health(&carrier, &target, &options.token).await;
+    let by_address = dial_from_a_fresh_endpoint(&options, &target).await;
     report("by address", &by_address);
-    let by_id =
-        two_machine::auth_and_health(&carrier, &NodeAddr::new(target.id), &options.token).await;
+    let by_id = dial_from_a_fresh_endpoint(&options, &NodeAddr::new(target.id)).await;
     report("by NodeId only (address lookup)", &by_id);
-    node.shutdown().await;
     by_address.and(by_id)
+}
+
+/// Binds a new dialler for one check, so the NodeId-only check cannot reuse the address an
+/// earlier check's endpoint learned and has to go through the address lookup.
+async fn dial_from_a_fresh_endpoint(options: &Options, target: &NodeAddr) -> Result<(), String> {
+    let node = bind(options, core_carrier::Protocols::none()).await?;
+    println!("dialler {}", two_machine::format_peer(&node.addr()));
+    let outcome = two_machine::auth_and_health(&node.carrier(), target, &options.token).await;
+    node.shutdown().await;
+    outcome
 }
 
 fn report(what: &str, outcome: &Result<(), String>) {

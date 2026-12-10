@@ -84,10 +84,10 @@ the bind address:
   has no other interface). `IrohNode::bind` waits, bounded, for both before it returns: up to 3 s for the first
   interface address on a networked bind, and up to iroh's net-report timeout (5 s) for the home relay handshake when
   relays are on. An offline node still starts, with whatever address it has; the bind is slower by at most that wait.
-  **Start latency:** core-ffi's `CoreNode::start()` holds its lifecycle lock across the bind, so on a networked bind
-  with relays on, a node that is offline or cannot reach its relay holds `start()` (and any `stop()` waiting on that
-  lock) for up to about 5 s. Loopback binds and `"none"` do not wait for a relay. This matters for a `0.0.0.0` desktop
-  bind.
+  **Start latency:** core-ffi's `CoreNode::start()` holds its lifecycle lock across the bind, so whenever relays are on
+  (a networked bind by default, or any bind with named relays), a node that is offline or cannot reach its relay holds
+  `start()` (and any `stop()` waiting on that lock) for up to about 5 s. Only a loopback bind with no named relays, or
+  any bind with `"none"`, skips the relay wait. This matters for a `0.0.0.0` desktop bind.
 - **One bound network endpoint per key.** A NodeId is one key, and iroh's relay and pkarr record hold one home per key:
   two endpoints bound with the same secret key at once would steal each other's relay registration and published
   record. Bind each key once (one `IrohNode` per node); the Kotlin side keeps its keys separate (tracked separately).
@@ -95,10 +95,12 @@ the bind address:
 ## Two-machine check
 
 `core-carrier-iroh/examples/two_machine.rs` runs a minimal app-server node (`serve`: admits every peer, answers `auth`
-with a token and `health.check` on a call lane) or a dialler (`dial`) that authenticates and calls `health.check` twice:
-once by the address node A printed, once by NodeId alone through address lookup. `scripts/iroh_two_machine.sh` and
-`scripts/iroh_two_machine.ps1` wrap it. Peer text is `<hex>` or `<hex>@<ip:port>[,<ip:port>...]`, optionally followed by
-`|<relay url>`.
+with a token and `health.check` on a call lane with health.check status-v1's answer for a host without a controller:
+degraded, `controller_state: "unavailable"`) or a dialler (`dial`) that authenticates and calls `health.check` twice:
+once by the address node A printed, once by NodeId alone through address lookup. Each check dials from a fresh
+endpoint, so the NodeId-only one cannot reuse the address the first one learned. Each exchange is bounded (10 s once
+the link is up). `scripts/iroh_two_machine.sh` and `scripts/iroh_two_machine.ps1` wrap it. Peer text is `<hex>` or
+`<hex>@<ip:port>[,<ip:port>...]`, optionally followed by `|<relay url>`.
 
 ```sh
 # Machine A (prints NODE_ID and "BAKEN_PEER <peer text>", serves until Ctrl-C; open the UDP port if a firewall is on):

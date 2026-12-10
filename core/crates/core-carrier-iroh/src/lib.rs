@@ -14,7 +14,8 @@
 //!   dialler's first bidirectional stream, handed over raw.
 //! - Close codes and reasons pass through unchanged as QUIC application close codes and reasons.
 //!
-//! - A loopback bind keeps relays and address lookup off; any other bind uses relays (n0's by
+//! - A loopback bind keeps address lookup off, and relays too unless the config names some (then
+//!   it waits for its home relay like any other bind); any other bind uses relays (n0's by
 //!   default) and iroh's pkarr/DNS address lookup, so a peer can be dialled by NodeId alone (see
 //!   `bind.rs`).
 //!

@@ -76,15 +76,19 @@ async fn a_remote_node_answers_by_address_and_by_node_id_alone() {
     };
     let token = std::env::var(TOKEN_ENV).unwrap_or_else(|_| TOKEN.to_owned());
     let target = parse_peer(&peer).expect("peer text");
-    let dialler = bind("0.0.0.0:0", &[], Protocols::none()).await;
-    let carrier = dialler.carrier();
     if !target.direct.is_empty() || target.relay.is_some() {
-        auth_and_health(&carrier, &target, &token)
-            .await
-            .expect("by address");
+        let by_address = dial_from_a_fresh_endpoint(&target, &token).await;
+        by_address.expect("by address");
     }
-    auth_and_health(&carrier, &NodeAddr::new(target.id), &token)
-        .await
-        .expect("by NodeId alone, through address lookup");
+    let by_id = dial_from_a_fresh_endpoint(&NodeAddr::new(target.id), &token).await;
+    by_id.expect("by NodeId alone, through address lookup");
+}
+
+/// One check from a new dialler, so the NodeId-only check cannot reuse the address an earlier
+/// check's endpoint learned and has to go through the address lookup.
+async fn dial_from_a_fresh_endpoint(target: &NodeAddr, token: &str) -> Result<(), String> {
+    let dialler = bind("0.0.0.0:0", &[], Protocols::none()).await;
+    let outcome = auth_and_health(&dialler.carrier(), target, token).await;
     dialler.shutdown().await;
+    outcome
 }
