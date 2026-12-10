@@ -6,6 +6,7 @@ import com.letta.mobile.core.ffi.MemberPreset
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.RevokeRequest
+import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signRevoke
@@ -50,28 +51,25 @@ class CoreConstellationMembership(
     }
 
     override suspend fun admit(joiner: CoreNodeId, name: String?, role: MemberRole): Result<Unit> = attempt {
-        val request = AddMemberRequest(
-            constellation = node.membership().constellation,
-            parents = node.membershipHeads(),
-            subject = joiner.hex,
-            preset = role.preset(),
-            name = name,
-            tsMs = nowMs().toULong(),
-        )
-        node.addMembershipOps(listOf(signAddMemberOp(signingKey(), request).envelope))
-        node.membership().requireStatus(joiner, MemberStatus.ACTIVE)
+        change(joiner, MemberStatus.ACTIVE) { key, at ->
+            signAddMemberOp(key, AddMemberRequest(at.constellation, at.parents, joiner.hex, role.preset(), name, at.tsMs))
+        }
     }
 
     override suspend fun revoke(member: CoreNodeId): Result<Unit> = attempt {
-        val request = RevokeRequest(
-            constellation = node.membership().constellation,
-            parents = node.membershipHeads(),
-            subject = member.hex,
-            reason = null,
-            tsMs = nowMs().toULong(),
-        )
-        node.addMembershipOps(listOf(signRevoke(signingKey(), request).envelope))
-        node.membership().requireStatus(member, MemberStatus.REVOKED)
+        change(member, MemberStatus.REVOKED) { key, at ->
+            signRevoke(key, RevokeRequest(at.constellation, at.parents, member.hex, reason = null, tsMs = at.tsMs))
+        }
+    }
+
+    /**
+     * Signs one op with [sign] over the node's current heads, hands it to the node, and fails
+     * `Refused` unless the node's view then gives [subject] the [status] the op sets.
+     */
+    private suspend fun change(subject: CoreNodeId, status: MemberStatus, sign: (ByteArray, OpPosition) -> SignedMembershipOp) {
+        val at = OpPosition(node.membership().constellation, node.membershipHeads(), nowMs().toULong())
+        node.addMembershipOps(listOf(sign(signingKey(), at).envelope))
+        node.membership().requireStatus(subject, status)
     }
 
     /** The key from [keys], once it is checked to be the key [node] runs with: an op signed by another key is no admin's. */
@@ -80,6 +78,9 @@ class CoreConstellationMembership(
         if (nodeIdOfSecretKey(key) != node.address().nodeId) throw CoreException.Refused("the signing key is not this node's key")
         return key
     }
+
+    /** Where an op goes: the constellation, the node's heads and the time. */
+    private class OpPosition(val constellation: String, val parents: List<String>, val tsMs: ULong)
 
     private companion object {
         val NODE_ID = Regex("[0-9a-fA-F]{64}")

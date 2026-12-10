@@ -210,12 +210,12 @@ class BakenCoreMembershipContractTest {
     fun anAdminAdmitsAJoinerByItsAddressAndRevokesIt(): Unit = runBlocking {
         val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
         InProcessNetwork().use { network ->
-            val admin = node("join-admin", "N1", genesis, network)
-            val joiner = node("join-joiner", "N2", genesis, network)
+            val admin = node("N1", genesis, network)
+            val joiner = node("N2", genesis, network)
             admin.use { a ->
                 joiner.use { b ->
                     try {
-                        joinAndRevoke(a, b, genesis.opId)
+                        joinAndRevoke(a, b, genesis)
                     } finally {
                         a.stop()
                         b.stop()
@@ -225,36 +225,36 @@ class BakenCoreMembershipContractTest {
         }
     }
 
-    private suspend fun joinAndRevoke(a: CoreNodeHandle, b: CoreNodeHandle, constellationId: String) {
-        val idA = a.start()
-        val idB = b.start()
+    private suspend fun joinAndRevoke(a: CoreNodeHandle, b: CoreNodeHandle, genesis: SignedMembershipOp) {
+        val admin = CoreNodeId(a.start())
+        val joiner = CoreNodeId(b.start())
         val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
         val invite = members.invite().getOrThrow()
-        assertEquals(CoreNodeId(idA), invite.nodeId)
-        assertEquals(constellationId, invite.constellation)
+        assertEquals(admin, invite.nodeId)
+        assertEquals(genesis.opId, invite.constellation)
         assertEquals(a.address(), parsePeerAddress(invite.addressText))
-        val joiner = CoreNodeId(idB)
         assertEquals(joiner, members.readJoiner(b.address().toShareText()))
-        assertEquals(joiner, members.readJoiner("  $idB  "))
+        assertEquals(joiner, members.readJoiner("  ${joiner.hex}  "))
         assertNull(members.readJoiner("baken-peer:v1:not-a-node"))
 
         b.connect(parsePeerAddress(invite.addressText))
         members.admit(joiner, "phone", MemberRole.PHONE).getOrThrow()
-        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(idB) == MemberStatus.ACTIVE } }
+        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.ACTIVE } }
 
         members.revoke(joiner).getOrThrow()
         val roster = withTimeout(JOIN_TIMEOUT) {
             members.roster.first { current -> current.members.any { it.id == joiner && it.state == MemberState.REVOKED } }
         }
         assertFalse(roster.canRevoke(roster.members.single { it.id == joiner }))
-        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(idB) == MemberStatus.REVOKED } }
+        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.REVOKED } }
         val revoked = CoreConstellationMembership(b, FixedIrohSecretKeyStore(seed("N2")))
-        assertIs<CoreException>(revoked.revoke(CoreNodeId(idA)).exceptionOrNull())
-        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(idA))
+        assertIs<CoreException>(revoked.revoke(admin).exceptionOrNull())
+        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(admin))
     }
 
-    private fun CoroutineScope.node(name: String, key: String, genesis: SignedMembershipOp, network: InProcessNetwork): CoreNodeHandle {
-        val backend = directory.resolve(name).resolve("backend").toFile().apply { mkdirs() }
+    /** A node on [network] that runs with the fixture key named [key] and holds only [genesis]. */
+    private fun CoroutineScope.node(key: String, genesis: SignedMembershipOp, network: InProcessNetwork): CoreNodeHandle {
+        val backend = directory.resolve("join-$key").resolve("backend").toFile().apply { mkdirs() }
         val opts = NodeOptions(
             backendDir = backend.path,
             dataDir = backend.parentFile.resolve("node").path,
@@ -270,7 +270,7 @@ class BakenCoreMembershipContractTest {
         return UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks)
     }
 
-    private fun MembershipView.statusOf(node: String): MemberStatus? = members.firstOrNull { it.nodeId == node }?.status
+    private fun MembershipView.statusOf(node: CoreNodeId): MemberStatus? = members.firstOrNull { it.nodeId == node.hex }?.status
 
     private fun JsonObject.request() = getValue("request").jsonObject
 

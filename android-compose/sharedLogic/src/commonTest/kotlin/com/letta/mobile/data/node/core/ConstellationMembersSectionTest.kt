@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.core.ConstellationMembersSection.Keys
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsTone
@@ -13,7 +14,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -28,19 +28,18 @@ class ConstellationMembersSectionTest {
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")), ready = false)
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
-        assertEquals(listOf(ConstellationMembersSection.Keys.LOADING), section.model.value.rows.map { it.key })
+        assertEquals(listOf(Keys.LOADING), section.model.value.rows.map { it.key })
 
         core.ready()
         runCurrent()
-        val rows = section.model.value.rows
-        val self = rows.info(ConstellationMembersSection.Keys.MEMBER + admin.hex)
+        val self = section.row<SettingsRow.Info>(Keys.MEMBER + admin.hex)
         assertEquals("home (this device)", self.title)
         assertEquals("Admin", self.supporting)
-        assertEquals("laptop", rows.info(ConstellationMembersSection.Keys.MEMBER + desktop.hex).title)
-        assertNull(rows.linkOrNull(ConstellationMembersSection.Keys.REVOKE + admin.hex), "an admin never revokes itself")
-        assertTrue(rows.linkOrNull(ConstellationMembersSection.Keys.REVOKE + desktop.hex)!!.destructive)
-        assertNotNull(rows.linkOrNull(ConstellationMembersSection.Keys.INVITE))
-        assertNotNull(rows.firstOrNull { it.key == ConstellationMembersSection.Keys.JOINER })
+        assertEquals("laptop", section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).title)
+        assertFalse(section.hasRow(Keys.REVOKE + admin.hex), "an admin never revokes itself")
+        assertTrue(section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex).destructive)
+        section.row<SettingsRow.Link>(Keys.INVITE)
+        section.row<SettingsRow.Text>(Keys.JOINER)
     }
 
     @Test
@@ -49,14 +48,7 @@ class ConstellationMembersSectionTest {
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
         val keys = section.model.value.rows.map { it.key }
-        assertEquals(
-            listOf(
-                ConstellationMembersSection.Keys.MEMBER + admin.hex,
-                ConstellationMembersSection.Keys.MEMBER + desktop.hex,
-                ConstellationMembersSection.Keys.NOT_ADMIN,
-            ),
-            keys,
-        )
+        assertEquals(listOf(Keys.MEMBER + admin.hex, Keys.MEMBER + desktop.hex, Keys.NOT_ADMIN), keys)
     }
 
     @Test
@@ -64,16 +56,15 @@ class ConstellationMembersSectionTest {
         val core = FakeCore(admin, listOf(adminRow(admin)))
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
-        section.model.value.rows.link(ConstellationMembersSection.Keys.INVITE).onClick()
+        section.row<SettingsRow.Link>(Keys.INVITE).onClick()
         runCurrent()
-        val rows = section.model.value.rows
-        assertEquals(core.addressOf(admin), rows.info(ConstellationMembersSection.Keys.INVITE_ADDRESS).value)
-        assertEquals(admin.hex, rows.info(ConstellationMembersSection.Keys.INVITE_NODE).value)
-        assertEquals(CONSTELLATION, rows.info(ConstellationMembersSection.Keys.INVITE_CONSTELLATION).value)
-        val qr = assertIs<SettingsRow.Qr>(rows.single { it.key == ConstellationMembersSection.Keys.INVITE_QR })
+        assertEquals(core.addressOf(admin), section.row<SettingsRow.Info>(Keys.INVITE_ADDRESS).value)
+        assertEquals(admin.hex, section.row<SettingsRow.Info>(Keys.INVITE_NODE).value)
+        assertEquals(CONSTELLATION, section.row<SettingsRow.Info>(Keys.INVITE_CONSTELLATION).value)
+        val qr = section.row<SettingsRow.Qr>(Keys.INVITE_QR)
         assertTrue(qr.size >= MIN_QR_SIZE)
         assertTrue((0 until qr.size).any { row -> (0 until qr.size).any { col -> qr.isDark(row, col) } })
-        assertNull(rows.linkOrNull(ConstellationMembersSection.Keys.INVITE), "the invite replaces its button")
+        assertFalse(section.hasRow(Keys.INVITE), "the invite replaces its button")
     }
 
     @Test
@@ -82,25 +73,24 @@ class ConstellationMembersSectionTest {
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
         val admit = section.admitAction()
-        assertFalse(admit.enabledFor!!(drafts("not a device")))
+        assertFalse(admit.enabledFor!!(drafts(Keys.JOINER to "not a device")))
         val joinerText = core.addressOf(joiner)
-        assertTrue(admit.enabledFor!!(drafts(joinerText)))
-        val field = assertIs<SettingsRow.Text>(section.model.value.rows.single { it.key == ConstellationMembersSection.Keys.JOINER })
+        assertTrue(admit.enabledFor!!(drafts(Keys.JOINER to joinerText)))
+        val field = section.row<SettingsRow.Text>(Keys.JOINER)
         assertEquals("Not a device address or node ID", field.problem!!("garbage"))
         assertNull(field.problem!!(joiner.hex))
 
-        assertIs<SettingsRow.Choice>(section.model.value.rows.single { it.key == ConstellationMembersSection.Keys.ROLE })
-            .onSelect(MemberRole.PHONE.name)
+        section.row<SettingsRow.Choice>(Keys.ROLE).onSelect(MemberRole.PHONE.name)
         runCurrent()
-        section.admitAction().run(drafts(joinerText, name = "  pixel  "))
+        section.admitAction().run(drafts(Keys.JOINER to joinerText, Keys.NAME to "  pixel  "))
         runCurrent()
 
         assertEquals(listOf(Admitted(joiner, "pixel", MemberRole.PHONE)), core.admitted)
-        val rows = section.model.value.rows
-        assertEquals("pixel", rows.info(ConstellationMembersSection.Keys.MEMBER + joiner.hex).title)
-        assertNotNull(rows.linkOrNull(ConstellationMembersSection.Keys.REVOKE + joiner.hex))
-        assertEquals(SettingsTone.Positive, rows.note(ConstellationMembersSection.Keys.STATUS).status.tone)
-        assertEquals("Admitted pixel", rows.note(ConstellationMembersSection.Keys.STATUS).status.text)
+        assertEquals("pixel", section.row<SettingsRow.Info>(Keys.MEMBER + joiner.hex).title)
+        section.row<SettingsRow.Link>(Keys.REVOKE + joiner.hex)
+        val status = section.row<SettingsRow.Note>(Keys.STATUS).status
+        assertEquals(SettingsTone.Positive, status.tone)
+        assertEquals("Admitted pixel", status.text)
     }
 
     @Test
@@ -108,18 +98,17 @@ class ConstellationMembersSectionTest {
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")))
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
-        val revoke = section.model.value.rows.link(ConstellationMembersSection.Keys.REVOKE + desktop.hex)
+        val revoke = section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex)
         assertEquals("Revoke laptop?", revoke.confirm!!.title)
         revoke.onClick()
         runCurrent()
 
         assertEquals(listOf(desktop), core.revoked)
-        val rows = section.model.value.rows
-        val row = rows.info(ConstellationMembersSection.Keys.MEMBER + desktop.hex)
+        val row = section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex)
         assertEquals("Revoked", row.supporting)
         assertEquals(SettingsTone.Warning, row.tone)
-        assertNull(rows.linkOrNull(ConstellationMembersSection.Keys.REVOKE + desktop.hex))
-        assertEquals("Revoked laptop", rows.note(ConstellationMembersSection.Keys.STATUS).status.text)
+        assertFalse(section.hasRow(Keys.REVOKE + desktop.hex))
+        assertEquals("Revoked laptop", section.row<SettingsRow.Note>(Keys.STATUS).status.text)
     }
 
     @Test
@@ -133,28 +122,24 @@ class ConstellationMembersSectionTest {
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")), failing = true)
         val section = ConstellationMembersSection(core, backgroundScope)
         runCurrent()
-        section.model.value.rows.link(ConstellationMembersSection.Keys.REVOKE + desktop.hex).onClick()
+        section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex).onClick()
         runCurrent()
-        val status = section.model.value.rows.note(ConstellationMembersSection.Keys.STATUS).status
+        val status = section.row<SettingsRow.Note>(Keys.STATUS).status
         assertEquals(SettingsTone.Error, status.tone)
         assertEquals("Couldn't revoke the device. Try again.", status.text)
         assertEquals(MemberState.ACTIVE, core.view.value!!.members.single { it.id == desktop }.state)
     }
 
-    private fun drafts(joiner: String, name: String = "") = SettingsDrafts(
-        mapOf(ConstellationMembersSection.Keys.JOINER to joiner, ConstellationMembersSection.Keys.NAME to name),
-    )
+    /** The drafts the form holds, field key to text. */
+    private fun drafts(vararg entries: Pair<String, String>) = SettingsDrafts(mapOf(*entries))
 
-    private fun ConstellationMembersSection.admitAction() =
-        assertIs<SettingsRow.Actions>(model.value.rows.single { it.key == ConstellationMembersSection.Keys.ADMIT }).actions.single()
+    private fun ConstellationMembersSection.admitAction() = row<SettingsRow.Actions>(Keys.ADMIT).actions.single()
 
-    private fun List<SettingsRow>.info(key: String) = assertIs<SettingsRow.Info>(single { it.key == key })
+    /** The section's row keyed [key] now, which must be a [T]. */
+    private inline fun <reified T : SettingsRow> ConstellationMembersSection.row(key: String): T =
+        assertIs<T>(model.value.rows.singleOrNull { it.key == key }, "no row $key in ${model.value.rows.map { it.key }}")
 
-    private fun List<SettingsRow>.note(key: String) = assertIs<SettingsRow.Note>(single { it.key == key })
-
-    private fun List<SettingsRow>.link(key: String) = assertNotNull(linkOrNull(key), "no row $key in ${map { it.key }}")
-
-    private fun List<SettingsRow>.linkOrNull(key: String) = firstOrNull { it.key == key } as SettingsRow.Link?
+    private fun ConstellationMembersSection.hasRow(key: String) = model.value.rows.any { it.key == key }
 
     private fun adminRow(id: CoreNodeId) = ConstellationMember(id, "home", MemberState.ACTIVE, setOf("admin.full", "store"))
 
