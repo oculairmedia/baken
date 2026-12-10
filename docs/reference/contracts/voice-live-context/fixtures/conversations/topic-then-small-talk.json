@@ -1,0 +1,85 @@
+{
+ "name": "topic-then-small-talk",
+ "agent_name": "Lester",
+ "title": null,
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "We need to move the billing database to Postgres 16, but the migration has to stay reversible, and can you check that the staging cluster has enough disk before we run it on Thursday?"
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Understood: Postgres 16, reversible migration, staging disk check first, run on Thursday. I will report the free disk on staging."
+  },
+  {
+   "id": "m003",
+   "role": "user",
+   "content": "Nice weather today."
+  },
+  {
+   "id": "m004",
+   "role": "assistant",
+   "content": "Yes, sunny all afternoon."
+  },
+  {
+   "id": "m005",
+   "role": "user",
+   "content": "I had soup for lunch."
+  },
+  {
+   "id": "m006",
+   "role": "assistant",
+   "content": "Sounds good, soup is underrated."
+  },
+  {
+   "id": "m007",
+   "role": "user",
+   "content": "Did you watch the match?"
+  },
+  {
+   "id": "m008",
+   "role": "assistant",
+   "content": "I only saw the highlights."
+  },
+  {
+   "id": "m009",
+   "role": "user",
+   "content": "Same, the second half looked wild."
+  },
+  {
+   "id": "m010",
+   "role": "assistant",
+   "content": "Ha, it really did."
+  },
+  {
+   "id": "m011",
+   "role": "user",
+   "content": "Anyway, how is your week going?"
+  },
+  {
+   "id": "m012",
+   "role": "assistant",
+   "content": "Busy but fine, thanks for asking."
+  },
+  {
+   "id": "m013",
+   "role": "user",
+   "content": "Glad to hear it."
+  },
+  {
+   "id": "m014",
+   "role": "assistant",
+   "content": "Talk soon."
+  }
+ ],
+ "must_keep": [
+  "Postgres 16",
+  "reversible",
+  "staging",
+  "Thursday"
+ ],
+ "legacy_loses": true,
+ "note": "A task is set up front and twelve turns of small talk follow; the last eight rows hold none of it."
+}
