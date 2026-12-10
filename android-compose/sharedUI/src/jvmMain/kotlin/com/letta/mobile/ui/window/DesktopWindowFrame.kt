@@ -37,7 +37,7 @@ fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWin
  * the fixed width and measures the height; `PreferredWidth` takes the fixed height and measures the
  * width.
  */
-private fun desktopWindowSize(width: Dp, height: Dp): WindowSizeProvider = when {
+internal fun desktopWindowSize(width: Dp, height: Dp): WindowSizeProvider = when {
     width.isSpecified && height.isSpecified -> WindowSizeProvider.Fixed(width, height)
     width.isSpecified -> WindowSizeProvider.PreferredHeight(width = width)
     height.isSpecified -> WindowSizeProvider.PreferredWidth(height = height)
