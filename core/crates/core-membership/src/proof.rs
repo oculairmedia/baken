@@ -3,7 +3,8 @@
 //!
 //! The joiner builds the bundle with [`proof_bundle`]. The receiver opens a [`PushBudget`] for the
 //! connection, which refuses tombstoned diallers and charges every envelope against the per-connection
-//! limits before decoding it.
+//! limits before decoding it. [`verify_push`] runs a whole push through a budget on a copy of the
+//! receiver's log and returns the ops to keep only when they admit the pusher.
 
 use core_proto::NodeId;
 use thiserror::Error;
@@ -169,4 +170,72 @@ impl PushBudget {
     pub fn admitted(&self, log: &MembershipLog) -> bool {
         log.evaluate().view.is_member(&self.pusher)
     }
+}
+
+/// Why a non-member's push was refused (membership-v1 7.4). Nothing a refused push carried is kept.
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum PushRefusal {
+    /// The pusher is tombstoned.
+    #[error("pusher is revoked")]
+    Revoked,
+    /// The budget ran out before the push made the pusher an active member.
+    #[error("push exceeds the budget")]
+    OverBudget,
+    /// The push does not make the pusher an active member.
+    #[error("push does not prove the pusher's membership")]
+    MissingProof,
+}
+
+impl PushRefusal {
+    /// The stable code the fixtures use.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::Revoked => "revoked",
+            Self::OverBudget => "over_budget",
+            Self::MissingProof => "missing_proof",
+        }
+    }
+}
+
+/// Checks a push from `pusher`, a non-member of `log`, without changing `log`. Each envelope is
+/// charged against a [`PushBudget`] before it is decoded and inserted into a copy of the log; an
+/// envelope that does not decode or that the log refuses is left out, and reading stops when the
+/// budget runs out. Returns the ops the push adds, parents before children, when the pusher is an
+/// active member of the copy.
+///
+/// # Errors
+///
+/// [`PushRefusal::Revoked`] for a tombstoned pusher; [`PushRefusal::OverBudget`] when the budget ran
+/// out and the ops read do not admit the pusher; otherwise [`PushRefusal::MissingProof`].
+pub fn verify_push<'a>(
+    log: &MembershipLog,
+    pusher: NodeId,
+    envelopes: impl IntoIterator<Item = &'a [u8]>,
+    limits: PushLimits,
+) -> Result<Vec<SignedOp>, PushRefusal> {
+    let mut budget =
+        PushBudget::open(&log.evaluate().view, pusher, limits).map_err(|_| PushRefusal::Revoked)?;
+    let mut copy = log.clone();
+    let mut exhausted = false;
+    for envelope in envelopes {
+        if budget.accept(&mut copy, envelope) == Err(PushError::Exhausted) {
+            exhausted = true;
+            break;
+        }
+    }
+    let evaluation = copy.evaluate();
+    if !evaluation.view.is_member(&pusher) {
+        return Err(if exhausted {
+            PushRefusal::OverBudget
+        } else {
+            PushRefusal::MissingProof
+        });
+    }
+    Ok(evaluation
+        .linear_order
+        .iter()
+        .filter(|id| !log.contains(id))
+        .filter_map(|id| copy.get(id).cloned())
+        .collect())
 }
