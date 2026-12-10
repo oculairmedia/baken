@@ -23,6 +23,21 @@
     sha256 of the applied patch ids, sorted and joined with `\n` (the `lcp:` part of the runtime
     parity string `letta-code@<letta_code_version>+lcp:<patch_ids_sha256>`); it is null when the
     loader predates the digest.
+- Where a node reads `runtime_patches` for a runtime it ships:
+  - Desktop: the bundled runtime starts letta.js with the loader registered (`NODE_OPTIONS` imports
+    `letta-code-patch-register.mjs` from the `lcp-runtime-patches` directory beside
+    `letta-code-runtime`, and `LETTA_CLI_PATH_REAL` names that runtime's own letta.js), with
+    `LETTA_PATCH_STATUS_FILE` in the desktop's runtime directory. The desktop node reads that file
+    (`status_file`). The file is deleted before every spawn, so a runtime that started without the
+    loader reads `unknown`, never an earlier run's set.
+  - Android: the asset build applies the same loader's patch steps to letta.js before its own
+    transforms and fails when any step is skipped. It ships their summary line as `lcp-patches.status`
+    beside letta.js, which an Android node reads (`status_file`). The same steps on the same
+    letta-code version give the same `patch_ids_sha256` as the loader.
+  - Both runtimes install the loader's `mods/profile-provider.mjs` into letta-code's global mods
+    directory before they start (`$LETTA_MODS_DIR`, else `$LETTA_CONFIG_DIR/mods`, else
+    `$HOME/.letta/mods`), so a `profile/<id>` model resolves through this node's binding
+    (`LETTA_MODEL_PROFILES`, `LETTA_MODEL_PROFILE_BINDINGS`) the way it does on a host.
 - Every free-text value is reduced to a version-like token; no secret, hostname or host path is returned.
 - Errors: none specific. A failing App Server makes its fields read `unknown` or empty, never a failure.
 - Old peers: a node without this method answers the router's unknown-method error, or `forbidden`
