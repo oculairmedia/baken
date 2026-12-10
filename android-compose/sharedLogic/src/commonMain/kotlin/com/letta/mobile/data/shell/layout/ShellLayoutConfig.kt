@@ -85,6 +85,13 @@ object ShellViews {
     val TASKS = RuntimeViewId("shell.tasks")
 
     /**
+     * Pair a device: the invite code the host's node mints for another device to scan, and the devices already
+     * linked, each revocable, drawn at the size its lane gives it. It names no object. A host that cannot pair devices
+     * shows it as unavailable. Not part of the default layout.
+     */
+    val PAIRING = RuntimeViewId("shell.pairing")
+
+    /**
      * The pending secret request card: an agent asks for a secret and the person answers it in the
      * secure form this card opens. The shell mounts it itself, in a reserved place above the main
      * lane and only while a request is pending, so no layout (the person's or an agent's) places,
