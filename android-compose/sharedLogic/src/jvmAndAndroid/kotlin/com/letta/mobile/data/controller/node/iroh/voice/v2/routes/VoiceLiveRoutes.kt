@@ -77,7 +77,7 @@ internal class VoiceLiveRoutes(
     private val url: String,
     private val scope: CoroutineScope,
     /** How much chat handoff this voice engine takes; the live-voice backend's `context.max_tokens`. */
-    private val contextBudget: ContextBudget = ContextBudget.DEFAULT,
+    private val contextBudget: HandoffBudget = HandoffBudget.DEFAULT,
 ) : IrohNodeProtocolHandler {
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()

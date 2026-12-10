@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
@@ -70,7 +71,59 @@ class LiveContextTest {
         val evidence = conversationEvidence("x ".repeat(3000), "Please continue.")
         assertTrue(evidence.contains("Assistant: "))
         assertTrue(evidence.contains("User: Please continue."))
-        assertTrue(estimateTokens(evidence) <= ContextBudget.DEFAULT.evidence.count)
+        assertTrue(estimateTokens(evidence) <= HandoffBudget.DEFAULT.evidence.count)
+    }
+
+
+    // The three tests below keep the names of the earlier byte-budget tests they replace, so each behaviour stays covered
+    // under the token budget: what fits is kept whole, the newest turn outranks older ones when they cannot all fit, and the
+    // earlier speaker keeps a place beside a very long recent turn.
+
+    @Test fun fittingEightTurnsRetainEveryByte() {
+        // Eight substantial turns that fit the evidence budget are all kept, byte for byte, with no summary.
+        val spans = (0 until 8).map { index ->
+            TranscriptSpan(
+                if (index % 2 == 0) TranscriptRole.User else TranscriptRole.Assistant,
+                MessageId("$index".repeat(40)),
+                if (index == 7) "N".repeat(20) else "Turn $index with real words in it",
+            )
+        }
+        val complete = spans.joinToString("\n", transform = TranscriptSpan::render)
+        assertTrue(Tokens.of(complete) <= HandoffBudget.DEFAULT.evidence, "the premise: all eight turns fit the evidence budget")
+        val handoff = composeHandoff(LiveTranscript(spans), null)
+        assertEquals(complete, handoff.evidence, "everything that fits the budget is retained unchanged")
+        assertNull(handoff.summary, "nothing was left out, so there is nothing to summarise")
+    }
+
+    @Test fun olderAcknowledgementsAreSkippedButTheNewestFourAreAlwaysKept() {
+        val spans = (0 until 8).map { index ->
+            val role = if (index % 2 == 0) TranscriptRole.User else TranscriptRole.Assistant
+            TranscriptSpan(role, MessageId("m$index"), "ok")
+        }
+        val evidence = assertNotNull(composeHandoff(LiveTranscript(spans), null).evidence)
+        assertEquals(4, evidence.lines().size, "an old 'ok' says nothing, the newest four turns are quoted regardless: $evidence")
+    }
+
+    @Test fun oversizedEvidenceKeepsNewestTurnBeforeOlderTurns() {
+        val spans = listOf(
+            TranscriptSpan(TranscriptRole.User, MessageId("old"), "old ".repeat(500)),
+            TranscriptSpan(TranscriptRole.Assistant, MessageId("new"), "new ".repeat(150)),
+        )
+        val evidence = assertNotNull(composeHandoff(LiveTranscript(spans), null).evidence)
+        assertTrue(Tokens.of(evidence) <= HandoffBudget.DEFAULT.evidence, "held to the evidence share")
+        assertTrue(evidence.lines().last().startsWith("Assistant: new"), "the newest turn is last and present: $evidence")
+        val newestShare = evidence.lines().last().length
+        val olderShare = evidence.lines().first().length
+        assertTrue(newestShare >= olderShare * 3 / 4, "the newest turn is not squeezed below the older one ($newestShare vs $olderShare)")
+        val tight = composeHandoff(LiveTranscript(spans), null, HandoffBudget.of(60)!!).evidence.orEmpty()
+        assertTrue(tight.lines().last().startsWith("Assistant: new"), "on a small budget the newest turn still wins: $tight")
+    }
+
+    @Test fun longRecentTurnLeavesRoomForEarlierSpeaker() = runTest {
+        val evidence = conversationEvidence("x ".repeat(3000), "Please continue.")
+        assertTrue(evidence.contains("Assistant: "), "the earlier speaker is still there")
+        assertTrue(evidence.contains("User: Please continue."))
+        assertTrue(Tokens.of(evidence) <= HandoffBudget.DEFAULT.evidence)
     }
 
     private suspend fun conversationEvidence(assistant: String, user: String): String {
@@ -95,7 +148,7 @@ class LiveContextTest {
         val evidence = Json.parseToJsonElement(result.frame()).jsonObject.getValue("evidence").jsonPrimitive.content
         assertTrue(evidence.contains("START"))
         assertTrue(evidence.contains("FINISH"))
-        assertTrue(estimateTokens(evidence) <= ContextBudget.DEFAULT.evidence.count)
+        assertTrue(estimateTokens(evidence) <= HandoffBudget.DEFAULT.evidence.count)
     }
 
     @Test fun relayWaitsForLatePreparationBeforeTakingContext() = runTest {
@@ -225,8 +278,8 @@ class LiveContextTest {
         fun evidenceOf(context: LiveContext) =
             Json.parseToJsonElement(context.frame()).jsonObject["evidence"]?.jsonPrimitive?.content.orEmpty()
         assertTrue(evidenceOf(withModel).startsWith("User: Defer Copper; keep Indigo first."), evidenceOf(withModel))
-        assertTrue(estimateTokens(evidenceOf(withModel)) <= ContextBudget.DEFAULT.evidence.count)
-        assertTrue(estimateTokens(evidenceOf(plain)) <= ContextBudget.DEFAULT.evidence.count)
+        assertTrue(estimateTokens(evidenceOf(withModel)) <= HandoffBudget.DEFAULT.evidence.count)
+        assertTrue(estimateTokens(evidenceOf(plain)) <= HandoffBudget.DEFAULT.evidence.count)
         var reads = 0
         val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
         assertNull(LiveContextPreparation(request, { true }).prepare(changing))

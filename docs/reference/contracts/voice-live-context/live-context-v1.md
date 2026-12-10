@@ -51,7 +51,7 @@ with the 52-token `<system> … <system>` default, so 136 frames are overhead an
 
 * **The budget is the voice engine's, not a constant.** The host sizes the handoff with `estimateTokens` (a pessimistic
   count of that vocabulary) to a `ContextBudget`: 200 estimated tokens by default (PersonaPlex), set with
-  `BAKEN_LIVE_CONTEXT_TOKENS` (a whole number from 40 to 4000; anything else is logged as `live.context.budget.invalid` and
+  `BAKEN_LIVE_CONTEXT_TOKENS` (a whole number from 40 to 32000; anything else is logged as `live.context.budget.invalid` and
   ignored, never half-applied). Its shape is the voice backend plugin manifest's `context.max_tokens`
   (voice-backend-plugin-v1 section 8), which covers persona and context together; `ContextBudget.netOfPersona(max, persona)`
   is the handoff's share once the persona is spent, so a plugin can supply the value with no further refactor. Every size

@@ -14,7 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LiveHandoffTest {
-    private val budget = ContextBudget.DEFAULT
+    private val budget = HandoffBudget.DEFAULT
 
     private fun span(role: TranscriptRole, text: String, id: String = "m") = TranscriptSpan(role, MessageId(id), text)
     private fun user(text: String) = span(TranscriptRole.User, text)

@@ -58,7 +58,7 @@ internal data class LiveTranscript(val spans: List<TranscriptSpan>, val compacti
 
 /**
  * What a voice call is told about the chat: a running [summary] of what is no longer quoted, and the most recent
- * turns [evidence] verbatim. Either may be absent; together they never exceed the [ContextBudget].
+ * turns [evidence] verbatim. Either may be absent; together they never exceed the [HandoffBudget].
  */
 internal data class LiveHandoff(val summary: String?, val evidence: String?) {
     val tokens: Tokens get() = Tokens(listOfNotNull(summary, evidence).sumOf(::estimateTokens))
@@ -73,7 +73,7 @@ internal data class LiveHandoff(val summary: String?, val evidence: String?) {
 internal fun composeHandoff(
     transcript: LiveTranscript,
     title: Title?,
-    budget: ContextBudget = ContextBudget.DEFAULT,
+    budget: HandoffBudget = HandoffBudget.DEFAULT,
     pinned: TurnSet = TurnSet.NONE,
 ): LiveHandoff {
     val evidence = RecentTurns(transcript.spans, budget)
@@ -84,7 +84,7 @@ internal fun composeHandoff(
 }
 
 /** The recent turns that fit the evidence share of the budget, built up one turn at a time. */
-private class RecentTurns(private val spans: List<TranscriptSpan>, private val budget: ContextBudget) {
+private class RecentTurns(private val spans: List<TranscriptSpan>, private val budget: HandoffBudget) {
     val chosen = sortedSetOf<Int>()
     private val lines = HashMap<Int, String>()
 
@@ -130,7 +130,7 @@ private class RecentTurns(private val spans: List<TranscriptSpan>, private val b
 }
 
 /** The summary of what the recent turns do not quote, held to the summary share of the budget. */
-private class Summary(private val transcript: LiveTranscript, private val budget: ContextBudget) {
+private class Summary(private val transcript: LiveTranscript, private val budget: HandoffBudget) {
     private val parts = mutableListOf<String>()
 
     // The estimate rounds up over a whole text, so the joined summary, not the sum of its parts, is held to budget.
@@ -164,7 +164,7 @@ private class Summary(private val transcript: LiveTranscript, private val budget
         TurnSet(turns.toSet()).inChatOrder().map { gistOf(transcript.spans[it.position], budget) }
 }
 
-private fun gistScore(span: TranscriptSpan, budget: ContextBudget): GistScore {
+private fun gistScore(span: TranscriptSpan, budget: HandoffBudget): GistScore {
     val size = minOf(span.tokens, budget.gistScoreCap)
     if (size < budget.minGist) return GistScore.NONE
     return when (span.role) {
@@ -178,7 +178,7 @@ private fun String.asksSomething() = contains('?') || contains('\uff1f')
 private const val QUESTION_BONUS = 8
 private const val ASSISTANT_DIVISOR = 4
 
-private fun gistOf(span: TranscriptSpan, budget: ContextBudget): String =
+private fun gistOf(span: TranscriptSpan, budget: HandoffBudget): String =
     "${span.role.label}: ${span.text.oneLine().telegraphic().clipHead(budget.gist)}"
 
 /** Drops English filler words so a gist spends its few tokens on content; negations stay, other languages are untouched. */
@@ -230,7 +230,7 @@ internal fun String.clipTokens(max: Tokens): String = Clip.Middle.fit(this, max)
 
 internal fun String.clipHead(max: Tokens): String = Clip.End.fit(this, max)
 
-private fun boundedLine(span: TranscriptSpan, max: Tokens, budget: ContextBudget): String? {
+private fun boundedLine(span: TranscriptSpan, max: Tokens, budget: HandoffBudget): String? {
     val full = span.render()
     if (Tokens.of(full) <= max) return full
     val prefix = "${span.role.label}: "
@@ -245,7 +245,7 @@ private val listItem = Regex("^\\s*(?:\\d{1,2}[.):]|[-*\u2022])\\s+(.+)$")
  * A long answer that lists alternatives keeps the lead-in and every item, each cut short, because "the second one"
  * needs all of them; null when the text is not a list or even the shortened list does not fit.
  */
-private fun listDigest(text: String, max: Tokens, budget: ContextBudget): String? {
+private fun listDigest(text: String, max: Tokens, budget: HandoffBudget): String? {
     val lines = text.trim().lines()
     val items = lines.mapNotNull { listItem.matchEntire(it)?.groupValues?.get(1) }
     if (items.size < 2) return null

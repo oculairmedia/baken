@@ -74,7 +74,7 @@ class LiveHandoffFixturesTest {
             val seen = text(frame)
             for (needle in fixture.mustKeep) assertTrue(seen.contains(needle), "${fixture.name} lost '$needle'\n$seen")
             val tokens = estimateTokens(seen)
-            assertTrue(tokens <= ContextBudget.DEFAULT.maxTokens.count, "${fixture.name} handoff is $tokens tokens")
+            assertTrue(tokens <= HandoffBudget.DEFAULT.maxTokens.count, "${fixture.name} handoff is $tokens tokens")
             val spoken = listOfNotNull(frame["agent_name"], frame["persona"], frame["summary"], frame["evidence"])
                 .sumOf { estimateTokens(it.jsonPrimitive.content) }
             assertTrue(spoken <= SPOKEN_BUDGET_TOKENS, "${fixture.name}: $spoken tokens in the frame")
@@ -103,7 +103,7 @@ class LiveHandoffFixturesTest {
 
         val frame = frameOf(prepared(fixture))
         val sent = listOfNotNull(frame["agent_name"], frame["summary"], frame["evidence"]).joinToString("\n") { it.jsonPrimitive.content }
-        assertTrue(estimateTokens(sent) <= ContextBudget.DEFAULT.maxTokens.count + 20, "$sent")
+        assertTrue(estimateTokens(sent) <= HandoffBudget.DEFAULT.maxTokens.count + 20, "$sent")
         assertTrue(VOICE_PROMPT_FRAMES + estimateTokens("<system> $persona $sent <system>") + FRAME_MARGIN <= PIN_FRAMES)
         assertFalse(Regex("ui-msg|\\[m-").containsMatchIn(sent), "no message ids in model-facing text")
         assertFalse(sent.contains("\\n") || sent.contains("\\\""), "no JSON escaping in model-facing text")

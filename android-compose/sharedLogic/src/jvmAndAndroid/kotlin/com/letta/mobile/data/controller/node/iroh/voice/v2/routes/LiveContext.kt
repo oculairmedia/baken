@@ -132,7 +132,7 @@ internal class LiveContextPreparation(
     private val request: LiveContextRequest,
     private val isAuthorized: () -> Boolean,
     private val clock: TimeSource = TimeSource.Monotonic,
-    private val budget: ContextBudget = ContextBudget.DEFAULT,
+    private val budget: HandoffBudget = HandoffBudget.DEFAULT,
 ) {
     suspend fun prepare(sources: LiveSources, seedFollows: Boolean = false): LiveContext? {
         if (!request.hasWireIds() || !isAuthorized()) return null
