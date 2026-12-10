@@ -348,6 +348,9 @@ impl<S: Store + 'static> Actor<S> {
     // ----- holding -----
 
     async fn create(&mut self, agent: AgentId) -> Result<Pos, NodeError> {
+        if let Some(record) = self.record() {
+            return self.create_again(&record).await;
+        }
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let open = EpochOpen {
@@ -369,6 +372,29 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
         self.become_holder().await
+    }
+
+    /// A create for a log this node already has. An earlier create here that wrote the genesis but
+    /// failed to take the holder role (the runtime did not start) left only the genesis, with this
+    /// node its claimant and nothing holding, moving or probing the agent: this create finishes
+    /// it. Any other existing log (held, moving, being probed, or another node's) is refused.
+    async fn create_again(&mut self, record: &PlacementRecord) -> Result<Pos, NodeError> {
+        let genesis_only_here = record.epoch.claimant == self.me() && record.tip.seq == 0;
+        let busy = [
+            self.holder.is_some(),
+            self.source.is_some(),
+            self.target.is_some(),
+            self.probe.is_some(),
+            self.claim.is_some(),
+        ]
+        .contains(&true);
+        if genesis_only_here && !busy {
+            return self.become_holder().await;
+        }
+        Err(NodeError::Refused(format!(
+            "agent {} already exists",
+            record.agent_id.as_str()
+        )))
     }
 
     /// Takes the holder role over the current canonical line: seeds the exporter with it, starts

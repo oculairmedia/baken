@@ -690,11 +690,14 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Creates `agent`'s log with this node as holder (genesis), exports its files and writes the
-    /// first checkpoint.
+    /// first checkpoint. When an earlier create here wrote the genesis but the runtime did not
+    /// start, creating again finishes it.
     ///
     /// # Errors
     ///
-    /// [`NodeError`] when the log exists or the export fails.
+    /// [`NodeError::Refused`] when the log already exists otherwise (held here, moving, or
+    /// another node's). [`NodeError::Runtime`] when the runtime does not start; the genesis stays
+    /// written, so creating again retries. Another [`NodeError`] when the export fails.
     pub async fn create_agent(&self, agent: &AgentId) -> Result<Pos, NodeError> {
         let handle = self.agent(agent);
         let agent = agent.clone();

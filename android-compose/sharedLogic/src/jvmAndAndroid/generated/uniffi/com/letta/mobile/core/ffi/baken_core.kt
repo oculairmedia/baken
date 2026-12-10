@@ -1331,7 +1331,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_connect() and 0xFFFF) != 64041) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 28804) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 10495) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_info() and 0xFFFF) != 63776) {
@@ -1349,7 +1349,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 33826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 65239) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 28760) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
@@ -2353,12 +2353,15 @@ public interface CoreNodeInterface {
     /**
      * Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
      * the agent from the backend directory, starts its runtime through the runtime host and writes
-     * the first checkpoint.
+     * the first checkpoint. When an earlier create here wrote the genesis but the runtime did not
+     * start, calling it again finishes that create. The agent's actor decides, so concurrent
+     * calls for one agent create it once and refuse the rest.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::Refused`] when this node already holds a log for
-     * the agent, [`CoreError::RuntimeHost`] when the runtime host cannot start the agent,
+     * [`CoreError::NotRunning`], [`CoreError::Refused`] when the agent's log already exists
+     * otherwise (held here, moving, or another node's), [`CoreError::RuntimeHost`] when the
+     * runtime host cannot start the agent (the genesis stays written; create again to retry),
      * [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
      */
     suspend fun `createAgent`(`agentId`: kotlin.String)
@@ -2407,14 +2410,20 @@ public interface CoreNodeInterface {
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the move commits (the target opened its epoch) or fails when it aborts.
-     * The move is bounded inside the core (a 30 s quiesce timeout and the move's own deadlines),
-     * so it needs no handle; cancelling the call stops the wait, not the move.
+     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     *
+     * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
+     * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
+     * and this node resends the commit until the target opens its epoch, with no deadline. While
+     * the target stays unreachable after the seal, the call stays pending. A caller may stop
+     * waiting and read [`CoreNode::placement`]; a stopped wait is not an aborted move. Cancelling
+     * the call stops the wait, never the move, and core-node cannot cancel a prepared move, so
+     * there is no handle.
      *
      * # Errors
      *
      * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
-     * [`CoreError::MoveAborted`] when the move ended without committing, [`CoreError::Refused`]
+     * [`CoreError::MoveAborted`] when the move aborted before the seal, [`CoreError::Refused`]
      * when the node does not hold the agent or the target cannot take it.
      */
     suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String)
@@ -2786,12 +2795,15 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     /**
      * Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
      * the agent from the backend directory, starts its runtime through the runtime host and writes
-     * the first checkpoint.
+     * the first checkpoint. When an earlier create here wrote the genesis but the runtime did not
+     * start, calling it again finishes that create. The agent's actor decides, so concurrent
+     * calls for one agent create it once and refuse the rest.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::Refused`] when this node already holds a log for
-     * the agent, [`CoreError::RuntimeHost`] when the runtime host cannot start the agent,
+     * [`CoreError::NotRunning`], [`CoreError::Refused`] when the agent's log already exists
+     * otherwise (held here, moving, or another node's), [`CoreError::RuntimeHost`] when the
+     * runtime host cannot start the agent (the genesis stays written; create again to retry),
      * [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
      */
     @Throws(CoreException::class)
@@ -2920,14 +2932,20 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the move commits (the target opened its epoch) or fails when it aborts.
-     * The move is bounded inside the core (a 30 s quiesce timeout and the move's own deadlines),
-     * so it needs no handle; cancelling the call stops the wait, not the move.
+     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     *
+     * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
+     * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
+     * and this node resends the commit until the target opens its epoch, with no deadline. While
+     * the target stays unreachable after the seal, the call stays pending. A caller may stop
+     * waiting and read [`CoreNode::placement`]; a stopped wait is not an aborted move. Cancelling
+     * the call stops the wait, never the move, and core-node cannot cancel a prepared move, so
+     * there is no handle.
      *
      * # Errors
      *
      * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
-     * [`CoreError::MoveAborted`] when the move ended without committing, [`CoreError::Refused`]
+     * [`CoreError::MoveAborted`] when the move aborted before the seal, [`CoreError::Refused`]
      * when the node does not hold the agent or the target cannot take it.
      */
     @Throws(CoreException::class)

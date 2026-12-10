@@ -81,14 +81,18 @@ interface CoreNodeAgentControl {
 
     /**
      * Creates [agent]'s log with this node as holder: exports the agent's files, starts its runtime
-     * and writes the first checkpoint. Fails `CoreException.Refused` when the node already holds it.
+     * and writes the first checkpoint. Fails `CoreException.Refused` when the agent's log already
+     * exists. When an earlier create here failed to start the runtime (`CoreException.RuntimeHost`),
+     * calling it again finishes that create.
      */
     suspend fun createAgent(agent: AgentId)
 
     /**
-     * Moves [agent], which this node holds, to the member [target]. Returns when the move
-     * commits; fails `CoreException.MoveAborted` when it aborts. The core bounds the move, and
-     * cancelling the caller stops the wait, not the move.
+     * Moves [agent], which this node holds, to the member [target]. Returns when the target opened
+     * its epoch; fails `CoreException.MoveAborted` when the move aborts before the seal. After the
+     * seal the move is committed and has no deadline: while the target stays unreachable this keeps
+     * waiting. A caller may stop waiting and read [placement]; a stopped wait is not an aborted move.
+     * Cancelling the caller stops the wait, never the move.
      */
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId)
 }

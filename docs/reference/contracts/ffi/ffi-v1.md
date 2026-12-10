@@ -64,8 +64,8 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate, or none |
 | `async add_membership_ops(envelopes) -> bool` | `suspend addMembershipOps` | decodes the envelopes, `Node::add_membership_ops`: inserts them; when any is new, the view, the catalog policy and every agent actor follow it and the node pushes its ops to every peer it knows over `baken/member/1`. The node writes each new op to its store; a failed write returns `Store` after the ops before it took effect, and handing the ops again retries |
 | `membership_ops() -> [SignedMembershipOp]`, `membership_heads() -> [hex]` | `suspend` (off the caller's thread) | the ops the node holds (id and envelope) and the heads of its op DAG, the parents of the next op an admin signs |
-| `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint; `Refused` when the node already holds a log for the agent |
-| `async move_agent(agent_id, target)` | `suspend moveAgent` | `AgentHandle::move_to` with a 30 s quiesce timeout; resolves when the target opened its epoch, `MoveAborted` when the move ended before the seal (F-17) |
+| `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint. The agent's actor decides: `Refused` when the log already exists (held, moving, or another node's); when an earlier create here wrote the genesis but the runtime did not start (`RuntimeHost`), creating again finishes it |
+| `async move_agent(agent_id, target)` | `suspend moveAgent` | `AgentHandle::move_to` with a 30 s quiesce timeout; resolves when the target opened its epoch, `MoveAborted` when the move aborted before the seal. After the seal it can stay pending (F-17) |
 | `subscribe_membership(listener)` | `callbackFlow` | current view at once, then one per change |
 | `subscribe_catalog_events(listener)` | `callbackFlow` | `Violation`, `LinkClosed`, `Lagged` |
 | `subscribe_node_events(listener)` | `callbackFlow` | `Stopping`, `ForegroundChanged`, `NetworkChanged` |
@@ -107,9 +107,11 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 - F-17 Cancelling a Kotlin coroutine that awaits an exported `suspend` call is best effort: the Kotlin side stops
   waiting, but work already spawned on the node's runtime runs to its end. Long operations get their own handle with
   `cancel()` when they are exported and the core can cancel them (full replica pulls); short ones are bounded inside
-  the core. `move_agent` is bounded: the quiesce timeout and the move's own deadlines (driven by the agent actor's
-  tick) end it in a commit or an abort, and core-node has no way to cancel a move once prepared, so it is a plain
-  `suspend` call.
+  the core. `move_agent` is a plain `suspend` call: core-node has no way to cancel a move once prepared. Before the
+  seal the quiesce timeout and the move's own deadlines (driven by the agent actor's tick) bound it, and a passed
+  deadline aborts it. The seal commits the move: the source resends `commit` until the target opens its epoch, with
+  no deadline, so the call stays pending while the target is unreachable. A caller may stop waiting and read
+  `placement`; a stopped wait is not an aborted move.
 - F-18 The Kotlin adapter wraps each stream as `callbackFlow { val handle = node.subscribeX(listener); awaitClose {
   handle.cancel(); handle.close() } }`, so collecting is subscribing and cancelling the collector cancels the task.
 

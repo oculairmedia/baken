@@ -1,10 +1,11 @@
 //! Restarts and quorum claims on real nodes over the in-process carrier: the startup probe before
 //! a restarted holder resumes (with and without a quorum), a move interrupted after its seal and
-//! finished from the log alone once both nodes restart, and a failover that claims only with a
-//! majority of votes.
+//! finished from the log alone once both nodes restart, a failover that claims only with a
+//! majority of votes, and a create whose runtime did not start, finished by creating again.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -28,10 +29,12 @@ use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{BindingKey, MemoryStore, PlacementState, Store};
 use core_testkit::contract_path;
 
-/// A runtime host that runs nothing and records its calls.
+/// A runtime host that runs nothing and records its calls; while `refuse_start` is set, starting
+/// a runtime fails.
 #[derive(Default)]
 struct FakeHost {
     calls: Mutex<Vec<String>>,
+    refuse_start: AtomicBool,
 }
 
 impl FakeHost {
@@ -63,6 +66,9 @@ impl RuntimeHost for FakeHost {
     }
 
     async fn start(&self, spec: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
+        if self.refuse_start.load(Ordering::SeqCst) {
+            return Err(RuntimeError::Failed("start refused".into()));
+        }
         self.note(format!("start {}", spec.agent_id.as_str()));
         Ok(AppServerEndpoint {
             url: "ws://127.0.0.1:0".into(),
@@ -315,6 +321,38 @@ async fn create_on(a: &TestNode, store: &FixtureStore) -> AgentId {
     store.write(&Gitoxide, &a.backend).expect("fixture store");
     a.node.create_agent(&agent).await.expect("create agent");
     agent
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_create_whose_runtime_did_not_start_is_finished_by_creating_again() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let store = fixture();
+    let agent = AgentId::new(store.agent.clone());
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+
+    a.host.refuse_start.store(true, Ordering::SeqCst);
+    let failed = a.node.create_agent(&agent).await;
+    assert!(matches!(failed, Err(NodeError::Runtime(_))), "{failed:?}");
+    let genesis = record(&a, &agent).expect("the genesis stays written");
+    assert_eq!((genesis.epoch.claimant, genesis.tip.seq), (id(1), 0));
+    assert!(!a.host.started());
+
+    a.host.refuse_start.store(false, Ordering::SeqCst);
+    a.node
+        .create_agent(&agent)
+        .await
+        .expect("creating again finishes the create");
+    assert!(a.host.started());
+    a.node
+        .agent(&agent)
+        .flush()
+        .await
+        .expect("A holds and writes");
+    let again = a.node.create_agent(&agent).await;
+    assert!(matches!(again, Err(NodeError::Refused(_))), "{again:?}");
+    a.node.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
