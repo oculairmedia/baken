@@ -22375,8 +22375,8 @@ public final class com/letta/mobile/data/controller/node/iroh/IrohNodeConnection
 
 public final class com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint {
 	public static final field Companion Lcom/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint$Companion;
-	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohEndpointBinding;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lcom/letta/mobile/data/controller/node/iroh/ConnectionRegistry;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun addConnectionClosedListener (Lkotlin/jvm/functions/Function1;)V
 	public final fun addr ()Lcomputer/iroh/EndpointAddr;
 	public final fun agentChangeTarget ()Lcom/letta/mobile/data/controller/node/iroh/AgentChangeTarget;
@@ -22863,12 +22863,13 @@ public final class com/letta/mobile/data/controller/node/iroh/NodeTurnHost {
 	public static final field Companion Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost$Companion;
 	public final fun getJournal ()Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;
 	public final fun getLiveTurnCount ()I
+	public final fun getPlacementRefusal ()Lkotlin/jvm/functions/Function2;
 	public final fun shutdown ()V
 }
 
 public final class com/letta/mobile/data/controller/node/iroh/NodeTurnHost$Companion {
-	public final fun childOf (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;)Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost;
-	public static synthetic fun childOf$default (Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost$Companion;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost;
+	public final fun childOf (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;Lkotlin/jvm/functions/Function2;)Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost;
+	public static synthetic fun childOf$default (Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost$Companion;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/TurnJournal;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/NodeTurnHost;
 }
 
 public final class com/letta/mobile/data/controller/node/iroh/PairQrEnvelope {
@@ -40336,11 +40337,12 @@ public final class com/letta/mobile/data/node/NodeEndpointConfig {
 }
 
 public final class com/letta/mobile/data/node/NodeEndpointParts {
-	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/node/placement/AgentPlacementGate;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;Ljava/util/List;Lcom/letta/mobile/data/node/placement/AgentPlacementGate;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAuthPolicy ()Lcom/letta/mobile/data/controller/node/iroh/auth/IrohAuthPolicy;
 	public final fun getCanvasRelay ()Lcom/letta/mobile/data/transport/iroh/IrohCanvasRelay;
 	public final fun getPairingService ()Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;
+	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacementGate;
 	public final fun getProtocolHandlers ()Ljava/util/List;
 }
 
@@ -40846,6 +40848,11 @@ public final class com/letta/mobile/data/node/core/CoreNodeSliceTimings {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/node/core/CorePlacementGate : com/letta/mobile/data/node/placement/AgentPlacementGate {
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun admission-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/node/core/CorePlatformHooks : com/letta/mobile/core/ffi/PlatformHooks {
 	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlinx/coroutines/CoroutineScope;)V
 	public fun attach (Lcom/letta/mobile/core/ffi/PlatformEvents;)V
@@ -40968,9 +40975,11 @@ public final class com/letta/mobile/data/node/embedded/EmbeddedNodeHost$Companio
 }
 
 public final class com/letta/mobile/data/node/embedded/EmbeddedNodeSpec {
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/node/placement/AgentPlacementGate;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/NodePorts;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/node/placement/AgentPlacementGate;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAppServer ()Lkotlin/jvm/functions/Function1;
 	public final fun getConfig ()Lkotlin/jvm/functions/Function0;
+	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacementGate;
 	public final fun getPorts ()Lcom/letta/mobile/data/node/NodePorts;
 	public final fun getTools ()Lkotlin/jvm/functions/Function0;
 }
@@ -41287,6 +41296,74 @@ public final synthetic class com/letta/mobile/data/node/info/StoreFormatVersion$
 public final class com/letta/mobile/data/node/info/StoreFormatVersion$Companion {
 	public final fun getCURRENT ()Lcom/letta/mobile/data/node/info/StoreFormatVersion;
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/node/placement/AgentPlacement {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun copy-vHmGEkY (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public static synthetic fun copy-vHmGEkY$default (Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getEpochClaimant ()Ljava/lang/String;
+	public final fun getEpochN ()J
+	public final fun getHolderNodeId ()Ljava/lang/String;
+	public final fun getRetryAfterMs ()Ljava/lang/Long;
+	public final fun getState ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/node/placement/AgentPlacementGate {
+	public static final field Companion Lcom/letta/mobile/data/node/placement/AgentPlacementGate$Companion;
+	public static final field RETRY_AFTER_MS J
+	public static final field UNAVAILABLE Ljava/lang/String;
+	public abstract fun admission-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/placement/AgentPlacementGate$Companion {
+	public static final field RETRY_AFTER_MS J
+	public static final field UNAVAILABLE Ljava/lang/String;
+	public final fun getOpen ()Lcom/letta/mobile/data/node/placement/AgentPlacementGate;
+}
+
+public final class com/letta/mobile/data/node/placement/AgentPlacementGateKt {
+	public static final fun refusalFields (Lcom/letta/mobile/data/node/placement/InputAdmission;)Lkotlinx/serialization/json/JsonObject;
+	public static final fun refusals (Lcom/letta/mobile/data/node/placement/AgentPlacementGate;)Lkotlin/jvm/functions/Function2;
+	public static final fun toJson (Lcom/letta/mobile/data/node/placement/AgentPlacement;)Lkotlinx/serialization/json/JsonObject;
+}
+
+public abstract interface class com/letta/mobile/data/node/placement/InputAdmission {
+}
+
+public final class com/letta/mobile/data/node/placement/InputAdmission$Admit : com/letta/mobile/data/node/placement/InputAdmission {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/placement/InputAdmission$Admit;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/placement/InputAdmission$Refused : com/letta/mobile/data/node/placement/InputAdmission {
+	public fun <init> (Lcom/letta/mobile/data/node/placement/AgentPlacement;)V
+	public final fun component1 ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public final fun copy (Lcom/letta/mobile/data/node/placement/AgentPlacement;)Lcom/letta/mobile/data/node/placement/InputAdmission$Refused;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/placement/InputAdmission$Refused;Lcom/letta/mobile/data/node/placement/AgentPlacement;ILjava/lang/Object;)Lcom/letta/mobile/data/node/placement/InputAdmission$Refused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/placement/InputAdmission$Unavailable : com/letta/mobile/data/node/placement/InputAdmission {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/placement/InputAdmission$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/notify/ApprovalAttentionMonitor {
