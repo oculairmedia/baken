@@ -31,11 +31,16 @@ fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWin
     ),
 )
 
-/** Nucleus' Fixed size needs both sides finite; an unspecified side falls back to the content's size. */
+/**
+ * Nucleus' Fixed size needs both sides finite; an unspecified side falls back to the content's size.
+ * Nucleus names a preferred provider after the side it fits to the content: `PreferredHeight` takes
+ * the fixed width and measures the height; `PreferredWidth` takes the fixed height and measures the
+ * width.
+ */
 private fun desktopWindowSize(width: Dp, height: Dp): WindowSizeProvider = when {
     width.isSpecified && height.isSpecified -> WindowSizeProvider.Fixed(width, height)
-    width.isSpecified -> WindowSizeProvider.PreferredWidth(width)
-    height.isSpecified -> WindowSizeProvider.PreferredHeight(height)
+    width.isSpecified -> WindowSizeProvider.PreferredHeight(width = width)
+    height.isSpecified -> WindowSizeProvider.PreferredWidth(height = height)
     else -> WindowSizeProvider.Unconstrained
 }
 
