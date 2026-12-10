@@ -1,0 +1,150 @@
+{
+ "about": "estimateTokens() results the Kotlin host and the adapter must both reproduce; spm_tokens is the real PersonaPlex SentencePiece count (model tokenizer_spm_32k_3.model) for reference.",
+ "vectors": [
+  {
+   "text": "",
+   "tokens": 0,
+   "spm_tokens": 0
+  },
+  {
+   "text": "hello",
+   "tokens": 1,
+   "spm_tokens": 2
+  },
+  {
+   "text": "Hello world",
+   "tokens": 2,
+   "spm_tokens": 2
+  },
+  {
+   "text": "The quick brown fox jumps over the lazy dog.",
+   "tokens": 11,
+   "spm_tokens": 10
+  },
+  {
+   "text": "abc123 def456",
+   "tokens": 13,
+   "spm_tokens": 9
+  },
+  {
+   "text": "a  b   c",
+   "tokens": 5,
+   "spm_tokens": 6
+  },
+  {
+   "text": "line one\nline two\n\nline three",
+   "tokens": 10,
+   "spm_tokens": 9
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "tokens": 15,
+   "spm_tokens": 11
+  },
+  {
+   "text": "internationalization",
+   "tokens": 7,
+   "spm_tokens": 2
+  },
+  {
+   "text": "user: can we please implement?",
+   "tokens": 10,
+   "spm_tokens": 7
+  },
+  {
+   "text": "1) Linux; 2) Windows; 3) macOS",
+   "tokens": 14,
+   "spm_tokens": 14
+  },
+  {
+   "text": "https://github.com/oculairmedia/baken/pull/2937",
+   "tokens": 23,
+   "spm_tokens": 20
+  },
+  {
+   "text": "call-3f2a9c1e-77b0-4d2e-9a31-5c0e2d8b7a64",
+   "tokens": 42,
+   "spm_tokens": 38
+  },
+  {
+   "text": "{\"k\": [1, 2, 3]}",
+   "tokens": 14,
+   "spm_tokens": 14
+  },
+  {
+   "text": "Décidons de reporter la migration à la semaine prochaine.",
+   "tokens": 28,
+   "spm_tokens": 18
+  },
+  {
+   "text": "Мы решили отложить миграцию на следующую неделю.",
+   "tokens": 47,
+   "spm_tokens": 29
+  },
+  {
+   "text": "移行は来週に延期することにしました。",
+   "tokens": 60,
+   "spm_tokens": 51
+  },
+  {
+   "text": "마이그레이션은 다음 주로 미루기로 했습니다.",
+   "tokens": 65,
+   "spm_tokens": 63
+  },
+  {
+   "text": "हमने माइग्रेशन को अगले सप्ताह तक टालने का फैसला किया है।",
+   "tokens": 155,
+   "spm_tokens": 130
+  },
+  {
+   "text": "قررنا تأجيل الترحيل إلى الأسبوع المقبل.",
+   "tokens": 75,
+   "spm_tokens": 46
+  },
+  {
+   "text": "🎉🚀 great job 😀",
+   "tokens": 19,
+   "spm_tokens": 16
+  },
+  {
+   "text": "tab\tseparated\tvalues",
+   "tokens": 5,
+   "spm_tokens": 7
+  },
+  {
+   "text": "naïve café résumé",
+   "tokens": 16,
+   "spm_tokens": 8
+  },
+  {
+   "text": "Ωmega αβγ",
+   "tokens": 9,
+   "spm_tokens": 4
+  },
+  {
+   "text": "3.14159 × 2 ÷ 4",
+   "tokens": 14,
+   "spm_tokens": 16
+  },
+  {
+   "text": "…",
+   "tokens": 3,
+   "spm_tokens": 1
+  },
+  {
+   "text": "mixed日本語and English words",
+   "tokens": 16,
+   "spm_tokens": 13
+  },
+  {
+   "text": "  leading and trailing  ",
+   "tokens": 10,
+   "spm_tokens": 7
+  },
+  {
+   "text": "ÀÉÎÕÜ ñç ß",
+   "tokens": 9,
+   "spm_tokens": 13
+  }
+ ]
+}

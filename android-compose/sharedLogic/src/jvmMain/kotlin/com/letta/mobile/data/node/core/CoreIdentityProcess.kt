@@ -13,12 +13,13 @@ import kotlinx.coroutines.withContext
 /**
  * Owns the desktop's optional diagnostic node within the app process's lifetime: a
  * [CoreNodeActivation] of a desktop-class node over the library the distribution stages into its
- * app resources.
+ * app resources. [signals] are forwarded to the node while it runs.
  */
 class CoreIdentityProcess(
     processScope: CoroutineScope,
     keys: IrohSecretKeyStore,
     directory: File,
+    signals: PlatformSignals,
 ) {
     private val activation = CoreNodeActivation(
         processScope,
@@ -26,7 +27,7 @@ class CoreIdentityProcess(
         CoreNodeActivationConfig(
             directory = directory,
             native = BakenCoreNative(
-                CoreNodeSpec(NodeClass.DESKTOP, System.getProperty("jpackage.app-version") ?: "dev", WORKER_THREADS),
+                CoreNodeSpec(NodeClass.DESKTOP, System.getProperty("jpackage.app-version") ?: "dev", WORKER_THREADS, signals),
                 locateLibrary = { CoreSliceLaunch.fromSystem().library },
             ),
             tag = TAG,
@@ -51,10 +52,18 @@ class CoreIdentityProcess(
     }
 }
 
-/** Binds the opted-in diagnostic node to the host process and stops it before returning. */
-suspend fun CoroutineScope.withCoreIdentity(keys: IrohSecretKeyStore, run: (CoreIdentityProcess?) -> Unit) {
+/**
+ * Binds the opted-in diagnostic node to the host process and stops it before returning. The node
+ * gets the host's [signals] while it runs.
+ */
+suspend fun CoroutineScope.withCoreIdentity(
+    keys: IrohSecretKeyStore,
+    signals: PlatformSignals,
+    run: (CoreIdentityProcess?) -> Unit,
+) {
     val requested = CoreNodeLaunch.identityRequested(System.getProperty("baken.coreNode"), System.getenv("BAKEN_CORE_NODE"))
-    val core = if (requested) CoreIdentityProcess(this, keys, File(System.getProperty("user.home"), ".letta-mobile/core-node")) else null
+    val directory = File(System.getProperty("user.home"), ".letta-mobile/core-node")
+    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals) else null
     try {
         run(core)
     } finally {

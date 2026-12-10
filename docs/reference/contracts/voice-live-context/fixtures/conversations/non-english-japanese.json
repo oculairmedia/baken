@@ -1,0 +1,43 @@
+{
+ "name": "non-english-japanese",
+ "agent_name": "レスター",
+ "title": "来週のリリース",
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "来週のリリースについて相談したいです。データベースの移行は延期して、先に認証の修正を出したいと考えています。"
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "承知しました。データベースの移行は延期し、認証の修正を先にリリースする方針ですね。テスト計画も確認しましょうか。"
+  },
+  {
+   "id": "m003",
+   "role": "user",
+   "content": "はい、お願いします。ステージング環境で金曜日までに回帰テストを終わらせる必要があります。"
+  },
+  {
+   "id": "m004",
+   "role": "assistant",
+   "content": "了解しました。金曜日までにステージングで回帰テストを完了させる計画を立てます。担当者は決まっていますか。"
+  },
+  {
+   "id": "m005",
+   "role": "user",
+   "content": "担当は田中さんです。それから、リリースノートの下書きも今日中にほしいです。"
+  },
+  {
+   "id": "m006",
+   "role": "assistant",
+   "content": "田中さんが担当ですね。リリースノートの下書きを今日中に用意します。"
+  }
+ ],
+ "must_keep": [
+  "来週のリリース",
+  "田中さん"
+ ],
+ "legacy_loses": false,
+ "note": "Japanese costs about one token per byte (2.8 per character): a 1 KB byte budget overshoots the pinned prompt, a token budget does not, and the same token budget holds far fewer Japanese characters than English."
+}

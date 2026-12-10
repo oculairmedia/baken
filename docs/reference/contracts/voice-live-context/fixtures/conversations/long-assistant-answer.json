@@ -1,0 +1,30 @@
+{
+ "name": "long-assistant-answer",
+ "agent_name": "Lester",
+ "title": "Choosing a development machine",
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "I am setting up a new development machine and I cannot decide which environment to use."
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Here is how the four environments compare.\n\n1. Linux workstation with a tiling window manager and a long list of dotfiles to maintain by hand every release. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. Consider Linux carefully. \n2. Windows laptop with WSL2, the corporate VPN client and a managed security agent running at all times. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. Consider Windows carefully. \n3. macOS desktop with Homebrew, a case-sensitive volume for the monorepo and the usual developer tooling. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. Consider macOS carefully. \n4. A cloud development box that is reached over SSH and rebuilt from an image every single morning. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. Consider A carefully. \n\nTell me which one you prefer."
+  },
+  {
+   "id": "m003",
+   "role": "user",
+   "content": "Let's go with the second one, but keep a Linux VM around for the build scripts."
+  }
+ ],
+ "must_keep": [
+  "Windows laptop",
+  "second one",
+  "Linux VM",
+  "macOS desktop"
+ ],
+ "legacy_loses": true,
+ "note": "A 3 KB assistant answer lists four options and the user picks the second; the picked option has to survive."
+}

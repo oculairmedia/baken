@@ -10,24 +10,22 @@ import com.letta.mobile.data.voice.host.v2.turn.VoiceQuestionKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Uses the keyword baseline when no model judgment can provide a bounded excerpt. */
+/** Without a model judgment every turn is ranked by recency alone, which is what [composeHandoff] does anyway. */
 internal fun VoiceDecisionModel?.evidenceSelection(agent: AgentId): LiveEvidenceSelection =
-    LiveEvidenceSelection { spans, mayRead ->
-        this?.selectJevEvidence(agent, spans, mayRead) ?: keywordEvidence(spans)
-    }
+    LiveEvidenceSelection { spans, mayRead -> this?.selectJevEvidence(agent, spans, mayRead) }
 
-/** Ranks verbatim excerpts. The calling route supplies the authorization and freshness check. */
+/** Marks the turns worth keeping verbatim. The calling route supplies the authorization and freshness check. */
 private suspend fun VoiceDecisionModel.selectJevEvidence(
     agent: AgentId,
     spans: List<TranscriptSpan>,
     mayRead: () -> Boolean,
-): String? {
+): TurnSet? {
     if (spans.isEmpty()) return null
     val questions = spans.mapIndexed(::retentionQuestion)
     val state = spans.mapIndexed { index, span -> "$index: ${span.render()}" }.joinToString("\n")
     val request = VoiceJudgementRequest(VoiceText(state), agentId = agent.toVoiceAgentId(), questions = questions)
     val answers = boundedJudgement(request, mayRead) ?: return null
-    return rankedEvidence(spans, questions, answers)
+    return retainedTurns(questions, answers)
 }
 
 private fun retentionQuestion(index: Int, span: TranscriptSpan): VoiceQuestion {
@@ -61,20 +59,9 @@ private suspend fun VoiceDecisionModel.boundedJudgement(
         null
     }
 
-private fun rankedEvidence(
-    spans: List<TranscriptSpan>,
-    questions: List<VoiceQuestion>,
-    answers: VoiceJudgement.Answered,
-): String? {
+private fun retainedTurns(questions: List<VoiceQuestion>, answers: VoiceJudgement.Answered): TurnSet? {
     val scores = questions.map { answers.scores[it.id]?.value ?: return null }
-    val retained = sortedSetOf<Int>()
-    for (index in scores.indices.sortedByDescending { scores[it] }) {
-        if (scores[index] < 0.7) break
-        retained.add(index)
-        if (!fitsLiveEvidence(renderSelection(spans, retained))) retained.remove(index)
-    }
-    return retained.takeIf { it.isNotEmpty() }?.let { renderSelection(spans, it) }
+    return TurnSet(scores.indices.filter { scores[it] >= RETAIN_SCORE })
 }
 
-private fun renderSelection(spans: List<TranscriptSpan>, retained: Set<Int>): String =
-    retained.joinToString("\n") { spans[it].render() }
+private const val RETAIN_SCORE = 0.7

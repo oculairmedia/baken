@@ -1,0 +1,39 @@
+{
+ "name": "compaction-summary",
+ "agent_name": "Lester",
+ "title": null,
+ "messages": [
+  {
+   "id": "m001",
+   "message_type": "summary_message",
+   "summary": "The user is migrating the billing service to Postgres 16 and has chosen a reversible migration; staging disk is being checked."
+  },
+  {
+   "id": "m002",
+   "role": "user",
+   "content": "Great, where did we land on the rollback plan?"
+  },
+  {
+   "id": "m003",
+   "role": "assistant",
+   "content": "The rollback plan is a logical dump taken immediately before the cutover."
+  },
+  {
+   "id": "m004",
+   "role": "user",
+   "content": "Fine. Remind me who approves the cutover."
+  },
+  {
+   "id": "m005",
+   "role": "assistant",
+   "content": "Priya approves the cutover."
+  }
+ ],
+ "must_keep": [
+  "Postgres 16",
+  "rollback plan",
+  "Priya"
+ ],
+ "legacy_loses": true,
+ "note": "A compaction summary row stands in for everything before it; legacy drops it as an unknown row type."
+}

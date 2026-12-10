@@ -1,0 +1,250 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "cancel-host-barge-in",
+  "description": "Host-detected barge-in on a core-only cascade backend (barge_in host, no extensions): the host decides and sends reply.cancel. The plugin stamps the instant it received the signal in barge_in with source host, stops synthesis and drops its text-to-speech stream, and ends the reply cancelled with audio_stopped_ms. The same three stage stamps are measured as for a plugin-detected barge-in.",
+  "scope": "slice",
+  "manifest_from": "cancel-host-barge-in.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "hello",
+        "contract_versions": [
+          1
+        ],
+        "host": {
+          "name": "baken-host",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "hello.ack",
+        "contract_version": 1,
+        "plugin": {
+          "name": "cascade-stt-llm-tts",
+          "version": "1.0.0"
+        },
+        "manifest": {
+          "revision": "cascade-core-host-barge-2026-12-09",
+          "pipeline": "cascade",
+          "mode": "turn_based",
+          "turn_taking": "host_vad",
+          "barge_in": "host",
+          "user_asr": "final",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "host_vad"
+          },
+          "context": {
+            "max_tokens": 6000,
+            "tokenizer": {
+              "family": "approximate",
+              "approx_chars_per_token": 4.0,
+              "estimate_margin": 0.2
+            }
+          },
+          "persona": {},
+          "audio_in": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 16000,
+                "channels": 1,
+                "native": true
+              },
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "native": false
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "audio_out": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "native": true
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "voices": {
+            "presets": [
+              {
+                "id": "default"
+              }
+            ],
+            "default": "default"
+          },
+          "locales": [
+            "en"
+          ],
+          "limits": {
+            "max_sessions": 4,
+            "setup_timeout_ms": 3000
+          },
+          "extensions": {}
+        }
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "cascade-core-host-barge-2026-12-09",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "The user is planning a trip and has been comparing cities.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "Lisbon or Porto for the first week of May?"
+            },
+            {
+              "role": "assistant",
+              "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
+            }
+          ],
+          "token_estimate": 144
+        },
+        "voice": {
+          "id": "default"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "pcm16",
+          "sample_rate_hz": 16000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "pcm16",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "host_vad",
+        "barge_in": "host",
+        "extensions": []
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "session.ready",
+        "effective": {
+          "audio_in": {
+            "codec": "pcm16",
+            "sample_rate_hz": 16000,
+            "channels": 1
+          },
+          "audio_out": {
+            "codec": "pcm16",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "voice_id": "default",
+          "locale": "en",
+          "turn_taking": "host_vad",
+          "barge_in": "host",
+          "tools": [],
+          "extensions": []
+        },
+        "t_ms": 900
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 5000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "There are three options for",
+        "t_ms": 5010
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 5300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 5340
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "reply.cancel",
+        "response_id": "resp-1"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a1",
+        "source": "host",
+        "t_ms": 5600
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "cancelled",
+        "audio_samples": 3840,
+        "audio_stopped_ms": 5620,
+        "t_ms": 5640
+      }
+    }
+  ]
+}

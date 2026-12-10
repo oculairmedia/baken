@@ -1,0 +1,167 @@
+{
+ "name": "tool-heavy",
+ "agent_name": "Lester",
+ "title": null,
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "Please rotate the API keys for the payments service and tell me when the old ones are revoked."
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Starting with the payments service keys."
+  },
+  {
+   "id": "m003",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m004",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m005",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m006",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m007",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m008",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m009",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m010",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m011",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m012",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m013",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m014",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m015",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m016",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m017",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m018",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m019",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m020",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m021",
+   "message_type": "reasoning_message",
+   "reasoning": "Considering the request."
+  },
+  {
+   "id": "m022",
+   "message_type": "tool_call_message",
+   "tool_call": {
+    "name": "Bash",
+    "arguments": "{}"
+   }
+  },
+  {
+   "id": "m023",
+   "message_type": "tool_return_message",
+   "tool_return": "ok",
+   "status": "success"
+  },
+  {
+   "id": "m024",
+   "role": "assistant",
+   "content": "The new keys are issued. Revoking the old ones next."
+  },
+  {
+   "id": "m025",
+   "role": "user",
+   "content": "Ok, and email me the revocation time."
+  }
+ ],
+ "must_keep": [
+  "rotate the API keys",
+  "payments",
+  "revocation time"
+ ],
+ "legacy_loses": true,
+ "note": "Twenty-three rows of which only five are speech: reasoning, tool calls and results fill the window."
+}

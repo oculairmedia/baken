@@ -27,6 +27,7 @@ import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStatePublisher
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStateRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceV2Routes
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.HandoffBudget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceLiveRoutes
 import com.letta.mobile.data.node.carrier.InProcessNodeCarrier
 import com.letta.mobile.data.node.carrier.NodeAddress
@@ -81,7 +82,7 @@ class NodeComposition(
     private val liveVoice = System.getenv("LETTA_VOICE_LIVE_URL")?.takeIf { url ->
         val uri = runCatching { java.net.URI(url) }.getOrNull()
         uri?.scheme == "wss" && uri.host != null || uri?.scheme == "ws" && uri.host in setOf("localhost", "127.0.0.1", "[::1]")
-    }?.let { VoiceLiveRoutes(it, scope) }
+    }?.let { VoiceLiveRoutes(it, scope, HandoffBudget.fromEnvironment()) }
 
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 

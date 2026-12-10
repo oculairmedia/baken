@@ -1,0 +1,74 @@
+{
+ "name": "decision-then-chatter",
+ "agent_name": "Lester",
+ "title": "Brand colours",
+ "messages": [
+  {
+   "id": "m001",
+   "role": "user",
+   "content": "We will not support Windows at all. Keep Indigo as the primary brand colour and defer Copper until the redesign."
+  },
+  {
+   "id": "m002",
+   "role": "assistant",
+   "content": "Noted: no Windows support, Indigo primary, Copper deferred until the redesign."
+  },
+  {
+   "id": "m003",
+   "role": "user",
+   "content": "How is the sprint board looking?"
+  },
+  {
+   "id": "m004",
+   "role": "assistant",
+   "content": "Mostly green, two items blocked."
+  },
+  {
+   "id": "m005",
+   "role": "user",
+   "content": "Which two?"
+  },
+  {
+   "id": "m006",
+   "role": "assistant",
+   "content": "Design review and the API key request."
+  },
+  {
+   "id": "m007",
+   "role": "user",
+   "content": "Can you nudge both owners?"
+  },
+  {
+   "id": "m008",
+   "role": "assistant",
+   "content": "Done, I messaged them."
+  },
+  {
+   "id": "m009",
+   "role": "user",
+   "content": "Thanks."
+  },
+  {
+   "id": "m010",
+   "role": "assistant",
+   "content": "Anytime."
+  },
+  {
+   "id": "m011",
+   "role": "user",
+   "content": "Lunch?"
+  },
+  {
+   "id": "m012",
+   "role": "assistant",
+   "content": "Sure, noon."
+  }
+ ],
+ "must_keep": [
+  "Windows",
+  "Indigo",
+  "Copper"
+ ],
+ "legacy_loses": true,
+ "note": "A user decision and constraint sit before ten operational turns."
+}

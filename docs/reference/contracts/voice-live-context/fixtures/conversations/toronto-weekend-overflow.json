@@ -1,0 +1,56 @@
+{
+ "name": "toronto-weekend-overflow",
+ "agent_name": "Lester",
+ "title": null,
+ "messages": [
+  {
+   "id": "m-0001",
+   "role": "user",
+   "content": "Can you look up things to do in Toronto this weekend?"
+  },
+  {
+   "id": "m-0002",
+   "role": "assistant",
+   "content": "Sure, searching for weekend events in Toronto now."
+  },
+  {
+   "id": "m-16e8a662-0c7d-48a8",
+   "role": "assistant",
+   "content": "Dec 12–13, from the search I just ran:\n\n- **The Bentway:** openi... 8 p.m.\n- **ROM:** Indigenous Winter Market, Sunday, 10 to 5:30."
+  },
+  {
+   "id": "m-967b8b3e-5604-44cd",
+   "role": "user",
+   "content": "Nope, you're wrong. What's happening in Toronto this weekend?"
+  },
+  {
+   "id": "m-dca5d211-c47b-448a",
+   "role": "assistant",
+   "content": "I'll run a broader search and check the results against the dates."
+  },
+  {
+   "id": "m-d95071b1-c8bb-429f",
+   "role": "assistant",
+   "content": "I was too narrow. It's Wednesday, so \"this weekend\" is Dec 12–13. More:\n\n- **Music:** Wolf Parade with Destroyer, Saturday 7 p.m. at HISTORY.\n- **Theatre:** *Goblin: Christmas Carol* opens Saturday at CAA Theatre.\n- **Sports:** Leafs vs. Vegas, Saturday.\n- **Outdoors:** Queen West Cozy Alley, Saturday noon to 8.\n\nI haven't verified tickets."
+  },
+  {
+   "id": "m-ca8e0585-c585-4165",
+   "role": "user",
+   "content": "No, that should be it."
+  },
+  {
+   "id": "m-55a655c9-3791-47df",
+   "role": "assistant",
+   "content": "Okay. Anything else you want to test?"
+  }
+ ],
+ "must_keep": [
+  "Toronto",
+  "weekend",
+  "Dec 12",
+  "Bentway",
+  "Wolf Parade"
+ ],
+ "legacy_loses": false,
+ "note": "Captured shape of the 11:53 live call that failed to start: six rows about Toronto weekend events, the first assistant row already middle-truncated by the old selection ('openi... 8 p.m.'), 1024 bytes, which with the 52-token persona pinned 727 frames against max_pinned_frames 512 (Cannot pin 727 frames). Message ids are the real ones' shape; texts are as logged."
+}

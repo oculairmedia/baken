@@ -57,13 +57,36 @@ internal class AppServerVoiceConversations(
         if (!mayRead()) return null
         val query = buildJsonObject {
             put("agent_id", agent.value)
-            put("limit", 8)
+            put("limit", LIVE_CONTEXT_ROWS)
             put("order", "desc")
         }
         val response = client.conversationMessagesList(
             AppServerCommand.ConversationMessagesList(requestId(), conversation.value, query),
         )
-        return response.messages?.takeIf { response.success && it.size <= 8 }
+        return response.messages?.takeIf { response.success && it.size <= LIVE_CONTEXT_ROWS }
+    }
+
+    /**
+     * Who the voice speaks as (the agent's name and its one-line description) and the conversation's own title.
+     * A missing field is simply absent; an App Server that cannot answer yields nothing rather than an error.
+     */
+    suspend fun liveMeta(agent: AgentId, conversation: ConversationId, mayRead: () -> Boolean): LiveMeta {
+        if (!mayRead()) return LiveMeta()
+        val found = optional { client.agentRetrieve(AppServerCommand.AgentRetrieve(requestId(), agent.value)) }
+            ?.takeIf { it.success }?.agent
+        if (!mayRead()) return LiveMeta()
+        val chat = optional {
+            client.conversationRetrieve(AppServerCommand.ConversationRetrieve(requestId(), conversation.value))
+        }?.takeIf { it.success }?.conversation?.takeIf { it.stringField("agent_id") == agent.value }
+        return LiveMeta.of(found?.stringField("name"), found?.stringField("description"), chat?.stringField("summary"))
+    }
+
+    private suspend fun <T> optional(block: suspend () -> T): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (expectedFailure: Exception) {
+        null
     }
 
     private suspend fun ownedBy(conversation: ConversationId, agent: AgentId): Boolean {

@@ -24,6 +24,7 @@ import com.letta.mobile.data.desktop.lifecycle.DesktopStallMonitor
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
+import com.letta.mobile.data.node.core.desktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
@@ -98,7 +99,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        withCoreIdentity(DesktopIrohIdentity::loadOrCreate) { coreIdentity ->
+        withCoreIdentity(DesktopIrohIdentity::loadOrCreate, desktopPlatformSignals(NativeDesktopLifecycle.connectivity())) { coreIdentity ->
             com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
                 this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
