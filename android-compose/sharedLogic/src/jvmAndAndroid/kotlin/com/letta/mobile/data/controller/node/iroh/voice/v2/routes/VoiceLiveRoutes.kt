@@ -28,7 +28,6 @@ import com.letta.mobile.data.voice.host.v2.live.LiveTransport
 import com.letta.mobile.data.voice.host.v2.turn.TurnTarget
 import computer.iroh.BiStream
 import computer.iroh.Connection
-import computer.iroh.SendStream
 import io.ktor.websocket.Frame
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
 import com.letta.mobile.data.voice.backend.port.BackendCall
@@ -97,6 +96,8 @@ internal class VoiceLiveRoutes(
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
         @Volatile var context: LiveContextSlot? = null
+        /** The manifest a contract backend's context was sized against; null for the legacy adapter or an unread manifest. */
+        @Volatile var manifest: PluginManifest? = null
         val job = Job()
     }
 
@@ -226,15 +227,21 @@ internal class VoiceLiveRoutes(
         val readsChat = chat && LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
         val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
         if (!request.mayRead(context)) return slot.fail()
-        val preparation = LiveContextPreparation(
-            request, contextReadPermission(call, request, refresh), budget = contextBudget,
-        )
         val sources = LiveSources(
             rows = { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) },
             meta = { mayRead -> conversations.liveMeta(call.agent, conversation, mayRead) },
             selection = appServer.excerptDecision.evidenceSelection(call.agent),
         )
         val prepare = scope.launch {
+            // A contract plugin takes what its own manifest budgets; the legacy adapter what the host is configured for.
+            val sizing = ContractPrompts.sizing(backend, contextBudget, call.id)
+            call.manifest = sizing.manifest
+            val budget = sizing.budget
+            // No budget (a manifest that cannot be read or leaves no room) costs the chat, never the identity.
+            val sized = if (budget == null) LiveContextRequest(call.id, call.agent, conversation, chat = false) else request
+            val preparation = LiveContextPreparation(
+                sized, contextReadPermission(call, sized, refresh), budget = budget ?: contextBudget,
+            )
             val releasable = preparation.prepare(sources, seedFollows = call.seed != null)?.takeIf { it.canRelease() }
             if (slot.publish(releasable)) releasable?.observe("prepared")
         }
@@ -276,7 +283,14 @@ internal class VoiceLiveRoutes(
         }
     }
 
-    private suspend fun openPreparedSession(call: Call, conversation: ConversationId, stream: SendStream): BackendCall? {
+    /**
+     * Opens the backend call for the current call exactly as an attaching device does, telling a refusal through [refuse] as
+     * the one `error` frame the device reads. Null when there is no current call or the open was refused.
+     */
+    internal suspend fun openCurrent(refuse: FrameSink): BackendCall? =
+        current.get()?.let { openPreparedSession(it, it.conversation.await(), refuse) }
+
+    private suspend fun openPreparedSession(call: Call, conversation: ConversationId, stream: FrameSink): BackendCall? {
         val result = call.context?.take()
         if (result is LiveContextResult.Unavailable) {
             if (!result.degradable) {
@@ -294,16 +308,24 @@ internal class VoiceLiveRoutes(
     }
 
     /** Opens the call on the backend through the port; a refusal is told to the device as the host's own code. */
-    private suspend fun openBackendCall(call: Call, conversation: ConversationId, context: LiveContext?, stream: SendStream): BackendCall? {
+    private suspend fun openBackendCall(call: Call, conversation: ConversationId, context: LiveContext?, stream: FrameSink): BackendCall? {
         val revision = context?.binding?.substringAfterLast(':') ?: NO_REVISION
+        val prompt = if (backend.isLegacyRealtime) null else ContractPrompts.assemble(context, call.manifest)
+        if (!backend.isLegacyRealtime && prompt == null) {
+            reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
+            return null
+        }
         val request = SessionOpen(
             binding = CallBinding(call.id.value, call.agent.value, conversation.value, revision),
-            agent = AgentIdentity(call.agent.value),
-            persona = null,
-            context = null,
+            agent = AgentIdentity(call.agent.value, prompt?.agentName),
+            persona = prompt?.persona,
+            context = prompt?.context,
             opening = call.seed,
             tools = listOf(DELEGATE_TOOL),
-            legacyPreamble = context?.let { ready -> LegacyPreamble(ready.binding) { outgoing -> ready.enqueue(outgoing) } },
+            budgetedRevision = call.manifest?.revision.takeIf { prompt != null },
+            // The legacy adapter is told who the voice is by this preamble alone; a contract plugin by persona and context.
+            legacyPreamble = context?.takeIf { prompt == null }
+                ?.let { ready -> LegacyPreamble(ready.binding) { outgoing -> ready.enqueue(outgoing) } },
         )
         val refused: BackendErrorCode = try {
             val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) }
@@ -357,7 +379,7 @@ internal class VoiceLiveRoutes(
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
         withTimeout(OPEN_TIMEOUT_MS) { connection.acceptBi() }.use { stream ->
-            val backendCall = openPreparedSession(call, conversation, stream.send()) ?: return@use
+            val backendCall = openPreparedSession(call, conversation) { IrohFrameCodec.write(stream.send(), it) } ?: return@use
             call.seed?.let { seed ->
                 Telemetry.event(
                     TAG, "live.seedSent", "callId" attr call.id.value,
@@ -384,22 +406,27 @@ internal class VoiceLiveRoutes(
 
 private fun LiveContextSlot.fail() { publish(null) }
 
+/** Where the one `error` frame that tells a device its call was refused goes. */
+internal fun interface FrameSink {
+    suspend operator fun invoke(frame: String)
+}
+
 /** Tells the device the backend refused or could not open its call, as the host's own code, and logs the typed code. */
-private suspend fun reportBackendFailure(stream: SendStream, call: VoiceCallId, backend: String, code: BackendErrorCode): BackendCall? {
+private suspend fun reportBackendFailure(stream: FrameSink, call: VoiceCallId, backend: String, code: BackendErrorCode): BackendCall? {
     Telemetry.event(
         TAG, "live.backend.unavailable", "callId" attr call.value, "backend" attr backend, "code" attr code.wire,
         level = Telemetry.Level.WARN,
     )
-    IrohFrameCodec.write(stream, liveFailureFrame(BackendErrors.hostWire(code) ?: HostVoiceErrorCode.INTERNAL.wire))
+    stream(liveFailureFrame(BackendErrors.hostWire(code) ?: HostVoiceErrorCode.INTERNAL.wire))
     return null
 }
 
-private suspend fun reportContextFailure(stream: SendStream, call: VoiceCallId, reason: String) {
+private suspend fun reportContextFailure(stream: FrameSink, call: VoiceCallId, reason: String) {
     Telemetry.event(
         TAG, "live.context.unavailable", "callId" attr call.value,
         "reason" attr reason, level = Telemetry.Level.WARN,
     )
-    IrohFrameCodec.write(stream, liveContextFailureFrame())
+    stream(liveContextFailureFrame())
 }
 
 internal fun liveContextFailureFrame(): String = buildJsonObject {

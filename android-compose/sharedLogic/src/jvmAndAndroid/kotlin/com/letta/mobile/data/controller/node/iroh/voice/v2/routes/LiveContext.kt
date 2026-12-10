@@ -54,7 +54,8 @@ internal data class LiveContent(val meta: LiveMeta, val handoff: LiveHandoff, va
 internal class LiveContext(
     private val request: LiveContextRequest,
     private val revision: String,
-    private val content: LiveContent,
+    /** What the call is told: who the voice is and what the chat was about. A contract backend is told it in `session.open`. */
+    val content: LiveContent,
     private val mayRelease: () -> Boolean,
     private val authorized: () -> Boolean = mayRelease,
 ) {
