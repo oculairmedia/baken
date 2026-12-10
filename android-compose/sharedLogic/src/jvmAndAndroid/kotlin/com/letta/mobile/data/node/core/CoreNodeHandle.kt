@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
  *
  * Desktop can bind this handle for read-only identity diagnostics alongside its Kotlin node.
  */
-interface CoreNodeHandle : AutoCloseable {
+interface CoreNodeHandle : CoreNodeMembershipControl, CoreNodeAgentControl, AutoCloseable {
     /** Starts the node (key, store, runtime, transport) and returns its node id, hex. */
     suspend fun start(): String
 
@@ -37,17 +37,23 @@ interface CoreNodeHandle : AutoCloseable {
     /** node.info v1 for this node. */
     suspend fun info(): NodeInfo
 
-    /** The membership view the node holds now. */
-    suspend fun membership(): MembershipView
-
     /** The documents the node's catalog registry lists. */
     suspend fun catalogDocuments(): List<CatalogDocument>
 
     /** The typed view of one catalog document, as JSON. */
     suspend fun catalogViewJson(url: String): String
 
-    /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
-    suspend fun placement(agent: AgentId): PlacementStatus?
+    /** Catalog events (violations, closed links). */
+    fun catalogEvents(): Flow<CatalogEvent>
+
+    /** The node's own events (stopping, foreground changes, network changes). */
+    fun nodeEvents(): Flow<NodeEvent>
+}
+
+/** The membership side of a [CoreNodeHandle]: the view, the op DAG, and a stream of changes. */
+interface CoreNodeMembershipControl {
+    /** The membership view the node holds now. */
+    suspend fun membership(): MembershipView
 
     /**
      * Hands the running node membership op envelopes (for example an add op an admin signed over
@@ -63,6 +69,15 @@ interface CoreNodeHandle : AutoCloseable {
     /** The heads of the node's membership op DAG, hex: the parents of the next op an admin signs. */
     suspend fun membershipHeads(): List<String>
 
+    /** The membership view now, then one per change; conflated, so a slow collector sees the latest. */
+    fun membershipViews(): Flow<MembershipView>
+}
+
+/** The agent side of a [CoreNodeHandle]: where an agent lives, creating one, moving one. */
+interface CoreNodeAgentControl {
+    /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
+    suspend fun placement(agent: AgentId): PlacementStatus?
+
     /**
      * Creates [agent]'s log with this node as holder: exports the agent's files, starts its runtime
      * and writes the first checkpoint. Fails `CoreException.Refused` when the node already holds it.
@@ -75,13 +90,4 @@ interface CoreNodeHandle : AutoCloseable {
      * cancelling the caller stops the wait, not the move.
      */
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId)
-
-    /** The membership view now, then one per change; conflated, so a slow collector sees the latest. */
-    fun membershipViews(): Flow<MembershipView>
-
-    /** Catalog events (violations, closed links). */
-    fun catalogEvents(): Flow<CatalogEvent>
-
-    /** The node's own events (stopping, foreground changes, network changes). */
-    fun nodeEvents(): Flow<NodeEvent>
 }

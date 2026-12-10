@@ -41000,23 +41000,21 @@ public final class com/letta/mobile/data/node/core/CoreIdentityProcessKt {
 	public static final fun withCoreIdentity (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : java/lang/AutoCloseable {
-	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public abstract interface class com/letta/mobile/data/node/core/CoreNodeAgentControl {
+	public abstract fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle : com/letta/mobile/data/node/core/CoreNodeAgentControl, com/letta/mobile/data/node/core/CoreNodeMembershipControl, java/lang/AutoCloseable {
 	public abstract fun address (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogEvents ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
-	public abstract fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
-	public abstract fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
-	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -41033,6 +41031,14 @@ public final class com/letta/mobile/data/node/core/CoreNodeId {
 	public fun toString ()Ljava/lang/String;
 	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembershipControl {
+	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {
@@ -41211,7 +41217,7 @@ public final class com/letta/mobile/data/node/core/TurnLedgerRegistry : com/lett
 	public final fun install (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;)Ljava/lang/AutoCloseable;
 }
 
-public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mobile/data/node/core/CoreNodeHandle {
+public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mobile/data/node/core/CoreNodeAgentControl, com/letta/mobile/data/node/core/CoreNodeHandle, com/letta/mobile/data/node/core/CoreNodeMembershipControl {
 	public static final field Companion Lcom/letta/mobile/data/node/core/UniffiCoreNode$Companion;
 	public fun <init> (Lcom/letta/mobile/core/ffi/CoreNode;Lkotlin/coroutines/CoroutineContext;)V
 	public synthetic fun <init> (Lcom/letta/mobile/core/ffi/CoreNode;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

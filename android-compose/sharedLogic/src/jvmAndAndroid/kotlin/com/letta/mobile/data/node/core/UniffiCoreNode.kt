@@ -38,7 +38,9 @@ import kotlinx.coroutines.withContext
 class UniffiCoreNode(
     private val node: CoreNode,
     private val blocking: CoroutineContext = Dispatchers.IO,
-) : CoreNodeHandle {
+) : CoreNodeHandle,
+    CoreNodeMembershipControl by UniffiMembershipControl(node, blocking),
+    CoreNodeAgentControl by UniffiAgentControl(node) {
     override suspend fun start(): String = node.start()
 
     override suspend fun stop() = node.stop()
@@ -51,35 +53,11 @@ class UniffiCoreNode(
 
     override suspend fun info(): NodeInfo = withContext(blocking) { node.info() }
 
-    override suspend fun membership(): MembershipView = withContext(blocking) { node.membership() }
-
     override suspend fun catalogDocuments(): List<CatalogDocument> = node.catalogDocuments()
 
     override suspend fun catalogViewJson(url: String): String = node.catalogViewJson(url)
 
-    override suspend fun placement(agent: AgentId): PlacementStatus? = node.placement(agent.value)
-
-    override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean = node.addMembershipOps(envelopes)
-
-    override suspend fun membershipOps(): List<SignedMembershipOp> = withContext(blocking) { node.membershipOps() }
-
-    override suspend fun membershipHeads(): List<String> = withContext(blocking) { node.membershipHeads() }
-
-    override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
-
-    override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
-
-    override fun membershipViews(): Flow<MembershipView> = stream<MembershipView> { channel ->
-        node.subscribeMembership(
-            object : MembershipListener {
-                override fun onView(view: MembershipView) {
-                    channel.trySend(view)
-                }
-            },
-        )
-    }.conflate()
-
-    override fun catalogEvents(): Flow<CatalogEvent> = stream<CatalogEvent> { channel ->
+    override fun catalogEvents(): Flow<CatalogEvent> = coreStream<CatalogEvent>(blocking) { channel ->
         node.subscribeCatalogEvents(
             object : CatalogEventListener {
                 override fun onEvent(event: CatalogEvent) {
@@ -89,7 +67,7 @@ class UniffiCoreNode(
         )
     }.buffer(Channel.UNLIMITED)
 
-    override fun nodeEvents(): Flow<NodeEvent> = stream<NodeEvent> { channel ->
+    override fun nodeEvents(): Flow<NodeEvent> = coreStream<NodeEvent>(blocking) { channel ->
         node.subscribeNodeEvents(
             object : NodeEventListener {
                 override fun onEvent(event: NodeEvent) {
@@ -102,15 +80,6 @@ class UniffiCoreNode(
     /** Frees the native node; stop it first. */
     override fun close() = node.close()
 
-    /** A cold flow over one core stream: subscribes on collection, cancels the task when it ends. */
-    private fun <T> stream(subscribe: (ProducerScope<T>) -> TaskHandle): Flow<T> = callbackFlow {
-        val handle = withContext(blocking) { subscribe(this@callbackFlow) }
-        awaitClose {
-            handle.cancel()
-            handle.close()
-        }
-    }
-
     companion object {
         /** A node with these options, transport and platform implementations; nothing runs until [start]. */
         fun create(
@@ -121,3 +90,46 @@ class UniffiCoreNode(
         ): UniffiCoreNode = UniffiCoreNode(CoreNode(options, transport, host, hooks))
     }
 }
+
+/** The membership reads, ops and view stream of one core node. */
+private class UniffiMembershipControl(
+    private val node: CoreNode,
+    private val blocking: CoroutineContext,
+) : CoreNodeMembershipControl {
+    override suspend fun membership(): MembershipView = withContext(blocking) { node.membership() }
+
+    override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean = node.addMembershipOps(envelopes)
+
+    override suspend fun membershipOps(): List<SignedMembershipOp> = withContext(blocking) { node.membershipOps() }
+
+    override suspend fun membershipHeads(): List<String> = withContext(blocking) { node.membershipHeads() }
+
+    override fun membershipViews(): Flow<MembershipView> = coreStream<MembershipView>(blocking) { channel ->
+        node.subscribeMembership(
+            object : MembershipListener {
+                override fun onView(view: MembershipView) {
+                    channel.trySend(view)
+                }
+            },
+        )
+    }.conflate()
+}
+
+/** The agent placement read, creation and move of one core node. */
+private class UniffiAgentControl(private val node: CoreNode) : CoreNodeAgentControl {
+    override suspend fun placement(agent: AgentId): PlacementStatus? = node.placement(agent.value)
+
+    override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
+
+    override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
+}
+
+/** A cold flow over one core stream: subscribes on collection, cancels the task when it ends. */
+private fun <T> coreStream(blocking: CoroutineContext, subscribe: (ProducerScope<T>) -> TaskHandle): Flow<T> =
+    callbackFlow {
+        val handle = withContext(blocking) { subscribe(this@callbackFlow) }
+        awaitClose {
+            handle.cancel()
+            handle.close()
+        }
+    }
