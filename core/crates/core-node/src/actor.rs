@@ -1086,6 +1086,7 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         self.inner.end_move(&source.target);
+        self.inner.set_moving(self.log_id, false);
         if outcome.is_ok() {
             self.stop_holding().await;
         }
@@ -1111,7 +1112,9 @@ impl<S: Store + 'static> Actor<S> {
                 None
             }
             SourceAction::GateMoving => {
-                // New input is refused from here (the actor serializes it); wait for the turn.
+                // The gate reads `moving` from here, so the turn path admits no new input; wait for
+                // the turn in flight.
+                self.inner.set_moving(self.log_id, true);
                 let agent = self.agent.clone()?;
                 let timeout =
                     Duration::from_millis(self.inner.membership.view().policy().quiesce_timeout_ms);
@@ -1123,7 +1126,11 @@ impl<S: Store + 'static> Actor<S> {
                     _ => Some(SourceEvent::Tick),
                 }
             }
-            SourceAction::GateReopen | SourceAction::TopUp => None,
+            SourceAction::GateReopen => {
+                self.inner.set_moving(self.log_id, false);
+                None
+            }
+            SourceAction::TopUp => None,
             SourceAction::StopTurn => {
                 let agent = self.agent.clone()?;
                 let _ = self.inner.host.abort_turn(&agent).await;
