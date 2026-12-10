@@ -961,7 +961,7 @@ impl LiveCopies<'_> {
             );
             assert_eq!(copy.holder, holder_hex, "node {node}");
             let mut forged = copy.clone();
-            forged.signer = other.clone();
+            forged.signer.clone_from(&other);
             assert_eq!(forged.verify(AGENT), None, "node {node}: forged signer");
             assert_eq!(
                 copy.verify("agent-other"),
