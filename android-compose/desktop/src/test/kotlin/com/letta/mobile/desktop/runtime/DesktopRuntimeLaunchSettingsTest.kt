@@ -190,10 +190,10 @@ class DesktopRuntimeLaunchSettingsTest {
             patchStatusFile = status,
         ).environment
 
-        val options = environment.getValue(LettaCodeRuntimePatches.NODE_OPTIONS_ENV).split(' ')
+        val options = environment.getValue(LettaCodeRuntimePatches.NODE_OPTIONS_ENV).split(" ")
         val register = patches.register.absoluteFile.toPath().toUri().toString()
         assertEquals(listOf("--import=$register", "--max-old-space-size=8192"), options)
-        assertTrue(register.startsWith("file:///") && ' ' !in register, register)
+        assertTrue(register.startsWith("file:///") && " " !in register, register)
         assertEquals(lettaJs.absolutePath, environment[LettaCodeRuntimePatches.CLI_PATH_ENV])
         assertEquals(status.absolutePath, environment[LettaCodeRuntimePatches.STATUS_FILE_ENV])
         assertEquals(
@@ -205,7 +205,7 @@ class DesktopRuntimeLaunchSettingsTest {
     }
 
     @Test
-    fun `the profile-provider mod is installed in the runtime's config dir`() {
+    fun `the profile-provider mod is installed in the config dir of the runtime`() {
         val patches = shippedPatches(File(root, DesktopRuntimePatches.DIRECTORY))
         val home = File(root, "home")
         val noEnvironment: (String) -> String? = { null }
@@ -222,7 +222,7 @@ class DesktopRuntimeLaunchSettingsTest {
         LettaCodeRuntimePatches.installProfileProvider(patches.profileProvider, mods)
         assertEquals("// profile-provider v2\n", installed.readText())
 
-        // letta-code's own overrides decide the directory, as in resolveDefaultGlobalModsDirectory.
+        // The overrides of letta-code decide the directory, as in resolveDefaultGlobalModsDirectory.
         val configured = File(root, "config")
         val withConfigRoot = mapOf(LettaCodeRuntimePatches.CONFIG_DIR_ENV to configured.path)
         assertEquals(File(configured, "mods"), LettaCodeRuntimePatches.globalModsDirectory(withConfigRoot::get, home))

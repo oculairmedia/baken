@@ -98,7 +98,7 @@ class AndroidEmbeddedLettaCodeLaunchSpecTest {
     }
 
     @Test
-    fun `app server launch installs the shipped profile-provider mod in the runtime's config dir`() {
+    fun `app server launch installs the shipped profile-provider mod in the config dir of the runtime`() {
         val baseDir = tempDir("letta-launch-profile-provider")
         val project = preparedProject(baseDir, withNpm = false)
         val shipped = File(project.projectDir, PROFILE_PROVIDER_ASSET).apply {
