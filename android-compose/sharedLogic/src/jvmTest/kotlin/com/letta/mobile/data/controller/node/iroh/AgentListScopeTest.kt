@@ -52,14 +52,14 @@ class AgentListScopeTest {
     private fun neverRan(id: String) = row(id, lastRun = null)
 
     /** A host whose agent files and App Server roster are [rows] (hidden rows are on disk but never listed). */
-    private fun host(rows: List<JsonObject>, withStore: Boolean = true): Host {
+    private fun host(rows: List<JsonObject>, withStore: Boolean = true, fileName: (String) -> String = { it }): Host {
         val native = FakeNativeClient(agentRows = rows)
         val store = if (withStore) {
             val root = kotlin.io.path.createTempDirectory("agent-list-scope").toFile().also(roots::add)
             rows.forEach { agent ->
                 val id = agent.getValue("id").jsonPrimitive.content
                 val hidden = if (agent["hidden"]?.jsonPrimitive?.content == "true") ""","hidden":true""" else ""
-                File(root, "agents/$id.json").apply { parentFile.mkdirs() }
+                File(root, "agents/${fileName(id)}.json").apply { parentFile.mkdirs() }
                     .writeText("""{"id":"$id","name":"Name of $id","model":"lmstudio/opus-4-7","model_settings":{}$hidden}""")
             }
             LocalBackendAdminStore(root, lmstudioBaseUrl = "http://e/v1")
@@ -216,6 +216,16 @@ class AgentListScopeTest {
             val served = sweep(host, scope = scope, limit = 2).flatten()
             assertEquals(JsonPrimitive(served.size), count(host, scope), "scope $scope served $served")
         }
+    }
+
+    @Test
+    fun scopeNamingAnotherAgentsEncodedFileNameCountsAndListsNothing() = runTest {
+        // lc-local-backend may store an agent as agents/<base64url(id)>.json; that is not a second identity.
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("agent-3".toByteArray())
+        val host = host((1..5).map { ran(it) }, fileName = { if (it == "agent-3") encoded else it })
+        assertEquals(JsonPrimitive(1), count(host, setOf("agent-3")))
+        assertEquals(JsonPrimitive(0), count(host, setOf(encoded)), "the file name is not an agent id")
+        assertEquals(emptyList(), page(host, setOf(encoded), limit = 50, offset = 0))
     }
 
     private companion object {

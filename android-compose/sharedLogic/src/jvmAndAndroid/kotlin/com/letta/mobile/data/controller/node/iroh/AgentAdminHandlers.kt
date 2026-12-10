@@ -43,7 +43,7 @@ object AgentAdminHandlers {
         // agent catalog. Completeness is the directory listing itself — never a
         // client agent.list .size. Absent store fails closed (same contract as
         // agent.context / block.list); no admin-HTTP / silent-0 fallback.
-        registerAgentCount(router, tiers.localBackendStore)
+        registerAgentCount(router, tiers, roster)
         registerAgentContext(router, tiers.localBackendStore)
     }
 
@@ -251,29 +251,42 @@ object AgentAdminHandlers {
         target.write(id, metadata ?: return)
     }
 
-    private fun registerAgentCount(router: AdminRpcRouter, store: LocalBackendAdminStore?) {
+    private fun registerAgentCount(router: AdminRpcRouter, tiers: NativeReadTiers, roster: HeldListCache?) {
+        val store = tiers.localBackendStore
         if (store == null) {
             CapabilityUnavailable.register(router, setOf("agent.count"), service = "local_backend_store")
             return
         }
         router.registerScoped("agent.count") { _, context ->
-            val count = store.countAgents()
-                ?: adminError("agent.count could not read the local backend agent store")
-            JsonPrimitive(scopedCount(store, count, context.authorizedAgentIds))
+            val scope = context.authorizedAgentIds
+            if (scope == null) {
+                val count = store.countAgents()
+                    ?: adminError("agent.count could not read the local backend agent store")
+                JsonPrimitive(count)
+            } else {
+                JsonPrimitive(scopedAgentCount(tiers, roster, scope))
+            }
         }
     }
 
     /**
-     * The size of the roster a device may know of: the host's [count] for an unscoped device, else the
-     * number of its in-scope agents that exist and are listed, which is what agent.list serves it. Hidden
-     * agents are never listed (the App Server drops them), so they are not counted either. An empty store
-     * is answered first because [LocalBackendAdminStore.agentExists] says true when there is no agents directory.
+     * A scoped device's roster size is the size of the roster `agent.list` serves it: the agents of
+     * [scope] the App Server lists (hidden and nonexistent ones are not), counted by identity from the same
+     * held read, never by probing agent files (a file name is not an agent id).
      */
-    private fun scopedCount(store: LocalBackendAdminStore, count: Int, scope: Set<String>?): Int {
-        if (scope == null) return count
-        if (count == 0) return 0
-        val hidden = store.hiddenAgentIds() ?: adminError("agent.count could not read the local backend agent store")
-        return scope.count { agent -> agent !in hidden && store.agentExists(agent) }
+    private suspend fun scopedAgentCount(tiers: NativeReadTiers, roster: HeldListCache?, scope: Set<String>): Int {
+        val scoped = { agents: JsonArray -> inScope(agents, scope) }
+        return NativeAdmin.require(tiers.nativeClient, NativeAdminOp.AgentList) { c ->
+            if (roster != null) {
+                roster.serve(
+                    fetchAll = { fetchAgents(c, MAX_AGENT_LIST_FETCH) },
+                    fromFull = scoped,
+                    fetchOwn = { fetchAgents(c, MAX_AGENT_LIST_FETCH)?.let(scoped) },
+                )
+            } else {
+                fetchAgents(c, MAX_AGENT_LIST_FETCH)?.let(scoped)
+            }
+        }.size
     }
 
     /**
