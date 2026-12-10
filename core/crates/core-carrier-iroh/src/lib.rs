@@ -322,3 +322,37 @@ mod debug_redaction_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod bind_endpoint_tests {
+    use core_carrier::Protocols;
+
+    use super::{IrohConfig, NO_RELAYS, bind_endpoint};
+
+    fn config(bind: &str, relays: &[&str]) -> IrohConfig {
+        IrohConfig {
+            secret_key: IrohConfig::random_secret_key(),
+            bind: bind.parse().unwrap(),
+            relays: relays.iter().map(|relay| (*relay).to_owned()).collect(),
+        }
+    }
+
+    async fn lookup_services(config: &IrohConfig) -> usize {
+        let endpoint = bind_endpoint(config, &Protocols::none()).await.unwrap();
+        let services = endpoint.address_lookup().unwrap().len();
+        endpoint.close().await;
+        services
+    }
+
+    #[tokio::test]
+    async fn a_loopback_bind_has_no_address_lookup() {
+        assert_eq!(lookup_services(&config("127.0.0.1:0", &[])).await, 0);
+        assert_eq!(lookup_services(&config("[::1]:0", &[])).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_networked_bind_without_relays_resolves_but_does_not_publish() {
+        // The pkarr resolver and DNS lookup, no publisher: relays are off.
+        assert_eq!(lookup_services(&config("0.0.0.0:0", &[NO_RELAYS])).await, 2);
+    }
+}

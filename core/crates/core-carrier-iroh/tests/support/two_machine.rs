@@ -5,8 +5,6 @@
 //! Peer text: `<64-hex NodeId>` alone (dial by NodeId, through address lookup), or
 //! `<hex>@<ip:port>[,<ip:port>...]`, optionally followed by `|<relay url>`.
 
-#![allow(dead_code)] // each including crate uses a different part
-
 use std::net::SocketAddr;
 
 use async_trait::async_trait;
