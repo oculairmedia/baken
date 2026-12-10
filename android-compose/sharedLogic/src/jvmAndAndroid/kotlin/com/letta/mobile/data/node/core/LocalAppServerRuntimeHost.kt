@@ -8,6 +8,7 @@ import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
@@ -22,7 +23,10 @@ interface RuntimeTurnControl {
     /** Waits up to [timeout] for [agent]'s turn to finish; true when idle. */
     suspend fun quiesce(agent: AgentId, timeout: Duration): Boolean
 
-    /** Lets letta-code commit [agent]'s memory and flush its files. */
+    /**
+     * Confirms [agent] has nothing left for letta-code to write before the core checkpoints it, and
+     * throws an [IllegalStateException] when it cannot (runtime-host-v1 RH-7a).
+     */
     suspend fun checkpoint(agent: AgentId)
 
     /** Aborts [agent]'s in-flight turn. */
@@ -43,10 +47,16 @@ interface RuntimeTurnControl {
  * acquires an App Server lease for it (one App Server serves every agent the node holds), stopping
  * it closes the lease, and turn-level calls go to [turns]. [runtimeInfo] answers node.info's
  * runtime fields from what the platform already knows.
+ *
+ * One App Server process serves every agent, so a spec's environment cannot be applied per agent:
+ * the platform launches that process with it. [start] refuses a spec whose `LETTA_LOCAL_BACKEND_DIR`
+ * is not the directory the App Server runs on ([launchBackendDir]), since the core would then export
+ * a tree the runtime does not write (runtime-host-v1 RH-1).
  */
 class LocalAppServerRuntimeHost(
     private val appServer: LocalAppServerHost,
     private val runtimeInfo: () -> RuntimeInfo,
+    private val launchBackendDir: () -> File,
     private val turns: RuntimeTurnControl = RuntimeTurnControl.Untracked,
 ) : RuntimeHost {
     private val leases = ConcurrentHashMap<String, LocalAppServerLease>()
@@ -54,6 +64,7 @@ class LocalAppServerRuntimeHost(
     override fun info(): RuntimeInfo = runtimeInfo()
 
     override suspend fun start(spec: AgentRuntimeSpec): String = hostCall {
+        requireLaunchBackend(spec, launchBackendDir())
         val lease = appServer.acquire()
         leases.put(spec.agentId, lease)?.close()
         lease.serverUrl
@@ -74,6 +85,13 @@ class LocalAppServerRuntimeHost(
 
     override fun endpoint(): String? = leases.values.firstOrNull()?.serverUrl
 
+    private fun requireLaunchBackend(spec: AgentRuntimeSpec, launch: File) {
+        val wanted = spec.env[BACKEND_DIR_ENV] ?: spec.backendDir
+        check(File(wanted).absoluteFile.normalize() == launch.absoluteFile.normalize()) {
+            "$BACKEND_DIR_MISMATCH: $wanted is not ${launch.path}"
+        }
+    }
+
     /** Runs [block], reporting a platform failure to the core as [HostException.Failed]. */
     private suspend fun <T> hostCall(block: suspend () -> T): T = try {
         block()
@@ -81,5 +99,10 @@ class LocalAppServerRuntimeHost(
         throw e
     } catch (@Suppress("SwallowedException") e: IllegalStateException) {
         throw HostException.Failed(e.message ?: e.toString())
+    }
+
+    private companion object {
+        const val BACKEND_DIR_ENV = "LETTA_LOCAL_BACKEND_DIR"
+        const val BACKEND_DIR_MISMATCH = "backend_dir_mismatch"
     }
 }

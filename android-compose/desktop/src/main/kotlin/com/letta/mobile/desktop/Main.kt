@@ -99,7 +99,9 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
-        withCoreIdentity(DesktopIrohIdentity::loadOrCreate, platform.signals) { coreIdentity ->
+        withCoreIdentity(
+            DesktopIrohIdentity::loadOrCreate, platform.signals, com.letta.mobile.desktop.core.DesktopCoreRuntime::create,
+        ) { coreIdentity ->
             com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
                 this, platform.signals, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },

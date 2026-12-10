@@ -34,14 +34,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Owns the desktop's optional diagnostic node within the app process's lifetime. [signals] are
- * forwarded to the node while it runs.
+ * Owns the desktop's optional core node within the app process's lifetime. The node runs on the
+ * desktop's real letta-code [runtime] (runtime-host-v1 RH-1): its runtime host over the bundled App
+ * Server and that App Server's backend directory. [signals] are forwarded to the node while it runs.
  */
 class CoreIdentityProcess(
     private val processScope: CoroutineScope,
     private val keys: IrohSecretKeyStore,
     private val directory: File,
     private val signals: PlatformSignals,
+    private val runtime: CoreNodeRuntime,
 ) {
     private val lifecycle = Any()
     private var job: Job? = null
@@ -124,8 +126,8 @@ class CoreIdentityProcess(
             val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
             signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
         }
-        val backend = directory.resolve("backend")
-        check(backend.isDirectory || backend.mkdirs()) { "cannot create core diagnostic backend" }
+        val backend = runtime.backendDir()
+        check(backend.isDirectory || backend.mkdirs()) { "cannot create the core node's backend directory" }
         val options = NodeOptions(
             backendDir = backend.path,
             dataDir = directory.path,
@@ -140,7 +142,7 @@ class CoreIdentityProcess(
         return UniffiCoreNode.create(
             options,
             Transport.Iroh("127.0.0.1:0", emptyList()),
-            NoRuntimeHost(),
+            runtime.host,
             CorePlatformHooks(FixedIrohSecretKeyStore(secret), signals, this),
         )
     }
@@ -156,17 +158,20 @@ class CoreIdentityProcess(
 }
 
 /**
- * Binds the opted-in diagnostic node to the host process and stops it before returning. The node
- * gets the host's [signals] while it runs.
+ * Binds the opted-in core node to the host process and stops it before returning. The node gets the
+ * host's [signals] while it runs and the [runtime] the platform builds for it. With the flag off,
+ * [runtime] is never built, the library is not loaded and no backend lock is taken (runtime-host-v1
+ * RH-13).
  */
 suspend fun CoroutineScope.withCoreIdentity(
     keys: IrohSecretKeyStore,
     signals: PlatformSignals,
+    runtime: () -> CoreNodeRuntime,
     run: (CoreIdentityProcess?) -> Unit,
 ) {
     val requested = CoreNodeLaunch.identityRequested(System.getProperty("baken.coreNode"), System.getenv("BAKEN_CORE_NODE"))
     val directory = File(System.getProperty("user.home"), ".letta-mobile/core-node")
-    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals) else null
+    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals, runtime()) else null
     try {
         run(core)
     } finally {

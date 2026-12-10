@@ -12,7 +12,7 @@ import com.letta.mobile.core.ffi.RuntimeInfo
  * `unknown` and offers neither `execute` nor models.
  */
 class NoRuntimeHost : RuntimeHost {
-    override fun info(): RuntimeInfo = RuntimeInfo(null, null, null, null, emptyList())
+    override fun info(): RuntimeInfo = RuntimeInfo(null, null, null, null, emptyList(), null)
 
     override suspend fun start(spec: AgentRuntimeSpec): String = throw HostException.NotRunning()
 
