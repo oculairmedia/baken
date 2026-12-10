@@ -1,0 +1,140 @@
+{
+  "contract": "teleport-v1",
+  "kind": "bundle_manifest",
+  "note": "Section 4 (B-4). Baken-only: no upstream interface.",
+  "cases": [
+    {
+      "name": "conversation-with-subagent-tree",
+      "source_conversations": [
+        "conv-c0",
+        "conv-c1"
+      ],
+      "note": "The agent's other conversation conv-c0 is absent from the bundle (B-2).",
+      "manifest": {
+        "teleport_id": "tp-7f3c9a",
+        "agent_id": "agent-a1",
+        "conversation_id": "conv-c1",
+        "memfs": {
+          "head": "cd562c8c27ac3af732e19aa6020758f459aa39d5",
+          "files": [
+            {
+              "path": "system/persona.md",
+              "sha256": "5e815286bca594454b291f3b0350ec22aab6de20b6d9efeec67d604f6bce65ee"
+            },
+            {
+              "path": "system/human.md",
+              "sha256": "79a5478768d2447431a90f7f4549df735f50ad541371464c248abc7522dc3a01"
+            },
+            {
+              "path": "reference/project-notes.md",
+              "sha256": "1e97746bcdfb09d2911b8d3059f97433b037909d3fdc49fbc9660d41be10e524"
+            }
+          ]
+        },
+        "conversations": [
+          {
+            "agent_id": "agent-a1",
+            "conversation_id": "conv-c1",
+            "parent_conversation_id": null,
+            "depth": 0,
+            "message_count": 42,
+            "last_message_id": "message-c1-42",
+            "sha256": "377c61f9245394328dc2bb0dc786a88593aa25bfbac4784e011eff3234486bf1"
+          },
+          {
+            "agent_id": "agent-sub-explore",
+            "conversation_id": "conv-s1",
+            "parent_conversation_id": "conv-c1",
+            "depth": 1,
+            "message_count": 9,
+            "last_message_id": "message-s1-9",
+            "sha256": "95cf8fa96749a9c4058dea683aff7014e5089c89c7211e4b6aeb461660e745fd"
+          },
+          {
+            "agent_id": "agent-sub-review",
+            "conversation_id": "conv-s2",
+            "parent_conversation_id": "conv-s1",
+            "depth": 2,
+            "message_count": 3,
+            "last_message_id": "message-s2-3",
+            "sha256": "f555252c241119b2c8ee69e0283c3e7bcadcdc8a86e8289cd72d694e14911374"
+          }
+        ],
+        "related_agents": [
+          {
+            "agent_id": "agent-sub-explore",
+            "relation": "subagent",
+            "log_seq": 37,
+            "memfs": {
+              "head": "d50c6744934ffb0fc2545baa451b8587f97123b4",
+              "files": [
+                {
+                  "path": "system/persona.md",
+                  "sha256": "6782cdda1d17931670e8c5c331f34a13a1062bc63839378800b6b4ec6e817686"
+                }
+              ]
+            }
+          },
+          {
+            "agent_id": "agent-sub-review",
+            "relation": "subagent",
+            "log_seq": 12,
+            "memfs": {
+              "head": "577f785dc4e741e5b1ad74928e855d0f81124305",
+              "files": [
+                {
+                  "path": "system/persona.md",
+                  "sha256": "17cc455c480f5a43ff9741058141f793870bde49ff17296033aa8f4ff0e7144e"
+                }
+              ]
+            }
+          }
+        ],
+        "closure": {
+          "max_depth": 3,
+          "truncated": false
+        },
+        "pending_approval_tool_call_ids": [
+          "call-bash-7"
+        ]
+      },
+      "placement_note": "B-7: a committed teleport of conv-c1 to the request's target. Only the teleported agent's record changes.",
+      "placement": {
+        "before": [
+          {
+            "agent_id": "agent-a1",
+            "holder": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "epoch_n": 4
+          },
+          {
+            "agent_id": "agent-sub-explore",
+            "holder": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "epoch_n": 1
+          },
+          {
+            "agent_id": "agent-sub-review",
+            "holder": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "epoch_n": 2
+          }
+        ],
+        "after": [
+          {
+            "agent_id": "agent-a1",
+            "holder": "9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f",
+            "epoch_n": 5
+          },
+          {
+            "agent_id": "agent-sub-explore",
+            "holder": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "epoch_n": 1
+          },
+          {
+            "agent_id": "agent-sub-review",
+            "holder": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "epoch_n": 2
+          }
+        ]
+      }
+    }
+  ]
+}

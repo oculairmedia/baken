@@ -1,0 +1,76 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_continue",
+  "field": "kind",
+  "upstream_interface": "InputTeleportContinuePayload",
+  "direction": "node_to_own_runtime",
+  "cases": [
+    {
+      "name": "with-continuation",
+      "note": "R-2/R-4: the target node to its own runtime, after runtime_start {teleport_id}.",
+      "frame": {
+        "type": "input",
+        "request_id": "req-cont-1",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "payload": {
+          "kind": "teleport_continue",
+          "client_preferences": {
+            "toolset": {
+              "include": [
+                "Read"
+              ]
+            }
+          },
+          "teleport_id": "tp-7f3c9a",
+          "source": {
+            "device_id": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "connection_name": "studio-desktop"
+          },
+          "continuation": {
+            "approvals": [
+              {
+                "type": "tool",
+                "tool_call_id": "call-read-1",
+                "status": "success",
+                "tool_return": "README.md: 42 lines",
+                "stdout": null,
+                "stderr": null
+              },
+              {
+                "type": "approval",
+                "tool_call_id": "call-bash-2",
+                "approve": false,
+                "reason": "User denied: not on this machine"
+              }
+            ],
+            "terminal_consumer_ids": [
+              "tc-shell-1"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "idle",
+      "frame": {
+        "type": "input",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "payload": {
+          "kind": "teleport_continue",
+          "teleport_id": "tp-7f3c9a",
+          "source": {
+            "device_id": "4b0d5c1f8e2a7a93c6e1d0b2f3a4958677c0e1d2f3a4b5c6d7e8f90a1b2c3d4e",
+            "connection_name": "studio-desktop"
+          }
+        }
+      }
+    }
+  ],
+  "payload_path": "payload"
+}
