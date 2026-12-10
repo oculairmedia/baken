@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.pipeline
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.audio.AudioClip
+import com.letta.mobile.data.voice.host.client.DeviceIntent
 import com.letta.mobile.data.voice.host.client.turn.HostTurnRequest
 import com.letta.mobile.data.voice.host.client.turn.HostTurnTarget
 import kotlin.uuid.ExperimentalUuidApi
@@ -35,10 +36,16 @@ fun interface TriageContext {
         /** Words only, for the primary agent. */
         val Primary: TriageContext = of { HostTurnTarget.Primary }
 
-        /** A context whose target is [target], read per turn. */
-        fun of(selectDevice: Boolean = false, target: () -> HostTurnTarget): TriageContext =
-            TriageContext { turn, text, followUpOf, audio ->
-                HostTurnRequest(turn, text, target(), followUpOf, audio, selectDevice)
-            }
+        /**
+         * A context whose target is [target] and whose device intent is [intent], both read per turn; [selected] is told when the
+         * host accepts a turn's device selection.
+         */
+        fun of(
+            intent: () -> DeviceIntent = { DeviceIntent.NONE },
+            selected: () -> Unit = {},
+            target: () -> HostTurnTarget,
+        ): TriageContext = TriageContext { turn, text, followUpOf, audio ->
+            HostTurnRequest(turn, text, target(), followUpOf, audio, intent(), selected)
+        }
     }
 }

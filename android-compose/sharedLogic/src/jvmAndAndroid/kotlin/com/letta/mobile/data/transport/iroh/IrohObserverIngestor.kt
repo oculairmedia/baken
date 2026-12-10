@@ -3,6 +3,7 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.pins.wire.AgentPinsWire
 import com.letta.mobile.data.shellstate.wire.ShellStateWire
+import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.repository.subagent.ParentContext
@@ -725,10 +726,14 @@ internal class IrohObserverIngestor(
             // The host's pinned-agents and shell-state pushes: no typed frame, they stay ServerFrame.Unknown for
             // the shared pins and the shared shell state.
             AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE,
+            // The host's voice device push: this device is no longer the active voice device (voice mode ends calmly).
+            HostVoiceV2Wire.DEVICE_FRAME_TYPE,
         )
 
         /** The pushes that stay [ServerFrame.Unknown] for the shared clients that decode their own raw body. */
-        private val UNTYPED_HOST_PUSH_TYPES = setOf(AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE)
+        private val UNTYPED_HOST_PUSH_TYPES = setOf(
+            AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE, HostVoiceV2Wire.DEVICE_FRAME_TYPE,
+        )
 
         /** Longer than the engine's settle window (1.5 s), so a healthy engine always wins. */
         internal const val OBSERVER_TERMINAL_GRACE_MS = 3_000L

@@ -14,9 +14,15 @@
 //!   dialler's first bidirectional stream, handed over raw.
 //! - Close codes and reasons pass through unchanged as QUIC application close codes and reasons.
 //!
+//! - A loopback bind keeps address lookup off, and relays too unless the config names some (then
+//!   it waits for its home relay like any other bind); any other bind uses relays (n0's by
+//!   default) and iroh's pkarr/DNS address lookup, so a peer can be dialled by NodeId alone (see
+//!   `bind.rs`).
+//!
 //! Wire compatibility: iroh 1.x declares its wire stable across the 1.x line, so this crate's
 //! pinned 1.5.0 speaks to the Kotlin side's `computer.iroh` 1.2.0 (iroh 1.2).
 
+mod bind;
 mod hook;
 mod link;
 
@@ -45,9 +51,15 @@ pub struct IrohConfig {
     pub secret_key: [u8; 32],
     /// The UDP address to bind (port 0 picks a free port).
     pub bind: SocketAddr,
-    /// Relay URLs to use. Empty disables relays: only direct addresses are dialled.
+    /// Relay URLs to use. Empty means none on a loopback bind and n0's default relays on any other
+    /// bind; the single entry [`NO_RELAYS`] turns relays off on any bind (only direct addresses are
+    /// dialled, and peers cannot reach this node by NodeId alone).
     pub relays: Vec<String>,
 }
+
+/// The `relays` entry that turns relays off on a networked bind. It is not a URL, so it cannot be
+/// confused with a relay.
+pub const NO_RELAYS: &str = "none";
 
 impl std::fmt::Debug for IrohConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -114,30 +126,7 @@ impl IrohNode {
     /// [`IrohCarrierError`] when the configuration is unusable or the endpoint cannot bind.
     pub async fn bind(config: IrohConfig, protocols: Protocols) -> Result<Self, IrohCarrierError> {
         let protocols = Arc::new(protocols);
-        let mut builder = Endpoint::builder(presets::Minimal)
-            .secret_key(SecretKey::from_bytes(&config.secret_key))
-            .clear_ip_transports()
-            .bind_addr(config.bind)
-            .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?
-            .hooks(hook::AccessHookAdapter::new(protocols.access()));
-        if !config.relays.is_empty() {
-            let urls = config
-                .relays
-                .iter()
-                .map(|url| {
-                    url.parse::<RelayUrl>()
-                        .map_err(|error| IrohCarrierError::RelayUrl {
-                            url: url.clone(),
-                            reason: error.to_string(),
-                        })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            builder = builder.relay_mode(RelayMode::custom(urls));
-        }
-        let endpoint = builder
-            .bind()
-            .await
-            .map_err(|error| IrohCarrierError::Bind(error.to_string()))?;
+        let endpoint = bind_endpoint(&config, &protocols).await?;
         let mut router = Router::builder(endpoint.clone());
         for alpn in protocols.alpns() {
             router = router.accept(alpn, link::RouterAdapter::new(Arc::clone(&protocols)));
@@ -155,7 +144,9 @@ impl IrohNode {
     }
 
     /// Where this node can be dialled: its NodeId and the direct addresses (and relay) the endpoint
-    /// knows now.
+    /// knows now. On an unspecified bind (`0.0.0.0`) the direct addresses are the host's interface
+    /// addresses with the bound port, never `0.0.0.0` itself; `bind` already waited (bounded) for
+    /// them and for the home relay, so a node that is online has both here.
     #[must_use]
     pub fn addr(&self) -> NodeAddr {
         let addr = self.endpoint.addr();
@@ -193,6 +184,32 @@ impl IrohNode {
         let _ = self.router.shutdown().await;
         self.endpoint.close().await;
     }
+}
+
+/// Builds and binds the endpoint `config` describes, with the node's access hook.
+async fn bind_endpoint(
+    config: &IrohConfig,
+    protocols: &Protocols,
+) -> Result<Endpoint, IrohCarrierError> {
+    let relays = bind::relay_mode(config)?;
+    let networked = bind::is_networked(config);
+    let relays_on = !matches!(relays, RelayMode::Disabled);
+    let mut builder = Endpoint::builder(presets::Minimal)
+        .secret_key(SecretKey::from_bytes(&config.secret_key))
+        .clear_ip_transports()
+        .bind_addr(config.bind)
+        .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?
+        .hooks(hook::AccessHookAdapter::new(protocols.access()))
+        .relay_mode(relays.clone());
+    if networked {
+        builder = bind::with_address_lookup(builder, &relays);
+    }
+    let endpoint = builder
+        .bind()
+        .await
+        .map_err(|error| IrohCarrierError::Bind(error.to_string()))?;
+    bind::settle(&endpoint, networked, relays_on).await;
+    Ok(endpoint)
 }
 
 /// Dials nodes from one iroh endpoint.
@@ -304,5 +321,39 @@ mod debug_redaction_tests {
             shown.contains("node_id"),
             "the public NodeId is shown instead: {shown}"
         );
+    }
+}
+
+#[cfg(test)]
+mod bind_endpoint_tests {
+    use core_carrier::Protocols;
+
+    use super::{IrohConfig, NO_RELAYS, bind_endpoint};
+
+    fn config(bind: &str, relays: &[&str]) -> IrohConfig {
+        IrohConfig {
+            secret_key: IrohConfig::random_secret_key(),
+            bind: bind.parse().unwrap(),
+            relays: relays.iter().map(|relay| (*relay).to_owned()).collect(),
+        }
+    }
+
+    async fn lookup_services(config: &IrohConfig) -> usize {
+        let endpoint = bind_endpoint(config, &Protocols::none()).await.unwrap();
+        let services = endpoint.address_lookup().unwrap().len();
+        endpoint.close().await;
+        services
+    }
+
+    #[tokio::test]
+    async fn a_loopback_bind_has_no_address_lookup() {
+        assert_eq!(lookup_services(&config("127.0.0.1:0", &[])).await, 0);
+        assert_eq!(lookup_services(&config("[::1]:0", &[])).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_networked_bind_without_relays_resolves_but_does_not_publish() {
+        // The pkarr resolver and DNS lookup, no publisher: relays are off.
+        assert_eq!(lookup_services(&config("0.0.0.0:0", &[NO_RELAYS])).await, 2);
     }
 }

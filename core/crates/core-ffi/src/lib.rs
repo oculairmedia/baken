@@ -6,7 +6,8 @@
 //! in the crates below; if a call here needs a decision, that decision belongs in one of them.
 //!
 //! - [`CoreNode`]: create, start, stop, connect, node.info, the membership view, catalog read
-//!   views and placement status.
+//!   views and placement status; membership ops added at runtime, agent creation and moves.
+//! - A peer address's copyable text form (`baken-peer:v1:...`).
 //! - Streams: `subscribe_*` takes a listener (a foreign trait) and returns a [`TaskHandle`] whose
 //!   `cancel()` ends the stream (the matrix-rust-sdk pattern). Dropping the handle cancels too.
 //! - Foreign traits the platform implements: [`RuntimeHost`] (supervising letta-code) and
@@ -21,6 +22,7 @@
     reason = "UniFFI hands every exported argument over by value"
 )]
 
+mod address;
 #[cfg(test)]
 mod bridge_tests;
 mod error;
@@ -31,6 +33,7 @@ mod records;
 mod stream;
 mod transport;
 
+pub use address::{peer_address_from_string, peer_address_to_string};
 pub use error::{CoreError, HostError};
 pub use hooks::{PlatformEvents, PlatformHooks, RuntimeHost};
 pub use node::CoreNode;

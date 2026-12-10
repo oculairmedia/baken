@@ -491,4 +491,13 @@ internal class IrohObserverIngestorTest : IrohObserverFixture() {
         assertIs<ServerFrame.ConversationActivity>(emitted.single())
         assertEquals("home", ingestor.viewedConversationId)
     }
+
+    @Test
+    fun theHostsVoiceDevicePushIsRepublishedSoADisplacedDeviceHearsOfIt() = testScope.runTest {
+        val emitted = CopyOnWriteArrayList<ServerFrame>()
+        val ingestor = observerIngestor(IrohTurnRegistry(), emitted)
+        val wire = """{"type":"voice_v2_device","state":"standby","reason":"taken_over"}"""
+        ingestor.ingestObserverFrame(ObserverFrameRequest(AppServerProtocol.decodeFrame(wire, AppServerChannel.Stream), 1L))
+        assertEquals("voice_v2_device", assertIs<ServerFrame.Unknown>(emitted.single()).type)
+    }
 }

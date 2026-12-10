@@ -1,7 +1,7 @@
 //! The node: one tokio runtime holding the store, membership, the catalog, the carrier with the
 //! node's protocols, the log hub and one actor per agent log.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -31,11 +31,12 @@ use tokio::sync::oneshot;
 
 use crate::actor::{self, AgentHandle, Command};
 use crate::backend_lease::{BackendJobs, BackendLease};
+use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership};
-use crate::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
+use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
+use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -58,6 +59,10 @@ pub enum NodeError {
     /// The request was refused (the reason).
     #[error("refused: {0}")]
     Refused(String),
+    /// The stored membership log cannot be used: a stored op no longer decodes or verifies, is
+    /// stored under another id, or belongs to another constellation. Start fails with it.
+    #[error("membership log: {0}")]
+    Membership(String),
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,
@@ -140,6 +145,7 @@ pub(crate) struct Inner<S> {
     pub(crate) catalog: CatalogNode<S>,
     pub(crate) clock: NodeClock,
     pub(crate) parity: String,
+    pub(crate) blobs: Blobs,
     actors: Mutex<BTreeMap<LogId, AgentHandle>>,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
     heard: Mutex<BTreeMap<NodeId, u64>>,
@@ -263,6 +269,13 @@ impl<S: Store + 'static> Inner<S> {
         lock(&self.heard).get(node).copied()
     }
 
+    /// Every peer the node was told to connect to or has heard.
+    pub(crate) fn peer_ids(&self) -> Vec<NodeId> {
+        let mut ids: Vec<NodeId> = lock(&self.peers).keys().copied().collect();
+        ids.extend(lock(&self.heard).keys().copied());
+        ids
+    }
+
     pub(crate) fn dial_failed(&self, node: NodeId) {
         lock(&self.dial_failures).insert(node, self.clock.mono_ms());
     }
@@ -289,6 +302,7 @@ impl<S: Store + 'static> Inner<S> {
     /// Runs one `baken/log/1` session with `peer` over `stream` until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
         self.heard(peer);
+        self.sweep_missing(peer);
         let (reader, writer) = tokio::io::split(stream);
         let judge = self.judge();
         let observer = Arc::clone(self);
@@ -300,7 +314,10 @@ impl<S: Store + 'static> Inner<S> {
             &self.hub,
             &self.clock,
             self.session_config(),
-            move |event| observer.on_session_event(peer, event),
+            move |event| {
+                observer.on_blob_event(peer, event);
+                observer.on_session_event(peer, event);
+            },
         )
         .await;
     }
@@ -329,25 +346,64 @@ impl<S: Store + 'static> Inner<S> {
         });
     }
 
+    /// Pushes every membership op to `peer` after [`MEMBER_RETRY_DELAY`]: the answer to a push
+    /// whose write failed, so the peer resends at that pace rather than at once.
+    fn push_members_later(self: &Arc<Self>, peer: NodeId) {
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(MEMBER_RETRY_DELAY).await;
+            inner.push_members(peer);
+        });
+    }
+
     fn on_member_push(self: &Arc<Self>, peer: NodeId, push: MemberPush) {
-        let fresh = self.membership.insert(push.ops);
+        let received = self.membership.receive(push.ops, &push.heads);
+        if received.changed {
+            self.membership_changed();
+        }
+        match received.reply {
+            PushReply::Now => self.push_members(peer),
+            PushReply::Later => self.push_members_later(peer),
+            PushReply::None => {}
+        }
+    }
+
+    /// Applies a new membership view: the catalog's policy and registry, then every actor.
+    fn membership_changed(&self) {
+        let view = self.membership.view();
+        let current = self.catalog.policy();
+        self.catalog.set_policy(CatalogPolicy::new(
+            (*view).clone(),
+            &[],
+            current.grants().clone(),
+        ));
+        let _ = self.catalog.refresh_registry();
+        let handles: Vec<AgentHandle> = lock(&self.actors).values().cloned().collect();
+        for handle in handles {
+            handle.send(Command::LogChanged);
+        }
+    }
+
+    /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
+    /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
+    /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
+    /// the push. A failed store write is returned after the ops before it take effect, so the host
+    /// can hand the ops again.
+    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let (fresh, failed) = match self.membership.insert(ops) {
+            Ok(fresh) => (fresh, None),
+            Err(failed) => (failed.fresh, Some(failed.error)),
+        };
         if fresh {
-            let view = self.membership.view();
-            let current = self.catalog.policy();
-            self.catalog.set_policy(CatalogPolicy::new(
-                (*view).clone(),
-                &[],
-                current.grants().clone(),
-            ));
-            let _ = self.catalog.refresh_registry();
-            let handles: Vec<AgentHandle> = lock(&self.actors).values().cloned().collect();
-            for handle in handles {
-                handle.send(Command::LogChanged);
+            self.membership_changed();
+            let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
+            peers.extend(lock(&self.heard).keys().copied());
+            peers.remove(&self.id);
+            for peer in peers {
+                self.push_members(peer);
             }
         }
-        if self.membership.peer_lacks(&push.heads) {
-            self.push_members(peer);
-        }
+        failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
 
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
@@ -386,7 +442,7 @@ impl<S: Store + 'static> Inner<S> {
 
 /// A Baken node.
 pub struct Node<S: Store + 'static> {
-    inner: Arc<Inner<S>>,
+    pub(crate) inner: Arc<Inner<S>>,
     runtime: Option<Runtime>,
     _backend_lease: BackendLease,
 }
@@ -400,6 +456,80 @@ impl<S: Store + 'static> std::fmt::Debug for Node<S> {
     }
 }
 
+/// The node's own multi-thread runtime.
+fn build_runtime(worker_threads: usize) -> Result<Runtime, NodeError> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(worker_threads.max(1))
+        .thread_name("baken-node")
+        .enable_all()
+        .build()
+        .map_err(|_| NodeError::Stopped)
+}
+
+/// How long a node waits before it answers a membership push whose write failed.
+const MEMBER_RETRY_DELAY: Duration = Duration::from_secs(5);
+
+/// Opens the persisted membership for the configured constellation.
+fn open_membership<S: Store + 'static>(
+    config: &NodeConfig,
+    store: &Arc<S>,
+) -> Result<Membership, NodeError> {
+    Membership::open(
+        config.constellation,
+        config.membership_ops.clone(),
+        Arc::clone(store),
+    )
+    .map_err(persist_error)
+}
+
+/// A membership store failure as a node error: the store's own error when the store failed.
+fn persist_error(error: core_membership::PersistError) -> NodeError {
+    match error {
+        core_membership::PersistError::Store(store) => NodeError::Store(store),
+        other => NodeError::Membership(other.to_string()),
+    }
+}
+
+/// Starts the catalog node on `runtime`, with a policy from the current membership view.
+async fn start_catalog<S: Store + 'static>(
+    runtime: &Runtime,
+    id: NodeId,
+    store: &Arc<S>,
+    membership: &Membership,
+) -> Result<CatalogNode<S>, NodeError> {
+    let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
+    let catalog_store = Arc::clone(store);
+    runtime
+        .spawn(async move {
+            CatalogNode::start(
+                id,
+                catalog_store,
+                policy,
+                core_catalog::protocol::system_clock(),
+            )
+            .await
+        })
+        .await
+        .map_err(|_| NodeError::Stopped)
+}
+
+/// Resumes one actor per agent log the store already holds.
+async fn resume_actors<S: Store + 'static>(
+    runtime: &Runtime,
+    inner: &Arc<Inner<S>>,
+) -> Result<(), NodeError> {
+    let logs = inner.store.read(|txn| txn.logs())?;
+    let starter = Arc::clone(inner);
+    runtime
+        .spawn(async move {
+            for log_id in logs {
+                starter.actor(log_id).send(Command::Resume);
+            }
+        })
+        .await
+        .map_err(|_| NodeError::Stopped)
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Starts a node on its own tokio runtime: membership from the configured ops, the catalog on
     /// `store`, and the node's actors (one per agent log the store already holds).
@@ -407,7 +537,10 @@ impl<S: Store + 'static> Node<S> {
     /// # Errors
     ///
     /// [`NodeError::Stopped`] when the runtime cannot start, or [`NodeError::Refused`] if the backend
-    /// cannot be locked exclusively.
+    /// cannot be locked exclusively. [`NodeError::Membership`] when the stored membership log is
+    /// invalid or belongs to another constellation, and [`NodeError::Store`] when the store fails,
+    /// including the write of a configured membership op. Membership opens before the runtime is
+    /// built, so these return without dropping a runtime inside the caller's async context.
     pub async fn start(
         config: NodeConfig,
         store: Arc<S>,
@@ -415,28 +548,10 @@ impl<S: Store + 'static> Node<S> {
         host: Arc<dyn RuntimeHost>,
     ) -> Result<Self, NodeError> {
         let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(config.worker_threads.max(1))
-            .thread_name("baken-node")
-            .enable_all()
-            .build()
-            .map_err(|_| NodeError::Stopped)?;
+        let membership = open_membership(&config, &store)?;
+        let runtime = build_runtime(config.worker_threads)?;
         let id = config.key.node_id();
-        let membership = Membership::new(config.constellation, config.membership_ops.clone());
-        let policy = CatalogPolicy::new((*membership.view()).clone(), &[], BTreeMap::new());
-        let catalog_store = Arc::clone(&store);
-        let catalog = runtime
-            .spawn(async move {
-                CatalogNode::start(
-                    id,
-                    catalog_store,
-                    policy,
-                    core_catalog::protocol::system_clock(),
-                )
-                .await
-            })
-            .await
-            .map_err(|_| NodeError::Stopped)?;
+        let catalog = start_catalog(&runtime, id, &store, &membership).await?;
         let parity = runtime_parity(&host.info());
         let inner = Arc::new(Inner {
             key: Arc::clone(&config.key),
@@ -450,6 +565,7 @@ impl<S: Store + 'static> Node<S> {
             catalog,
             clock: NodeClock::new(),
             parity,
+            blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
             heard: Mutex::new(BTreeMap::new()),
@@ -457,16 +573,7 @@ impl<S: Store + 'static> Node<S> {
             moves: Mutex::new(BTreeMap::new()),
             backend_jobs: backend_lease.jobs(),
         });
-        let logs = inner.store.read(|txn| txn.logs())?;
-        let starter = Arc::clone(&inner);
-        runtime
-            .spawn(async move {
-                for log_id in logs {
-                    starter.actor(log_id).send(Command::Resume);
-                }
-            })
-            .await
-            .map_err(|_| NodeError::Stopped)?;
+        resume_actors(&runtime, &inner).await?;
         Ok(Self {
             inner,
             runtime: Some(runtime),
@@ -499,7 +606,7 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// The protocols the node serves, for its transport: the node session (`/letta/appserver/0`),
-    /// `baken/log/1`, `baken/place/1`, `baken/member/1` and the catalog's
+    /// `baken/log/1`, `baken/place/1`, `baken/member/1`, `baken/blob/1` and the catalog's
     /// `meridian/automerge-repo/1`, behind one access hook (members only; membership pushes are
     /// open to all; the catalog applies its own gate).
     #[must_use]
@@ -533,6 +640,12 @@ impl<S: Store + 'static> Node<S> {
             .accept_stream(
                 MEMBER_ALPN,
                 MemberHandler {
+                    inner: Arc::clone(inner),
+                },
+            )
+            .accept_stream(
+                BLOB_ALPN,
+                BlobHandler {
                     inner: Arc::clone(inner),
                 },
             )
@@ -577,11 +690,14 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Creates `agent`'s log with this node as holder (genesis), exports its files and writes the
-    /// first checkpoint.
+    /// first checkpoint. When an earlier create here wrote the genesis but the runtime did not
+    /// start, creating again finishes it.
     ///
     /// # Errors
     ///
-    /// [`NodeError`] when the log exists or the export fails.
+    /// [`NodeError::Refused`] when the log already exists otherwise (held here, moving, or
+    /// another node's). [`NodeError::Runtime`] when the runtime does not start; the genesis stays
+    /// written, so creating again retries. Another [`NodeError`] when the export fails.
     pub async fn create_agent(&self, agent: &AgentId) -> Result<Pos, NodeError> {
         let handle = self.agent(agent);
         let agent = agent.clone();
@@ -591,6 +707,22 @@ impl<S: Store + 'static> Node<S> {
                 .await
         })
         .await?
+    }
+
+    /// Inserts membership ops the host hands the running node (for example an add op an admin
+    /// signed against [`Membership::heads`]). Returns whether any was new; a new op re-evaluates
+    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to every peer
+    /// the node knows over `baken/member/1`. Ops that are already held or do not verify change
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Stopped`] when the node's runtime has stopped. [`NodeError::Store`] when
+    /// writing an op fails; the ops before it took effect, and handing the ops again retries.
+    pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_ops(ops) })
+            .await?
     }
 
     /// The handle of `agent`'s actor.

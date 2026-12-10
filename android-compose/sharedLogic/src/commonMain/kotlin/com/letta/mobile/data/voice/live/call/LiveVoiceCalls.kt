@@ -3,6 +3,8 @@ package com.letta.mobile.data.voice.live.call
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceTurnRef
 import com.letta.mobile.data.voice.audio.AudioPlayer
+import com.letta.mobile.data.voice.host.client.DeviceIntent
+import com.letta.mobile.data.voice.host.client.DeviceOwnership
 import com.letta.mobile.data.voice.host.client.VoiceRoute
 import com.letta.mobile.data.voice.live.LiveVoiceDriver
 import com.letta.mobile.data.voice.responder.VoiceConversationKey
@@ -38,7 +40,16 @@ class LiveVoiceCallRequest(
     val microphoneMuted: StateFlow<Boolean>,
     /** Wraps the call's speaker so the speaker mute applies; use it on the [AudioPlayer] given to the driver. */
     val speaker: (AudioPlayer) -> AudioPlayer,
+    /**
+     * The call's standing with the host's voice device: what it may do when the host answers that another device is active (an
+     * explicit start takes it over, a call the host's triage escalated to claims it only when it is free), and whether the host
+     * has accepted it as the holder yet.
+     */
+    val ownership: DeviceOwnership = DeviceOwnership.forCall(DeviceIntent.CLAIM),
 ) {
+    /** What the call may do about the device; spent when the call starts. */
+    val deviceIntent: DeviceIntent get() = ownership.intent
+
     override fun toString(): String = "LiveVoiceCallRequest(seed=$seed)"
 }
 
@@ -66,4 +77,5 @@ class LiveVoiceCallHandle(
 ) {
     /** The coroutines that follow [driver]'s state; cancelled with the call. */
     val watchers: MutableList<kotlinx.coroutines.Job> = mutableListOf()
+
 }

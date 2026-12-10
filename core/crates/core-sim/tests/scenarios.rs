@@ -950,3 +950,71 @@ fn the_same_seed_and_steps_give_the_same_run() {
     };
     assert_eq!(digest(), digest());
 }
+
+/// log-v1 §9.8: a payload too large to travel inline reaches the replica by hash. The replica
+/// stores the entry with its payload missing (its `complete_seq` stops before it); bytes that do
+/// not hash to the entry are refused and leave it missing; the holder's bytes are attached, after
+/// which the replica's `complete_seq` passes the entry and its line folds like the holder's.
+#[test]
+fn s19_payload_by_hash() {
+    use core_log::blob::{Assembly, BlobMessage, FetchError, Step, attach, chunks, lookup};
+    use core_log::{AgentLog, StructuralJudge};
+
+    fn exchange(bytes: &[u8], entry: &core_store::StoredEntry) -> Result<Step, FetchError> {
+        let mut assembly = Assembly::new(entry);
+        let mut step = assembly.push(BlobMessage::Blob {
+            hash: entry.payload_hash,
+            len: bytes.len() as u64,
+        })?;
+        for chunk in chunks(bytes) {
+            step = assembly.push(chunk)?;
+        }
+        Ok(step)
+    }
+
+    run(19, &desktops(2), 1, |sim| async move {
+        members(&sim, &[2], &Policy::default());
+        sim.create_agent(1, AGENT).expect("genesis");
+        let big = vec![0x42_u8; core_log::MAX_INLINE_PAYLOAD + 1_024];
+        let put = sim
+            .file_put(1, AGENT, &[("conversations/conv-1/blobs/big.png", &big)])
+            .expect("put");
+        sim.quiesce().await;
+        let log = Sim::log_id(AGENT);
+        let missing = sim.with_store(2, |s| {
+            s.read(|t| core_log::blob::missing_payloads(t, &log))
+                .expect("missing")
+        });
+        assert_eq!(missing.len(), 1);
+        let entry = missing[0].clone();
+        assert_eq!(entry.entry_hash, put.hash);
+        let complete = |node| {
+            sim.with_store(node, |s| {
+                s.read(|t| t.segments(&log))
+                    .expect("segments")
+                    .iter()
+                    .filter_map(|seg| seg.complete_seq)
+                    .max()
+            })
+        };
+        assert_eq!(complete(2), Some(put.seq - 1));
+
+        let bytes = sim
+            .with_store(1, |s| s.read(|t| lookup(t, &entry.payload_hash)))
+            .expect("lookup")
+            .expect("the holder serves its payload");
+        let mut forged = bytes.clone();
+        forged[7] ^= 1;
+        assert_eq!(exchange(&forged, &entry), Err(FetchError::HashMismatch));
+        let Ok(Step::Done(verified)) = exchange(&bytes, &entry) else {
+            panic!("the holder's bytes verify")
+        };
+        sim.with_store(2, |s| {
+            s.write(|t| attach(&AgentLog::new(log, &StructuralJudge), t, &entry, verified))
+                .expect("attach")
+        });
+        assert_eq!(complete(2), complete(1));
+        assert_eq!(sim.materialize(2, AGENT), sim.materialize(1, AGENT));
+        sim.check();
+    });
+}
