@@ -9,15 +9,17 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
-/** What the platform reports while a core node runs. */
+/**
+ * What the platform reports while a core node runs. Both flows are required: whatever starts a
+ * node passes its platform's real signals, so the node always hears its foreground and network.
+ */
 class PlatformSignals(
     /** True while the app is in the foreground. */
-    val foreground: Flow<Boolean> = emptyFlow(),
+    val foreground: Flow<Boolean>,
     /** One value per connectivity change the platform sees. */
-    val networkChanges: Flow<Unit> = emptyFlow(),
+    val networkChanges: Flow<Unit>,
 )
 
 /**

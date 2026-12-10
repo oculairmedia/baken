@@ -1,21 +1,59 @@
 package com.letta.mobile.data.node.core
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /**
- * The desktop's [PlatformSignals] for the core node.
+ * What the desktop's main window reports of itself for the core's foreground: whether the shell
+ * shows it ([shown] is false while it is hidden to the tray or not yet shown), whether it is
+ * [minimized], and whether it has keyboard focus ([focused]).
+ */
+class DesktopWindowPresence(
+    val shown: Flow<Boolean>,
+    val minimized: Flow<Boolean>,
+    val focused: Flow<Boolean>,
+) {
+    /** In the foreground while shown and not minimized, or while focused: only a window on screen takes focus. */
+    internal fun foreground(): Flow<Boolean> =
+        combine(shown, minimized, focused) { shown, minimized, focused -> focused || (shown && !minimized) }
+}
+
+/**
+ * The desktop's [PlatformSignals] for the core node ([signals]).
+ *
+ * The foreground follows the main window the shell [attach]es: hidden to the tray, minimized or not
+ * yet shown is background ([DesktopWindowPresence]). Nothing is reported before a window is
+ * attached, a newly attached window takes over from the last, and repeats are not reported.
  *
  * Every change of [connectivity] after its first reading is a network change, so the node's Iroh
  * endpoint re-probes its paths at once instead of waiting for a timeout. Unknown readings (null)
- * are skipped. A desktop app keeps running when its window is hidden or in the tray, so the node is
- * always in the foreground.
+ * are skipped.
  */
-fun desktopPlatformSignals(connectivity: Flow<Boolean?>): PlatformSignals = PlatformSignals(
-    foreground = flowOf(true),
-    networkChanges = connectivity.filterNotNull().distinctUntilChanged().drop(1).map { },
-)
+class DesktopPlatformSignals(connectivity: Flow<Boolean?>) {
+    private val window = MutableStateFlow<DesktopWindowPresence?>(null)
+
+    /** What the core node hears. Each collection starts from the current window. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val signals: PlatformSignals = PlatformSignals(
+        foreground = window.flatMapLatest { it?.foreground() ?: emptyFlow() }.distinctUntilChanged(),
+        networkChanges = connectivity.filterNotNull().distinctUntilChanged().drop(1).map { },
+    )
+
+    /** Makes [presence] the main window the foreground follows. */
+    fun attach(presence: DesktopWindowPresence) {
+        window.value = presence
+    }
+
+    /** Stops following [presence] when it is still the main window; the last foreground reported stands. */
+    fun detach(presence: DesktopWindowPresence) {
+        window.compareAndSet(presence, null)
+    }
+}
