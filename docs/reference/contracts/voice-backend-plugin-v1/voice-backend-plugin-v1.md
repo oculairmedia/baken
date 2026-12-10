@@ -557,12 +557,17 @@ its language model lives in the plugin**.
   plugin's decisions, so they compare backends only together with `timing.speech_boundaries`.
 - **`context_too_large`** is detected by neither backend today (sections 6 and 8).
 
-## 11. Registration (informative; stage 2 owns it)
+## 11. Registration (host side, stage 2)
 
-A plugin is registered by host configuration: `{name, endpoint, manifest?}` (the endpoint is loopback). `manifest` is optional
-because the handshake returns it; a configured manifest is only a preflight cache and `hello.ack` wins. Swapping backends is a
-configuration change plus a restart. No host or client code names a backend, and no backend-specific constant (context size, sample
-rate, frame) lives in host code.
+A plugin is registered by host configuration: `{name, endpoint, kind?, contract_version?}`. The endpoint is loopback (`ws://127.0.0.1:<port>/voice-backend/v1`),
+`kind` is `contract` (default) or, until stage 3, `legacy_realtime` (the existing PersonaPlex adapter behind the host's translating shim), and
+`contract_version` is the version the host expects (1). The manifest is not configured: the handshake returns it and the host reads it
+from there. The host selects one registered backend by name. On the host: `BAKEN_VOICE_BACKEND` names the selection (default `personaplex`),
+`BAKEN_VOICE_BACKENDS` is a JSON array of entries that adds to (or, by name, replaces) the built-in `personaplex` entry, and
+`LETTA_VOICE_LIVE_URL` still points that built-in entry (default `ws://127.0.0.1:8999/v1/realtime`). A host with none of these set has no live
+voice, as before. Swapping backends is a configuration change plus a restart. No host or client code names a backend, and no backend-specific
+constant (context size, sample rate, frame) lives in host code: the relay reads the manifest the plugin returned. The host records
+every plugin stage stamp (`speech_start` through `ended`) into its voice telemetry as one `VoiceBackend/live.stage` event per stage per call.
 
 ## 12. Fixtures
 
