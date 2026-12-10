@@ -14,7 +14,7 @@ import com.letta.mobile.data.node.placement.InputAdmission
  * running now; with none (or one that has stopped) every input is admitted, as on a node without a core. Any other
  * failure of the core refuses the input as unavailable, so a node never runs a turn its core could not vouch for.
  */
-class CorePlacementGate(private val core: () -> CoreNodeHandle?) : AgentPlacementGate {
+class CorePlacementGate(private val core: () -> CoreNodeAgentControl?) : AgentPlacementGate {
     /** Admits an input for [agent] unless the core's gate for it reads anything but `active`. */
     override suspend fun admission(agent: AgentId): InputAdmission {
         val handle = core() ?: return InputAdmission.Admit

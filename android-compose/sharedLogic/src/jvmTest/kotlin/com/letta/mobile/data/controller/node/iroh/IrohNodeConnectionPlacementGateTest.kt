@@ -1,15 +1,10 @@
 package com.letta.mobile.data.controller.node.iroh
 
-import com.letta.mobile.core.ffi.CatalogDocument
-import com.letta.mobile.core.ffi.CatalogEvent
 import com.letta.mobile.core.ffi.CoreException
-import com.letta.mobile.core.ffi.MembershipView
-import com.letta.mobile.core.ffi.NodeEvent
-import com.letta.mobile.core.ffi.NodeInfo
-import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.node.core.CoreNodeHandle
+import com.letta.mobile.data.node.core.CoreNodeAgentControl
+import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.placement.refusals
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -18,8 +13,6 @@ import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import java.io.File
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -59,21 +52,10 @@ class IrohNodeConnectionPlacementGateTest {
         .associateBy { it.getValue("name").jsonPrimitive.content }
 
     /** A core that answers [answer] for every agent; only the placement read is part of the gate. */
-    private class PlacementCore(var answer: () -> PlacementStatus?) : CoreNodeHandle {
+    private class PlacementCore(var answer: () -> PlacementStatus?) : CoreNodeAgentControl {
         override suspend fun placement(agent: AgentId): PlacementStatus? = answer()
-        override val isRunning: Boolean = true
-        override suspend fun start(): String = unused()
-        override suspend fun stop() = Unit
-        override suspend fun address(): PeerAddress = unused()
-        override suspend fun connect(peer: PeerAddress) = Unit
-        override suspend fun info(): NodeInfo = unused()
-        override suspend fun membership(): MembershipView = unused()
-        override suspend fun catalogDocuments(): List<CatalogDocument> = emptyList()
-        override suspend fun catalogViewJson(url: String): String = unused()
-        override fun membershipViews(): Flow<MembershipView> = emptyFlow()
-        override fun catalogEvents(): Flow<CatalogEvent> = emptyFlow()
-        override fun nodeEvents(): Flow<NodeEvent> = emptyFlow()
-        override fun close() = Unit
+        override suspend fun createAgent(agent: AgentId): Unit = unused()
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): Unit = unused()
 
         private fun unused(): Nothing =
             throw UnsupportedOperationException("the placement gate reads placement only")
@@ -95,7 +77,7 @@ class IrohNodeConnectionPlacementGateTest {
         )
 
     /** A turn host on the test's scheduler whose input passes [core]'s gate, as the node's composition builds it. */
-    private fun TestScope.gatedHost(core: CoreNodeHandle?): NodeTurnHost =
+    private fun TestScope.gatedHost(core: CoreNodeAgentControl?): NodeTurnHost =
         testTurnHost(placementRefusal = CorePlacementGate { core }.refusals())
 
     private suspend fun TestScope.send(wire: FakeNodeWire, frame: String) {
