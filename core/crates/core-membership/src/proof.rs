@@ -187,6 +187,16 @@ pub enum PushRefusal {
 }
 
 impl PushRefusal {
+    /// Why a push that left its pusher a non-member was refused: over budget when the budget ran
+    /// out first, otherwise for want of a proof.
+    const fn unadmitted(exhausted: bool) -> Self {
+        if exhausted {
+            Self::OverBudget
+        } else {
+            Self::MissingProof
+        }
+    }
+
     /// The stable code the fixtures use.
     #[must_use]
     pub const fn code(&self) -> &'static str {
@@ -217,20 +227,10 @@ pub fn verify_push<'a>(
     let mut budget =
         PushBudget::open(&log.evaluate().view, pusher, limits).map_err(|_| PushRefusal::Revoked)?;
     let mut copy = log.clone();
-    let mut exhausted = false;
-    for envelope in envelopes {
-        if budget.accept(&mut copy, envelope) == Err(PushError::Exhausted) {
-            exhausted = true;
-            break;
-        }
-    }
+    let exhausted = charge_all(&mut budget, &mut copy, envelopes);
     let evaluation = copy.evaluate();
     if !evaluation.view.is_member(&pusher) {
-        return Err(if exhausted {
-            PushRefusal::OverBudget
-        } else {
-            PushRefusal::MissingProof
-        });
+        return Err(PushRefusal::unadmitted(exhausted));
     }
     Ok(evaluation
         .linear_order
@@ -238,4 +238,16 @@ pub fn verify_push<'a>(
         .filter(|id| !log.contains(id))
         .filter_map(|id| copy.get(id).cloned())
         .collect())
+}
+
+/// Charges `envelopes` against `budget` in order, inserting what each decodes into `copy`, and stops
+/// at the first the budget cannot pay for; whether the budget ran out.
+fn charge_all<'a>(
+    budget: &mut PushBudget,
+    copy: &mut MembershipLog,
+    envelopes: impl IntoIterator<Item = &'a [u8]>,
+) -> bool {
+    envelopes
+        .into_iter()
+        .any(|envelope| budget.accept(copy, envelope) == Err(PushError::Exhausted))
 }

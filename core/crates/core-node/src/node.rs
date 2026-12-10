@@ -369,12 +369,7 @@ impl<S: Store + 'static> Inner<S> {
                 self.answer_push(peer, received);
             }
             Admission::Stranger => {
-                let envelopes = push.envelopes.iter().map(Vec::as_slice);
-                let limits = PushLimits::default();
-                if let Ok(received) =
-                    self.membership
-                        .receive_proof(peer, envelopes, &push.heads, limits)
-                {
+                if let Ok(received) = self.membership.receive_proof(peer, &push) {
                     self.answer_push(peer, received);
                 }
             }

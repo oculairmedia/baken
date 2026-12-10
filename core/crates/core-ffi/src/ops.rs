@@ -183,15 +183,14 @@ pub fn sign_add_member_op(
     issuer_secret_key: Vec<u8>,
     request: AddMemberRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
-    let key = key_of(&issuer_secret_key)?;
-    let constellation = op_id("constellation", &request.constellation)?;
-    let header = member_header(&key, constellation, &request.parents, request.ts_ms)?;
-    let payload = OpPayload::Add {
-        subject: parse_node_id(&request.subject)?,
-        caps: Preset::from(request.preset).capabilities(),
-        name: request.name,
-    };
-    signed_member_op(header, payload, &key)
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Add {
+            subject: parse_node_id(&request.subject)?,
+            caps: Preset::from(request.preset).capabilities(),
+            name: request.name,
+        })
+    })
 }
 
 /// Revokes a node: a revoke op issued by the admin whose key is `issuer_secret_key`. The core
@@ -207,14 +206,13 @@ pub fn sign_revoke(
     issuer_secret_key: Vec<u8>,
     request: RevokeRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
-    let key = key_of(&issuer_secret_key)?;
-    let constellation = op_id("constellation", &request.constellation)?;
-    let header = member_header(&key, constellation, &request.parents, request.ts_ms)?;
-    let payload = OpPayload::Revoke {
-        subject: parse_node_id(&request.subject)?,
-        reason: request.reason,
-    };
-    signed_member_op(header, payload, &key)
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Revoke {
+            subject: parse_node_id(&request.subject)?,
+            reason: request.reason,
+        })
+    })
 }
 
 /// Changes a member's capabilities: a grant op issued by the admin whose key is
@@ -229,15 +227,14 @@ pub fn sign_grant(
     issuer_secret_key: Vec<u8>,
     request: GrantRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
-    let key = key_of(&issuer_secret_key)?;
-    let constellation = op_id("constellation", &request.constellation)?;
-    let header = member_header(&key, constellation, &request.parents, request.ts_ms)?;
-    let payload = OpPayload::Grant {
-        subject: parse_node_id(&request.subject)?,
-        caps_add: capabilities(&request.caps_add)?,
-        caps_remove: capabilities(&request.caps_remove)?,
-    };
-    signed_member_op(header, payload, &key)
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Grant {
+            subject: parse_node_id(&request.subject)?,
+            caps_add: capabilities(&request.caps_add)?,
+            caps_remove: capabilities(&request.caps_remove)?,
+        })
+    })
 }
 
 /// Moves a member to a new key: a rotate op issued by the member whose key is
@@ -252,51 +249,64 @@ pub fn sign_rotate(
     new_secret_key: Vec<u8>,
     request: RotateRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
-    let key = key_of(&issuer_secret_key)?;
-    let new_key = key_of(&new_secret_key)?;
-    let constellation = op_id("constellation", &request.constellation)?;
-    let header = member_header(&key, constellation, &request.parents, request.ts_ms)?;
-    let payload = OpPayload::Rotate {
-        new_key: new_key.node_id(),
-        new_key_sig: rotate_proof(&new_key, &key.node_id(), &constellation),
-    };
-    signed_member_op(header, payload, &key)
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |key, constellation| {
+        let new_key = key_of(&new_secret_key)?;
+        Ok(OpPayload::Rotate {
+            new_key: new_key.node_id(),
+            new_key_sig: rotate_proof(&new_key, &key.node_id(), constellation),
+        })
+    })
 }
 
 fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
     parse_hex32(what, text).map(OpId::from_bytes)
 }
 
-/// The header of a non-genesis op issued by `key`.
-fn member_header(
-    key: &NodeKey,
-    constellation: OpId,
-    parents: &[String],
+/// Where a non-genesis op goes: its constellation and the issuer's heads (both hex), and its
+/// timestamp.
+struct OpPosition<'a> {
+    constellation: &'a str,
+    parents: &'a [String],
     ts_ms: u64,
-) -> Result<OpHeader, CoreError> {
-    let parents = parents
+}
+
+impl<'a> OpPosition<'a> {
+    const fn new(constellation: &'a str, parents: &'a [String], ts_ms: u64) -> Self {
+        Self {
+            constellation,
+            parents,
+            ts_ms,
+        }
+    }
+}
+
+/// Signs a non-genesis op at `at` with the key `issuer_secret_key`; `payload` builds the op's
+/// payload from that key and the constellation id. The key, the constellation and the parents are
+/// checked first, then the payload's own fields.
+fn sign_member_op(
+    issuer_secret_key: &[u8],
+    at: OpPosition<'_>,
+    payload: impl FnOnce(&NodeKey, &OpId) -> Result<OpPayload, CoreError>,
+) -> Result<SignedMembershipOp, CoreError> {
+    let key = key_of(issuer_secret_key)?;
+    let constellation = op_id("constellation", at.constellation)?;
+    let parents = at
+        .parents
         .iter()
         .map(|parent| op_id("parent", parent))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    Ok(OpHeader {
-        constellation: Some(constellation),
-        issuer: key.node_id(),
-        parents,
-        ts_ms,
-    })
-}
-
-fn signed_member_op(
-    header: OpHeader,
-    payload: OpPayload,
-    key: &NodeKey,
-) -> Result<SignedMembershipOp, CoreError> {
     let op = Op {
-        header,
-        payload,
+        header: OpHeader {
+            constellation: Some(constellation),
+            issuer: key.node_id(),
+            parents,
+            ts_ms: at.ts_ms,
+        },
+        payload: payload(&key, &constellation)?,
         extensions: BTreeMap::new(),
     };
-    signed(&op, key)
+    signed(&op, &key)
 }
 
 fn capabilities(names: &[String]) -> Result<CapSet, CoreError> {

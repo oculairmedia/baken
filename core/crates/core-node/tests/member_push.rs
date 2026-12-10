@@ -150,33 +150,49 @@ fn joiner_chain() -> Chain {
     chain
 }
 
-async fn start(
-    n: u8,
-    root: &tempfile::TempDir,
-    network: &InProcessNetwork,
-    chain: &Chain,
-    ops: Vec<SignedOp>,
-) -> Node<MemoryStore> {
-    let dir = root.path().join(format!("node{n}"));
-    std::fs::create_dir_all(dir.join("backend")).expect("backend");
-    let mut config = NodeConfig::new(
-        Arc::new(key(n)),
-        dir.join("backend"),
-        dir.join("data"),
-        chain.constellation(),
-        ops,
-    );
-    config.tick = Duration::from_millis(100);
-    let node = Node::start(
-        config,
-        Arc::new(MemoryStore::new()),
-        Arc::new(network.carrier(VerifiedPeer::Node(id(n)))),
-        Arc::new(IdleHost),
-    )
-    .await
-    .expect("start node");
-    network.serve(id(n), node.protocols());
-    node
+/// One test's nodes: their scratch directory and the in-process network they share.
+struct Bench {
+    root: tempfile::TempDir,
+    network: InProcessNetwork,
+}
+
+impl Bench {
+    fn new() -> Self {
+        Self {
+            root: tempfile::tempdir().expect("tempdir"),
+            network: InProcessNetwork::new(),
+        }
+    }
+
+    /// Starts node `n` holding `ops`, whose first is the genesis, and serves it on the network.
+    async fn start(&self, n: u8, ops: Vec<SignedOp>) -> Node<MemoryStore> {
+        let dir = self.root.path().join(format!("node{n}"));
+        std::fs::create_dir_all(dir.join("backend")).expect("backend");
+        let constellation = ops[0].id();
+        let mut config = NodeConfig::new(
+            Arc::new(key(n)),
+            dir.join("backend"),
+            dir.join("data"),
+            constellation,
+            ops,
+        );
+        config.tick = Duration::from_millis(100);
+        let node = Node::start(
+            config,
+            Arc::new(MemoryStore::new()),
+            Arc::new(self.carrier(n)),
+            Arc::new(IdleHost),
+        )
+        .await
+        .expect("start node");
+        self.network.serve(id(n), node.protocols());
+        node
+    }
+
+    /// A raw carrier dialling as node `n`.
+    fn carrier(&self, n: u8) -> InProcessCarrier {
+        self.network.carrier(VerifiedPeer::Node(id(n)))
+    }
 }
 
 /// The ops the node's store holds.
@@ -223,12 +239,11 @@ async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
+    let bench = Bench::new();
     let chain = joiner_chain();
     // The peer has not heard of the joiner's add; the joiner holds it.
-    let peer = start(PEER, &root, &network, &chain, chain.first(2)).await;
-    let joiner = start(JOINER, &root, &network, &chain, chain.first(3)).await;
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let joiner = bench.start(JOINER, chain.first(3)).await;
     assert!(!peer.membership().view().is_member(&id(JOINER)));
 
     joiner
@@ -241,17 +256,16 @@ async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
     })
     .await;
     assert_eq!(stored(&peer), 3, "the joiner's add is stored");
-    let stranger = network.carrier(VerifiedPeer::Node(id(JOINER)));
+    let stranger = bench.carrier(JOINER);
     assert!(!log_dial_refused(&stranger, &NodeAddr::new(id(PEER))).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_strangers_proof_push_is_accepted_before_the_dial_returns() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
+    let bench = Bench::new();
     let chain = joiner_chain();
-    let peer = start(PEER, &root, &network, &chain, chain.first(2)).await;
-    let joiner = network.carrier(VerifiedPeer::Node(id(JOINER)));
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let joiner = bench.carrier(JOINER);
     let target = NodeAddr::new(id(PEER));
     assert!(log_dial_refused(&joiner, &target).await);
 
@@ -271,11 +285,10 @@ async fn a_strangers_proof_push_is_accepted_before_the_dial_returns() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_strangers_push_without_a_proof_is_refused_and_nothing_is_stored() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
+    let bench = Bench::new();
     let chain = joiner_chain();
-    let peer = start(PEER, &root, &network, &chain, chain.first(2)).await;
-    let stranger = network.carrier(VerifiedPeer::Node(id(STRANGER)));
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let stranger = bench.carrier(STRANGER);
     let target = NodeAddr::new(id(PEER));
 
     // Valid ops, but they admit node 3, not the pusher.
@@ -292,8 +305,7 @@ async fn a_strangers_push_without_a_proof_is_refused_and_nothing_is_stored() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_push_past_the_budget_is_refused_and_a_members_is_taken_whole() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
+    let bench = Bench::new();
     // Genesis, the peer's add, 63 other adds, then the joiner's add: a 66-op proof, past the
     // 64-op budget.
     let mut chain = Chain::genesis();
@@ -310,10 +322,10 @@ async fn a_push_past_the_budget_is_refused_and_a_members_is_taken_whole() {
         proof_bundle(&log, &id(JOINER), PushLimits::default()),
         Err(ProofError::TooLarge)
     );
-    let peer = start(PEER, &root, &network, &chain, chain.first(2)).await;
+    let peer = bench.start(PEER, chain.first(2)).await;
     let target = NodeAddr::new(id(PEER));
 
-    let joiner = network.carrier(VerifiedPeer::Node(id(JOINER)));
+    let joiner = bench.carrier(JOINER);
     wire::send_one(&joiner, &target, MEMBER_ALPN, push_of(chain.envelopes()))
         .await
         .expect("the stream is admitted");
@@ -324,7 +336,7 @@ async fn a_push_past_the_budget_is_refused_and_a_members_is_taken_whole() {
     assert!(log_dial_refused(&joiner, &target).await);
 
     // The same ops from the admin, a member, are taken whole.
-    let admin = network.carrier(VerifiedPeer::Node(id(ADMIN)));
+    let admin = bench.carrier(ADMIN);
     wire::send_one(&admin, &target, MEMBER_ALPN, push_of(chain.envelopes()))
         .await
         .expect("the member's push is taken");
@@ -334,12 +346,11 @@ async fn a_push_past_the_budget_is_refused_and_a_members_is_taken_whole() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_revoked_node_is_refused_on_the_membership_protocol_and_the_log() {
-    let root = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
+    let bench = Bench::new();
     let mut chain = joiner_chain();
     chain.revoke(JOINER);
-    let peer = start(PEER, &root, &network, &chain, chain.ops.clone()).await;
-    let revoked = network.carrier(VerifiedPeer::Node(id(JOINER)));
+    let peer = bench.start(PEER, chain.ops.clone()).await;
+    let revoked = bench.carrier(JOINER);
     let target = NodeAddr::new(id(PEER));
 
     let pushed = wire::send_one(&revoked, &target, MEMBER_ALPN, push_of(chain.envelopes())).await;
