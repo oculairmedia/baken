@@ -25,9 +25,10 @@ MODES = ("qa", "delegation")
 
 
 class FakeAmphion:
-    def __init__(self, max_sessions: int = 1, user_asr: bool = False, ready_delay: float = 0.0, fail_start: str | None = None):
+    def __init__(self, max_sessions: int = 1, user_asr: bool = False, voices=VOICES, ready_delay: float = 0.0, fail_start: str | None = None):
         self.max_sessions = max_sessions
         self.user_asr = user_asr
+        self.voices = set(voices)
         self.ready_delay = ready_delay
         self.fail_start = fail_start         # free-text error to answer session.start with
         self.active = 0
@@ -103,7 +104,7 @@ class FakeAmphion:
             await ws.send(json.dumps({
                 "type": "session.ready", "mode": mode, "prompt_language": first.get("prompt_language", "en"),
                 "input_sample_rate": 16000, "output_sample_rate": 48000, "frame_ms": 80,
-                "voice": voice if voice in VOICES else "ts004-reference",     # silent fallback, as the real server
+                "voice": f"{voice}_en_ref_16k" if voice in self.voices else "ts004-reference",   # stem of the reference file; silent fallback
                 "model": "AmphionLive-1.0-4B", "user_asr": self.user_asr,
             }))
             async for message in ws:

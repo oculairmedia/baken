@@ -13,7 +13,6 @@ from amphion_plugin.audio import OggOpusToPcm16
 from tests.conformance import check_invariants, check_shapes
 from tests.conftest import Host, open_call, open_frame, opus_stream, silence_stream, PERSONA
 
-pytestmark = pytest.mark.asyncio
 
 
 async def test_handshake_manifest_is_honest(call, fake):

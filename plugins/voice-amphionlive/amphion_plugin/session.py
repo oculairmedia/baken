@@ -342,7 +342,10 @@ class Session:
             "voice": plan["voice"],
             "prompt_language": plan["locale"],
         }
-        await self.upstream.send(json.dumps(start, ensure_ascii=False))
+        try:
+            await self.upstream.send(json.dumps(start, ensure_ascii=False))
+        except websockets.ConnectionClosed:
+            pass        # AmphionLive refuses ("server full") by sending an error and closing before it reads session.start
         while True:
             try:
                 raw = await self.upstream.recv()
