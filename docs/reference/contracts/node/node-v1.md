@@ -39,9 +39,13 @@ two nodes never loop while a store is failing.
 
 - N-3 One access hook: the catalog's gate for `meridian/automerge-repo/1`; for every other ALPN, members of the current
   view (and the in-process shell) are admitted and others closed `4403 peer_not_allowed` before any handler runs;
-  `baken/member/1` is open to all (a joining device needs the ops).
+  `baken/member/1` admits every id the view has not tombstoned (a joining device pushes its proof there) and closes a
+  tombstoned one `4403 peer_not_allowed` (membership-v1 §7).
 - N-4 A node keeps a `baken/log/1` session with every peer it was told to connect to, redialling with exponential backoff
-  (200 ms to 30 s). Every frame received marks the peer heard; every failed dial is recorded (failover liveness).
+  (200 ms to 30 s). Every frame received marks the peer heard; every failed dial is recorded (failover liveness). When
+  the peer closes the dial `4403 peer_not_allowed`, the node pushes its membership proof bundle to it over
+  `baken/member/1` before the next redial (membership-v1 §7.4; nothing when it holds no proof or the proof exceeds the
+  push budget).
 
 ### 3.1 `baken/place/1` exchanges
 
@@ -57,10 +61,17 @@ two nodes never loop while a store is failing.
 
 ### 3.2 `baken/member/1`
 
-- N-7 Body `{0: 1, 1: [head bstr32…], 2: [op envelope bstr…]}`. The receiver inserts the ops (each verified on insert);
-  if the sender's heads miss any of its own heads, it pushes all its ops back. A node pushes all its ops when a log
-  session reports `MembershipDiffers`. New ops re-evaluate the view, republish the catalog policy and re-evaluate every
-  agent actor.
+- N-7 Body `{0: 1, 1: [head bstr32…], 2: [op envelope bstr…]}`. From an active member, the receiver inserts the ops
+  (each verified on insert); if the sender's heads miss any of its own heads, it pushes all its ops back. A node pushes
+  all its ops when a log session reports `MembershipDiffers`. New ops re-evaluate the view, republish the catalog policy
+  and re-evaluate every agent actor.
+
+  From an id with no status or a rotated-away key, the push is bounded (membership-v1 §7.4): each envelope is charged
+  against a fresh per-stream budget (64 ops, 64 KiB) before it is decoded, the ops read are evaluated on a copy of the
+  log, and they are inserted (and stored) only when the pusher is then active, after which the push is answered as a
+  member's. Otherwise the push is refused (`over_budget` or `missing_proof`) and nothing it carried is kept. The
+  receiver handles every push before it closes its end of the stream, so the dialler's write returns after the push
+  took effect or was refused.
 
 ### 3.3 `baken/blob/1`
 

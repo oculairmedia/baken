@@ -1,0 +1,118 @@
+{
+  "contract": "membership/member-push",
+  "version": "1",
+  "notes": "Bounded push from a non-member (membership-v1.md section 7.4). Ops use the notation of membership-eval-v1.json and are signed with the test keys. In each case the receiver holds `held`; `pusher` sends the envelopes of `push` in that order (an entry `raw:<hex>` is those bytes, not an op); `limits` override the defaults of 64 ops and 65536 envelope bytes. `expect.admitted` lists the ops the receiver adds, in linear order, after which the pusher is active; `expect.refused` is the refusal code, and a refused push adds nothing.",
+  "ops": [
+    {"op": "g", "kind": "genesis", "issuer": "N1", "caps_add": "preset:first_device", "catalog_root": "00000000000000000000000000000000"},
+    {"op": "a2", "kind": "add", "issuer": "N1", "parents": ["g"], "subject": "N2", "caps_add": "preset:phone"},
+    {"op": "a3", "kind": "add", "issuer": "N1", "parents": ["a2"], "subject": "N3", "caps_add": "preset:desktop_node"},
+    {"op": "p", "kind": "policy_set", "issuer": "N1", "parents": ["a2"], "policy": {"map": [[0, {"uint": 0}]]}},
+    {"op": "r9", "kind": "revoke", "issuer": "N1", "parents": ["a2"], "subject": "N9"},
+    {"op": "rot", "kind": "rotate", "issuer": "N2", "parents": ["a2"], "new_key": "N4"},
+    {"op": "r3", "kind": "revoke", "issuer": "N1", "parents": ["a3"], "subject": "N3"}
+  ],
+  "cases": [
+    {
+      "name": "the_proof_admits_the_joiner",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["g", "a2", "a3"],
+      "expect": {"admitted": ["a2", "a3"]}
+    },
+    {
+      "name": "the_proof_in_any_order",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["a3", "a2", "g"],
+      "expect": {"admitted": ["a2", "a3"]}
+    },
+    {
+      "name": "ops_after_the_proof_inside_the_budget_are_kept",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["g", "a2", "a3", "p"],
+      "expect": {"admitted": ["a2", "a3", "p"]}
+    },
+    {
+      "name": "the_receiver_already_holds_part_of_the_proof",
+      "held": ["g", "a2"],
+      "pusher": "N3",
+      "push": ["g", "a2", "a3"],
+      "expect": {"admitted": ["a3"]}
+    },
+    {
+      "name": "a_push_that_admits_someone_else",
+      "held": ["g"],
+      "pusher": "N4",
+      "push": ["g", "a2", "a3"],
+      "expect": {"refused": "missing_proof"}
+    },
+    {
+      "name": "an_empty_push",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": [],
+      "expect": {"refused": "missing_proof"}
+    },
+    {
+      "name": "a_push_that_revokes_its_pusher",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["g", "a2", "a3", "r3"],
+      "expect": {"refused": "missing_proof"}
+    },
+    {
+      "name": "the_op_budget_runs_out_before_the_proof",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["g", "a2", "a3"],
+      "limits": {"max_ops": 2},
+      "expect": {"refused": "over_budget"}
+    },
+    {
+      "name": "the_byte_budget_runs_out_before_the_proof",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["a2", "a3"],
+      "limits": {"max_bytes": 400},
+      "expect": {"refused": "over_budget"}
+    },
+    {
+      "name": "the_proof_fits_and_the_rest_is_not_read",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["a2", "a3", "p", "r9"],
+      "limits": {"max_ops": 2},
+      "expect": {"admitted": ["a2", "a3"]}
+    },
+    {
+      "name": "undecodable_envelopes_count_against_the_budget",
+      "held": ["g"],
+      "pusher": "N3",
+      "push": ["raw:00", "g", "a2", "a3"],
+      "limits": {"max_ops": 3},
+      "expect": {"refused": "over_budget"}
+    },
+    {
+      "name": "a_tombstoned_pusher",
+      "held": ["g", "a2", "r9"],
+      "pusher": "N9",
+      "push": ["g"],
+      "expect": {"refused": "revoked"}
+    },
+    {
+      "name": "a_rotated_away_key_holds_no_proof",
+      "held": ["g"],
+      "pusher": "N2",
+      "push": ["g", "a2", "rot"],
+      "expect": {"refused": "missing_proof"}
+    },
+    {
+      "name": "the_new_key_proves_itself_with_the_rotate",
+      "held": ["g"],
+      "pusher": "N4",
+      "push": ["g", "a2", "rot"],
+      "expect": {"admitted": ["a2", "rot"]}
+    }
+  ]
+}
