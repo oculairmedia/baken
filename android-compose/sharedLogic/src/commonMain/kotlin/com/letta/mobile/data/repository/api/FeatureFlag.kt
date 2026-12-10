@@ -5,7 +5,8 @@ package com.letta.mobile.data.repository.api
  * flipped. Read and written through [ISettingsRepository.getFeatureFlag] / [ISettingsRepository.setFeatureFlag],
  * so a new preview is one entry here rather than another getter/setter pair on every repository.
  *
- * [LIVE_PLUGIN_VIEWS] controls whether plugin elements may mount live views.
+ * [LIVE_PLUGIN_VIEWS] controls whether plugin elements may mount live views; [CORE_LIGHT_NODE]
+ * whether this device runs the Rust core as a light node.
  * Keep obsolete preferences out of this active switch registry.
  */
 enum class FeatureFlag(val preferenceKey: String, val defaultEnabled: Boolean) {
@@ -14,4 +15,10 @@ enum class FeatureFlag(val preferenceKey: String, val defaultEnabled: Boolean) {
      * default, so plugin elements draw their fallback cards until the owner turns it on.
      */
     LIVE_PLUGIN_VIEWS("plugins.live_views", defaultEnabled = false),
+
+    /**
+     * This device's "Core node" developer switch. Off by default; on, the app runs the Rust core
+     * beside its Kotlin paths as a light node that holds membership and replicas and runs no agents.
+     */
+    CORE_LIGHT_NODE("core.light_node", defaultEnabled = false),
 }

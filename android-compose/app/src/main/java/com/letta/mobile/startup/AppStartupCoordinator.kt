@@ -2,8 +2,11 @@ package com.letta.mobile.startup
 
 import android.app.Application
 import android.util.Log
+import com.letta.mobile.data.node.core.CoreNodeActivation
+import com.letta.mobile.data.settings.CoreNodeSettings
 import com.letta.mobile.di.DefaultDispatcher
 import com.letta.mobile.util.Telemetry
+import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -20,6 +23,9 @@ import javax.inject.Singleton
 class AppStartupCoordinator @Inject constructor(
     private val actions: AppStartupActions,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
+    /** The opt-in core node and its switch, resolved off the main thread once [start] runs (never during injection). */
+    private val coreNode: Lazy<CoreNodeActivation>,
+    private val coreNodeSettings: Lazy<CoreNodeSettings>,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
@@ -27,9 +33,12 @@ class AppStartupCoordinator @Inject constructor(
         scope.launch {
             runStartupTasks(application)
         }
-        // Its own coroutine: it follows the host until the process ends, so it must not hold up the tasks above.
+        // Their own coroutines: each follows until the process ends, so it must not hold up the tasks above.
         scope.launch {
             runTask(AppStartupTask("follow host settings") { actions.followHostSettings() })
+        }
+        scope.launch {
+            runTask(AppStartupTask("follow core node opt-in") { coreNode.get().followOptIn(coreNodeSettings.get().optIn.current) })
         }
     }
 

@@ -7,10 +7,10 @@ import com.letta.mobile.data.settings.SettingsContribution
 import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
+import com.letta.mobile.data.settings.persistedSetting
+import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /**
  * The Settings page's way into the Plugins page, the same on every client:
@@ -46,14 +46,13 @@ fun inMemoryLiveViewsSetting(initial: Boolean = false): SettingValue<Boolean> {
 /**
  * This device's "Live plugin views" switch, persisted in [settings] under
  * [FeatureFlag.LIVE_PLUGIN_VIEWS]. On Android that is a DataStore preference. A write applies at
- * once and is saved on [scope].
+ * once and is saved on [scope]; a save that fails puts the switch back and is reported.
  */
 fun liveViewsSetting(settings: ISettingsRepository, scope: CoroutineScope): SettingValue<Boolean> {
     val flag = FeatureFlag.LIVE_PLUGIN_VIEWS
-    val value = MutableStateFlow(flag.defaultEnabled)
-    scope.launch { settings.getFeatureFlag(flag).collect { value.value = it } }
-    return SettingValue(value.asStateFlow()) { on ->
-        value.value = on
-        scope.launch { settings.setFeatureFlag(flag, on) }
-    }
+    return scope.persistedSetting(
+        initial = flag.defaultEnabled,
+        stored = settings.getFeatureFlag(flag),
+        onSaveFailed = { Telemetry.error("PluginsSettings", "liveViews.saveFailed", it) },
+    ) { settings.setFeatureFlag(flag, it) }
 }

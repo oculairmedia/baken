@@ -9,12 +9,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.letta.mobile.data.node.diagnostics.CoreDiagnostics
 import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
+import com.letta.mobile.data.settings.CoreNodeSettings
 import com.letta.mobile.data.settings.SettingsContribution
 import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
+import com.letta.mobile.data.settings.coreNodeOptInSection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * A device's opt-in core node in Settings: its switch in the Developer group and, while the node
+ * runs, the same read-only roster the desktop shows. Nothing when [settings] is null.
+ */
+@Composable
+fun rememberCoreNodeSettings(settings: CoreNodeSettings?): List<SettingsContribution> {
+    if (settings == null) return emptyList()
+    val enabled by settings.optIn.current.collectAsState()
+    val toggle = SettingsContribution(SettingsGroup.Developer, coreNodeOptInSection(enabled, settings.optIn::set))
+    return listOfNotNull(toggle, rememberCoreNodeDiagnostics(settings.diagnostics))
+}
 
 /** A read-only Settings section for an available diagnostic core, using the shared Settings rows. */
 @Composable

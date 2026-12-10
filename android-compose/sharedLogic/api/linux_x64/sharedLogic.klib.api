@@ -3000,6 +3000,7 @@ final enum class com.letta.mobile.data.push.policy/BackgroundPushPreference : ko
 }
 
 final enum class com.letta.mobile.data.repository.api/FeatureFlag : kotlin/Enum<com.letta.mobile.data.repository.api/FeatureFlag> { // com.letta.mobile.data.repository.api/FeatureFlag|null[0]
+    enum entry CORE_LIGHT_NODE // com.letta.mobile.data.repository.api/FeatureFlag.CORE_LIGHT_NODE|null[0]
     enum entry LIVE_PLUGIN_VIEWS // com.letta.mobile.data.repository.api/FeatureFlag.LIVE_PLUGIN_VIEWS|null[0]
 
     final val defaultEnabled // com.letta.mobile.data.repository.api/FeatureFlag.defaultEnabled|{}defaultEnabled[0]
@@ -6093,6 +6094,10 @@ abstract fun interface com.letta.mobile.data.model.provider.rpc/ProviderRpcTrans
 
 abstract fun interface com.letta.mobile.data.node.carrier/NodePeerAcceptor { // com.letta.mobile.data.node.carrier/NodePeerAcceptor|null[0]
     abstract suspend fun serve(com.letta.mobile.data.node.carrier/NodePeerLink) // com.letta.mobile.data.node.carrier/NodePeerAcceptor.serve|serve(com.letta.mobile.data.node.carrier.NodePeerLink){}[0]
+}
+
+abstract fun interface com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource { // com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource|null[0]
+    abstract suspend fun read(): com.letta.mobile.data.node.diagnostics/CoreDiagnostics // com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource.read|read(){}[0]
 }
 
 abstract fun interface com.letta.mobile.data.node.info/NodeInfoRpc { // com.letta.mobile.data.node.info/NodeInfoRpc|null[0]
@@ -57887,6 +57892,28 @@ final class com.letta.mobile.data.node.carrier/NodeSession { // com.letta.mobile
     }
 }
 
+final class com.letta.mobile.data.node.diagnostics/CoreDiagnostics { // com.letta.mobile.data.node.diagnostics/CoreDiagnostics|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics>) // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<com.letta.mobile.data.node.diagnostics.CoreMemberDiagnostics>){}[0]
+
+    final val constellationId // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.constellationId|{}constellationId[0]
+        final fun <get-constellationId>(): kotlin/String // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.constellationId.<get-constellationId>|<get-constellationId>(){}[0]
+    final val members // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.members|{}members[0]
+        final fun <get-members>(): kotlin.collections/List<com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics> // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.members.<get-members>|<get-members>(){}[0]
+    final val nodeId // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): kotlin/String // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+}
+
+final class com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics { // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics|null[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin/String) // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String){}[0]
+
+    final val name // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.name|{}name[0]
+        final fun <get-name>(): kotlin/String? // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.name.<get-name>|<get-name>(){}[0]
+    final val nodeId // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): kotlin/String // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+    final val status // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.status|{}status[0]
+        final fun <get-status>(): kotlin/String // com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics.status.<get-status>|<get-status>(){}[0]
+}
+
 final class com.letta.mobile.data.node.info/NodeCompatibility { // com.letta.mobile.data.node.info/NodeCompatibility|null[0]
     constructor <init>(com.letta.mobile.data.node.info/NodeInfo?, kotlin.collections/List<com.letta.mobile.data.node.info/NodeIncompatibility>) // com.letta.mobile.data.node.info/NodeCompatibility.<init>|<init>(com.letta.mobile.data.node.info.NodeInfo?;kotlin.collections.List<com.letta.mobile.data.node.info.NodeIncompatibility>){}[0]
 
@@ -67195,6 +67222,15 @@ final class com.letta.mobile.data.settings/ChatSettings { // com.letta.mobile.da
         final fun <get-openChatsOnCanvas>(): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean>? // com.letta.mobile.data.settings/ChatSettings.openChatsOnCanvas.<get-openChatsOnCanvas>|<get-openChatsOnCanvas>(){}[0]
     final val permissionMode // com.letta.mobile.data.settings/ChatSettings.permissionMode|{}permissionMode[0]
         final fun <get-permissionMode>(): com.letta.mobile.data.runtime/PermissionModeSettings? // com.letta.mobile.data.settings/ChatSettings.permissionMode.<get-permissionMode>|<get-permissionMode>(){}[0]
+}
+
+final class com.letta.mobile.data.settings/CoreNodeSettings { // com.letta.mobile.data.settings/CoreNodeSettings|null[0]
+    constructor <init>(com.letta.mobile.data.settings/SettingValue<kotlin/Boolean>, kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource?>) // com.letta.mobile.data.settings/CoreNodeSettings.<init>|<init>(com.letta.mobile.data.settings.SettingValue<kotlin.Boolean>;kotlinx.coroutines.flow.Flow<com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource?>){}[0]
+
+    final val diagnostics // com.letta.mobile.data.settings/CoreNodeSettings.diagnostics|{}diagnostics[0]
+        final fun <get-diagnostics>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource?> // com.letta.mobile.data.settings/CoreNodeSettings.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val optIn // com.letta.mobile.data.settings/CoreNodeSettings.optIn|{}optIn[0]
+        final fun <get-optIn>(): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean> // com.letta.mobile.data.settings/CoreNodeSettings.optIn.<get-optIn>|<get-optIn>(){}[0]
 }
 
 final class com.letta.mobile.data.settings/NotificationSettings { // com.letta.mobile.data.settings/NotificationSettings|null[0]
@@ -90555,6 +90591,8 @@ final const val com.letta.mobile.data.session/UNCONFIGURED_BACKEND_KEY // com.le
     final fun <get-UNCONFIGURED_BACKEND_KEY>(): kotlin/String // com.letta.mobile.data.session/UNCONFIGURED_BACKEND_KEY.<get-UNCONFIGURED_BACKEND_KEY>|<get-UNCONFIGURED_BACKEND_KEY>(){}[0]
 final const val com.letta.mobile.data.session/WEB_REMOTE_LETTA_ID_PREFIX // com.letta.mobile.data.session/WEB_REMOTE_LETTA_ID_PREFIX|{}WEB_REMOTE_LETTA_ID_PREFIX[0]
     final fun <get-WEB_REMOTE_LETTA_ID_PREFIX>(): kotlin/String // com.letta.mobile.data.session/WEB_REMOTE_LETTA_ID_PREFIX.<get-WEB_REMOTE_LETTA_ID_PREFIX>|<get-WEB_REMOTE_LETTA_ID_PREFIX>(){}[0]
+final const val com.letta.mobile.data.settings/CORE_NODE_OPT_IN_SECTION_KEY // com.letta.mobile.data.settings/CORE_NODE_OPT_IN_SECTION_KEY|{}CORE_NODE_OPT_IN_SECTION_KEY[0]
+    final fun <get-CORE_NODE_OPT_IN_SECTION_KEY>(): kotlin/String // com.letta.mobile.data.settings/CORE_NODE_OPT_IN_SECTION_KEY.<get-CORE_NODE_OPT_IN_SECTION_KEY>|<get-CORE_NODE_OPT_IN_SECTION_KEY>(){}[0]
 final const val com.letta.mobile.data.storage/OPEN_CHATS_ON_CANVAS_DEFAULT // com.letta.mobile.data.storage/OPEN_CHATS_ON_CANVAS_DEFAULT|{}OPEN_CHATS_ON_CANVAS_DEFAULT[0]
     final fun <get-OPEN_CHATS_ON_CANVAS_DEFAULT>(): kotlin/Boolean // com.letta.mobile.data.storage/OPEN_CHATS_ON_CANVAS_DEFAULT.<get-OPEN_CHATS_ON_CANVAS_DEFAULT>|<get-OPEN_CHATS_ON_CANVAS_DEFAULT>(){}[0]
 final const val com.letta.mobile.data.subagents/MAX_OPEN_SUBAGENT_VIEWS // com.letta.mobile.data.subagents/MAX_OPEN_SUBAGENT_VIEWS|{}MAX_OPEN_SUBAGENT_VIEWS[0]
@@ -91034,6 +91072,7 @@ final fun com.letta.mobile.data.model/lettaJson(kotlin/Function1<kotlinx.seriali
 final fun com.letta.mobile.data.model/parseAgentTodos(kotlin/String, kotlin/String): kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>? // com.letta.mobile.data.model/parseAgentTodos|parseAgentTodos(kotlin.String;kotlin.String){}[0]
 final fun com.letta.mobile.data.model/parseSkillEnvelope(kotlin/String?): com.letta.mobile.data.model/SkillEnvelopeInfo? // com.letta.mobile.data.model/parseSkillEnvelope|parseSkillEnvelope(kotlin.String?){}[0]
 final fun com.letta.mobile.data.model/themePresetNamed(kotlin/String?): com.letta.mobile.data.model/ThemePreset // com.letta.mobile.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
+final fun com.letta.mobile.data.node.core/coreNodeOptInSetting(com.letta.mobile.data.repository.api/ISettingsRepository, kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.settings/SettingValue<kotlin/Boolean> // com.letta.mobile.data.node.core/coreNodeOptInSetting|coreNodeOptInSetting(com.letta.mobile.data.repository.api.ISettingsRepository;kotlinx.coroutines.CoroutineScope){}[0]
 final fun com.letta.mobile.data.notify/notificationKeyOnHost(kotlin/String, com.letta.mobile.data.notify/NotificationHost?): kotlin/String // com.letta.mobile.data.notify/notificationKeyOnHost|notificationKeyOnHost(kotlin.String;com.letta.mobile.data.notify.NotificationHost?){}[0]
 final fun com.letta.mobile.data.pairing.join/browserDisplayName(kotlin/String): kotlin/String // com.letta.mobile.data.pairing.join/browserDisplayName|browserDisplayName(kotlin.String){}[0]
 final fun com.letta.mobile.data.pairing/isBrowserJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing/isBrowserJoinCode|isBrowserJoinCode(kotlin.String){}[0]
@@ -91075,6 +91114,7 @@ final fun com.letta.mobile.data.session.graph/hostServedKind(com.letta.mobile.da
 final fun com.letta.mobile.data.session.graph/unservedBrowserSessionStatus(com.letta.mobile.data.model/LettaConfig): com.letta.mobile.data.model/BackendConnectionStatus? // com.letta.mobile.data.session.graph/unservedBrowserSessionStatus|unservedBrowserSessionStatus(com.letta.mobile.data.model.LettaConfig){}[0]
 final fun com.letta.mobile.data.session.graph/webSessionCapabilities(com.letta.mobile.data.model/LettaConfig): com.letta.mobile.data.backend/SessionCapabilities // com.letta.mobile.data.session.graph/webSessionCapabilities|webSessionCapabilities(com.letta.mobile.data.model.LettaConfig){}[0]
 final fun com.letta.mobile.data.session/remoteLettaBackendDescriptor(com.letta.mobile.data.model/LettaConfig?, kotlin/String, kotlin/String = ...): com.letta.mobile.runtime/BackendDescriptor // com.letta.mobile.data.session/remoteLettaBackendDescriptor|remoteLettaBackendDescriptor(com.letta.mobile.data.model.LettaConfig?;kotlin.String;kotlin.String){}[0]
+final fun com.letta.mobile.data.settings/coreNodeOptInSection(kotlin/Boolean, kotlin/Function1<kotlin/Boolean, kotlin/Unit>): com.letta.mobile.data.settings/SettingsSectionModel // com.letta.mobile.data.settings/coreNodeOptInSection|coreNodeOptInSection(kotlin.Boolean;kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
 final fun com.letta.mobile.data.settings/hostAppearanceSettings(com.letta.mobile.data.shellstate/HostAppearance, kotlinx.coroutines/CoroutineScope, kotlin/Boolean = ...): com.letta.mobile.data.settings/AppearanceSettings // com.letta.mobile.data.settings/hostAppearanceSettings|hostAppearanceSettings(com.letta.mobile.data.shellstate.HostAppearance;kotlinx.coroutines.CoroutineScope;kotlin.Boolean){}[0]
 final fun com.letta.mobile.data.shell/initialCurrentFocus(com.letta.mobile.data.shell/CurrentFocusInputs): com.letta.mobile.data.shell/CurrentFocusSnapshot // com.letta.mobile.data.shell/initialCurrentFocus|initialCurrentFocus(com.letta.mobile.data.shell.CurrentFocusInputs){}[0]
 final fun com.letta.mobile.data.shellstate.channel/channelShellStateLink(com.letta.mobile.data.transport.api/IChannelTransport): com.letta.mobile.data.shellstate.shared/ShellStateLink // com.letta.mobile.data.shellstate.channel/channelShellStateLink|channelShellStateLink(com.letta.mobile.data.transport.api.IChannelTransport){}[0]
