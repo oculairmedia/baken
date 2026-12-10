@@ -51,7 +51,7 @@ class NodeCarrierEndpoint(
     val stop: suspend () -> Unit,
     /**
      * Drops the transport under every open link without a close from either end, as a lost connection does. Null only
-     * for a carrier whose transport a test cannot drop; its test says why, and the suite skips only the loss test.
+     * for a carrier whose transport a test cannot drop; its test overrides the suite's loss test to skip it, saying why.
      */
     val sever: (suspend () -> Unit)? = null,
 )
@@ -148,15 +148,16 @@ abstract class NodeCarrierContractSuite {
         }
     }
 
+    /** A carrier whose transport a test cannot drop overrides this to skip it, with the reason, rather than pass it. */
     @Test
-    fun aTransportLossIsLost() {
+    open fun aTransportLossIsLost() {
         val nodeEnd = CompletableDeferred<NodePeerLink>()
         val node = NodePeerAcceptor { link ->
             nodeEnd.complete(link)
             link.control.collect { }
         }
         onCarrier(node) { endpoint, _ ->
-            val sever = endpoint.sever ?: return@onCarrier
+            val sever = endpoint.sever ?: fail("a carrier with no sever must override aTransportLossIsLost to skip it")
             val link = endpoint.carrier.dial(endpoint.address)
             link.sendControl(syncFrame())
             val nodeLink = nodeEnd.await()

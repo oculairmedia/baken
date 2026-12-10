@@ -6,6 +6,7 @@ import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
 import com.letta.mobile.data.transport.iroh.IrohDiagnostics
 import com.letta.mobile.data.transport.iroh.awaitDirectAddresses
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.release
 import computer.iroh.Endpoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -14,22 +15,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /*
- * Every endpoint here binds through the loopback suites' bindLoopbackEndpoint: relays disabled, the minimal preset (no
- * n0 address lookup or publishing) and a direct address before it is used. A dial names the peer's loopback sockets,
- * so nothing leaves this machine and no step waits on a lookup.
+ * Every endpoint here binds through the loopback suites' bindLoopbackEndpoint: the loopback interface, relays disabled,
+ * the minimal preset (no n0 address lookup or publishing) and a direct address before it is used. A dial names the
+ * peer's loopback sockets only, so nothing leaves 127.0.0.1 and no step waits on a lookup.
  */
 
-/** Shuts [endpoint] down and releases it, ignoring failures. */
-internal suspend fun Endpoint.release() {
-    runCatching { shutdown() }
-    runCatching { close() }
-}
-
-/** The short dial form of [endpoint] (`<node id hex>@host:port,...`), preferring loopback sockets. */
+/** The short dial form of [endpoint] (`<node id hex>@127.0.0.1:port`): its loopback sockets, which it must report. */
 internal suspend fun shortAddress(endpoint: Endpoint, nodeHex: String = IrohDiagnostics.endpointIdHex(endpoint.id())): NodeAddress {
     val sockets = awaitDirectAddresses(endpoint)
     val loopback = sockets.filter { it.startsWith("127.") || it.startsWith("[::1]") }
-    return NodeAddress("$nodeHex@${loopback.ifEmpty { sockets }.joinToString(",")}")
+    check(loopback.isNotEmpty()) { "a loopback suite endpoint reports no loopback socket, only $sockets" }
+    return NodeAddress("$nodeHex@${loopback.joinToString(",")}")
 }
 
 /**

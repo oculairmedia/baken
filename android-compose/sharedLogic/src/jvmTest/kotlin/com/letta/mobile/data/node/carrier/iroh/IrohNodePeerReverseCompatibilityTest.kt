@@ -9,6 +9,7 @@ import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.release
 import computer.iroh.Endpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,7 +46,8 @@ import kotlinx.serialization.json.putJsonObject
  * `admin_rpc_stream` frames arrive before its response and whose early stop reaches the node as `admin_rpc_cancel`
  * carrying the call's `request_id`, followed by the finished send half.
  *
- * Real QUIC on loopback only (relays disabled, no address lookup), so it runs in the default `:sharedLogic:jvmTest`.
+ * Real QUIC over 127.0.0.1 only (both ends bind the loopback interface, relays disabled, no address lookup), so it runs
+ * in the default `:sharedLogic:jvmTest`.
  */
 class IrohNodePeerReverseCompatibilityTest {
     @Test

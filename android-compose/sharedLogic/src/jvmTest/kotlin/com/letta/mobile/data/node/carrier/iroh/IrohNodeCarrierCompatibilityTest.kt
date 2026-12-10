@@ -15,6 +15,7 @@ import com.letta.mobile.data.node.carrier.NodeSession
 import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
 import com.letta.mobile.data.transport.iroh.loopbackHostBinding
+import com.letta.mobile.data.transport.iroh.release
 import computer.iroh.Endpoint
 import java.util.UUID
 import kotlin.test.Test
@@ -37,8 +38,9 @@ import kotlinx.serialization.json.booleanOrNull
  * connections as Iroh carrier links): the carrier changes no frame, so the host accepts the session's `auth`,
  * answers `admin_rpc` on call lanes, refuses a wrong token, and sees a detach as an ordinary close.
  *
- * Real QUIC on loopback only: the host binds with relays disabled and the shell with no address lookup, so it runs in
- * the default `:sharedLogic:jvmTest`.
+ * Real QUIC over 127.0.0.1 only: the host and the shell both bind the loopback interface with relays disabled and no n0
+ * address publishing or lookup, and the shell dials the loopback socket the host's ticket names, so it runs in the
+ * default `:sharedLogic:jvmTest`.
  */
 class IrohNodeCarrierCompatibilityTest {
     @Test
