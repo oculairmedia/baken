@@ -1,0 +1,9 @@
+# Runtime
+websockets>=15,<18      # loopback WebSocket server (host side) and client (AmphionLive side)
+numpy>=2                # PCM handling, FIR decimator
+sphn==0.2.1             # Ogg Opus stream reader/writer (Rust, libopus); see the amphion_plugin package docstring, "Opus library"
+# Optional: exact token counting from the checkpoint's tokenizer.json (AMPHION_TOKENIZER_JSON)
+tokenizers>=0.20
+# Tests
+pytest>=9
+pytest-asyncio>=1.0
