@@ -19,6 +19,8 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.controller.node.link.NodeConnectionWire
 import com.letta.mobile.data.controller.node.link.DetachedNodeWire
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.teleport.TeleportResponder
+import com.letta.mobile.data.teleport.TeleportWire
 import com.letta.mobile.runtime.BackendId
 import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.runtime.RuntimeId
@@ -37,6 +39,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -143,6 +146,9 @@ class IrohNodeConnection internal constructor(
 
     /** A client's `remove_queue_item` / `resume_queue`, forwarded upstream. */
     private val queueControlRelay = IrohQueueControlRelay(controller)
+
+    /** Answers `teleport_*`; no node installs a teleport executor yet, so every answer is the truthful refusal. */
+    private val teleport = TeleportResponder(executor = null)
 
     private suspend fun writeControl(frame: String) {
         if (!controlOpen) return
@@ -663,6 +669,11 @@ class IrohNodeConnection internal constructor(
                         queueControlRelay.handle(frameJson)
                     }
                 }
+                in TeleportWire.COMMAND_TYPES -> ifAuthorized(requestId) {
+                    ifCapable(requestId, IrohPeerCapabilities.forProtocolCommand(type.orEmpty())) {
+                        answerTeleport(type.orEmpty(), requestId, frameJson)
+                    }
+                }
                 else -> """{"type":"error","message":"Unknown command type: $type"}"""
             }
         } catch (e: CancellationException) {
@@ -674,6 +685,33 @@ class IrohNodeConnection internal constructor(
         }
     }
 
+    /**
+     * A `teleport_*` frame of wire [type] (docs/reference/contracts/teleport-v1), answered from what this node can
+     * actually do; null when no answer goes out (a `teleport_failed` for a teleport the node does not know). A frame
+     * that does not fit its declaration is answered with an error carrying its [requestId] (T-6), so the client can
+     * match it, and never with any of the frame's text.
+     */
+    private suspend fun answerTeleport(type: String, requestId: String?, frameJson: String): String? {
+        val command = try {
+            TeleportWire.decodeCommand(frameJson)
+        } catch (_: SerializationException) {
+            Telemetry.event("IrohNode", "teleport.malformed", "remoteEndpointId" attr remoteEndpointId, "type" attr type)
+            return buildJsonObject {
+                put("type", "error")
+                requestId?.let { put("request_id", it) }
+                put("message", "invalid $type")
+            }.toString()
+        }
+        val answer = teleport.answer(command)?.let(TeleportWire::encodeFrame)
+        Telemetry.event(
+            "IrohNode", "teleport.answered",
+            "remoteEndpointId" attr remoteEndpointId,
+            "type" attr type,
+            "answer" attr (answer?.get("type")?.jsonPrimitive?.contentOrNull ?: "none"),
+        )
+        return answer?.toString()
+    }
+
     private suspend fun CoroutineScope.handleControlInput(
         frameJson: String,
         push: ViewerFrameSink,
@@ -683,6 +721,13 @@ class IrohNodeConnection internal constructor(
         val input = AppServerProtocol.json.decodeFromString(
             AppServerCommand.serializer(), frameJson,
         ) as AppServerCommand.Input
+        if (input.payload is AppServerInputPayload.TeleportContinue) {
+            // teleport-v1 R-4: only the target node continues a teleport, on its own runtime; a client never does,
+            // and relaying the payload would start an empty user turn.
+            return input.requestId?.let {
+                inputAcceptedFrame(it, input.runtime, TurnInputAcknowledgement.rejected(CLIENT_TELEPORT_CONTINUE_REJECTION))
+            }
+        }
         val message = firstUserMessage(input)
         val key = message?.clientMessageId?.let {
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
@@ -1153,7 +1198,7 @@ class IrohNodeConnection internal constructor(
         /** Control frames that address an agent and so are subject to the peer's agent scope. */
         private val AGENT_ADDRESSED_FRAME_TYPES = setOf(
             "runtime_start", "input", "sync", "abort_message", "remove_queue_item", "resume_queue",
-        )
+        ) + TeleportWire.COMMAND_TYPES
 
         internal fun advertisedCapabilities(router: AdminRpcRouter): List<String> = buildList {
             // letta-mobile-by4vm.50: ordered event_seq is a property of the connection's write path,
@@ -1171,6 +1216,10 @@ class IrohNodeConnection internal constructor(
          */
         internal const val SHUTDOWN_DRAIN_INPUT_REJECTION =
             "wrapper is shutting down; no new turns accepted — retry once it reconnects"
+
+        /** Why a client's `teleport_continue` input is refused: the target node sends it to its own runtime. */
+        internal const val CLIENT_TELEPORT_CONTINUE_REJECTION =
+            "teleport_continue is sent only by a teleport's target node to its own runtime"
         // Raised 5s -> 60s (P3): a heavy final turn (large tool_return, long
         // stop_reason flush) can legitimately still be draining when the control
         // channel closes; the old 5s cap cancelled those turns before their

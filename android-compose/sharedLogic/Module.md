@@ -785,6 +785,10 @@ The durable dispatch record also owns its latest authored todo snapshot. `withNa
 
 Swarm sessions, directory/history access and queued-delivery tracking. Sender labels are display metadata; device profiles, stable IDs and send attempts carry messaging relationships. Keep display labels distinct from peer identity and durable send provenance; bind network effects through [SwarmLink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.swarm/-swarm-link/index.html) and pending delivery through [SwarmOutbox](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.swarm/-swarm-outbox/index.html).
 
+# Package com.letta.mobile.data.teleport
+
+letta-code's `teleport_*` frames on Baken nodes, verbatim from the teleport-v1 contract (docs/reference/contracts/teleport-v1), and the node's truthful answer to them. Probe flags are true only for what an installed teleport executor guarantees for that conversation now; without one every request is refused and nothing is advertised. A request whose teleport the executor already knows gets that teleport's first outcome before anything else, so a client that resends it during or after a move learns how it ended. The continuation and client preferences stay raw JSON: a node relays a continuation, it never rewrites one.
+
 # Package com.letta.mobile.data.system1
 
 Optional System 1 decision/reflex contracts and turn interception. Auxiliary decisions degrade when unavailable rather than becoming a mandatory chat dependency. Keep the optional interceptor from becoming a requirement for ordinary chat; bind decisions through [System1DecisionEngine](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.system1/-system1-decision-engine/index.html) and backend calls through [System1Client](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.system1/-system1-client/index.html).
