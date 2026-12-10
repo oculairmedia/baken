@@ -47,9 +47,16 @@ class CoreIdentityProcess(
     private var job: Job? = null
     private var shuttingDown = false
     private val running = MutableStateFlow<CoreNodeHandle?>(null)
+    private val joinFlow = MutableStateFlow<ConstellationMembersSection?>(null)
 
     /** Published only after the native node starts with the host's existing identity. */
     val node: StateFlow<CoreNodeHandle?> = running.asStateFlow()
+
+    /**
+     * The constellation's devices over the bound node (its roster, and an admin's invite, admit and
+     * revoke, signed with the host's key), while it runs; null otherwise.
+     */
+    val members: StateFlow<ConstellationMembersSection?> = joinFlow.asStateFlow()
 
     /** Resolves the read-only diagnostics port only while the native handle is bound. */
     val diagnostics: Flow<CoreDiagnosticsSource?> = node.map { handle ->
@@ -104,10 +111,12 @@ class CoreIdentityProcess(
                 return log("diagnostic store does not contain the current identity")
             }
             running.value = handle
+            joinFlow.value = ConstellationMembersSection(CoreConstellationMembership(handle, FixedIrohSecretKeyStore(secret)), this)
             Telemetry.event(TAG, "identity.ready", "libraryLoadMs" attr loadTime.inWholeMilliseconds)
             log("ready libraryLoadMs=${loadTime.inWholeMilliseconds}")
             awaitCancellation()
         } finally {
+            joinFlow.value = null
             running.value = null
             withContext(NonCancellable) {
                 try {

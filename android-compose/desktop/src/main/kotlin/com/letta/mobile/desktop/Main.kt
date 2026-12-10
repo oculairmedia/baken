@@ -37,6 +37,7 @@ import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.memory.LocalMemoryGraphTunings
+import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.theme.LocalHighContrastPreference
@@ -197,6 +198,7 @@ private fun DesktopWindowContent(
         CompositionLocalProvider(
             LocalDensity provides rememberDesktopDensity(),
             LocalDesktopCoreIdentity provides coreIdentity,
+            LocalShellMembers provides coreIdentity?.members?.collectAsState()?.value?.model,
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,

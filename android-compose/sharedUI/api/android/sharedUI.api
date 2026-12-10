@@ -7633,6 +7633,7 @@ public final class com/letta/mobile/ui/settings/SettingsScope {
 	public final fun LinkRow (Lcom/letta/mobile/data/settings/SettingsRow$Link;Landroidx/compose/runtime/Composer;I)V
 	public final fun NoteRow (Lcom/letta/mobile/data/settings/SettingsRow$Note;Landroidx/compose/runtime/Composer;I)V
 	public final fun ProgressRow (Lcom/letta/mobile/data/settings/SettingsRow$Progress;Landroidx/compose/runtime/Composer;I)V
+	public final fun QrRow (Lcom/letta/mobile/data/settings/SettingsRow$Qr;Landroidx/compose/runtime/Composer;I)V
 	public final fun StatusRow (Lcom/letta/mobile/data/settings/SettingsRow$Status;Landroidx/compose/runtime/Composer;I)V
 	public final fun TextFieldRow (Lcom/letta/mobile/data/settings/SettingsRow$Text;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public final fun ToggleRow (Lcom/letta/mobile/data/settings/SettingsRow$Toggle;Landroidx/compose/runtime/Composer;I)V
@@ -11371,6 +11372,10 @@ public final class com/letta/mobile/ui/shell/workspace/ShellLayoutControllerKt {
 	public static final fun getLocalShellLayoutAgentPort ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun rememberShellLayoutController (Lcom/letta/mobile/data/model/LettaConfig;Lcom/letta/mobile/data/storage/SecureSettingsStore;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/shell/workspace/ShellLayoutController;
 	public static final fun shellLayoutStore (Lcom/letta/mobile/data/model/LettaConfig;Lcom/letta/mobile/data/storage/SecureSettingsStore;)Lcom/letta/mobile/data/desktopshell/ShellLayoutStore;
+}
+
+public final class com/letta/mobile/ui/shell/workspace/ShellMembersModuleKt {
+	public static final fun getLocalShellMembers ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class com/letta/mobile/ui/shell/workspace/ShellMinimalHeader {

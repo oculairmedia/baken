@@ -1,0 +1,127 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.AddMemberRequest
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.MemberPreset
+import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.RevokeRequest
+import com.letta.mobile.core.ffi.SignedMembershipOp
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.core.ffi.signAddMemberOp
+import com.letta.mobile.core.ffi.signRevoke
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * [ConstellationMembership] over a running core [node]: the roster is the core's membership view,
+ * the invite is the node's own address, and admit and revoke sign their op with the node's key from
+ * [keys] (which must be the key the node runs with) over the node's current heads, then hand it to
+ * the node. The core evaluates each op; one it does not apply (this node is no admin, the last
+ * admin's revoke) changes nothing, and the call fails `CoreException.Refused`.
+ */
+class CoreConstellationMembership(
+    private val node: CoreNodeHandle,
+    private val keys: IrohSecretKeyStore,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) : ConstellationMembership {
+    override val roster: Flow<ConstellationRoster> = flow {
+        val self = CoreNodeId(node.address().nodeId)
+        emitAll(node.membershipViews().map { it.toRoster(self) })
+    }
+
+    override suspend fun invite(): Result<ConstellationInvite> = attempt {
+        val address = node.address()
+        ConstellationInvite(CoreNodeId(address.nodeId), address.toShareText(), node.membership().constellation)
+    }
+
+    override fun readJoiner(text: String): CoreNodeId? {
+        val trimmed = text.trim()
+        if (NODE_ID.matches(trimmed)) return CoreNodeId(trimmed.lowercase())
+        if (!trimmed.startsWith(ADDRESS_PREFIX)) return null
+        return try {
+            CoreNodeId(parsePeerAddress(trimmed).nodeId)
+        } catch (expected: CoreException) {
+            null
+        }
+    }
+
+    override suspend fun admit(joiner: CoreNodeId, name: String?, role: MemberRole): Result<Unit> = attempt {
+        change(joiner, MemberStatus.ACTIVE) { key, at ->
+            signAddMemberOp(key, AddMemberRequest(at.constellation, at.parents, joiner.hex, role.preset(), name, at.tsMs))
+        }
+    }
+
+    override suspend fun revoke(member: CoreNodeId): Result<Unit> = attempt {
+        change(member, MemberStatus.REVOKED) { key, at ->
+            signRevoke(key, RevokeRequest(at.constellation, at.parents, member.hex, reason = null, tsMs = at.tsMs))
+        }
+    }
+
+    /**
+     * Signs one op with [sign] over the node's current heads, hands it to the node, and fails
+     * `Refused` unless the node's view then gives [subject] the [status] the op sets.
+     */
+    private suspend fun change(subject: CoreNodeId, status: MemberStatus, sign: (ByteArray, OpPosition) -> SignedMembershipOp) {
+        val at = OpPosition(node.membership().constellation, node.membershipHeads(), nowMs().toULong())
+        node.addMembershipOps(listOf(sign(signingKey(), at).envelope))
+        node.membership().requireStatus(subject, status)
+    }
+
+    /** The key from [keys], once it is checked to be the key [node] runs with: an op signed by another key is no admin's. */
+    private suspend fun signingKey(): ByteArray {
+        val key = keys.loadOrCreate()
+        if (nodeIdOfSecretKey(key) != node.address().nodeId) throw CoreException.Refused("the signing key is not this node's key")
+        return key
+    }
+
+    /** Where an op goes: the constellation, the node's heads and the time. */
+    private class OpPosition(val constellation: String, val parents: List<String>, val tsMs: ULong)
+
+    private companion object {
+        val NODE_ID = Regex("[0-9a-fA-F]{64}")
+        const val ADDRESS_PREFIX = "baken-peer:"
+    }
+}
+
+/** The core's view as the join flow's roster, with [self] as this node. */
+internal fun MembershipView.toRoster(self: CoreNodeId): ConstellationRoster = ConstellationRoster(
+    constellation = constellation,
+    self = self,
+    members = members.map { member ->
+        ConstellationMember(CoreNodeId(member.nodeId), member.name, member.status.toState(), member.capabilities.toSet())
+    },
+)
+
+/** Fails `Refused` unless [node] has [status]: the core evaluated the op and did not apply it. */
+private fun MembershipView.requireStatus(node: CoreNodeId, status: MemberStatus) {
+    if (members.none { it.nodeId == node.hex && it.status == status }) {
+        throw CoreException.Refused("the membership view did not take the op")
+    }
+}
+
+private fun MemberStatus.toState(): MemberState = when (this) {
+    MemberStatus.ACTIVE -> MemberState.ACTIVE
+    MemberStatus.REVOKED -> MemberState.REVOKED
+    MemberStatus.ROTATED -> MemberState.ROTATED
+}
+
+private fun MemberRole.preset(): MemberPreset = when (this) {
+    MemberRole.DESKTOP -> MemberPreset.DesktopNode
+    MemberRole.PHONE -> MemberPreset.Phone(execution = false)
+    MemberRole.ALWAYS_ON -> MemberPreset.AlwaysOnLinux
+    MemberRole.READ_ONLY -> MemberPreset.ReadOnly
+}
+
+/** [block]'s value, or the core's or the key store's failure; cancellation is never caught. */
+private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (failure: CoreException) {
+    Result.failure(failure)
+} catch (failure: IOException) {
+    Result.failure(failure)
+}

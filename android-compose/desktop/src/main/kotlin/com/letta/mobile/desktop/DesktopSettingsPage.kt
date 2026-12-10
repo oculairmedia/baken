@@ -88,8 +88,10 @@ private fun desktopContributions(inputs: DesktopSettingsInputs, actions: Desktop
     LiveSystemInfo(actions.nucleus.onRefreshSystemInfo)
     val nucleus = inputs.nucleus
     val about = desktopAboutSections(nucleus, actions.nucleus, inputs.state.featureReadiness)
-    val coreDiagnostics = rememberCoreNodeDiagnostics(LocalDesktopCoreIdentity.current?.diagnostics)
-    return backend + listOf(
+    val core = LocalDesktopCoreIdentity.current
+    val coreDiagnostics = rememberCoreNodeDiagnostics(core?.diagnostics)
+    val members = core?.members?.collectAsState()?.value
+    return backend + listOfNotNull(members?.contribution) + listOf(
         SettingsContribution(SettingsGroup.Appearance, railSection(inputs.railRecencyDays, actions.onRailRecencyDaysChange)),
         SettingsContribution(SettingsGroup.Appearance, rememberSystemAppearance()),
         SettingsContribution(SettingsGroup.Notifications, desktopNotificationsSection(nucleus, actions.nucleus.onTestNotification)),

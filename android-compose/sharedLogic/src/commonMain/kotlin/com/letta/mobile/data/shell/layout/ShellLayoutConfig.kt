@@ -85,6 +85,13 @@ object ShellViews {
     val TASKS = RuntimeViewId("shell.tasks")
 
     /**
+     * The constellation's devices as this device's core node sees them: who is a member, and for an
+     * admin inviting a device, admitting it and revoking one. It names no object. A host without a
+     * core node shows it as unavailable. Not part of the default layout.
+     */
+    val MEMBERS = RuntimeViewId("shell.members")
+
+    /**
      * The pending secret request card: an agent asks for a secret and the person answers it in the
      * secure form this card opens. The shell mounts it itself, in a reserved place above the main
      * lane and only while a request is pending, so no layout (the person's or an agent's) places,

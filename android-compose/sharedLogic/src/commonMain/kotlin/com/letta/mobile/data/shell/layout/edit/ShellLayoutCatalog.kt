@@ -84,6 +84,11 @@ object ShellLayoutCatalog {
         "The notes the host shares with this device; the person opens one to read and edit it. " +
             "In either area a phone shows it over the chat.",
     )
+    private val members = ShellLayoutViewSpec(
+        ShellViews.MEMBERS,
+        "Devices",
+        "The constellation's devices; an admin invites, admits and revokes them here. Shown only where the host runs a core node.",
+    )
     private val sidePane =
         ShellLayoutViewSpec(ShellViews.SIDE_PANE, "Side pane", "The host's own side pane (the desktop's background tasks).")
 
@@ -123,14 +128,14 @@ object ShellLayoutCatalog {
             ShellLanes.MAIN,
             "Main area",
             "Beside the navigation; its modules share the width in a wide window, a phone shows the page alone.",
-            listOf(page, canvas, note, tasks, document, browser),
+            listOf(page, canvas, note, tasks, document, browser, members),
             maxSlots = 4,
         ),
         ShellLayoutLaneSpec(
             ShellLanes.SIDE,
             "Side area",
             "After the main area, each module at its own width; a canvas or tasks here shows only in a wide window.",
-            listOf(sidePane, canvas, note, tasks, document, browser),
+            listOf(sidePane, canvas, note, tasks, document, browser, members),
             maxSlots = 3,
         ),
         ShellLayoutLaneSpec(ShellLanes.HOME, "Home", "The Home page's sections, top to bottom.", homeViews, homeViews.size),
