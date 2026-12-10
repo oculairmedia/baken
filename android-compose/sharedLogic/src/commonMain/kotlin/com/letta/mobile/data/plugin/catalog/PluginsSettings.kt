@@ -7,10 +7,9 @@ import com.letta.mobile.data.settings.SettingsContribution
 import com.letta.mobile.data.settings.SettingsGroup
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsSectionModel
+import com.letta.mobile.data.settings.persistedSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /**
  * The Settings page's way into the Plugins page, the same on every client:
@@ -48,12 +47,7 @@ fun inMemoryLiveViewsSetting(initial: Boolean = false): SettingValue<Boolean> {
  * [FeatureFlag.LIVE_PLUGIN_VIEWS]. On Android that is a DataStore preference. A write applies at
  * once and is saved on [scope].
  */
-fun liveViewsSetting(settings: ISettingsRepository, scope: CoroutineScope): SettingValue<Boolean> {
-    val flag = FeatureFlag.LIVE_PLUGIN_VIEWS
-    val value = MutableStateFlow(flag.defaultEnabled)
-    scope.launch { settings.getFeatureFlag(flag).collect { value.value = it } }
-    return SettingValue(value.asStateFlow()) { on ->
-        value.value = on
-        scope.launch { settings.setFeatureFlag(flag, on) }
+fun liveViewsSetting(settings: ISettingsRepository, scope: CoroutineScope): SettingValue<Boolean> =
+    FeatureFlag.LIVE_PLUGIN_VIEWS.let { flag ->
+        persistedSetting(flag.defaultEnabled, settings.getFeatureFlag(flag), scope) { settings.setFeatureFlag(flag, it) }
     }
-}
