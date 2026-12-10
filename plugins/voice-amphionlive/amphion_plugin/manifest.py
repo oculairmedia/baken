@@ -1,0 +1,75 @@
+"""The capability manifest (contract section 3), built from what AmphionLive actually does."""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from . import PLUGIN_NAME, PLUGIN_VERSION
+from .config import Config
+
+#: AmphionLive's server-side cap on session.start ``instructions`` (layout.session_context).
+AMPHION_INSTRUCTIONS_MAX_CHARS = 12_000
+#: Characters kept free for the plugin's own framing around persona + context ("Prior chat..." header, role labels).
+FRAMING_OVERHEAD_CHARS = 1_000
+BUDGET_CHARS = AMPHION_INSTRUCTIONS_MAX_CHARS - FRAMING_OVERHEAD_CHARS
+CHARS_PER_TOKEN = 4.0
+BUDGET_TOKENS = int(BUDGET_CHARS / CHARS_PER_TOKEN)
+
+VOICES = ["serena", "vivian", "sohee", "ono_anna", "ryan"]  # model_serving/voices/*_ref_16k.wav
+DEFAULT_VOICE = "serena"
+LOCALES = ["en", "zh"]                                      # prompt_language choices
+DELEGATION_TOOL = "delegate_to_chat"
+
+#: The one stream shape the host speaks (BackendRules.kt ClientAudio.format): Ogg Opus mono at the live rate.
+AUDIO_IN_RATES = [16_000, 24_000, 48_000]
+AUDIO_OUT_RATES = [24_000, 48_000]
+
+
+def build_manifest(cfg: Config) -> dict:
+    manifest = {
+        "pipeline": "duplex",
+        "mode": "full_duplex",
+        "turn_taking": "native",
+        "barge_in": "native",
+        # --no-user-asr: AmphionLive sends no user text. "none" is outside the v1 closed set {partials, final}
+        # (gap 1 in the README); hosts read it as `unknown`, which they do not refuse for this field.
+        "user_asr": cfg.user_asr,
+        "timing": {"clock": "session_open_monotonic_ms", "speech_boundaries": "plugin_vad"},
+        "context": {
+            "max_tokens": BUDGET_TOKENS,
+            "max_chars": BUDGET_CHARS,
+            "tokenizer": {"family": "approximate", "approx_chars_per_token": CHARS_PER_TOKEN, "estimate_margin": 0.25},
+        },
+        "persona": {"max_chars": BUDGET_CHARS},
+        "audio_in": {
+            "formats": [{"codec": "opus_ogg", "sample_rate_hz": r, "channels": 1, "native": False} for r in AUDIO_IN_RATES],
+            "transport": "binary",
+            "max_event_bytes": 65_536,
+        },
+        "audio_out": {
+            "formats": [
+                {"codec": "opus_ogg", "sample_rate_hz": r, "channels": 1, "frame_samples": 960, "native": False}
+                for r in AUDIO_OUT_RATES
+            ],
+            "transport": "binary",
+            "max_event_bytes": 65_536,
+        },
+        "voices": {"presets": [{"id": v} for v in VOICES], "default": DEFAULT_VOICE},
+        "locales": LOCALES,
+        "limits": {"max_sessions": cfg.max_sessions, "setup_timeout_ms": cfg.setup_timeout_ms},
+        "extensions": {
+            "tools": {"delegation_tool": DELEGATION_TOOL, "accepts_progress": True},
+            "input_control": {"text_input": True, "seeded_opening": True},
+        },
+    }
+    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:10]
+    return {"revision": f"{PLUGIN_NAME}-{PLUGIN_VERSION}-{digest}", **manifest}
+
+
+def hello_ack(cfg: Config, version: int = 1) -> dict:
+    return {
+        "type": "hello.ack",
+        "contract_version": version,
+        "plugin": {"name": PLUGIN_NAME, "version": PLUGIN_VERSION},
+        "manifest": build_manifest(cfg),
+    }
