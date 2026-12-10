@@ -3,6 +3,8 @@ package com.letta.mobile.data.presence
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.Run
+import com.letta.mobile.data.runtime.TurnFailureNotices
+import com.letta.mobile.data.runtime.terminalReasonKind
 import com.letta.mobile.runtime.RunId
 import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeRunStatus
@@ -33,6 +35,8 @@ class ActiveTurnSession(
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
     private val openTools = mutableMapOf<Pair<ConversationId, ActiveTurnIdentity>, LinkedHashMap<String, String>>()
     private val observedAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
+    /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
+    private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
     private val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
     private val acknowledgedAnswers = mutableMapOf<Triple<ConversationId, ActiveTurnIdentity, String>, Boolean>()
     private val snapshots = MutableStateFlow<Map<ConversationId, ActiveTurnState>>(emptyMap())
@@ -67,15 +71,15 @@ class ActiveTurnSession(
                 }
             }
         }
-        if (readRuns != null) collectorJobs += watch(owner)
-        return owner
-    }
-
-    private fun watch(owner: ActiveTurnCoordinator) = scope.launch {
-        while (true) {
-            kotlinx.coroutines.delay(RECONCILE_INTERVAL_MS)
-            reconcileIfActive(owner)
+        if (readRuns != null) {
+            collectorJobs += scope.launch {
+                while (true) {
+                    kotlinx.coroutines.delay(RECONCILE_INTERVAL_MS)
+                    reconcileIfActive(owner)
+                }
+            }
         }
+        return owner
     }
 
     /** One session projection covers background turns even when no presentation is attached. */
@@ -95,20 +99,55 @@ class ActiveTurnSession(
         refresh(owner)
     }
 
-    /** Close only the captured identity and release its tool bookkeeping. */
+    /**
+     * Close only the captured identity and release its tool bookkeeping. [ActiveTurnTerminalKind.Detached] closes presence
+     * without retiring the identity: the host may still run that turn.
+     */
     fun terminate(conversationId: ConversationId, turn: ActiveTurnIdentity, kind: ActiveTurnTerminalKind) {
         owners[conversationId]?.let { owner ->
             owner.terminate(turn, kind)
             refresh(owner)
         }
         openTools.remove(conversationId to turn)
+        if (kind != ActiveTurnTerminalKind.Detached) hostFollowed.remove(conversationId to turn)
+    }
+
+    /**
+     * The host's record of one turn of [conversationId], keyed by its journal turn id, which is the sending client's logical
+     * run: a client's own prompt resolves to the identity its stream started, and a recycled server run never names an
+     * earlier turn. A running report starts the turn, or reopens the identity this owner detached from; while another turn
+     * runs here, a report of a different turn changes nothing (it is stale, or not this client's to show). The
+     * report's server run is bound when the report (re)starts the turn, when the turn has none yet, or when the turn is
+     * followed only through these reports; a live stream names its own runs. An ending report closes only that turn.
+     */
+    fun onHostTurn(conversationId: ConversationId, agentId: AgentId, report: ActiveTurnHostReport) {
+        kotlinx.atomicfu.locks.synchronized(lock) {
+            val (key, run) = report.keys() ?: return
+            if (!acceptsScope(conversationId, agentId)) return
+            val owner = owner(conversationId, agentId)
+            val known = observedAliases[conversationId to key]
+            report.ended?.let { ended ->
+                known?.let { turn -> terminate(conversationId, turn, ended) }
+                return
+            }
+            val current = owner.state.value
+            if (current.isRunning() && current.identity() != known) return
+            val turn = observedAliases.getOrPut(conversationId to key) { ActiveTurnIdentity(key, "runtime:$key") }
+            val scoped = conversationId to turn
+            val shown = matchesActiveTurn(current, turn)
+            if (bindsHostRun(shown, scoped in hostFollowed, scoped in serverRuns.value)) serverRuns.update { it + (scoped to run) }
+            owner.start(turn)
+            // A turn this record (re)starts has no live stream here; a retired identity stays retired either way.
+            if (!shown) hostFollowed += scoped
+            refresh(owner)
+        }
     }
 
     /** Uncorrelated frames never select a current identity on callback arrival. */
     fun onEvent(event: ActiveTurnRuntimeEvent) {
         kotlinx.atomicfu.locks.synchronized(lock) {
             val (conversationId, agentId, payload) = event
-            if (!acceptsEventScope(event)) return
+            if (!acceptsScope(conversationId, agentId)) return
             val run = event.runId?.value?.takeIf(String::isNotBlank) ?: return
             // The runtime draft exposes one run identity per turn; keep its namespace distinct from local sends.
             val turn = observedAliases[conversationId to run]
@@ -126,12 +165,12 @@ class ActiveTurnSession(
         }
     }
 
-    private fun acceptsEventScope(event: ActiveTurnRuntimeEvent): Boolean {
+    private fun acceptsScope(conversationId: ConversationId, agentId: AgentId): Boolean {
         return when {
             closed -> false
-            event.conversationId in deleted -> false
-            event.conversationId.value == com.letta.mobile.data.model.IdFormats.DEFAULT_CONVERSATION_ID -> false
-            else -> owners[event.conversationId]?.state?.value?.agentId?.let { it == event.agentId } ?: true
+            conversationId in deleted -> false
+            conversationId.value == com.letta.mobile.data.model.IdFormats.DEFAULT_CONVERSATION_ID -> false
+            else -> owners[conversationId]?.state?.value?.agentId?.let { it == agentId } ?: true
         }
     }
 
@@ -139,7 +178,7 @@ class ActiveTurnSession(
         val (conversationId, _, payload) = event
         val toolScope = conversationId to turn
         when (payload) {
-            is RuntimeEventPayload.RunLifecycleChanged -> lifecycle(event, turn, payload.status)
+            is RuntimeEventPayload.RunLifecycleChanged -> lifecycle(event, turn, payload)
             is RuntimeEventPayload.ToolCallObserved -> {
                 openTools.getOrPut(toolScope, ::linkedMapOf)[payload.toolCallId.value] = payload.toolName.value
                 owner.progress(turn, openTools.getValue(toolScope))
@@ -240,6 +279,19 @@ data class ActiveTurnRuntimeEvent(
     val serverRunId: RunId? = null,
 )
 
+/**
+ * The host's record of one turn, as the owner reads it.
+ * @property logicalRunId The journal's turn id: the sending client's logical run for the turn, never a server run.
+ * @property serverRunId The turn's newest server run: the run an abort names.
+ * @property ended Null while the host runs the turn, else how it ended; [ActiveTurnTerminalKind.Detached] when the host
+ *   stopped watching it.
+ */
+data class ActiveTurnHostReport(
+    val logicalRunId: RunId,
+    val serverRunId: RunId,
+    val ended: ActiveTurnTerminalKind?,
+)
+
 private fun acceptsProgress(current: ActiveTurnState, turn: ActiveTurnIdentity, payload: RuntimeEventPayload): Boolean {
     return payload is RuntimeEventPayload.RunLifecycleChanged || matchesActiveTurn(current, turn)
 }
@@ -249,13 +301,33 @@ private fun matchesActiveTurn(current: ActiveTurnState, turn: ActiveTurnIdentity
 }
 
 
-private fun ActiveTurnSession.lifecycle(event: ActiveTurnRuntimeEvent, turn: ActiveTurnIdentity, status: RuntimeRunStatus) {
-        val (conversationId, agentId) = event
-        when (status) {
-            RuntimeRunStatus.Started -> start(conversationId, agentId, turn)
-            RuntimeRunStatus.Running -> Unit
-            RuntimeRunStatus.Completed -> terminate(conversationId, turn, ActiveTurnTerminalKind.Finished)
-            RuntimeRunStatus.Failed -> terminate(conversationId, turn, ActiveTurnTerminalKind.Failed)
-            RuntimeRunStatus.Cancelled -> terminate(conversationId, turn, ActiveTurnTerminalKind.Cancelled)
-        }
+private fun ActiveTurnSession.lifecycle(
+    event: ActiveTurnRuntimeEvent,
+    turn: ActiveTurnIdentity,
+    change: RuntimeEventPayload.RunLifecycleChanged,
+) {
+    val (conversationId, agentId) = event
+    when (change.status) {
+        RuntimeRunStatus.Started -> start(conversationId, agentId, turn)
+        RuntimeRunStatus.Running -> Unit
+        RuntimeRunStatus.Completed -> terminate(conversationId, turn, ActiveTurnTerminalKind.Finished)
+        // This client lost its stream; the host keeps running the turn, so presence detaches instead of ending it.
+        RuntimeRunStatus.Failed -> terminate(
+            conversationId, turn,
+            if (change.lostConnection()) ActiveTurnTerminalKind.Detached else ActiveTurnTerminalKind.Failed,
+        )
+        RuntimeRunStatus.Cancelled -> terminate(conversationId, turn, ActiveTurnTerminalKind.Cancelled)
     }
+}
+
+/** The report's journal turn id and server run, when both are named. */
+private fun ActiveTurnHostReport.keys(): Pair<String, String>? =
+    logicalRunId.value.takeIf(String::isNotBlank)?.let { key -> serverRunId.value.takeIf(String::isNotBlank)?.let { key to it } }
+
+private fun ActiveTurnState.isRunning(): Boolean = identity()?.let { matchesActiveTurn(this, it) } == true
+
+/** A host report binds its run when it (re)starts the turn, the turn has no run yet, or only host reports follow it. */
+private fun bindsHostRun(shown: Boolean, hostFollowed: Boolean, bound: Boolean): Boolean = !shown || hostFollowed || !bound
+
+private fun RuntimeEventPayload.RunLifecycleChanged.lostConnection(): Boolean =
+    terminalReasonKind(reason) == TurnFailureNotices.CONNECTION_LOST_KIND

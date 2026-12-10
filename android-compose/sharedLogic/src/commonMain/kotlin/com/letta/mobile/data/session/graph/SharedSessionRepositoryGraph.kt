@@ -142,14 +142,7 @@ class SharedSessionRepositoryGraph(
             else -> listOf(runRepository.getRun(run))
         }
     })
-    private val detachTurns = channelTransport.activeTurnEvents
-        ?.observeTurns { draft, logical, server ->
-        val conversation = draft.conversationId ?: return@observeTurns
-        val agent = draft.agentId ?: return@observeTurns
-        activeTurns.onEvent(com.letta.mobile.data.presence.ActiveTurnRuntimeEvent(
-            com.letta.mobile.data.model.ConversationId(conversation.value), agent, draft.payload, logical, server,
-        ))
-    }
+    private val detachTurns = channelTransport.activeTurnEvents?.let { source -> bindSessionTurns(activeTurns, source) }
 
     /** Each conversation's latest context total, fed by [channelTransport]. */
     val contextTokenReadings: ContextTokenReadings = transportBound.contextTokenReadings

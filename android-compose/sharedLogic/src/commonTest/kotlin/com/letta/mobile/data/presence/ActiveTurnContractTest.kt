@@ -11,7 +11,7 @@ class ActiveTurnContractTest {
     @Test
     fun fixtureDecodesRoundTripsAndArbitratesEveryBoundary() {
         val cases = LettaJson.wire.decodeFromString<List<TurnCase>>(activeTurnContractText)
-        assertEquals(7, cases.size)
+        assertEquals(9, cases.size)
         cases.forEach { case ->
             var state = case.initial
             case.steps.forEachIndexed { index, step ->
