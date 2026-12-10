@@ -11,6 +11,7 @@ import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.data.model.AgentId
 import java.io.File
+import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -173,7 +174,14 @@ class CoreNodeActivationTest {
         }
     }
 
-    private class FakeHandle(private val id: String, private val status: MemberStatus) : CoreNodeHandle {
+    /**
+     * Members the tests don't call go to [unusedHandle], so the fake keeps compiling when
+     * [CoreNodeHandle] gains calls.
+     */
+    private class FakeHandle(
+        private val id: String,
+        private val status: MemberStatus,
+    ) : CoreNodeHandle by unusedHandle() {
         var stopped = false
         var closed = false
 
@@ -217,6 +225,11 @@ class CoreNodeActivationTest {
     }
 
     private companion object {
+        fun unusedHandle(): CoreNodeHandle = Proxy.newProxyInstance(
+            CoreNodeHandle::class.java.classLoader,
+            arrayOf(CoreNodeHandle::class.java),
+        ) { _, method, _ -> error("not used: ${method.name}") } as CoreNodeHandle
+
         val NODE_ID = "ab".repeat(32)
         val SECRET = ByteArray(32) { it.toByte() }
     }
