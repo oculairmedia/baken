@@ -43,7 +43,7 @@ object AgentAdminHandlers {
         // agent catalog. Completeness is the directory listing itself — never a
         // client agent.list .size. Absent store fails closed (same contract as
         // agent.context / block.list); no admin-HTTP / silent-0 fallback.
-        registerAgentCount(router, tiers.localBackendStore)
+        registerAgentCount(router, tiers, roster)
         registerAgentContext(router, tiers.localBackendStore)
     }
 
@@ -51,7 +51,7 @@ object AgentAdminHandlers {
     // agent returned below goes through [overlaid] and every write through the sidecar.
 
     private fun registerAgentList(router: AdminRpcRouter, tiers: NativeReadTiers, roster: HeldListCache?) {
-        router.register("agent.list") { params ->
+        router.registerScoped("agent.list") { params, context ->
             val limit = param(params, AdminParamKey("limit"))?.toLongOrNull()?.coerceAtLeast(1L)
             val offset = param(params, AdminParamKey("offset"))?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
             NativeAdmin.require(tiers.nativeClient, NativeAdminOp.AgentList) { c ->
@@ -64,9 +64,18 @@ object AgentAdminHandlers {
                 // is in-memory) and slice locally, preserving the admin RPC's
                 // limit/offset contract for both clients. With a roster cache
                 // the whole roster is fetched once and every page sliced from it.
+                //
+                // A device paired with an agent scope sees only those agents, so the scope is
+                // applied BEFORE the page is cut: its offsets index the scoped set, and a page is
+                // full until the scoped set runs out. (Cutting first and filtering after, as the
+                // router's AgentScopeGuard backstop does, served a scoped device a filtered slice
+                // of the unscoped order: usually an empty first page, which ends a client sweep.)
+                // Unscoped devices (null scope) take the same path as before.
+                val scope = context.authorizedAgentIds
                 val pageSize = limit ?: DEFAULT_AGENT_LIST_LIMIT
-                val window = (offset + pageSize).coerceAtMost(MAX_AGENT_LIST_FETCH)
-                val pageFrom = { agents: JsonArray -> pageOf(agents, offset, pageSize) }
+                // A scoped page can hold agents from anywhere in the roster, so its own fetch reads it whole.
+                val window = if (scope == null) (offset + pageSize).coerceAtMost(MAX_AGENT_LIST_FETCH) else MAX_AGENT_LIST_FETCH
+                val pageFrom = { agents: JsonArray -> pageOf(inScope(agents, scope), offset, pageSize) }
                 val page = if (roster != null) {
                     roster.serve(
                         fetchAll = { fetchAgents(c, MAX_AGENT_LIST_FETCH) },
@@ -99,6 +108,13 @@ object AgentAdminHandlers {
     /** [agent] cut to the `agent.list` slim-list-v1 fields; a row that is not an object passes untouched. */
     private fun listRow(agent: JsonElement): JsonElement =
         (agent as? JsonObject)?.let { row -> JsonObject(row.filterKeys(AGENT_LIST_FIELDS::contains)) } ?: agent
+
+    /**
+     * [agents] cut to the rows of [scope]; all of them for an unscoped device. A row that names no
+     * id is in no scope, so a scoped device never gets it.
+     */
+    private fun inScope(agents: JsonArray, scope: Set<String>?): JsonArray =
+        if (scope == null) agents else JsonArray(agents.filter { row -> agentIdOf(row)?.let { it in scope } == true })
 
     private fun pageOf(all: JsonArray, offset: Long, pageSize: Long): JsonArray =
         if (offset == 0L && all.size <= pageSize) all else JsonArray(all.drop(offset.toInt()).take(pageSize.toInt()))
@@ -235,16 +251,42 @@ object AgentAdminHandlers {
         target.write(id, metadata ?: return)
     }
 
-    private fun registerAgentCount(router: AdminRpcRouter, store: LocalBackendAdminStore?) {
+    private fun registerAgentCount(router: AdminRpcRouter, tiers: NativeReadTiers, roster: HeldListCache?) {
+        val store = tiers.localBackendStore
         if (store == null) {
             CapabilityUnavailable.register(router, setOf("agent.count"), service = "local_backend_store")
             return
         }
-        router.register("agent.count") { _ ->
-            val count = store.countAgents()
-                ?: adminError("agent.count could not read the local backend agent store")
-            JsonPrimitive(count)
+        router.registerScoped("agent.count") { _, context ->
+            val scope = context.authorizedAgentIds
+            if (scope == null) {
+                val count = store.countAgents()
+                    ?: adminError("agent.count could not read the local backend agent store")
+                JsonPrimitive(count)
+            } else {
+                JsonPrimitive(scopedAgentCount(tiers, roster, scope))
+            }
         }
+    }
+
+    /**
+     * A scoped device's roster size is the size of the roster `agent.list` serves it: the agents of
+     * [scope] the App Server lists (hidden and nonexistent ones are not), counted by identity from the same
+     * held read, never by probing agent files (a file name is not an agent id).
+     */
+    private suspend fun scopedAgentCount(tiers: NativeReadTiers, roster: HeldListCache?, scope: Set<String>): Int {
+        val scoped = { agents: JsonArray -> inScope(agents, scope) }
+        return NativeAdmin.require(tiers.nativeClient, NativeAdminOp.AgentList) { c ->
+            if (roster != null) {
+                roster.serve(
+                    fetchAll = { fetchAgents(c, MAX_AGENT_LIST_FETCH) },
+                    fromFull = scoped,
+                    fetchOwn = { fetchAgents(c, MAX_AGENT_LIST_FETCH)?.let(scoped) },
+                )
+            } else {
+                fetchAgents(c, MAX_AGENT_LIST_FETCH)?.let(scoped)
+            }
+        }.size
     }
 
     /**
