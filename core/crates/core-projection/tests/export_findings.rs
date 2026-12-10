@@ -104,12 +104,12 @@ fn an_unclassified_path_is_reported_once() {
     let root = temp.path();
     store.write(&Gitoxide, root).expect("write store");
     let strays = strays(&value, &store.agent);
-    for (path, _) in &strays {
-        write_file(root, path, b"stray\n").expect("write");
+    for stray in &strays {
+        write_file(root, &stray.path, b"stray\n").expect("write");
     }
     let expected: Vec<String> = strays
         .iter()
-        .map(|(_, finding)| finding.clone())
+        .map(|stray| stray.finding.clone())
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
@@ -134,35 +134,46 @@ fn an_unclassified_path_is_reported_once() {
     // Once per path, scan after scan; gone when the path is.
     exporter.scan().expect("rescan");
     assert_eq!(exporter.findings(), expected);
-    for (path, finding) in &strays {
-        remove_stray(root, path, finding);
+    for stray in &strays {
+        stray.remove(root);
     }
     exporter.scan().expect("scan after cleanup");
     assert!(exporter.findings().is_empty(), "{:?}", exporter.findings());
 }
 
-/// The fixture's unclassified paths for `agent`, each with the finding it must produce.
-fn strays(value: &Value, agent: &str) -> Vec<(String, String)> {
+/// A fixture path no rule classifies, and the finding it must produce.
+struct Stray {
+    path: String,
+    finding: String,
+}
+
+impl Stray {
+    /// Removes the path, or the whole directory its `U:<dir>/` finding names.
+    fn remove(&self, root: &Path) {
+        let dir = self
+            .finding
+            .strip_prefix("U:")
+            .and_then(|f| f.strip_suffix('/'));
+        let native = layout::to_native(root, dir.unwrap_or(&self.path));
+        if native.is_dir() {
+            std::fs::remove_dir_all(native).expect("remove dir");
+        } else if native.exists() {
+            std::fs::remove_file(native).expect("remove");
+        }
+    }
+}
+
+/// The fixture's unclassified paths for `agent`.
+fn strays(value: &Value, agent: &str) -> Vec<Stray> {
     value["unclassified"]
         .as_object()
         .expect("unclassified")
         .iter()
-        .map(|(path, finding)| {
-            let finding = finding.as_str().expect("finding");
-            (expand(path, agent), expand(finding, agent))
+        .map(|(path, finding)| Stray {
+            path: expand(path, agent),
+            finding: expand(finding.as_str().expect("finding"), agent),
         })
         .collect()
-}
-
-/// Removes a stray path, or the whole directory its `U:<dir>/` finding names.
-fn remove_stray(root: &Path, path: &str, finding: &str) {
-    let dir = finding.strip_prefix("U:").and_then(|f| f.strip_suffix('/'));
-    let native = layout::to_native(root, dir.unwrap_or(path));
-    if native.is_dir() {
-        std::fs::remove_dir_all(native).expect("remove dir");
-    } else if native.exists() {
-        std::fs::remove_file(native).expect("remove");
-    }
 }
 
 #[test]
