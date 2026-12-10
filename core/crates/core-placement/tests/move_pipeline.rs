@@ -460,6 +460,47 @@ fn the_target_aborts_on_mismatch_and_timeouts() {
     );
 }
 
+/// A checkpoint the holder wrote before gating can replicate after `prepared`; the source's own
+/// checkpoint, arriving later, is verified in its place, and the commit opens on it.
+/// Checks that materializing a matching state makes the target report `checkpoint` verified.
+fn assert_verifies(t: &mut MoveTarget, checkpoint: Pos, now: u64) {
+    assert_eq!(
+        t.handle(&TargetEvent::Materialized { matches: true }, now),
+        vec![TargetAction::SendVerified(checkpoint)]
+    );
+}
+
+/// Checks that a commit naming `checkpoint` makes the target write its epoch open.
+fn assert_commit_opens(t: &mut MoveTarget, seal: Pos, checkpoint: Pos, now: u64) {
+    let commit = TargetEvent::Commit { seal, checkpoint };
+    let open = TargetAction::WriteOpen {
+        prior_epoch: epoch(1, 1),
+        seal,
+    };
+    assert_eq!(t.handle(&commit, now), vec![open]);
+}
+
+#[test]
+fn a_later_checkpoint_supersedes_one_verified_before_the_commit() {
+    let prepare = Prepare {
+        log_id: log(),
+        from: epoch(1, 1),
+        proposed: epoch(2, 2),
+        store_format: 1,
+        runtime_parity: common::PARITY.into(),
+    };
+    let mut t = MoveTarget::new(prepare, 0);
+    let (early, own) = (pos(1, 1), pos(2, 2));
+    t.handle(&TargetEvent::CheckpointComplete(early), 1);
+    assert_verifies(&mut t, early, 2);
+    let again = t.handle(&TargetEvent::CheckpointComplete(early), 3);
+    assert!(again.is_empty(), "the verified checkpoint again is not new");
+    let later = t.handle(&TargetEvent::CheckpointComplete(own), 4);
+    assert_eq!(later, vec![TargetAction::Materialize { checkpoint: own }]);
+    assert_verifies(&mut t, own, 5);
+    assert_commit_opens(&mut t, pos(3, 3), own, 6);
+}
+
 #[test]
 fn prepare_checks_version_profiles_h1_and_replica() {
     let view = members().view();

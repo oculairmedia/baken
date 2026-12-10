@@ -1,7 +1,7 @@
 //! The node: one tokio runtime holding the store, membership, the catalog, the carrier with the
 //! node's protocols, the log hub and one actor per agent log.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -384,6 +384,28 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
+    /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
+    /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
+    /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
+    /// the push. A failed store write is returned after the ops before it take effect, so the host
+    /// can hand the ops again.
+    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let (fresh, failed) = match self.membership.insert(ops) {
+            Ok(fresh) => (fresh, None),
+            Err(failed) => (failed.fresh, Some(failed.error)),
+        };
+        if fresh {
+            self.membership_changed();
+            let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
+            peers.extend(lock(&self.heard).keys().copied());
+            peers.remove(&self.id);
+            for peer in peers {
+                self.push_members(peer);
+            }
+        }
+        failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
+    }
+
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
         self.heard(peer);
         let log_id = match &message {
@@ -457,10 +479,15 @@ fn open_membership<S: Store + 'static>(
         config.membership_ops.clone(),
         Arc::clone(store),
     )
-    .map_err(|error| match error {
+    .map_err(persist_error)
+}
+
+/// A membership store failure as a node error: the store's own error when the store failed.
+fn persist_error(error: core_membership::PersistError) -> NodeError {
+    match error {
         core_membership::PersistError::Store(store) => NodeError::Store(store),
         other => NodeError::Membership(other.to_string()),
-    })
+    }
 }
 
 /// Starts the catalog node on `runtime`, with a policy from the current membership view.
@@ -663,11 +690,14 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Creates `agent`'s log with this node as holder (genesis), exports its files and writes the
-    /// first checkpoint.
+    /// first checkpoint. When an earlier create here wrote the genesis but the runtime did not
+    /// start, creating again finishes it.
     ///
     /// # Errors
     ///
-    /// [`NodeError`] when the log exists or the export fails.
+    /// [`NodeError::Refused`] when the log already exists otherwise (held here, moving, or
+    /// another node's). [`NodeError::Runtime`] when the runtime does not start; the genesis stays
+    /// written, so creating again retries. Another [`NodeError`] when the export fails.
     pub async fn create_agent(&self, agent: &AgentId) -> Result<Pos, NodeError> {
         let handle = self.agent(agent);
         let agent = agent.clone();
@@ -677,6 +707,22 @@ impl<S: Store + 'static> Node<S> {
                 .await
         })
         .await?
+    }
+
+    /// Inserts membership ops the host hands the running node (for example an add op an admin
+    /// signed against [`Membership::heads`]). Returns whether any was new; a new op re-evaluates
+    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to every peer
+    /// the node knows over `baken/member/1`. Ops that are already held or do not verify change
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Stopped`] when the node's runtime has stopped. [`NodeError::Store`] when
+    /// writing an op fails; the ops before it took effect, and handing the ops again retries.
+    pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_ops(ops) })
+            .await?
     }
 
     /// The handle of `agent`'s actor.

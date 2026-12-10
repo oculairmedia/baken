@@ -348,6 +348,9 @@ impl<S: Store + 'static> Actor<S> {
     // ----- holding -----
 
     async fn create(&mut self, agent: AgentId) -> Result<Pos, NodeError> {
+        if let Some(record) = self.record() {
+            return self.create_again(&record).await;
+        }
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let open = EpochOpen {
@@ -369,6 +372,29 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
         self.become_holder().await
+    }
+
+    /// A create for a log this node already has. An earlier create here that wrote the genesis but
+    /// failed to take the holder role (the runtime did not start) left only the genesis, with this
+    /// node its claimant and nothing holding, moving or probing the agent: this create finishes
+    /// it. Any other existing log (held, moving, being probed, or another node's) is refused.
+    async fn create_again(&mut self, record: &PlacementRecord) -> Result<Pos, NodeError> {
+        let genesis_only_here = record.epoch.claimant == self.me() && record.tip.seq == 0;
+        let busy = [
+            self.holder.is_some(),
+            self.source.is_some(),
+            self.target.is_some(),
+            self.probe.is_some(),
+            self.claim.is_some(),
+        ]
+        .contains(&true);
+        if genesis_only_here && !busy {
+            return self.become_holder().await;
+        }
+        Err(NodeError::Refused(format!(
+            "agent {} already exists",
+            record.agent_id.as_str()
+        )))
     }
 
     /// Takes the holder role over the current canonical line: seeds the exporter with it, starts
@@ -1244,33 +1270,43 @@ impl<S: Store + 'static> Actor<S> {
         let Some(target) = &self.target else {
             return;
         };
+        let checkpoint_after = |seq: u64| {
+            self.tip_checkpoint(record, seq)
+                .map(TargetEvent::CheckpointComplete)
+        };
         let event = match target.machine.phase() {
-            TargetPhase::AwaitingCheckpoint { .. } => {
-                let tip_is_checkpoint = self
-                    .inner
-                    .store
-                    .read(|txn| txn.entry(&record.tip.hash))
-                    .ok()
-                    .flatten()
-                    .is_some_and(|e| {
-                        e.kind == kind::CHECKPOINT
-                            && e.payload_state == PayloadState::Stored
-                            && e.epoch == record.epoch
-                    });
-                (tip_is_checkpoint && record.tip.seq > target.complete.seq)
-                    .then_some(TargetEvent::CheckpointComplete(record.tip))
-            }
+            TargetPhase::AwaitingCheckpoint { .. } => checkpoint_after(target.complete.seq),
             // The seal must be stored with its payload before the open can name it as parent; the
-            // commit carries the checkpoint that payload names.
-            TargetPhase::AwaitingCommit { .. } => target.commit.and_then(|seal| {
-                self.seal_checkpoint(&seal)
-                    .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
-            }),
+            // commit carries the checkpoint that payload names. Until it arrives, a checkpoint
+            // later than the verified one may be the source's own, so it is verified instead.
+            TargetPhase::AwaitingCommit { checkpoint } => target
+                .commit
+                .and_then(|seal| {
+                    self.seal_checkpoint(&seal)
+                        .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
+                })
+                .or_else(|| checkpoint_after(checkpoint.seq)),
             _ => None,
         };
         if let Some(event) = event {
             self.drive_target(event).await;
         }
+    }
+
+    /// The tip, when it is a checkpoint of the current epoch stored with its payload, after `seq`.
+    fn tip_checkpoint(&self, record: &PlacementRecord, seq: u64) -> Option<Pos> {
+        let tip_is_checkpoint = self
+            .inner
+            .store
+            .read(|txn| txn.entry(&record.tip.hash))
+            .ok()
+            .flatten()
+            .is_some_and(|e| {
+                e.kind == kind::CHECKPOINT
+                    && e.payload_state == PayloadState::Stored
+                    && e.epoch == record.epoch
+            });
+        (tip_is_checkpoint && record.tip.seq > seq).then_some(record.tip)
     }
 
     async fn drive_target(&mut self, event: TargetEvent) {

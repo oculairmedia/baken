@@ -1,6 +1,7 @@
 //! Tests: the exported surface, driven from Rust exactly as a platform drives it: two nodes created,
 //! started and connected, node.info and the membership view read, the membership stream, platform
-//! events, placement and catalog reads, errors, and stop.
+//! events, placement and catalog reads, errors, and stop; then membership changed at runtime, an
+//! agent created and moved between two nodes.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,8 +11,8 @@ use crate::{
     AddMemberRequest, AgentRuntimeSpec, CoreError, CoreNode, GenesisRequest, HostError,
     InProcessNetwork, MemberPreset, MemberStatus, MembershipListener, MembershipView, NodeClass,
     NodeEvent, NodeEventListener, NodeOptions, PlatformEvents, PlatformHooks, QuiesceOutcome,
-    RuntimeHost, RuntimeInfo, Transport, node_id_of_secret_key, sign_add_member_op,
-    sign_genesis_op,
+    RuntimeHost, RuntimeInfo, SignedMembershipOp, Transport, node_id_of_secret_key,
+    sign_add_member_op, sign_genesis_op,
 };
 use async_trait::async_trait;
 
@@ -27,6 +28,34 @@ impl RuntimeHost for IdleHost {
     }
     async fn start(&self, _: AgentRuntimeSpec) -> Result<String, HostError> {
         Err(HostError::NotRunning)
+    }
+    async fn stop(&self, _: String) -> Result<(), HostError> {
+        Ok(())
+    }
+    async fn quiesce(&self, _: String, _: u64) -> Result<QuiesceOutcome, HostError> {
+        Ok(QuiesceOutcome::Idle)
+    }
+    async fn checkpoint(&self, _: String) -> Result<(), HostError> {
+        Ok(())
+    }
+    async fn abort_turn(&self, _: String) -> Result<(), HostError> {
+        Ok(())
+    }
+    fn endpoint(&self) -> Option<String> {
+        None
+    }
+}
+
+/// A runtime host whose agents start at once and are always idle (no letta-code behind it).
+struct ReadyHost;
+
+#[async_trait]
+impl RuntimeHost for ReadyHost {
+    fn info(&self) -> RuntimeInfo {
+        IdleHost.info()
+    }
+    async fn start(&self, _: AgentRuntimeSpec) -> Result<String, HostError> {
+        Ok("ws://127.0.0.1:0".into())
     }
     async fn stop(&self, _: String) -> Result<(), HostError> {
         Ok(())
@@ -438,4 +467,180 @@ fn invalid_data_directory_is_reported_when_start_is_polled_from_a_foreign_execut
     };
     assert!(matches!(result, Err(CoreError::Store { detail }) if detail.starts_with("data dir:")));
     assert!(!node.is_running());
+}
+
+/// Polls `check` until it holds, for up to 20 s.
+async fn eventually<F: std::future::Future<Output = bool>>(what: &str, check: impl Fn() -> F) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while !check().await {
+        assert!(tokio::time::Instant::now() < deadline, "timed out: {what}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Both nodes start with genesis alone. A connects to B; the admin (A's key) signs B's add over
+/// A's current heads and hands it to A at runtime, and B learns it over `baken/member/1`. Then A
+/// creates an agent, holds it, and moves it to B.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn runtime_membership_ops_replicate_and_an_agent_is_created_and_moved() {
+    let constellation = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let node = |name: &str, seed: u8| {
+        CoreNode::new(
+            options(
+                &dir.path().join(name),
+                &constellation.id,
+                vec![constellation.genesis.clone()],
+            ),
+            Transport::InProcess {
+                network: Arc::clone(&network),
+            },
+            Arc::new(ReadyHost),
+            Hooks::new(seed) as Arc<dyn PlatformHooks>,
+        )
+        .expect("node")
+    };
+    let a = node("a", 1);
+    let b = node("b", 2);
+    assert!(matches!(a.membership_heads(), Err(CoreError::NotRunning)));
+    assert!(matches!(
+        a.add_membership_ops(vec![constellation.add.clone()]).await,
+        Err(CoreError::NotRunning)
+    ));
+    let id_a = a.start().await.expect("start a");
+    let id_b = b.start().await.expect("start b");
+
+    admit_at_runtime(&a, &b, &id_b, &constellation).await;
+    create_and_move(&a, &b, &id_a, &id_b).await;
+
+    a.stop().await.expect("stop a");
+    b.stop().await.expect("stop b");
+}
+
+/// A connects to B; the admin signs B's add over A's heads, A takes it at runtime, B learns it.
+async fn admit_at_runtime(a: &CoreNode, b: &CoreNode, id_b: &str, constellation: &Constellation) {
+    let constellation_id = &constellation.id;
+    // A holds genesis alone; its head is the constellation id.
+    assert_eq!(
+        a.membership_heads().expect("heads"),
+        vec![constellation_id.clone()]
+    );
+    assert_eq!(
+        a.membership_ops().expect("ops"),
+        vec![SignedMembershipOp {
+            op_id: constellation_id.clone(),
+            envelope: constellation.genesis.clone(),
+        }]
+    );
+    assert_eq!(active_members(&b.membership().expect("view")), 1);
+
+    let (sender, views) = channel();
+    let _stream = b
+        .subscribe_membership(Arc::new(Views(Mutex::new(sender))))
+        .expect("subscribe");
+    a.connect(b.address().expect("address"))
+        .await
+        .expect("connect");
+
+    // The admin signs B's add over A's current heads; A takes it at runtime.
+    let add = sign_add_member_op(
+        vec![1; 32],
+        AddMemberRequest {
+            constellation: constellation_id.clone(),
+            parents: a.membership_heads().expect("heads"),
+            subject: id_b.to_owned(),
+            preset: MemberPreset::DesktopNode,
+            name: Some("node-b".into()),
+            ts_ms: 3,
+        },
+    )
+    .expect("add");
+    assert!(matches!(
+        a.add_membership_ops(vec![vec![1, 2, 3]]).await,
+        Err(CoreError::InvalidArgument { .. })
+    ));
+    assert!(
+        a.add_membership_ops(vec![add.envelope.clone()])
+            .await
+            .expect("add ops")
+    );
+    assert!(
+        !a.add_membership_ops(vec![add.envelope.clone()])
+            .await
+            .expect("again"),
+        "an op already held is not new"
+    );
+    assert_eq!(
+        a.membership_heads().expect("heads"),
+        vec![add.op_id.clone()]
+    );
+    assert_eq!(active_members(&a.membership().expect("view")), 2);
+    assert!(a.membership_ops().expect("ops").contains(&add));
+
+    // B learns the add from A.
+    tokio::task::spawn_blocking(move || await_members(&views, 2))
+        .await
+        .expect("views");
+    assert!(b.membership_ops().expect("ops").contains(&add));
+    assert_eq!(
+        b.membership_heads().expect("heads"),
+        vec![add.op_id.clone()]
+    );
+}
+
+/// A creates an agent and holds it; B replicates its log; A moves it to B.
+async fn create_and_move(a: &CoreNode, b: &CoreNode, id_a: &str, id_b: &str) {
+    // A creates the agent and holds it.
+    let agent = "agent-multinode".to_owned();
+    a.create_agent(agent.clone()).await.expect("create");
+    let placed = a
+        .placement(agent.clone())
+        .await
+        .expect("placement")
+        .expect("placed");
+    assert_eq!(placed.holder_node_id.as_deref(), Some(id_a));
+    assert_eq!(placed.gate, "active");
+    assert!(matches!(
+        a.create_agent(agent.clone()).await,
+        Err(CoreError::Refused { .. })
+    ));
+
+    // B replicates the log, then A moves the agent to B.
+    eventually("B to replicate the agent's log", || async {
+        b.placement(agent.clone()).await.ok().flatten().is_some()
+    })
+    .await;
+    assert!(matches!(
+        a.move_agent(agent.clone(), "zz".into()).await,
+        Err(CoreError::InvalidArgument { .. })
+    ));
+    a.move_agent(agent.clone(), id_b.to_owned())
+        .await
+        .expect("move");
+    eventually("B to hold the agent", || async {
+        b.placement(agent.clone())
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|status| {
+                status.gate == "active" && status.holder_node_id.as_deref() == Some(id_b)
+            })
+    })
+    .await;
+    eventually("A to see B's epoch", || async {
+        a.placement(agent.clone())
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|status| status.gate == "not_holder")
+    })
+    .await;
+    let moved = b
+        .placement(agent.clone())
+        .await
+        .expect("placement")
+        .expect("placed");
+    assert_eq!(moved.epoch_n, 2);
+    assert_eq!(moved.epoch_claimant, id_b);
 }
