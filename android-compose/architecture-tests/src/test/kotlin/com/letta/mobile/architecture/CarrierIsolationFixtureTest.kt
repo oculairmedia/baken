@@ -27,14 +27,14 @@ class CarrierIsolationFixtureTest {
     private val concrete: Set<String> by lazy { boundary.concreteCarriers(carrierClasses) }
 
     @Test
-    fun `a class implementing the SPI directly or through a superclass is a concrete carrier wherever it lives`() {
-        assertEquals(setOf(LOOP, BASE, DERIVED, STRAY, ANONYMOUS), concrete)
-        assertEquals(concrete + "$FIXTURES.spi.NodeCarrier", boundary.carrierTypeNames(carrierClasses))
+    fun `a class implementing the SPI directly or through a superclass or interface is a concrete carrier wherever it lives`() {
+        assertEquals(setOf(LOOP, BASE, DERIVED, STRAY, STRAY_API, ANONYMOUS), concrete)
+        assertEquals(concrete + SPI + "$FIXTURES.stray.StrayApi", boundary.carrierTypeNames(carrierClasses))
     }
 
     @Test
     fun `a carrier outside the carrier packages and the composition is misplaced`() {
-        assertEquals(listOf(ANONYMOUS, STRAY), boundary.misplacedCarriers(concrete))
+        assertEquals(listOf(ANONYMOUS, STRAY_API, STRAY), boundary.misplacedCarriers(concrete))
     }
 
     @Test
@@ -89,11 +89,49 @@ class CarrierIsolationFixtureTest {
     fun `a carrier class or anonymous object declared outside the composition is found in source`() {
         val root = File(requireNotNull(System.getProperty("architecture.projectRoot")), FIXTURE_SOURCES)
         val outside = root.walkTopDown().filter { it.isFile && it.parentFile.name !in setOf("spi", "composition") }.toList()
+        fun found(types: Set<String>) = boundary.sourceImplementers(outside, types).map { (file, what) -> "${file.name}: $what" }.sorted()
+        val expected = listOf(
+            "AnonymousCarrier.kt: an object implementing NodeCarrier",
+            "StrayApi.kt: StrayApiCarrier",
+            "StrayCarrier.kt: StrayCarrier",
+        )
 
-        val found = boundary.sourceImplementers(outside, boundary.carrierTypeNames(carrierClasses))
-            .map { (file, what) -> "${file.name}: $what" }.sorted()
+        assertEquals(expected, found(boundary.carrierTypeNames(carrierClasses)))
+        // From the SPI alone: the source scan follows a carrier interface the shell declares itself.
+        assertEquals(expected, found(setOf(SPI)))
+    }
 
-        assertEquals(listOf("AnonymousCarrier.kt: an object implementing NodeCarrier", "StrayCarrier.kt: StrayCarrier"), found)
+    @Test
+    fun `declaration headers give their supertypes past type parameters, constructors, comments and strings`() {
+        val source = """
+            // class Commented : NodeCarrier
+            val text = "class Quoted : NodeCarrier"
+            class Plain(val x: Int = 1) : a.b.NodeCarrier
+            class Generic<T : (Int) -> Unit>(f: T) : Base<T>(), NodeLink by link where T : Any {
+            }
+            class Wrapped(
+                val y: String,
+            ) :
+                NodeLink,
+                Other {
+            }
+            class Marker
+            val carrier: NodeCarrier = object : NodeCarrier {}
+            fun interface Lane : NodeCallLane
+            val type = Plain::class
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                Triple("Plain", false, listOf("NodeCarrier")),
+                Triple("Generic", false, listOf("Base", "NodeLink")),
+                Triple("Wrapped", false, listOf("NodeLink", "Other")),
+                Triple("Marker", false, emptyList<String>()),
+                Triple("", false, listOf("NodeCarrier")),
+                Triple("Lane", true, listOf("NodeCallLane")),
+            ),
+            source.kotlinDeclarations().map { Triple(it.name, it.isInterface, it.supertypes) },
+        )
     }
 
     @Test
@@ -109,10 +147,12 @@ class CarrierIsolationFixtureTest {
     private companion object {
         const val FIXTURES = "com.letta.mobile.architecture.fixtures.carrier"
         const val FIXTURE_SOURCES = "android-compose/architecture-tests/src/test/kotlin/com/letta/mobile/architecture/fixtures/carrier"
+        const val SPI = "$FIXTURES.spi.NodeCarrier"
         const val LOOP = "$FIXTURES.spi.LoopCarrier"
         const val BASE = "$FIXTURES.spi.BaseCarrier"
         const val DERIVED = "$FIXTURES.spi.DerivedCarrier"
         const val STRAY = "$FIXTURES.stray.StrayCarrier"
+        const val STRAY_API = "$FIXTURES.stray.StrayApiCarrier"
         const val ANONYMOUS = "$FIXTURES.stray.AnonymousCarrierKt"
     }
 }
