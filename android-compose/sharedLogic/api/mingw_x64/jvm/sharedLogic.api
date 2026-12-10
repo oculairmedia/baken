@@ -54890,18 +54890,26 @@ public final class com/letta/mobile/data/runtime/host/JvmLocalAppServerLauncherK
 public final class com/letta/mobile/data/runtime/host/LettaCodeRuntimePatches {
 	public static final field CLI_PATH_ENV Ljava/lang/String;
 	public static final field CONFIG_DIR_ENV Ljava/lang/String;
+	public static final field DIRECTORY Ljava/lang/String;
 	public static final field EXTENSIONS_DIR_ENV Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/data/runtime/host/LettaCodeRuntimePatches;
 	public static final field LOADER Ljava/lang/String;
 	public static final field MODS_DIR_ENV Ljava/lang/String;
 	public static final field NODE_OPTIONS_ENV Ljava/lang/String;
 	public static final field PROFILE_PROVIDER Ljava/lang/String;
+	public static final field PROFILE_PROVIDER_PATH Ljava/lang/String;
 	public static final field REGISTER Ljava/lang/String;
 	public static final field STATUS_FILE Ljava/lang/String;
 	public static final field STATUS_FILE_ENV Ljava/lang/String;
 	public final fun globalModsDirectory (Lkotlin/jvm/functions/Function1;Ljava/io/File;)Ljava/io/File;
 	public final fun installProfileProvider (Ljava/io/File;Ljava/io/File;)Ljava/io/File;
+	public final fun installShippedProfileProvider (Ljava/io/File;Lkotlin/jvm/functions/Function1;Ljava/io/File;Lkotlin/jvm/functions/Function1;)V
+	public final fun isComplete (Ljava/io/File;)Z
+	public final fun launchEnvironment (Ljava/io/File;Ljava/io/File;Ljava/util/Map;Ljava/io/File;)Ljava/util/Map;
 	public final fun loaderEnvironment (Ljava/io/File;Ljava/io/File;Ljava/lang/String;Ljava/io/File;)Ljava/util/Map;
+	public final fun prepareLaunch (Ljava/io/File;Ljava/io/File;Lkotlin/jvm/functions/Function1;Ljava/io/File;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun prepareLaunch$default (Lcom/letta/mobile/data/runtime/host/LettaCodeRuntimePatches;Ljava/io/File;Ljava/io/File;Lkotlin/jvm/functions/Function1;Ljava/io/File;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun shippedBeside (Ljava/io/File;)Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/runtime/host/LocalAppServerHost : java/lang/AutoCloseable {
@@ -54985,6 +54993,11 @@ public final class com/letta/mobile/data/runtime/host/LocalAppServerStoppedExcep
 public final class com/letta/mobile/data/runtime/host/LocalAppServerTerminatedException : java/lang/IllegalStateException, com/letta/mobile/data/transport/TerminalConnectionFailure {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/runtime/host/RotatingLogFile {
+	public fun <init> (Ljava/io/File;J)V
+	public final fun append (Ljava/lang/String;)V
 }
 
 public final class com/letta/mobile/data/runtime/host/RuntimeRestartResponder {

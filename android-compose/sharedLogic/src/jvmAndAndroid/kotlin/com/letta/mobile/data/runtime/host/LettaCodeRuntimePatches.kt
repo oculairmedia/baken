@@ -42,6 +42,85 @@ object LettaCodeRuntimePatches {
     /** letta-code's override of its config root (`.letta` in the home directory). */
     const val CONFIG_DIR_ENV = "LETTA_CONFIG_DIR"
 
+    /** The directory a bundled runtime ships the patches in, beside its `letta-code-runtime`. */
+    const val DIRECTORY = "lcp-runtime-patches"
+
+    /**
+     * The profile-provider mod in [DIRECTORY], and in a runtime tree whose letta.js was patched when
+     * it was built (the Android `nodejs-project`, which ships [STATUS_FILE] beside letta.js).
+     */
+    const val PROFILE_PROVIDER_PATH = "mods/$PROFILE_PROVIDER"
+
+    /** Whether [directory] holds every file a runtime loads: [REGISTER], [LOADER] and [PROFILE_PROVIDER_PATH]. */
+    fun isComplete(directory: File): Boolean =
+        listOf(REGISTER, LOADER, PROFILE_PROVIDER_PATH).all { name -> File(directory, name).isFile }
+
+    /**
+     * The [DIRECTORY] beside the runtime directory that holds [nodeExecutable] when it is complete
+     * ([isComplete]); null when the runtime ships no patches or only some of the files.
+     */
+    fun shippedBeside(nodeExecutable: File): File? =
+        nodeExecutable.absoluteFile.parentFile?.parentFile
+            ?.let { root -> File(root, DIRECTORY) }
+            ?.takeIf { directory -> isComplete(directory) }
+
+    /**
+     * [environment] for the runtime `[nodeExecutable] [lettaEntryPoint]` under the loader shipped
+     * beside it ([shippedBeside], [loaderEnvironment]), its boot summary in [statusFile].
+     * [environment] as it is when no patches ship.
+     */
+    fun launchEnvironment(
+        nodeExecutable: File,
+        lettaEntryPoint: File,
+        environment: Map<String, String>,
+        statusFile: File,
+    ): Map<String, String> {
+        val shipped = shippedBeside(nodeExecutable) ?: return environment
+        return environment + loaderEnvironment(File(shipped, REGISTER), lettaEntryPoint, environment[NODE_OPTIONS_ENV], statusFile)
+    }
+
+    /**
+     * Readies the next spawn of the runtime that holds [nodeExecutable]. An earlier boot summary at
+     * [statusFile] is dropped, so a runtime that starts without the loader reports no patch set
+     * rather than a stale one, and the profile-provider mod shipped beside it goes into letta-code's
+     * global mods directory for [environment] and [home] ([installShippedProfileProvider]). What is
+     * missing or fails goes to [log]; the runtime starts either way.
+     */
+    fun prepareLaunch(
+        nodeExecutable: File,
+        statusFile: File,
+        environment: (String) -> String? = System::getenv,
+        home: File = File(System.getProperty("user.home")),
+        log: (String) -> Unit,
+    ) {
+        statusFile.delete()
+        val shipped = shippedBeside(nodeExecutable)
+        if (shipped == null) {
+            log("runtime patches: none ship with this runtime; letta.js runs unpatched")
+        } else {
+            installShippedProfileProvider(File(shipped, PROFILE_PROVIDER_PATH), environment, home, log)
+        }
+    }
+
+    /**
+     * Puts the shipped profile-provider mod [source] into letta-code's global mods directory for
+     * [environment] and [home] ([globalModsDirectory], [installProfileProvider]), so a
+     * `profile/<id>` model resolves through the node's own binding. A runtime built without the mod,
+     * or a copy that fails, is reported to [log] and left as it was.
+     */
+    fun installShippedProfileProvider(source: File, environment: (String) -> String?, home: File, log: (String) -> Unit) {
+        val mods = globalModsDirectory(environment, home)
+        if (!source.isFile) {
+            log("runtime patches: profile-provider mod not packaged at $source; profile/<id> models will not resolve")
+            return
+        }
+        try {
+            installProfileProvider(source, mods)
+        } catch (error: IOException) {
+            log("runtime patches: profile-provider mod not installed in $mods: $error")
+        }
+    }
+
     /**
      * The environment that runs [lettaEntryPoint] under the loader whose register script is
      * [register]: [nodeOptions] with that script imported first (as a file URL, so a path with spaces

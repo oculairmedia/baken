@@ -1,9 +1,10 @@
 package com.letta.mobile.desktop.runtime
 
 import com.letta.mobile.data.runtime.host.JvmLocalAppServerLauncher
-import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
+import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
+import com.letta.mobile.data.runtime.host.RotatingLogFile
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
 import com.letta.mobile.data.transport.http.JvmHttpClients
 import java.io.File
@@ -17,8 +18,6 @@ import kotlin.time.Duration.Companion.milliseconds
 internal data class DesktopLettaCodeInstallation(
     val nodeExecutable: File,
     val lettaEntryPoint: File,
-    /** The lcp patch loader and profile-provider mod shipped with this runtime; null when it ships none. */
-    val runtimePatches: DesktopRuntimePatches? = null,
 )
 
 internal data class DesktopRuntimeLocationInputs(
@@ -33,8 +32,6 @@ internal object DesktopLettaCodeRuntimeLocator {
     private const val LETTA_JS_PROPERTY = "letta.desktop.runtime.lettaJs"
     private const val NODE_ENV = "LETTA_DESKTOP_RUNTIME_NODE"
     private const val LETTA_JS_ENV = "LETTA_DESKTOP_RUNTIME_JS"
-    private const val PATCHES_PROPERTY = "letta.desktop.runtime.patches"
-    private const val PATCHES_ENV = "LETTA_DESKTOP_RUNTIME_PATCHES"
 
     fun locate(): DesktopLettaCodeInstallation? = locate(
         DesktopRuntimeLocationInputs(
@@ -47,10 +44,7 @@ internal object DesktopLettaCodeRuntimeLocator {
         ),
     )
 
-    internal fun locate(inputs: DesktopRuntimeLocationInputs): DesktopLettaCodeInstallation? =
-        installation(inputs)?.withRuntimePatches(inputs)
-
-    private fun installation(inputs: DesktopRuntimeLocationInputs): DesktopLettaCodeInstallation? {
+    internal fun locate(inputs: DesktopRuntimeLocationInputs): DesktopLettaCodeInstallation? {
         explicitInstallation(inputs)?.let { return it.validatedOrNull() }
         val resourcesRoot = inputs.resourcesRoot ?: return null
         val (platformDir, node) = if (inputs.isWindows) "windows" to "node.exe" else "linux" to "node"
@@ -79,28 +73,9 @@ internal object DesktopLettaCodeRuntimeLocator {
 
     private fun DesktopLettaCodeInstallation.validatedOrNull(): DesktopLettaCodeInstallation? =
         takeIf { it.nodeExecutable.isFile && it.lettaEntryPoint.isFile }
-
-    /**
-     * The patches named by the property or variable, else the ones shipped beside the runtime's
-     * directory ([DesktopRuntimePatches.DIRECTORY]); none when that directory is incomplete.
-     */
-    private fun DesktopLettaCodeInstallation.withRuntimePatches(
-        inputs: DesktopRuntimeLocationInputs,
-    ): DesktopLettaCodeInstallation {
-        val explicit = inputs.property(PATCHES_PROPERTY)?.takeIf(String::isNotBlank)
-            ?: inputs.environment(PATCHES_ENV)?.takeIf(String::isNotBlank)
-        val patches = explicit
-            ?.let { DesktopRuntimePatches(File(it)).takeIf(DesktopRuntimePatches::isComplete) }
-            ?: DesktopRuntimePatches.besideRuntimeOf(nodeExecutable)
-        return copy(runtimePatches = patches)
-    }
 }
 
-/**
- * The bundled node + letta.js, run with the user's backend directory and launch preferences (F05),
- * under the runtime's patch loader when it ships one ([LettaCodeRuntimePatches.loaderEnvironment],
- * boot summary in [patchStatusFile]).
- */
+/** The bundled node + letta.js, run with the user's backend directory, launch preferences (F05) and shipped patch loader. */
 internal fun desktopLocalAppServerLaunch(
     installation: DesktopLettaCodeInstallation,
     backendDirectory: File,
@@ -109,14 +84,9 @@ internal fun desktopLocalAppServerLaunch(
 ): LocalAppServerLaunch = LocalAppServerLaunch(
     command = listOf(installation.nodeExecutable.absolutePath, installation.lettaEntryPoint.absolutePath),
     backendDir = backendDirectory.absolutePath,
-    environment = context.environment + installation.runtimePatches?.let { patches ->
-        LettaCodeRuntimePatches.loaderEnvironment(
-            register = patches.register,
-            lettaEntryPoint = installation.lettaEntryPoint,
-            nodeOptions = context.environment[LettaCodeRuntimePatches.NODE_OPTIONS_ENV],
-            statusFile = patchStatusFile,
-        )
-    }.orEmpty(),
+    environment = LettaCodeRuntimePatches.launchEnvironment(
+        installation.nodeExecutable, installation.lettaEntryPoint, context.environment, patchStatusFile,
+    ),
     workingDirectory = context.workingDirectory?.absolutePath,
 )
 
@@ -129,14 +99,14 @@ internal fun desktopLocalAppServerLaunch(
 internal object DesktopLocalRuntimeHost {
     private const val MAX_LOG_BYTES = 5L * 1024L * 1024L
     private const val RESTART_HANDOFF_MS = 15_000L
-    private val logLock = Any()
+    private val runtimeLog = RotatingLogFile(File(System.getProperty("user.home"), ".letta-mobile/logs/local-runtime.log"), MAX_LOG_BYTES)
 
     /** Spawned children, so the next launch can reap a child this process left behind (G04). */
     private val spawnRegistry = DesktopListenerSpawnRegistry(
         file = File(System.getProperty("user.home"), ".letta-mobile/runtime/listener-spawn-registry.json"),
         processTable = JvmDesktopProcessTable,
         self = JvmDesktopProcessTable::self,
-        logLine = { line -> appendLog(localRuntimeLogFile(), line) },
+        logLine = runtimeLog::append,
     )
 
     @Suppress("NoDetachedCoroutineLifecycle") // Lives as long as the desktop process, like this object.
@@ -148,7 +118,7 @@ internal object DesktopLocalRuntimeHost {
         launch = ::nextLaunch,
         readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = supervisorScope,
-        logLine = { line -> appendLog(localRuntimeLogFile(), line) },
+        logLine = runtimeLog::append,
     )
 
     /**
@@ -207,39 +177,19 @@ internal object DesktopLocalRuntimeHost {
     fun backendDirectory(): File =
         DesktopLocalBackendDirectoryPreference.override ?: defaultBackendDirectory()
 
-    /**
-     * Where the bundled runtime's patch loader writes its boot summary; the desktop node reports it
-     * as its runtime patch set (node.info `runtime_patches`).
-     */
-    val runtimePatchStatusFile: File =
-        File(System.getProperty("user.home"), ".letta-mobile/runtime/lcp-patches.status")
+    /** Where the shipped patch loader writes its boot summary; the desktop node reports it (node.info `runtime_patches`). */
+    val runtimePatchStatusFile = File(System.getProperty("user.home"), ".letta-mobile/runtime/lcp-patches.status")
 
-    /**
-     * The next spawn. An earlier run's boot summary is dropped first, so a runtime that starts
-     * without the loader reports no patch set rather than a stale one; a runtime that ships the
-     * profile-provider mod gets it in letta-code's global mods directory.
-     */
     private fun nextLaunch(): LocalAppServerLaunch {
         val installation = DesktopLettaCodeRuntimeLocator.locate()
             ?: error("The bundled Letta Code runtime is missing from this desktop distribution")
-        runtimePatchStatusFile.delete()
-        installation.runtimePatches?.let(::installProfileProvider)
-            ?: appendLog(localRuntimeLogFile(), "runtime patches: none ship with this runtime; letta.js runs unpatched")
+        LettaCodeRuntimePatches.prepareLaunch(installation.nodeExecutable, runtimePatchStatusFile, log = runtimeLog::append)
         return desktopLocalAppServerLaunch(
             installation = installation,
             backendDirectory = backendDirectory(),
             context = DesktopRuntimeLaunchPreference.currentContext(),
             patchStatusFile = runtimePatchStatusFile,
         )
-    }
-
-    private fun installProfileProvider(patches: DesktopRuntimePatches) {
-        val home = System.getenv("HOME")?.takeIf(String::isNotBlank) ?: System.getProperty("user.home")
-        val modsDirectory = LettaCodeRuntimePatches.globalModsDirectory(System::getenv, File(home))
-        runCatching { LettaCodeRuntimePatches.installProfileProvider(patches.profileProvider, modsDirectory) }
-            .onFailure { error ->
-                appendLog(localRuntimeLogFile(), "runtime patches: profile-provider mod not installed in $modsDirectory: $error")
-            }
     }
 
     @Volatile private var currentChild: Process? = null
@@ -251,20 +201,5 @@ internal object DesktopLocalRuntimeHost {
         currentChild = process
         spawnRegistry.onSpawned(pid)
         process.onExit().thenRun { spawnRegistry.onEnded(pid) }
-    }
-
-    private fun localRuntimeLogFile(): File =
-        File(System.getProperty("user.home"), ".letta-mobile/logs/local-runtime.log")
-
-    private fun appendLog(file: File, line: String) {
-        synchronized(logLock) {
-            file.parentFile.mkdirs()
-            if (file.length() > MAX_LOG_BYTES) {
-                val previous = File(file.parentFile, "${file.name}.previous")
-                previous.delete()
-                file.renameTo(previous)
-            }
-            file.appendText("$line\n")
-        }
     }
 }
