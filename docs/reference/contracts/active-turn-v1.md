@@ -193,3 +193,48 @@ not claim authoritative process-recreation readback. A failed read never invents
 Physical deletion tombstones the owner after acceptance; reversible archive/hide operations retain
 it so undo does not reanimate a permanently deleted lifecycle. Device rotation, process death and
 live reconnect acceptance still require host/device verification beyond the JVM fixtures.
+
+## Reattach: transport loss and host-reported turns
+
+The host owns turns. Since the App Server detaches a turn instead of cancelling it when the client's
+stream goes, a client losing its stream says nothing about the turn: it is still running on the host.
+Two additions keep the owner honest about that, with no client-side lock, timer or poll.
+
+- **Detached outcome.** A client-side `connection_lost` failure (the engine's session-loss cut-off,
+  or the channel's synthetic `failed` terminal after a `connection_lost` error frame) closes presence
+  with outcome `Detached` and does **not** retire the identity. Every other terminal (`Finished`,
+  `Cancelled`, `Failed`), `LocalClear` and `Deleted` still retire it.
+- **Host-reported turns.** The session's channel hands the owner the host's record of the
+  conversation's turns ([conversation-feed-v1](conversation-feed-v1.md), "The turns the host is
+  running"). Each record names the turn by its journal turn id, which is the sending client's logical
+  run, and carries the turn's newest server run. The owner resolves a record by that id only: a
+  client's own prompt resolves to the identity its stream started, and a server run a restarted host
+  reuses never names an earlier turn.
+  - `open` starts the turn, or reopens it when it is the identity the owner detached from. While
+    another turn runs, a record of a different turn changes nothing: it is stale, or it is not this
+    client's turn to show.
+  - The record's server run is bound when the record (re)starts the turn, when the turn has no run
+    yet, or when the owner follows the turn only through records (its stream is gone, or this client
+    never had one). A live stream names its own runs.
+  - `finished`, `cancelled` and `failed` end that turn; `unobserved` (the host stopped watching it)
+    detaches it. A record never selects whatever turn is current, and a retired identity is never
+    reopened.
+- **Work begun before a detach.** A Stop or an approval answer begun before a detach never acts on
+  the identity once it reopens. The earlier Stop's deadline and abort result never clear a Stop sent
+  after the reopen. An approval the host accepted across the detach is reported accepted, and the
+  owner skips its local tool bookkeeping, which the detach cleared.
+- **`Reopen` boundary.** `arbitrateActiveTurn` reopens only an Idle snapshot of the same conversation,
+  agent, run and turn, into an active, non-cancelling candidate with a start time; anything else is
+  unchanged. Whether that Idle was a detach is owner history, which the pure function cannot see: the
+  owner applies `Reopen` only to the identity it detached from. Fixture cases: "reopen a detached turn
+  on host evidence" and "reopen never crosses identity scope or an active turn".
+
+Stop on a reattached turn is the ordinary owner interrupt: it captures the exact identity, sends the
+abort for the host-reported server run, reads the App Server's answer (`success && aborted`; false
+clears locally), and the turn ends when the host's record closes it. Tests:
+- `ActiveTurnReattachTest`: detach, reopen, records keyed by journal turn, run binding, the retired
+  fence, and work begun before a detach;
+- `ReattachedTurnStopTest`: one real host;
+- `ReattachedTurnStopUiTest`: start, sever, reattach, Stop at 360, 700, 760 and 1200 dp, abort, end.
+
+Hosts without the feed capabilities report nothing: a reattached client there still shows no Stop.
