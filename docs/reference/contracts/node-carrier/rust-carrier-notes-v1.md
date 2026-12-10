@@ -84,6 +84,10 @@ the bind address:
   has no other interface). `IrohNode::bind` waits, bounded, for both before it returns: up to 3 s for the first
   interface address on a networked bind, and up to iroh's net-report timeout (5 s) for the home relay handshake when
   relays are on. An offline node still starts, with whatever address it has; the bind is slower by at most that wait.
+  **Start latency:** core-ffi's `CoreNode::start()` holds its lifecycle lock across the bind, so on a networked bind
+  with relays on, a node that is offline or cannot reach its relay holds `start()` (and any `stop()` waiting on that
+  lock) for up to about 5 s. Loopback binds and `"none"` do not wait for a relay. This matters for a `0.0.0.0` desktop
+  bind.
 - **One bound network endpoint per key.** A NodeId is one key, and iroh's relay and pkarr record hold one home per key:
   two endpoints bound with the same secret key at once would steal each other's relay registration and published
   record. Bind each key once (one `IrohNode` per node); the Kotlin side keeps its keys separate (tracked separately).
@@ -110,7 +114,9 @@ runs only when `BAKEN_TWO_MACHINE_PEER` is set (`BAKEN_TWO_MACHINE_TOKEN` overri
 step needs internet on both machines (n0's relays and pkarr service); the by-address step needs only a LAN route.
 `--relays none` on both sides limits the check to direct addresses. The same file's other tests run in CI with no
 internet: two endpoints bound to `0.0.0.0` with relays off connect over the interface addresses `addr()` returns, and a
-loopback endpoint (no address lookup) fails a NodeId-only dial as `Unreachable`.
+loopback endpoint fails a NodeId-only dial as `Unreachable`. The lookup gate itself is covered by core-carrier-iroh's
+unit tests, which count the endpoint's address lookup services: none on a loopback bind, the resolver and DNS lookup on
+a `0.0.0.0` bind with relays off, and the publisher as well once relays are on.
 
 ## In-process carrier
 

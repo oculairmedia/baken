@@ -102,8 +102,30 @@ async fn first_direct_addr(endpoint: &Endpoint) {
 
 #[cfg(test)]
 mod tests {
-    use super::{RelayMode, is_networked, relay_mode};
+    use iroh::Endpoint;
+    use iroh::endpoint::presets;
+
+    use super::{RelayMode, is_networked, relay_mode, with_address_lookup};
     use crate::{IrohConfig, NO_RELAYS};
+
+    async fn lookup_services(relays: RelayMode) -> usize {
+        let builder = Endpoint::builder(presets::Minimal)
+            .clear_ip_transports()
+            .bind_addr("127.0.0.1:0".parse::<std::net::SocketAddr>().unwrap())
+            .unwrap()
+            .relay_mode(relays.clone());
+        let endpoint = with_address_lookup(builder, &relays).bind().await.unwrap();
+        let services = endpoint.address_lookup().unwrap().len();
+        endpoint.close().await;
+        services
+    }
+
+    #[tokio::test]
+    async fn address_lookup_publishes_only_when_relays_are_on() {
+        assert_eq!(lookup_services(RelayMode::Disabled).await, 2);
+        let relay: iroh::RelayUrl = "http://127.0.0.1:9".parse().unwrap();
+        assert_eq!(lookup_services(RelayMode::custom([relay])).await, 3);
+    }
 
     fn config(bind: &str, relays: &[&str]) -> IrohConfig {
         IrohConfig {

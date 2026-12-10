@@ -1,5 +1,5 @@
-//! Networked binds: addresses on an unspecified bind, discovery staying off on loopback, and the
-//! two-machine check.
+//! Networked binds: addresses on an unspecified bind, a bare NodeId failing between loopback
+//! endpoints, and the two-machine check.
 //!
 //! The first tests need no internet: two endpoints in this process bind `0.0.0.0` with relays
 //! off and connect over the interface addresses `addr()` returns. The two-machine test is skipped
@@ -47,7 +47,9 @@ async fn an_unspecified_bind_reports_interface_addresses_and_is_dialled_over_the
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_loopback_endpoint_has_no_address_lookup_so_a_bare_node_id_is_unreachable() {
+async fn a_loopback_endpoint_cannot_be_dialled_by_a_bare_node_id() {
+    // Nothing publishes with relays off, so this holds whatever the lookup gate does; the gate
+    // itself is guarded by the lib's `bind_endpoint_tests`, which count the lookup services.
     let node = bind("127.0.0.1:0", &[], health_node(None)).await;
     let shell = bind("127.0.0.1:0", &[], Protocols::none()).await;
     let bare = NodeAddr::new(node.id());
@@ -57,7 +59,7 @@ async fn a_loopback_endpoint_has_no_address_lookup_so_a_bare_node_id_is_unreacha
         .await;
     assert!(
         matches!(dialed, Err(CarrierError::Unreachable(_))),
-        "a loopback endpoint does not look addresses up"
+        "a bare NodeId between loopback endpoints is unreachable"
     );
     assert_eq!(node.addr().relay, None, "no relay on loopback");
     shell.shutdown().await;
