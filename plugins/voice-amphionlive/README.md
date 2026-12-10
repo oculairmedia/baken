@@ -24,7 +24,8 @@ curl localhost:19771/voice-backend/v1/manifest      # preflight
 | `AMPHION_URL` | `ws://127.0.0.1:8771` | AmphionLive (`run-4b.sh`'s port) |
 | `AMPHION_MAX_SESSIONS` | `1` | manifest `limits.max_sessions`; `run-4b.sh` uses `--max-sessions 1` |
 | `AMPHION_SETUP_TIMEOUT_MS` | `8000` | `session.ready` budget, capped at 10 000 |
-| `AMPHION_USER_ASR` | `none` | `none` for `--no-user-asr` (run-4b.sh). `partials` only if the server runs `--user-asr` |
+| `AMPHION_USER_ASR` | `auto` | `auto`: at `hello` the plugin reads AmphionLive's `GET /status` `user_asr` and publishes `partials` if the server runs `--user-asr`, else `none` (also `none` if the server is unreachable). `partials`/`none` force it; a forced `partials` against a server whose `session.ready` says `user_asr: false` fails setup (`backend_error`): the plugin never promises captions it cannot get |
+| `AMPHION_BARGE_SIGNALS` | `partial,vad,yield` | which signals may cut a reply: the model's `yield`, the plugin's energy `vad`, the first `partial` caption during a reply. First wins |
 | `AMPHION_TOKENIZER_JSON` | unset | the checkpoint's `tokenizer.json` for exact counts; unset: `ceil(chars/4)` |
 | **`AMPHION_ALLOW_NULL_PERSONA`** | **off** | **TEST ONLY.** Off (default): a missing or empty `persona` is `invalid_session_open` (contract section 9). On: it is replaced by a neutral, nameless default ("You are a voice assistant on a live call. Speak naturally and briefly.") so a host that still sends `persona=null` can be tried. |
 
@@ -43,13 +44,12 @@ contacted. Nothing is truncated or dropped. A host that is still sending `contex
 
 `duplex` / `full_duplex` / `turn_taking: native` / `barge_in: native` (the host refuses anything else:
 `SessionOpenBuilder.kt`); `speech_boundaries: plugin_vad` (AmphionLive emits no user-turn events, so the plugin derives
-`user.speech_*` from an energy VAD on the 16 kHz audio it forwards); **`user_asr: "none"`** (`--no-user-asr`: the plugin never
-claims or emits `user.transcript.*`); audio is **`opus_ogg` mono both ways** at 16/24/48 kHz in and 24/48 kHz out, transport
+`user.speech_*` from an energy VAD on the 16 kHz audio it forwards); **`user_asr: "partials"`** when AmphionLive runs `--user-asr` (the owner's deployment), `"none"` only for a server without captions (the plugin then never claims or emits `user.transcript.*`); audio is **`opus_ogg` mono both ways** at 16/24/48 kHz in and 24/48 kHz out, transport
 `binary`, because that is the only format the host offers (`BackendRules.kt` `ClientAudio.format`; no relay transcoding);
 voices `serena vivian sohee ono_anna ryan` (AmphionLive's `voices/*_ref_16k.wav`), locales `en zh` (`prompt_language`);
-extensions **`tools`** (AmphionLive's `delegate` `tool_call`, kind `task`) and **`input_control`** (typed text and the seeded
+extensions **`playback_feedback`** (only `item.truncate`, answered by the plugin itself, see below), **`tools`** (AmphionLive's `delegate` `tool_call`, kind `task`) and **`input_control`** (typed text and the seeded
 opening, which AmphionLive takes as `input.text`). Not offered because AmphionLive cannot do them behind this plugin:
-`playback_feedback`, `barge_in_resume` (the yield is not holdable), `resume`, `end_proposals`, `host_reply`; and not offered
+`barge_in_resume` (the yield is not holdable), `resume`, `end_proposals`, `host_reply`; and not offered
 because they are not implemented yet: `voice_cloning`, `session_update` and `diagnostics` (all three exist in the model's protocol).
 `revision` is `amphionlive-1.0.0-<sha256 prefix of the manifest>` so it changes with any field.
 
@@ -75,6 +75,47 @@ at patch seams), and fed to one `OpusStreamWriter` per reply item. `reply.audio.
 each chunk adds (the encoder works in whole 960-sample frames; a trailing partial frame is zero-padded on a completed reply
 and counted, so `audio_samples` equals what a decoder produces).
 
+## Transcription
+
+AmphionLive's `--user-asr` captions (`user_asr.py`: `{"type":"user.text","delta":"...","final":false}` appended to the current line,
+then `{"type":"user.text","delta":"","final":true,"text":"<line>"}`) map to `user.transcript.partial` (each delta, append-only)
+and `user.transcript.final` (the line). The stage stamps `first_partial` and `final_transcript` are the plugin's write times of
+those frames. AmphionLive has no user-turn events, so `user.speech_started`/`_ended` still come from the plugin's energy VAD
+(`speech_boundaries: plugin_vad`) and a caption can arrive on either side of them; the plugin keeps the contract order
+(`speech_start <= first_partial <= final_transcript`, `speech_end <= final_transcript`):
+
+* a caption with no open user item opens one (`user.speech_started` without `audio_start_sample`: the onset is unknown);
+* a final that arrives before the VAD ends the turn ends the turn first (`user.speech_ended`, then the final);
+* a line that spans two VAD turns is closed on the first item (its final carries what it heard) and continues on the second;
+* a turn that never gets a caption gets an **empty** final after `final_grace_ms` (2.5 s) or at the end of the call (the contract
+  says a final is always sent); a tags-only line (`final` with empty `text`) is likewise an empty final.
+
+## Barge-in guarantees
+
+AmphionLive's client protocol is `session.update`, `input.text`, `session.end` and binary audio: **there is no reply cancel**. The
+model yields by itself when the user talks over it (`yield`, non-resumable), and keeps its own state either way. So the plugin
+makes the *host-visible* cut itself, and these are the guarantees (all under test, fake peer):
+
+1. **One cut path.** Four signals end a reply: the model's `yield`, the plugin's energy VAD hearing the user over a reply, the
+   first caption of a new line during a reply, and the host's `reply.cancel` / `item.truncate`. Whichever arrives first cuts; the
+   rest find the reply closed (so `barge_in` is emitted at most once, `reply.cancel` is idempotent).
+2. **Muted before anything else.** A cut sets the reply's mute flag before its first `await`; every audio write re-checks it under
+   the socket write lock. After the cut starts, **no `reply.audio` of that reply is written**, and `audio_stopped_ms` (stamped last,
+   inside the same locked section) is therefore `>=` the last `reply.audio` stamp and `>= barge_in` and `<= reply.done`.
+3. **Late audio is discarded.** AmphionLive tags nothing on its binary patches, so patches belong to the reply the model last
+   started. Once a reply is cut, every further patch is counted (`late_dropped`) and dropped, whatever the model still produces
+   for it; the model's own `reply.done` for a cut reply is ignored. The next `reply.started` begins a fresh item at offset 0 with a
+   fresh Ogg stream (headers again).
+4. **Contract order in one locked write:** `[user.speech_started]`, `barge_in`, `[item.truncated]`, `reply.done`.
+5. **Measured** (fake peer, audio in flight at 2 ms patch spacing, 8 rounds): signal sent to the last `reply.audio` on the host
+   socket, and to `reply.done`, within one Opus frame (20 ms) in the test's assertion; see the PR comment for the numbers.
+
+What the plugin cannot do, because the model cannot: stop the model. After a `reply.cancel` or a VAD/caption cut the model still
+believes it is speaking (its own text, its own audio) until its own yield or `eos`; the plugin silences and discards it, and
+`item.truncate` is answered by the plugin (clamped to what was sent, no text: AmphionLive has no playback input).
+A host `reply.cancel` is reported as `reply.done cancelled` with **no** `barge_in` (the manifest says `barge_in: native`; a
+`source: host` `barge_in` belongs to `barge_in: host` plugins).
+
 ## Behaviour notes
 
 * **Yield**: AmphionLive's `yield` becomes `barge_in {source: plugin, resumable: false}`, then `reply.done incomplete` with
@@ -94,13 +135,14 @@ and counted, so `audio_samples` equals what a decoder produces).
 
 ## Gaps (also in the PR body, with file:line)
 
-1. `manifest.user_asr: "none"` is not in the v1 closed set `{partials, final}` (section 3: "A final is the minimum"); the Kotlin
-   reader maps it to `UNKNOWN` and `ContractBackendPlugin.kt` only refuses unknown `mode`/`turn_taking`/`barge_in`. No user text reaches the app.
-2. No user transcripts at all with `--no-user-asr`; user turn boundaries are the plugin's own energy VAD, not the model's.
-3. `reply.cancel` cannot reach the model (no such AmphionLive frame).
-4. The yield is non-resumable; `interrupt` and `cancel` delegation kinds are dropped.
+1. ~~`user_asr: none` outside the closed set~~ Resolved: `partials` against a `--user-asr` server. `none` is still published for a server
+   without captions (outside the v1 set; the Kotlin reader maps it to `unknown` and does not refuse it).
+2. User turn boundaries are the plugin's energy VAD (plus the first caption and the model's yield as earlier signals), not the model's.
+3. **Model: no cancel.** `reply.cancel`/`item.truncate`/VAD/caption cuts cannot reach the model. **Plugin guarantees:** no audio of a cut
+   reply is written after the cut starts, late patches are dropped, the cut is within one Opus frame of the signal (measured).
+4. **Model: yield is non-resumable; `interrupt`/`cancel` delegation kinds exist.** **Plugin:** `barge_in {resumable:false}` plus
+   `reply.done incomplete` on the cut; `interrupt`/`cancel` are answered to the model as `result failed` and not emitted (no v1 counterpart).
 5. No end event from AmphionLive; `ended` is synthesised by the plugin.
 6. Host `persona=null`/`context=null` today: persona refused by default (flag above).
-7. No `playback_feedback`, so truncation text is not attributed.
-8. Not exercised without the real model: real yield timing, real patch cadence, real `tool_call` frame numbers, Opus
-   quality on the device, CPU cost of encode, whether `session.ready.voice` for a preset is the file stem (assumed from `batched_server.py:455`).
+7. `item.truncated` carries no `text` (no playback ledger in AmphionLive).
+8. Not exercised without the real model: real yield timing and patch cadence, real caption latency and endpointing (`--asr-final-ms`), real `tool_call` frame numbers, Opus quality on device, encode CPU, whether `session.ready.voice` is the file stem (assumed from `batched_server.py:455`), whether `/status` is reachable from the plugin in the deployment (else `user_asr` falls to `none`: force it with `AMPHION_USER_ASR=partials`).
