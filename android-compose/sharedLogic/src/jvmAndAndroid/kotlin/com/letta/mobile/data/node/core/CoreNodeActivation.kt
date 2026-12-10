@@ -11,6 +11,8 @@ import java.io.File
 import kotlin.time.measureTimedValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -69,11 +71,14 @@ class CoreNodeActivation(
      * Starts the node off the caller's thread; does nothing while it runs or after [shutdown]. A start
      * while the previous node is still stopping waits for that node to close before it creates one.
      */
+    @OptIn(DelicateCoroutinesApi::class)
     fun start() {
         synchronized(lifecycle) {
             if (shuttingDown || job?.isActive == true) return
             val previous = job
-            job = processScope.launch(config.dispatcher) {
+            // ATOMIC: a restart cancelled before it runs still waits out the old teardown, so whoever
+            // stops it, and any later start, never see the old node's store as free while it closes.
+            job = processScope.launch(config.dispatcher, CoroutineStart.ATOMIC) {
                 // Two nodes must never hold the same store, so the stopping one finishes first.
                 withContext(NonCancellable) { previous?.join() }
                 ensureActive()
