@@ -29,8 +29,9 @@ internal class ContractPrompt(
  *
  * The voice and the agent are one entity. When the agent's own persona block was read ([identity]), the voice is told it in the
  * agent's own first-person words, framed so the voice reads it as itself, and fitted to [personaRoom]: [PERSONA_SHARE_PERCENT] of
- * the manifest's budget, the rest left for the chat. Without a persona block, or without a manifest to size it by, the voice gets
- * today's one line.
+ * the manifest's budget, the rest left for the chat. Before those words come the agent's [identityRules], short and explicit
+ * (a small voice model skims long persona prose and calls itself "just the agent"); they are reserved first and never trimmed,
+ * the persona block is cut instead. Without a persona block, or without a manifest to size it by, the voice gets today's one line.
  */
 internal object ContractPrompts {
     /** The sentence that makes the voice the agent without announcing it; part of the identity, never of a style. */
@@ -89,13 +90,55 @@ internal object ContractPrompts {
         return listOfNotNull(who, personaLine?.let(::sentence), NO_INTRODUCTION).joinToString(" ")
     }
 
-    /** The framed [identity] within [room] characters; null when not even its first sentence fits (the one line is used). */
-    private fun ownWords(agentName: String?, identity: String, room: Int): String? {
-        val head = listOfNotNull(agentName?.let { "You are $it." }, OWN_WORDS).joinToString(" ")
-        val frame = head.length + NO_INTRODUCTION.length + 2 * PARAGRAPH.length
-        val body = PersonaTrim.fit(identity, room - frame) ?: return null
-        return listOf(head, body, NO_INTRODUCTION).joinToString(PARAGRAPH)
+    /**
+     * The identity rules that lead the persona of the agent called [agentName] whose persona block reads [identity]: its name,
+     * the [shortName] it answers to when asked, and what it never calls itself. Null without a name (the neutral voice). They
+     * answer the name when asked and never ask the voice to volunteer it ([NO_INTRODUCTION] still closes the persona). [compact]
+     * is the same rules in fewer words, for a manifest too small for the full ones beside the agent's own words.
+     */
+    fun identityRules(agentName: String?, identity: String, compact: Boolean = false): String? {
+        val full = agentName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val short = shortName(full, identity)
+        val formal = if (short == full) "" else " ($full when formal)"
+        if (compact) {
+            return "Your name is $short$formal. If asked your name, say \"$short\". Never say you have no name or are just " +
+                "the agent, an AI, a model or a voice agent."
+        }
+        return "Your name is $short$formal. You are $full itself, the same one the user talks with in the chat; right now you " +
+            "are speaking by voice. If the user asks your name or who you are, say \"$short\". Never say you have no name, that " +
+            "you are just the agent, an AI, a model, a voice agent or a voice assistant, and never talk about what you are or " +
+            "what you do not need (sleep, rest, feelings). Speak as $short, in the first person."
     }
+
+    /**
+     * The name the persona [identity] introduces itself by in its first paragraph ("I'm Meri", "I am Meri", "call me Meri"): one
+     * capitalised word other than [full]; else [full].
+     */
+    fun shortName(full: String, identity: String): String {
+        val opening = identity.trimStart().split(paragraphBreak).first()
+        return selfNames.findAll(opening).map { it.groupValues[1] }
+            .firstOrNull { !it.equals(full, ignoreCase = true) && it.length > 1 }
+            ?: full
+    }
+
+    /**
+     * The framed [identity] within [room] characters: the identity rules first (reserved whole, the full ones when they leave
+     * room for the first sentence of the agent's words, else the compact ones), then [OWN_WORDS], the persona block cut to what
+     * is left, and [NO_INTRODUCTION]. Null when not even its first sentence fits (the one line is used).
+     */
+    private fun ownWords(agentName: String?, identity: String, room: Int): String? =
+        framed(identityRules(agentName, identity), identity, room)
+            ?: framed(identityRules(agentName, identity, compact = true), identity, room)
+
+    private fun framed(rules: String?, identity: String, room: Int): String? {
+        val head = listOfNotNull(rules, OWN_WORDS)
+        val frame = head.sumOf { it.length } + NO_INTRODUCTION.length + head.size * PARAGRAPH.length + PARAGRAPH.length
+        val body = PersonaTrim.fit(identity, room - frame) ?: return null
+        return (head + body + NO_INTRODUCTION).joinToString(PARAGRAPH)
+    }
+
+    private val paragraphBreak = Regex("\\n{2,}")
+    private val selfNames = Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+(\\p{Lu}[\\p{L}-]*)(?![\\p{L}'\u2019])")
 
     private fun sentence(line: String) = if (line.last() in SENTENCE_END) line else "$line."
 }

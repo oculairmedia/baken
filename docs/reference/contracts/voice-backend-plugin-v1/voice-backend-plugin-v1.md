@@ -491,7 +491,9 @@ The plugin must not decide who the agent is.
 
 1. `persona.text` is **required and non-empty**, written by the host from the agent. A plugin **must not substitute a default
    persona** when it is missing: it answers `invalid_session_open`. A plugin must not wrap, prepend or append any text that
-   names an identity.
+   names an identity. Identity rules written by the host from the agent being called (its name, the name it answers to when
+   asked, what it never calls itself) are part of `persona.text`, usually its first paragraph; they count in the persona's
+   budget and the host trims the rest of the persona, never them, to fit.
 2. **No hard-coded identity.** Nothing in a plugin, its configuration or its prompt templates may name the agent. The
    PersonaPlex adapter's default persona (`You are Alba, a warm, easygoing AI companion...`, `VOICE_LIVE_TEXT_PROMPT`) is
    exactly what this forbids; the PersonaPlex plugin removes it. A voice preset id such as `alba` names a timbre only.

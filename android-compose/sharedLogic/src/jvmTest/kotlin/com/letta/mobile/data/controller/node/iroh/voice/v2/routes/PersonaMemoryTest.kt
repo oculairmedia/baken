@@ -102,7 +102,8 @@ class PersonaMemoryTest {
     @Test fun theOwnWordsPersonaIsFramedAsTheVoiceItselfAndKeepsTheIdentityRules() {
         val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to MERIDIAN), "Meridian"))
         val persona = ContractPrompts.persona("Meridian", "Act as a companion.", identity, amphion)
-        assertTrue(persona.text.startsWith("You are Meridian. ${ContractPrompts.OWN_WORDS}\n\nI'm Meri."), persona.text)
+        assertTrue(persona.text.startsWith("Your name is Meri (Meridian when formal). You are Meridian itself"), persona.text)
+        assertTrue("${ContractPrompts.OWN_WORDS}\n\nI'm Meri." in persona.text, persona.text)
         assertTrue(persona.text.endsWith(ContractPrompts.NO_INTRODUCTION), persona.text)
         assertFalse(persona.introduceByName)
         assertFalse("Act as a companion" in persona.text, "the description line is replaced by the agent's own words")

@@ -1,0 +1,107 @@
+package com.letta.mobile.data.voice.backend.port
+
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.PersonaMemoryTest
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PersonaMemory
+import com.letta.mobile.data.voice.backend.BackendFixtures
+import com.letta.mobile.data.voice.backend.manifest.ContextBudget
+import com.letta.mobile.data.voice.backend.manifest.PersonaLimit
+import com.letta.mobile.data.voice.backend.manifest.TokenizerHint
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * The voice persona opens with short, explicit identity rules built from the agent being called: a small voice model skims long
+ * persona prose and answers "I don't have a name, I'm just the agent". The rules name the agent, answer its name only when asked,
+ * and are never trimmed: the agent's own words are cut instead.
+ */
+class ContractPromptsIdentityRulesTest {
+    private val personaplex = BackendFixtures.load("handshake-personaplex.json").manifest()
+
+    /** The AmphionLive plugin's published numbers: max_tokens 2750, max_chars 11000, 4.0 chars per token, margin 0.25. */
+    private val amphion = personaplex.copy(
+        context = ContextBudget(2750, 11000, TokenizerHint("approximate", null, 4.0, 0.25)),
+        persona = PersonaLimit(11000),
+    )
+
+    private val never = "Never say you have no name, that you are just the agent, an AI, a model, a voice agent or a voice assistant"
+
+    @Test
+    fun meridiansPersonaOpensWithRulesNamingMeriThenItsOwnWords() {
+        val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to PersonaMemoryTest.MERIDIAN), "Meridian"))
+        val text = ContractPrompts.persona("Meridian", "Act as a companion.", identity, amphion).text
+        val rules = text.substringBefore("\n\n")
+        assertTrue(rules.startsWith("Your name is Meri (Meridian when formal)."), "the rules come first: $text")
+        assertTrue("say \"Meri\"" in rules, rules)
+        assertTrue(never in rules, rules)
+        assertTrue("You are Meridian itself" in rules, rules)
+        assertFalse("This is you" in rules || "I'm Meri." in rules, "the rules are their own paragraph: $rules")
+        val rest = text.removePrefix(rules + "\n\n")
+        assertTrue(rest.startsWith(ContractPrompts.OWN_WORDS + "\n\nI'm Meri. Meridian when it's formal."), rest)
+        assertTrue(text.endsWith(ContractPrompts.NO_INTRODUCTION), text)
+        assertFalse(ContractPrompts.persona("Meridian", null, identity, amphion).introduceByName)
+        // Answer the name when asked; never volunteer it.
+        assertFalse(Regex("(?i)introduce yourself as|start by saying|greet .* with your name").containsMatchIn(rules), rules)
+    }
+
+    @Test
+    fun anotherAgentGetsItsOwnNameAndNeverMeri() {
+        val identity = "I am Atlas. I map routes and keep answers short.\n\nHow I sound:\nDry."
+        val text = ContractPrompts.persona("Atlas", null, identity, amphion).text
+        assertTrue(text.startsWith("Your name is Atlas. You are Atlas itself"), text)
+        assertTrue("say \"Atlas\"" in text && never in text, text)
+        assertFalse("Meri" in text, "no hard-coded name: $text")
+        assertFalse("when formal" in text, "no parenthetical when the short name is the name: $text")
+    }
+
+    @Test
+    fun withoutASelfNameTheShortNameIsTheFullName() {
+        val identity = "A steady companion who speaks plainly. I am here for the long haul."
+        val text = ContractPrompts.persona("Juniper Vale", null, identity, amphion).text
+        assertTrue(text.startsWith("Your name is Juniper Vale. You are Juniper Vale itself"), text)
+        assertTrue("say \"Juniper Vale\"" in text, text)
+        assertFalse("when formal" in text, text)
+        assertEquals("Ada", ContractPrompts.shortName("Ada Lovelace", "Call me Ada. I compute."))
+        assertEquals("Meri", ContractPrompts.shortName("Meridian", "I\u2019m Meri. Meridian when it's formal."))
+        assertEquals("Lester", ContractPrompts.shortName("Lester", "I'm Lester. I'm Emmanuel's planner."))
+    }
+
+    @Test
+    fun theNeutralPersonaHasNoRules() {
+        assertEquals(null, ContractPrompts.identityRules(null, "I'm Meri."))
+        val text = ContractPrompts.persona(null, null, "I'm someone. I help.", amphion).text
+        assertTrue(text.startsWith(ContractPrompts.OWN_WORDS), text)
+        assertFalse("Your name is" in text, text)
+        val neutral = ContractPrompts.assemble(VoiceIdentity(null, null, null), null, amphion).persona.text
+        assertFalse("Your name is" in neutral, neutral)
+    }
+
+    @Test
+    fun aTinyBudgetCutsTheOwnWordsAndKeepsTheRulesWhole() {
+        val identity = assertNotNull(
+            PersonaMemory.forVoice(PersonaMemoryTest.MERIDIAN + "\n\n" + PersonaMemoryTest.LONG_TAIL),
+        )
+        val rules = assertNotNull(ContractPrompts.identityRules("Meridian", identity))
+        val room = rules.length + ContractPrompts.OWN_WORDS.length + ContractPrompts.NO_INTRODUCTION.length + 300
+        val small = amphion.copy(persona = PersonaLimit(room))
+        val text = ContractPrompts.persona("Meridian", null, identity, small).text
+        assertTrue(text.startsWith(rules + "\n\n" + ContractPrompts.OWN_WORDS), "the rules survive whole: $text")
+        assertTrue(text.length <= room, "${text.length} > $room")
+        assertTrue("I'm Meri." in text, text)
+        assertFalse("The one rule:" in text, "the agent's own words are what is cut: $text")
+        val prompt = ContractPrompts.assemble(VoiceIdentity("Meridian", null, identity), null, small)
+        assertEquals(text, prompt.persona.text)
+    }
+
+    @Test
+    fun aManifestTooSmallForTheFullRulesKeepsTheCompactOnes() {
+        val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to PersonaMemoryTest.MERIDIAN), "Meridian"))
+        val text = ContractPrompts.persona("Meridian", null, identity, personaplex).text
+        assertTrue(text.length <= ContractPrompts.personaRoom(personaplex), "${text.length}: $text")
+        assertTrue(text.startsWith("Your name is Meri (Meridian when formal)."), text)
+        assertTrue("say \"Meri\"" in text && "just the agent" in text, text)
+        assertTrue("I'm Meri." in text, text)
+    }
+}
