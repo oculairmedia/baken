@@ -402,7 +402,9 @@ class ContractPersonaTest {
      */
     @Test
     fun aChatWhoseRepliesTheAppServerSplitIntoPartsStillReachesAnAmphionLiveSizedCall() = runBlocking {
-        val split = Chat(trip) { n -> if (n % 4 == 0) "ui-msg-3b5e6441-3dfc-440d-9a64-f4b77e5$n:assistant:1" else "ui-msg-6e0c1f2a-9f15-$n" }
+        val split = Chat(trip) { n ->
+            if (n % 4 == 0) "ui-msg-3b5e6441-3dfc-440d-9a64-f4b77e5$n:assistant:1" else "ui-msg-6e0c1f2a-9f15-$n"
+        }
         val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), split)
         val open = sessionOpen()
         assertTrue(outcome.opened, "${outcome.refusals}")
