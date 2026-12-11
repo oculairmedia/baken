@@ -31,6 +31,11 @@
     <!-- letta-mobile-kr39h: where the conversation was compacted. -->
     <string name="rows_compaction_title">Conversation compacted</string>
     <string name="rows_compaction_empty">No summary recorded</string>
+    <string name="rows_voice_call_ended">Voice call ended</string>
+    <string name="rows_voice_call_meta">%1$s · %2$s</string>
+    <string name="rows_voice_call_voice">Voice</string>
+    <string name="rows_voice_call_cut_off">Cut off</string>
+    <string name="rows_voice_call_omitted">The start of the call is not kept</string>
 
     <!-- Reasoning and run activity -->
     <string name="rows_thought">Thought</string>
