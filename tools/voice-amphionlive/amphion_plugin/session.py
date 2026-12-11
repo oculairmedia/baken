@@ -15,6 +15,7 @@ import websockets
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
+from .delegate import normalize_delegate
 from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, render
 from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
@@ -820,18 +821,19 @@ class Session:
     async def _on_tool_call(self, f: dict) -> None:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
             return
-        args = f.get("arguments")
-        if not isinstance(args, dict):
-            args = {}                                  # answered below as an unusable kind: the model is told, not left waiting
-        kind, text = args.get("kind"), args.get("text")
-        if kind != "task" or not isinstance(text, str) or not text.strip():
-            # `interrupt` and `cancel` have no v1 counterpart (contract section 10 gaps). Tell the model, once.
+        d = normalize_delegate(f)
+        if not d.runnable:
+            # `interrupt` and `cancel` have no v1 counterpart (contract section 10 gaps); an unknown kind or an empty request is not runnable either.
+            # Tell the model, once.
+            log.info("delegate rejected: %s", d.kind if d.kind != "task" else "empty_text")
             self.stats["interrupt_cancel_kinds"] += 1
             frame = {"type": "input.text", "role": "tool", "text": "result failed"}
             if isinstance(f.get("frame"), int):
                 frame["tool_call_frame"] = f["frame"]
             await self.upstream.send(json.dumps(frame))
             return
+        log.info("delegate corrected: %s", ",".join(d.fixes)) if d.fixes else log.info("delegate ok")
+        text = d.text
         self.tool_n += 1
         call_id = f"delegate_{self.tool_n}"
         self.tool_calls[call_id] = f["frame"] if isinstance(f.get("frame"), int) else None
