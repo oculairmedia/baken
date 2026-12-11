@@ -351,8 +351,9 @@ class VoiceCallJournalTest {
         assertTrue(lines.last().interrupted, "a reply the drop cut off is marked so: $lines")
     }
 
+    /** The next call is told what the person said on the last one, never what the voice said (it would copy its own lines). */
     @Test
-    fun theNextCallsLiveContextIncludesTheJournaledTurns() = runBlocking {
+    fun theNextCallsLiveContextIncludesTheJournaledUserTurnsButNotTheVoicesOwn() = runBlocking {
         val server = Server()
         val plugin = Plugin()
         val host = host(server, plugin, readAndSend)
@@ -362,14 +363,13 @@ class VoiceCallJournalTest {
         val context = assertNotNull(plugin.opened.last().context, "the second call is told the chat")
         val turns = context.recentTurns.map { it.role.name to it.text }
         assertEquals(
-            listOf(
-                "USER" to "What did we decide about Lisbon?",
-                "ASSISTANT" to "Alfama, for the viewpoints.",
-                "USER" to "And the dates?",
-                "ASSISTANT" to "The second week of May.",
-            ),
-            turns.take(4),
-            "the first call's turns, as turns: $turns",
+            listOf("USER" to "What did we decide about Lisbon?", "USER" to "And the dates?"),
+            turns.take(2),
+            "the first call's user turns, as turns: $turns",
+        )
+        assertTrue(
+            turns.none { "Alfama" in it.second || "second week" in it.second },
+            "the voice's own lines from the first call are left out: $turns",
         )
         assertTrue(turns.none { "voice_call" in it.second || it.second == "Noted." }, "no journal markup or acknowledgement: $turns")
     }
@@ -445,8 +445,9 @@ class VoiceCallJournalTest {
         assertTrue(record.lines.none { "Jazz downtown." == it.text || "Toronto events" in it.text }, "${record.lines}")
     }
 
+    /** The journal keeps the voice's words; the next call's context reads back only the person's (see LiveTranscriptJournalTest). */
     @Test
-    fun aJournalEntryReadsBackAsTheCallsTurnsAndTheAgentsBareAcknowledgementIsNotATurn() {
+    fun aJournalEntryReadsBackAsTheUsersTurnsAndTheAgentsBareAcknowledgementIsNotATurn() {
         val record = VoiceCallRecord(
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-7"), 0, 65_000,
             listOf(
@@ -473,7 +474,6 @@ class VoiceCallJournalTest {
             listOf(
                 TranscriptRole.Assistant to "Earlier answer.",
                 TranscriptRole.User to "Hi there.",
-                TranscriptRole.Assistant to "Hello, I was about to",
             ),
             spans,
         )
