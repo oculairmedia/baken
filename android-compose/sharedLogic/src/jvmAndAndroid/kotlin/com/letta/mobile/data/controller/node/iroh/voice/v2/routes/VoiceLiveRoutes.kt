@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.LiveMeta
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.NAME_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PERSONA_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
@@ -39,6 +40,7 @@ import com.letta.mobile.data.voice.backend.port.ChatHandoff
 import com.letta.mobile.data.voice.backend.port.ContextRelease
 import com.letta.mobile.data.voice.backend.port.ContractPrompt
 import com.letta.mobile.data.voice.backend.port.ContractPrompts
+import com.letta.mobile.data.voice.backend.port.VoiceIdentity
 import com.letta.mobile.data.voice.backend.port.LegacyPreamble
 import com.letta.mobile.data.voice.backend.port.PreambleRejected
 import com.letta.mobile.data.voice.backend.port.SessionOpen
@@ -256,6 +258,7 @@ internal class VoiceLiveRoutes(
             val sized = if (budget == null) LiveContextRequest(call.id, call.agent, conversation, chat = false) else request
             val preparation = LiveContextPreparation(
                 sized, contextReadPermission(call, sized, refresh), budget = budget ?: contextBudget,
+                budgetFor = { meta -> manifest?.let { contractBudget(it, meta) } ?: budget ?: contextBudget },
             )
             val releasable = preparation.prepare(sources, seedFollows = call.seed != null)?.takeIf { it.canRelease() }
             if (slot.publish(releasable)) releasable?.observe("prepared")
@@ -436,16 +439,26 @@ private suspend fun readManifest(backend: ActiveVoiceBackend, call: VoiceCallId)
     null
 }
 
-/** The longest persona the host can write: what a contract plugin's handoff is sized around before the agent has been read. */
+/** The longest one-line persona the host can write: what decides, before the agent has been read, whether a chat fits at all. */
 private val LONGEST_PERSONA = ContractPrompts.persona("x".repeat(NAME_CHARS), "x".repeat(PERSONA_CHARS)).text
 
 /**
- * The handoff budget a contract plugin's [manifest] leaves after the longest persona: its `context.max_tokens` less the persona by
- * the manifest's own tokenizer hint (section 8), capped at the largest handoff the composer sizes. Null when it leaves none (a
- * configuration error); the call then keeps its identity and loses the chat. [ContractPrompts] holds the result to both bounds.
+ * The handoff budget a contract plugin's [manifest] leaves after the longest one-line persona: its `context.max_tokens` less the
+ * persona by the manifest's own tokenizer hint (section 8), capped at the largest handoff the composer sizes. Null when it leaves
+ * none (a configuration error); the call then keeps its identity and loses the chat. [ContractPrompts] holds the result to both
+ * bounds. Once the agent has been read, the handoff is sized by the persona actually sent instead (the other [contractBudget]).
  */
-private fun contractBudget(manifest: PluginManifest): HandoffBudget? {
-    val reserve = manifest.context.tokenizer.estimateTokens(LONGEST_PERSONA.length)
+private fun contractBudget(manifest: PluginManifest): HandoffBudget? = netOfPersona(manifest, LONGEST_PERSONA)
+
+/**
+ * The handoff budget [manifest] leaves after the persona [meta] will really be sent as: the agent's own persona block, within
+ * [ContractPrompts.PERSONA_SHARE_PERCENT] of the budget, or its one line. Null when that persona leaves no room.
+ */
+private fun contractBudget(manifest: PluginManifest, meta: LiveMeta): HandoffBudget? =
+    netOfPersona(manifest, ContractPrompts.persona(meta.agentName, meta.persona, meta.identity, manifest).text)
+
+private fun netOfPersona(manifest: PluginManifest, persona: String): HandoffBudget? {
+    val reserve = manifest.context.tokenizer.estimateTokens(persona.length)
     val ceiling = HandoffBudget.RANGE.endInclusive.count + reserve
     return HandoffBudget.netOfPersona(minOf(manifest.context.maxTokens, ceiling), reserve)
 }
@@ -472,7 +485,7 @@ private fun contractRelease(authorized: (() -> Boolean)?, context: LiveContext?)
 private fun contractPrompt(context: LiveContext?, manifest: PluginManifest?): ContractPrompt {
     val meta = context?.content?.meta
     val chat = context?.content?.handoff?.let(::chatHandoff)
-    return ContractPrompts.assemble(meta?.agentName, meta?.persona, chat, manifest)
+    return ContractPrompts.assemble(VoiceIdentity(meta?.agentName, meta?.persona, meta?.identity), chat, manifest)
 }
 
 /** The prepared handoff as the contract carries it: roles as fields, not `User:` / `Assistant:` text. */

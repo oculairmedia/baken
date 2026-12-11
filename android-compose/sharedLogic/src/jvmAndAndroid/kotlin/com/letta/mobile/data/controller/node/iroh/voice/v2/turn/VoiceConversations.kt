@@ -41,6 +41,8 @@ internal interface VoiceConversations {
 internal class AppServerVoiceConversations(
     private val client: AppServerClient,
     private val requestId: () -> String = { "voice-${UUID.randomUUID()}" },
+    /** The agents' memory, where each one's persona block is read ([PersonaMemory]); null reads none. */
+    private val memory: AgentMemoryBlocks? = null,
 ) : VoiceConversations {
     private val lock = Mutex()
     private val known = ConcurrentHashMap<AgentId, ConversationId>()
@@ -67,18 +69,24 @@ internal class AppServerVoiceConversations(
     }
 
     /**
-     * Who the voice speaks as (the agent's name and its one-line description) and the conversation's own title.
-     * A missing field is simply absent; an App Server that cannot answer yields nothing rather than an error.
+     * Who the voice speaks as (the agent's name, its one-line description and its own persona block from memory) and the
+     * conversation's own title. A missing field is simply absent; an App Server or memory that cannot answer yields nothing
+     * rather than an error.
      */
     suspend fun liveMeta(agent: AgentId, conversation: ConversationId, mayRead: () -> Boolean): LiveMeta {
         if (!mayRead()) return LiveMeta()
         val found = optional { client.agentRetrieve(AppServerCommand.AgentRetrieve(requestId(), agent.value)) }
             ?.takeIf { it.success }?.agent
         if (!mayRead()) return LiveMeta()
+        val name = found?.stringField("name")
+        val identity = memory?.let { blocks ->
+            optional { PersonaMemory.identityOf(blocks.blocksOf(agent), name) }
+        }
+        if (!mayRead()) return LiveMeta()
         val chat = optional {
             client.conversationRetrieve(AppServerCommand.ConversationRetrieve(requestId(), conversation.value))
         }?.takeIf { it.success }?.conversation?.takeIf { it.stringField("agent_id") == agent.value }
-        return LiveMeta.of(found?.stringField("name"), found?.stringField("description"), chat?.stringField("summary"))
+        return LiveMeta.of(name, found?.stringField("description"), chat?.stringField("summary"), identity)
     }
 
     private suspend fun <T> optional(block: suspend () -> T): T? = try {

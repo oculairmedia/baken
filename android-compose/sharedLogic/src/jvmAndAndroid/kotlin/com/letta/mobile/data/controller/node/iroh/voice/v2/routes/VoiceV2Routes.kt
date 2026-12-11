@@ -7,7 +7,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDev
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.PushedDeviceEvents
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlocks
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.localBackendMemory
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
@@ -18,6 +20,7 @@ import com.letta.mobile.data.servicecredentials.ServiceId
 import com.letta.mobile.data.transport.http.platformCioEngine
 import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
 import kotlinx.coroutines.Job
+import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -31,13 +34,15 @@ internal class VoiceV2Routes(
     private val decision: VoiceDecisionModel?,
     private val excerptDecision: VoiceDecisionModel?,
     private val grants: VoiceGrantsReader,
+    /** The agents' memory, where a live call reads who the agent is in its own words; null reads none. */
+    private val memory: AgentMemoryBlocks? = null,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
         VoiceV2DeviceRoutes(devices).register(router)
         if (client == null || live == null) return
         val arbiter = AtomicBoolean()
-        val conversations = AppServerVoiceConversations(client)
+        val conversations = AppServerVoiceConversations(client, memory = memory)
         val appServerTurns = AppServerVoiceTurns(client, client.events)
         val turns = VoiceTurnCoordinator(
             devices, scope, conversations, appServerTurns,
@@ -55,7 +60,8 @@ internal class VoiceV2Routes(
     companion object {
         /**
          * The routes for a host keeping its voice state in [stateDirectory], with the device registry told when a peer's
-         * connection ends ([onConnectionClosed]) and its standing changes pushed to the peer through [push].
+         * connection ends ([onConnectionClosed]) and its standing changes pushed to the peer through [push]. A live call reads
+         * the agent's persona block from the letta-code local backend under [memoryDir]; null reads none.
          */
         fun forHost(
             stateDirectory: Path,
@@ -64,6 +70,7 @@ internal class VoiceV2Routes(
             onConnectionClosed: ((TransportPeerId) -> Unit) -> Unit,
             client: AppServerClient? = null,
             live: VoiceLiveRoutes? = null,
+            memoryDir: File? = null,
         ): AdminRpcRoutes {
             val devices = ActiveVoiceDevices(PushedDeviceEvents(scope, push))
             onConnectionClosed { devices.connectionClosed(it.value) }
@@ -83,7 +90,7 @@ internal class VoiceV2Routes(
                 }
             return VoiceV2Routes(
                 VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision, excerptDecision,
-                VoiceGrantsReader.forHost(stateDirectory),
+                VoiceGrantsReader.forHost(stateDirectory), memoryDir?.let(::localBackendMemory),
             )
         }
     }
