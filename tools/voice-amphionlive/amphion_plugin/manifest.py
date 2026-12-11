@@ -16,8 +16,8 @@ BUDGET_CHARS = AMPHION_INSTRUCTIONS_MAX_CHARS - FRAMING_OVERHEAD_CHARS
 CHARS_PER_TOKEN = 4.0
 BUDGET_TOKENS = int(BUDGET_CHARS / CHARS_PER_TOKEN)
 
-VOICES = ["serena", "vivian", "sohee", "ono_anna", "ryan"]  # model_serving/voices/*_ref_16k.wav
-DEFAULT_VOICE = "serena"
+VOICES = ["alba", "serena", "vivian", "sohee", "ono_anna", "ryan"]  # model_serving/voices/*_ref_16k.wav (alba: PersonaPlex's Alba, resampled to 16 kHz)
+DEFAULT_VOICE = "alba"
 LOCALES = ["en", "zh"]                                      # prompt_language choices
 DELEGATION_TOOL = "delegate_to_chat"
 

@@ -85,7 +85,7 @@ async def test_context_exactly_at_budget_is_accepted(call, fake):
 
 
 async def test_unsupported_voice(call, fake):
-    h = await failed_open(call, voice={"id": "alba"})
+    h = await failed_open(call, voice={"id": "no_such_voice"})
     assert_setup_failed(h, "unsupported_voice")
     assert fake.start_frames == []                                      # validated first; AmphionLive's silent fallback never hit
 
