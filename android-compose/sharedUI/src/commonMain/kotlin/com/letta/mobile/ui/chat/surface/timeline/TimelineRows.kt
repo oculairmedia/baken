@@ -205,8 +205,13 @@ internal fun TimelineRow.timestampOrNull(): String? = when (this) {
     is TimelineRow.DayDivider -> null
 }
 
+/**
+ * The person's own prompt. A voice call's journal entry is a user row too, but it is a record, not a prompt: it never pins
+ * as the sticky owner (its pinned copy kept its own closed state and hid the open transcript under it), and never counts as
+ * a send to follow.
+ */
 internal fun ChatRenderItem.isUserPrompt(): Boolean =
-    this is ChatRenderItem.Single && message.role == "user"
+    this is ChatRenderItem.Single && message.role == "user" && message.voiceCall == null
 
 internal fun TimelineRow.isUserPrompt(): Boolean = this is TimelineRow.Item && item.isUserPrompt()
 

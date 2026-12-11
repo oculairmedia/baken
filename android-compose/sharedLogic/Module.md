@@ -215,6 +215,10 @@ Recognition of Meridian command invocations in tool arguments and output. Suppor
 
 A finished live voice call as the chat reads it: the typed call record parsed from the journal entry the host files in the conversation (the entry's markup never leaves the parser; a malformed entry is not a call and shows as written), and the rule that hides the agent's bare acknowledgement of that entry, decided by turn linkage rather than by its words. Keep rendering outside this package; parse entries with `VoiceCallJournalEntry` and judge turns with `VoiceCallAcknowledgement`.
 
+# Package com.letta.mobile.data.chat.voicecall.filing
+
+Which conversations are filing a live voice call, remembered per conversation while the turn is in view so a finished-turn toast decided after the selection moved on still knows the turn only filed a call. A status is spent by the first `consume`, replaced by the next look and stale after a few minutes, so a later real reply is never taken for the filing of an earlier call. Keep delivery policy in the host's attention gate; note turns with `VoiceCallFilings.observe` or `follow` and ask with `consume`.
+
 # Package com.letta.mobile.data.chat.recompile
 
 Conversation system-prompt recompile requests and their Iroh RPC adapter. Recompilation is scoped to agent/conversation identity and is distinct from a normal chat send. Keep ordinary message sending outside recompile state; connect backend execution through [ConversationRecompileGateway](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.recompile/-conversation-recompile-gateway/index.html) or the [IrohAdminRpcLink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.recompile/-iroh-admin-rpc-link/index.html) adapter seam.
