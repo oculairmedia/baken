@@ -134,6 +134,8 @@ internal class LiveContextPreparation(
     private val isAuthorized: () -> Boolean,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val budget: HandoffBudget = HandoffBudget.DEFAULT,
+    /** The handoff's budget once the voice's identity is known: a contract plugin's shrinks by the persona actually sent. */
+    private val budgetFor: (LiveMeta) -> HandoffBudget = { budget },
 ) {
     suspend fun prepare(sources: LiveSources, seedFollows: Boolean = false): LiveContext? {
         if (!request.hasWireIds() || !isAuthorized()) return null
@@ -169,7 +171,8 @@ internal class LiveContextPreparation(
     private suspend fun handoffOf(snapshot: JsonArray?, identity: LiveMeta, sources: LiveSources, mayRead: () -> Boolean): LiveHandoff {
         val transcript = snapshot?.let(::parseTranscript) ?: return LiveHandoff(null, null)
         val pinned = if (transcript.spans.isEmpty()) null else sources.selection.select(transcript.spans, mayRead)
-        val composed = composeHandoff(transcript, identity.title?.takeIf { request.chat }?.let(::Title), budget, pinned ?: TurnSet.NONE)
+        val title = identity.title?.takeIf { request.chat }?.let(::Title)
+        val composed = composeHandoff(transcript, title, budgetFor(identity), pinned ?: TurnSet.NONE)
         return composed.takeIf { !request.chat || sameSnapshot(sources.rows, snapshot, mayRead) } ?: LiveHandoff(null, null)
     }
 

@@ -9,7 +9,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlocks
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.localBackendMemory
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -17,6 +19,7 @@ import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.voice.backend.BackendFixtures
 import com.letta.mobile.data.voice.backend.port.BackendName
 import com.letta.mobile.data.voice.backend.port.ContractBackendPlugin
+import com.letta.mobile.data.voice.backend.port.ContractPrompts
 import com.letta.mobile.data.voice.backend.port.ContractV1
 import com.letta.mobile.data.voice.backend.registry.ActiveVoiceBackend
 import com.letta.mobile.data.voice.host.HostVoiceGrants
@@ -197,6 +200,7 @@ class ContractPersonaTest {
         chat: Chat,
         capabilities: Set<String> = setOf(IrohPeerCapabilities.CHAT_READ, IrohPeerCapabilities.CHAT_SEND),
         revoked: AtomicBoolean = AtomicBoolean(),
+        memory: AgentMemoryBlocks? = null,
         beforeAttach: suspend () -> Unit = {},
     ): Outcome {
         val devices = ActiveVoiceDevices().also { it.select("peer", false) }
@@ -207,7 +211,7 @@ class ContractPersonaTest {
             ),
         )
         routes.register(
-            router, devices, AtomicBoolean(), VoiceLiveAppServer(AppServerVoiceConversations(chat)),
+            router, devices, AtomicBoolean(), VoiceLiveAppServer(AppServerVoiceConversations(chat, memory = memory)),
             settings = { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }, grants = grants,
         )
         val context = AdminRpcRequestContext(
@@ -430,6 +434,105 @@ class ContractPersonaTest {
                 roomy.turns().sumOf { it.length } + roomy.summary().orEmpty().length,
             "the context shrank with the manifest: ${tight.turns().size} turns vs ${roomy.turns().size}",
         )
+    }
+
+    /** A memfs holding [blocks] (label to file text) for the agent `agent`, as the letta-code local backend stores them. */
+    private fun memfs(blocks: Map<String, String>): AgentMemoryBlocks {
+        val root = java.nio.file.Files.createTempDirectory("contract-persona-memfs").toFile().apply { deleteOnExit() }
+        val system = root.resolve("memfs/agent/memory/system").apply { mkdirs() }
+        blocks.forEach { (label, text) -> system.resolve("$label.md").writeText(text) }
+        roots += root
+        return localBackendMemory(root)
+    }
+
+    private val roots = CopyOnWriteArrayList<java.io.File>()
+
+    @AfterTest
+    fun removeMemfs() {
+        roots.forEach { it.deleteRecursively() }
+    }
+
+    @Test
+    fun aPersonaBlockInMemoryIsWhatTheVoiceIsToldWithItsFrontMatterStripped() = runBlocking {
+        val memory = memfs(
+            mapOf(
+                "persona" to "---\ndescription: The persona.\n---\nI'm Lester. I plan trips and I keep my answers dry and short.",
+                "human" to "The user is Sam, who lives in Porto.",
+            ),
+        )
+        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(trip), memory = memory)
+        val open = sessionOpen()
+        assertTrue(outcome.opened, "${outcome.refusals}")
+        val persona = open.persona()
+        assertTrue("I'm Lester. I plan trips and I keep my answers dry and short." in persona, persona)
+        assertTrue("description:" !in persona && "---" !in persona, "front matter stripped: $persona")
+        assertTrue("Sam" !in persona && "Porto" !in persona, "the human block is never the identity: $persona")
+        assertTrue(ContractPrompts.OWN_WORDS in persona, "framed as the voice itself: $persona")
+        assertTrue(ContractPrompts.NO_INTRODUCTION in persona, persona)
+        assertEquals("false", open.getValue("persona").jsonObject.getValue("introduce_by_name").jsonPrimitive.content)
+        assertNotNull(open["context"], "the chat still goes out beside the persona")
+    }
+
+    @Test
+    fun anAgentNamedWhoIAmBlockIsChosenAndAPersonaLongerThanItsShareIsTrimmedAndTheChatShrinks() = runBlocking {
+        val first = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip))
+        assertTrue(first.opened, "${first.refusals}")
+        val oneLine = sessionOpen()
+        frames.clear()
+        val memory = memfs(
+            mapOf(
+                "lester" to PersonaMemoryTest.MERIDIAN.replace("Meri", "Lester") + "\n\n" + PersonaMemoryTest.LONG_TAIL,
+                "human" to "---\ndescription: Who I am talking to.\n---\nSam lives in Porto.",
+            ),
+        )
+        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip), memory = memory)
+        assertTrue(outcome.opened, "${outcome.refusals}")
+        val open = sessionOpen()
+        val persona = open.persona()
+        assertTrue(persona.contains("I'm Lester. Lesterdian when it's formal."), persona)
+        assertTrue("Porto" !in persona, "human.md is never included: $persona")
+        assertTrue("Playbook line 40" !in persona, "the later sections are cut: $persona")
+        val share = AMPHION_MAX_TOKENS * ContractPrompts.PERSONA_SHARE_PERCENT / 100
+        assertTrue(amphion.estimateTokens(persona.length) <= share, "the persona stays within its share: ${persona.length} chars")
+        assertTrue(persona.length <= AMPHION_MAX_CHARS * ContractPrompts.PERSONA_SHARE_PERCENT / 100)
+        val chars = persona.length + open.summary().orEmpty().length + open.turns().sumOf { it.length }
+        assertTrue(open.estimated(amphion) <= AMPHION_MAX_TOKENS, "the whole stays within max_tokens: ${open.estimated(amphion)}")
+        assertTrue(chars <= AMPHION_MAX_CHARS, "the whole stays within max_chars: $chars")
+        assertTrue(open.tokenEstimate() <= AMPHION_MAX_TOKENS && open.tokenEstimate() > 0, "token_estimate: ${open.tokenEstimate()}")
+        // The handoff is composed against what the persona actually sent leaves: fewer recent turns are quoted. (The summary is
+        // not monotone in the budget: a smaller budget lowers the composer's gist threshold, so it may summarise more.)
+        assertTrue(
+            open.turns().size < oneLine.turns().size,
+            "the chat's room shrinks by the persona sent: ${open.turns().size} turns vs ${oneLine.turns().size}; persona ${persona.length}",
+        )
+        assertTrue(open.turns().isNotEmpty(), "the chat still goes out")
+    }
+
+    @Test
+    fun withoutAPersonaBlockTheVoiceKeepsTodaysDescriptionLine() = runBlocking {
+        val memory = memfs(mapOf("human" to "---\ndescription: Who I am talking to.\n---\nSam.", "notes" to "Trip notes."))
+        liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(trip), memory = memory)
+        assertEquals(
+            "You are Lester, speaking with the user by voice. A dry-witted travel planner. ${ContractPrompts.NO_INTRODUCTION}",
+            sessionOpen().persona(),
+        )
+    }
+
+    @Test
+    fun theLegacyAdapterKeepsItsOneLinePersonaWhenTheAgentHasAPersonaBlock() = runBlocking {
+        val memory = memfs(mapOf("persona" to "I'm Lester. A long first-person persona that the pinned prompt cannot take."))
+        val outcome = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip), memory = memory)
+        assertTrue(outcome.opened, "${outcome.refusals}")
+        withTimeout(WAIT_MS) { while (frames.isEmpty()) delay(POLL_MS) }
+        val preamble = Json.parseToJsonElement(frames.first()).jsonObject
+        assertEquals("A dry-witted travel planner.", preamble.getValue("persona").jsonPrimitive.content)
+        assertTrue(frames.none { "first-person persona" in it }, "the persona block never reaches the legacy adapter: $frames")
+    }
+
+    /** A chat long enough to fill an AmphionLive-sized budget, so a larger persona visibly costs it room. */
+    private val longTrip = (1..60).map { index ->
+        val role = if (index % 2 == 1) "user" else "assistant"
+        role to "Turn $index: " + "we compared trams, markets, viewpoints and quiet evenings in Lisbon and Porto. ".repeat(4)
     }
 
     @Test

@@ -127,7 +127,7 @@ class NodeComposition(
         // endpoint's connections end and pushes each standing change to its peer.
         VoiceV2Routes.forHost(
             config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer,
-            endpoint::addConnectionClosedListener, connection.client, liveVoice,
+            endpoint::addConnectionClosedListener, connection.client, liveVoice, extras.voiceMemoryDir,
         ).register(router)
         extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
         connection.client?.let(endpoint::attachToolsetStatuses)
