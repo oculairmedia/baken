@@ -4655,6 +4655,7 @@ public final class com/letta/mobile/ui/icons/LettaIcons {
 	public final fun getPenLine ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPenTool ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPeople ()Landroidx/compose/ui/graphics/vector/ImageVector;
+	public final fun getPhoneOff ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPilcrow ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPin ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPinOff ()Landroidx/compose/ui/graphics/vector/ImageVector;

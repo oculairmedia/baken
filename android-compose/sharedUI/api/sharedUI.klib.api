@@ -10665,6 +10665,8 @@ final object com.letta.mobile.ui.icons/LettaIcons { // com.letta.mobile.ui.icons
         final fun <get-PenTool>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.PenTool.<get-PenTool>|<get-PenTool>(){}[0]
     final val People // com.letta.mobile.ui.icons/LettaIcons.People|{}People[0]
         final fun <get-People>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.People.<get-People>|<get-People>(){}[0]
+    final val PhoneOff // com.letta.mobile.ui.icons/LettaIcons.PhoneOff|{}PhoneOff[0]
+        final fun <get-PhoneOff>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.PhoneOff.<get-PhoneOff>|<get-PhoneOff>(){}[0]
     final val Pilcrow // com.letta.mobile.ui.icons/LettaIcons.Pilcrow|{}Pilcrow[0]
         final fun <get-Pilcrow>(): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.icons/LettaIcons.Pilcrow.<get-Pilcrow>|<get-Pilcrow>(){}[0]
     final val Pin // com.letta.mobile.ui.icons/LettaIcons.Pin|{}Pin[0]
