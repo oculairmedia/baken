@@ -114,9 +114,21 @@ private class ContractConnection(
             session.cancel()
             throw failure
         }
-        session.send(Frame.Text(WireCodec.encode(open)))
+        session.send(Frame.Text(WireCodec.encode(released(request, open))))
         return ContractCall(session, manifest, extensions)
     }
+
+    /** The frame to send: [open] as built, narrowed or refused by the caller's release decision. */
+    private fun released(request: SessionOpen, open: BackendEvent): BackendEvent =
+        // Asked now, after the handshake and immediately before the frame goes out, not when the request was assembled.
+        when (request.release?.invoke() ?: ContextRelease.ALL) {
+            ContextRelease.ALL -> open
+            ContextRelease.IDENTITY_ONLY -> open.copy(context = null)
+            ContextRelease.NOTHING -> {
+                session.cancel()
+                throw PreambleRejected()
+            }
+        }
 
     override fun close() {
         session.cancel()

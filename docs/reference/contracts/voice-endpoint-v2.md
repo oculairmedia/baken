@@ -351,6 +351,7 @@ Host to client:
 | `input_audio_buffer.speech_started` | `item_id`, `audio_start_sample` | Server VAD heard the user. **A confirmed interruption: clear local playback now and send `conversation.item.truncate`** with the samples played. Adapters relay only confirmed interruptions (a backchannel the backend resumes through is invisible to the client). A client with an enrolled voice may first verify the speaker; see *Verified barge-in*. |
 | `input_audio_buffer.speech_stopped` | `item_id`, `audio_end_sample` | Server VAD end. |
 | `input_audio_buffer.committed` | `item_id`, `previous_item_id`? | The user's turn became an item. |
+| `conversation.item.input_audio_transcription.delta` | `item_id`, `content_index`, `delta` | The user's words as they are recognised (display only): append-only and ordered within the item, sent only by a backend that recognises as it hears (`user_asr: partials`), possibly after `speech_stopped`. The item's `conversation.item.done` `transcript` is authoritative and replaces them; deltas for an item after its `conversation.item.done` are ignored. See *Live user words*. |
 | `conversation.item.created` / `conversation.item.done` | `item` | A timeline row; see items. |
 | `conversation.item.truncated` | `item_id`, `content_index`, `audio_end_sample` | The host applied the truncation. |
 | `response.created` | `response: {id}` | The agent starts a reply. |
@@ -389,6 +390,13 @@ backend already paused or flushed for it resumes it; one whose backend cannot re
 receives no more audio for that reply (the reply ends with `response.done` as usual). The event is idempotent and is never
 sent for a `speech_started` while nothing plays. A host that does not know it ignores it (unknown events are never fatal),
 which is today's behaviour. Fixture: `fixtures/voice-endpoint-v2/barge-in-declined.json`.
+
+**Live user words** (added 2026-12-10). The host relays each `user.transcript.partial` of a Voice Backend Plugin v1 backend
+as Realtime's `conversation.item.input_audio_transcription.delta` (`content_index` 0), the name the Realtime-shaped adapter
+always used. A client shows the item's deltas joined, in order, as the words being heard, from the first delta until the
+item's `conversation.item.done`, whose `transcript` replaces them. A client that does not know the type ignores it (unknown
+events are never fatal), so a client older than this addition behaves exactly as before: it shows the person's words only
+when the turn is final. Fixture: `fixtures/voice-endpoint-v2/user-transcript-delta.json`.
 
 **Echo.** The client suppresses the wake detector while anything plays and for the **700 ms echo tail** after; capture constants are
 Baken's tuned ones (900 ms end silence, 160 ms pre-roll). Echo cancellation on a call is the platform's; the contract has no echo knobs.

@@ -4829,6 +4829,7 @@ final enum class com.letta.mobile.data.voice.host.v2.live/LiveEventType : kotlin
     enum entry SPEECH_STARTED // com.letta.mobile.data.voice.host.v2.live/LiveEventType.SPEECH_STARTED|null[0]
     enum entry SPEECH_STOPPED // com.letta.mobile.data.voice.host.v2.live/LiveEventType.SPEECH_STOPPED|null[0]
     enum entry UNKNOWN // com.letta.mobile.data.voice.host.v2.live/LiveEventType.UNKNOWN|null[0]
+    enum entry USER_TRANSCRIPT_DELTA // com.letta.mobile.data.voice.host.v2.live/LiveEventType.USER_TRANSCRIPT_DELTA|null[0]
 
     final val entries // com.letta.mobile.data.voice.host.v2.live/LiveEventType.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.voice.host.v2.live/LiveEventType> // com.letta.mobile.data.voice.host.v2.live/LiveEventType.entries.<get-entries>|<get-entries>#static(){}[0]
@@ -29443,6 +29444,17 @@ sealed interface com.letta.mobile.data.voice.live.port/LiveVoiceEvent { // com.l
             final fun <get-itemId>(): com.letta.mobile.data.voice.live.port/LiveVoiceItemId // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.TextDelta.itemId.<get-itemId>|<get-itemId>(){}[0]
         final val text // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.TextDelta.text|{}text[0]
             final fun <get-text>(): kotlin/String // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.TextDelta.text.<get-text>|<get-text>(){}[0]
+    }
+
+    final class UserWordsDelta : com.letta.mobile.data.voice.live.port/LiveVoiceEvent { // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta|null[0]
+        constructor <init>(com.letta.mobile.data.voice.live.port/LiveVoiceItemId, com.letta.mobile.data.voice/VoiceText) // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.<init>|<init>(com.letta.mobile.data.voice.live.port.LiveVoiceItemId;com.letta.mobile.data.voice.VoiceText){}[0]
+
+        final val itemId // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.itemId|{}itemId[0]
+            final fun <get-itemId>(): com.letta.mobile.data.voice.live.port/LiveVoiceItemId // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.itemId.<get-itemId>|<get-itemId>(){}[0]
+        final val text // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.text|{}text[0]
+            final fun <get-text>(): com.letta.mobile.data.voice/VoiceText // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.text.<get-text>|<get-text>(){}[0]
+
+        final fun toString(): kotlin/String // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.UserWordsDelta.toString|toString(){}[0]
     }
 
     final object AutoEndProposed : com.letta.mobile.data.voice.live.port/LiveVoiceEvent { // com.letta.mobile.data.voice.live.port/LiveVoiceEvent.AutoEndProposed|null[0]
