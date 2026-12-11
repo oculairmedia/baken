@@ -1,8 +1,9 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.GateTarget
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationPhase
-import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationResult
-import com.letta.mobile.data.controller.node.iroh.voice.v2.live.Delegations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.model.AgentId
@@ -15,7 +16,6 @@ import com.letta.mobile.data.voice.backend.timing.StageScope
 import com.letta.mobile.data.voice.backend.timing.StageTelemetry
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
-import com.letta.mobile.data.voice.backend.wire.ToolErrorCode
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.live.ItemPhase
 import com.letta.mobile.data.voice.host.v2.live.ItemType
@@ -39,10 +39,11 @@ internal class RelayedCallTarget(
  * One call between the device and a backend plugin, in both directions, through the port only. A device frame is a Realtime
  * live event (the client protocol is unchanged): it is decoded, dropped when the device may not send it (a tool output) and
  * translated to the contract event the plugin reads. A plugin event is stamped into the stage telemetry, a `tool.call` is
- * delegated to the real agent and answered with `tool.result` or `tool.error`, and every other event becomes the Realtime frames the
- * device reads, each offered to [admit] first (the opening filter and the first-response telemetry the relay always had; a
- * false drops the frame). Delegation rows bypass [admit], as they always did. Not thread-safe: [fromDevice] has one caller and
- * [fromBackend] has one caller.
+ * delegated to the real agent and answered with `tool.result` or `tool.error`, a final user line is offered to [judge] (the host's
+ * own delegation, [LiveDelegationGate]), and every other event becomes the Realtime frames the device reads, each offered to
+ * [admit] first (the opening filter and the first-response telemetry the relay always had; a false drops the frame).
+ * Delegation rows bypass [admit], as they always did. Not thread-safe: [fromDevice] has one caller and [fromBackend] has one
+ * caller.
  */
 internal class BackendCallRelay(
     private val backend: BackendCall,
@@ -51,13 +52,15 @@ internal class BackendCallRelay(
     turns: VoiceTurns?,
     private val toDevice: suspend (String) -> Unit,
     private val admit: (String) -> Boolean,
+    judge: LiveLineJudge? = null,
 ) {
     private val toClient = BackendToClient(target.call)
     private val stages = StageTelemetry(StageScope(target.backend, target.call.value))
-    private val delegations = Delegations(
-        scope, target.agent, target.conversation, turns,
-        { id, result -> answer(id, result) },
-        { id, phase -> toDevice(LiveVoiceBridge.encode(delegationRow(id, phase))) },
+    private val delegations = LiveDelegationGate(
+        scope,
+        GateTarget(target.agent, target.conversation, turns) { id, phase -> toDevice(LiveVoiceBridge.encode(delegationRow(id, phase))) },
+        judge,
+        backend::send,
     )
 
     /** Sends the device's [raw] frame to the backend as a contract event, when it has one a device may send. */
@@ -70,6 +73,7 @@ internal class BackendCallRelay(
     suspend fun fromBackend(event: BackendEvent) {
         stages.observe(event)
         if (event.type == BackendEventType.TOOL_CALL) return delegate(event)
+        delegations.observe(event)
         for (live in toClient.translate(event)) {
             val raw = LiveVoiceBridge.encode(live)
             if (admit(raw)) toDevice(raw)
@@ -80,11 +84,12 @@ internal class BackendCallRelay(
     fun cancel() = delegations.cancel()
 
     private suspend fun delegate(event: BackendEvent) {
-        val id = event.callId?.takeIf(CALL_ID::matches)?.let(::ToolCallId) ?: return
+        // The `host_` prefix is the host's own (contract section 7): a plugin call id that uses it is not served.
+        val id = event.callId?.takeIf { CALL_ID.matches(it) && !it.startsWith(LiveDelegationGate.HOST_PREFIX) }?.let(::ToolCallId) ?: return
         // A call the model made inside a hidden opening is hidden with it, as the relay always did.
         if (!admit(hiddenAware(id))) return
         val request = (event.arguments?.get(REQUEST) as? JsonPrimitive)?.takeIf { it.isString }?.content
-        delegations.request(id, request)
+        delegations.modelCall(id, request)
     }
 
     /** The frame the opening filter knows a delegation by. */
@@ -93,17 +98,6 @@ internal class BackendCallRelay(
         put("name", DELEGATE_NAME)
         put("call_id", id.value)
     }.toString()
-
-    private suspend fun answer(id: ToolCallId, result: DelegationResult) {
-        val reply = when (result) {
-            is DelegationResult.Text -> BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text)
-            is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
-        }
-        backend.send(reply)
-    }
-
-    private fun toolError(code: String): ToolErrorCode =
-        ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED
 
     private fun delegationRow(id: ToolCallId, phase: DelegationPhase): LiveEvent {
         val item = LiveItem(

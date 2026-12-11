@@ -16,7 +16,7 @@ import json
 import pytest
 
 from tests.conformance import check_invariants, check_shapes
-from tests.conftest import FIXTURES, Host, open_call, open_frame, opus_stream, silence_stream
+from tests.conftest import FIXTURES, Host, open_call, open_frame, opus_stream, silence_stream, wait_until
 
 
 
@@ -59,7 +59,7 @@ def core_frames(frames):
     return [f for f in frames if f["type"] in __import__("tests.conformance", fromlist=["SHAPES"]).SHAPES]
 
 
-@pytest.mark.parametrize("name", ["core-only-call", "barge-in-model-yield", "context-too-large", "delegation", "happy-call",
+@pytest.mark.parametrize("name", ["core-only-call", "barge-in-model-yield", "context-too-large", "delegation", "host-delegation", "happy-call",
                                   "latency-trace", "handshake-amphionlive", "handshake-personaplex"])
 def test_checker_accepts_the_contracts_own_frames(name):
     frames = core_frames(plugin_frames(name))
@@ -250,4 +250,29 @@ async def test_replay_delegation(call, fake):
     fxc = next(f for f in fx if f["type"] == "tool.call")
     assert tc["name"] == fxc["name"] == "delegate_to_chat" and tc["arguments"].keys() == fxc["arguments"].keys()
     assert [i["text"] for i in fake.inputs] == ["progress\nLooking at your calendar.", "result done\n" + hf[1]["text"]]
+    assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
+
+
+async def test_replay_host_delegation(call, fake):
+    """host-delegation.json: a line the model answers without the tool, the host's own `host_` tool.result, the spoken answer."""
+    fx = plugin_frames("host-delegation")
+    from tests.test_tools import TOOLS
+    h = await open_call(call, fake, extensions=["tools", "input_control"], tools=TOOLS)
+    line = next(f for f in fx if f["type"] == "user.transcript.final")["text"]
+    await fake.caption(line); await fake.caption_final(line)
+    item = (await h.expect("user.transcript.final"))["item_id"]
+    await fake.push({"type": "reply.started", "frame": 1}); await fake.push({"type": "reply.text", "frame": 2, "delta": "Hmm, good question."})
+    await fake.push_patch(); await fake.push({"type": "reply.done", "frame": 4, "reason": "eos", "text": "Hmm, good question."})
+    await h.expect("reply.done")
+    result = next(f for f in host_frames("host-delegation") if f["type"] == "tool.result")
+    await h.send({**result, "in_reply_to": item})
+    spoken = next(f for f in fx if f["type"] == "reply.done" and f["item_id"] == "item-a2")["text"]
+    await fake.push({"type": "reply.started", "frame": 50}); await fake.push({"type": "reply.text", "frame": 51, "delta": spoken})
+    await fake.push_patch(); await fake.push({"type": "reply.done", "frame": 53, "reason": "eos", "text": spoken})
+    await wait_until(lambda: len(h.of("reply.done")) == 2, what="the spoken answer")
+    assert fake.inputs == [{"type": "input.text", "role": "tool", "text": "result done\n" + result["text"]}]
+    assert not h.of("tool.call") and not h.of("error")
+    want = [f["type"] for f in fx if not f["type"].startswith("user.")]
+    got = [f["type"] for f in h.frames if f["type"].startswith("reply.")]
+    assert _runs(got) == _runs(want)
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []

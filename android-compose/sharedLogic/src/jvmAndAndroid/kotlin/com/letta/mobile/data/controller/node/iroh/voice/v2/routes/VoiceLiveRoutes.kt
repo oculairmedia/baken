@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
@@ -85,6 +86,8 @@ internal class VoiceLiveAppServer(
     val conversations: VoiceConversations,
     val turns: VoiceTurns? = null,
     val excerptDecision: VoiceDecisionModel? = null,
+    /** The host's decision model (TypeSafe Jev), asked per final user line whether the host should delegate it itself. */
+    val lineDecision: VoiceDecisionModel? = null,
 )
 
 /**
@@ -113,6 +116,8 @@ internal class VoiceLiveRoutes(
          * request carried no way to ask again (nothing can be rechecked, as before).
          */
         @Volatile var authorized: (() -> Boolean)? = null
+        /** Whether the peer may still read this call's conversation; null when it cannot be asked. Gates the line judge. */
+        @Volatile var readsChat: (() -> Boolean)? = null
         val job = Job()
     }
 
@@ -121,6 +126,7 @@ internal class VoiceLiveRoutes(
     private val current = AtomicReference<Call?>()
     private lateinit var devices: ActiveVoiceDevices
     private var turns: VoiceTurns? = null
+    private var lineDecision: VoiceDecisionModel? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
@@ -139,6 +145,7 @@ internal class VoiceLiveRoutes(
         grants: VoiceGrantsReader,
     ) {
         turns = appServer.turns
+        lineDecision = appServer.lineDecision
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
@@ -243,6 +250,7 @@ internal class VoiceLiveRoutes(
         val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
         // Whether the peer may still address the agent on this call: asked when the call opens, prepared context or not.
         call.authorized = contextReadPermission(call, LiveContextRequest(call.id, call.agent, conversation, chat = false), refresh)
+        call.readsChat = contextReadPermission(call, LiveContextRequest(call.id, call.agent, conversation), refresh)
         if (!request.mayRead(context)) return slot.fail()
         val sources = LiveSources(
             rows = { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) },
@@ -412,7 +420,10 @@ internal class VoiceLiveRoutes(
             suspend fun toDevice(raw: String) = sendLock.withLock { IrohFrameCodec.write(stream.send(), raw) }
             val outgoing = OutgoingFrames(call, started)
             val target = RelayedCallTarget(call.id, call.agent, conversation, backend.name.value)
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit)
+            val judge = LiveLineJudge.forCall(
+                lineDecision, call.agent.toVoiceAgentId(), call.id.value, call.readsChat, backendCall.extensions, call.manifest,
+            )
+            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge)
             val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
                 backendCall.events.collect { relay.fromBackend(it) }

@@ -136,6 +136,11 @@ Behaviour notes
   `input.text role tool "progress\\n..."`, `tool.result` -> `"result done\\n..."`, `tool.error` -> `"result failed"`, each with
   `tool_call_frame` so AmphionLive can drop a result the user has moved past. `interrupt`/`cancel` kinds have no v1
   counterpart: the model is told `result failed` and nothing is emitted.
+* **Host-originated delegation** (manifest `tools.host_delegation: true`, contract section 7): the host may delegate a user line
+  itself (its decision model judged the line to need the agent and the model did not call `delegate`). Its `tool.result` carries a
+  `host_` call id and `in_reply_to` (the user item); it reaches AmphionLive as `input.text role tool "result done\n..."` with no
+  `tool_call_frame` (there is no model call), and the model speaks it like any result. Each host id is taken once, only for a
+  user item whose non-empty final was sent; anything else is a non-fatal `invalid_event`.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
   the text is never forwarded (contract: no free text on an error). AmphionLive's silent voice fallback is defeated twice: the
   voice is validated before contact and `session.ready.voice` is checked against the request.
