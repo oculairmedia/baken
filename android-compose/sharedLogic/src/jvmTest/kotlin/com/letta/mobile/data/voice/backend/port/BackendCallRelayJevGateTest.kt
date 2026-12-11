@@ -117,7 +117,8 @@ class BackendCallRelayJevGateTest {
         relay.fromBackend(final("item-u1", TORONTO))
         settle()
         assertEquals(listOf(TORONTO), requests, "one delegation, the line itself as the request (no earlier turns)")
-        val result = backend.sent.single()
+        val (progress, result) = backend.sent.toList().also { assertEquals(2, it.size, "$it") }
+        assertHostProgress(progress, "host_1", "item-u1")
         assertEquals(BackendEventType.TOOL_RESULT, result.type)
         assertEquals("host_1", result.callId)
         assertEquals("item-u1", result.inReplyTo)
@@ -139,6 +140,7 @@ class BackendCallRelayJevGateTest {
         settle()
         assertEquals(listOf("What's on in Toronto this weekend?"), requests)
         val result = backend.sent.single()
+        assertEquals(BackendEventType.TOOL_RESULT, result.type, "the model delegated: no host progress")
         assertEquals("delegate_1", result.callId)
         assertNull(result.inReplyTo, "an answer to the model's own call is the plain tool.result")
     }
@@ -154,9 +156,74 @@ class BackendCallRelayJevGateTest {
         relay.fromBackend(toolCall("delegate_1", "toronto events"))
         settle()
         assertEquals(1, requests.size, "the model's late call did not start a second turn")
-        val result = backend.sent.single()
+        assertEquals(listOf("host_1", "delegate_1"), backend.sent.map { it.callId })
+        assertHostProgress(backend.sent.first(), "host_1", "item-u1")
+        val result = backend.sent.last()
         assertEquals("delegate_1", result.callId)
         assertEquals("Jazz festival downtown.", result.text)
+    }
+
+    /** [event] tells the voice that the host's delegation [id] of user line [item] has started (contract section 7). */
+    private fun assertHostProgress(event: BackendEvent, id: String, item: String) {
+        assertEquals(BackendEventType.TOOL_PROGRESS, event.type, "$event")
+        assertEquals(id, event.callId)
+        assertEquals(item, event.inReplyTo)
+        assertEquals(LiveDelegationGate.HOST_LOOKUP_STARTED, event.text)
+        assertEquals(setOf("type", "call_id", "text", "in_reply_to"), (BackendFixtures.encode(event) as JsonObject).keys)
+    }
+
+    @Test
+    fun theVoiceHearsThatTheHostsLookupHasStartedAsSoonAsItStartsBeforeTheAnswer() = runTest {
+        hostDelegating()
+        assertHostProgress(backend.sent.single(), "host_1", "item-u1")
+        settle()
+        assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertTrue(backend.sent.all { it.callId == "host_1" && it.inReplyTo == "item-u1" })
+    }
+
+    @Test
+    fun theLookupStartedTextIsShortAndNamesNoOtherParty() {
+        val text = LiveDelegationGate.HOST_LOOKUP_STARTED
+        assertTrue(text.length <= 80, text)
+        listOf("meridian", "agent", "assistant", "clarif", "don't", "not ").forEach { assertTrue(it !in text.lowercase(), "$it in $text") }
+    }
+
+    @Test
+    fun aDelegationTheModelStartsItselfGetsNoHostProgress() = runTest {
+        val relay = relay(FakeJev(mapOf(TORONTO to (0.9 to 0.2))))
+        relay.fromBackend(started("item-u1"))
+        relay.fromBackend(final("item-u1", TORONTO))
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        settle()
+        assertEquals(listOf(BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertTrue(backend.sent.none { it.callId!!.startsWith(LiveDelegationGate.HOST_PREFIX) })
+    }
+
+    @Test
+    fun aHostDelegationThatIsRefusedTellsTheVoiceNothing() = runTest {
+        val slowTurns = VoiceTurns { _, _, _, request ->
+            requests += request
+            flow {
+                delay(AGENT_MS * 10)
+                emit(VoiceReply.Finished(false))
+            }
+        }
+        val relay = BackendCallRelay(
+            backend, target, backgroundScope, slowTurns, { out += it }, { true },
+            LiveLineJudge(FakeJev(mapOf(TORONTO to (0.9 to 0.2), VANCOUVER to (0.9 to 0.2))), VoiceAgentId("a"), "call-1", { true },
+                testScheduler.timeSource),
+        )
+        relay.fromBackend(started("item-u1"))
+        relay.fromBackend(final("item-u1", TORONTO))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        runCurrent()
+        relay.fromBackend(started("item-u2"))
+        relay.fromBackend(final("item-u2", VANCOUVER))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        runCurrent()
+        // The second line found the delegation path busy: it never started, so the voice is told nothing about it.
+        assertEquals(listOf("host_1"), backend.sent.map { it.callId })
+        assertHostProgress(backend.sent.single(), "host_1", "item-u1")
     }
 
     /** The host's delegation of item-u1 has started (the grace window passed with no model call). */
@@ -170,7 +237,12 @@ class BackendCallRelayJevGateTest {
         return relay
     }
 
-    private fun answersByCall(): Map<String?, List<BackendEventType>> = backend.sent.groupBy({ it.callId }, { it.type })
+    /** The answers to model calls, by call id; the host's own delegation sent only its lookup-started progress. */
+    private fun answersByCall(): Map<String?, List<BackendEventType>> {
+        assertHostProgress(backend.sent.first(), "host_1", "item-u1")
+        assertTrue(backend.sent.drop(1).none { it.callId == "host_1" }, "a joined line sends no host result")
+        return backend.sent.drop(1).groupBy({ it.callId }, { it.type })
+    }
 
     @Test
     fun aJoinedModelCallIdRepeatedWhileTheHostTurnRunsIsAnsweredOnceWithTheHostsResult() = runTest {
@@ -180,7 +252,7 @@ class BackendCallRelayJevGateTest {
         settle()
         assertEquals(1, requests.size, "one agent turn")
         assertEquals(mapOf<String?, List<BackendEventType>>("delegate_1" to listOf(BackendEventType.TOOL_RESULT)), answersByCall())
-        assertEquals("Jazz festival downtown.", backend.sent.single().text)
+        assertEquals("Jazz festival downtown.", backend.sent.last().text)
     }
 
     @Test
@@ -209,7 +281,7 @@ class BackendCallRelayJevGateTest {
             mapOf<String?, List<BackendEventType>>("delegate_1" to result, "delegate_2" to result, "delegate_3" to result),
             answersByCall(),
         )
-        assertTrue(backend.sent.all { it.text == "Jazz festival downtown." && it.inReplyTo == null })
+        assertTrue(backend.sent.drop(1).all { it.text == "Jazz festival downtown." && it.inReplyTo == null })
     }
 
     @Test
@@ -217,7 +289,8 @@ class BackendCallRelayJevGateTest {
         val relay = hostDelegating()
         repeat(EVICTING_LINES) { relay.fromBackend(started("item-n$it")) }
         settle()
-        val result = backend.sent.single()
+        val (progress, result) = backend.sent.toList().also { assertEquals(2, it.size, "$it") }
+        assertHostProgress(progress, "host_1", "item-u1")
         assertEquals("host_1", result.callId)
         assertEquals("item-u1", result.inReplyTo)
         assertEquals("Jazz festival downtown.", result.text)
@@ -272,7 +345,8 @@ class BackendCallRelayJevGateTest {
         val request = requests.single()
         assertTrue(request.endsWith(VANCOUVER), request)
         assertTrue("Toronto" in request && "jazz festival" in request, request)
-        assertEquals("item-u2", backend.sent.single().inReplyTo)
+        assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertTrue(backend.sent.all { it.inReplyTo == "item-u2" })
         assertTrue(jev.asked.last().context!!.value.contains("Toronto"), "Jev judges the line with the turns before it")
     }
 

@@ -2,7 +2,7 @@
   "contract": "voice-backend-plugin",
   "version": 1,
   "case": "host-delegation",
-  "description": "Host-originated delegation on AmphionLive (tools extension with host_delegation): the voice answers a lookup line without calling the delegation tool; the host, which judged the line to need the agent, delegates it itself and sends tool.result with a host_ call id and in_reply_to the user item; the plugin hands it to the model as the tool output and the model speaks the answer.",
+  "description": "Host-originated delegation on AmphionLive (tools extension with host_delegation): the voice answers a lookup line without calling the delegation tool; the host, which judged the line to need the agent, delegates it itself, tells the model at once that the line is being looked up (tool.progress with the host_ call id and in_reply_to), and later sends tool.result with the same host_ call id and in_reply_to the user item; the plugin hands it to the model as the tool output and the model speaks the answer.",
   "scope": "slice",
   "manifest_from": "handshake-amphionlive.json",
   "steps": [
@@ -90,6 +90,15 @@
         "audio_samples": 3840,
         "text": "Hmm, good question.",
         "t_ms": 5910
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_1",
+        "text": "Looking that up now; the answer will come in a moment.",
+        "in_reply_to": "item-u1"
       }
     },
     {

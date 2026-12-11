@@ -254,7 +254,8 @@ async def test_replay_delegation(call, fake):
 
 
 async def test_replay_host_delegation(call, fake):
-    """host-delegation.json: a line the model answers without the tool, the host's own `host_` tool.result, the spoken answer."""
+    """host-delegation.json: a line the model answers without the tool, the host's `host_` progress (the lookup started) and
+    tool.result, the spoken answer."""
     fx = plugin_frames("host-delegation")
     from tests.test_tools import TOOLS
     h = await open_call(call, fake, extensions=["tools", "input_control"], tools=TOOLS)
@@ -264,13 +265,16 @@ async def test_replay_host_delegation(call, fake):
     await fake.push({"type": "reply.started", "frame": 1}); await fake.push({"type": "reply.text", "frame": 2, "delta": "Hmm, good question."})
     await fake.push_patch(); await fake.push({"type": "reply.done", "frame": 4, "reason": "eos", "text": "Hmm, good question."})
     await h.expect("reply.done")
-    result = next(f for f in host_frames("host-delegation") if f["type"] == "tool.result")
+    progress, result = [f for f in host_frames("host-delegation") if f["type"] in ("tool.progress", "tool.result")]
+    assert progress["type"] == "tool.progress" and progress["call_id"] == result["call_id"]
+    await h.send({**progress, "in_reply_to": item})
     await h.send({**result, "in_reply_to": item})
     spoken = next(f for f in fx if f["type"] == "reply.done" and f["item_id"] == "item-a2")["text"]
     await fake.push({"type": "reply.started", "frame": 50}); await fake.push({"type": "reply.text", "frame": 51, "delta": spoken})
     await fake.push_patch(); await fake.push({"type": "reply.done", "frame": 53, "reason": "eos", "text": spoken})
     await wait_until(lambda: len(h.of("reply.done")) == 2, what="the spoken answer")
-    assert fake.inputs == [{"type": "input.text", "role": "tool", "text": "result done\n" + result["text"]}]
+    assert fake.inputs == [{"type": "input.text", "role": "tool", "text": "progress\n" + progress["text"]},
+                           {"type": "input.text", "role": "tool", "text": "result done\n" + result["text"]}]
     assert not h.of("tool.call") and not h.of("error")
     want = [f["type"] for f in fx if not f["type"].startswith("user.")]
     got = [f["type"] for f in h.frames if f["type"].startswith("reply.")]

@@ -222,8 +222,10 @@ class AppServerVoiceTurnsTest {
         relay.fromBackend(BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 2, itemId = "item-u1", text = "Weather?"))
         advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
         runCurrent()
-        val result = backend.sent.single()
-        assertEquals(BackendEventType.TOOL_RESULT, result.type)
+        // The voice first hears that the lookup started, then gets the host delegation's own answer.
+        assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertEquals(LiveDelegationGate.HOST_LOOKUP_STARTED, backend.sent.first().text)
+        val result = backend.sent.last()
         assertEquals("host_1", result.callId)
         assertEquals("It is sunny.", result.text, "the host delegation's own answer, not the journal turn's")
     }
