@@ -17,7 +17,7 @@ CHARS_PER_TOKEN = 4.0
 BUDGET_TOKENS = int(BUDGET_CHARS / CHARS_PER_TOKEN)
 
 VOICES = ["alba", "serena", "vivian", "sohee", "ono_anna", "ryan"]  # model_serving/voices/*_ref_16k.wav (alba: PersonaPlex's Alba, resampled to 16 kHz)
-DEFAULT_VOICE = "alba"
+DEFAULT_VOICE = "serena"  # Alba (resampled PersonaPlex voice) sounded off on AmphionLive; back to its own trained voice
 LOCALES = ["en", "zh"]                                      # prompt_language choices
 DELEGATION_TOOL = "delegate_to_chat"
 

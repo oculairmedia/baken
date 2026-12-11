@@ -98,9 +98,9 @@ async def test_manifest_matches_handshake_amphionlive_fixture_where_the_host_all
     for key in same:
         assert mine[key] == fixture[key], key
     # known, deliberate differences ("Differences from handshake-amphionlive.json" in the package docstring)
-    # The deployment adds "alba" (PersonaPlex's Alba, resampled) to AmphionLive's five presets and makes it the default.
+    # The deployment adds "alba" (PersonaPlex's Alba, resampled) to AmphionLive's five presets; serena stays the default.
     assert [p for p in mine["voices"]["presets"] if p != {"id": "alba"}] == fixture["voices"]["presets"]
-    assert {"id": "alba"} in mine["voices"]["presets"] and mine["voices"]["default"] == "alba" and "default" not in fixture["voices"]
+    assert {"id": "alba"} in mine["voices"]["presets"] and mine["voices"]["default"] == "serena" and "default" not in fixture["voices"]
     assert fixture["user_asr"] == "partials" and mine["user_asr"] == "partials"
     assert {f["codec"] for f in fixture["audio_in"]["formats"]} == {"pcm16"} and {f["codec"] for f in mine["audio_in"]["formats"]} == {"opus_ogg"}
     assert mine["limits"]["max_sessions"] == 1 and fixture["limits"]["max_sessions"] == 32
