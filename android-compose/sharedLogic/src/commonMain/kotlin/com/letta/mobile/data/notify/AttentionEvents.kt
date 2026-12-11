@@ -34,6 +34,11 @@ sealed interface AttentionEvent {
         override val agentId: String,
         override val conversationId: String,
         val turnKey: String,
+        /**
+         * The turn filed a live voice call: its prompt is the call's journal entry and its answer the agent's bare
+         * acknowledgement, which the timeline hides. Not the agent answering the person, so it is never announced.
+         */
+        val filesVoiceCall: Boolean = false,
     ) : AttentionEvent {
         override val dedupKey: String get() = "done:$conversationId:$turnKey"
     }

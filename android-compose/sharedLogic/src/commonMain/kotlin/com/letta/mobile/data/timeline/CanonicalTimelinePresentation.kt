@@ -11,6 +11,7 @@ import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.TimelineRowAssembly
 import com.letta.mobile.data.chat.projection.buildChatRenderModel
+import com.letta.mobile.data.chat.projection.voiceCallAcknowledgementIndices
 import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.chat.projection.parseTimestampEpochMillis
 import com.letta.mobile.data.timeline.handover.HandedOverPrompts
@@ -310,9 +311,11 @@ class CanonicalTimelinePresentation private constructor(
                     receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty(),
                 )?.let { (event.serverId to event.messageType) to it }
             }
-            messages.map { it.second }.withPromptOwnedRunIds().filterIndexed { index, _ ->
-                messages[index].first in activeKeys
-            }
+            // The acknowledgement rule reads the whole turn, the settled journal entry included, before
+            // the overlay keeps only its unsettled rows.
+            val owned = messages.map { it.second }.withPromptOwnedRunIds()
+            val acknowledgements = voiceCallAcknowledgementIndices(owned)
+            owned.filterIndexed { index, _ -> messages[index].first in activeKeys && index !in acknowledgements }
         }
     }
 
