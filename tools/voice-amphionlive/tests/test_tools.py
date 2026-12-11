@@ -136,3 +136,24 @@ def test_render_rule_block_is_reserved_in_the_budget():
     with pytest.raises(ContextTooLarge):
         render("p" * 100, {"recent_turns": [{"role": "user", "text": "u" * BUDGET_CHARS}]}, c, delegate=True)
     assert DELEGATION_RULE not in render("p", None, c).instructions
+
+
+def test_conversation_style_is_always_in_the_instructions_after_the_persona():
+    """The backchannel/filler style is how the agent talks, so it is there with or without the delegate tool,
+    right after the persona and before any delegation rule or prior chat."""
+    from amphion_plugin.context import CONVERSATION_STYLE, DELEGATION_RULE, CONTEXT_HEADER, render
+
+    class Chars:
+        def count(self, text):
+            return len(text) // 4
+
+    persona = "You are Meri, speaking with the user by voice."
+    context = {"summary": "We talked about voice.", "recent_turns": [{"role": "user", "text": "hello"}]}
+    for delegate in (False, True):
+        text = render(persona, context, Chars(), delegate=delegate).instructions
+        assert CONVERSATION_STYLE in text
+        assert text.index(persona) < text.index(CONVERSATION_STYLE) < text.index(CONTEXT_HEADER)
+        if delegate:
+            assert text.index(CONVERSATION_STYLE) < text.index(DELEGATION_RULE)
+        else:
+            assert DELEGATION_RULE not in text
