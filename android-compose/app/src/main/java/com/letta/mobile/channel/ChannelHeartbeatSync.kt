@@ -138,25 +138,29 @@ class ChannelHeartbeatSync @Inject constructor(
                 conversationId = conversationId,
                 limit = windowSize,
             )
-
-            // Newest-first window; a filed voice call's acknowledgement settles the window silently.
-            when (val notifiable = HeartbeatNotifiables.pick(messages)) {
-                is HeartbeatNotifiable.Found -> return NotifiableScan(notifiable.message, coveredGap = true)
-                HeartbeatNotifiable.VoiceCallFiled -> return NotifiableScan(latestNotifiable = null, coveredGap = true)
-                HeartbeatNotifiable.None -> Unit
-            }
-            // A short window means the conversation start was reached.
-            if (messages.size < windowSize) {
-                return NotifiableScan(latestNotifiable = null, coveredGap = true)
-            }
-            // Timestamps are ISO-8601 UTC, so string comparison orders them.
-            val reachedBaseline = previousProcessedAt != null &&
-                messages.any { message -> message.date?.let { it <= previousProcessedAt } == true }
-            if (reachedBaseline) {
-                return NotifiableScan(latestNotifiable = null, coveredGap = true)
-            }
+            settledScan(messages, windowSize, previousProcessedAt)?.let { return it }
         }
         return NotifiableScan(latestNotifiable = null, coveredGap = false)
+    }
+
+    /** The scan result when [messages] (one newest-first window of [windowSize]) settles the gap; null to widen. */
+    private fun settledScan(
+        messages: List<ConversationInspectorMessage>,
+        windowSize: Int,
+        previousProcessedAt: String?,
+    ): NotifiableScan? {
+        // A filed voice call's acknowledgement settles the window silently.
+        val picked = when (val notifiable = HeartbeatNotifiables.pick(messages)) {
+            is HeartbeatNotifiable.Found -> NotifiableScan(notifiable.message, coveredGap = true)
+            HeartbeatNotifiable.VoiceCallFiled -> NotifiableScan(latestNotifiable = null, coveredGap = true)
+            HeartbeatNotifiable.None -> null
+        }
+        // A short window means the conversation start was reached.
+        val reachedStart = messages.size < windowSize
+        // Timestamps are ISO-8601 UTC, so string comparison orders them.
+        val reachedBaseline = previousProcessedAt != null &&
+            messages.any { message -> message.date?.let { it <= previousProcessedAt } == true }
+        return picked ?: NotifiableScan(latestNotifiable = null, coveredGap = true).takeIf { reachedStart || reachedBaseline }
     }
 
     private data class NotifiableScan(

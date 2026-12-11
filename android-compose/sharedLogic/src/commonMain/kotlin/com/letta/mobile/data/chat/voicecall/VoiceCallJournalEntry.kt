@@ -29,6 +29,7 @@ object VoiceCallJournalEntry {
     private const val SECONDS_PER_MINUTE = 60L
     private const val MILLIS_PER_SECOND = 1_000L
     private const val BODY = 4
+    private const val WORDS = 4
 
     private val reminder = Regex("<system-reminder>[\\s\\S]*?</system-reminder>", RegexOption.IGNORE_CASE)
 
@@ -43,25 +44,41 @@ object VoiceCallJournalEntry {
 
     /** The call [text] records; null when [text] is not a well-formed journal entry. */
     fun parse(text: String): VoiceCallRecord? {
-        if (!looksLikeEntry(text)) return null
-        val match = block.find(reminder.replace(text, "")) ?: return null
+        val match = text.takeIf(::looksLikeEntry)?.let { block.find(reminder.replace(it, "")) } ?: return null
+        val header = headerOf(match) ?: return null
+        val transcript = transcriptOf(match.groupValues[BODY]) ?: return null
+        return VoiceCallRecord(header.callId, header.started, header.ended, transcript.lines, startOmitted = transcript.startOmitted)
+    }
+
+    /** The call id and the span of the call, or null when an attribute is blank or unreadable or the end precedes the start. */
+    private fun headerOf(match: MatchResult): Header? {
         val (callId, startedRaw, endedRaw) = match.destructured
-        if (callId.isBlank()) return null
         val started = instantOrNull(startedRaw) ?: return null
         val ended = instantOrNull(endedRaw) ?: return null
-        if (ended < started) return null
-        // The first body line is the agent's instruction. The host files no call that said nothing, so a block without a
-        // single transcript line is someone's own words, which stay theirs.
-        val rest = match.groupValues[BODY].lines().drop(1)
-        val omitted = rest.firstOrNull() == OMITTED
-        val lines = (if (omitted) rest.drop(1) else rest).map { raw -> lineOf(raw) ?: return null }
-        if (lines.isEmpty()) return null
-        return VoiceCallRecord(callId, started, ended, lines, startOmitted = omitted)
+        return Header(callId, started, ended).takeIf { callId.isNotBlank() && ended >= started }
     }
+
+    /**
+     * The transcript in [body], or null when any line is unknown or there is no transcript line at all.
+     * The first body line is the agent's instruction. The host files no call that said nothing, so a block without a
+     * single transcript line is someone's own words, which stay theirs.
+     */
+    private fun transcriptOf(body: String): Transcript? {
+        val rest = body.lines().drop(1)
+        val omitted = rest.firstOrNull() == OMITTED
+        val raw = if (omitted) rest.drop(1) else rest
+        val lines = raw.mapNotNull(::lineOf)
+        return Transcript(lines, omitted).takeIf { lines.size == raw.size && lines.isNotEmpty() }
+    }
+
+    private class Header(val callId: String, val started: Instant, val ended: Instant)
+
+    private class Transcript(val lines: List<VoiceCallLine>, val startOmitted: Boolean)
 
     private fun lineOf(raw: String): VoiceCallLine? {
         val match = line.find(raw) ?: return null
-        val (minutes, seconds, who, words) = match.destructured
+        val (minutes, seconds, who) = match.destructured
+        val words = match.groupValues[WORDS]
         val speaker = if (who == USER_LABEL) VoiceCallSpeaker.USER else VoiceCallSpeaker.VOICE
         val cut = speaker == VoiceCallSpeaker.VOICE && words.endsWith(CUT_SUFFIX)
         val atMs = (minutes.toLong() * SECONDS_PER_MINUTE + seconds.toLong()) * MILLIS_PER_SECOND
