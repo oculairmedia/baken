@@ -149,21 +149,23 @@ internal object ContractPrompts {
     }
 
     /**
-     * The name the persona [identity] introduces itself by, only when that is unambiguous: the FIRST self-name clause ("I'm Meri",
-     * "I am Meri", "call me Meri") of its first sentence, naming one capitalised word that stands alone (the clause ends there:
-     * "I'm Meri." or "I'm Meri, Meridian when formal", never "I'm Canadian and ..."). Else, or when that word is [full], [full]:
-     * a later clause ("I'm Lester. I'm Canadian.") is never read as a name.
+     * The name the persona [identity] introduces itself by, only when that is unambiguous: the FIRST self-name introducer ("I'm",
+     * "I am", "call me") of its first sentence, and only its clause (up to the next punctuation), which must be one capitalised
+     * word that stands alone ("I'm Meri." or "I'm Meri, Meridian when formal"; never "I'm Canadian and ..." nor the multi-word
+     * "I'm Ada Lovelace, ..."). Else, or when that word is [full], [full]: no later introducer ("I'm Ada Lovelace, I'm Canadian.",
+     * "I'm Lester. I'm Canadian.") is ever read as a name.
      */
     fun shortName(full: String, identity: String): String {
         val first = identity.trimStart().split(paragraphBreak).first().split(sentenceBreak).first()
-        val named = selfNames.find(first)?.groupValues?.get(1) ?: return full
+        val clause = selfIntroducer.find(first)?.groupValues?.get(1)?.trim() ?: return full
+        val named = clause.takeIf { standaloneName.matches(it) } ?: return full
         return named.takeUnless { it.equals(full, ignoreCase = true) || it.length < 2 } ?: full
     }
 
     private val paragraphBreak = Regex("\\n{2,}")
     private val sentenceBreak = Regex("(?<=[.!?\u3002\uff01\uff1f])\\s+|\\n")
-    private val selfNames =
-        Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+(\\p{Lu}[\\p{L}-]*)(?=\\s*(?:[.,;:!?\u2014(\u3002\uff0c]|$))")
+    private val selfIntroducer = Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+([^.,;:!?\u2014(\u3002\uff0c]*)")
+    private val standaloneName = Regex("\\p{Lu}[\\p{L}-]*")
 
     private fun sentence(line: String) = if (line.last() in SENTENCE_END) line else "$line."
 }

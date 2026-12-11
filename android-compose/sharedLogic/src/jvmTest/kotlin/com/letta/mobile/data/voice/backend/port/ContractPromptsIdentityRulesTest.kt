@@ -126,6 +126,17 @@ class ContractPromptsIdentityReviewTest {
     }
 
     @Test
+    fun aMultiWordSelfNameIsTheFullNameAndALaterClauseIsNeverSearched() {
+        assertEquals("Ada Lovelace", ContractPrompts.shortName("Ada Lovelace", "I'm Ada Lovelace, I'm Canadian."))
+        assertEquals("Ada Lovelace", ContractPrompts.shortName("Ada Lovelace", "I am Ada Lovelace, I'm Canadian."))
+        assertEquals("Ada", ContractPrompts.shortName("Ada Lovelace", "I'm Ada. I compute."))
+        assertEquals("Meri", ContractPrompts.shortName("Meridian", "I'm Meri. Meridian when it's formal."))
+        assertEquals("Lester", ContractPrompts.shortName("Lester", "I'm Lester. I'm Canadian and I keep answers short."))
+        val rules = ContractPrompts.identityRules("Ada Lovelace", "I'm Ada Lovelace, I'm Canadian.")
+        assertTrue(rules != null && rules.startsWith("Your name is Ada Lovelace.") && "Canadian" !in rules, rules)
+    }
+
+    @Test
     fun everyFallbackFitsTheManifestsLimit() {
         val description = "A dry-witted travel planner who keeps every answer short, plain and useful for the user's trips abroad"
         for (max in listOf(200, 120, 60, 30)) {
