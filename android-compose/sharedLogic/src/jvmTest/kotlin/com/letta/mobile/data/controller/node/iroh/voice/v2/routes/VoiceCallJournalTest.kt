@@ -555,6 +555,114 @@ class VoiceCallJournalTest {
         assertTrue(record.lines.none { it.interrupted }, "the reply the device was shown completing is not cut off: ${record.lines}")
     }
 
+    private fun ev(type: BackendEventType, at: Long, item: String, response: String? = null, text: String? = null, delta: String? = null) =
+        BackendEvent(type = type, tMs = at, itemId = item, responseId = response, text = text, delta = delta)
+
+    /**
+     * The plugin's ASR final can land well after the voice's reply has started. The user's line is where the user began speaking,
+     * stamped with that moment (the plugin's `user.speech_started` stage clock), not where its final transcript was delivered.
+     */
+    @Test
+    fun aUserLineWhoseFinalTranscriptArrivesAfterTheVoiceReplyStartedIsJournaledBeforeThatReplyWithItsSpokenStart() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_STARTED, 4_000, "item-u1"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_ENDED, 4_900, "item-u1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_STARTED, 5_200, "item-a1", response = "resp-1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_TEXT, 5_300, "item-a1", response = "resp-1", delta = "Anytime."))
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.REPLY_DONE, tMs = 5_900, responseId = "resp-1", itemId = "item-a1",
+                    status = ResponseStatus.COMPLETED, text = "Anytime.",
+                ),
+            )
+            // The ASR final lands 0.8 s+ after speech ended: after the reply it prompted has already started and finished.
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 6_100, "item-u1", text = "Thank you."))
+        }
+        assertEquals(
+            listOf(Triple(VoiceSpeaker.USER, 4_000L, "Thank you."), Triple(VoiceSpeaker.VOICE, 5_200L, "Anytime.")),
+            record.lines.map { Triple(it.speaker, it.atMs, it.text) },
+            "the user's line is first, stamped when they began speaking: ${record.lines}",
+        )
+        val text = record.render()
+        assertTrue(text.indexOf("[00:04] user: Thank you.") in 0 until text.indexOf("[00:05] you (voice): Anytime."), text)
+    }
+
+    @Test
+    fun anInterleavedMultiTurnCallRendersInTheOrderTheWordsWereSpoken() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            fun voice(item: String, response: String, start: Long, words: String) {
+                runBlocking {
+                    relay.fromBackend(ev(BackendEventType.REPLY_STARTED, start, item, response = response))
+                    relay.fromBackend(
+                        BackendEvent(
+                            type = BackendEventType.REPLY_DONE, tMs = start + 500, responseId = response, itemId = item,
+                            status = ResponseStatus.COMPLETED, text = words,
+                        ),
+                    )
+                }
+            }
+            // Every user final is delivered after the reply it prompted has started (and the last after it ended).
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_STARTED, 1_000, "item-u1"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_ENDED, 2_000, "item-u1"))
+            voice("item-a1", "resp-1", 2_500, "Alfama, for the viewpoints.")
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 3_600, "item-u1", text = "Where should we stay?"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_STARTED, 10_000, "item-u2"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_ENDED, 11_000, "item-u2"))
+            voice("item-a2", "resp-2", 11_400, "The second week of May.")
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 12_400, "item-u2", text = "And the dates?"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_STARTED, 20_000, "item-u3"))
+            relay.fromBackend(ev(BackendEventType.USER_SPEECH_ENDED, 20_600, "item-u3"))
+            voice("item-a3", "resp-3", 21_000, "Anytime.")
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 22_000, "item-u3", text = "Thank you."))
+        }
+        assertEquals(
+            listOf(
+                Triple(VoiceSpeaker.USER, 1_000L, "Where should we stay?"),
+                Triple(VoiceSpeaker.VOICE, 2_500L, "Alfama, for the viewpoints."),
+                Triple(VoiceSpeaker.USER, 10_000L, "And the dates?"),
+                Triple(VoiceSpeaker.VOICE, 11_400L, "The second week of May."),
+                Triple(VoiceSpeaker.USER, 20_000L, "Thank you."),
+                Triple(VoiceSpeaker.VOICE, 21_000L, "Anytime."),
+            ),
+            record.lines.map { Triple(it.speaker, it.atMs, it.text) },
+        )
+    }
+
+    /** No `user.speech_started` reached the device for an item: its first partial is the best start there is, before its final. */
+    @Test
+    fun aUserLineWithNoSpeechStartIsPlacedAtItsFirstPartial() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_PARTIAL, 3_000, "item-u1", delta = "Thank"))
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_PARTIAL, 3_400, "item-u1", delta = " you"))
+            relay.fromBackend(ev(BackendEventType.REPLY_STARTED, 3_800, "item-a1", response = "resp-1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_TEXT, 3_900, "item-a1", response = "resp-1", delta = "Anytime."))
+            relay.fromBackend(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 4_500, "item-u1", text = "Thank you."))
+        }
+        assertEquals(
+            listOf(VoiceSpeaker.USER to 3_000L, VoiceSpeaker.VOICE to 3_800L),
+            record.lines.map { it.speaker to it.atMs },
+        )
+    }
+
+    /** End to end through the route, relay and writer: the journal entry the agent receives lists the late-final user line first. */
+    @Test
+    fun theWrittenEntryListsALateUserFinalBeforeTheReplyItPrompted() = runBlocking {
+        val server = Server()
+        val plugin = Plugin()
+        val speak = { backend: FakeBackendCall ->
+            backend.push(ev(BackendEventType.USER_SPEECH_STARTED, 4_000, "item-u1"))
+            backend.push(ev(BackendEventType.USER_SPEECH_ENDED, 4_900, "item-u1"))
+            backend.voiceSays("resp-1", "item-a1", listOf("Any", "time."), 5_200)
+            backend.push(ev(BackendEventType.USER_TRANSCRIPT_FINAL, 6_100, "item-u1", text = "Thank you."))
+        }
+        call(host(server, plugin, readAndSend), plugin, speak, "Thank you.", ::hangUp)
+        awaitInputs(server, 1)
+        val message = (server.inputs.single().payload as AppServerInputPayload.CreateMessage).messages.single()
+        val lines = assertNotNull(VoiceCallRecord.linesIn((message.content as JsonPrimitive).content))
+        assertEquals(listOf("Thank you.", "Anytime."), lines.map { it.text })
+        assertEquals(listOf(4_000L, 5_000L), lines.map { it.atMs }, "stamped when each line began (whole seconds in the entry): 4 s, 5.2 s")
+    }
+
     /** The record a relay over [turns] keeps of what [drive] made it show the device, written with [toDevice]. */
     private suspend fun journalOf(
         turns: VoiceTurns,

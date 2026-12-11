@@ -119,12 +119,20 @@ internal data class VoiceCallRecord(val call: VoiceCallId, val startedAtMs: Long
  * reply the voice spoke (its whole text when it completed, what was heard when it was cut, and what had streamed when the call
  * dropped mid-reply). Tool calls are not lines: a delegated request is already its own turn in the conversation. Not
  * thread-safe: the relay's one reader calls [observe] in event order.
+ *
+ * Lines are in the order the words were SPOKEN, not the order their events arrived: a user's final transcript lands after the
+ * speech ended (often after the reply it prompted has started), so each line carries the plugin's own stage clock (`t_ms`, 0
+ * at `session.open`) for when it began: a user line's `user.speech_started`, a reply's `reply.started`. When the stream has no
+ * such start for a user item, the best available stands in, in this order: its first transcript partial, its
+ * `user.speech_ended`, its final transcript's own stamp, and, for an event with no `t_ms` at all, the moment it reached the
+ * device. A reply's start is its `reply.started` (or, if that never came, its first event). Lines are sorted by that time,
+ * ties keeping arrival order.
  */
 internal class VoiceCallJournal(
     private val call: VoiceCallId,
     private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
 ) {
-    /** One turn of the call, in the order turns began: a user's when its words were final, a reply's when it started. */
+    /** One turn of the call; [atMs] is when it began (see the class comment), and the turns are listed by it. */
     private class Turn(val speaker: VoiceSpeaker, val atMs: Long) {
         val streamed = StringBuilder()
         var text: String? = null
@@ -137,13 +145,20 @@ internal class VoiceCallJournal(
     private val replies = HashMap<String, Turn>()
     private val users = HashSet<String>()
 
+    /** When each user item began, by item: its speech start, else the first thing the stream said of it. */
+    private val userStarts = HashMap<String, Long>()
+    private val userStartsConfirmed = HashSet<String>() // items whose start is a `user.speech_started`, not a stand-in
+    private val userEnds = HashMap<String, Long>()
+
     /** Takes one event the device was shown. */
     fun observe(event: BackendEvent) {
         when (event.type) {
+            BackendEventType.USER_SPEECH_STARTED, BackendEventType.USER_SPEECH_ENDED, BackendEventType.USER_TRANSCRIPT_PARTIAL ->
+                userMoment(event)
             BackendEventType.USER_TRANSCRIPT_FINAL -> userFinal(event)
-            BackendEventType.REPLY_STARTED -> event.itemId?.let(::reply)
-            BackendEventType.REPLY_TEXT -> event.itemId?.let(::reply)?.let { reply -> event.delta?.let { reply.streamed.append(it) } }
-            BackendEventType.REPLY_DONE -> event.itemId?.let(::reply)?.let { replyDone(it, event) }
+            BackendEventType.REPLY_STARTED -> event.itemId?.let { reply(it, event) }
+            BackendEventType.REPLY_TEXT -> event.itemId?.let { reply(it, event) }?.let { event.delta?.let(it.streamed::append) }
+            BackendEventType.REPLY_DONE -> event.itemId?.let { reply(it, event) }?.let { replyDone(it, event) }
             BackendEventType.ITEM_TRUNCATED -> replies[event.itemId]?.let { reply ->
                 reply.interrupted = true
                 event.text?.let { reply.text = it }
@@ -152,20 +167,33 @@ internal class VoiceCallJournal(
         }
     }
 
+    /** Notes when a user item began: its speech start wins over its first partial, which stands in only until a start arrives. */
+    private fun userMoment(event: BackendEvent) {
+        val item = event.itemId ?: return
+        when (event.type) {
+            BackendEventType.USER_SPEECH_STARTED -> if (userStartsConfirmed.add(item)) userStarts[item] = stamp(event)
+            BackendEventType.USER_SPEECH_ENDED -> userEnds.putIfAbsent(item, stamp(event))
+            else -> userStarts.putIfAbsent(item, stamp(event))
+        }
+    }
+
     /** The call so far; a reply still streaming counts as cut off. */
-    fun record(): VoiceCallRecord = VoiceCallRecord(call, started, now(), turns.mapNotNull(::lineOf))
+    fun record(): VoiceCallRecord = VoiceCallRecord(call, started, now(), turns.sortedBy { it.atMs }.mapNotNull(::lineOf))
 
     private fun userFinal(event: BackendEvent) {
         val item = event.itemId ?: return
         val words = event.text?.takeIf { it.isNotBlank() } ?: return
         if (!users.add(item)) return
-        turns += Turn(VoiceSpeaker.USER, elapsed()).apply {
+        // A speech start (or first partial) is when the words began; otherwise the end of the speech, and only then the final itself.
+        val began = userStarts[item] ?: userEnds[item] ?: stamp(event)
+        turns += Turn(VoiceSpeaker.USER, began).apply {
             text = words
             done = true
         }
     }
 
-    private fun reply(item: String): Turn = replies.getOrPut(item) { Turn(VoiceSpeaker.VOICE, elapsed()).also { turns += it } }
+    private fun reply(item: String, event: BackendEvent): Turn =
+        replies.getOrPut(item) { Turn(VoiceSpeaker.VOICE, stamp(event)).also { turns += it } }
 
     private fun replyDone(reply: Turn, event: BackendEvent) {
         reply.done = true
@@ -177,6 +205,9 @@ internal class VoiceCallJournal(
         val words = oneLine(turn.text ?: turn.streamed.toString()).takeIf { it.isNotEmpty() } ?: return null
         return VoiceCallLine(turn.speaker, turn.atMs, words, interrupted = turn.interrupted || !turn.done)
     }
+
+    /** When [event] happened on the call's clock: the plugin's own stamp, else the moment it reached the device. */
+    private fun stamp(event: BackendEvent): Long = event.tMs?.coerceAtLeast(0) ?: elapsed()
 
     private fun elapsed(): Long = (now() - started).coerceAtLeast(0)
 
