@@ -30,6 +30,8 @@ internal data class DesktopAttentionBindings(
     val prefs: AttentionPrefsRepository,
     val agentNameFor: (agentId: String) -> String?,
     val agentIdForConversation: (conversationId: String) -> String?,
+    /** Whether the conversation's newest turn only filed a live voice call (its acknowledgement is hidden, never toasted). */
+    val filesVoiceCall: (conversationId: String) -> Boolean,
 )
 
 /**
@@ -44,7 +46,9 @@ internal class DesktopAttention(val bindings: DesktopAttentionBindings, val wind
     /** Whether the finished-reply toast for [conversationId] may post. */
     fun allowsTurnDone(conversationId: String?): Boolean {
         val agentId = conversationId?.let(bindings.agentIdForConversation) ?: return true
-        val event = AttentionEvent.TurnDone(agentId, conversationId, finishedTurns.incrementAndGet().toString())
+        val event = AttentionEvent.TurnDone(
+            agentId, conversationId, finishedTurns.incrementAndGet().toString(), bindings.filesVoiceCall(conversationId),
+        )
         return gate.decide(event) is AttentionDecision.Post
     }
 }

@@ -19,7 +19,7 @@ android-compose/app/src/main/java/com/letta/mobile/ShareLaunchTarget.kt 91
 android-compose/app/src/main/java/com/letta/mobile/channel/AndroidApprovalAttention.kt 47
 android-compose/app/src/main/java/com/letta/mobile/channel/ApprovalNotificationPublisher.kt 91
 android-compose/app/src/main/java/com/letta/mobile/channel/ChannelHeartbeatScheduler.kt 56
-android-compose/app/src/main/java/com/letta/mobile/channel/ChannelHeartbeatSync.kt 198
+android-compose/app/src/main/java/com/letta/mobile/channel/ChannelHeartbeatSync.kt 190
 android-compose/app/src/main/java/com/letta/mobile/channel/ChannelHeartbeatWorker.kt 28
 android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt 163
 android-compose/app/src/main/java/com/letta/mobile/channel/ChannelSyncStateStore.kt 38

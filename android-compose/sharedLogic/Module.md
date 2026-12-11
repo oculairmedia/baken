@@ -211,6 +211,10 @@ Timeline-to-message/run/tool projections, notification presentation and canvas r
 
 Recognition of Meridian command invocations in tool arguments and output. Supported shell calls project back to their semantic tool identity for timeline presentation and receipts. Keep shell execution outside command recognition; represent recognized invocations with `MeridianInvocation` and command metadata with `MeridianCommandSpec`.
 
+# Package com.letta.mobile.data.chat.voicecall
+
+A finished live voice call as the chat reads it: the typed call record parsed from the journal entry the host files in the conversation (the entry's markup never leaves the parser; a malformed entry is not a call and shows as written), and the rule that hides the agent's bare acknowledgement of that entry, decided by turn linkage rather than by its words. Keep rendering outside this package; parse entries with `VoiceCallJournalEntry` and judge turns with `VoiceCallAcknowledgement`.
+
 # Package com.letta.mobile.data.chat.recompile
 
 Conversation system-prompt recompile requests and their Iroh RPC adapter. Recompilation is scoped to agent/conversation identity and is distinct from a normal chat send. Keep ordinary message sending outside recompile state; connect backend execution through [ConversationRecompileGateway](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.recompile/-conversation-recompile-gateway/index.html) or the [IrohAdminRpcLink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.recompile/-iroh-admin-rpc-link/index.html) adapter seam.
@@ -481,6 +485,10 @@ Phone delivery policy selects the background transport and exposes its status to
 # Package com.letta.mobile.data.notify
 
 Proactive result actions are shared presentation policy; requesting a reply microphone is separate from delivery and playback.
+
+# Package com.letta.mobile.data.notify.heartbeat
+
+The heartbeat fallback's decision of which of a conversation's newest messages to notify about, shared by every host that polls: the newest assistant, system or approval message with text, never the agent's bare acknowledgement of a filed voice call. Keep delivery policy (foreground, mute, dedup) in the host's notification coordinator; pick with `HeartbeatNotifiables`.
 
 Attention preferences, event gating and notification copy. Shared policy identifies events warranting attention; hosts supply operating-system notification presentation. Keep OS notification APIs outside attention policy; bind preferences through [AttentionPrefsRepository](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-prefs-repository/index.html) and translate [AttentionDecision](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-decision/index.html) into host effects.
 

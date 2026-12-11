@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import com.letta.mobile.data.chat.projection.chronologicalMessages
+import com.letta.mobile.data.chat.projection.endsWithVoiceCallAcknowledgement
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.DesktopConversationSummary
@@ -114,6 +115,9 @@ private fun rememberShellAttentionBindings(context: DesktopShellContext): Deskto
             },
             agentIdForConversation = { conversationId ->
                 chatController.state.value.conversations.firstOrNull { it.id == conversationId }?.agentId
+            },
+            filesVoiceCall = { conversationId ->
+                endsWithVoiceCallAcknowledgement(chatController.replyMessages(conversationId).orEmpty())
             },
         )
     }

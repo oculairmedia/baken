@@ -50,7 +50,10 @@ fun buildChatRenderModel(
     // unknown) is kept — we only exclude a PROVEN foreign agent, never same-agent
     // or unscoped history.
     activeAgentId: String? = null,
-): ChatRenderModel = buildFoldedChatRenderModel(collapseMonitorEvents(scopeMessagesToAgent(messages, activeAgentId)), mode)
+): ChatRenderModel = buildFoldedChatRenderModel(
+    collapseMonitorEvents(scopeMessagesToAgent(messages, activeAgentId).withoutVoiceCallAcknowledgements()),
+    mode,
+)
 
 /**
  * [buildChatRenderModel] over messages already scoped to their agent and with their Monitor events
@@ -266,8 +269,11 @@ class IncrementalChatRenderItemsCache {
         // buildChatRenderModel so foreign-agent messages are scoped out.
         activeAgentId: String? = null,
     ): List<ChatRenderItem> {
+        // The voice-call acknowledgement rule reads a whole turn, so it runs before the history/tail split.
         val normalizedMessages = collapseMonitorEvents(
-            chainToolRoundRunIds(backfillMissingAssistantRunIds(scopeMessagesToAgent(messages, activeAgentId))),
+            chainToolRoundRunIds(
+                backfillMissingAssistantRunIds(scopeMessagesToAgent(messages, activeAgentId).withoutVoiceCallAcknowledgements()),
+            ),
         )
         if (normalizedMessages.isEmpty()) {
             cachedMode = mode

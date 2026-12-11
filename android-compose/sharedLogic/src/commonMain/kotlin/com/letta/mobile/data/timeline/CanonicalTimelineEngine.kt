@@ -621,7 +621,7 @@ class CanonicalTimelineEngine(
                 TimelineProjectionContext(selection.scope, ownAgentId), records,
                 runEnvelope(page.metadata, records, remaining, adapter),
             )
-            val prepared = input.project(adapter)
+            val prepared = input.withoutVoiceCallAcknowledgements(input.project(adapter), complete = page.metadata.newer == null)
             val runs = input.aggregatePreparedRuns(foldMonitorEventsOnPage(prepared))
             TimelinePreparedPage(page.metadata, input.attachSkillInstructions(runs), input)
         }

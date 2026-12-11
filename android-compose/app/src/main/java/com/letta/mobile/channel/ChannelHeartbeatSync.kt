@@ -11,6 +11,8 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.repository.ConversationInspectorMessage
 import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
+import com.letta.mobile.data.notify.heartbeat.HeartbeatNotifiable
+import com.letta.mobile.data.notify.heartbeat.HeartbeatNotifiables
 import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -137,10 +139,11 @@ class ChannelHeartbeatSync @Inject constructor(
                 limit = windowSize,
             )
 
-            // Newest-first window, so the first notifiable hit is the latest one.
-            val latestNotifiable = messages.firstOrNull { it.isNotifiable() }
-            if (latestNotifiable != null) {
-                return NotifiableScan(latestNotifiable, coveredGap = true)
+            // Newest-first window; a filed voice call's acknowledgement settles the window silently.
+            when (val notifiable = HeartbeatNotifiables.pick(messages)) {
+                is HeartbeatNotifiable.Found -> return NotifiableScan(notifiable.message, coveredGap = true)
+                HeartbeatNotifiable.VoiceCallFiled -> return NotifiableScan(latestNotifiable = null, coveredGap = true)
+                HeartbeatNotifiable.None -> Unit
             }
             // A short window means the conversation start was reached.
             if (messages.size < windowSize) {
@@ -164,14 +167,6 @@ class ChannelHeartbeatSync @Inject constructor(
 
     private val Conversation.lastActivityAt: String? get() = lastMessageAt ?: updatedAt ?: createdAt
 
-    private fun ConversationInspectorMessage.isNotifiable(): Boolean {
-        if (summary.isBlank()) {
-            return false
-        }
-
-        return messageType in NOTIFIABLE_MESSAGE_TYPES
-    }
-
     companion object {
         /**
          * Newest-first page size for the notifiable-message scan. The
@@ -189,13 +184,6 @@ class ChannelHeartbeatSync @Inject constructor(
          * leaves the baseline in place so the next one retries).
          */
         private const val MAX_SCAN_PAGES = 3
-
-        private val NOTIFIABLE_MESSAGE_TYPES = setOf(
-            "assistant_message",
-            "system_message",
-            "approval_request_message",
-            "approval_response_message",
-        )
     }
 }
 
