@@ -211,3 +211,16 @@ async def test_a_model_call_id_never_uses_the_hosts_prefix(call, fake):
     h = await open_tools(call, fake)
     await fake.push({"type": "tool_call", "frame": 3, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
     assert not (await h.expect("tool.call"))["call_id"].startswith("host_")
+
+
+async def test_a_host_result_whose_in_reply_to_is_not_a_string_is_a_nonfatal_invalid_event(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    for n, bad in enumerate(([item], 7, None), start=1):
+        await h.send({"type": "tool.result", "call_id": f"host_{n}", "text": "x", "in_reply_to": bad})
+        err = await h.expect("error")
+        assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False, err
+    assert not fake.inputs
+    # the call is still open: a good host result for the same line is still taken
+    await h.send({"type": "tool.result", "call_id": "host_9", "text": "ok", "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the host result after the invalid ones")

@@ -633,13 +633,18 @@ class Session:
         does (``input.text`` role tool ``result done``), without ``tool_call_frame`` because there is no model call to tie it to.
         Each host call id is taken once, for a user line this call finalised."""
         call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
-        if (call_id in self.host_results or line not in self.final_users or not isinstance(text, str)
-                or len(text) > MAX_TOOL_RESULT_CHARS):
+        if not self._takes_host_result(call_id, text, line):
             await self.error("invalid_event", fatal=False, detail={"event": "tool.result"})
             return
         self.host_results.add(call_id)
         log.info("host delegation result for %s", line)
         await self._tool_note(call_id, f"result done\n{text}")
+
+    def _takes_host_result(self, call_id: str, text: Any, line: Any) -> bool:
+        """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
+        if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
+            return False
+        return isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")

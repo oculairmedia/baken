@@ -32,9 +32,10 @@ internal class GateTarget(
  * (the latest `user.*` item). On a non-blank `user.transcript.final` it asks [judge] in the background, never in the path of the
  * voice's own reply; when the verdict delegates and the model has not called the tool for that line within [MODEL_GRACE_MS] of
  * the final, the host delegates the line itself through the same [Delegations] (same turn, timeout and caps), as a `host_` call
- * whose result goes to the plugin as `tool.result` with `in_reply_to`. One delegation per line: a model call for a line the host
- * is delegating is answered with the host's result instead, and a host delegation that fails sends nothing. Without a [judge]
- * every model call is delegated exactly as before.
+ * whose result goes to the plugin as `tool.result` with `in_reply_to`. One delegation per line: every model call id for a line the
+ * host is delegating joins it and is answered once with the host's result (or error), never starting another turn; a repeated
+ * joined id is answered no further. A host delegation that fails sends nothing of its own. Without a [judge] every model call
+ * is delegated exactly as before.
  */
 internal class LiveDelegationGate(
     private val scope: CoroutineScope,
@@ -46,12 +47,23 @@ internal class LiveDelegationGate(
         var model: ToolCallId? = null
         var host: ToolCallId? = null
         var hostResult: DelegationResult? = null
+
+        /** Model call ids joined to the host's delegation of this line, each answered once with its result. */
+        val joined = mutableListOf<ToolCallId>()
+    }
+
+    /** What [modelCall] does with a model call id. */
+    private sealed interface Join {
+        data object Delegate : Join
+        data object Answered : Join
+        class Answer(val event: BackendEvent) : Join
     }
 
     private val delegations = Delegations(scope, target.agent, target.conversation, target.turns, ::deliver, target.status)
     private val starts = Mutex()
     private val lines = LinkedHashMap<String, Line>()
     private val hostLines = HashMap<ToolCallId, Line>()
+    private val joinedCalls = HashSet<ToolCallId>()
     private val turns = ArrayDeque<String>()
     private val judging = mutableListOf<Job>()
     private var speaking: String? = null
@@ -77,19 +89,30 @@ internal class LiveDelegationGate(
 
     /** The model's own `tool.call` [id] with [request]: delegated, unless the host already delegates the line it belongs to. */
     suspend fun modelCall(id: ToolCallId, request: String?) = starts.withLock {
-        var joined = false
-        var finished: DelegationResult? = null
-        synchronized(lines) {
-            val line = lastUser?.let(lines::get) ?: return@synchronized
-            if (line.model != null) return@synchronized
-            line.model = id
-            if (line.host != null && line.hostResult !is DelegationResult.Failed) {
-                joined = true
-                finished = line.hostResult
+        when (val join = synchronized(lines) { join(id) }) {
+            Join.Delegate -> delegations.request(id, request)
+            Join.Answered -> Unit
+            is Join.Answer -> send(join.event)
+        }
+    }
+
+    /**
+     * Joins model call [id] to the host's delegation of the latest user line when there is one; caller holds the lock. A joined
+     * id is answered now if that delegation already finished, else when it does (in [deliver]), and once either way.
+     */
+    private fun join(id: ToolCallId): Join {
+        val line = lastUser?.let(lines::get)
+        if (line != null && line.model == null) line.model = id
+        return when {
+            id in joinedCalls -> Join.Answered
+            line == null || line.host == null || line.hostResult is DelegationResult.Failed -> Join.Delegate
+            joinedCalls.size >= MAX_JOINED_CALLS -> Join.Answer(answer(id, DelegationResult.Failed(BUSY)))
+            else -> {
+                joinedCalls += id
+                // Still running: answered in deliver; already finished: answered now.
+                line.hostResult?.let { Join.Answer(answer(id, it)) } ?: Join.Answered.also { line.joined += id }
             }
         }
-        // Joined to the host's delegation of the same line: answered now if it already finished, else when it does.
-        if (joined) finished?.let { send(answer(id, it)) } else delegations.request(id, request)
     }
 
     /** Stops delegated work and pending judgements: the call is over. */
@@ -141,20 +164,21 @@ internal class LiveDelegationGate(
     }
 
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
-        val reply = synchronized(lines) {
-            val line = hostLines[id]
-                ?: return@synchronized answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) }
+        val replies = synchronized(lines) {
+            // A host mapping lives until its result is delivered, however many newer lines came since.
+            val line = hostLines.remove(id)
+                ?: return@synchronized listOfNotNull(answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) })
             line.hostResult = result
-            val model = line.model
+            val joined = line.joined.toList().also { line.joined.clear() }
             when {
-                model != null -> answer(model, result)
-                result is DelegationResult.Text -> BackendEvent(
-                    type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text, inReplyTo = line.item,
+                joined.isNotEmpty() -> joined.map { answer(it, result) }
+                result is DelegationResult.Text -> listOf(
+                    BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text, inReplyTo = line.item),
                 )
-                else -> null
+                else -> emptyList()
             }
         }
-        reply?.let { send(it) }
+        replies.forEach { send(it) }
     }
 
     private fun answer(id: ToolCallId, result: DelegationResult): BackendEvent = when (result) {
@@ -172,8 +196,7 @@ internal class LiveDelegationGate(
         lastUser = item
         val line = lines.getOrPut(item) { Line(item) }
         while (lines.size > MAX_LINES) {
-            val oldest = lines.keys.first()
-            lines.remove(oldest)?.host?.let(hostLines::remove)
+            lines.remove(lines.keys.first())
         }
         return line
     }
@@ -194,6 +217,8 @@ internal class LiveDelegationGate(
         const val CONTEXT_TURNS = 4
         private const val TURN_CHARS = 500
         private const val MAX_LINES = 32
+        private const val MAX_JOINED_CALLS = 256
+        private const val BUSY = "voice.busy"
         private const val USER = "User: "
         private const val ASSISTANT = "Assistant: "
 

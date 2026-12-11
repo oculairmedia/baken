@@ -159,6 +159,80 @@ class BackendCallRelayJevGateTest {
         assertEquals("Jazz festival downtown.", result.text)
     }
 
+    /** The host's delegation of item-u1 has started (the grace window passed with no model call). */
+    private suspend fun TestScope.hostDelegating(): BackendCallRelay {
+        val relay = relay(FakeJev(mapOf(TORONTO to (0.9 to 0.2))))
+        relay.fromBackend(started("item-u1"))
+        relay.fromBackend(final("item-u1", TORONTO))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        runCurrent()
+        assertEquals(1, requests.size, "the host started its delegation after the grace window")
+        return relay
+    }
+
+    private fun answersByCall(): Map<String?, List<BackendEventType>> = backend.sent.groupBy({ it.callId }, { it.type })
+
+    @Test
+    fun aJoinedModelCallIdRepeatedWhileTheHostTurnRunsIsAnsweredOnceWithTheHostsResult() = runTest {
+        val relay = hostDelegating()
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        settle()
+        assertEquals(1, requests.size, "one agent turn")
+        assertEquals(mapOf<String?, List<BackendEventType>>("delegate_1" to listOf(BackendEventType.TOOL_RESULT)), answersByCall())
+        assertEquals("Jazz festival downtown.", backend.sent.single().text)
+    }
+
+    @Test
+    fun aJoinedModelCallIdRepeatedAfterTheHostTurnFinishedStartsNoSecondTurnAndIsNotAnsweredAgain() = runTest {
+        val relay = hostDelegating()
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        settle()
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        settle()
+        assertEquals(1, requests.size, "one agent turn")
+        assertEquals(mapOf<String?, List<BackendEventType>>("delegate_1" to listOf(BackendEventType.TOOL_RESULT)), answersByCall())
+    }
+
+    @Test
+    fun aSecondDistinctModelCallOnAJoinedLineSharesTheHostsResultWhileRunningAndAfterItFinished() = runTest {
+        val relay = hostDelegating()
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        relay.fromBackend(toolCall("delegate_2", "toronto events again"))
+        settle()
+        relay.fromBackend(toolCall("delegate_3", "and once more"))
+        relay.fromBackend(toolCall("delegate_2", "toronto events again"))
+        settle()
+        assertEquals(1, requests.size, "one agent turn")
+        val result = listOf(BackendEventType.TOOL_RESULT)
+        assertEquals(
+            mapOf<String?, List<BackendEventType>>("delegate_1" to result, "delegate_2" to result, "delegate_3" to result),
+            answersByCall(),
+        )
+        assertTrue(backend.sent.all { it.text == "Jazz festival downtown." && it.inReplyTo == null })
+    }
+
+    @Test
+    fun aHostDelegationStillPendingWhenItsLineIsEvictedIsStillDelivered() = runTest {
+        val relay = hostDelegating()
+        repeat(EVICTING_LINES) { relay.fromBackend(started("item-n$it")) }
+        settle()
+        val result = backend.sent.single()
+        assertEquals("host_1", result.callId)
+        assertEquals("item-u1", result.inReplyTo)
+        assertEquals("Jazz festival downtown.", result.text)
+    }
+
+    @Test
+    fun aModelCallJoinedToAHostDelegationWhoseLineIsEvictedIsStillAnswered() = runTest {
+        val relay = hostDelegating()
+        relay.fromBackend(toolCall("delegate_1", "toronto events"))
+        repeat(EVICTING_LINES) { relay.fromBackend(started("item-n$it")) }
+        settle()
+        assertEquals(1, requests.size)
+        assertEquals(mapOf<String?, List<BackendEventType>>("delegate_1" to listOf(BackendEventType.TOOL_RESULT)), answersByCall())
+    }
+
     @Test
     fun backchannelsJevSaysNeedNothingAreNeverDelegated() = runTest {
         val recorder = TelemetryRecorder()
@@ -262,5 +336,8 @@ class BackendCallRelayJevGateTest {
         const val TORONTO = "what's happening in Toronto this weekend"
         const val VANCOUVER = "same with Vancouver"
         const val AGENT_MS = 3_000L
+
+        /** More newer user lines than the gate keeps (32). */
+        const val EVICTING_LINES = 40
     }
 }
