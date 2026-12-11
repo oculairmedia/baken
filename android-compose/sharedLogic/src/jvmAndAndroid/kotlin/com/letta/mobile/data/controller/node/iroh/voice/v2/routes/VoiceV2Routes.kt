@@ -11,6 +11,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlock
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.localBackendMemory
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceCallJournal
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCredentialRoutes
@@ -50,7 +51,7 @@ internal class VoiceV2Routes(
         )
         turns.register(router)
         live.register(
-            router, devices, arbiter, VoiceLiveAppServer(conversations, appServerTurns, excerptDecision, decision),
+            router, devices, arbiter, VoiceLiveAppServer(conversations, appServerTurns, excerptDecision, decision, AppServerVoiceCallJournal(client)),
             turns::liveSeed, configuration::settings, grants,
         )
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY

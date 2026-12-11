@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegati
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationPhase
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
@@ -53,6 +54,8 @@ internal class BackendCallRelay(
     private val toDevice: suspend (String) -> Unit,
     private val admit: (String) -> Boolean,
     judge: LiveLineJudge? = null,
+    /** What the call said, kept for the agent's conversation; only what the device was shown is kept. */
+    private val journal: VoiceCallJournal? = null,
 ) {
     private val toClient = BackendToClient(target.call)
     private val stages = StageTelemetry(StageScope(target.backend, target.call.value))
@@ -74,10 +77,16 @@ internal class BackendCallRelay(
         stages.observe(event)
         if (event.type == BackendEventType.TOOL_CALL) return delegate(event)
         delegations.observe(event)
+        var shown = false
         for (live in toClient.translate(event)) {
             val raw = LiveVoiceBridge.encode(live)
-            if (admit(raw)) toDevice(raw)
+            if (admit(raw)) {
+                shown = true
+                toDevice(raw)
+            }
         }
+        // A hidden opening is not part of the call the person had, so it is not journaled either.
+        if (shown) journal?.observe(event)
     }
 
     /** Stops delegated work: the call is over. */

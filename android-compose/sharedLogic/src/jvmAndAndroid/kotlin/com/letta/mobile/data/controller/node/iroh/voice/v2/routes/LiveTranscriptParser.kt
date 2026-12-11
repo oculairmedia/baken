@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallRecord
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker
 import com.letta.mobile.data.model.MessageId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -26,14 +28,39 @@ internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
         .mapNotNull { it.first.string("summary")?.takeIf(String::isNotBlank) }.lastOrNull()
     val speech = rows.filter { it.second == TranscriptPart.User || it.second == TranscriptPart.Assistant }
     val ids = speech.map { (row, _) -> row.string("id")?.takeIf(rowIdPattern::matches) ?: return null }
-    val spans = speech.zip(ids).mapNotNull { (row, id) -> spanOf(row.first, row.second, id) }
+    val spans = speech.zip(ids).flatMapIndexed { index, (row, id) ->
+        if (acknowledgesVoiceCall(speech, index)) emptyList() else spansOf(row.first, row.second, id)
+    }
     return LiveTranscript(spans, compaction)
 }
 
-private fun spanOf(row: JsonObject, part: TranscriptPart, message: String): TranscriptSpan? {
+/**
+ * A row's turns: one, or, for a journaled voice call ([VoiceCallRecord]), the call's own lines as the turns they were, the
+ * voice's words as the agent's.
+ */
+private fun spansOf(row: JsonObject, part: TranscriptPart, message: String): List<TranscriptSpan> {
+    val text = transcriptText(row)?.takeIf { it.isNotBlank() } ?: return emptyList()
+    val call = if (part == TranscriptPart.User) VoiceCallRecord.linesIn(text) else null
+    if (call != null) {
+        return call.map { line ->
+            val role = if (line.speaker == VoiceSpeaker.USER) TranscriptRole.User else TranscriptRole.Assistant
+            TranscriptSpan(role, MessageId(message), line.text)
+        }
+    }
     val role = if (part == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
-    return transcriptText(row)?.takeIf { it.isNotBlank() }?.let { TranscriptSpan(role, MessageId(message), it) }
+    return listOf(TranscriptSpan(role, MessageId(message), text))
 }
+
+/** The agent's bare acknowledgement of the journaled voice call just before it, which the call's instruction asked for. */
+private fun acknowledgesVoiceCall(speech: List<Pair<JsonObject, TranscriptPart>>, index: Int): Boolean {
+    val (row, part) = speech[index]
+    if (part != TranscriptPart.Assistant || index == 0) return false
+    val previous = speech[index - 1].takeIf { it.second == TranscriptPart.User }?.first ?: return false
+    val isCall = transcriptText(previous)?.let(VoiceCallRecord::linesIn) != null
+    return isCall && transcriptText(row)?.trim()?.trimEnd('.')?.equals(ACKNOWLEDGEMENT, ignoreCase = true) == true
+}
+
+private const val ACKNOWLEDGEMENT = "Noted"
 
 private fun transcriptPart(row: JsonObject): TranscriptPart =
     when (row.string("message_type") ?: row.string("role")) {

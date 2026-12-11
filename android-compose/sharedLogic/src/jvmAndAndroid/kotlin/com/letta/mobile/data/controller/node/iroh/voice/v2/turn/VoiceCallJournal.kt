@@ -1,0 +1,258 @@
+package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
+
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.transport.appserver.AppServerClient
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerInputMessage
+import com.letta.mobile.data.transport.appserver.AppServerInputPayload
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.data.voice.backend.wire.BackendEvent
+import com.letta.mobile.data.voice.backend.wire.BackendEventType
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.live.ResponseStatus
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Who spoke one line of a live call: the person, or the agent itself through its voice. */
+internal enum class VoiceSpeaker(val label: String) {
+    USER("user"),
+    VOICE("you (voice)"),
+}
+
+/**
+ * One line of a live call: who spoke, when (milliseconds after the call began) and the words, on one line. [interrupted] marks a
+ * reply that was cut off: its words are what was said before the cut. The person's conversation: never log the text.
+ */
+internal data class VoiceCallLine(val speaker: VoiceSpeaker, val atMs: Long, val text: String, val interrupted: Boolean = false) {
+    override fun toString(): String = "VoiceCallLine(speaker=$speaker, atMs=$atMs, chars=${text.length}, interrupted=$interrupted)"
+}
+
+/**
+ * What one live call said, in order, as it is journaled into the agent's conversation: one `user` message whose text is a
+ * `<voice_call>` block, under the client message id [messageId] (one per call, so a retried write is the same message). The
+ * block tells the agent the call was its own voice and that nothing is waiting for an answer; [linesIn] reads it back, so the
+ * next call's handoff quotes the call's turns as turns.
+ */
+internal data class VoiceCallRecord(val call: VoiceCallId, val startedAtMs: Long, val endedAtMs: Long, val lines: List<VoiceCallLine>) {
+    /** The client message id of the call's journal entry. */
+    val messageId: String get() = "$MESSAGE_PREFIX${call.value}"
+
+    /** The journal entry's text: the header, the agent's instruction and the call's lines that fit, newest kept. */
+    fun render(): String {
+        val rendered = lines.map(::renderLine)
+        val kept = ArrayDeque<String>()
+        var chars = 0
+        for (line in rendered.asReversed()) {
+            if (chars + line.length + 1 > MAX_TRANSCRIPT_CHARS) break
+            kept.addFirst(line)
+            chars += line.length + 1
+        }
+        val omitted = if (kept.size < rendered.size) listOf(OMITTED) else emptyList()
+        val header = "<$TAG call=\"${call.value}\" started=\"${iso(startedAtMs)}\" ended=\"${iso(endedAtMs)}\">"
+        return (listOf(header, INSTRUCTION) + omitted + kept + "</$TAG>").joinToString("\n")
+    }
+
+    override fun toString(): String = "VoiceCallRecord(call=${call.value}, lines=${lines.size})"
+
+    companion object {
+        const val TAG = "voice_call"
+        const val MESSAGE_PREFIX = "voice-call-"
+        const val MAX_LINE_CHARS = 2_000
+        const val MAX_TRANSCRIPT_CHARS = 24_000
+
+        /** What the agent is told about the block: whose words these are, and that nobody is waiting for an answer. */
+        const val INSTRUCTION = "This is the transcript of a live voice call you just had with the user: \"you (voice)\" is you, " +
+            "speaking through your voice. Remember it as part of this conversation. The call is over and the user is not " +
+            "waiting for an answer, so do not reply to it or act on it; acknowledge it with only: Noted."
+        private const val OMITTED = "[the start of the call is omitted]"
+        private const val CUT = " [cut off]"
+        private const val WORDS = 4
+
+        private val block = Regex("^\\s*<$TAG\\b[^>]*>\\n([\\s\\S]*?)\\n</$TAG>\\s*$")
+        private val line = Regex("^\\[(\\d{1,4}):(\\d{2})] (user|you \\(voice\\)): (.*)$")
+
+        /** The lines of a journal entry [text], oldest first; null when [text] is not one. */
+        fun linesIn(text: String): List<VoiceCallLine>? {
+            val body = block.find(text)?.groupValues?.get(1) ?: return null
+            return body.lines().mapNotNull { raw ->
+                val match = line.find(raw) ?: return@mapNotNull null
+                val (minutes, seconds, who) = match.destructured
+                val words = match.groupValues[WORDS]
+                val speaker = VoiceSpeaker.entries.first { it.label == who }
+                val cut = words.endsWith(CUT)
+                val atMs = (minutes.toLong() * 60 + seconds.toLong()) * 1_000
+                VoiceCallLine(speaker, atMs, words.removeSuffix(CUT), cut)
+            }
+        }
+
+        private fun renderLine(line: VoiceCallLine): String {
+            val seconds = line.atMs.coerceAtLeast(0) / 1_000
+            val stamp = "[%02d:%02d]".format(seconds / 60, seconds % 60)
+            return "$stamp ${line.speaker.label}: ${line.text}${if (line.interrupted) CUT else ""}"
+        }
+
+        private fun iso(ms: Long): String = Instant.ofEpochMilli(ms).toString()
+    }
+}
+
+/**
+ * What a live call said, collected from the plugin's events as the device was shown them: each final user transcript, and each
+ * reply the voice spoke (its whole text when it completed, what was heard when it was cut, and what had streamed when the call
+ * dropped mid-reply). Tool calls are not lines: a delegated request is already its own turn in the conversation. Not
+ * thread-safe: the relay's one reader calls [observe] in event order.
+ */
+internal class VoiceCallJournal(
+    private val call: VoiceCallId,
+    private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+) {
+    /** One turn of the call, in the order turns began: a user's when its words were final, a reply's when it started. */
+    private class Turn(val speaker: VoiceSpeaker, val atMs: Long) {
+        val streamed = StringBuilder()
+        var text: String? = null
+        var interrupted = false
+        var done = false
+    }
+
+    private val started = now()
+    private val turns = mutableListOf<Turn>()
+    private val replies = HashMap<String, Turn>()
+    private val users = HashSet<String>()
+
+    /** Takes one event the device was shown. */
+    fun observe(event: BackendEvent) {
+        when (event.type) {
+            BackendEventType.USER_TRANSCRIPT_FINAL -> userFinal(event)
+            BackendEventType.REPLY_STARTED -> event.itemId?.let(::reply)
+            BackendEventType.REPLY_TEXT -> event.itemId?.let(::reply)?.let { reply -> event.delta?.let { reply.streamed.append(it) } }
+            BackendEventType.REPLY_DONE -> event.itemId?.let(::reply)?.let { replyDone(it, event) }
+            BackendEventType.ITEM_TRUNCATED -> replies[event.itemId]?.let { reply ->
+                reply.interrupted = true
+                event.text?.let { reply.text = it }
+            }
+            else -> Unit
+        }
+    }
+
+    /** The call so far; a reply still streaming counts as cut off. */
+    fun record(): VoiceCallRecord = VoiceCallRecord(call, started, now(), turns.mapNotNull(::lineOf))
+
+    private fun userFinal(event: BackendEvent) {
+        val item = event.itemId ?: return
+        val words = event.text?.takeIf { it.isNotBlank() } ?: return
+        if (!users.add(item)) return
+        turns += Turn(VoiceSpeaker.USER, elapsed()).apply {
+            text = words
+            done = true
+        }
+    }
+
+    private fun reply(item: String): Turn = replies.getOrPut(item) { Turn(VoiceSpeaker.VOICE, elapsed()).also { turns += it } }
+
+    private fun replyDone(reply: Turn, event: BackendEvent) {
+        reply.done = true
+        if (event.status != ResponseStatus.COMPLETED) reply.interrupted = true
+        if (reply.text == null) event.text?.let { reply.text = it }
+    }
+
+    private fun lineOf(turn: Turn): VoiceCallLine? {
+        val words = oneLine(turn.text ?: turn.streamed.toString()).takeIf { it.isNotEmpty() } ?: return null
+        return VoiceCallLine(turn.speaker, turn.atMs, words, interrupted = turn.interrupted || !turn.done)
+    }
+
+    private fun elapsed(): Long = (now() - started).coerceAtLeast(0)
+
+    private fun oneLine(text: String): String {
+        val flat = whitespace.replace(text, " ").trim()
+        val max = VoiceCallRecord.MAX_LINE_CHARS
+        if (flat.length <= max) return flat
+        // Never cut a surrogate pair in half.
+        return flat.substring(0, if (flat[max - 1].isHighSurrogate()) max - 1 else max)
+    }
+
+    private companion object {
+        val whitespace = Regex("\\s+")
+    }
+}
+
+/** Files a call's record in an agent's conversation; true when the App Server took it. */
+internal fun interface VoiceCallJournalWriter {
+    suspend fun write(agent: AgentId, conversation: ConversationId, record: VoiceCallRecord): Boolean
+}
+
+/**
+ * [VoiceCallJournalWriter] over the App Server, the canonical path every client's input takes, so the entry is the
+ * conversation's own (journaled, ordered, fanned out to every viewer) and lives in no store of the host's.
+ *
+ * letta-code 0.34.70 has no way to add a message to a conversation without a turn: `input` takes `create_message`,
+ * `approval_response` and `teleport_continue` only, and a `create_message` with content is always queued and pumped into a
+ * turn; `conversation_update` changes metadata only; no other command writes messages. Writing `messages.jsonl` behind the App
+ * Server is not an option either: its store keeps the transcript resident and chains each entry to the last one it wrote. So
+ * the call is filed as ONE turn: a single `user` message carrying the whole call as a `<voice_call>` block that tells the agent
+ * to file it and not answer. It costs one model call and shows as a turn. Interactive tools are left out, as for any headless
+ * input; the turn is not listened to.
+ */
+internal class AppServerVoiceCallJournal(
+    private val client: AppServerClient,
+    private val requestId: () -> String = { "voice-${UUID.randomUUID()}" },
+) : VoiceCallJournalWriter {
+    override suspend fun write(agent: AgentId, conversation: ConversationId, record: VoiceCallRecord): Boolean {
+        val command = AppServerCommand.Input(
+            requestId = requestId(),
+            runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value),
+            payload = AppServerInputPayload.CreateMessage(
+                messages = listOf(AppServerInputMessage.userText(record.render(), clientMessageId = record.messageId)),
+                excludeInteractiveTools = true,
+            ),
+        )
+        return client.inputAwaitingAcceptance(command).accepted
+    }
+}
+
+/**
+ * Files an ended call's [record] in [conversation] once, in [scope]: nothing when the call said nothing, when there is no
+ * [writer], or when [mayFile] (asked now) says the peer may not read that conversation. Never throws; the outcome is logged
+ * without the words.
+ */
+internal fun fileVoiceCall(
+    scope: CoroutineScope,
+    writer: VoiceCallJournalWriter?,
+    agent: AgentId,
+    conversation: ConversationId,
+    record: VoiceCallRecord,
+    mayFile: () -> Boolean,
+): Job? {
+    if (writer == null || record.lines.isEmpty()) return null
+    if (!mayFile()) {
+        journalEvent(record, "not_permitted")
+        return null
+    }
+    return scope.launch {
+        val state = try {
+            when (withTimeoutOrNull(JOURNAL_TIMEOUT_MS) { writer.write(agent, conversation, record) }) {
+                true -> "filed"
+                false -> "rejected"
+                null -> "timeout"
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expectedFailure: Exception) {
+            "unreachable"
+        }
+        journalEvent(record, state)
+    }
+}
+
+private fun journalEvent(record: VoiceCallRecord, state: String) = Telemetry.event(
+    "VoiceLive", "live.journal", "callId" attr record.call.value, "lines" attr record.lines.size, "state" attr state,
+    level = if (state == "filed" || state == "not_permitted") Telemetry.Level.INFO else Telemetry.Level.WARN,
+)
+
+private const val JOURNAL_TIMEOUT_MS = 10_000L

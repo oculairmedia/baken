@@ -14,6 +14,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.NAME_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PERSONA_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournalWriter
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.fileVoiceCall
 import com.letta.mobile.data.controller.node.iroh.voice.voiceWire
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.v2.core.voicePeer
@@ -88,6 +91,8 @@ internal class VoiceLiveAppServer(
     val excerptDecision: VoiceDecisionModel? = null,
     /** The host's decision model (TypeSafe Jev), asked per final user line whether the host should delegate it itself. */
     val lineDecision: VoiceDecisionModel? = null,
+    /** Where an ended call's record is filed: the call's own conversation, so the agent remembers it as its own. */
+    val journal: VoiceCallJournalWriter? = null,
 )
 
 /**
@@ -118,6 +123,8 @@ internal class VoiceLiveRoutes(
         @Volatile var authorized: (() -> Boolean)? = null
         /** Whether the peer may still read this call's conversation; null when it cannot be asked. Gates the line judge. */
         @Volatile var readsChat: (() -> Boolean)? = null
+        /** Whether the call's record may be filed in its conversation, asked when the call ends. */
+        @Volatile var mayFile: () -> Boolean = { false }
         val job = Job()
     }
 
@@ -127,6 +134,7 @@ internal class VoiceLiveRoutes(
     private lateinit var devices: ActiveVoiceDevices
     private var turns: VoiceTurns? = null
     private var lineDecision: VoiceDecisionModel? = null
+    private var journal: VoiceCallJournalWriter? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
@@ -146,6 +154,7 @@ internal class VoiceLiveRoutes(
     ) {
         turns = appServer.turns
         lineDecision = appServer.lineDecision
+        journal = appServer.journal
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
@@ -218,6 +227,7 @@ internal class VoiceLiveRoutes(
             // seeded call escalated from. The seed is the words that opened the call, the handoff is what came before
             // them, so a seeded call (a client retries as one when a call fails to start) must not lose it.
             val chat = seededConversation != null || focused == conversation
+            call.mayFile = voiceCallFilingPermission(LiveContextRequest(call.id, call.agent, conversation), context)
             prepareHandoff(call, conversation, chat, context, appServer)
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)
@@ -423,7 +433,8 @@ internal class VoiceLiveRoutes(
             val judge = LiveLineJudge.forCall(
                 lineDecision, call.agent.toVoiceAgentId(), call.id.value, call.readsChat, backendCall.extensions, call.manifest,
             )
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge)
+            val heard = VoiceCallJournal(call.id)
+            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard)
             val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
                 backendCall.events.collect { relay.fromBackend(it) }
@@ -432,12 +443,30 @@ internal class VoiceLiveRoutes(
                 relay.cancel()
                 upload.cancel()
                 backendCall.close()
+                // Ended or dropped, what was said goes into the call's conversation once, as the agent's own history.
+                fileVoiceCall(scope, journal, call.agent, conversation, heard.record(), call.mayFile)
             }
         }
     }
 }
 
 private fun LiveContextSlot.fail() { publish(null) }
+
+/**
+ * Whether a call's record may be filed in [request]'s conversation: the chat-context rule (the peer may read that conversation)
+ * held when the call started and, asked again when it ends, still holds on the peer's connection. A connection that is gone
+ * (the call dropped with it) keeps the grant it had: it was not withdrawn.
+ */
+internal fun voiceCallFilingPermission(request: LiveContextRequest, context: AdminRpcRequestContext): () -> Boolean {
+    val granted = request.mayRead(context)
+    val peer = context.authenticatedEndpointId
+    val refresh = context.refreshFromConnection
+    return permission@{
+        if (!granted) return@permission false
+        val live = refresh?.let { runCatching(it).getOrNull() } ?: return@permission true
+        live.authenticatedEndpointId == peer && request.mayRead(live)
+    }
+}
 
 /** The active contract plugin's manifest, to size [call]'s handoff by; null (logged) when the plugin cannot be reached. */
 private suspend fun readManifest(backend: ActiveVoiceBackend, call: VoiceCallId): PluginManifest? = try {
