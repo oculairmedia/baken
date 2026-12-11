@@ -80,17 +80,24 @@ class Rendered:
     text_tokens: int
 
 
-def render(persona_text: str, context: dict | None, counter: TokenCounter, delegate: bool = False) -> Rendered:
-    """Measure and render. ``delegate`` adds :data:`DELEGATION_RULE` (reserved in the framing overhead, not measured). Raises :class:`ContextTooLarge`; never truncates, never drops a turn."""
+def render(persona_text: str, context: dict | None, counter: TokenCounter, delegate: bool = False,
+           closing: str | None = None) -> Rendered:
+    """Measure and render. ``delegate`` adds :data:`DELEGATION_RULE` (reserved in the framing overhead, not measured).
+    ``closing`` is the host's ``persona.closing`` (contract section 9 rule 5): placed verbatim as the LAST part, after the prior
+    chat, and measured with the persona (its separator is in the framing overhead). Absent or blank: nothing is added.
+    Raises :class:`ContextTooLarge`; never truncates, never drops a turn or the closing."""
     validate_context(context)
+    closing = closing if closing and closing.strip() else None
     summary = (context or {}).get("summary") or ""
     turns = (context or {}).get("recent_turns") or []
-    texts = [persona_text] + ([summary] if summary else []) + [t["text"] for t in turns]
+    persona_texts = [persona_text] + ([closing] if closing else [])
+    texts = persona_texts + ([summary] if summary else []) + [t["text"] for t in turns]
     chars = sum(len(t) for t in texts)
     tokens = sum(counter.count(t) for t in texts)
 
-    if len(persona_text) > BUDGET_CHARS:
-        raise ContextTooLarge({"field": "persona", "max_chars": BUDGET_CHARS, "measured_chars": len(persona_text)})
+    persona_chars = sum(len(t) for t in persona_texts)
+    if persona_chars > BUDGET_CHARS:
+        raise ContextTooLarge({"field": "persona", "max_chars": BUDGET_CHARS, "measured_chars": persona_chars})
     if tokens > BUDGET_TOKENS:
         raise ContextTooLarge({"field": "context", "max_tokens": BUDGET_TOKENS, "measured_tokens": tokens})
     if chars > BUDGET_CHARS:
@@ -107,6 +114,8 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter, deleg
             who = "User" if t.get("role") == "user" else "Assistant"
             lines.append(f"{who}: {t['text']}")
         parts.append("\n".join(lines))
+    if closing:
+        parts.append(closing)          # the host's identity, last: nothing of the plugin's follows it
     instructions = "\n\n".join(parts)
     # AmphionLive's own hard cap, after our framing: the last line of defence against a rejected session.start.
     if len(instructions) > AMPHION_INSTRUCTIONS_MAX_CHARS:

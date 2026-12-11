@@ -161,7 +161,8 @@
         },
         "persona": {
           "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
-          "introduce_by_name": false
+          "introduce_by_name": false,
+          "closing": "You are the user's own assistant, the same one they talk with in the chat, now speaking by voice. If the user asks who you are, answer as that assistant; never say you have no name or that you are just an AI."
         },
         "context": {
           "summary": "The user is planning a trip and has been comparing cities.",
@@ -175,7 +176,7 @@
               "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
             }
           ],
-          "token_estimate": 150
+          "token_estimate": 215
         },
         "voice": {
           "id": "serena"

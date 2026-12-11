@@ -8,21 +8,31 @@ internal const val LIVE_CONTEXT_ROWS = 64
  * line, no markup characters (the voice server wraps the prompt in `<system>` tags), and short enough for the pinned prompt.
  * [identity] is the agent's own persona block in its own words ([PersonaMemory]), cleaned for voice but not yet fitted to
  * any budget: only a contract plugin, whose manifest sizes it, is told it; the legacy adapter keeps the one-line [persona].
+ * [identityBlock] is the agent's short shared `identity` block ([PersonaMemory.identityBlockOf]), already cleaned and capped; it
+ * opens and closes a contract plugin's instructions and, like [identity], never reaches the legacy adapter.
  */
 internal data class LiveMeta(
     val agentName: String? = null,
     val persona: String? = null,
     val title: String? = null,
     val identity: String? = null,
+    val identityBlock: String? = null,
 ) {
-    val hasIdentity: Boolean get() = agentName != null || persona != null || identity != null
+    val hasIdentity: Boolean get() = agentName != null || persona != null || identity != null || identityBlock != null
 
     companion object {
-        fun of(name: String?, description: String?, title: String?, identity: String? = null) = LiveMeta(
+        fun of(
+            name: String?,
+            description: String?,
+            title: String?,
+            identity: String? = null,
+            identityBlock: String? = null,
+        ) = LiveMeta(
             agentName = name?.let { cleanLine(it, NAME_CHARS) },
             persona = description?.let { cleanLine(firstSentence(it), PERSONA_CHARS) },
             title = title?.let { cleanLine(it, TITLE_CHARS) }?.takeUnless(::isGenericTitle),
             identity = identity?.takeIf { it.isNotBlank() },
+            identityBlock = identityBlock?.takeIf { it.isNotBlank() },
         )
     }
 }

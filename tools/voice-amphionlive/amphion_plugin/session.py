@@ -325,6 +325,10 @@ class Session:
                 raise bad("persona")
         if isinstance(persona, dict) and persona.get("introduce_by_name") not in (False, None) and not self.cfg.allow_null_persona:
             raise bad("persona")
+        # persona.closing (contract 9.5): the host's identity, rendered last. Optional; present and not a string is malformed.
+        closing = persona.get("closing") if isinstance(persona, dict) else None
+        if closing is not None and not isinstance(closing, str):
+            raise bad("persona")
 
         a_in, a_out = f["audio_in"], f["audio_out"]
 
@@ -366,7 +370,7 @@ class Session:
                 raise bad("tools")
 
         try:
-            rendered = render(text, f.get("context"), self.counter, delegate=bool(tool_names))
+            rendered = render(text, f.get("context"), self.counter, delegate=bool(tool_names), closing=closing)
         except ContextTooLarge as too_large:
             raise SetupFailed("context_too_large", False, too_large.detail) from None
         except InvalidContext:

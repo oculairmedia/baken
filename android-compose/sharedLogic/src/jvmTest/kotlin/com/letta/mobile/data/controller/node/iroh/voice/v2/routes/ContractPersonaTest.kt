@@ -250,6 +250,8 @@ class ContractPersonaTest {
 
     private fun JsonObject.persona() = getValue("persona").jsonObject.getValue("text").jsonPrimitive.content
 
+    private fun JsonObject.closing() = getValue("persona").jsonObject["closing"]?.jsonPrimitive?.content
+
     private fun JsonObject.turns() = this["context"]?.jsonObject?.get("recent_turns")?.jsonArray.orEmpty()
         .map { it.jsonObject.getValue("text").jsonPrimitive.content }
 
@@ -506,6 +508,41 @@ class ContractPersonaTest {
             "the chat's room shrinks by the persona sent: ${open.turns().size} turns vs ${oneLine.turns().size}; persona ${persona.length}",
         )
         assertTrue(open.turns().isNotEmpty(), "the chat still goes out")
+    }
+
+    @Test
+    fun anIdentityBlockInMemoryOpensThePersonaAndClosesTheInstructions() = runBlocking {
+        val memory = memfs(
+            mapOf(
+                "identity" to "---\ndescription: Who I am, in short.\n---\nI'm Lester. I plan trips. If asked who I am, I say Lester.",
+                "persona" to "I'm Lester. I plan trips and I keep my answers dry and short.",
+                "human" to "The user is Sam, who lives in Porto.",
+            ),
+        )
+        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip), memory = memory)
+        assertTrue(outcome.opened, "${outcome.refusals}")
+        val open = sessionOpen()
+        val identity = "I'm Lester. I plan trips. If asked who I am, I say Lester."
+        assertTrue(open.persona().startsWith(identity + "\n\n" + ContractPrompts.OWN_WORDS), open.persona())
+        assertEquals(identity, open.closing(), "the identity block closes the instructions")
+        assertTrue("Porto" !in open.persona() + open.closing(), "the human block is never the identity")
+        val chars = open.persona().length + open.closing().orEmpty().length + open.summary().orEmpty().length +
+            open.turns().sumOf { it.length }
+        assertTrue(amphion.estimateTokens(chars) <= AMPHION_MAX_TOKENS, "the whole, closing included, fits: $chars chars")
+        assertTrue(chars <= AMPHION_MAX_CHARS, "the whole, closing included, fits max_chars: $chars")
+        assertEquals(amphion.estimateTokens(chars), open.tokenEstimate(), "token_estimate counts the closing")
+        assertTrue(open.turns().isNotEmpty(), "the chat still goes out")
+    }
+
+    @Test
+    fun theLegacyAdapterNeverSeesTheIdentityBlock() = runBlocking {
+        val memory = memfs(mapOf("identity" to "I'm Lester, the identity block. I plan trips."))
+        val outcome = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip), memory = memory)
+        assertTrue(outcome.opened, "${outcome.refusals}")
+        withTimeout(WAIT_MS) { while (frames.isEmpty()) delay(POLL_MS) }
+        val preamble = Json.parseToJsonElement(frames.first()).jsonObject
+        assertEquals("A dry-witted travel planner.", preamble.getValue("persona").jsonPrimitive.content)
+        assertTrue(frames.none { "the identity block" in it }, "the identity block never reaches the legacy adapter: $frames")
     }
 
     @Test
