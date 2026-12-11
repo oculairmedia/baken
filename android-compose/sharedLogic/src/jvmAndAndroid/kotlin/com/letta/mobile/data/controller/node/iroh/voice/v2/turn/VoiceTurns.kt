@@ -60,9 +60,9 @@ internal fun interface VoiceTurns {
 
 /**
  * [VoiceTurns] over the App Server client and the host's raw runtime frames ([frames], the controller's
- * `observeRuntimeFrames`). Frames are subscribed before the input is sent, so no early reply is missed, and only the
- * conversation's own assistant text counts. If the person types in the same conversation at the same moment, their turn
- * and this one share the stream; the voice turn then speaks whatever the agent answers until a turn finishes.
+ * `observeRuntimeFrames`). Frames are subscribed before the input is sent, so no early reply is missed, and only this
+ * turn's own frames count ([OwnTurn]): another turn of the same conversation (a finished call's journal entry, still running
+ * when a redialled call delegates, or the person typing) neither answers nor ends it.
  */
 internal class AppServerVoiceTurns(
     private val client: AppServerClient,
@@ -71,11 +71,17 @@ internal class AppServerVoiceTurns(
 ) : VoiceTurns {
     override fun submit(agent: AgentId, conversation: ConversationId, id: VoiceTurnId, text: String): Flow<VoiceReply> = flow {
         val runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value)
+        val request = requestId()
+        val own = OwnTurn(request, id.value)
         val replies = Channel<VoiceReply>(Channel.UNLIMITED)
         coroutineScope {
             val listening = launch(start = CoroutineStart.UNDISPATCHED) {
                 frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }
                     .collect { received ->
+                        if (own.wasCancelledBy(received.frame)) {
+                            replies.trySend(VoiceReply.Finished(failed = true)); replies.close(); return@collect
+                        }
+                        if (!own.claims(received.frame)) return@collect
                         when (val reply = read(received.frame)) {
                             null -> Unit
                             is VoiceReply.Finished -> { replies.trySend(reply); replies.close(); return@collect }
@@ -84,15 +90,13 @@ internal class AppServerVoiceTurns(
                     }
             }
             try {
-                send(runtime, id, text)
+                send(runtime, request, id, text)
                 for (reply in replies) {
                     emit(reply)
                     if (reply is VoiceReply.Finished) break
                 }
             } catch (cancelled: CancellationException) {
-                withContext(NonCancellable) {
-                    withTimeoutOrNull(150) { runCatching { client.abort(AppServerCommand.AbortMessage(runtime, requestId())) } }
-                }
+                withContext(NonCancellable) { withTimeoutOrNull(150) { runCatching { stop(runtime, own) } } }
                 throw cancelled
             } finally {
                 listening.cancel()
@@ -100,9 +104,9 @@ internal class AppServerVoiceTurns(
         }
     }
 
-    private suspend fun send(runtime: AppServerRuntimeScope, id: VoiceTurnId, text: String) {
+    private suspend fun send(runtime: AppServerRuntimeScope, request: String, id: VoiceTurnId, text: String) {
         val command = AppServerCommand.Input(
-            requestId = requestId(),
+            requestId = request,
             runtime = runtime,
             payload = AppServerInputPayload.CreateMessage(
                 messages = listOf(AppServerInputMessage.userText(text, clientMessageId = id.value)),
@@ -117,6 +121,18 @@ internal class AppServerVoiceTurns(
             null -> HostVoiceErrorCode.UPSTREAM_UNREACHABLE
         }
         refusal?.let { throw VoiceV2Refusal(it) }
+    }
+
+    /**
+     * Stops [own] and nothing else: its run when it is running, its queue item while it still waits behind another turn (the
+     * journal's, say), which keeps running.
+     */
+    private suspend fun stop(runtime: AppServerRuntimeScope, own: OwnTurn) {
+        val item = own.queueItem
+        when {
+            own.started -> client.abort(AppServerCommand.AbortMessage(runtime, requestId(), own.runId))
+            item != null -> client.removeQueueItem(AppServerCommand.RemoveQueueItem(requestId(), runtime, item))
+        }
     }
 
     private fun AppServerRuntimeScope.isSameConversation(other: AppServerRuntimeScope): Boolean =

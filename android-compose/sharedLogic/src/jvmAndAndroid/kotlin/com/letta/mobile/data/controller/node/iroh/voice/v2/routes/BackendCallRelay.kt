@@ -5,6 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegati
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationPhase
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
@@ -53,6 +54,8 @@ internal class BackendCallRelay(
     private val toDevice: suspend (String) -> Unit,
     private val admit: (String) -> Boolean,
     judge: LiveLineJudge? = null,
+    /** What the call said, kept for the agent's conversation; only what the device was shown is kept. */
+    private val journal: VoiceCallJournal? = null,
 ) {
     private val toClient = BackendToClient(target.call)
     private val stages = StageTelemetry(StageScope(target.backend, target.call.value))
@@ -74,9 +77,18 @@ internal class BackendCallRelay(
         stages.observe(event)
         if (event.type == BackendEventType.TOOL_CALL) return delegate(event)
         delegations.observe(event)
+        var kept = false
         for (live in toClient.translate(event)) {
             val raw = LiveVoiceBridge.encode(live)
-            if (admit(raw)) toDevice(raw)
+            // A hidden opening is not part of the call the person had, so it is not journaled either.
+            if (!admit(raw)) continue
+            toDevice(raw)
+            // What the event said is the call's once the frame carrying it reached the device: a later frame of the same event
+            // that fails to send (the response.done after a reply's words) does not take back words the person was shown.
+            if (!kept && live.type !in CARRIES_NO_WORDS) {
+                kept = true
+                journal?.observe(event)
+            }
         }
     }
 
@@ -112,5 +124,8 @@ internal class BackendCallRelay(
         const val DELEGATE_FRAME = "response.function_call_arguments.done"
         const val DELEGATE_NAME = "delegate_to_chat"
         val CALL_ID = Regex("[A-Za-z0-9_-]{1,128}")
+
+        /** Frames that come before an event's words and say nothing of them: a reply's audio. */
+        val CARRIES_NO_WORDS = setOf(LiveEventType.RESPONSE_AUDIO_DELTA, LiveEventType.RESPONSE_AUDIO_DONE)
     }
 }
