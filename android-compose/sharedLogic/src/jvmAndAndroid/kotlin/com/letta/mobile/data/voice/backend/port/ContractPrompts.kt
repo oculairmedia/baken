@@ -170,7 +170,7 @@ internal object ContractPrompts {
 
 /**
  * How the identity opens and closes the persona within its room: the identity (the agent's block, or the generated rules) and the
- * closing are reserved whole; the agent's persona block is cut to what is left, then dropped; then the closing goes.
+ * closing are reserved whole; the agent's persona block is cut to what is left, then dropped; only then the closing goes.
  */
 private object PersonaFraming {
     private const val PARAGRAPH = "\n\n"
@@ -195,13 +195,19 @@ private object PersonaFraming {
 
     /**
      * The identity [rules] opening the persona block ([identity]) and their [compact] form closing the instructions, within
-     * [room]: the full rules when they leave room for the first sentence of the agent's words, else the compact ones; with no
-     * room left for the closing, the same without it. Null when not even the persona's first sentence fits (the one line is used).
+     * [room]: the full rules when they leave room for the first sentence of the agent's words, else the compact ones; then, with
+     * the closing kept, the bare rules and [ContractPrompts.NO_INTRODUCTION] without the agent's words (the closing outlives the
+     * persona prose, contract section 9 rule 5); only then, with no room left for the closing, the rules and the agent's words
+     * without it. Null when not even the persona's first sentence fits (the one line is used).
      */
-    fun withRules(rules: String?, compact: String?, identity: String, room: Int): PersonaPayload? =
-        sequenceOf(compact to room - (compact?.length ?: 0), null to room)
-            .flatMap { (closing, left) -> sequenceOf(rules, compact).map { head -> Triple(head, closing, left) } }
-            .firstNotNullOfOrNull { (head, closing, left) -> framed(head, identity, left)?.let { payload(it, closing) } }
+    fun withRules(rules: String?, compact: String?, identity: String, room: Int): PersonaPayload? {
+        val heads = sequenceOf(rules, compact)
+        val closed = room - (compact?.length ?: 0)
+        val withWords = heads.mapNotNull { head -> framed(head, identity, closed)?.let { payload(it, compact) } }
+        val bareRules = heads.mapNotNull { head -> head?.let { bare(it, closed) }?.let { payload(it, compact) } }
+        val unclosed = heads.mapNotNull { head -> framed(head, identity, room)?.let { payload(it, null) } }
+        return (if (compact == null) unclosed else withWords + bareRules + unclosed).firstOrNull()
+    }
 
     private fun payload(text: String, closing: String?) = PersonaPayload(text, introduceByName = false, closing = closing)
 

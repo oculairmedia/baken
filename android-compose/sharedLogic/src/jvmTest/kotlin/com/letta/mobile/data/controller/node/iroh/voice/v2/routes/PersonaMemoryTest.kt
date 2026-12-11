@@ -8,6 +8,7 @@ import com.letta.mobile.data.voice.backend.manifest.PersonaLimit
 import com.letta.mobile.data.voice.backend.manifest.TokenizerHint
 import com.letta.mobile.data.voice.backend.port.ContractPrompts
 import com.letta.mobile.data.voice.backend.port.PersonaTrim
+import com.letta.mobile.data.voice.backend.port.chars
 import com.letta.mobile.data.voice.backend.BackendFixtures
 import java.nio.file.Files
 import kotlin.test.Test
@@ -135,9 +136,14 @@ class PersonaMemoryTest {
 
     @Test fun aSmallManifestStillGetsTheOwnWordsOrFallsBackToTheOneLine() {
         val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to MERIDIAN), "Meridian"))
-        val small = ContractPrompts.persona("Meridian", "Act as a companion.", identity, personaplex).text
-        assertTrue(small.length <= ContractPrompts.personaRoom(personaplex), "${small.length}: $small")
-        assertTrue(small.contains("I'm Meri."), small)
+        val smallPayload = ContractPrompts.persona("Meridian", "Act as a companion.", identity, personaplex)
+        val small = smallPayload.text
+        assertTrue(smallPayload.chars() <= ContractPrompts.personaRoom(personaplex), "${smallPayload.chars()}: $small")
+        // The closing outlives the persona prose (contract section 9 rule 5): too small for both, the words go.
+        assertNotNull(smallPayload.closing, small)
+        assertFalse(small.contains("I'm Meri."), small)
+        val roomy = personaplex.copy(context = personaplex.context.copy(maxTokens = 600))
+        assertTrue(ContractPrompts.persona("Meridian", "Act as a companion.", identity, roomy).text.contains("I'm Meri."), "room for both")
         val tiny = personaplex.copy(context = personaplex.context.copy(maxTokens = 60))
         val oneLine = ContractPrompts.persona("Meridian", "Act as a companion.", identity, tiny).text
         assertFalse("I'm Meri" in oneLine, "too small for its own words: $oneLine")

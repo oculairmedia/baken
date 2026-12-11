@@ -118,11 +118,33 @@ class ContractPromptsIdentityBlockTest {
     }
 
     @Test
-    fun aManifestTooSmallForAClosingKeepsTheCompactRulesAndTheAgentsWords() {
+    fun theClosingOutlivesThePersonaProse() {
+        // CodeRabbit on #2977 (contract section 9 rule 5): the agent's longer persona is cut before the closing is.
+        val room450 = amphion.copy(persona = PersonaLimit(450))
+        assertEquals(450, ContractPrompts.personaRoom(room450))
+        val rules = ContractPrompts.persona("Meridian", null, persona, room450)
+        val closing = assertNotNull(rules.closing, "the closing is kept while it fits beside the bare rules: ${rules.text}")
+        assertEquals(ContractPrompts.identityRules("Meridian", persona, compact = true), closing)
+        assertFalse(persona in rules.text || ContractPrompts.OWN_WORDS in rules.text, "the persona prose is what goes: ${rules.text}")
+        assertTrue(rules.text.endsWith(ContractPrompts.NO_INTRODUCTION), rules.text)
+        assertTrue(rules.text.length + closing.length <= 450, "text and closing fit: ${rules.text.length + closing.length}")
+        assertTrue(room450.context.tokenizer.estimateTokens(rules.text.length + closing.length) <= room450.context.maxTokens)
+        // The same with the agent's identity block: block and closing, no prose, before the closing goes.
+        val block = assertNotNull(PersonaMemory.identityBlockOf(mapOf("identity" to IDENTITY)))
+        val room = 2 * block.length + ContractPrompts.NO_INTRODUCTION.length + 10
+        val blocked = ContractPrompts.persona(VoiceIdentity("Meridian", null, persona, block), amphion.copy(persona = PersonaLimit(room)))
+        assertEquals(block, blocked.closing, "the closing is kept without the prose")
+        assertFalse(ContractPrompts.OWN_WORDS in blocked.text, blocked.text)
+        assertTrue(blocked.text.length + block.length <= room)
+    }
+
+    @Test
+    fun aManifestTooSmallForTheWordsAndAClosingKeepsTheCompactRulesAndTheClosing() {
         val payload = ContractPrompts.persona("Meridian", null, persona, personaplex)
-        assertTrue(payload.text.length + payload.closing.orEmpty().length <= ContractPrompts.personaRoom(personaplex))
+        assertTrue(payload.chars() <= ContractPrompts.personaRoom(personaplex))
         assertTrue(payload.text.startsWith("Your name is Meri (Meridian when formal)."), payload.text)
-        assertTrue("I'm Meri." in payload.text, payload.text)
+        assertNotNull(payload.closing, "the closing outlives the persona prose: ${payload.text}")
+        assertFalse("I'm Meri." in payload.text, payload.text)
     }
 
     internal companion object {

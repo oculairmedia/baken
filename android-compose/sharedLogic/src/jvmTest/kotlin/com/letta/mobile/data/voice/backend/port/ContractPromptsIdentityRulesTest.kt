@@ -96,13 +96,16 @@ class ContractPromptsIdentityRulesTest {
     }
 
     @Test
-    fun aManifestTooSmallForTheFullRulesKeepsTheCompactOnes() {
+    fun aManifestTooSmallForTheFullRulesKeepsTheCompactOnesAndTheClosing() {
         val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to PersonaMemoryTest.MERIDIAN), "Meridian"))
-        val text = ContractPrompts.persona("Meridian", null, identity, personaplex).text
-        assertTrue(text.length <= ContractPrompts.personaRoom(personaplex), "${text.length}: $text")
+        val payload = ContractPrompts.persona("Meridian", null, identity, personaplex)
+        val text = payload.text
+        // Contract section 9 rule 5: the closing outlives the persona prose, which is what goes when both do not fit.
+        assertNotNull(payload.closing, "the closing is kept: $text")
+        assertTrue(payload.chars() <= ContractPrompts.personaRoom(personaplex), "${payload.chars()}: $text")
         assertTrue(text.startsWith("Your name is Meri (Meridian when formal)."), text)
         assertTrue("say \"Meri\"" in text && "just the agent" in text, text)
-        assertTrue("I'm Meri." in text, text)
+        assertFalse("I'm Meri." in text, "the persona prose went before the closing: $text")
     }
 }
 
