@@ -5,13 +5,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
+import com.letta.mobile.data.chat.projection.endsWithVoiceCallAcknowledgement
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.notify.AttentionCopy
 import com.letta.mobile.data.notify.AttentionDecision
 import com.letta.mobile.data.notify.AttentionEvent
 import com.letta.mobile.data.notify.AttentionGate
 import com.letta.mobile.data.notify.AttentionPrefsRepository
+import com.letta.mobile.data.chat.voicecall.filing.VoiceCallFilings
 import com.letta.mobile.data.notify.ApprovalAttentionMonitor
 import com.letta.mobile.data.presence.ConversationRunState
+import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.ui.launcher.DesktopLauncherIntegration
 import com.letta.mobile.ui.notify.DesktopNotifications
 import dev.nucleusframework.application.NucleusWindow
@@ -52,6 +56,10 @@ internal class DesktopAttention(val bindings: DesktopAttentionBindings, val wind
         return gate.decide(event) is AttentionDecision.Post
     }
 }
+
+/** Whether [conversationId]'s newest turn only filed a voice call: noted while it was in view, else read from its messages. */
+internal fun DesktopChatController.filesVoiceCall(conversationId: String, filings: VoiceCallFilings): Boolean =
+    filings.consume(ConversationId(conversationId)) || endsWithVoiceCallAcknowledgement(replyMessages(conversationId).orEmpty())
 
 @Composable
 internal fun rememberDesktopAttention(bindings: DesktopAttentionBindings, window: NucleusWindow): DesktopAttention =

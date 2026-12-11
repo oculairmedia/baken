@@ -53,8 +53,9 @@ internal class JournalReplyPreview(private val fallbackMessageId: MessageId) {
         // The host adds this same identity to stored rows when the turn settles. Its raw stream
         // id and the history row id come from different namespaces.
         val id = (delta.stringField("logical_message_id") ?: delta.stringField("id"))?.let(::MessageId) ?: fallbackMessageId
-        // Cumulative snapshots replace their message's text; only the length is kept for the acknowledgement rule.
-        if (filesVoiceCall) replyText[id.value] = content.take(VoiceCallAcknowledgement.MAX_CHARS + 1)
+        // Cumulative snapshots replace their message's text. The whole trimmed reply is kept to judge it: cutting it short
+        // first and trimming after could shave a reply just over the limit down to it ("... for noon " is 40 characters).
+        if (filesVoiceCall) replyText[id.value] = content.trim()
         assistant = SettledJournalReply(id, observedRunId ?: runId, WebPushCardBudget.fitPreview(content))
     }
 

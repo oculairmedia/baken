@@ -45,6 +45,8 @@ class VoiceCallJournalEntryTest {
             VoiceCallFixtures.entry(ended = "2026-12-10T23:00:00Z"),
             VoiceCallFixtures.entry(callId = ""),
             VoiceCallFixtures.entry(lines = emptyList()),
+            VoiceCallFixtures.entry(instruction = null),
+            VoiceCallFixtures.entry(instruction = null, omitted = true),
             VoiceCallFixtures.entry().replace("<voice_call call=", "<voice_call extra=\"1\" call="),
             VoiceCallFixtures.entry().removeSuffix("</voice_call>"),
             "Before the block\n" + VoiceCallFixtures.entry(),

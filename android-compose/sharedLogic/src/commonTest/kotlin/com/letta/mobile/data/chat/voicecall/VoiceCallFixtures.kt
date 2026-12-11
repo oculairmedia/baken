@@ -25,8 +25,9 @@ internal object VoiceCallFixtures {
         started: String = STARTED,
         ended: String = ENDED,
         omitted: Boolean = false,
+        instruction: String? = INSTRUCTION,
     ): String = (
-        listOf("<voice_call call=\"$callId\" started=\"$started\" ended=\"$ended\">", INSTRUCTION) +
+        listOfNotNull("<voice_call call=\"$callId\" started=\"$started\" ended=\"$ended\">", instruction) +
             (if (omitted) listOf("[the start of the call is omitted]") else emptyList()) +
             lines + "</voice_call>"
         ).joinToString("\n")

@@ -12827,6 +12827,12 @@ sealed interface com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow { // com.
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Thought.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Thought.toString|toString(){}[0]
     }
+
+    final object Undecoded : com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow { // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Undecoded|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Undecoded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Undecoded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.chat.voicecall/VoiceCallTurnRow.Undecoded.toString|toString(){}[0]
+    }
 }
 
 sealed interface com.letta.mobile.data.clientstore/ClientStoreKind { // com.letta.mobile.data.clientstore/ClientStoreKind|null[0]
@@ -41859,6 +41865,14 @@ final class com.letta.mobile.data.chat.tools/ToolStepLine { // com.letta.mobile.
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.tools/ToolStepLine.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.tools/ToolStepLine.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.tools/ToolStepLine.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings { // com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings|null[0]
+    constructor <init>(kotlin.time/Duration = ..., kotlin/Function0<kotlin.time/Instant> = ...) // com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings.<init>|<init>(kotlin.time.Duration;kotlin.Function0<kotlin.time.Instant>){}[0]
+
+    final fun consume(com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings.consume|consume(com.letta.mobile.data.model.ConversationId){}[0]
+    final fun observe(com.letta.mobile.data.model/ConversationId, kotlin.collections/List<com.letta.mobile.data.model/UiMessage>) // com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings.observe|observe(com.letta.mobile.data.model.ConversationId;kotlin.collections.List<com.letta.mobile.data.model.UiMessage>){}[0]
+    final suspend fun follow(kotlinx.coroutines.flow/Flow<com.letta.mobile.data.timeline/CanonicalTimelinePresentation?>, kotlin/Function0<com.letta.mobile.data.model/ConversationId?>) // com.letta.mobile.data.chat.voicecall.filing/VoiceCallFilings.follow|follow(kotlinx.coroutines.flow.Flow<com.letta.mobile.data.timeline.CanonicalTimelinePresentation?>;kotlin.Function0<com.letta.mobile.data.model.ConversationId?>){}[0]
 }
 
 final class com.letta.mobile.data.chat.voicecall/VoiceCallLine { // com.letta.mobile.data.chat.voicecall/VoiceCallLine|null[0]

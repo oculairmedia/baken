@@ -125,6 +125,15 @@ class VoiceCallProjectionTest {
     }
 
     @Test
+    fun aBlockWithoutItsInstructionKeepsEveryWordAsText() {
+        val raw = VoiceCallFixtures.entry(instruction = null)
+        val message = assertNotNull(timelineEventToUiMessage(event(TimelineMessageType.USER, raw, "odd")))
+        assertNull(message.voiceCall)
+        assertEquals(raw, message.content, "the first spoken line is not an instruction, so nothing is dropped")
+        assertTrue(message.content.contains("Can you remind me to call the dentist tomorrow?"))
+    }
+
+    @Test
     fun theIncrementalCacheHidesTheAcknowledgementToo() {
         val cache = IncrementalChatRenderItemsCache()
         val messages = project(entry(), event(TimelineMessageType.ASSISTANT, "Noted.", "reply-2", runId = "run-2"))

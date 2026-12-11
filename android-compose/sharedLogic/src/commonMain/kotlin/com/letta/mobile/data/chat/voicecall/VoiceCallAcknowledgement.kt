@@ -2,8 +2,8 @@ package com.letta.mobile.data.chat.voicecall
 
 /**
  * What one row of a conversation is to the hide rule: the journal entry of a call, a prompt that opens another turn, a
- * thought, a row that names no turn (a step's bookkeeping), a reply's text, or an action (a tool call, an approval, a
- * card, an attachment, an error).
+ * thought, a row that names no turn (a step's bookkeeping), a reply's text, an action (a tool call, an approval, a
+ * card, an attachment, an error), or a row too large to read yet.
  */
 sealed interface VoiceCallTurnRow {
     /** A voice call's journal entry: it opens the agent's acknowledgement turn. */
@@ -23,6 +23,12 @@ sealed interface VoiceCallTurnRow {
 
     /** Anything the agent did besides talking. */
     data object Action : VoiceCallTurnRow
+
+    /**
+     * A row that exists but cannot be read yet (a body too large to decode inline, deferred to its card). What it is, a
+     * prompt, a reply or an action, is unknown, so the turn it lies in is never judged and stays whole.
+     */
+    data object Undecoded : VoiceCallTurnRow
 }
 
 /**
@@ -36,6 +42,8 @@ sealed interface VoiceCallTurnRow {
  * anything real. A bare acknowledgement is reply text of at most [MAX_CHARS] characters (trimmed and joined) with no
  * [VoiceCallTurnRow.Action] in the turn; its thoughts are hidden with it. A longer reply or any action means the agent
  * said or did something real despite the instruction, so the whole turn stays visible: hiding it would hide a real reply.
+ * Whatever cannot be read ([VoiceCallTurnRow.Undecoded]) or paired with its entry stays visible too: the rule hides only
+ * what it can prove is a bare acknowledgement.
  */
 object VoiceCallAcknowledgement {
     /** The longest reply text that still counts as a bare acknowledgement ("Noted.", "Noted, thanks."). */
@@ -75,7 +83,7 @@ object VoiceCallAcknowledgement {
     }
 
     private fun isBareTurn(turn: List<VoiceCallTurnRow>): Boolean {
-        if (turn.any { it == VoiceCallTurnRow.Action }) return false
+        if (turn.any { it == VoiceCallTurnRow.Action || it == VoiceCallTurnRow.Undecoded }) return false
         return isBare(turn.filterIsInstance<VoiceCallTurnRow.Reply>().joinToString(" ") { it.text.trim() })
     }
 }

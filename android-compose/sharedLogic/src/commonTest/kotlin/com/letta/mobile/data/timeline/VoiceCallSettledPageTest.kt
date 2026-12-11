@@ -42,6 +42,68 @@ class VoiceCallSettledPageTest {
         assertEquals(listOf("id-1", "id-2"), shown.map { it.id })
     }
 
+    @Test
+    fun anUndecodedRecordIsNeverHiddenAndEndsTheHideRule() = runTest {
+        val store = InMemoryTimelineStore()
+        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        seed(store, 2, "user_message", "a very long prompt ".repeat(16_000), otid = "long-prompt")
+        seed(store, 3, "assistant_message", "Yes.")
+
+        val records = preparedPage(store, TimelineReadPosition.Tail, 16).records
+
+        assertEquals(TimelineSettledPresentation.Defer, records[1].preparedPresentation, "the long prompt is deferred, not decoded")
+        assertEquals(
+            listOf("id-1", "id-2", "id-3"),
+            records.filter { it.preparedPresentation !is TimelineSettledPresentation.Drop }.map { it.key.identity.value },
+            "the deferred prompt and the reply to it are both still there",
+        )
+    }
+
+    @Test
+    fun aTurnThatRunsIntoAnUndecodedRecordIsNotJudged() = runTest {
+        val store = InMemoryTimelineStore()
+        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        seed(store, 2, "assistant_message", "Noted.")
+        seed(store, 3, "assistant_message", "a long reply that goes on ".repeat(16_000))
+
+        val records = preparedPage(store, TimelineReadPosition.Tail, 16).records
+
+        assertEquals(
+            listOf("id-1", "id-2", "id-3"),
+            records.filter { it.preparedPresentation !is TimelineSettledPresentation.Drop }.map { it.key.identity.value },
+            "what the deferred row is cannot be told, so nothing around it is hidden",
+        )
+    }
+
+    /**
+     * Pages are judged on their own rows, so a turn cut by a page boundary is shown whole on both sides: the entry on
+     * the older page (its turn runs past the page's end) and the acknowledgement on the newer (no entry before it). A
+     * reply that cannot be paired with its entry is never hidden.
+     */
+    @Test
+    fun aTurnCutByAPageBoundaryStaysVisibleOnBothSides() = runTest {
+        val store = InMemoryTimelineStore()
+        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        seed(store, 2, "reasoning_message", "File it; answer Noted.")
+        seed(store, 3, "assistant_message", "Noted.")
+
+        val newest = preparedPage(store, TimelineReadPosition.Tail, 1)
+        val older = preparedPage(store, TimelineReadPosition.Before(checkNotNull(newest.metadata.older)), 2)
+
+        assertEquals(listOf("id-3"), newest.records.shownIds())
+        assertEquals(listOf("id-1", "id-2"), older.records.shownIds())
+    }
+
+    private fun List<TimelineSettledRecord>.shownIds() =
+        filter { it.preparedPresentation !is TimelineSettledPresentation.Drop }.map { it.key.identity.value }
+
+    private suspend fun preparedPage(store: InMemoryTimelineStore, position: TimelineReadPosition, rows: Int): TimelinePreparedPage {
+        val writer = TimelineExactCanonicalWriter(scope, 64 * 1024)
+        val engine = CanonicalTimelineEngine(store, writer, TimelinePageBudget(16, 64 * 1024), enabled = true)
+        val selection = assertIs<TimelineEngineOpen.Opened>(engine.open(scope)).selection
+        return engine.preparePage(selection, position, rows, "agent", DefaultTimelineSettledProjectionAdapter)
+    }
+
     private suspend fun page(store: InMemoryTimelineStore): List<ChatRenderItem> {
         val writer = TimelineExactCanonicalWriter(scope, 64 * 1024)
         val engine = CanonicalTimelineEngine(store, writer, TimelinePageBudget(16, 64 * 1024), enabled = true)

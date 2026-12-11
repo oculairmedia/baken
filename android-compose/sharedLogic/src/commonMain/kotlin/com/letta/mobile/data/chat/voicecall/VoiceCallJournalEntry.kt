@@ -18,8 +18,8 @@ import kotlin.time.Instant
  * complete `<system-reminder>` envelopes a runtime wrapped around it (the chat scrubs those from every user row). The line
  * after the header is addressed to the agent and is never shown. Every other line must be a transcript line or the
  * omission marker, with at least one transcript line. Anything else (a missing attribute, an unreadable instant, an end
- * before the start, an unknown line, no line at all) makes the message not a journal entry, so it is shown as written
- * rather than partly dropped. These raw strings are the wire boundary: nothing outside this object reads them.
+ * before the start, an unknown line, no instruction line, no transcript line at all) makes the message not a journal entry,
+ * so it is shown as written rather than partly dropped. These raw strings are the wire boundary: nothing outside this object reads them.
  */
 object VoiceCallJournalEntry {
     private const val TAG = "voice_call"
@@ -60,11 +60,15 @@ object VoiceCallJournalEntry {
 
     /**
      * The transcript in [body], or null when any line is unknown or there is no transcript line at all.
-     * The first body line is the agent's instruction. The host files no call that said nothing, so a block without a
-     * single transcript line is someone's own words, which stay theirs.
+     * The first body line is the agent's instruction, and must be one: a first line that is a transcript line or the
+     * omission marker means the instruction is missing, and dropping it would drop spoken words. The host files no call
+     * that said nothing, so a block without a single transcript line is someone's own words, which stay theirs.
      */
     private fun transcriptOf(body: String): Transcript? {
-        val rest = body.lines().drop(1)
+        val all = body.lines()
+        val instruction = all.first()
+        if (instruction.isBlank() || instruction == OMITTED || line.containsMatchIn(instruction)) return null
+        val rest = all.drop(1)
         val omitted = rest.firstOrNull() == OMITTED
         val raw = if (omitted) rest.drop(1) else rest
         val lines = raw.mapNotNull(::lineOf)

@@ -10,7 +10,9 @@ import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.TimelineRowAssembly
-import com.letta.mobile.data.chat.projection.buildChatRenderModel
+import com.letta.mobile.data.chat.projection.buildFoldedChatRenderModel
+import com.letta.mobile.data.chat.projection.collapseMonitorEvents
+import com.letta.mobile.data.chat.projection.scopeMessagesToAgent
 import com.letta.mobile.data.chat.projection.voiceCallAcknowledgementIndices
 import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.chat.projection.parseTimestampEpochMillis
@@ -283,13 +285,14 @@ class CanonicalTimelinePresentation private constructor(
         val optimistic = shownPending.filterNot { it.otid in echoedOtids || it.otid in residentState.otids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
         val activeMessages = projectLiveMessages(publications, events)
-        val active = buildChatRenderModel(
+        // The voice-call acknowledgement rule already ran, once, over each whole turn (projectLiveMessages): running it
+        // again here, on the rows left after resident ones were removed, would judge a turn that lost its tool call as bare.
+        val active = buildFoldedChatRenderModel(
             // A run-less reply settles as its prompt's run (aggregatePreparedRuns); the live render
             // takes the same shape, or the settled row could not take the live row's place and the
             // reply would be drawn twice and then jump at settle (letta-mobile-bglj6.1.12).
-            messages = activeMessages,
+            messages = collapseMonitorEvents(scopeMessagesToAgent(activeMessages, owner.selection.scope.agentId)),
             mode = ChatDisplayMode.Interactive,
-            activeAgentId = owner.selection.scope.agentId,
         // A live run is keyed by its own records, as its settled copy is: never `run-<id>` because the
         // block happens to be the run's only one in this snapshot, a key the settled part of a
         // partly durable run could also compute.

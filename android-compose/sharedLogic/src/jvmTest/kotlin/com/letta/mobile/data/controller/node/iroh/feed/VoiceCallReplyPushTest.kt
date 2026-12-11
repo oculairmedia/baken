@@ -45,6 +45,14 @@ class VoiceCallReplyPushTest : FeedJournalTestBase() {
     }
 
     @Test
+    fun aLongReplyIsNotMistakenForABareAcknowledgement() {
+        // 50 characters: cut at 41 and then trimmed it reads as 40, the longest a bare acknowledgement may be.
+        val text = "Noted, and I booked the dentist for noon tomorrow."
+        assertEquals(listOf(text), settle(entry(), assistant(text)).map { it.preview })
+        assertEquals(listOf(text), settle(entry(), assistant("   $text")).map { it.preview.trim() })
+    }
+
+    @Test
     fun anOrdinaryNotedReplyToThePersonStillPushes() {
         val prompt = buildJsonObject {
             put("message_type", "user_message")
