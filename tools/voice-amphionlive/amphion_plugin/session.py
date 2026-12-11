@@ -360,7 +360,7 @@ class Session:
                 raise bad("tools")
 
         try:
-            rendered = render(text, f.get("context"), self.counter)
+            rendered = render(text, f.get("context"), self.counter, delegate=bool(tool_names))
         except ContextTooLarge as too_large:
             raise SetupFailed("context_too_large", False, too_large.detail) from None
         except InvalidContext:

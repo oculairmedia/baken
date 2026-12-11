@@ -79,7 +79,7 @@ async def test_persona_too_large(call, fake):
 
 async def test_context_exactly_at_budget_is_accepted(call, fake):
     h = await call()
-    await h.send(open_frame(persona={"text": "p" * 10_999, "introduce_by_name": False}))
+    await h.send(open_frame(persona={"text": "p" * 9_999, "introduce_by_name": False}))
     await h.expect("session.ready")
     assert len(fake.start_frames[0]["instructions"]) <= 12_000
 

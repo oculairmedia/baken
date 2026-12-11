@@ -7,7 +7,7 @@ import json
 import pytest
 
 from tests.conformance import check_invariants, check_shapes
-from tests.conftest import open_call, open_frame, wait_until
+from tests.conftest import PERSONA, open_call, open_frame, wait_until
 
 
 TOOLS = [{"name": "delegate_to_chat", "description": "Hand a request to the chat agent.",
@@ -107,3 +107,32 @@ async def test_whole_call_conforms(call, fake):
     await h.send({"type": "end", "reason": "client_end"})
     await h.wait_closed()
     assert check_shapes(h.frames) == [] and check_invariants(h.frames) == []
+
+
+async def test_delegation_rule_is_in_the_instructions_only_when_the_call_offers_the_tool(call, fake):
+    from amphion_plugin.context import DELEGATION_RULE
+    h = await open_tools(call, fake, context={"summary": "Earlier we talked about concerts.", "recent_turns": []})
+    ins = fake.start_frames[0]["instructions"]
+    assert DELEGATION_RULE in ins
+    assert "Never say you can't look something up" in ins and "complete, self-contained request" in ins
+    assert 'Never send a fragment like "go ahead"' in ins and "Set kind to task" in ins
+    assert ins.index(PERSONA) < ins.index(DELEGATION_RULE) < ins.index("Prior chat")      # persona, rule, then context
+
+
+async def test_no_delegation_rule_without_tools(call, fake):
+    await open_call(call, fake, context={"summary": "Earlier we talked about concerts.", "recent_turns": []})
+    ins = fake.start_frames[0]["instructions"]
+    assert "delegate" not in ins.lower() and "Prior chat" in ins
+
+
+def test_render_rule_block_is_reserved_in_the_budget():
+    import pytest
+    from amphion_plugin.context import ContextTooLarge, DELEGATION_RULE, TokenCounter, render
+    from amphion_plugin.manifest import AMPHION_INSTRUCTIONS_MAX_CHARS, BUDGET_CHARS
+    c = TokenCounter()
+    assert AMPHION_INSTRUCTIONS_MAX_CHARS - BUDGET_CHARS > len(DELEGATION_RULE) + 500        # headroom for rule + header + labels
+    r = render("p" * (BUDGET_CHARS - 1_000), {"recent_turns": [{"role": "user", "text": "u" * 1_000}]}, c, delegate=True)
+    assert len(r.instructions) <= AMPHION_INSTRUCTIONS_MAX_CHARS and DELEGATION_RULE in r.instructions
+    with pytest.raises(ContextTooLarge):
+        render("p" * 100, {"recent_turns": [{"role": "user", "text": "u" * BUDGET_CHARS}]}, c, delegate=True)
+    assert DELEGATION_RULE not in render("p", None, c).instructions
