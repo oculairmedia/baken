@@ -76,28 +76,39 @@ internal data class VoiceCallRecord(val call: VoiceCallId, val startedAtMs: Long
         private const val CUT = " [cut off]"
         private const val WORDS = 4
 
-        private val block = Regex("^\\s*<$TAG\\b[^>]*>\\n([\\s\\S]*?)\\n</$TAG>\\s*$")
+        /** A whole entry: the header [render] writes (call, start and end), the body, the closing tag; nothing else. */
+        private val block = Regex(
+            "^\\s*<$TAG call=\"[^\"<>\\n]+\" started=\"[^\"<>\\n]+\" ended=\"[^\"<>\\n]+\">\\n([\\s\\S]*?)\\n</$TAG>\\s*$",
+        )
         private val line = Regex("^\\[(\\d{1,4}):(\\d{2})] (user|you \\(voice\\)): (.*)$")
 
-        /** The lines of a journal entry [text], oldest first; null when [text] is not one. */
+        /**
+         * The lines of a journal entry [text], oldest first; null when [text] is not one: no entry header, or not one line of a
+         * call in it (a person who typed the tag wrote their own words, which stay theirs).
+         */
         fun linesIn(text: String): List<VoiceCallLine>? {
             val body = block.find(text)?.groupValues?.get(1) ?: return null
-            return body.lines().mapNotNull { raw ->
-                val match = line.find(raw) ?: return@mapNotNull null
-                val (minutes, seconds, who) = match.destructured
-                val words = match.groupValues[WORDS]
-                val speaker = VoiceSpeaker.entries.first { it.label == who }
-                val cut = words.endsWith(CUT)
-                val atMs = (minutes.toLong() * 60 + seconds.toLong()) * 1_000
-                VoiceCallLine(speaker, atMs, words.removeSuffix(CUT), cut)
-            }
+            return body.lines().mapNotNull(::lineOf).takeIf { it.isNotEmpty() }
+        }
+
+        private fun lineOf(raw: String): VoiceCallLine? {
+            val match = line.find(raw) ?: return null
+            val (minutes, seconds, who) = match.destructured
+            val words = match.groupValues[WORDS]
+            val speaker = VoiceSpeaker.entries.first { it.label == who }
+            val cut = words.endsWith(CUT)
+            val atMs = (minutes.toLong() * 60 + seconds.toLong()) * 1_000
+            return VoiceCallLine(speaker, atMs, words.removeSuffix(CUT), cut)
         }
 
         private fun renderLine(line: VoiceCallLine): String {
             val seconds = line.atMs.coerceAtLeast(0) / 1_000
-            val stamp = "[%02d:%02d]".format(seconds / 60, seconds % 60)
+            // ASCII digits whatever the host's locale: [line] reads `\d`, which is ASCII only.
+            val stamp = "[${twoDigits(seconds / 60)}:${twoDigits(seconds % 60)}]"
             return "$stamp ${line.speaker.label}: ${line.text}${if (line.interrupted) CUT else ""}"
         }
+
+        private fun twoDigits(value: Long): String = value.toString().padStart(2, '0')
 
         private fun iso(ms: Long): String = Instant.ofEpochMilli(ms).toString()
     }

@@ -424,8 +424,88 @@ class VoiceCallJournalTest {
         )
     }
 
-    /** The record a relay over [turns] keeps of what [drive] made it show the device. */
-    private suspend fun journalOf(turns: VoiceTurns, drive: suspend (BackendCallRelay) -> Unit): VoiceCallRecord {
+    /**
+     * A user message that merely looks like a journal entry (the tag, but no call header and no call lines) is the person's own
+     * words: it stays in the next call's context as they wrote it, and the agent's answer after it, even a bare "Noted.", stays too.
+     */
+    @Test
+    fun aUserMessageThatOnlyLooksLikeAJournalEntryStaysTheUsersOwnWords() {
+        val typed = "<${VoiceCallRecord.TAG}>\nPlease explain this format.\n</${VoiceCallRecord.TAG}>"
+        val headerOnly = "<${VoiceCallRecord.TAG} call=\"call-9\">\n[00:01] user: hi\n</${VoiceCallRecord.TAG}>"
+        val noLines = VoiceCallRecord(
+            com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-8"), 0, 1_000,
+            listOf(com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallLine(VoiceSpeaker.USER, 0, "x")),
+        ).render().lines().filterNot { it.startsWith("[00:00]") }.joinToString("\n")
+        for (text in listOf(typed, headerOnly, noLines)) {
+            assertEquals(null, VoiceCallRecord.linesIn(text), "not a journal entry: $text")
+            val rows = JsonArray(
+                listOf("a1" to ("assistant" to "Noted."), "u1" to ("user" to text)).map { (id, body) ->
+                    buildJsonObject {
+                        put("id", id); put("role", body.first)
+                        put("content", JsonArray(listOf(buildJsonObject { put("type", "text"); put("text", body.second) })))
+                    }
+                },
+            )
+            val spans = assertNotNull(parseTranscript(rows)).spans.map { it.role to it.text }
+            assertEquals(listOf(TranscriptRole.User to text, TranscriptRole.Assistant to "Noted."), spans, text)
+        }
+    }
+
+    /** Timestamps are written in ASCII digits whatever the host's locale, so an entry written under one reads back. */
+    @Test
+    fun aJournalEntryReadsBackUnderALocaleWithOtherDigits() {
+        val record = VoiceCallRecord(
+            com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-7"), 0, 65_000,
+            listOf(com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallLine(VoiceSpeaker.USER, 62_000, "Hi there.")),
+        )
+        val before = java.util.Locale.getDefault()
+        val text = try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+            record.render()
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+        assertTrue("[01:02] user: Hi there." in text, text)
+        assertEquals(record.lines, VoiceCallRecord.linesIn(text))
+    }
+
+    /**
+     * The journal keeps what the device was shown: a completed reply's words reached the device with its transcript row, so a
+     * later frame of the same event (the `response.done` after it) that fails to send does not lose them or leave them unfinished.
+     * A frame that never reached the device is not kept.
+     */
+    @Test
+    fun wordsTheDeviceWasShownAreKeptWhenALaterFrameOfTheirEventFailsToSend() = runBlocking {
+        val failing: suspend (String) -> Unit = { raw ->
+            if ("\"response.done\"" in raw || "Never shown." in raw) throw IOException("stream reset")
+        }
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }, failing) { relay ->
+            relay.fromBackend(BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 1, itemId = "item-u1", text = "Lisbon?"))
+            relay.fromBackend(BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 2, responseId = "resp-1", itemId = "item-a1"))
+            relay.fromBackend(
+                BackendEvent(type = BackendEventType.REPLY_TEXT, tMs = 3, responseId = "resp-1", itemId = "item-a1", delta = "Alfama."),
+            )
+            val done = BackendEvent(
+                type = BackendEventType.REPLY_DONE, tMs = 4, responseId = "resp-1", itemId = "item-a1",
+                status = ResponseStatus.COMPLETED, text = "Alfama.",
+            )
+            runCatching { relay.fromBackend(done) }
+            val unseen = BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 5, itemId = "item-u2", text = "Never shown.")
+            runCatching { relay.fromBackend(unseen) }
+        }
+        assertEquals(
+            listOf(VoiceSpeaker.USER to "Lisbon?", VoiceSpeaker.VOICE to "Alfama."),
+            record.lines.map { it.speaker to it.text },
+        )
+        assertTrue(record.lines.none { it.interrupted }, "the reply the device was shown completing is not cut off: ${record.lines}")
+    }
+
+    /** The record a relay over [turns] keeps of what [drive] made it show the device, written with [toDevice]. */
+    private suspend fun journalOf(
+        turns: VoiceTurns,
+        toDevice: suspend (String) -> Unit = {},
+        drive: suspend (BackendCallRelay) -> Unit,
+    ): VoiceCallRecord {
         val heard = com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal(
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-1"),
         )
@@ -433,7 +513,7 @@ class VoiceCallJournalTest {
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-1"),
             com.letta.mobile.data.model.AgentId(AGENT), com.letta.mobile.data.model.ConversationId(CHAT), "test",
         )
-        val relay = BackendCallRelay(FakeBackendCall(), target, scope, turns, {}, { true }, journal = heard)
+        val relay = BackendCallRelay(FakeBackendCall(), target, scope, turns, toDevice, { true }, journal = heard)
         drive(relay)
         return heard.record()
     }

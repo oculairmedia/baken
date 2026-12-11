@@ -1,0 +1,189 @@
+package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
+
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.transport.appserver.AppServerChannel
+import com.letta.mobile.data.transport.appserver.AppServerClient
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.data.transport.appserver.AppServerInputPayload
+import com.letta.mobile.data.transport.appserver.AppServerLoopStatus
+import com.letta.mobile.data.transport.appserver.AppServerQueueRemoval
+import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * A voice turn hears only its own turn. A finished call's journal entry is a turn of the same conversation (letta-code 0.34.70
+ * has no other way to file it), so a voice request made while that turn still runs, a quick redial's delegation, must not take
+ * the journal's "Noted." as its answer or end on the journal's `turn_finished`. The App Server says which turn is whose:
+ * `input_accepted` (by `request_id`), `update_queue` removals and `loop_status.client_message_ids_by_run_id` (by
+ * `client_message_id`), and the `run_id` on every delta and on `turn_finished`.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppServerVoiceTurnsTest {
+    /**
+     * The App Server: [ahead] (frames already on the socket), the input's acknowledgement and then [script] arrive on [events]
+     * in socket order, as on the real socket.
+     */
+    private class Server(
+        private val disposition: String,
+        private val ahead: List<AppServerInboundFrame> = emptyList(),
+        private val script: (String) -> List<AppServerInboundFrame>,
+    ) : AppServerClient {
+        override val events = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
+        val aborts = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
+        val removed = CopyOnWriteArrayList<String>()
+
+        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+            val requestId = requireNotNull(command.requestId)
+            val ack = AppServerInboundFrame.InputAccepted(requestId, command.runtime, true, disposition)
+            ahead.forEach { emit(it) }
+            emit(ack)
+            val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
+            script(requireNotNull(message.clientMessageId)).forEach { emit(it) }
+            return ack
+        }
+
+        override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse {
+            aborts += command
+            return AppServerInboundFrame.AbortMessageResponse(command.requestId.orEmpty(), command.runtime, true, true)
+        }
+
+        override suspend fun removeQueueItem(command: AppServerCommand.RemoveQueueItem): AppServerInboundFrame.RemoveQueueItemResponse {
+            removed += command.itemId
+            return AppServerInboundFrame.RemoveQueueItemResponse(command.requestId, true, command.itemId)
+        }
+
+        private suspend fun emit(frame: AppServerInboundFrame) =
+            events.emit(AppServerReceivedFrame(AppServerChannel.Stream, frame, JsonObject(emptyMap())))
+
+        override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
+        override suspend fun input(command: AppServerCommand.Input): Unit = error("unused")
+        override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
+        override suspend fun adminRpc(command: AppServerCommand.AdminRpc) = error("unused")
+        override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse): Unit = error("unused")
+    }
+
+    private val runtime = AppServerRuntimeScope(agentId = AGENT, conversationId = CHAT)
+    private var seq = 0L
+
+    private fun said(run: String, text: String) = AppServerInboundFrame.StreamDelta(
+        runtime, ++seq, NOW, "k$seq",
+        buildJsonObject { put("message_type", "assistant_message"); put("run_id", run); put("content", text) },
+    )
+
+    private fun finished(run: String) = AppServerInboundFrame.TurnFinished(runtime, ++seq, NOW, "k$seq", "turn-$run", "end_turn", run)
+
+    private fun runs(vararg mapping: Pair<String, String>) = AppServerInboundFrame.UpdateLoopStatus(
+        runtime, ++seq, NOW, "k$seq",
+        AppServerLoopStatus(
+            "PROCESSING_API_RESPONSE", listOf(mapping.last().first),
+            mapping.associate { (run, id) -> run to listOf(id) },
+        ),
+    )
+
+    private fun dequeued(id: String) = AppServerInboundFrame.UpdateQueue(
+        runtime, ++seq, NOW, "k$seq", emptyList(), listOf(AppServerQueueRemoval(id, "dequeued")),
+    )
+
+    private fun waiting(id: String, item: String) = AppServerInboundFrame.UpdateQueue(
+        runtime, ++seq, NOW, "k$seq", listOf(buildJsonObject { put("id", item); put("client_message_id", id); put("kind", "message") }),
+    )
+
+    private suspend fun ask(server: Server): List<VoiceReply> =
+        AppServerVoiceTurns(server, server.events).submit(AgentId(AGENT), ConversationId(CHAT), VoiceTurnId(DELEGATION), "Weather?")
+            .toList()
+
+    private fun List<VoiceReply>.described() = map { reply ->
+        when (reply) {
+            is VoiceReply.Text -> reply.text
+            is VoiceReply.Finished -> "finished(failed=${reply.failed})"
+        }
+    }
+
+    /** The redial: the delegation is queued behind the journal turn, which says "Noted." and finishes first. */
+    @Test
+    fun aDelegationQueuedBehindTheJournalTurnHearsOnlyItsOwnTurn() = runTest {
+        val server = Server("queued") { own ->
+            listOf(
+                said(JOURNAL_RUN, "Noted."),
+                finished(JOURNAL_RUN),
+                dequeued(own),
+                runs(JOURNAL_RUN to JOURNAL_ID, OWN_RUN to own),
+                said(OWN_RUN, "It is sunny."),
+                finished(OWN_RUN),
+            )
+        }
+        assertEquals(listOf("It is sunny.", "finished(failed=false)"), ask(server).described())
+    }
+
+    /**
+     * The journal turn's last frames were still on the socket, ahead of this input's acknowledgement, when the delegation began
+     * listening; the input then started at once. Those frames are the journal's, not the delegation's.
+     */
+    @Test
+    fun aJournalTurnsTrailingFramesAheadOfTheAcknowledgementAreNotTheDelegations() = runTest {
+        val trailing = listOf(said(JOURNAL_RUN, "Noted."), finished(JOURNAL_RUN))
+        val server = Server("started", ahead = trailing) { own ->
+            listOf(runs(JOURNAL_RUN to JOURNAL_ID, OWN_RUN to own), said(OWN_RUN, "It is sunny."), finished(OWN_RUN))
+        }
+        assertEquals(listOf("It is sunny.", "finished(failed=false)"), ask(server).described())
+    }
+
+    /**
+     * Giving up on a delegation still queued behind the journal turn must not abort the journal turn that is running: the
+     * delegation's own queue item is taken out instead.
+     */
+    @Test
+    fun cancellingADelegationStillQueuedBehindTheJournalTurnDoesNotAbortThatTurn() = runTest {
+        val server = Server("queued") { own -> listOf(waiting(own, "item-7"), said(JOURNAL_RUN, "Noted.")) }
+        val collecting = launch {
+            AppServerVoiceTurns(server, server.events).submit(AgentId(AGENT), ConversationId(CHAT), VoiceTurnId(DELEGATION), "Weather?")
+                .collect { }
+        }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(emptyList(), server.aborts.toList(), "nothing of the delegation's was running")
+        assertEquals(listOf("item-7"), server.removed.toList(), "its queued input is withdrawn")
+    }
+
+    /** Once its own turn is running, giving up aborts that run and no other. */
+    @Test
+    fun cancellingARunningDelegationAbortsItsOwnRun() = runTest {
+        val server = Server("queued") { own ->
+            listOf(finished(JOURNAL_RUN), dequeued(own), runs(JOURNAL_RUN to JOURNAL_ID, OWN_RUN to own), said(OWN_RUN, "It is"))
+        }
+        val collecting = launch {
+            AppServerVoiceTurns(server, server.events).submit(AgentId(AGENT), ConversationId(CHAT), VoiceTurnId(DELEGATION), "Weather?")
+                .collect { }
+        }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(listOf(OWN_RUN), server.aborts.map { it.runId })
+    }
+
+    private companion object {
+        const val AGENT = "agent"
+        const val CHAT = "chat"
+        const val NOW = "2026-12-11T00:00:00Z"
+        const val DELEGATION = "voice-delegation-1"
+        const val JOURNAL_ID = "voice-call-call-1"
+        const val JOURNAL_RUN = "run-journal"
+        const val OWN_RUN = "run-own"
+    }
+}

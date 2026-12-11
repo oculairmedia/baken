@@ -77,16 +77,19 @@ internal class BackendCallRelay(
         stages.observe(event)
         if (event.type == BackendEventType.TOOL_CALL) return delegate(event)
         delegations.observe(event)
-        var shown = false
+        var kept = false
         for (live in toClient.translate(event)) {
             val raw = LiveVoiceBridge.encode(live)
-            if (admit(raw)) {
-                shown = true
-                toDevice(raw)
+            // A hidden opening is not part of the call the person had, so it is not journaled either.
+            if (!admit(raw)) continue
+            toDevice(raw)
+            // What the event said is the call's once the frame carrying it reached the device: a later frame of the same event
+            // that fails to send (the response.done after a reply's words) does not take back words the person was shown.
+            if (!kept && live.type !in CARRIES_NO_WORDS) {
+                kept = true
+                journal?.observe(event)
             }
         }
-        // A hidden opening is not part of the call the person had, so it is not journaled either.
-        if (shown) journal?.observe(event)
     }
 
     /** Stops delegated work: the call is over. */
@@ -121,5 +124,8 @@ internal class BackendCallRelay(
         const val DELEGATE_FRAME = "response.function_call_arguments.done"
         const val DELEGATE_NAME = "delegate_to_chat"
         val CALL_ID = Regex("[A-Za-z0-9_-]{1,128}")
+
+        /** Frames that come before an event's words and say nothing of them: a reply's audio. */
+        val CARRIES_NO_WORDS = setOf(LiveEventType.RESPONSE_AUDIO_DELTA, LiveEventType.RESPONSE_AUDIO_DONE)
     }
 }
