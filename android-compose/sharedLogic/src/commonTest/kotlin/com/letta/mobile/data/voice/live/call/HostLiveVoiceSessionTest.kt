@@ -178,4 +178,43 @@ class HostLiveVoiceSessionTest {
         runCurrent()
         call.run.await()
     }
+
+    /** `fixtures/voice-endpoint-v2/user-transcript-delta.json`: the person's words show as they are recognised, then the final. */
+    @Test
+    fun thePersonsWordsShowAsTheyAreRecognisedAndTheFinalTranscriptReplacesThem() = runTest {
+        val call = WireCall(this)
+        runCurrent()
+        call.transport.receive("""{"type":"session.created"}""")
+        call.transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item-u1"}""")
+        runCurrent()
+        assertEquals(null, call.driver.state.value.transcript)
+        assertTrue(call.driver.state.value.awaitingTranscript)
+        call.transport.receive(delta("item-u1", "what did"))
+        runCurrent()
+        assertEquals(VoiceText("what did"), call.driver.state.value.transcript)
+        assertTrue(!call.driver.state.value.awaitingTranscript, "words are showing")
+        call.transport.receive("""{"type":"input_audio_buffer.speech_stopped","item_id":"item-u1"}""")
+        call.transport.receive("""{"type":"input_audio_buffer.committed","item_id":"item-u1"}""")
+        call.transport.receive("""{"type":"conversation.item.created","item":{"id":"item-u1","type":"message","role":"user"}}""")
+        call.transport.receive(delta("item-u1", " we decide"))
+        runCurrent()
+        assertEquals(VoiceText("what did we decide"), call.driver.state.value.transcript)
+        call.transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item-u1","type":"message","role":"user",""" +
+                """"transcript":"What did we decide about the trip?"}}""",
+        )
+        call.transport.receive(delta("item-u1", " late"))
+        runCurrent()
+        assertEquals(VoiceText("What did we decide about the trip?"), call.driver.state.value.transcript, "the final replaces them")
+        call.transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item-u2"}""")
+        call.transport.receive(delta("item-u2", "and"))
+        runCurrent()
+        assertEquals(VoiceText("and"), call.driver.state.value.transcript, "a new turn's words start afresh")
+        call.driver.end()
+        runCurrent()
+        call.run.await()
+    }
+
+    private fun delta(item: String, words: String) =
+        """{"type":"conversation.item.input_audio_transcription.delta","item_id":"$item","content_index":0,"delta":"$words"}"""
 }

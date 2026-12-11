@@ -336,7 +336,8 @@ Required: `item_id`, `t_ms`. Optional: `audio_start_sample` (onset, first mic sa
 Required: `item_id`, `t_ms`. Optional: `audio_end_sample`. The turn is now an item.
 
 `user.transcript.partial` (P→H): `{"type":"user.transcript.partial","t_ms":3900,"item_id":"item-u1","delta":"what did we"}`. Append-only
-and ordered, before the turn's `user.transcript.final`. Only when `user_asr` is `partials`.
+and ordered, before the turn's `user.transcript.final`. Only when `user_asr` is `partials`. The host relays each to the client as
+`conversation.item.input_audio_transcription.delta` (voice-endpoint-v2, *Live user words*).
 `user.transcript.final` (P→H): `{"type":"user.transcript.final","t_ms":5990,"item_id":"item-u1","text":"What did we decide about the trip?"}`.
 The authoritative text; it may differ from the deltas. Always sent.
 

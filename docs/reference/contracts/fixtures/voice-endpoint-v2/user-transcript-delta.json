@@ -1,0 +1,23 @@
+{
+  "description": "Live user words: the plugin's user.transcript.partial events reach the client as Realtime's conversation.item.input_audio_transcription.delta, some after speech_stopped (AmphionLive recognises after the turn ends); the client shows them joined until conversation.item.done replaces them with the final transcript. A late delta for a finished item changes nothing. A client without the type ignores it.",
+  "sample_rate_hz": 24000,
+  "plugin_events": [
+    {"type": "user.speech_started", "t_ms": 1922, "item_id": "item-u1"},
+    {"type": "user.transcript.partial", "t_ms": 2400, "item_id": "item-u1", "delta": "what did"},
+    {"type": "user.speech_ended", "t_ms": 2564, "item_id": "item-u1"},
+    {"type": "user.transcript.partial", "t_ms": 2589, "item_id": "item-u1", "delta": " we decide"},
+    {"type": "user.transcript.final", "t_ms": 3461, "item_id": "item-u1", "text": "What did we decide about the trip?"},
+    {"type": "user.transcript.partial", "t_ms": 3500, "item_id": "item-u1", "delta": " late"}
+  ],
+  "frames": [
+    {"dir": "host", "event": {"type": "input_audio_buffer.speech_started", "item_id": "item-u1"}},
+    {"dir": "host", "event": {"type": "conversation.item.input_audio_transcription.delta", "item_id": "item-u1", "content_index": 0, "delta": "what did"}},
+    {"dir": "host", "event": {"type": "input_audio_buffer.speech_stopped", "item_id": "item-u1"}},
+    {"dir": "host", "event": {"type": "input_audio_buffer.committed", "item_id": "item-u1"}},
+    {"dir": "host", "event": {"type": "conversation.item.created", "item": {"id": "item-u1", "type": "message", "role": "user"}}},
+    {"dir": "host", "event": {"type": "conversation.item.input_audio_transcription.delta", "item_id": "item-u1", "content_index": 0, "delta": " we decide"}},
+    {"dir": "host", "event": {"type": "conversation.item.done", "item": {"id": "item-u1", "type": "message", "role": "user", "transcript": "What did we decide about the trip?"}}},
+    {"dir": "host", "event": {"type": "conversation.item.input_audio_transcription.delta", "item_id": "item-u1", "content_index": 0, "delta": " late"}}
+  ],
+  "client_shows": ["what did", "what did we decide", "What did we decide about the trip?"]
+}

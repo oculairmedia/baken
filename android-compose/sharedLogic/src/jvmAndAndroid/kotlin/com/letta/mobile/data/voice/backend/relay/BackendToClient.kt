@@ -23,8 +23,9 @@ import com.letta.mobile.data.voice.host.v2.live.ResponseStatus
  * The backend-to-device half of the relay: the contract event the plugin sent becomes the Realtime-shaped events the client
  * reads, in order. The client protocol does not change. A `barge_in` is a confirmed interruption (`speech_started`) unless the
  * plugin already announced that user item; plugin text and ids never reach the client except as the fields below. Not
- * thread-safe: one reader calls [translate] in event order. A user partial transcript has no client form (the client protocol
- * never carried it: it read the adapter's partials as an unknown type), and `tool.call` is the relay's to delegate.
+ * thread-safe: one reader calls [translate] in event order. A user partial transcript is Realtime's
+ * `conversation.item.input_audio_transcription.delta` (a client that predates it ignores the type), and `tool.call` is the
+ * relay's to delegate.
  */
 internal class BackendToClient(private val call: VoiceCallId) {
     private val startedUsers = mutableSetOf<String>()
@@ -36,6 +37,7 @@ internal class BackendToClient(private val call: VoiceCallId) {
         BackendEventType.SESSION_UPDATED to { e -> listOf(session(LiveEventType.SESSION_UPDATED, e.turnDetection ?: TurnDetection.AUTO)) },
         BackendEventType.USER_SPEECH_STARTED to ::started,
         BackendEventType.USER_SPEECH_ENDED to ::stopped,
+        BackendEventType.USER_TRANSCRIPT_PARTIAL to ::partial,
         BackendEventType.USER_TRANSCRIPT_FINAL to ::final,
         BackendEventType.BARGE_IN to ::bargeIn,
         BackendEventType.REPLY_STARTED to ::reply,
@@ -77,6 +79,12 @@ internal class BackendToClient(private val call: VoiceCallId) {
             LiveEvent(LiveEventType.AUDIO_COMMITTED, itemId = item, previousItemId = previous),
             LiveEvent(LiveEventType.ITEM_CREATED, item = LiveItem(id = item, type = ItemType.MESSAGE, role = USER)),
         )
+    }
+
+    private fun partial(event: BackendEvent): List<LiveEvent> {
+        val item = event.itemId ?: return emptyList()
+        val words = event.delta?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        return listOf(LiveEvent(LiveEventType.USER_TRANSCRIPT_DELTA, itemId = item, contentIndex = 0, delta = words))
     }
 
     private fun final(event: BackendEvent): List<LiveEvent> {
