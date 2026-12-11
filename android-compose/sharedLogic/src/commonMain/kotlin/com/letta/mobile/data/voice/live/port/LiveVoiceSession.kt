@@ -89,6 +89,16 @@ sealed interface LiveVoiceEvent {
     ) : LiveVoiceEvent
     /** `response.audio.done`: this item's encoded audio stream is complete. */
     data class AudioDone(/** Completed output item. */ val itemId: LiveVoiceItemId) : LiveVoiceEvent
+    /**
+     * `conversation.item.input_audio_transcription.delta`: more of the words the person is saying in [itemId], as recognised so
+     * far; display only. The item's [ItemDone] replaces them.
+     */
+    class UserWordsDelta(
+        /** The person's item. */ val itemId: LiveVoiceItemId,
+        /** The words to append; never log them. */ val text: VoiceText,
+    ) : LiveVoiceEvent {
+        override fun toString(): String = "UserWordsDelta(itemId=$itemId, textLength=${text.value.length})"
+    }
     /** `response.text.delta`: display-only text. */
     class TextDelta(/** Output item. */ val itemId: LiveVoiceItemId, /** Text; never log it. */ val text: String) : LiveVoiceEvent
     /** `response.done`. */

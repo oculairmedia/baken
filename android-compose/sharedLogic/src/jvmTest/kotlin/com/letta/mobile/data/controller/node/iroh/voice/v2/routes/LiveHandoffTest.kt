@@ -118,6 +118,22 @@ class LiveHandoffTest {
         assertNotNull(parseTranscript(rows(good, system)), "unsupported rows are ignored")
     }
 
+    /**
+     * The App Server names the second text part of a stored reply `<row id>:assistant:<part>` (a reply that followed its own
+     * reasoning or tool call), as in the chat both AmphionLive calls of 2026-12-10 read. Such a row is the chat's, not malformed.
+     */
+    @Test fun aReplyTheAppServerSplitIntoPartsIsReadNotTreatedAsMalformed() {
+        fun rows(vararg row: String) = kotlinx.serialization.json.Json.parseToJsonElement("[" + row.joinToString(",") + "]")
+            as kotlinx.serialization.json.JsonArray
+        val part = """{"id":"ui-msg-3af704e2-49e6-46df-8418-70916b9496ed:assistant:1","message_type":"assistant_message",""" +
+            """"content":[{"type":"text","text":"Winter skating at the Bentway."}]}"""
+        val ask = """{"id":"ui-msg-6e0c1f2a-9f15","message_type":"user_message","content":"What's on in Toronto?"}"""
+        val transcript = assertNotNull(parseTranscript(rows(part, ask)), "a split reply does not invalidate the chat")
+        assertEquals(listOf("What's on in Toronto?", "Winter skating at the Bentway."), transcript.spans.map { it.text })
+        assertNull(parseTranscript(rows(ask, """{"id":"ui-msg-1:assistant:","role":"assistant","content":"x"}""")), "empty part")
+        assertNull(parseTranscript(rows(ask, """{"id":"a:b c","role":"assistant","content":"x"}""")), "outside the grammar")
+    }
+
     @Test fun theNewestNonBlankCompactionSummaryIsTheOneUsed() {
         fun summary(id: String, text: String) = """{"id":"$id","message_type":"summary_message","summary":"$text"}"""
         // listed newest first, as the App Server returns them

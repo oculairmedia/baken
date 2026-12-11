@@ -230,6 +230,12 @@ enum class LiveEventType(
     /** Host: the user's turn became an item. */
     AUDIO_COMMITTED("input_audio_buffer.committed"),
 
+    /**
+     * Host: the user's words as they are recognised, appended in order (display only); the item's `conversation.item.done`
+     * transcript replaces them. A client that does not know the type ignores it.
+     */
+    USER_TRANSCRIPT_DELTA("conversation.item.input_audio_transcription.delta"),
+
     /** Host: a timeline row appeared. */
     ITEM_CREATED("conversation.item.created"),
 

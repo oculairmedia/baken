@@ -92,9 +92,12 @@ data class LiveVoiceState(
     val outputLevel: Float = 0f,
     /** The words of the answer in progress, for display only; never log them. */
     val caption: VoiceText? = null,
-    /** The person's words of their last finished turn, as the host transcribed them; display only, never log them. */
+    /**
+     * The person's words: those of the turn in progress as recognised so far, then, once it is finished, as the host
+     * transcribed it; display only, never log them.
+     */
     val transcript: VoiceText? = null,
-    /** The host detected speech and has not finished transcribing it. */
+    /** The host detected speech, no words of it have arrived yet, and it has not finished transcribing it. */
     val awaitingTranscript: Boolean = false,
 ) {
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
@@ -485,10 +488,29 @@ class LiveVoiceDriver(
 
         private val finalWords = FinalWords()
 
+        /** The person's words as they are recognised, then each finished turn's words: theirs and the agent's as heard. */
         private inner class FinalWords {
+            private var partialItem: LiveVoiceItemId? = null
+            private var partial = ""
+            private val finishedUsers = mutableSetOf<LiveVoiceItemId>()
+
+            /** More of the words of the person's turn in progress; a turn already final keeps its final words. */
+            fun onUserWords(event: LiveVoiceEvent.UserWordsDelta) {
+                if (event.itemId in finishedUsers) return
+                if (partialItem != event.itemId) {
+                    partialItem = event.itemId
+                    partial = ""
+                }
+                partial += event.text.value
+                val words = VoiceText(partial).takeUnless { it.isBlank } ?: return
+                mutableState.update { it.copy(transcript = words, awaitingTranscript = false) }
+            }
+
             fun onItemDone(event: LiveVoiceEvent.ItemDone) {
                 val text = event.text?.takeUnless { it.isBlank }
                 if (event.role == LiveVoiceRole.USER) {
+                    finishedUsers += event.itemId
+                    if (partialItem == event.itemId) partialItem = null
                     mutableState.update { it.copy(transcript = text, awaitingTranscript = false) }
                     return
                 }
@@ -522,6 +544,7 @@ class LiveVoiceDriver(
                     is LiveVoiceEvent.AudioDelta, is LiveVoiceEvent.AudioDone, is LiveVoiceEvent.TextDelta,
                     LiveVoiceEvent.ResponseDone, is LiveVoiceEvent.Flush, is LiveVoiceEvent.ItemDone,
                     -> onResponse(event)
+                    is LiveVoiceEvent.UserWordsDelta -> finalWords.onUserWords(event)
                     else -> onCallControl(event)
                 }
             }

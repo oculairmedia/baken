@@ -281,7 +281,15 @@ private fun LiveEventType.toSessionEvent(): LiveVoiceEvent? = when (this) {
 private fun LiveEvent.toSpeechEvent(): LiveVoiceEvent? = when (type) {
     LiveEventType.SPEECH_STARTED -> LiveVoiceEvent.SpeechStarted
     LiveEventType.SPEECH_STOPPED -> LiveVoiceEvent.SpeechStopped
+    LiveEventType.USER_TRANSCRIPT_DELTA -> userWords()
     else -> null
+}
+
+/** The person's words as recognised so far: what the voice card shows while they speak, until the item's final transcript. */
+private fun LiveEvent.userWords(): LiveVoiceEvent? {
+    val item = itemId ?: return null
+    val words = delta?.takeIf { it.isNotEmpty() } ?: return null
+    return LiveVoiceEvent.UserWordsDelta(LiveVoiceItemId(item), VoiceText(words))
 }
 
 private fun LiveEvent.toOutputEvent(): LiveVoiceEvent? {

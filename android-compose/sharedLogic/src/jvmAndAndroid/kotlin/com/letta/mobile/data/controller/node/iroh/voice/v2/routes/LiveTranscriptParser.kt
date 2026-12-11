@@ -8,6 +8,12 @@ import kotlinx.serialization.json.JsonPrimitive
 
 internal val idPattern = Regex("[A-Za-z0-9_-]{1,128}")
 
+/**
+ * A chat row's id: the contract's id, or the App Server's id of one text part of a stored reply, `<row id>:assistant:<part>`
+ * (a reply that followed its own reasoning or tool call is split into parts). Row ids never leave the host.
+ */
+private val rowIdPattern = Regex("[A-Za-z0-9_-]{1,128}(?::assistant:[0-9]{1,4})?")
+
 internal fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 internal enum class TranscriptPart { User, Assistant, Compaction, Other }
@@ -19,7 +25,7 @@ internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
     val compaction = rows.filter { it.second == TranscriptPart.Compaction }
         .mapNotNull { it.first.string("summary")?.takeIf(String::isNotBlank) }.lastOrNull()
     val speech = rows.filter { it.second == TranscriptPart.User || it.second == TranscriptPart.Assistant }
-    val ids = speech.map { (row, _) -> row.string("id")?.takeIf(idPattern::matches) ?: return null }
+    val ids = speech.map { (row, _) -> row.string("id")?.takeIf(rowIdPattern::matches) ?: return null }
     val spans = speech.zip(ids).mapNotNull { (row, id) -> spanOf(row.first, row.second, id) }
     return LiveTranscript(spans, compaction)
 }

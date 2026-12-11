@@ -254,6 +254,45 @@ class VoiceModeEscalationTest {
     }
 
     @Test
+    fun thePersonsWordsReachVoiceModeAsTheyAreRecognisedOnACall() = runTest {
+        val transport = RecordingLiveTransport()
+        val calls = LiveVoiceCalls { request ->
+            LiveVoiceDriver(
+                com.letta.mobile.data.voice.live.call.HostLiveVoiceSession(
+                    transport, com.letta.mobile.data.voice.host.v2.live.LiveStartRequest(),
+                ),
+                FakeCapture(), request.speaker(FakeTrackingPlayer()), FakeOpusCodec(),
+                codecDispatcher = StandardTestDispatcher(testScheduler),
+            )
+        }
+        val h = EscalationHarness(this, transportCall = calls)
+        h.settle()
+        h.controller.escalate()
+        h.settle()
+        transport.receive("""{"type":"session.created"}""")
+        transport.receive("""{"type":"input_audio_buffer.speech_started","item_id":"item_u1"}""")
+        transport.receive(
+            """{"type":"conversation.item.input_audio_transcription.delta","item_id":"item_u1","content_index":0,"delta":"is it"}""",
+        )
+        h.settle()
+        assertEquals(VoiceModeState.Hearing, h.controller.state.value)
+        assertEquals(VoiceText("is it"), h.controller.partialTranscript.value, "the words show while the person speaks")
+        transport.receive("""{"type":"input_audio_buffer.speech_stopped","item_id":"item_u1"}""")
+        transport.receive(
+            """{"type":"conversation.item.input_audio_transcription.delta","item_id":"item_u1","content_index":0,"delta":" rain"}""",
+        )
+        h.settle()
+        assertEquals(VoiceText("is it rain"), h.controller.partialTranscript.value)
+        transport.receive(
+            """{"type":"conversation.item.done","item":{"id":"item_u1","type":"message","role":"user","transcript":"is it raining"}}""",
+        )
+        h.settle()
+        assertEquals(VoiceText("is it raining"), h.controller.partialTranscript.value, "the final replaces them")
+        h.controller.stop()
+        h.settle()
+    }
+
+    @Test
     fun onceTheReplyEndsAndTheCallListensAgainTheFinishedTurnsWordsAreNotShown() = runTest {
         val transport = RecordingLiveTransport()
         val player = FakeTrackingPlayer()

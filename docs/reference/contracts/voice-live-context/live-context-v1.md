@@ -83,7 +83,10 @@ frames. The adapter trims whatever it receives: over-budget excerpts are trimmed
 
 The host reads the 64 newest rows of the selected conversation (the earlier 8 left a long assistant answer or any task
 set up before small talk out of the excerpt). Before any limit it removes automatic system-reminder and
-environment-context blocks, and ignores tool calls, tool returns and reasoning rows. It then composes:
+environment-context blocks, and ignores tool calls, tool returns and reasoning rows. A user or assistant row must carry an id
+(1-128 characters from `[A-Za-z0-9_-]`, or the App Server's id of one text part of a stored reply,
+`<row id>:assistant:<part>`, which it uses when a reply followed its own reasoning or tool call); a row without one
+costs the whole excerpt, never the identity. Row ids are only checked: they never reach the voice. It then composes:
 
 1. **Recent turns, newest first**, each line capped at 56 tokens (a long assistant list keeps its lead-in and every
    numbered item, each shortened, so "the second one" still resolves; any other long turn is cut from the middle),
