@@ -105,3 +105,40 @@ class ContractPromptsIdentityRulesTest {
         assertTrue("I'm Meri." in text, text)
     }
 }
+
+/** CodeRabbit findings on #2976: an ambiguous self-name, and a fallback persona over the manifest's limit. */
+class ContractPromptsIdentityReviewTest {
+    private val personaplex = BackendFixtures.load("handshake-personaplex.json").manifest()
+
+    @Test
+    fun onlyTheFirstSelfNameClauseOfTheFirstSentenceIsTheShortName() {
+        assertEquals("Lester", ContractPrompts.shortName("Lester", "I'm Lester. I'm Canadian and I keep answers short."))
+        assertEquals("Lester", ContractPrompts.shortName("Lester", "I keep answers short. I'm Canadian."), "not the first sentence")
+        assertEquals("Lester", ContractPrompts.shortName("Lester", "I'm Canadian and I keep answers short."), "not a bare name")
+        assertEquals("Meri", ContractPrompts.shortName("Meridian", "I'm Meri. Meridian when it's formal."))
+        assertEquals("Meri", ContractPrompts.shortName("Meridian", "I'm Meri, Meridian when it's formal. I'm Canadian."))
+        assertEquals("Ada", ContractPrompts.shortName("Ada Lovelace", "Call me Ada. I compute."))
+        val text = ContractPrompts.persona("Lester", null, "I'm Lester. I'm Canadian and I keep answers short.", personaplex).text
+        assertFalse("Canadian\"" in text || "name is Canadian" in text, text)
+    }
+
+    @Test
+    fun everyFallbackFitsTheManifestsLimit() {
+        val description = "A dry-witted travel planner who keeps every answer short, plain and useful for the user's trips abroad"
+        for (max in listOf(200, 120, 60, 30)) {
+            val small = personaplex.copy(persona = PersonaLimit(max))
+            val room = ContractPrompts.personaRoom(small)
+            val payload = ContractPrompts.persona("Lester", description, "I'm Lester.", small)
+            val spent = payload.text.length + payload.closing.orEmpty().length
+            assertTrue(spent <= room, "max_chars $max: $spent > $room: ${payload.text} | ${payload.closing}")
+            assertTrue(payload.text.isNotBlank(), "max_chars $max: never empty")
+            assertTrue(small.context.tokenizer.estimateTokens(spent) <= small.context.maxTokens, "within max_tokens")
+            val longBlock = "I'm Lester. " + "x".repeat(300)
+            val blocked = ContractPrompts.persona(VoiceIdentity("Lester", description, "I'm Lester.", longBlock), small)
+            val blockSpent = blocked.text.length + blocked.closing.orEmpty().length
+            assertTrue(blockSpent <= room, "identity-block path, max_chars $max: $blockSpent > $room")
+        }
+        val tight = ContractPrompts.persona("Lester", description, "I'm Lester.", personaplex.copy(persona = PersonaLimit(200))).text
+        assertTrue(tight.startsWith("You are Lester"), "the one line, the description dropped first: $tight")
+    }
+}

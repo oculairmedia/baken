@@ -140,7 +140,9 @@ class PersonaMemoryTest {
         assertTrue(small.contains("I'm Meri."), small)
         val tiny = personaplex.copy(context = personaplex.context.copy(maxTokens = 60))
         val oneLine = ContractPrompts.persona("Meridian", "Act as a companion.", identity, tiny).text
-        assertEquals(ContractPrompts.persona("Meridian", "Act as a companion.").text, oneLine, "too small for its own words")
+        assertFalse("I'm Meri" in oneLine, "too small for its own words: $oneLine")
+        assertTrue(oneLine.startsWith("You are Meridian"), "the one line: $oneLine")
+        assertTrue(oneLine.length <= ContractPrompts.personaRoom(tiny), "the one line fitted to the room, never over it: $oneLine")
     }
 
     @Test fun withoutAPersonaBlockOrAManifestTheVoiceKeepsTodaysOneLine() {

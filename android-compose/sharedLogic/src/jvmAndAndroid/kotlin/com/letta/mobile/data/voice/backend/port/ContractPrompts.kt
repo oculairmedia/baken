@@ -91,7 +91,7 @@ internal object ContractPrompts {
             own != null -> PersonaFraming.withRules(identityRules(who.agentName, own), identityRules(who.agentName, own, true), own, room)
             else -> null
         }
-        return framed ?: PersonaPayload(oneLine(who.agentName, who.personaLine), introduceByName = false)
+        return framed ?: PersonaPayload(oneLine(who.agentName, who.personaLine, room), introduceByName = false)
     }
 
     /** The prompt for the agent [who] is, and the [chat] fitted to [manifest] (no chat without a manifest to size it by). */
@@ -114,9 +114,18 @@ internal object ContractPrompts {
         return minOf(chars, shareOfChars, manifest.persona.maxChars ?: chars)
     }
 
-    private fun oneLine(agentName: String?, personaLine: String?): String {
+    /**
+     * The one-line persona, within [room] characters when there is a manifest to size it by: the whole line when it fits, else
+     * without the description, else without [NO_INTRODUCTION], else the shortest "You are X." cut to [room]. Never over the room
+     * and never empty (a room of nothing is a manifest configuration error, caught when the plugin is selected).
+     */
+    private fun oneLine(agentName: String?, personaLine: String?, room: Int? = null): String {
         val who = agentName?.let { "You are $it, speaking with the user by voice." } ?: NEUTRAL
-        return listOfNotNull(who, personaLine?.let(::sentence), NO_INTRODUCTION).joinToString(" ")
+        val full = listOfNotNull(who, personaLine?.let(::sentence), NO_INTRODUCTION).joinToString(" ")
+        if (room == null) return full
+        val shortest = agentName?.let { "You are $it." } ?: NEUTRAL
+        return sequenceOf(full, "$who $NO_INTRODUCTION", who, shortest).firstOrNull { it.length <= room }
+            ?: shortest.take(room.coerceAtLeast(1)).trimEnd()
     }
 
     /**
@@ -140,18 +149,21 @@ internal object ContractPrompts {
     }
 
     /**
-     * The name the persona [identity] introduces itself by in its first paragraph ("I'm Meri", "I am Meri", "call me Meri"): one
-     * capitalised word other than [full]; else [full].
+     * The name the persona [identity] introduces itself by, only when that is unambiguous: the FIRST self-name clause ("I'm Meri",
+     * "I am Meri", "call me Meri") of its first sentence, naming one capitalised word that stands alone (the clause ends there:
+     * "I'm Meri." or "I'm Meri, Meridian when formal", never "I'm Canadian and ..."). Else, or when that word is [full], [full]:
+     * a later clause ("I'm Lester. I'm Canadian.") is never read as a name.
      */
     fun shortName(full: String, identity: String): String {
-        val opening = identity.trimStart().split(paragraphBreak).first()
-        return selfNames.findAll(opening).map { it.groupValues[1] }
-            .firstOrNull { !it.equals(full, ignoreCase = true) && it.length > 1 }
-            ?: full
+        val first = identity.trimStart().split(paragraphBreak).first().split(sentenceBreak).first()
+        val named = selfNames.find(first)?.groupValues?.get(1) ?: return full
+        return named.takeUnless { it.equals(full, ignoreCase = true) || it.length < 2 } ?: full
     }
 
     private val paragraphBreak = Regex("\\n{2,}")
-    private val selfNames = Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+(\\p{Lu}[\\p{L}-]*)(?![\\p{L}'\u2019])")
+    private val sentenceBreak = Regex("(?<=[.!?\u3002\uff01\uff1f])\\s+|\\n")
+    private val selfNames =
+        Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+(\\p{Lu}[\\p{L}-]*)(?=\\s*(?:[.,;:!?\u2014(\u3002\uff0c]|$))")
 
     private fun sentence(line: String) = if (line.last() in SENTENCE_END) line else "$line."
 }
@@ -166,14 +178,19 @@ private object PersonaFraming {
     /**
      * The agent's [block] opening the text and closing the instructions, then [ContractPrompts.OWN_WORDS] and the persona block
      * ([persona]) cut to what is left of [room], and [ContractPrompts.NO_INTRODUCTION]. Without room for any of the persona, the
-     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; null when not even the
-     * block fits.
+     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; then the block cut at a sentence; null when not even its
+     * first sentence fits (the one line, fitted, is used).
      */
     fun withBlock(block: String, persona: String?, room: Int): PersonaPayload? {
         val closed = room - block.length
-        return persona?.let { framed(block, it, closed) }?.let { payload(it, block) }
-            ?: bare(block, closed)?.let { payload(it, block) }
-            ?: bare(block, room)?.let { payload(it, null) }
+        val cut = PersonaTrim.fit(block, room - PARAGRAPH.length - ContractPrompts.NO_INTRODUCTION.length)
+        val tries = sequenceOf<() -> PersonaPayload?>(
+            { persona?.let { framed(block, it, closed) }?.let { payload(it, block) } },
+            { bare(block, closed)?.let { payload(it, block) } },
+            { bare(block, room)?.let { payload(it, null) } },
+            { cut?.let { bare(it, room) }?.let { payload(it, null) } },
+        )
+        return tries.firstNotNullOfOrNull { it() }
     }
 
     /**
