@@ -1,5 +1,9 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.BackendCallRelay
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.RelayedCallTarget
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.transport.appserver.AppServerChannel
@@ -11,7 +15,16 @@ import com.letta.mobile.data.transport.appserver.AppServerLoopStatus
 import com.letta.mobile.data.transport.appserver.AppServerQueueRemoval
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.data.voice.backend.legacy.FakeBackendCall
+import com.letta.mobile.data.voice.backend.wire.BackendEvent
+import com.letta.mobile.data.voice.backend.wire.BackendEventType
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import com.letta.mobile.data.voice.host.v2.base.VoiceTurnId
+import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
+import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
+import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
+import com.letta.mobile.data.voice.host.v2.turn.VoiceProbability
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -175,6 +189,43 @@ class AppServerVoiceTurnsTest {
         collecting.cancel()
         collecting.join()
         assertEquals(listOf(OWN_RUN), server.aborts.map { it.runId })
+    }
+
+    /**
+     * The host's own delegation (Jev judged the line to need the agent; contract section 7) runs its agent turn through the same
+     * voice turns: made while the last call's journal turn still runs, the `host_` result the plugin gets is the delegation's own
+     * answer, not the journal's "Noted.".
+     */
+    @Test
+    fun aHostDelegationMadeWhileTheJournalTurnRunsIsAnsweredWithItsOwnTurn() = runTest {
+        val server = Server("queued") { own ->
+            listOf(
+                said(JOURNAL_RUN, "Noted."),
+                finished(JOURNAL_RUN),
+                dequeued(own),
+                runs(JOURNAL_RUN to JOURNAL_ID, OWN_RUN to own),
+                said(OWN_RUN, "It is sunny."),
+                finished(OWN_RUN),
+            )
+        }
+        val everyLineNeedsTheAgent = object : VoiceDecisionModel {
+            override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement =
+                VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(1.0) })
+        }
+        val backend = FakeBackendCall()
+        val relay = BackendCallRelay(
+            backend, RelayedCallTarget(VoiceCallId("call-2"), AgentId(AGENT), ConversationId(CHAT), "test"), backgroundScope,
+            AppServerVoiceTurns(server, server.events), {}, { true },
+            LiveLineJudge(everyLineNeedsTheAgent, VoiceAgentId(AGENT), "call-2", { true }, testScheduler.timeSource),
+        )
+        relay.fromBackend(BackendEvent(type = BackendEventType.USER_SPEECH_STARTED, tMs = 1, itemId = "item-u1"))
+        relay.fromBackend(BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 2, itemId = "item-u1", text = "Weather?"))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        runCurrent()
+        val result = backend.sent.single()
+        assertEquals(BackendEventType.TOOL_RESULT, result.type)
+        assertEquals("host_1", result.callId)
+        assertEquals("It is sunny.", result.text, "the host delegation's own answer, not the journal turn's")
     }
 
     private companion object {

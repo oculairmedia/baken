@@ -8,6 +8,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.InMemoryVoiceSetupPersis
 import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupState
+import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
@@ -38,8 +39,13 @@ import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.host.HostVoiceGrants
 import com.letta.mobile.data.voice.host.v2.HostVoiceV2Settings
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
+import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
 import com.letta.mobile.data.voice.host.v2.base.VoiceSettingsRevision
 import com.letta.mobile.data.voice.host.v2.live.ResponseStatus
+import com.letta.mobile.data.voice.host.v2.turn.VoiceDecisionModel
+import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgement
+import com.letta.mobile.data.voice.host.v2.turn.VoiceJudgementRequest
+import com.letta.mobile.data.voice.host.v2.turn.VoiceProbability
 import computer.iroh.BiStream
 import computer.iroh.Connection
 import computer.iroh.NoHandle
@@ -390,6 +396,55 @@ class VoiceCallJournalTest {
         assertEquals(listOf("Weather?"), record.lines.map { it.text }, "the journal holds the call's words, not the delegation")
     }
 
+    /**
+     * The host's own delegation (a `host_` call, made when Jev judges a line to need the agent) is its own turn too: the journal
+     * keeps the call's words, never the delegated request, the host's `tool.result` or the joined model call it answered.
+     */
+    @Test
+    fun aHostDelegationIsItsOwnTurnAndIsNotWrittenAgainByTheJournal() = runBlocking {
+        val delegated = CopyOnWriteArrayList<String>()
+        val relayTurns = VoiceTurns { _, _, _, text ->
+            delegated += text
+            flow { emit(VoiceReply.Text("Jazz downtown.")); emit(VoiceReply.Finished(false)) }
+        }
+        val backend = FakeBackendCall()
+        val everyLineNeedsTheAgent = object : VoiceDecisionModel {
+            override suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement = VoiceJudgement.Answered(
+                request.questions.associate { it.id to VoiceProbability(1.0) },
+            )
+        }
+        val judge = LiveLineJudge(everyLineNeedsTheAgent, VoiceAgentId(AGENT), "call-1", { true })
+        val record = journalOf(relayTurns, backend = backend, judge = judge) { relay ->
+            relay.fromBackend(BackendEvent(type = BackendEventType.USER_SPEECH_STARTED, tMs = 1, itemId = "item-u1"))
+            relay.fromBackend(
+                BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 2, itemId = "item-u1", text = "Toronto this weekend?"),
+            )
+            withTimeout(WAIT_MS) { while (backend.sent.none { it.callId == "host_1" }) delay(POLL_MS) }
+            // The model calls the tool for the same line late: it joins the host's delegation and is answered, no new turn.
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.TOOL_CALL, tMs = 3, callId = "call_late", name = "delegate_to_chat",
+                    arguments = JsonObject(mapOf("request" to JsonPrimitive("Toronto events"))),
+                ),
+            )
+            relay.fromBackend(BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 4, responseId = "resp-2", itemId = "item-a2"))
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.REPLY_DONE, tMs = 5, responseId = "resp-2", itemId = "item-a2",
+                    status = ResponseStatus.COMPLETED, text = "There's jazz downtown.",
+                ),
+            )
+        }
+        assertEquals(listOf("Toronto this weekend?"), delegated.toList(), "one host delegation, its own turn")
+        assertEquals(listOf("host_1", "call_late"), backend.sent.map { it.callId }, "the host's result, then the joined call's answer")
+        assertEquals(
+            listOf(VoiceSpeaker.USER to "Toronto this weekend?", VoiceSpeaker.VOICE to "There's jazz downtown."),
+            record.lines.map { it.speaker to it.text },
+            "the journal holds the call's words, not the host's delegation or its result",
+        )
+        assertTrue(record.lines.none { "Jazz downtown." == it.text || "Toronto events" in it.text }, "${record.lines}")
+    }
+
     @Test
     fun aJournalEntryReadsBackAsTheCallsTurnsAndTheAgentsBareAcknowledgementIsNotATurn() {
         val record = VoiceCallRecord(
@@ -504,6 +559,8 @@ class VoiceCallJournalTest {
     private suspend fun journalOf(
         turns: VoiceTurns,
         toDevice: suspend (String) -> Unit = {},
+        backend: FakeBackendCall = FakeBackendCall(),
+        judge: LiveLineJudge? = null,
         drive: suspend (BackendCallRelay) -> Unit,
     ): VoiceCallRecord {
         val heard = com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal(
@@ -513,7 +570,7 @@ class VoiceCallJournalTest {
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-1"),
             com.letta.mobile.data.model.AgentId(AGENT), com.letta.mobile.data.model.ConversationId(CHAT), "test",
         )
-        val relay = BackendCallRelay(FakeBackendCall(), target, scope, turns, toDevice, { true }, journal = heard)
+        val relay = BackendCallRelay(backend, target, scope, turns, toDevice, { true }, judge, heard)
         drive(relay)
         return heard.record()
     }
