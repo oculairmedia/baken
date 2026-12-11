@@ -83185,6 +83185,7 @@ public final class com/letta/mobile/data/voice/host/v2/live/LiveEventType : java
 	public static final field SPEECH_STARTED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
 	public static final field SPEECH_STOPPED Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
 	public static final field UNKNOWN Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
+	public static final field USER_TRANSCRIPT_DELTA Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getWire ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/voice/host/v2/live/LiveEventType;
@@ -84539,6 +84540,13 @@ public final class com/letta/mobile/data/voice/live/port/LiveVoiceEvent$TextDelt
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getItemId-wl3NjnQ ()Ljava/lang/String;
 	public final fun getText ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/voice/live/port/LiveVoiceEvent$UserWordsDelta : com/letta/mobile/data/voice/live/port/LiveVoiceEvent {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getItemId-wl3NjnQ ()Ljava/lang/String;
+	public final fun getText-WHRWuv8 ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/voice/live/port/LiveVoiceItemId {
