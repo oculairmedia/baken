@@ -35,17 +35,16 @@ internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
 }
 
 /**
- * A row's turns: one, or, for a journaled voice call ([VoiceCallRecord]), the call's own lines as the turns they were, the
- * voice's words as the agent's.
+ * A row's turns: one, or, for a journaled voice call ([VoiceCallRecord]), only what the person said on it. The voice's own lines
+ * from earlier calls are left out: the small voice model copies its recent lines, so handing them back would let a bad habit
+ * reinforce itself call after call. The journal itself still records them; only the next call's context leaves them out.
  */
 private fun spansOf(row: JsonObject, part: TranscriptPart, message: String): List<TranscriptSpan> {
     val text = transcriptText(row)?.takeIf { it.isNotBlank() } ?: return emptyList()
     val call = if (part == TranscriptPart.User) VoiceCallRecord.linesIn(text) else null
     if (call != null) {
-        return call.map { line ->
-            val role = if (line.speaker == VoiceSpeaker.USER) TranscriptRole.User else TranscriptRole.Assistant
-            TranscriptSpan(role, MessageId(message), line.text)
-        }
+        return call.filter { it.speaker == VoiceSpeaker.USER }
+            .map { line -> TranscriptSpan(TranscriptRole.User, MessageId(message), line.text) }
     }
     val role = if (part == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
     return listOf(TranscriptSpan(role, MessageId(message), text))
