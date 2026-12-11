@@ -224,3 +224,46 @@ async def test_a_host_result_whose_in_reply_to_is_not_a_string_is_a_nonfatal_inv
     # the call is still open: a good host result for the same line is still taken
     await h.send({"type": "tool.result", "call_id": "host_9", "text": "ok", "in_reply_to": item})
     await wait_until(lambda: fake.inputs, what="the host result after the invalid ones")
+
+
+# ---------------------------------------------------------------- host-originated delegation: the lookup has started
+
+LOOKING = "Looking that up now; the answer will come in a moment."
+
+
+async def test_a_host_progress_reaches_the_model_as_an_interim_tool_note_before_the_result_which_is_still_taken_once(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the host progress at AmphionLive")
+    # AmphionLive's interim tool note (tool_hold recognises `progress`); no tool_call_frame: there is no model call
+    assert fake.inputs == [{"type": "input.text", "role": "tool", "text": "progress\n" + LOOKING}]
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "Jazz festival downtown.", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the host result after its progress")
+    assert [i["text"] for i in fake.inputs] == ["progress\n" + LOOKING, "result done\nJazz festival downtown."]
+    assert not h.of("error")
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "again", "in_reply_to": item})
+    err = await h.expect("error")
+    assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False
+    assert len(fake.inputs) == 2
+
+
+async def test_a_host_progress_for_an_unknown_line_or_after_its_result_is_a_nonfatal_invalid_event(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "one", "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the host result")
+    for bad in ({"call_id": "host_1", "text": LOOKING, "in_reply_to": item},       # after its result
+                {"call_id": "host_2", "text": LOOKING, "in_reply_to": "item-u99"},  # no such user line
+                {"call_id": "host_3", "text": LOOKING},                             # in_reply_to missing
+                {"call_id": "host_4", "in_reply_to": item},                         # no text
+                {"call_id": "delegate_5", "text": LOOKING, "in_reply_to": item}):   # not the host's prefix, not a model call
+        await h.send({"type": "tool.progress", **bad})
+        err = await h.expect("error")
+        assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False, bad
+    assert len(fake.inputs) == 1
+    # the call goes on: a fresh host delegation still gets its progress and result
+    await h.send({"type": "tool.progress", "call_id": "host_6", "text": LOOKING, "in_reply_to": item})
+    await h.send({"type": "tool.result", "call_id": "host_6", "text": "two", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 3, what="the later host delegation")
+    assert [i["text"] for i in fake.inputs[1:]] == ["progress\n" + LOOKING, "result done\ntwo"]

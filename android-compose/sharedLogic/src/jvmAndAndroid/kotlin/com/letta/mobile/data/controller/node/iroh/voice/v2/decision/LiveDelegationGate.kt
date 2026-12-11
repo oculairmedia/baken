@@ -32,7 +32,8 @@ internal class GateTarget(
  * (the latest `user.*` item). On a non-blank `user.transcript.final` it asks [judge] in the background, never in the path of the
  * voice's own reply; when the verdict delegates and the model has not called the tool for that line within [MODEL_GRACE_MS] of
  * the final, the host delegates the line itself through the same [Delegations] (same turn, timeout and caps), as a `host_` call
- * whose result goes to the plugin as `tool.result` with `in_reply_to`. One delegation per line: every model call id for a line the
+ * whose result goes to the plugin as `tool.result` with `in_reply_to`, after a `tool.progress` ([HOST_LOOKUP_STARTED]) sent the
+ * moment its turn starts so the voice says it is looking and waits. One delegation per line: every model call id for a line the
  * host is delegating joins it and is answered once with the host's result (or error), never starting another turn; a repeated
  * joined id is answered no further. A host delegation that fails sends nothing of its own. Without a [judge] every model call
  * is delegated exactly as before.
@@ -59,7 +60,8 @@ internal class LiveDelegationGate(
         class Answer(val event: BackendEvent) : Join
     }
 
-    private val delegations = Delegations(scope, target.agent, target.conversation, target.turns, ::deliver, target.status)
+    private val rowStatus = target.status
+    private val delegations = Delegations(scope, target.agent, target.conversation, target.turns, ::deliver, ::status)
     private val starts = Mutex()
     private val lines = LinkedHashMap<String, Line>()
     private val hostLines = HashMap<ToolCallId, Line>()
@@ -163,6 +165,20 @@ internal class LiveDelegationGate(
         delegations.request(id, request)
     }
 
+    /**
+     * The host's delegation [id] is under way: the voice hears at once that the line is being looked up, before its result (sent
+     * from [Delegations]' status on the turn it actually started, so a refused delegation tells the voice nothing).
+     */
+    private suspend fun status(id: ToolCallId, phase: DelegationPhase) {
+        if (phase == DelegationPhase.CHECKING) {
+            val item = synchronized(lines) { hostLines[id]?.item }
+            if (item != null) {
+                send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = HOST_LOOKUP_STARTED, inReplyTo = item))
+            }
+        }
+        rowStatus(id, phase)
+    }
+
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
         val replies = synchronized(lines) {
             // A host mapping lives until its result is delivered, however many newer lines came since.
@@ -209,6 +225,13 @@ internal class LiveDelegationGate(
          * half a second to a line the model never delegates.
          */
         const val MODEL_GRACE_MS = 2_000L
+
+        /**
+         * What the voice is told the moment the host starts delegating a line itself (a `tool.progress` before the result), so it
+         * says it is looking and waits for the answer instead of improvising. In the voice's own words: the voice is the agent, so
+         * the text names no other party, and it says only what is happening.
+         */
+        const val HOST_LOOKUP_STARTED = "Looking that up now; the answer will come in a moment."
 
         /** The `call_id` prefix the contract reserves for host-originated delegations. */
         const val HOST_PREFIX = "host_"

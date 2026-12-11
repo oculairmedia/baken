@@ -139,8 +139,11 @@ Behaviour notes
 * **Host-originated delegation** (manifest `tools.host_delegation: true`, contract section 7): the host may delegate a user line
   itself (its decision model judged the line to need the agent and the model did not call `delegate`). Its `tool.result` carries a
   `host_` call id and `in_reply_to` (the user item); it reaches AmphionLive as `input.text role tool "result done\n..."` with no
-  `tool_call_frame` (there is no model call), and the model speaks it like any result. Each host id is taken once, only for a
-  user item whose non-empty final was sent; anything else is a non-fatal `invalid_event`.
+  `tool_call_frame` (there is no model call), and the model speaks it like any result. When the host starts the delegation it
+  first sends `tool.progress` with the same `host_` id and `in_reply_to`; that reaches AmphionLive as the interim note
+  `"progress\n..."` (no `tool_call_frame`), so the model says it is looking and waits for the answer. Each host id's result is
+  taken once, only for a user item whose non-empty final was sent; a progress or result outside that (unknown line, missing
+  `in_reply_to`, after the result) is a non-fatal `invalid_event`.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
   the text is never forwarded (contract: no free text on an error). AmphionLive's silent voice fallback is defeated twice: the
   voice is validated before contact and `session.ready.voice` is checked against the request.

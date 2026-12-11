@@ -410,26 +410,31 @@ Each event is legal only when its extension (section 2) was offered and named. P
   1 to 8 192 UTF-16 code units, else the host answers `invalid_request`. A `call_id` is dispatched at most once per call, at most
   256 per call. `tool.status` (P→H) `{call_id, name, phase, text?}`: a timeline row for backend-internal helper work; `phase` is the
   client's `ItemPhase` closed set; `text` (the answer) only on `ready`/`spoken`, at most 300 characters. `tool.progress` (H→P)
-  `{call_id, text, phase?}`: only when `accepts_progress`, else ignored. `tool.result` (H→P) `{call_id, text}`, capped at 16 384
-  characters. `tool.error` (H→P) `{call_id, code}` with `code` in `invalid_request`, `busy`, `upstream_unreachable`,
+  `{call_id, text, phase?, in_reply_to?}`: only when `accepts_progress`, else ignored; `in_reply_to` only on a host-originated
+  one. `tool.result` (H→P) `{call_id, text}`, capped at 16 384 characters. `tool.error` (H→P) `{call_id, code}` with `code` in `invalid_request`, `busy`, `upstream_unreachable`,
   `delegation_timeout`, `delegation_failed`, `unknown`; never free text. Exactly one of `tool.result`/`tool.error` answers a
   `call_id`; the host times a delegation out after 60 000 ms. `tool.cancelled` (P→H) `{call_id, cause}` (`upstream_timeout` |
   `dropped` | `superseded`): the backend stopped waiting; a later result for that id is ignored. The delegated work runs on in the
   chat: v1 has no per-delegation cancel.
 - **`tools`, host-originated delegation** (only when the manifest's `tools.host_delegation` is `true` and the call named `tools`).
   The host may delegate a user line to the agent by its own decision, with no `tool.call` before it (the Baken host asks its
-  decision model, in parallel with the voice's own reply, whether the line needs a lookup or the agent). It answers with
+  decision model, in parallel with the voice's own reply, whether the line needs a lookup or the agent). When it starts the
+  delegation it sends `tool.progress` `{call_id, text, in_reply_to}` at once, so the model knows a result is coming and says it
+  is looking instead of improvising: `text` is host-written, short, in the voice's own words (the Baken host sends "Looking that
+  up now; the answer will come in a moment."), and names no other party. It answers with
   `tool.result` `{call_id, text, in_reply_to}`: `call_id` starts with `host_` (the prefix is reserved for the host: a plugin never
   issues a `call_id` that starts with `host_`), and `in_reply_to` is the `item_id` of the user line (its `user.transcript.final`)
-  the result answers. `in_reply_to` rides only on a host-originated result. The plugin hands the text to its model as the tool
-  output for that line, exactly as it hands over the result of the model's own call, and the model speaks it (`reply.*` as for
-  any reply). Each host `call_id` is answered once; a repeated or malformed one is a non-fatal `invalid_event` and is ignored.
+  the result answers. `in_reply_to` rides only on a host-originated progress or result. The plugin hands the progress to its
+  model as an interim tool note and the result as the tool output for that line, exactly as it hands over the progress and
+  result of the model's own call, and the model speaks it (`reply.*` as for any reply). The progress is sent once, before the
+  result; a plugin whose `accepts_progress` is `false` ignores it, as it ignores any progress. Each host `call_id` is
+  answered once; a repeated or malformed result, or a progress for an unknown line or after its result, is a non-fatal `invalid_event` and is ignored.
   Rules the host keeps: **one delegation per user line.** A model `tool.call` is attributed to the user item of the latest
   `user.*` event before it. The host does not delegate a line the model already delegated; if the model calls the delegation tool
   for a line the host is already delegating, the host answers the model's `call_id` with that delegation's result (a `tool.result`
   without `in_reply_to`, or `tool.error`) and sends no host-originated result for it; if the host result was already sent, the
   model's call gets the same text. A host-originated delegation that fails sends nothing (there is no `tool.error` with a `host_`
-  id: the voice's own judgement stands), and no `tool.progress` is sent for a `host_` id. The delegated request is the user's line,
+  id: the voice's own judgement stands). The delegated request is the user's line,
   preceded by the last few turns of the call when there are any, so references ("that", "same with Vancouver") resolve.
 - **`playback_feedback`.** `playback.progress` (H→P) `{item_id, played_samples, dropped, buffered_samples}`: `played_samples` is
   cumulative, `dropped` is half-open `[from, to)` ranges of the item since the previous report (cleared audio counts as
@@ -602,7 +607,7 @@ every plugin stage stamp (`speech_start` through `ended`) into its voice telemet
 | `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
 | `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
-| `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.result` with a `host_` id and `in_reply_to` arrives, and the model speaks it. |
+| `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.progress` (the lookup has started) and then its `tool.result`, both with a `host_` id and `in_reply_to`, arrive, and the model speaks the answer. |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
 | `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |
 

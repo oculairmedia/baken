@@ -384,6 +384,11 @@ class VoiceBackendFixtureTest {
             val modelCalls = events.filter { it.type == BackendEventType.TOOL_CALL }.mapNotNull { it.callId }.toSet()
             val finals = events.filter { it.type == BackendEventType.USER_TRANSCRIPT_FINAL }.mapNotNull { it.itemId }.toSet()
             modelCalls.forEach { assertTrue(!it.startsWith(HOST_PREFIX), "${fixture.file}: a plugin call id never uses host_") }
+            for (progress in events.filter { it.type == BackendEventType.TOOL_PROGRESS }) {
+                val hostOriginated = progress.callId!!.startsWith(HOST_PREFIX)
+                assertEquals(hostOriginated, progress.inReplyTo != null, "${fixture.file}: in_reply_to rides only on a host_ progress")
+                if (hostOriginated) assertTrue(progress.inReplyTo in finals, "${fixture.file}: in_reply_to names a user line with a final")
+            }
             for (result in events.filter { it.type == BackendEventType.TOOL_RESULT }) {
                 val hostOriginated = result.callId!!.startsWith(HOST_PREFIX)
                 assertEquals(hostOriginated, result.inReplyTo != null, "${fixture.file}: in_reply_to rides only on a host_ result")
@@ -397,6 +402,11 @@ class VoiceBackendFixtureTest {
         assertTrue(host.none { it.type == BackendEventType.TOOL_CALL }, "the host delegated with no model call")
         val result = host.single { it.type == BackendEventType.TOOL_RESULT }
         assertTrue(host.indexOf(result) < host.indexOfLast { it.type == BackendEventType.REPLY_STARTED }, "the model speaks it after")
+        // The voice hears that the lookup started before the answer: a host progress for the same id and line, sent first.
+        val progress = host.single { it.type == BackendEventType.TOOL_PROGRESS }
+        assertTrue(host.indexOf(progress) < host.indexOf(result), "the lookup-started progress comes before the result")
+        assertEquals(result.callId, progress.callId)
+        assertEquals(result.inReplyTo, progress.inReplyTo)
     }
 
     private fun assertBoundedRequest(file: String, event: BackendEvent) {

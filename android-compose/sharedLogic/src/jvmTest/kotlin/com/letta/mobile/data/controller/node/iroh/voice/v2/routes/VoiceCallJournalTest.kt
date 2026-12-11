@@ -419,7 +419,9 @@ class VoiceCallJournalTest {
             relay.fromBackend(
                 BackendEvent(type = BackendEventType.USER_TRANSCRIPT_FINAL, tMs = 2, itemId = "item-u1", text = "Toronto this weekend?"),
             )
-            withTimeout(WAIT_MS) { while (backend.sent.none { it.callId == "host_1" }) delay(POLL_MS) }
+            withTimeout(WAIT_MS) {
+                while (backend.sent.none { it.callId == "host_1" && it.type == BackendEventType.TOOL_RESULT }) delay(POLL_MS)
+            }
             // The model calls the tool for the same line late: it joins the host's delegation and is answered, no new turn.
             relay.fromBackend(
                 BackendEvent(
@@ -436,7 +438,15 @@ class VoiceCallJournalTest {
             )
         }
         assertEquals(listOf("Toronto this weekend?"), delegated.toList(), "one host delegation, its own turn")
-        assertEquals(listOf("host_1", "call_late"), backend.sent.map { it.callId }, "the host's result, then the joined call's answer")
+        assertEquals(
+            listOf(
+                "host_1" to BackendEventType.TOOL_PROGRESS,
+                "host_1" to BackendEventType.TOOL_RESULT,
+                "call_late" to BackendEventType.TOOL_RESULT,
+            ),
+            backend.sent.map { it.callId to it.type },
+            "the host's lookup-started progress and result, then the joined call's answer",
+        )
         assertEquals(
             listOf(VoiceSpeaker.USER to "Toronto this weekend?", VoiceSpeaker.VOICE to "There's jazz downtown."),
             record.lines.map { it.speaker to it.text },

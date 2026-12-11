@@ -594,7 +594,9 @@ class Session:
     async def _on_extension(self, t: str, f: dict) -> None:
         if self.upstream is None or not self.ready:
             return
-        if t == "tool.progress":
+        if t == "tool.progress" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
+            await self._on_host_progress(f)
+        elif t == "tool.progress":
             text = f.get("text")
             if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
                 await self.error("invalid_event", fatal=False, detail={"event": t})
@@ -639,6 +641,18 @@ class Session:
         self.host_results.add(call_id)
         log.info("host delegation result for %s", line)
         await self._tool_note(call_id, f"result done\n{text}")
+
+    async def _on_host_progress(self, f: dict) -> None:
+        """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is
+        being looked up, before its result. It reaches the model as AmphionLive's interim tool note (``progress``, which its
+        tool hold already knows), without ``tool_call_frame``, so the model says it is looking and waits for the answer. Taken
+        only for a host id whose result has not been taken yet, for a user line this call finalised."""
+        call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
+        if not self._takes_host_result(call_id, text, line):
+            await self.error("invalid_event", fatal=False, detail={"event": "tool.progress"})
+            return
+        log.info("host delegation started for %s", line)
+        await self._tool_note(call_id, f"progress\n{text}")
 
     def _takes_host_result(self, call_id: str, text: Any, line: Any) -> bool:
         """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
