@@ -36,6 +36,8 @@ EXTENSION_EVENTS = {
 #: AmphionLive reply.done reasons that mean the reply was cut (engine.py / server docstrings).
 CUT_REASONS = {"yield", "next_reply", "context_limit", "tool_rejected", "session_end"}
 MAX_TOOL_RESULT_CHARS = 16_384
+#: The call_id prefix the contract reserves for host-originated delegations (section 7); the plugin's own ids are `delegate_<n>`.
+HOST_CALL_PREFIX = "host_"
 MAX_EVENT_BYTES = 65_536
 
 
@@ -116,6 +118,8 @@ class Session:
         self.ended_users: set[str] = set()
         self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
+        self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
+        self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
         self._up_task: asyncio.Task | None = None
         self._setup_task: asyncio.Task | None = None
@@ -156,6 +160,8 @@ class Session:
             self.ended = True
         if event["type"] == "ended":
             self.ended = True
+        elif event["type"] == "user.transcript.final" and event.get("text"):
+            self.final_users.add(event["item_id"])      # a line the host may answer with a host-originated tool.result
         return True
 
     async def error(self, code: str, *, fatal: bool, retryable: bool = False, detail: dict | None = None) -> None:
@@ -594,6 +600,8 @@ class Session:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
                 return
             await self._tool_note(f["call_id"], f"progress\n{text}")
+        elif t == "tool.result" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
+            await self._on_host_result(f)
         elif t == "tool.result":
             text = f.get("text")
             if f.get("call_id") not in self.tool_calls or not isinstance(text, str) or len(text) > MAX_TOOL_RESULT_CHARS:
@@ -618,6 +626,25 @@ class Session:
             await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": f["text"]}))
         else:       # input.clear: AmphionLive has no way to drop typed input
             await self.error("capability_not_supported", fatal=False, detail={"event": t})
+
+    async def _on_host_result(self, f: dict) -> None:
+        """A host-originated delegation's result (contract section 7): the host judged the user line ``in_reply_to`` to need the
+        agent and delegated it itself, so the model never called the tool. It reaches the model exactly as its own call's result
+        does (``input.text`` role tool ``result done``), without ``tool_call_frame`` because there is no model call to tie it to.
+        Each host call id is taken once, for a user line this call finalised."""
+        call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
+        if not self._takes_host_result(call_id, text, line):
+            await self.error("invalid_event", fatal=False, detail={"event": "tool.result"})
+            return
+        self.host_results.add(call_id)
+        log.info("host delegation result for %s", line)
+        await self._tool_note(call_id, f"result done\n{text}")
+
+    def _takes_host_result(self, call_id: str, text: Any, line: Any) -> bool:
+        """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
+        if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
+            return False
+        return isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")

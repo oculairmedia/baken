@@ -157,3 +157,70 @@ def test_conversation_style_is_always_in_the_instructions_after_the_persona():
             assert text.index(CONVERSATION_STYLE) < text.index(DELEGATION_RULE)
         else:
             assert DELEGATION_RULE not in text
+
+
+# ---------------------------------------------------------------- host-originated delegation (contract section 7)
+
+async def _final_line(h, fake, text="what's happening in Toronto this weekend"):
+    """A user line with its final, from AmphionLive's captions; returns the user item id."""
+    await fake.caption(text)
+    await fake.caption_final(text)
+    return (await h.expect("user.transcript.final"))["item_id"]
+
+
+def test_manifest_offers_host_delegation():
+    from amphion_plugin.config import Config
+    from amphion_plugin.manifest import build_manifest
+    assert build_manifest(Config())["extensions"]["tools"]["host_delegation"] is True
+
+
+async def test_host_originated_result_reaches_the_model_as_tool_text_and_the_reply_after_it_is_spoken(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "Jazz festival downtown.", "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the host result at AmphionLive")
+    note = fake.inputs[-1]
+    assert note == {"type": "input.text", "role": "tool", "text": "result done\nJazz festival downtown."}   # no tool_call_frame: no model call
+    # the model reads it and speaks the answer: an ordinary reply, every frame to the host
+    await fake.push({"type": "reply.started", "frame": 60})
+    await fake.push({"type": "reply.text", "frame": 61, "delta": "There's a jazz festival downtown."})
+    await fake.push_patch()
+    await fake.push({"type": "reply.done", "frame": 63, "reason": "eos", "text": "There's a jazz festival downtown."})
+    done = await h.expect("reply.done")
+    assert done["status"] == "completed" and done["text"] == "There's a jazz festival downtown."
+    assert h.of("reply.audio") and not [e for e in h.of("error")]
+    assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
+
+
+async def test_a_host_result_is_taken_once_and_needs_the_host_prefix_and_a_known_user_line(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "one", "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the first host result")
+    for bad in ({"call_id": "host_1", "text": "again", "in_reply_to": item},       # answered once
+                {"call_id": "host_2", "text": "x", "in_reply_to": "item-u99"},     # no such user line
+                {"call_id": "host_3", "text": "x"},                                 # in_reply_to missing
+                {"call_id": "delegate_5", "text": "x", "in_reply_to": item}):        # not the host's prefix, not a model call
+        await h.send({"type": "tool.result", **bad})
+        err = await h.expect("error")
+        assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False
+    assert len(fake.inputs) == 1
+
+
+async def test_a_model_call_id_never_uses_the_hosts_prefix(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 3, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
+    assert not (await h.expect("tool.call"))["call_id"].startswith("host_")
+
+
+async def test_a_host_result_whose_in_reply_to_is_not_a_string_is_a_nonfatal_invalid_event(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    for n, bad in enumerate(([item], 7, None), start=1):
+        await h.send({"type": "tool.result", "call_id": f"host_{n}", "text": "x", "in_reply_to": bad})
+        err = await h.expect("error")
+        assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False, err
+    assert not fake.inputs
+    # the call is still open: a good host result for the same line is still taken
+    await h.send({"type": "tool.result", "call_id": "host_9", "text": "ok", "in_reply_to": item})
+    await wait_until(lambda: fake.inputs, what="the host result after the invalid ones")

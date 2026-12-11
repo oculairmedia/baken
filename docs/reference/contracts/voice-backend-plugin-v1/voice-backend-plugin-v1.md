@@ -113,7 +113,7 @@ from a plugin ignores it and records the plugin's non-conformance in its own log
 
 | Extension | Adds | Events |
 | --- | --- | --- |
-| `tools` | The model calls host-offered tools; delegation to the real agent. Parameters: `delegation_tool`, `accepts_progress`, `max_tools`. | `tool.call`, `tool.status`, `tool.progress`, `tool.result`, `tool.error`, `tool.cancelled` (and `session.open.tools`) |
+| `tools` | The model calls host-offered tools; delegation to the real agent. Parameters: `delegation_tool`, `accepts_progress`, `max_tools`, `host_delegation` (optional, default `false`: the plugin takes host-originated results, section 7). | `tool.call`, `tool.status`, `tool.progress`, `tool.result`, `tool.error`, `tool.cancelled` (and `session.open.tools`) |
 | `playback_feedback` | The honest playback ledger and truncation: what the user actually heard. | `playback.progress`, `item.truncate`, `item.truncated` |
 | `barge_in_resume` | A tentative barge-in the host can decline; the plugin holds reply audio up to `hold_ms`. | `barge_in.declined` (and `barge_in.resumable`) |
 | `voice_cloning` | `session.open.voice.clone_sample`; `sample` states the accepted sample. | none |
@@ -416,6 +416,21 @@ Each event is legal only when its extension (section 2) was offered and named. P
   `call_id`; the host times a delegation out after 60 000 ms. `tool.cancelled` (P→H) `{call_id, cause}` (`upstream_timeout` |
   `dropped` | `superseded`): the backend stopped waiting; a later result for that id is ignored. The delegated work runs on in the
   chat: v1 has no per-delegation cancel.
+- **`tools`, host-originated delegation** (only when the manifest's `tools.host_delegation` is `true` and the call named `tools`).
+  The host may delegate a user line to the agent by its own decision, with no `tool.call` before it (the Baken host asks its
+  decision model, in parallel with the voice's own reply, whether the line needs a lookup or the agent). It answers with
+  `tool.result` `{call_id, text, in_reply_to}`: `call_id` starts with `host_` (the prefix is reserved for the host: a plugin never
+  issues a `call_id` that starts with `host_`), and `in_reply_to` is the `item_id` of the user line (its `user.transcript.final`)
+  the result answers. `in_reply_to` rides only on a host-originated result. The plugin hands the text to its model as the tool
+  output for that line, exactly as it hands over the result of the model's own call, and the model speaks it (`reply.*` as for
+  any reply). Each host `call_id` is answered once; a repeated or malformed one is a non-fatal `invalid_event` and is ignored.
+  Rules the host keeps: **one delegation per user line.** A model `tool.call` is attributed to the user item of the latest
+  `user.*` event before it. The host does not delegate a line the model already delegated; if the model calls the delegation tool
+  for a line the host is already delegating, the host answers the model's `call_id` with that delegation's result (a `tool.result`
+  without `in_reply_to`, or `tool.error`) and sends no host-originated result for it; if the host result was already sent, the
+  model's call gets the same text. A host-originated delegation that fails sends nothing (there is no `tool.error` with a `host_`
+  id: the voice's own judgement stands), and no `tool.progress` is sent for a `host_` id. The delegated request is the user's line,
+  preceded by the last few turns of the call when there are any, so references ("that", "same with Vancouver") resolve.
 - **`playback_feedback`.** `playback.progress` (H→P) `{item_id, played_samples, dropped, buffered_samples}`: `played_samples` is
   cumulative, `dropped` is half-open `[from, to)` ranges of the item since the previous report (cleared audio counts as
   dropped). `item.truncate` (H→P) `{item_id, played_samples}`: how much the user heard; the rest is discarded; idempotent, clamps to
@@ -526,7 +541,7 @@ its language model lives in the plugin**.
 
 | Extension | PersonaPlex | AmphionLive | Cascade |
 | --- | --- | --- | --- |
-| `tools` | yes: `response.function_call_arguments.done` `delegate_to_chat`, answered by the `0x0A` frame; `helper` events -> `tool.status`; `delegate_cancel` -> `tool.cancelled` (adapter forgets it, emits nothing today); no progress | yes: `tool_call` `delegate` kinds `task`/`interrupt`/`cancel` (only `task` maps to `delegate_to_chat`); progress via `input.text` role `tool` | not needed: the agent is the model |
+| `tools` | yes: `response.function_call_arguments.done` `delegate_to_chat`, answered by the `0x0A` frame; `helper` events -> `tool.status`; `delegate_cancel` -> `tool.cancelled` (adapter forgets it, emits nothing today); no progress; no `host_delegation` | yes: `tool_call` `delegate` kinds `task`/`interrupt`/`cancel` (only `task` maps to `delegate_to_chat`); progress via `input.text` role `tool`; `host_delegation`: a host-originated result is `input.text` role `tool` `result done` with no `tool_call_frame` | not needed: the agent is the model |
 | `playback_feedback` | yes: `output_audio_buffer.progress`, `conversation.item.truncate` -> acks in seconds | no: accepted and ignored; the wrapper answers `item.truncated` itself, clamped, no text | optional; a cascade can trim the spoken-text record to what was heard |
 | `barge_in_resume` | yes: pause, then confirm / decline / 1.5 s timeout | no: the yield is not holdable | no |
 | `voice_cloning` | no | yes: `voice_sample` (16 kHz pcm16, 1.5 to 12 s) | no (Reverb has presets) |
@@ -587,6 +602,7 @@ every plugin stage stamp (`speech_start` through `ended`) into its voice telemet
 | `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
 | `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
+| `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.result` with a `host_` id and `in_reply_to` arrives, and the model speaks it. |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
 | `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |
 

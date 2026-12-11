@@ -60,7 +60,8 @@ def build_manifest(cfg: Config, user_asr: str | None = None) -> dict:
         "locales": LOCALES,
         "limits": {"max_sessions": cfg.max_sessions, "setup_timeout_ms": cfg.setup_timeout_ms},
         "extensions": {
-            "tools": {"delegation_tool": DELEGATION_TOOL, "accepts_progress": True},
+            # host_delegation: the host may delegate a user line itself and send a `host_` tool.result with in_reply_to.
+            "tools": {"delegation_tool": DELEGATION_TOOL, "accepts_progress": True, "host_delegation": True},
             # AmphionLive has no playback input: the plugin answers item.truncate itself, clamped, with no text.
             "playback_feedback": {},
             "input_control": {"text_input": True, "seeded_opening": True},

@@ -87,12 +87,16 @@ internal data class PluginLimits(
     @SerialName("setup_timeout_ms") val setupTimeoutMs: Long,
 )
 
-/** The `tools` extension: the model calls host-offered tools; [delegationTool] names the hand-off to the real agent. */
+/**
+ * The `tools` extension: the model calls host-offered tools; [delegationTool] names the hand-off to the real agent. [hostDelegation]
+ * true: the plugin takes a host-originated `tool.result` (a `host_` call id with `in_reply_to`) for a line the host delegated itself.
+ */
 @Serializable
 internal data class ToolsExtension(
     @SerialName("delegation_tool") val delegationTool: String? = null,
     @SerialName("accepts_progress") val acceptsProgress: Boolean,
     @SerialName("max_tools") val maxTools: Int? = null,
+    @SerialName("host_delegation") val hostDelegation: Boolean? = null,
 )
 
 /** The `barge_in_resume` extension: reply audio is held up to [holdMs] after `barge_in` for the host's answer. */

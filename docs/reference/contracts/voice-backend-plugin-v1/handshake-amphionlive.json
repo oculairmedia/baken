@@ -29,7 +29,7 @@
           "version": "1.0.0"
         },
         "manifest": {
-          "revision": "amphionlive-1.0-2026-12-09",
+          "revision": "amphionlive-1.0-2026-12-11",
           "pipeline": "duplex",
           "mode": "full_duplex",
           "turn_taking": "native",
@@ -119,7 +119,8 @@
           "extensions": {
             "tools": {
               "delegation_tool": "delegate_to_chat",
-              "accepts_progress": true
+              "accepts_progress": true,
+              "host_delegation": true
             },
             "voice_cloning": {
               "sample": {
@@ -147,7 +148,7 @@
       "from": "host",
       "frame": {
         "type": "session.open",
-        "manifest_revision": "amphionlive-1.0-2026-12-09",
+        "manifest_revision": "amphionlive-1.0-2026-12-11",
         "binding": {
           "call_id": "call-3f6c1b2e",
           "agent_id": "agent-0f3a9c",

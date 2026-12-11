@@ -377,6 +377,28 @@ class VoiceBackendFixtureTest {
         }
     }
 
+    @Test
+    fun aHostOriginatedResultCarriesTheReservedPrefixAndTheUserLineAndNeedsAPluginThatTakesIt() {
+        for (fixture in fixtures) {
+            val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+            val modelCalls = events.filter { it.type == BackendEventType.TOOL_CALL }.mapNotNull { it.callId }.toSet()
+            val finals = events.filter { it.type == BackendEventType.USER_TRANSCRIPT_FINAL }.mapNotNull { it.itemId }.toSet()
+            modelCalls.forEach { assertTrue(!it.startsWith(HOST_PREFIX), "${fixture.file}: a plugin call id never uses host_") }
+            for (result in events.filter { it.type == BackendEventType.TOOL_RESULT }) {
+                val hostOriginated = result.callId!!.startsWith(HOST_PREFIX)
+                assertEquals(hostOriginated, result.inReplyTo != null, "${fixture.file}: in_reply_to rides only on a host_ result")
+                if (!hostOriginated) continue
+                assertTrue(result.callId !in modelCalls, fixture.file)
+                assertTrue(result.inReplyTo in finals, "${fixture.file}: in_reply_to names a user line with a final")
+                assertEquals(true, fixture.manifest().extensions.tools?.hostDelegation, "${fixture.file}: needs tools.host_delegation")
+            }
+        }
+        val host = BackendFixtures.load("host-delegation.json").frames.map { BackendFixtures.decode(it.frame!!) }
+        assertTrue(host.none { it.type == BackendEventType.TOOL_CALL }, "the host delegated with no model call")
+        val result = host.single { it.type == BackendEventType.TOOL_RESULT }
+        assertTrue(host.indexOf(result) < host.indexOfLast { it.type == BackendEventType.REPLY_STARTED }, "the model speaks it after")
+    }
+
     private fun assertBoundedRequest(file: String, event: BackendEvent) {
         val arguments: JsonObject = event.arguments!!
         val value = arguments.getValue("request") as? JsonPrimitive
@@ -394,12 +416,14 @@ class VoiceBackendFixtureTest {
         const val MAX_DECISION_LAG_MS = 1_000L
         const val MAX_REQUEST_UNITS = 8_192
         const val MAX_RESULT_CHARS = 16_384
+        const val HOST_PREFIX = "host_"
         val ID = Regex("[A-Za-z0-9_-]{1,128}")
         val EXPECTED_FIXTURES = setOf(
             "handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json", "host-reply.json",
             "core-only-call.json", "happy-call.json", "latency-trace.json", "barge-in.json", "barge-in-declined.json",
             "barge-in-model-yield.json",
-            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "context-too-large.json", TOLERANCE,
+            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "host-delegation.json", "context-too-large.json",
+            TOLERANCE,
         )
     }
 }
