@@ -29,7 +29,7 @@ from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
-VOICES = {"serena", "vivian", "sohee", "ono_anna", "ryan"}
+VOICES = {"alba", "serena", "vivian", "sohee", "ono_anna", "ryan"}
 MODES = ("qa", "delegation")
 
 
