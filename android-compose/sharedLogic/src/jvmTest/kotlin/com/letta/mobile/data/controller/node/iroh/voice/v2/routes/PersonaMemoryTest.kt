@@ -8,6 +8,7 @@ import com.letta.mobile.data.voice.backend.manifest.PersonaLimit
 import com.letta.mobile.data.voice.backend.manifest.TokenizerHint
 import com.letta.mobile.data.voice.backend.port.ContractPrompts
 import com.letta.mobile.data.voice.backend.port.PersonaTrim
+import com.letta.mobile.data.voice.backend.port.chars
 import com.letta.mobile.data.voice.backend.BackendFixtures
 import java.nio.file.Files
 import kotlin.test.Test
@@ -102,7 +103,8 @@ class PersonaMemoryTest {
     @Test fun theOwnWordsPersonaIsFramedAsTheVoiceItselfAndKeepsTheIdentityRules() {
         val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to MERIDIAN), "Meridian"))
         val persona = ContractPrompts.persona("Meridian", "Act as a companion.", identity, amphion)
-        assertTrue(persona.text.startsWith("You are Meridian. ${ContractPrompts.OWN_WORDS}\n\nI'm Meri."), persona.text)
+        assertTrue(persona.text.startsWith("Your name is Meri (Meridian when formal). You are Meridian itself"), persona.text)
+        assertTrue("${ContractPrompts.OWN_WORDS}\n\nI'm Meri." in persona.text, persona.text)
         assertTrue(persona.text.endsWith(ContractPrompts.NO_INTRODUCTION), persona.text)
         assertFalse(persona.introduceByName)
         assertFalse("Act as a companion" in persona.text, "the description line is replaced by the agent's own words")
@@ -134,12 +136,19 @@ class PersonaMemoryTest {
 
     @Test fun aSmallManifestStillGetsTheOwnWordsOrFallsBackToTheOneLine() {
         val identity = assertNotNull(PersonaMemory.identityOf(mapOf("meridian" to MERIDIAN), "Meridian"))
-        val small = ContractPrompts.persona("Meridian", "Act as a companion.", identity, personaplex).text
-        assertTrue(small.length <= ContractPrompts.personaRoom(personaplex), "${small.length}: $small")
-        assertTrue(small.contains("I'm Meri."), small)
+        val smallPayload = ContractPrompts.persona("Meridian", "Act as a companion.", identity, personaplex)
+        val small = smallPayload.text
+        assertTrue(smallPayload.chars() <= ContractPrompts.personaRoom(personaplex), "${smallPayload.chars()}: $small")
+        // The closing outlives the persona prose (contract section 9 rule 5): too small for both, the words go.
+        assertNotNull(smallPayload.closing, small)
+        assertFalse(small.contains("I'm Meri."), small)
+        val roomy = personaplex.copy(context = personaplex.context.copy(maxTokens = 600))
+        assertTrue(ContractPrompts.persona("Meridian", "Act as a companion.", identity, roomy).text.contains("I'm Meri."), "room for both")
         val tiny = personaplex.copy(context = personaplex.context.copy(maxTokens = 60))
         val oneLine = ContractPrompts.persona("Meridian", "Act as a companion.", identity, tiny).text
-        assertEquals(ContractPrompts.persona("Meridian", "Act as a companion.").text, oneLine, "too small for its own words")
+        assertFalse("I'm Meri" in oneLine, "too small for its own words: $oneLine")
+        assertTrue(oneLine.startsWith("You are Meridian"), "the one line: $oneLine")
+        assertTrue(oneLine.length <= ContractPrompts.personaRoom(tiny), "the one line fitted to the room, never over it: $oneLine")
     }
 
     @Test fun withoutAPersonaBlockOrAManifestTheVoiceKeepsTodaysOneLine() {

@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
 
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.voice.backend.port.PersonaTrim
 import java.io.File
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,15 +36,36 @@ private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.take
  *     word of it (an agent that names its persona after itself, as `meridian.md` does);
  *  3. else none: the caller keeps the one-line description.
  * The `human` block is never chosen: it holds facts about the user, which are context, not identity. No other block is merged in.
+ * Neither is the `identity` block: that is the agent's short self-description ([identityBlockOf]), told to the voice on its own.
  */
 internal object PersonaMemory {
+    /**
+     * The most characters of the agent's `identity` block the voice is told. The block is meant to be short (about 600
+     * characters, first person, identity only) because it opens and closes the voice's instructions; a longer one is cut at a
+     * sentence so the reserved identity can never crowd the persona and the chat out of the budget.
+     */
+    const val IDENTITY_MAX_CHARS = 800
+
     private const val PERSONA_LABEL = "persona"
     private const val HUMAN_LABEL = "human"
+    private const val IDENTITY_LABEL = "identity"
     private const val WHO_I_AM = "who i am"
+
+    /**
+     * The agent's short shared self-description: the block labelled `identity` (case-insensitively, ties broken by sorted
+     * label), cleaned as the persona is ([forVoice]: front matter stripped, credential-looking lines dropped, no markup) and cut
+     * at a sentence to [IDENTITY_MAX_CHARS]. The chat agent carries the same block in its system memory, so chat and voice
+     * share one self-description. Null when the agent has none, or nothing is left of it.
+     */
+    fun identityBlockOf(blocks: Map<String, String>): String? {
+        val raw = blocks.entries.sortedBy { it.key }.firstOrNull { it.key.equals(IDENTITY_LABEL, ignoreCase = true) }?.value
+        val clean = raw?.let(::forVoice) ?: return null
+        return PersonaTrim.fit(clean, IDENTITY_MAX_CHARS)
+    }
 
     /** The persona text of [blocks] for the agent called [agentName], cleaned for voice; null when no block is the persona. */
     fun identityOf(blocks: Map<String, String>, agentName: String?): String? {
-        val candidates = blocks.entries.filter { it.key.lowercase() != HUMAN_LABEL }.sortedBy { it.key }
+        val candidates = blocks.entries.filter { it.key.lowercase() !in notThePersona }.sortedBy { it.key }
         val chosen = candidates.firstOrNull { it.key.equals(PERSONA_LABEL, ignoreCase = true) }
             ?: candidates.firstOrNull { (label, text) -> namesItself(label, text, agentName) }
         return chosen?.value?.let(::forVoice)
@@ -91,6 +113,7 @@ internal object PersonaMemory {
     /** A line that names or carries a secret: a key pattern, a bearer token, a PEM block, a `password:` style assignment. */
     internal fun looksLikeCredential(line: String): Boolean = credentialPatterns.any { it.containsMatchIn(line) }
 
+    private val notThePersona = setOf(HUMAN_LABEL, IDENTITY_LABEL)
     private val whitespace = Regex("\\s+")
     private val inlineSpace = Regex("[ \\t]+")
     private val blankRun = Regex("\\n{3,}")
