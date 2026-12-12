@@ -2,8 +2,10 @@
 //!
 //! letta-code writes in bursts (a transcript append, a conversation record, a memory commit). The
 //! watcher debounces them and reports the touched paths that matter to the exporter (replicated
-//! files and memfs objects and refs); one report becomes one export batch (E2). Node-local paths
-//! (caches, hooks, `.git/config`, the working tree) never trigger an export.
+//! files, unclassified paths, and memfs objects and refs); one report becomes one export batch
+//! (E2). Node-local paths (caches, hooks, `.git/config`, the working tree, run records, cursors)
+//! never trigger an export, and neither does the event some platforms report for the directory a
+//! write landed in, unless that directory is itself unclassified (projection-v1 section 6).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,7 +14,7 @@ use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, Debouncer, new_debouncer};
 
 use crate::ProjectionError;
-use crate::layout::{PathClass, classify, to_relative};
+use crate::layout::{DirClass, PathClass, classify, classify_dir, to_relative};
 
 /// What the watcher reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,14 +59,9 @@ impl BackendWatcher {
                 let mut paths: Vec<String> = events
                     .iter()
                     .filter_map(|event| {
-                        to_relative(&base, &event.path)
-                            .or_else(|| to_relative(&canonical, &event.path))
-                    })
-                    .filter(|path| {
-                        matches!(
-                            classify(path),
-                            PathClass::Replicated | PathClass::MemfsGit { .. }
-                        )
+                        let relative = to_relative(&base, &event.path)
+                            .or_else(|| to_relative(&canonical, &event.path))?;
+                        triggers_scan(&relative, event.path.is_dir()).then_some(relative)
                     })
                     .collect();
                 paths.sort();
@@ -86,5 +83,142 @@ impl BackendWatcher {
             _debouncer: debouncer,
             root: root.to_path_buf(),
         })
+    }
+}
+
+/// Whether a change at the backend-relative `path` schedules a scan (projection-v1 section 6). A
+/// directory counts by its own class: only an unclassified one does, never `runs/`, a cursor
+/// directory, a memfs repository or a directory the scan descends into. A file counts when it is
+/// replicated, a memfs object or ref, or unclassified; a path that is gone counts as a file unless
+/// a directory rule names it.
+#[must_use]
+pub fn triggers_scan(path: &str, is_dir: bool) -> bool {
+    if is_dir {
+        return classify_dir(path) == DirClass::Unclassified;
+    }
+    match classify(path) {
+        PathClass::Replicated | PathClass::MemfsGit { .. } => true,
+        PathClass::Unclassified => classify_dir(path) == DirClass::Unclassified,
+        PathClass::NodeLocal(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Instant;
+
+    use super::*;
+
+    #[test]
+    fn directories_count_by_their_own_class() {
+        for dir in [
+            "runs",
+            "runs/run-1",
+            "search",
+            "mobile-conversation-cursors",
+            "providers",
+            "mods",
+            "memfs/agent-a",
+            "conversations",
+            "conversations/abc",
+            "meridian",
+            ".trash-agent-x",
+        ] {
+            assert!(!triggers_scan(dir, true), "{dir}/");
+        }
+        assert!(triggers_scan("stray-dir", true));
+        assert!(triggers_scan("conversations/abc/nested", true));
+        for file in [
+            "agents/YQ.json",
+            "conversations/abc/messages.jsonl",
+            "memfs/a/memory/.git/refs/heads/main",
+            "notes.txt",
+            "meridian/other.json",
+        ] {
+            assert!(triggers_scan(file, false), "{file}");
+        }
+        for file in [
+            "runs/run-1/run.json",
+            "mobile-conversation-cursors/device-1.json",
+            "conversations/abc/system-prompt.json",
+            ".DS_Store",
+            // Gone: a path a directory rule names is not a stray file.
+            "runs",
+            "mobile-conversation-cursors",
+        ] {
+            assert!(!triggers_scan(file, false), "{file}");
+        }
+    }
+
+    /// Writes under `runs/` and `mobile-conversation-cursors/` schedule no scan, whatever paths the
+    /// platform reports for them (Windows also reports the directory itself); a stray top-level
+    /// file still does.
+    #[test]
+    fn node_local_writes_schedule_no_scan_and_a_stray_file_does() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path();
+        for dir in ["runs/run-1", "mobile-conversation-cursors"] {
+            std::fs::create_dir_all(root.join(dir)).expect("mkdir");
+        }
+        let (sender, receiver) = mpsc::channel();
+        let _watcher = BackendWatcher::start(root, Duration::from_millis(50), move |change| {
+            let _ = sender.send(change);
+        })
+        .expect("watch");
+        std::thread::sleep(Duration::from_millis(200));
+
+        write_node_local_files(root);
+        std::thread::sleep(Duration::from_millis(500));
+        std::fs::write(root.join("notes.txt"), b"stray\n").expect("write stray");
+
+        let reported = reported_until(&receiver, "notes.txt");
+        assert!(
+            reported.iter().all(|path| path == "notes.txt"),
+            "node-local writes scheduled a scan: {reported:?}"
+        );
+    }
+
+    /// Run records, then cursor writes: one in place, written twice, and one through a temporary
+    /// file renamed into place. Windows reports `runs` and `mobile-conversation-cursors` themselves
+    /// for these.
+    fn write_node_local_files(root: &Path) {
+        std::fs::write(root.join("runs/run-1/run.json"), b"{}").expect("write run");
+        std::fs::write(root.join("runs/index.json"), b"{}").expect("write runs index");
+        let cursors = root.join("mobile-conversation-cursors");
+        let cursor = cursors.join("device-1.json");
+        std::fs::write(&cursor, b"{}").expect("write cursor");
+        std::thread::sleep(Duration::from_millis(300));
+        std::fs::write(&cursor, b"{\"default\":\"ui-msg-2\"}").expect("rewrite cursor");
+        let temp = cursors.join("device-2.json.tmp");
+        std::fs::write(&temp, b"{}").expect("write temporary cursor");
+        std::fs::rename(&temp, cursors.join("device-2.json")).expect("rename cursor");
+    }
+
+    /// Every path the watcher reports until it reports `last`, and for a moment after.
+    fn reported_until(receiver: &mpsc::Receiver<Change>, last: &str) -> Vec<String> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut reported = Vec::new();
+        while !reported.iter().any(|path| path == last) {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match receiver.recv_timeout(left) {
+                Ok(Change::Paths(paths)) => reported.extend(paths),
+                Ok(Change::Rescan) => {}
+                Err(mpsc::RecvTimeoutError::Timeout | mpsc::RecvTimeoutError::Disconnected) => {
+                    panic!("{last} was never reported; saw {reported:?}")
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        reported.extend(
+            receiver
+                .try_iter()
+                .filter_map(|change| match change {
+                    Change::Paths(paths) => Some(paths),
+                    Change::Rescan => None,
+                })
+                .flatten(),
+        );
+        reported
     }
 }

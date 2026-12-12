@@ -1,17 +1,18 @@
 //! The letta-code local-backend layout as files (store_format 1), and the H1 split between what
-//! replicates and what stays on the node.
+//! replicates and what stays on the node (projection-v1 section 2, amendment A1).
 //!
 //! Paths are relative to the backend root and use `/`. Replicated files are the store_format 1
-//! allowlist (`core_log::allowlist`). Memfs repositories replicate as git objects and refs only;
-//! their working tree, `.git/config`, `.git/index` and `.git/hooks` stay node-local, as do the
-//! letta-code caches (`system-prompt.json`, `manifest.json`), `settings.json`, provider
-//! credentials, mods and the bindings table.
+//! allowlist (`core_log::allowlist`): agent and conversation records, transcripts, attachments and
+//! each agent's reflection settings and metadata. Memfs repositories replicate as git objects and
+//! refs only; their working tree, `.git/config`, `.git/index` and `.git/hooks` stay node-local, as
+//! do the letta-code caches, legacy sidecars, grants, settings, runtime state and housekeeping
+//! files. Every other path is unclassified: the exporter reports it (A1-2) and never exports it.
 
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
-use core_log::allowlist::{is_replicated, is_well_formed};
+use core_log::allowlist::{is_os_metadata, is_replicated, is_well_formed};
 
 /// The directory of agent records.
 pub const AGENTS_DIR: &str = "agents";
@@ -21,6 +22,10 @@ pub const CONVERSATIONS_DIR: &str = "conversations";
 pub const MEMFS_DIR: &str = "memfs";
 /// The transcript file of a conversation.
 pub const TRANSCRIPT: &str = "messages.jsonl";
+/// The directory of per-agent reflection settings.
+pub const REFLECTION_SETTINGS_DIR: &str = "reflection-settings";
+/// The directory of per-agent metadata Meridian keeps for the App Server.
+pub const AGENT_METADATA_DIR: &str = "meridian/agent-metadata";
 
 /// What a backend path is, for the exporter and the watcher.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,8 +40,8 @@ pub enum PathClass {
     },
     /// Node-local under H1; the reason names the rule.
     NodeLocal(NodeLocal),
-    /// Anything else (ignored).
-    Other,
+    /// No rule names it (A1-2): reported as a finding, never exported.
+    Unclassified,
 }
 
 /// Why a path never replicates (H1).
@@ -50,12 +55,20 @@ pub enum NodeLocal {
     WorkingTree,
     /// A letta-code cache that rebuilds (`system-prompt.json`, `manifest.json`).
     Cache,
-    /// `settings.json`, provider credentials, mods and bindings.
+    /// A per-conversation sidecar older tools wrote beside the transcript.
+    LegacySidecar,
+    /// Approvals and permissions this node's user granted: re-authorized on a target (X3).
+    Grants,
+    /// `settings.json`, `bindings.json`, provider credentials and mods.
     Settings,
+    /// Run records, search indexes, client read cursors and the runtime database.
+    Runtime,
+    /// Locks, ids, trash, backups, temporary files and operating-system metadata files.
+    Housekeeping,
 }
 
 impl NodeLocal {
-    /// A stable name for logs and tests.
+    /// A stable name for logs, tests and the contract fixture.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -63,47 +76,181 @@ impl NodeLocal {
             Self::GitLocalState => "git_local_state",
             Self::WorkingTree => "working_tree",
             Self::Cache => "cache",
+            Self::LegacySidecar => "legacy_sidecar",
+            Self::Grants => "grants",
             Self::Settings => "settings",
+            Self::Runtime => "runtime",
+            Self::Housekeeping => "housekeeping",
         }
     }
 }
 
-/// Classifies a backend-relative path.
+impl PathClass {
+    /// The class as the contract fixture spells it: `replicated`, `memfs_git`,
+    /// `node_local:<reason>` or `unclassified`.
+    #[must_use]
+    pub fn name(&self) -> String {
+        match self {
+            Self::Replicated => "replicated".to_owned(),
+            Self::MemfsGit { .. } => "memfs_git".to_owned(),
+            Self::NodeLocal(reason) => format!("node_local:{}", reason.name()),
+            Self::Unclassified => "unclassified".to_owned(),
+        }
+    }
+}
+
+/// Classifies a backend-relative file path (A1-1; the first matching rule wins).
 #[must_use]
 pub fn classify(path: &str) -> PathClass {
     if !is_well_formed(path) {
-        return PathClass::Other;
+        return PathClass::Unclassified;
     }
     if is_replicated(path) {
         return PathClass::Replicated;
     }
     let segments: Vec<&str> = path.split('/').collect();
+    if let [MEMFS_DIR, rest @ ..] = segments.as_slice()
+        && let Some(class) = classify_memfs(rest)
+    {
+        return class;
+    }
+    if let Some(reason) = node_local_file(&segments) {
+        return PathClass::NodeLocal(reason);
+    }
+    if segments.iter().any(|segment| is_housekeeping(segment)) {
+        return PathClass::NodeLocal(NodeLocal::Housekeeping);
+    }
+    PathClass::Unclassified
+}
+
+/// The named node-local rows of A1-1, outside memfs.
+fn node_local_file(segments: &[&str]) -> Option<NodeLocal> {
+    let reason = match segments {
+        ["settings.json" | "bindings.json"] | ["providers" | "mods", _, ..] => NodeLocal::Settings,
+        ["approvals.json" | "permissions.json"] => NodeLocal::Grants,
+        ["runs" | "search" | "mobile-conversation-cursors", _, ..]
+        | ["state.db" | "state.db-wal" | "state.db-shm" | "state.db-journal"] => NodeLocal::Runtime,
+        [".baken-node.lock" | ".shim-server-id"] => NodeLocal::Housekeeping,
+        [CONVERSATIONS_DIR, _, "system-prompt.json" | "manifest.json"] => NodeLocal::Cache,
+        [
+            CONVERSATIONS_DIR,
+            _,
+            "_real-times.json" | "_real-times.jsonl" | "_otid-map.json",
+        ] => NodeLocal::LegacySidecar,
+        [CONVERSATIONS_DIR, _, file] if is_transcript_sidecar(file) => NodeLocal::LegacySidecar,
+        _ => return None,
+    };
+    Some(reason)
+}
+
+/// `messages.jsonl.<suffix>`: a rotated or backed-up transcript beside the live one.
+fn is_transcript_sidecar(file: &str) -> bool {
+    file.strip_prefix(TRANSCRIPT)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .is_some_and(|suffix| !suffix.is_empty())
+}
+
+/// A housekeeping name: trash (`.trash-…`), a backup (`….bak…`), a temporary file (`….tmp`) or an
+/// operating-system metadata file (`.DS_Store`, `Thumbs.db`, `desktop.ini`).
+fn is_housekeeping(segment: &str) -> bool {
+    segment.starts_with(".trash-")
+        || segment.contains(".bak")
+        || segment
+            .strip_suffix(".tmp")
+            .is_some_and(|stem| !stem.is_empty())
+        || is_os_metadata(segment)
+}
+
+/// What lies below a backend directory, for the exporter's walk (A1-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DirClass {
+    /// Its entries are classified one by one.
+    Descend,
+    /// Every path below it has a memfs class (a repository or its working tree).
+    Memfs,
+    /// Everything below it is node-local for this reason.
+    NodeLocal(NodeLocal),
+    /// No rule can match a path below it.
+    Unclassified,
+}
+
+/// Classifies a backend-relative directory.
+#[must_use]
+pub fn classify_dir(path: &str) -> DirClass {
+    if !is_well_formed(path) {
+        return DirClass::Unclassified;
+    }
+    let segments: Vec<&str> = path.split('/').collect();
     match segments.as_slice() {
-        ["settings.json" | "bindings.json"] | ["providers" | "mods", ..] => {
-            PathClass::NodeLocal(NodeLocal::Settings)
+        [AGENTS_DIR | CONVERSATIONS_DIR | MEMFS_DIR | REFLECTION_SETTINGS_DIR | "meridian"]
+        | [CONVERSATIONS_DIR, _]
+        | [CONVERSATIONS_DIR, _, "blobs"]
+        | ["meridian", "agent-metadata"] => DirClass::Descend,
+        [MEMFS_DIR, _, ..] => DirClass::Memfs,
+        ["providers" | "mods", ..] => DirClass::NodeLocal(NodeLocal::Settings),
+        ["runs" | "search" | "mobile-conversation-cursors", ..] => {
+            DirClass::NodeLocal(NodeLocal::Runtime)
         }
-        [CONVERSATIONS_DIR, _, "system-prompt.json" | "manifest.json"] => {
-            PathClass::NodeLocal(NodeLocal::Cache)
+        _ if segments.iter().any(|segment| is_housekeeping(segment)) => {
+            DirClass::NodeLocal(NodeLocal::Housekeeping)
         }
-        [MEMFS_DIR, rest @ ..] => classify_memfs(rest),
-        _ => PathClass::Other,
+        _ => DirClass::Unclassified,
     }
 }
 
-fn classify_memfs(rest: &[&str]) -> PathClass {
+/// The agent a per-agent settings file belongs to (A1-3): `reflection-settings/<agent>.json` or
+/// `meridian/agent-metadata/<agent>.json`, where `<agent>` is the base64url of the agent id, or
+/// the id itself when it starts `agent-`.
+#[must_use]
+pub fn settings_owner(path: &str) -> Option<String> {
+    let name = path
+        .strip_prefix(&format!("{REFLECTION_SETTINGS_DIR}/"))
+        .or_else(|| path.strip_prefix(&format!("{AGENT_METADATA_DIR}/")))?
+        .strip_suffix(".json")
+        .filter(|name| !name.is_empty() && !name.contains('/'))?;
+    if name.starts_with("agent-") {
+        return Some(name.to_owned());
+    }
+    decode_name(name)
+}
+
+/// The per-agent settings paths an agent's files may sit at, base64url spelling first.
+#[must_use]
+pub fn settings_paths(agent: &str) -> Vec<String> {
+    let encoded = URL_SAFE_NO_PAD.encode(agent);
+    [REFLECTION_SETTINGS_DIR, AGENT_METADATA_DIR]
+        .into_iter()
+        .flat_map(|dir| {
+            [
+                format!("{dir}/{encoded}.json"),
+                format!("{dir}/{agent}.json"),
+            ]
+        })
+        .collect()
+}
+
+fn decode_name(name: &str) -> Option<String> {
+    [&URL_SAFE_NO_PAD, &URL_SAFE, &STANDARD]
+        .iter()
+        .find_map(|engine| engine.decode(name).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+}
+
+/// The class of a path under `memfs/`, or `None` for a file directly in `memfs/`.
+fn classify_memfs(rest: &[&str]) -> Option<PathClass> {
     // `memfs/<agent>/memory/.git/...` (letta-code's layout) or `memfs/<agent>/.git/...`.
     let (repo_len, git) = match rest {
         [_, "memory", ".git", git @ ..] => (3, git),
         [_, ".git", git @ ..] => (2, git),
-        [] | [_] => return PathClass::Other,
-        _ => return PathClass::NodeLocal(NodeLocal::WorkingTree),
+        [] | [_] => return None,
+        _ => return Some(PathClass::NodeLocal(NodeLocal::WorkingTree)),
     };
     let repo = format!("{MEMFS_DIR}/{}", rest[..repo_len - 1].join("/"));
-    match git {
+    Some(match git {
         ["hooks", ..] => PathClass::NodeLocal(NodeLocal::GitHooks),
         ["HEAD" | "packed-refs"] | ["refs" | "objects", ..] => PathClass::MemfsGit { repo },
         _ => PathClass::NodeLocal(NodeLocal::GitLocalState),
-    }
+    })
 }
 
 /// The memfs repositories under `root`, as backend-relative directories (`memfs/<agent>/memory`
@@ -301,6 +448,89 @@ mod tests {
                 repo: "memfs/a".into()
             }
         );
+    }
+
+    #[test]
+    fn the_a1_rows() {
+        let node_local = |reason| PathClass::NodeLocal(reason);
+        for (path, class) in [
+            ("reflection-settings/YWdlbnQ.json", PathClass::Replicated),
+            (
+                "meridian/agent-metadata/YWdlbnQ.json",
+                PathClass::Replicated,
+            ),
+            (
+                "conversations/abc/_otid-map.json",
+                node_local(NodeLocal::LegacySidecar),
+            ),
+            (
+                "conversations/abc/messages.jsonl.1",
+                node_local(NodeLocal::LegacySidecar),
+            ),
+            ("approvals.json", node_local(NodeLocal::Grants)),
+            ("permissions.json", node_local(NodeLocal::Grants)),
+            ("bindings.json", node_local(NodeLocal::Settings)),
+            ("runs/run-1/run.json", node_local(NodeLocal::Runtime)),
+            ("state.db-wal", node_local(NodeLocal::Runtime)),
+            (".shim-server-id", node_local(NodeLocal::Housekeeping)),
+            (
+                ".trash-agent-x/agent.json",
+                node_local(NodeLocal::Housekeeping),
+            ),
+            ("agents.bak-1/YQ.json", node_local(NodeLocal::Housekeeping)),
+            (
+                "meridian/agent-metadata/YQ.json.tmp",
+                node_local(NodeLocal::Housekeeping),
+            ),
+            (
+                "memfs/a/memory/notes.tmp",
+                node_local(NodeLocal::WorkingTree),
+            ),
+            (".DS_Store", node_local(NodeLocal::Housekeeping)),
+            ("thumbs.db", node_local(NodeLocal::Housekeeping)),
+            ("meridian/desktop.ini", node_local(NodeLocal::Housekeeping)),
+            (
+                "conversations/abc/blobs/Thumbs.db",
+                node_local(NodeLocal::Housekeeping),
+            ),
+            (
+                "memfs/a/memory/.DS_Store",
+                node_local(NodeLocal::WorkingTree),
+            ),
+            ("runs", PathClass::Unclassified),
+            ("conversations/abc/messages.jsonl.", PathClass::Unclassified),
+            ("meridian/other.json", PathClass::Unclassified),
+            ("memfs/stray.txt", PathClass::Unclassified),
+            (".tmp", PathClass::Unclassified),
+        ] {
+            assert_eq!(classify(path), class, "{path}");
+        }
+    }
+
+    #[test]
+    fn directories_and_settings_owners() {
+        assert_eq!(classify_dir("conversations/abc/blobs"), DirClass::Descend);
+        assert_eq!(classify_dir("meridian/agent-metadata"), DirClass::Descend);
+        assert_eq!(classify_dir("memfs/a"), DirClass::Memfs);
+        assert_eq!(
+            classify_dir("runs/run-1"),
+            DirClass::NodeLocal(NodeLocal::Runtime)
+        );
+        assert_eq!(
+            classify_dir(".trash-agent-x"),
+            DirClass::NodeLocal(NodeLocal::Housekeeping)
+        );
+        assert_eq!(
+            classify_dir("conversations/abc/nested"),
+            DirClass::Unclassified
+        );
+        assert_eq!(classify_dir("meridian/cache"), DirClass::Unclassified);
+        let agent = "agent-local-212d08ba";
+        for path in settings_paths(agent) {
+            assert_eq!(settings_owner(&path).as_deref(), Some(agent), "{path}");
+            assert_eq!(classify(&path), PathClass::Replicated, "{path}");
+        }
+        assert_eq!(settings_owner("reflection-settings/nested/x.json"), None);
     }
 
     #[test]
