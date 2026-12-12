@@ -51,7 +51,7 @@ class NodeCarrierEndpoint(
     val stop: suspend () -> Unit,
     /**
      * Drops the transport under every open link without a close from either end, as a lost connection does. Null only
-     * for a carrier whose transport a test cannot drop; its test says why, and the suite skips only the loss test.
+     * for a carrier whose transport a test cannot drop; its test overrides the suite's loss test to skip it, saying why.
      */
     val sever: (suspend () -> Unit)? = null,
 )
@@ -67,7 +67,8 @@ fun interface NodeCarrierHarness {
 }
 
 /**
- * The node-carrier contract, one test per scenario of `contracts/node-carrier/v1.json`: auth, capability gate,
+ * The node-carrier contract (`docs/reference/contracts/node-carrier/node-carrier-v1.md`), one test per scenario of its
+ * fixture, `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`: auth, capability gate,
  * admin_rpc, turn, detach and feed resume, plus the carrier rules no fixture can script (a node close mid-call, writes
  * after close, capabilities reaching the carrier, a transport loss). A carrier is conformant when a subclass that
  * supplies its [harness] passes.
@@ -147,15 +148,16 @@ abstract class NodeCarrierContractSuite {
         }
     }
 
+    /** A carrier whose transport a test cannot drop overrides this to skip it, with the reason, rather than pass it. */
     @Test
-    fun aTransportLossIsLost() {
+    open fun aTransportLossIsLost() {
         val nodeEnd = CompletableDeferred<NodePeerLink>()
         val node = NodePeerAcceptor { link ->
             nodeEnd.complete(link)
             link.control.collect { }
         }
         onCarrier(node) { endpoint, _ ->
-            val sever = endpoint.sever ?: return@onCarrier
+            val sever = endpoint.sever ?: fail("a carrier with no sever must override aTransportLossIsLost to skip it")
             val link = endpoint.carrier.dial(endpoint.address)
             link.sendControl(syncFrame())
             val nodeLink = nodeEnd.await()
@@ -189,7 +191,8 @@ abstract class NodeCarrierContractSuite {
     ) = runTest(timeout = SCENARIO_TIMEOUT) {
         withContext(Dispatchers.Default) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val endpoint = harness().start(node, scope)
+            // A harness that fails to start still gets its scope cancelled, so nothing it launched outlives the test.
+            val endpoint = runCatching { harness().start(node, scope) }.onFailure { scope.cancel() }.getOrThrow()
             try {
                 withTimeout(SCENARIO_TIMEOUT) { body(endpoint, scope) }
             } finally {

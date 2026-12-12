@@ -91,7 +91,11 @@ class NodeComposition(
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
     fun endpoint(parts: NodeEndpointParts): IrohNodeEndpoint = IrohNodeEndpoint(
         scope = scope,
-        binding = IrohEndpointBinding(bindAddr = config.endpoint.bindAddr, secretKeyPath = config.endpoint.secretKeyPath),
+        binding = IrohEndpointBinding(
+            relayConfig = config.endpoint.relay,
+            bindAddr = config.endpoint.bindAddr,
+            secretKeyPath = config.endpoint.secretKeyPath,
+        ),
         authPolicy = parts.authPolicy,
         appServerLinks = ::serveIrohCarrierLink,
         pairingService = parts.pairingService,

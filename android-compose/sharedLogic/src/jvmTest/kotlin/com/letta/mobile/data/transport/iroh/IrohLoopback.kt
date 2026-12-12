@@ -6,29 +6,53 @@ import computer.iroh.Endpoint
 import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
 import computer.iroh.presetMinimal
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /*
- * The live Iroh suites dial real QUIC on this machine and nothing else: no relay, no address
- * lookup, no internet. A host binds with relays disabled and advertises its direct addresses in
- * its ticket; a test-owned endpoint binds the minimal preset (no n0 address lookup) with relays
- * disabled, and is only dialed once it reports a direct address, so a dial never falls back to a
- * lookup that needs the internet.
+ * The live Iroh suites dial real QUIC over 127.0.0.1 and nothing else: no relay, no address lookup, no other
+ * interface. Every endpoint binds the loopback interface with relays disabled and no n0 address publishing or lookup
+ * (a host through IrohRelayConfig.Disabled, a test-owned endpoint through the minimal preset), so the only address it
+ * reports is a loopback socket, and it is only dialled once it reports one.
  */
 
-/** The binding of a host [com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint] in a loopback suite. */
-internal fun loopbackHostBinding(): IrohEndpointBinding = IrohEndpointBinding(relayConfig = IrohRelayConfig.Disabled)
+/** The socket every loopback suite endpoint binds: the loopback interface, any free port. */
+internal const val LOOPBACK_ANY_PORT = "127.0.0.1:0"
 
-/** Binds a relay-less, lookup-less endpoint answering [alpns], once it has a direct address. */
+/** The binding of a host [com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint] in a loopback suite. */
+internal fun loopbackHostBinding(): IrohEndpointBinding =
+    IrohEndpointBinding(relayConfig = IrohRelayConfig.Disabled, bindAddr = LOOPBACK_ANY_PORT)
+
+/**
+ * Binds a relay-less, lookup-less endpoint on the loopback interface answering [alpns], once it has a direct address.
+ * An endpoint whose address never comes up is released before the failure reaches the caller, which never held it.
+ */
 internal suspend fun bindLoopbackEndpoint(
     alpns: List<ByteArray> = emptyList(),
     secretKey: ByteArray? = null,
-): Endpoint = Endpoint.bind(
-    EndpointOptions(preset = presetMinimal(), relayMode = RelayMode.disabled(), alpns = alpns, secretKey = secretKey),
-).also { awaitDirectAddresses(it) }
+): Endpoint {
+    val endpoint = Endpoint.bind(
+        EndpointOptions(
+            preset = presetMinimal(),
+            bindAddr = LOOPBACK_ANY_PORT,
+            relayMode = RelayMode.disabled(),
+            alpns = alpns,
+            secretKey = secretKey,
+        ),
+    )
+    var ready = false
+    try {
+        awaitDirectAddresses(endpoint)
+        ready = true
+    } finally {
+        if (!ready) withContext(NonCancellable) { endpoint.release() }
+    }
+    return endpoint
+}
 
 /** The direct addresses [endpoint] reports, waiting until it reports one. */
 internal suspend fun awaitDirectAddresses(endpoint: Endpoint): List<String> = withTimeout(10.seconds) {
@@ -38,4 +62,10 @@ internal suspend fun awaitDirectAddresses(endpoint: Endpoint): List<String> = wi
         direct = endpoint.addr().directAddresses()
     }
     direct
+}
+
+/** Shuts this endpoint down and releases it, ignoring failures. */
+internal suspend fun Endpoint.release() {
+    runCatching { shutdown() }
+    runCatching { close() }
 }

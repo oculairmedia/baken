@@ -13,8 +13,11 @@ import com.letta.mobile.data.node.carrier.NodeLinkClosure
 import com.letta.mobile.data.node.carrier.NodeOpenRequest
 import com.letta.mobile.data.node.carrier.NodeSession
 import com.letta.mobile.data.node.serveIrohCarrierLink
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.loopbackHostBinding
+import com.letta.mobile.data.transport.iroh.release
+import computer.iroh.Endpoint
 import java.util.UUID
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,21 +32,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import org.junit.Assume.assumeTrue
 
 /**
  * A [NodeSession] over [IrohNodeCarrier] against an Iroh host as it runs ([IrohNodeEndpoint], serving its accepted
  * connections as Iroh carrier links): the carrier changes no frame, so the host accepts the session's `auth`,
  * answers `admin_rpc` on call lanes, refuses a wrong token, and sees a detach as an ordinary close.
  *
- * Live QUIC, so opt-in: `./gradlew :sharedLogic:jvmTest -DrunIrohLiveE2E=true --tests '<this class>'`.
+ * Real QUIC over 127.0.0.1 only: the host and the shell both bind the loopback interface with relays disabled and no n0
+ * address publishing or lookup, and the shell dials the loopback socket the host's ticket names, so it runs in the
+ * default `:sharedLogic:jvmTest`.
  */
 class IrohNodeCarrierCompatibilityTest {
-    @BeforeTest
-    fun requireOptIn() {
-        assumeTrue("Live Iroh requires -DrunIrohLiveE2E=true", System.getProperty("runIrohLiveE2E") == "true")
-    }
-
     @Test
     fun aNodeSessionOverTheIrohCarrierTalksToAnExistingHostUnchanged() = onHost { host, carrier, scope ->
         val address = NodeAddress("iroh://${host.ticketString()}")
@@ -76,21 +75,23 @@ class IrohNodeCarrierCompatibilityTest {
     private fun onHost(body: suspend (IrohNodeEndpoint, IrohNodeCarrier, CoroutineScope) -> Unit) = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val host = IrohNodeEndpoint(
+            binding = loopbackHostBinding(),
             appServerLinks = ::serveIrohCarrierLink,
             scope = scope,
             authPolicy = IrohAuthPolicy.BearerToken(TOKEN),
         )
         HealthAdminHandlers.register(host.adminRpcRouter, FakeAppServerController())
-        val shell = bindLoopbackEndpoint()
+        var shell: Endpoint? = null
         try {
             withTimeout(TEST_TIMEOUT) {
+                val client = bindLoopbackEndpoint().also { shell = it }
                 host.create()
                 host.start(FakeAppServerController())
-                body(host, IrohNodeCarrier(shell, scope, connectTimeout = DIAL_TIMEOUT), scope)
+                body(host, IrohNodeCarrier(client, scope, connectTimeout = DIAL_TIMEOUT), scope)
             }
         } finally {
             withTimeoutOrNull(TEARDOWN_TIMEOUT) {
-                shell.release()
+                shell?.release()
                 host.shutdown()
             }
             scope.cancel()

@@ -4,41 +4,28 @@ import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
 import com.letta.mobile.data.transport.iroh.IrohDiagnostics
+import com.letta.mobile.data.transport.iroh.awaitDirectAddresses
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.release
 import computer.iroh.Endpoint
-import computer.iroh.EndpointOptions
-import computer.iroh.RelayMode
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 
-/** Binds a relay-less Iroh endpoint for a loopback test, optionally answering [alpns]. */
-internal suspend fun bindLoopbackEndpoint(alpns: List<ByteArray> = emptyList()): Endpoint =
-    Endpoint.bind(EndpointOptions(relayMode = RelayMode.disabled(), alpns = alpns))
+/*
+ * Every endpoint here binds through the loopback suites' bindLoopbackEndpoint: the loopback interface, relays disabled,
+ * the minimal preset (no n0 address lookup or publishing) and a direct address before it is used. A dial names the
+ * peer's loopback sockets only, so nothing leaves 127.0.0.1 and no step waits on a lookup.
+ */
 
-/** Shuts [endpoint] down and releases it, ignoring failures. */
-internal suspend fun Endpoint.release() {
-    runCatching { shutdown() }
-    runCatching { close() }
-}
-
-/** The short dial form of [endpoint] (`<node id hex>@host:port,...`), preferring loopback sockets. */
+/** The short dial form of [endpoint] (`<node id hex>@127.0.0.1:port`): its loopback sockets, which it must report. */
 internal suspend fun shortAddress(endpoint: Endpoint, nodeHex: String = IrohDiagnostics.endpointIdHex(endpoint.id())): NodeAddress {
-    val sockets = withTimeout(10.seconds) {
-        var direct = endpoint.addr().directAddresses()
-        while (direct.isEmpty()) {
-            delay(50.milliseconds)
-            direct = endpoint.addr().directAddresses()
-        }
-        direct
-    }
+    val sockets = awaitDirectAddresses(endpoint)
     val loopback = sockets.filter { it.startsWith("127.") || it.startsWith("[::1]") }
-    return NodeAddress("$nodeHex@${loopback.ifEmpty { sockets }.joinToString(",")}")
+    check(loopback.isNotEmpty()) { "a loopback suite endpoint reports no loopback socket, only $sockets" }
+    return NodeAddress("$nodeHex@${loopback.joinToString(",")}")
 }
 
 /**

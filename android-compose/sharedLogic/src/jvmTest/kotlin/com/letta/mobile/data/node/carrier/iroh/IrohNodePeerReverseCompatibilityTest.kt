@@ -8,7 +8,9 @@ import com.letta.mobile.data.node.carrier.NodePeerLink
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
 import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
-import kotlin.test.BeforeTest
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.release
+import computer.iroh.Endpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -35,7 +37,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.junit.Assume.assumeTrue
 
 /**
  * The other direction of [IrohNodeCarrierCompatibilityTest]: today's client, [IrohAppServerTransport], unchanged,
@@ -45,25 +46,23 @@ import org.junit.Assume.assumeTrue
  * `admin_rpc_stream` frames arrive before its response and whose early stop reaches the node as `admin_rpc_cancel`
  * carrying the call's `request_id`, followed by the finished send half.
  *
- * Live QUIC, so opt-in: `./gradlew :sharedLogic:jvmTest -DrunIrohLiveE2E=true --tests '<this class>'`.
+ * Real QUIC over 127.0.0.1 only (both ends bind the loopback interface, relays disabled, no address lookup), so it runs
+ * in the default `:sharedLogic:jvmTest`.
  */
 class IrohNodePeerReverseCompatibilityTest {
-    @BeforeTest
-    fun requireOptIn() {
-        assumeTrue("Live Iroh requires -DrunIrohLiveE2E=true", System.getProperty("runIrohLiveE2E") == "true")
-    }
-
     @Test
     fun todaysClientTalksToTheCarriersNodeEndUnchanged() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val node = ScriptedLegacyPeerNode()
-        val host = IrohLoopbackNode.start(node, scope)
-        val shell = bindLoopbackEndpoint()
+        var host: IrohLoopbackNode? = null
+        var shell: Endpoint? = null
         try {
             withTimeout(TEST_TIMEOUT) {
+                val started = IrohLoopbackNode.start(node, scope).also { host = it }
+                val client = bindLoopbackEndpoint().also { shell = it }
                 val transport = IrohAppServerTransport(
-                    endpoint = shell,
-                    remoteAddr = host.endpoint.addr(),
+                    endpoint = client,
+                    remoteAddr = started.endpoint.addr(),
                     alpn = IrohAppServerTransportAdapter.DEFAULT_ALPN,
                     scope = scope,
                     appToolRelay = null,
@@ -74,8 +73,8 @@ class IrohNodePeerReverseCompatibilityTest {
             }
         } finally {
             withTimeoutOrNull(TEARDOWN_TIMEOUT) {
-                shell.release()
-                host.stop()
+                shell?.release()
+                host?.stop()
             }
             scope.cancel()
         }
