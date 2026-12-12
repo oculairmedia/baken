@@ -86,7 +86,7 @@ class ActiveTurnCoordinator(
     fun progress(turn: ActiveTurnIdentity, openTools: Map<String, String>? = null, subagentCount: Int? = null) {
         synchronized(lock) {
             require(subagentCount == null || subagentCount >= 0)
-            if (!active(turn)) return
+            if (!state.value.isActive(turn, deleted)) return
             if (openTools != null) {
                 tools.keys.retainAll(openTools.keys)
                 tools.putAll(openTools)
@@ -99,7 +99,7 @@ class ActiveTurnCoordinator(
     /** Bind the exact request to transport validation, not an offline enqueue. */
     fun awaitApproval(turn: ActiveTurnIdentity, approval: ActiveTurnApproval) {
         synchronized(lock) {
-            if (!active(turn) || !requests.register(approval)) return
+            if (!state.value.isActive(turn, deleted) || !requests.register(approval)) return
             tools.getOrPut(approval.toolCallId.value) { null }
             publish(state.value.copy(phase = ActiveTurnPhase.AwaitingInput), ActiveTurnBoundary.Progress)
         }
@@ -115,7 +115,7 @@ class ActiveTurnCoordinator(
         try {
             val accepted = captured.second.submit(answer)
             return synchronized(lock) {
-                if (!active(captured.first)) return@synchronized false
+                if (!state.value.isActive(captured.first, deleted)) return@synchronized false
                 if (!accepted) return@synchronized false
                 // A detach cleared the request while it was out: the host has the answer, the reopened turn shows what it reports.
                 if (attachment != captured.third) return@synchronized true
@@ -142,7 +142,7 @@ class ActiveTurnCoordinator(
         val requestedAt = now()
         val attached = synchronized(lock) {
             require(operationKey.isNotBlank())
-            if (!active(turn) || !operations.add(operationKey)) return
+            if (!state.value.isActive(turn, deleted) || !operations.add(operationKey)) return
             if (state.value.phase == ActiveTurnPhase.Cancelling) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
                 return
@@ -186,7 +186,7 @@ class ActiveTurnCoordinator(
      */
     fun detach(turn: ActiveTurnIdentity) {
         synchronized(lock) {
-            if (!active(turn)) return
+            if (!state.value.isActive(turn, deleted)) return
             clearDetails()
             attachment += 1
             detached = turn
@@ -208,7 +208,7 @@ class ActiveTurnCoordinator(
     }
 
     private fun cancelling(turn: ActiveTurnIdentity, attached: Long): Boolean =
-        attachment == attached && active(turn) && state.value.phase == ActiveTurnPhase.Cancelling
+        attachment == attached && state.value.isActive(turn, deleted) && state.value.phase == ActiveTurnPhase.Cancelling
 
     /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
     private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {
@@ -229,11 +229,6 @@ class ActiveTurnCoordinator(
         }
         publish(state.value.copy(runId = turn.runId, turnId = turn.turnId), ActiveTurnBoundary.Terminal)
         if (applies && kind == ActiveTurnTerminalKind.Deleted) delete()
-    }
-
-    private fun active(turn: ActiveTurnIdentity): Boolean {
-        if (deleted) return false
-        return state.value.matches(turn) && state.value.phase != ActiveTurnPhase.Idle
     }
 
     private fun clearDetails() {
@@ -289,6 +284,9 @@ private class ActiveTurnRequests {
         resolved.clear()
     }
 }
+
+private fun ActiveTurnState.isActive(turn: ActiveTurnIdentity, deleted: Boolean): Boolean =
+    !deleted && matches(turn) && phase != ActiveTurnPhase.Idle
 
 private fun ActiveTurnState.matches(turn: ActiveTurnIdentity): Boolean = runId == turn.runId && turnId == turn.turnId
 
