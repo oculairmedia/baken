@@ -671,7 +671,7 @@ class IrohNodeConnection internal constructor(
                 }
                 in TeleportWire.COMMAND_TYPES -> ifAuthorized(requestId) {
                     ifCapable(requestId, IrohPeerCapabilities.forProtocolCommand(type.orEmpty())) {
-                        answerTeleport(type.orEmpty(), requestId, frameJson)
+                        answerTeleport(type.orEmpty(), requestId?.let { JsonPrimitive(it) }, frameJson)
                     }
                 }
                 else -> """{"type":"error","message":"Unknown command type: $type"}"""
@@ -691,7 +691,7 @@ class IrohNodeConnection internal constructor(
      * that does not fit its declaration is answered with an error carrying its [requestId] (T-6), so the client can
      * match it, and never with any of the frame's text.
      */
-    private suspend fun answerTeleport(type: String, requestId: String?, frameJson: String): String? {
+    private suspend fun answerTeleport(type: String, requestId: JsonPrimitive?, frameJson: String): String? {
         val command = try {
             TeleportWire.decodeCommand(frameJson)
         } catch (_: SerializationException) {

@@ -50,9 +50,7 @@ internal data class TeleportRuntimeScope(
 )
 
 /** One teleport (contract W-5): the agent, the conversation and the teleport id; the acting user is not part of it. */
-internal data class TeleportKey(val agentId: String, val conversationId: String, val teleportId: String) {
-    constructor(runtime: TeleportRuntimeScope, teleportId: String) : this(runtime.agentId, runtime.conversationId, teleportId)
-}
+internal data class TeleportKey(val agentId: String, val conversationId: String, val teleportId: String)
 
 /** `TeleportRequestCommand.target`: [deviceId] is the target node's identity; [connectionId] is only a route hint. */
 @Serializable
@@ -87,7 +85,7 @@ internal data class TeleportRequest(
     val target: TeleportTarget,
 ) : TeleportCommand {
     /** The teleport this request names. */
-    val key: TeleportKey get() = TeleportKey(runtime, teleportId)
+    val key: TeleportKey get() = TeleportKey(runtime.agentId, runtime.conversationId, teleportId)
 }
 
 /** `TeleportFailedCommand`: the teleport [teleportId] cannot finish; the source resumes the conversation. */
@@ -100,7 +98,7 @@ internal data class TeleportFailed(
     val error: String,
 ) : TeleportCommand {
     /** The teleport this failure names. */
-    val key: TeleportKey get() = TeleportKey(runtime, teleportId)
+    val key: TeleportKey get() = TeleportKey(runtime.agentId, runtime.conversationId, teleportId)
 }
 
 /** `TeleportProtocolMessage`: what the node answers. */

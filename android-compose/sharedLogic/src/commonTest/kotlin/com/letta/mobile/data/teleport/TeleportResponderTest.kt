@@ -87,7 +87,7 @@ class TeleportResponderTest {
             refused,
         )
         assertEquals(true, (moved as TeleportReady).success)
-        assertEquals(listOf(TeleportKey(held, "tp-2")), executor.runs)
+        assertEquals(listOf(TeleportKey(held.agentId, held.conversationId, "tp-2")), executor.runs)
     }
 
     @Test
@@ -101,7 +101,7 @@ class TeleportResponderTest {
 
         assertEquals(first, replay, "the node no longer holds the scope, yet the replay learns how tp-1 ended")
         assertEquals(TeleportResponder.UNSUPPORTED, (another as TeleportReady).error, "a new key is still subject to T-1")
-        assertEquals(listOf(TeleportKey(held, "tp-1")), executor.runs)
+        assertEquals(listOf(TeleportKey(held.agentId, held.conversationId, "tp-1")), executor.runs)
     }
 
     @Test
@@ -110,7 +110,8 @@ class TeleportResponderTest {
             JsonObject(emptyMap()), "tp-1", held, success = true, activeTurn = true, mode = "standard",
             continuation = JsonObject(mapOf("approvals" to JsonArray(emptyList()))),
         )
-        val responder = TeleportResponder(AfterTheMoveExecutor(TeleportKey(held, "tp-1"), outcome))
+        val key = TeleportKey(held.agentId, held.conversationId, "tp-1")
+        val responder = TeleportResponder(AfterTheMoveExecutor(key, outcome))
 
         assertEquals(outcome, responder.answer(TeleportRequest("r1", "tp-1", held, target)))
         assertEquals(
