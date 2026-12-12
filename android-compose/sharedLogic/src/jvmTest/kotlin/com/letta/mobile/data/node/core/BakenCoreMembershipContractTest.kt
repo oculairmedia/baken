@@ -3,16 +3,23 @@ package com.letta.mobile.data.node.core
 import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.GrantRequest
 import com.letta.mobile.core.ffi.InProcessNetwork
 import com.letta.mobile.core.ffi.MemberPreset
+import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.RevokeRequest
+import com.letta.mobile.core.ffi.RotateRequest
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signGenesisOp
+import com.letta.mobile.core.ffi.signGrant
+import com.letta.mobile.core.ffi.signRevoke
+import com.letta.mobile.core.ffi.signRotate
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
 import java.io.File
@@ -24,6 +31,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -50,6 +59,11 @@ class BakenCoreMembershipContractTest {
         fixture("membership-eval-v1.json").objects("cases").single { it.text("name") == "genesis_and_phone" }
     }
     private val constellation by lazy { vectors.text("constellation") }
+    private val contracts: File by lazy {
+        generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .first { File(it, "scripts/ci/check-wire-contracts.py").isFile }
+            .resolve("docs/reference/contracts")
+    }
 
     @BeforeTest
     fun requireLibrary() {
@@ -125,6 +139,67 @@ class BakenCoreMembershipContractTest {
         }
     }
 
+    /**
+     * The revoke, grant and rotate signers, called through the Kotlin bindings as ffi-v1's signer
+     * fixture describes, reproduce the shared vectors exactly; a core holding the five ops
+     * evaluates every one of them.
+     */
+    @Test
+    fun theRevokeGrantAndRotateSignersReproduceTheSharedVectors() = runBlocking {
+        val calls = read(contracts.resolve("ffi/ffi-v1-signers.json")).objects("calls").associateBy { it.text("signer") }
+        val grant = calls.getValue("sign_grant")
+        val grantRequest = grant.request()
+        val signedGrant = signGrant(
+            seed(grant.text("issuer")),
+            GrantRequest(
+                constellation = constellation,
+                parents = grant.parents(),
+                subject = publicKey(grantRequest.text("subject")),
+                capsAdd = grantRequest.getValue("caps_add").texts(),
+                capsRemove = grantRequest.getValue("caps_remove").texts(),
+                tsMs = grantRequest.text("ts_ms").toULong(),
+            ),
+        )
+        val revoke = calls.getValue("sign_revoke")
+        val revokeRequest = revoke.request()
+        val signedRevoke = signRevoke(
+            seed(revoke.text("issuer")),
+            RevokeRequest(
+                constellation = constellation,
+                parents = revoke.parents(),
+                subject = publicKey(revokeRequest.text("subject")),
+                reason = revokeRequest.text("reason"),
+                tsMs = revokeRequest.text("ts_ms").toULong(),
+            ),
+        )
+        val rotate = calls.getValue("sign_rotate")
+        val signedRotate = signRotate(
+            seed(rotate.text("issuer")),
+            seed(rotate.text("new_key")),
+            RotateRequest(constellation, rotate.parents(), rotate.request().text("ts_ms").toULong()),
+        )
+        listOf(grant to signedGrant, revoke to signedRevoke, rotate to signedRotate).forEach { (call, signed) ->
+            assertSignedVector(signed, call.text("vector"))
+        }
+
+        val earlier = listOf("genesis", "add").map { operations.getValue(it).text("envelope").hexToByteArray() }
+        val membership = readMembership("signers", earlier + listOf(signedGrant.envelope, signedRevoke.envelope, signedRotate.envelope))
+        val members = membership.members.associateBy { it.nodeId }
+        assertEquals(listOf(signedRotate.opId), membership.heads)
+        assertEquals(MemberStatus.REVOKED, members.getValue(publicKey("N3")).status)
+        assertEquals(MemberStatus.ROTATED, members.getValue(publicKey("N2")).status)
+        assertEquals(publicKey("N4"), members.getValue(publicKey("N2")).rotatedTo)
+        val rotated = members.getValue(publicKey("N4")).capabilities
+        assertTrue("node.execute" in rotated && "approve" !in rotated, rotated.toString())
+    }
+
+    private fun JsonObject.request() = getValue("request").jsonObject
+
+    private fun JsonObject.parents() =
+        request().getValue("parents").jsonArray.map { operations.getValue(it.jsonPrimitive.content).text("op_id") }
+
+    private fun JsonElement.texts() = jsonArray.map { it.jsonPrimitive.content }
+
     private fun signGenesis(op: JsonObject): SignedMembershipOp {
         assertEquals("preset:first_device", op.text("caps_add"))
         val request = GenesisRequest(
@@ -190,9 +265,7 @@ class BakenCoreMembershipContractTest {
 
     private fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }
 
-    private fun fixture(name: String): JsonObject {
-        val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
-            .first { File(it, "scripts/ci/check-wire-contracts.py").isFile }
-        return Json.parseToJsonElement(File(root, "docs/reference/contracts/membership/$name").readText()).jsonObject
-    }
+    private fun fixture(name: String): JsonObject = read(contracts.resolve("membership/$name"))
+
+    private fun read(file: File): JsonObject = Json.parseToJsonElement(file.readText()).jsonObject
 }

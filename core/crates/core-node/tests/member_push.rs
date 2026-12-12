@@ -1,0 +1,360 @@
+//! `baken/member/1` admission (membership-v1 7.4, node-v1 N-3, N-4, N-7): a joiner a peer refuses
+//! pushes its proof and is admitted; a non-member's push without a proof, or past the push budget,
+//! is refused and nothing it carried is stored; a tombstoned id is refused before any handler
+//! runs; a member's push is still taken whole.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use core_carrier::in_process::{InProcessCarrier, InProcessNetwork};
+use core_carrier::{AppClose, Carrier, CarrierError, LinkClosure, NodeAddr, VerifiedPeer};
+use core_membership::proof::ProofError;
+use core_membership::{
+    CatalogRoot, MembershipLog, Op, OpHeader, OpId, OpPayload, Preset, PushLimits, SignedOp,
+    proof_bundle,
+};
+use core_node::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush};
+use core_node::{
+    AgentRuntime, AppServerEndpoint, Node, NodeConfig, Quiesce, RuntimeError, RuntimeHost,
+    RuntimeInfo,
+};
+use core_proto::closure::Closure;
+use core_proto::crypto::NodeKey;
+use core_proto::{AgentId, NodeId};
+use core_store::{MemoryStore, Store};
+
+struct IdleHost;
+
+#[async_trait]
+impl RuntimeHost for IdleHost {
+    fn info(&self) -> RuntimeInfo {
+        RuntimeInfo::default()
+    }
+    async fn start(&self, _: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
+        Err(RuntimeError::NotRunning)
+    }
+    async fn stop(&self, _: &AgentId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+    async fn quiesce(&self, _: &AgentId, _: Duration) -> Result<Quiesce, RuntimeError> {
+        Ok(Quiesce::Idle)
+    }
+    async fn checkpoint(&self, _: &AgentId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+    async fn abort_turn(&self, _: &AgentId) -> Result<(), RuntimeError> {
+        Ok(())
+    }
+    fn endpoint(&self) -> Option<AppServerEndpoint> {
+        None
+    }
+}
+
+/// Node 1 is the genesis admin, node 2 the receiving peer, node 3 the joiner, node 9 a stranger.
+const ADMIN: u8 = 1;
+const PEER: u8 = 2;
+const JOINER: u8 = 3;
+const STRANGER: u8 = 9;
+
+fn key(n: u8) -> NodeKey {
+    NodeKey::from_seed(&[n; 32])
+}
+
+fn id(n: u8) -> NodeId {
+    key(n).node_id()
+}
+
+/// A constellation built op by op, each op issued by the admin over the previous one.
+struct Chain {
+    ops: Vec<SignedOp>,
+}
+
+impl Chain {
+    fn genesis() -> Self {
+        let genesis = SignedOp::sign(
+            &Op {
+                header: OpHeader {
+                    constellation: None,
+                    issuer: id(ADMIN),
+                    parents: BTreeSet::new(),
+                    ts_ms: 1,
+                },
+                payload: OpPayload::Genesis {
+                    caps: Preset::FirstDevice.capabilities(),
+                    name: None,
+                    label: None,
+                    catalog_root: CatalogRoot([0; 16]),
+                },
+                extensions: BTreeMap::new(),
+            },
+            &key(ADMIN),
+        )
+        .expect("genesis");
+        Self { ops: vec![genesis] }
+    }
+
+    fn constellation(&self) -> OpId {
+        self.ops[0].id()
+    }
+
+    fn then(&mut self, payload: OpPayload) -> &mut Self {
+        let parent = self.ops.last().expect("genesis").id();
+        let op = SignedOp::sign(
+            &Op {
+                header: OpHeader {
+                    constellation: Some(self.constellation()),
+                    issuer: id(ADMIN),
+                    parents: BTreeSet::from([parent]),
+                    ts_ms: 2,
+                },
+                payload,
+                extensions: BTreeMap::new(),
+            },
+            &key(ADMIN),
+        )
+        .expect("op");
+        self.ops.push(op);
+        self
+    }
+
+    fn add(&mut self, n: u8) -> &mut Self {
+        self.then(OpPayload::Add {
+            subject: id(n),
+            caps: Preset::DesktopNode.capabilities(),
+            name: None,
+        })
+    }
+
+    fn revoke(&mut self, n: u8) -> &mut Self {
+        self.then(OpPayload::Revoke {
+            subject: id(n),
+            reason: None,
+        })
+    }
+
+    fn first(&self, count: usize) -> Vec<SignedOp> {
+        self.ops[..count].to_vec()
+    }
+
+    fn envelopes(&self) -> Vec<Vec<u8>> {
+        self.ops.iter().map(SignedOp::envelope).collect()
+    }
+}
+
+/// Genesis, the peer's add, then the joiner's add.
+fn joiner_chain() -> Chain {
+    let mut chain = Chain::genesis();
+    chain.add(PEER).add(JOINER);
+    chain
+}
+
+/// One test's nodes: their scratch directory and the in-process network they share.
+struct Bench {
+    root: tempfile::TempDir,
+    network: InProcessNetwork,
+}
+
+impl Bench {
+    fn new() -> Self {
+        Self {
+            root: tempfile::tempdir().expect("tempdir"),
+            network: InProcessNetwork::new(),
+        }
+    }
+
+    /// Starts node `n` holding `ops`, whose first is the genesis, and serves it on the network.
+    async fn start(&self, n: u8, ops: Vec<SignedOp>) -> Node<MemoryStore> {
+        let dir = self.root.path().join(format!("node{n}"));
+        std::fs::create_dir_all(dir.join("backend")).expect("backend");
+        let constellation = ops[0].id();
+        let mut config = NodeConfig::new(
+            Arc::new(key(n)),
+            dir.join("backend"),
+            dir.join("data"),
+            constellation,
+            ops,
+        );
+        config.tick = Duration::from_millis(100);
+        let node = Node::start(
+            config,
+            Arc::new(MemoryStore::new()),
+            Arc::new(self.carrier(n)),
+            Arc::new(IdleHost),
+        )
+        .await
+        .expect("start node");
+        self.network.serve(id(n), node.protocols());
+        node
+    }
+
+    /// A raw carrier dialling as node `n`.
+    fn carrier(&self, n: u8) -> InProcessCarrier {
+        self.network.carrier(VerifiedPeer::Node(id(n)))
+    }
+}
+
+/// The ops the node's store holds.
+fn stored(node: &Node<MemoryStore>) -> usize {
+    node.store().read(|txn| txn.ops()).expect("read ops").len()
+}
+
+async fn eventually(what: &str, mut check: impl FnMut() -> bool) {
+    for _ in 0..200 {
+        if check() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("timed out waiting for {what}");
+}
+
+/// Checks `check` holds now and for a while after: a refused push must change nothing, not merely
+/// change nothing yet.
+async fn stays(what: &str, mut check: impl FnMut() -> bool) {
+    for _ in 0..10 {
+        assert!(check(), "{what}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+fn push_of(envelopes: Vec<Vec<u8>>) -> Vec<u8> {
+    MemberPush {
+        heads: Vec::new(),
+        envelopes,
+    }
+    .encode()
+}
+
+fn refused(result: &Result<(), CarrierError>) -> bool {
+    matches!(result, Err(CarrierError::Closed(LinkClosure::App(close)))
+        if *close == AppClose::from(Closure::PEER_NOT_ALLOWED))
+}
+
+async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool {
+    let dialled = carrier.dial_stream(target, LOG_ALPN).await.map(drop);
+    refused(&dialled)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
+    let bench = Bench::new();
+    let chain = joiner_chain();
+    // The peer has not heard of the joiner's add; the joiner holds it.
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let joiner = bench.start(JOINER, chain.first(3)).await;
+    assert!(!peer.membership().view().is_member(&id(JOINER)));
+
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+
+    eventually("the peer admits the joiner from its proof", || {
+        peer.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert_eq!(stored(&peer), 3, "the joiner's add is stored");
+    let stranger = bench.carrier(JOINER);
+    assert!(!log_dial_refused(&stranger, &NodeAddr::new(id(PEER))).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_strangers_proof_push_is_accepted_before_the_dial_returns() {
+    let bench = Bench::new();
+    let chain = joiner_chain();
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let joiner = bench.carrier(JOINER);
+    let target = NodeAddr::new(id(PEER));
+    assert!(log_dial_refused(&joiner, &target).await);
+
+    let mut log = MembershipLog::new(chain.constellation());
+    for op in &chain.ops {
+        log.insert(op.clone()).expect("insert");
+    }
+    let proof = proof_bundle(&log, &id(JOINER), PushLimits::default()).expect("proof");
+    wire::send_one(&joiner, &target, MEMBER_ALPN, push_of(proof))
+        .await
+        .expect("the push is taken");
+
+    assert!(peer.membership().view().is_member(&id(JOINER)));
+    assert_eq!(stored(&peer), 3);
+    assert!(!log_dial_refused(&joiner, &target).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_strangers_push_without_a_proof_is_refused_and_nothing_is_stored() {
+    let bench = Bench::new();
+    let chain = joiner_chain();
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let stranger = bench.carrier(STRANGER);
+    let target = NodeAddr::new(id(PEER));
+
+    // Valid ops, but they admit node 3, not the pusher.
+    wire::send_one(&stranger, &target, MEMBER_ALPN, push_of(chain.envelopes()))
+        .await
+        .expect("the stream is admitted");
+
+    stays("the refused push stores nothing", || {
+        stored(&peer) == 2 && !peer.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert!(log_dial_refused(&stranger, &target).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_push_past_the_budget_is_refused_and_a_members_is_taken_whole() {
+    let bench = Bench::new();
+    // Genesis, the peer's add, 63 other adds, then the joiner's add: a 66-op proof, past the
+    // 64-op budget.
+    let mut chain = Chain::genesis();
+    chain.add(PEER);
+    for n in 10..=72 {
+        chain.add(n);
+    }
+    chain.add(JOINER);
+    let mut log = MembershipLog::new(chain.constellation());
+    for op in &chain.ops {
+        log.insert(op.clone()).expect("insert");
+    }
+    assert_eq!(
+        proof_bundle(&log, &id(JOINER), PushLimits::default()),
+        Err(ProofError::TooLarge)
+    );
+    let peer = bench.start(PEER, chain.first(2)).await;
+    let target = NodeAddr::new(id(PEER));
+
+    let joiner = bench.carrier(JOINER);
+    wire::send_one(&joiner, &target, MEMBER_ALPN, push_of(chain.envelopes()))
+        .await
+        .expect("the stream is admitted");
+    stays("the over-budget push stores nothing", || {
+        stored(&peer) == 2 && !peer.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert!(log_dial_refused(&joiner, &target).await);
+
+    // The same ops from the admin, a member, are taken whole.
+    let admin = bench.carrier(ADMIN);
+    wire::send_one(&admin, &target, MEMBER_ALPN, push_of(chain.envelopes()))
+        .await
+        .expect("the member's push is taken");
+    assert_eq!(stored(&peer), chain.ops.len());
+    assert!(peer.membership().view().is_member(&id(JOINER)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_revoked_node_is_refused_on_the_membership_protocol_and_the_log() {
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    chain.revoke(JOINER);
+    let peer = bench.start(PEER, chain.ops.clone()).await;
+    let revoked = bench.carrier(JOINER);
+    let target = NodeAddr::new(id(PEER));
+
+    let pushed = wire::send_one(&revoked, &target, MEMBER_ALPN, push_of(chain.envelopes())).await;
+    assert!(refused(&pushed), "{pushed:?}");
+    assert!(log_dial_refused(&revoked, &target).await);
+    assert_eq!(stored(&peer), chain.ops.len());
+}

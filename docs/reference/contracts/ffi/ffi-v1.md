@@ -71,6 +71,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `subscribe_node_events(listener)` | `callbackFlow` | `Stopping`, `ForegroundChanged`, `NetworkChanged` |
 | `InProcessNetwork::new()` | constructor | nodes in one process sharing a network (tests, multi-node processes) |
 | `node_id_of_secret_key`, `sign_genesis_op`, `sign_add_member_op` | functions | membership bootstrap: core-membership's ops, filled in and signed |
+| `sign_revoke`, `sign_grant`, `sign_rotate` | functions (`signRevoke`, `signGrant`, `signRotate`) | the membership changes after bootstrap (§3.1) |
 | `peer_address_to_string(address)`, `peer_address_from_string(text)` | functions (`PeerAddress.toShareText()`, `parsePeerAddress`) | a peer address as one copyable, QR-safe line: `baken-peer:v1:` + unpadded base64url of the JSON `{"id", "direct", "relay"?}`; parsing rejects another prefix, unknown fields and a bad id or `ip:port` (`InvalidArgument`) |
 
 - F-8 `Transport` is `Iroh { bind_addr, relays }` (one endpoint per node; port 0 picks one) or `InProcess { network }`.
@@ -82,6 +83,27 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   boundary from churning with every additive field. The registry, membership, placement and node.info cross as records.
 - F-10 The membership view crosses as a whole snapshot on every change. Membership is small (a handful of devices);
   diffs are for collections that grow, which the catalog and the feed streams will be when they are exported.
+
+### 3.1 Membership signers
+
+Every signer fills in one core-membership op (membership-v1 §3) and signs it with the 32-byte secret key it is given;
+nothing else. It does not check authorization: the evaluator decides whether the op takes effect (membership-v1 §5-6),
+and a signed op reaches the constellation only through `add_membership_ops`. Every non-genesis request carries the
+constellation id and `parents`, the issuer's current heads (`membership_heads()`); ids are lowercase hex.
+
+| Function | Request | Op |
+|---|---|---|
+| `sign_genesis_op(secret_key, GenesisRequest)` | `node_name?`, `label?`, `catalog_root` (16 bytes), `ts_ms` | genesis; the issuer gets the `first_device` capabilities |
+| `sign_add_member_op(issuer_secret_key, AddMemberRequest)` | `constellation`, `parents`, `subject`, `preset` (`MemberPreset`), `name?`, `ts_ms` | add |
+| `sign_revoke(issuer_secret_key, RevokeRequest)` | `constellation`, `parents`, `subject`, `reason?` (at most 256 bytes), `ts_ms` | revoke: the subject is tombstoned for good |
+| `sign_grant(issuer_secret_key, GrantRequest)` | `constellation`, `parents`, `subject`, `caps_add`, `caps_remove` (capability strings), `ts_ms` | grant |
+| `sign_rotate(issuer_secret_key, new_secret_key, RotateRequest)` | `constellation`, `parents`, `ts_ms` | rotate: the issuer moves to the new key, which signs the proof of possession (membership-v1 §3.4) |
+
+- F-10a A key that is not 32 bytes, an id or parent that is not 32 bytes of hex, a capability that is not a capability
+  string, or an op the body rules refuse (a reason or name too long) fails `InvalidArgument`.
+- F-10b Fixture: `ffi-v1-signers.json` beside this file. Called with its requests and test keys, each signer MUST return
+  exactly the op id and envelope of the `membership/membership-ops-v1.json` vector it names, and the five ops together
+  evaluate with no rejection.
 
 ## 4. Threading
 

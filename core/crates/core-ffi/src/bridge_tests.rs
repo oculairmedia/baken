@@ -11,8 +11,8 @@ use crate::{
     AddMemberRequest, AgentRuntimeSpec, CoreError, CoreNode, GenesisRequest, HostError,
     InProcessNetwork, MemberPreset, MemberStatus, MembershipListener, MembershipView, NodeClass,
     NodeEvent, NodeEventListener, NodeOptions, PlatformEvents, PlatformHooks, QuiesceOutcome,
-    RuntimeHost, RuntimeInfo, SignedMembershipOp, Transport, node_id_of_secret_key,
-    sign_add_member_op, sign_genesis_op,
+    RevokeRequest, RuntimeHost, RuntimeInfo, SignedMembershipOp, Transport, node_id_of_secret_key,
+    sign_add_member_op, sign_genesis_op, sign_revoke,
 };
 use async_trait::async_trait;
 
@@ -643,4 +643,96 @@ async fn create_and_move(a: &CoreNode, b: &CoreNode, id_a: &str, id_b: &str) {
         .expect("placed");
     assert_eq!(moved.epoch_n, 2);
     assert_eq!(moved.epoch_claimant, id_b);
+}
+
+/// Waits for a view in which `node` has `status`.
+fn await_status(views: &Receiver<MembershipView>, node: &str, status: MemberStatus) {
+    loop {
+        let view = views
+            .recv_timeout(Duration::from_secs(20))
+            .expect("a membership view in time");
+        if view
+            .members
+            .iter()
+            .any(|member| member.node_id == node && member.status == status)
+        {
+            return;
+        }
+    }
+}
+
+/// B joins through the add A holds; then the admin signs B's revoke with `sign_revoke` over A's
+/// heads and hands it to A at runtime. A tombstones B at once, and B learns its own revocation
+/// over `baken/member/1`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_revoked_at_runtime_is_tombstoned_and_learns_it() {
+    let constellation = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let node = |name: &str, seed: u8, ops: Vec<Vec<u8>>| {
+        CoreNode::new(
+            options(&dir.path().join(name), &constellation.id, ops),
+            Transport::InProcess {
+                network: Arc::clone(&network),
+            },
+            Arc::new(IdleHost),
+            Hooks::new(seed) as Arc<dyn PlatformHooks>,
+        )
+        .expect("node")
+    };
+    let a = node(
+        "a",
+        1,
+        vec![constellation.genesis.clone(), constellation.add.clone()],
+    );
+    let b = node("b", 2, vec![constellation.genesis.clone()]);
+    a.start().await.expect("start a");
+    let id_b = b.start().await.expect("start b");
+    let (sender, views) = channel();
+    let _stream = b
+        .subscribe_membership(Arc::new(Views(Mutex::new(sender))))
+        .expect("subscribe");
+    b.connect(a.address().expect("address"))
+        .await
+        .expect("connect");
+    let joined = tokio::task::spawn_blocking(move || {
+        await_members(&views, 2);
+        views
+    })
+    .await
+    .expect("views");
+
+    let revoke = sign_revoke(
+        vec![1; 32],
+        RevokeRequest {
+            constellation: constellation.id.clone(),
+            parents: a.membership_heads().expect("heads"),
+            subject: id_b.clone(),
+            reason: Some("lost".into()),
+            ts_ms: 3,
+        },
+    )
+    .expect("revoke");
+    assert!(
+        a.add_membership_ops(vec![revoke.envelope.clone()])
+            .await
+            .expect("revoke taken")
+    );
+    let view = a.membership().expect("view");
+    let row = view
+        .members
+        .iter()
+        .find(|member| member.node_id == id_b)
+        .expect("b listed");
+    assert_eq!(row.status, MemberStatus::Revoked);
+    assert!(row.capabilities.is_empty());
+
+    let revoked = id_b.clone();
+    tokio::task::spawn_blocking(move || await_status(&joined, &revoked, MemberStatus::Revoked))
+        .await
+        .expect("b learns its revocation");
+    assert!(b.membership_ops().expect("ops").contains(&revoke));
+
+    a.stop().await.expect("stop a");
+    b.stop().await.expect("stop b");
 }
