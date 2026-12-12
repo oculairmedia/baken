@@ -3448,7 +3448,7 @@ function memoryBatchedReadHelper(execFileSync) {
     "      }\n" +
     "      const size = Number(header[2]);\n" +
     "      const end = eol + 1 + size;\n" +
-    "      if (end >= out.length) return blobs;\n" +
+    "      if (end >= out.length || out[end] !== 10) return blobs;\n" +
     '      if (header[1] === "blob" && size <= 1024 * 1024) found.set(relativePath, out.toString("utf8", eol + 1, end));\n' +
     "      position = end + 1;\n" +
     "    }\n" +
