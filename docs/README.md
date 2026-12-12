@@ -331,6 +331,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/node
 
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
+- [Runtime host v1: a real App Server under the core \(amends node-v1 section 6\)](reference/contracts/node/runtime-host-v1.md)
 
 ### reference/contracts/node-carrier
 

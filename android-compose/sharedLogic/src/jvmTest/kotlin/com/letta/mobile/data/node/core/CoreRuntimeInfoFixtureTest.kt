@@ -1,0 +1,74 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.RuntimeInfo
+import com.letta.mobile.data.node.core.RuntimeHostFixture.countOrNull
+import com.letta.mobile.data.node.core.RuntimeHostFixture.name
+import com.letta.mobile.data.node.core.RuntimeHostFixture.textOrNull
+import com.letta.mobile.data.node.core.RuntimeHostFixture.texts
+import com.letta.mobile.data.node.info.RuntimePatchBootLine
+import com.letta.mobile.data.node.info.RuntimePatchSet
+import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.io.TempDir
+
+/**
+ * runtime-host-v1 RH-9 from the host's side: what a host's letta-code version, boot summary and
+ * model list become in the [RuntimeInfo] the core receives (core-node's fixture test takes it from
+ * there to the parity string and node.info).
+ */
+class CoreRuntimeInfoFixtureTest {
+    @TempDir
+    lateinit var directory: Path
+
+    @Test
+    fun everyHostRowGivesItsRuntimeInfo() {
+        val rows = RuntimeHostFixture.rows("runtime_info").filter { "host" in it }
+        assertTrue(rows.isNotEmpty())
+        for (row in rows) {
+            val host = row.getValue("host").jsonObject
+            val bootSummary = host.textOrNull("boot_summary")
+            val info = CoreRuntimeInfo(
+                lettaCodeVersion = { host.textOrNull("letta_code_version") },
+                patches = RuntimePatchSetSource {
+                    bootSummary?.let(RuntimePatchBootLine::parse) ?: RuntimePatchSet.UNKNOWN
+                },
+                models = { host.texts("models") },
+            ).current()
+
+            val expected = row.getValue("runtime_info").jsonObject
+            assertEquals(
+                RuntimeInfo(
+                    lettaCodeVersion = expected.textOrNull("letta_code_version"),
+                    patchIds = null,
+                    patchesApplied = expected.countOrNull("patches_applied"),
+                    patchesSkipped = expected.countOrNull("patches_skipped"),
+                    models = expected.texts("models"),
+                    patchIdsSha256 = expected.textOrNull("patch_ids_sha256"),
+                ),
+                info,
+                row.name,
+            )
+        }
+    }
+
+    @Test
+    fun theInstalledPackageNamesTheVersion() {
+        val packageDir = directory.resolve("node_modules/@letta-ai/letta-code").createDirectories()
+        val packageJson = packageDir.resolve("package.json")
+        packageJson.writeText("""{"name": "@letta-ai/letta-code", "version": "0.34.70", "bin": {"letta": "letta.js"}}""")
+
+        assertEquals("0.34.70", CoreRuntimeInfo.packageVersion(packageJson.toFile()))
+        assertNull(CoreRuntimeInfo.packageVersion(packageDir.resolve("missing.json").toFile()))
+        packageJson.writeText("""{"version": 34}""")
+        assertNull(CoreRuntimeInfo.packageVersion(packageJson.toFile()))
+        packageJson.writeText("not json")
+        assertNull(CoreRuntimeInfo.packageVersion(packageJson.toFile()))
+    }
+}

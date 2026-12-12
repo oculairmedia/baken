@@ -1,7 +1,6 @@
 package com.letta.mobile.desktop.core
 
 import com.letta.mobile.core.ffi.RuntimeHost
-import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.core.CoreSliceLauncher
 import com.letta.mobile.data.node.core.LocalAppServerRuntimeHost
@@ -13,14 +12,16 @@ import java.io.File
 
 /**
  * The desktop's bindings for the core slice: its Iroh identity, the bundled App Server with its
- * tracked turns, and a store under the home directory.
+ * tracked turns, backend directory and what its letta-code reports, and a store under the home
+ * directory. The slice starts no agents; its host would refuse one on any other directory.
  */
 internal object DesktopCoreSliceLauncher : CoreSliceLauncher() {
     override fun keys(): IrohSecretKeyStore = IrohSecretKeyStore { DesktopIrohIdentity.loadOrCreate() }
 
     override fun host(): RuntimeHost = LocalAppServerRuntimeHost(
         DesktopLocalRuntimeHost.appServer,
-        runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList()) },
+        runtimeInfo = DesktopCoreRuntime.info::current,
+        launchBackendDir = DesktopCoreRuntime::backendDir,
         turns = TrackedRuntimeTurnControl(DesktopLocalAppServerClientRegistry.turns),
     )
 

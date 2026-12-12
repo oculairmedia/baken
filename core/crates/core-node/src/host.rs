@@ -1,14 +1,16 @@
 //! The runtime host: how a node supervises letta-code. Kotlin implements it on phones and the
 //! desktop app; a Rust process supervisor can implement it on headless nodes. The node never talks
 //! to letta-code's internals: it starts and stops the runtime for an agent, asks it to quiesce and
-//! to commit memory before a checkpoint, and reads its files through the projection.
+//! to confirm it is settled before a checkpoint, and reads its files through the projection
+//! (runtime-host-v1).
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use core_proto::AgentId;
+use core_store::BindingKey;
 use thiserror::Error;
 
 /// Where letta-code's App Server listens for this node's shells.
@@ -29,6 +31,8 @@ pub struct RuntimeInfo {
     pub patches_applied: Option<(u32, u32)>,
     /// The model handles `model.list` shows by default.
     pub models: Vec<String>,
+    /// The boot summary's `ids_sha256`, for a host that sees the loader's digest but not the ids.
+    pub patch_ids_sha256: Option<String>,
 }
 
 /// Starting the runtime for one agent.
@@ -40,8 +44,59 @@ pub struct AgentRuntime {
     pub backend_dir: PathBuf,
     /// The node's hooks directory for memfs (`core.hooksPath`, I3).
     pub hooks_dir: PathBuf,
-    /// Node-local environment from the bindings (I2, I5): never replicated.
+    /// Node-local environment from the bindings (I2, I5): never replicated. Built by
+    /// [`runtime_env`] (runtime-host-v1 RH-12).
     pub env: BTreeMap<String, String>,
+}
+
+/// The variable naming letta-code's local backend directory.
+pub const ENV_BACKEND_DIR: &str = "LETTA_LOCAL_BACKEND_DIR";
+/// The variable carrying the node's model-profile bindings in letta-code's bindings-file format.
+pub const ENV_MODEL_PROFILE_BINDINGS: &str = "BAKEN_MODEL_PROFILE_BINDINGS";
+/// The variable carrying the node's workspace paths by workspace id.
+pub const ENV_WORKSPACE_PATHS: &str = "BAKEN_WORKSPACE_PATHS";
+
+const PROFILE_PREFIX: &str = "profile/";
+
+/// The environment the runtime must have to serve an agent on this node (runtime-host-v1 RH-12):
+/// the backend directory always, and the model-profile and workspace bindings as compact JSON
+/// objects with sorted keys when there are any. The hooks directory travels as
+/// [`AgentRuntime::hooks_dir`].
+#[must_use]
+pub fn runtime_env(
+    backend_dir: &Path,
+    bindings: &[(BindingKey, String)],
+) -> BTreeMap<String, String> {
+    let mut profiles = BTreeMap::new();
+    let mut workspaces = BTreeMap::new();
+    for (key, value) in bindings {
+        match key {
+            BindingKey::ModelProfile(name) => {
+                let id = name.strip_prefix(PROFILE_PREFIX).unwrap_or(name);
+                profiles.insert(id.to_owned(), serde_json::json!({ "handle": value }));
+            }
+            BindingKey::WorkspacePath(id) => {
+                workspaces.insert(id.clone(), serde_json::Value::String(value.clone()));
+            }
+            BindingKey::HooksDir => {}
+        }
+    }
+    let mut env = BTreeMap::from([(
+        ENV_BACKEND_DIR.to_owned(),
+        backend_dir.to_string_lossy().into_owned(),
+    )]);
+    for (name, map) in [
+        (ENV_MODEL_PROFILE_BINDINGS, profiles),
+        (ENV_WORKSPACE_PATHS, workspaces),
+    ] {
+        if !map.is_empty() {
+            env.insert(
+                name.to_owned(),
+                serde_json::Value::Object(map.into_iter().collect()).to_string(),
+            );
+        }
+    }
+    env
 }
 
 /// The outcome of a quiesce request.
@@ -93,11 +148,13 @@ pub trait RuntimeHost: Send + Sync + 'static {
     /// [`RuntimeError`].
     async fn quiesce(&self, agent: &AgentId, timeout: Duration) -> Result<Quiesce, RuntimeError>;
 
-    /// Lets letta-code commit memory and flush its files, so the next export is complete.
+    /// Confirms the runtime has nothing left to write for the agent, so the next export is
+    /// complete (runtime-host-v1 RH-7a): letta-code 0.34.x has no flush command and writes its
+    /// files while a turn runs, so a host fails this while any turn of the agent is in flight.
     ///
     /// # Errors
     ///
-    /// [`RuntimeError`].
+    /// [`RuntimeError`], when a turn is in flight or the host cannot tell.
     async fn checkpoint(&self, agent: &AgentId) -> Result<(), RuntimeError>;
 
     /// Aborts the agent's in-flight turn (fencing, or "stop the turn and move").

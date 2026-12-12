@@ -77,17 +77,26 @@ pub fn patch_ids_sha256(ids: &[String]) -> String {
     hex::encode(sha256(sorted.join("\n").as_bytes()))
 }
 
-/// I6 parity (E7): `letta-code@<version>+lcp:<sha256 of the sorted patch-id list>`, with
-/// `unknown` for what the host cannot see.
+/// The patch-set digest the host lets the node see (runtime-host-v1 N-21): the digest of the patch
+/// ids when the host reports them, else the boot summary's `ids_sha256` (the loader hashes the
+/// same sorted list), else none.
+#[must_use]
+pub fn patch_digest(runtime: &RuntimeInfo) -> Option<String> {
+    runtime
+        .patch_ids
+        .as_deref()
+        .map(patch_ids_sha256)
+        .or_else(|| runtime.patch_ids_sha256.clone())
+}
+
+/// I6 parity (E7): `letta-code@<version>+lcp:<patch digest>`, with `unknown` for what the host
+/// cannot see.
 #[must_use]
 pub fn runtime_parity(runtime: &RuntimeInfo) -> String {
     format!(
         "letta-code@{}+lcp:{}",
         runtime.letta_code_version.as_deref().unwrap_or("unknown"),
-        runtime
-            .patch_ids
-            .as_deref()
-            .map_or_else(|| "unknown".to_owned(), patch_ids_sha256)
+        patch_digest(runtime).unwrap_or_else(|| "unknown".to_owned())
     )
 }
 
@@ -149,7 +158,7 @@ pub fn node_info(
                 source: "boot_line".to_owned(),
                 applied: Some(applied),
                 skipped: Some(skipped),
-                patch_ids_sha256: runtime.patch_ids.as_deref().map(patch_ids_sha256),
+                patch_ids_sha256: patch_digest(runtime),
             },
             None => RuntimePatches {
                 source: "unknown".to_owned(),
@@ -172,6 +181,7 @@ mod tests {
             patch_ids: Some(vec!["lcp-b".into(), "lcp-a".into()]),
             patches_applied: Some((40, 0)),
             models: vec!["profile/main".into()],
+            patch_ids_sha256: None,
         };
         let parity = runtime_parity(&runtime);
         assert!(parity.starts_with("letta-code@0.34.70+lcp:"));

@@ -121,7 +121,9 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   Server URL`, `async stop(agent)`, `async quiesce(agent, timeout_ms) -> Idle | Busy`, `async checkpoint(agent)`,
   `async abort_turn(agent)`, `endpoint()`. The Kotlin implementation delegates to `LocalAppServerHost`: `start` acquires
   a lease per agent and returns its URL, `stop` closes it; turn-level calls go to a `RuntimeTurnControl` the platform
-  supplies.
+  supplies. `RuntimeInfo` is `{letta_code_version?, patch_ids?, patches_applied?, patches_skipped?, models,
+  patch_ids_sha256?}`: `patch_ids_sha256` carries the patch loader's boot-summary digest for a host that cannot see the
+  ids (runtime-host-v1 RH-9).
 - F-20 `PlatformHooks`: `async node_secret_key() -> 32 bytes` (load or create in the platform's secure storage; the
   Kotlin implementation delegates to the existing `IrohSecretKeyStore`, so the core node and the Kotlin node share one
   identity), `attach(events)` when the node starts, `detach()` when it stops. While attached the platform calls

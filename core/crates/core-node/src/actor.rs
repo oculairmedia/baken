@@ -38,7 +38,7 @@ use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::host::{AgentRuntime, Quiesce};
+use crate::host::{AgentRuntime, Quiesce, runtime_env};
 use crate::node::{Inner, NodeError};
 
 mod target_projection;
@@ -403,11 +403,12 @@ impl<S: Store + 'static> Actor<S> {
         let record = self
             .record()
             .ok_or_else(|| NodeError::Refused("no placement".into()))?;
+        let bindings = self.inner.store.bindings().bindings()?;
         let runtime = AgentRuntime {
             agent_id: record.agent_id.clone(),
             backend_dir: self.inner.config.backend_dir.clone(),
             hooks_dir: self.inner.config.hooks_dir(),
-            env: BTreeMap::new(),
+            env: runtime_env(&self.inner.config.backend_dir, &bindings),
         };
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
@@ -418,12 +419,7 @@ impl<S: Store + 'static> Actor<S> {
             .backend_jobs
             .spawn(move || {
                 let line = inner.canonical(log_id, None)?;
-                let bindings = inner
-                    .store
-                    .bindings()
-                    .bindings()?
-                    .into_iter()
-                    .map(|(_, value)| value);
+                let bindings = bindings.into_iter().map(|(_, value)| value);
                 let backend = &inner.config.backend_dir;
                 target_projection::ensure_dir(backend)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
@@ -1114,9 +1110,10 @@ impl<S: Store + 'static> Actor<S> {
                 let agent = self.agent.clone()?;
                 let timeout =
                     Duration::from_millis(self.inner.membership.view().policy().quiesce_timeout_ms);
+                // A failed host checkpoint means a turn is in flight after all (runtime-host-v1
+                // RH-7c): wait on like a busy quiesce, until the move's quiesce deadline.
                 match self.inner.host.quiesce(&agent, timeout).await {
-                    Ok(Quiesce::Idle) => {
-                        let _ = self.inner.host.checkpoint(&agent).await;
+                    Ok(Quiesce::Idle) if self.inner.host.checkpoint(&agent).await.is_ok() => {
                         Some(SourceEvent::TurnIdle)
                     }
                     _ => Some(SourceEvent::Tick),
@@ -1126,8 +1123,11 @@ impl<S: Store + 'static> Actor<S> {
             SourceAction::StopTurn => {
                 let agent = self.agent.clone()?;
                 let _ = self.inner.host.abort_turn(&agent).await;
-                let _ = self.inner.host.checkpoint(&agent).await;
-                Some(SourceEvent::TurnIdle)
+                // The confirmation that the stopped turn is gone (RH-7c): without it, no checkpoint.
+                match self.inner.host.checkpoint(&agent).await {
+                    Ok(()) => Some(SourceEvent::TurnIdle),
+                    Err(_) => Some(SourceEvent::CheckpointFailed),
+                }
             }
             SourceAction::WriteCheckpoint => match self.write_checkpoint() {
                 Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),

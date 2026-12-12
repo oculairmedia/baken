@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.node.info.RuntimePatchBootLineObserver
 import com.letta.mobile.data.runtime.host.JvmLocalAppServerLauncher
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
@@ -107,13 +108,19 @@ internal object DesktopLocalRuntimeHost {
     @Suppress("NoDetachedCoroutineLifecycle") // Lives as long as the desktop process, like this object.
     private val supervisorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** The patch loader's boot summary as the bundled runtime last printed it (runtime-host-v1 RH-9). */
+    val runtimePatches = RuntimePatchBootLineObserver()
+
     /** The bundled runtime: leases for the chat, health for the settings card and the chat banner. */
     val appServer = LocalAppServerHost(
         launcher = JvmLocalAppServerLauncher(onSpawned = ::recordSpawn),
         launch = ::nextLaunch,
         readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = supervisorScope,
-        logLine = { line -> appendLog(localRuntimeLogFile(), line) },
+        logLine = { line ->
+            runtimePatches.observe(line)
+            appendLog(localRuntimeLogFile(), line)
+        },
     )
 
     /**

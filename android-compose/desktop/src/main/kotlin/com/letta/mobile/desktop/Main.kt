@@ -99,7 +99,11 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        withCoreIdentity(DesktopIrohIdentity::loadOrCreate, desktopPlatformSignals(NativeDesktopLifecycle.connectivity())) { coreIdentity ->
+        withCoreIdentity(
+            DesktopIrohIdentity::loadOrCreate,
+            desktopPlatformSignals(NativeDesktopLifecycle.connectivity()),
+            com.letta.mobile.desktop.core.DesktopCoreRuntime::create,
+        ) { coreIdentity ->
             com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
                 this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
