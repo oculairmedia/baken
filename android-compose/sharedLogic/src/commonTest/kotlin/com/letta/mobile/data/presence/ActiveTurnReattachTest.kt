@@ -10,6 +10,7 @@ import com.letta.mobile.runtime.ToolApprovalId
 import com.letta.mobile.runtime.ToolCallId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -266,6 +267,53 @@ class ActiveTurnReattachTest {
 
         assertTrue(submission.await(), "the host has the answer")
         assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase, "the reopened turn shows only what the host reports")
+        session.close()
+    }
+
+    @Test
+    fun aQueuedStopDoesNotAbortTheReopenedTurn() = runTest {
+        val session = session()
+        val owner = session.owner(conversation, agent)
+        session.host()
+        val sent = mutableListOf<String>()
+        owner.interrupt(own, "first") { sent.add("first") }
+        session.host(ended = ActiveTurnTerminalKind.Detached)
+        session.host()
+        owner.interrupt(own, "second") { sent.add("second") }
+        runCurrent()
+
+        assertEquals(listOf("second"), sent)
+        session.close()
+    }
+
+    @Test
+    fun anOldSubmissionCannotReleaseTheReopenedRequestsReservation() = runTest {
+        val session = session()
+        val owner = session.owner(conversation, agent)
+        val id = ToolApprovalId("request")
+        val first = CompletableDeferred<Boolean>()
+        val second = CompletableDeferred<Boolean>()
+        session.host()
+        owner.awaitApproval(own, ActiveTurnApproval(id, ToolCallId("original")) { first.await() })
+        val original = async { owner.submitApproval(own, id, true) }
+        runCurrent()
+
+        session.host(ended = ActiveTurnTerminalKind.Detached)
+        session.host()
+        var submissions = 0
+        owner.awaitApproval(own, ActiveTurnApproval(id, ToolCallId("replacement")) {
+            submissions += 1
+            if (submissions == 1) second.await() else true
+        })
+        val replacement = async { owner.submitApproval(own, id, true) }
+        runCurrent()
+        first.complete(true)
+        assertTrue(original.await())
+
+        assertFalse(owner.submitApproval(own, id, false))
+        assertEquals(1, submissions)
+        second.complete(true)
+        assertTrue(replacement.await())
         session.close()
     }
 
