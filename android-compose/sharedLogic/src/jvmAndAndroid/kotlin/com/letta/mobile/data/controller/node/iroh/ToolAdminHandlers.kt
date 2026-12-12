@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.model.BlockId
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonArray
@@ -88,7 +89,7 @@ object ToolAdminHandlers {
             CapabilityUnavailable.register(router, BLOCK_READ_METHODS, service = "local_backend_store")
             return
         }
-        router.register("block.list") { params ->
+        router.registerScoped("block.list") { params, context ->
             // letta-mobile post-cutover regression (2026-08-01): the union of every
             // agent's memory files is ~1.83 MB on the live host, over the 1 MiB
             // admin_rpc frame cap, so an unwindowed block.list could not be
@@ -99,14 +100,22 @@ object ToolAdminHandlers {
                 ?.coerceIn(1, MAX_BLOCK_LIST_LIMIT)
                 ?: DEFAULT_BLOCK_LIST_LIMIT
             val offset = param(params, AdminParamKey("offset"))?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-            val page = store.listBlocksProjected(limit, offset)
+            // A block row names no agent, so the router's result filter cannot drop another agent's: an agent-scoped
+            // peer's union is taken over its own agents' blocks only, and so are its total and has_more.
+            val agents = context.authorizedAgentIds
+            val page = (if (agents == null) store.listBlocksProjected(limit, offset) else store.listBlocksProjected(limit, offset, agents))
                 ?: adminError("block.list could not read the local backend memory store")
+            val total = if (agents == null) store.blockCountProjected() else store.blockCountProjected(agents)
             // Always the envelope, with an authoritative `total`/`has_more`: the client must
             // never infer "more exists" from page size — inferring it is what produced a wrong
             // exact count against a backend that ignored limit/offset entirely.
-            blockPage(page, store.blockCountProjected(), offset, limit)
+            blockPage(page, total, offset, limit)
         }
-        router.register("block.get") { params ->
+        // A block id is a hash of agent and label that anyone can compute, so the router checks the owner.
+        val blockOwner: RecordOwnerLookup = { params ->
+            param(params, AdminParamKey("block_id"))?.let { store.blockOwner(BlockId(it))?.value }
+        }
+        router.registerOwned("block.get", blockOwner) { params ->
             val blockId = params.requireParam(AdminParamKey("block_id"))
             store.getBlockProjected(blockId) ?: adminError("block $blockId not found")
         }

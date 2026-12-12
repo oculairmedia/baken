@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun adminError(message: String): Nothing = throw AdminRpcClientError(message)
 
 /** An owner lookup that takes longer than this answers no owner (a denial), never a hung request. */
-private const val OWNER_LOOKUP_TIMEOUT_MS = 2_000L
+internal const val OWNER_LOOKUP_TIMEOUT_MS = 2_000L
 
 /** Bound on the router's resolved-owner cache; past it the cache starts over rather than growing without limit. */
 private const val MAX_KNOWN_OWNERS = 4_096
@@ -119,6 +119,14 @@ class AdminRpcRouter(
      * registration. A transport observes such a call of an agent-scoped peer only once it succeeded.
      */
     internal val handlerOwnedConversationScope: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * For each method that addresses a record by an id of its own (a memory block, a scheduled task) rather than by
+     * an agent or a conversation: the agent that owns the record the request names, from the host's own records, or
+     * null when the host cannot say. Given with the handler ([registerOwned]), so such a handler is never served
+     * without it; [preauthorize] checks it for every agent-scoped peer.
+     */
+    internal val recordOwners = java.util.concurrent.ConcurrentHashMap<String, RecordOwnerLookup>()
 
     val methodCount: Int
         get() = handlers.size
@@ -226,6 +234,8 @@ class AdminRpcRouter(
         conversationOwner = other.conversationOwner
         handlerOwnedConversationScope.clear()
         handlerOwnedConversationScope.addAll(other.handlerOwnedConversationScope)
+        recordOwners.clear()
+        recordOwners.putAll(other.recordOwners)
         return requireNonEmpty(other.methodCount)
     }
 
@@ -241,20 +251,18 @@ class AdminRpcRouter(
      * so no conversation-addressed handler can forget it.
      */
     internal suspend fun preauthorize(invocation: AdminRpcInvocation): String? {
-        val handler = handlers[invocation.method]
-        if (handler == null) {
+        if (handlers[invocation.method] == null) {
             Telemetry.event("AdminRpc", "method.not_found", "method" attr invocation.method)
             return encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
-        if (isAgentScopeDenied(invocation)) {
-            Telemetry.event("AdminRpc", "authz.agent_scope_denied", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
+        val denial = when {
+            isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
+            !conversationsInScope(invocation.method, invocation.params, invocation.context) -> "authz.conversation_owner_denied"
+            !recordOwnedInScope(recordOwners[invocation.method], invocation) -> "authz.record_owner_denied"
+            else -> return null
         }
-        if (!conversationsInScope(invocation.method, invocation.params, invocation.context)) {
-            Telemetry.event("AdminRpc", "authz.conversation_owner_denied", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
-        }
-        return null
+        Telemetry.event("AdminRpc", denial, "method" attr invocation.method)
+        return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
     }
 
     private fun isAgentScopeDenied(invocation: AdminRpcInvocation): Boolean {

@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.BlockId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -50,8 +51,8 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
      * agent list serves, with labels sorted inside each agent, so a cursor sweep
      * over successive offsets is stable.
      */
-    fun listAllBlocks(limit: Int?, offset: Int?): JsonArray? = runCatching {
-        projectWithinByteBudget(window(blockIndex(), limit, offset))
+    fun listAllBlocks(limit: Int?, offset: Int?, agents: Set<String>? = null): JsonArray? = runCatching {
+        projectWithinByteBudget(window(blockIndex(agents), limit, offset))
     }.getOrNull()
 
     /** The requested slice of the flat index, clamped to its bounds. */
@@ -92,31 +93,37 @@ internal class LocalBackendBlockReader(private val support: LocalBackendStoreSup
      * is `sha256("<agentId>:<label>")`, which needs no file contents to compute.
      */
     fun getBlock(blockId: String): JsonObject? = runCatching {
-        blockIndex()
-            .firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == blockId }
-            ?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
+        indexEntryOf(BlockId(blockId))?.let { (agentId, label) -> projectBlock(agentId, label, readBlockValue(agentId, label)) }
     }.getOrNull()
 
-    /** Total number of blocks the union would contain; used for paging metadata. */
-    fun blockCount(): Int = runCatching { blockIndex().size }.getOrDefault(0)
+    /** The agent whose memory holds [block], from the same index [getBlock] reads; null when none does. */
+    fun ownerOf(block: BlockId): AgentId? = runCatching { indexEntryOf(block)?.first?.let(::AgentId) }.getOrNull()
+
+    private fun indexEntryOf(block: BlockId): Pair<String, String>? =
+        blockIndex().firstOrNull { (agentId, label) -> blockIdFor(agentId, label) == block.value }
+
+    /** Total number of blocks the union (of [agents] only, when given) would contain; used for paging metadata. */
+    fun blockCount(agents: Set<String>? = null): Int = runCatching { blockIndex(agents).size }.getOrDefault(0)
 
     /**
-     * Flat (agentId, label) enumeration in serve order. Contents are NOT read.
+     * Flat (agentId, label) enumeration in serve order, or only the entries of [agents] when given. Contents are NOT
+     * read.
      *
      * Memoised for [INDEX_TTL_MS] because a cursor sweep would otherwise re-parse
      * every agent record under `agents/` once per page (1147 files x 29 pages on
      * the live host). The TTL is deliberately short: block values are always read
      * fresh, so a stale index can only delay a newly created label by seconds.
      */
-    private fun blockIndex(): List<Pair<String, String>> {
+    private fun blockIndex(agents: Set<String>? = null): List<Pair<String, String>> {
         val cached = indexCache
         val now = System.currentTimeMillis()
-        if (cached != null && now - cached.builtAtMs < INDEX_TTL_MS) return cached.entries
-        val entries = agentIds().flatMap { agentId ->
-            labelsForAgent(agentId).map { label -> agentId to label }
+        val entries = if (cached != null && now - cached.builtAtMs < INDEX_TTL_MS) {
+            cached.entries
+        } else {
+            agentIds().flatMap { agentId -> labelsForAgent(agentId).map { label -> agentId to label } }
+                .also { indexCache = BlockIndex(it, now) }
         }
-        indexCache = BlockIndex(entries, now)
-        return entries
+        return if (agents == null) entries else entries.filter { (agentId, _) -> agentId in agents }
     }
 
     @Volatile
