@@ -209,6 +209,8 @@ kotlin {
                 implementation(libs.kotest.property)
                 // The phone fixtures (conversation, ports, stand-in mascot) the desktop phone playground shows too.
                 implementation(project(":sharedUI-devfixtures"))
+                // Stands in for Nucleus types that only a live window can construct.
+                implementation(libs.mockk)
             }
         }
     }
