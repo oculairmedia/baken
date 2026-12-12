@@ -1,0 +1,35 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_failed",
+  "field": "type",
+  "upstream_interface": "TeleportFailedCommand",
+  "direction": "client_to_node",
+  "cases": [
+    {
+      "name": "with-request-id",
+      "frame": {
+        "type": "teleport_failed",
+        "request_id": "req-fail-1",
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "error": "Target node studio-linux is offline"
+      }
+    },
+    {
+      "name": "without-request-id",
+      "note": "U-6: never acknowledged.",
+      "frame": {
+        "type": "teleport_failed",
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "error": "Target refused: runtime_parity"
+      }
+    }
+  ]
+}

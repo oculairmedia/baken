@@ -1,0 +1,109 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_ready",
+  "field": "type",
+  "upstream_interface": "TeleportReadyMessage",
+  "direction": "node_to_client",
+  "cases": [
+    {
+      "name": "baken-refused-unsupported",
+      "answers": "teleport_request/to-node",
+      "note": "T-1: the refusal of a node whose probe for this scope says unsupported.",
+      "frame": {
+        "type": "teleport_ready",
+        "client_preferences": {},
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "success": false,
+        "active_turn": false,
+        "error": "Teleport is not supported on this node"
+      }
+    },
+    {
+      "name": "idle-success",
+      "note": "Section 5 reply after the target's open; no turn was running.",
+      "frame": {
+        "type": "teleport_ready",
+        "client_preferences": {
+          "toolset": {
+            "include": [
+              "Read",
+              "Bash"
+            ]
+          }
+        },
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "success": true,
+        "active_turn": false,
+        "mode": "standard"
+      }
+    },
+    {
+      "name": "active-turn-with-continuation",
+      "note": "U-4: the source stopped a turn at a boundary; I-4.",
+      "frame": {
+        "type": "teleport_ready",
+        "client_preferences": {
+          "toolset": {
+            "include": [
+              "Read"
+            ]
+          }
+        },
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "success": true,
+        "active_turn": true,
+        "mode": "acceptEdits",
+        "continuation": {
+          "approvals": [
+            {
+              "type": "tool",
+              "tool_call_id": "call-read-1",
+              "status": "success",
+              "tool_return": "README.md: 42 lines",
+              "stdout": null,
+              "stderr": null
+            },
+            {
+              "type": "approval",
+              "tool_call_id": "call-bash-2",
+              "approve": false,
+              "reason": "User denied: not on this machine"
+            }
+          ],
+          "terminal_consumer_ids": [
+            "tc-shell-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "upstream-pending-conflict",
+      "note": "U-4: a second teleport of a conversation with one pending.",
+      "frame": {
+        "type": "teleport_ready",
+        "client_preferences": {},
+        "teleport_id": "tp-other",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "success": false,
+        "active_turn": false,
+        "mode": "standard",
+        "error": "Conversation already has a teleport pending"
+      }
+    }
+  ]
+}

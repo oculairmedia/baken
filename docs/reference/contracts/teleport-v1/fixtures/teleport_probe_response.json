@@ -1,0 +1,59 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_probe_response",
+  "field": "type",
+  "upstream_interface": "TeleportProbeResponseMessage",
+  "direction": "node_to_client",
+  "cases": [
+    {
+      "name": "baken-unsupported",
+      "answers": "teleport_probe/minimal",
+      "note": "Section 7: a node with no executor. Every flag false (D-1).",
+      "frame": {
+        "type": "teleport_probe_response",
+        "request_id": "req-probe-1",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "supported": false,
+        "drains_accepted_inputs": false,
+        "idempotent_continuation": false,
+        "transfers_terminal_consumers": false
+      }
+    },
+    {
+      "name": "upstream-local-backend",
+      "note": "U-1: what letta-code 0.34.70 itself sends in local backend mode.",
+      "frame": {
+        "type": "teleport_probe_response",
+        "request_id": "req-probe-1",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "supported": false,
+        "drains_accepted_inputs": true,
+        "idempotent_continuation": true,
+        "transfers_terminal_consumers": true
+      }
+    },
+    {
+      "name": "upstream-api-backend",
+      "note": "U-1: letta-code 0.34.70 against Letta Cloud.",
+      "frame": {
+        "type": "teleport_probe_response",
+        "request_id": "req-probe-2",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1",
+          "acting_user_id": "user-emm"
+        },
+        "supported": true,
+        "drains_accepted_inputs": true,
+        "idempotent_continuation": true,
+        "transfers_terminal_consumers": true
+      }
+    }
+  ]
+}

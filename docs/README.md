@@ -445,6 +445,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Node store v1: storage SPI, on-disk layout, transactional guarantees and crash semantics](reference/contracts/store/store-v1.md)
 
+### reference/contracts/teleport-v1
+
+- [Teleport v1: letta-code's \`teleport\_\*\` wire on Baken nodes, backed by the epoch-fenced move](reference/contracts/teleport-v1/teleport-v1.md)
+
 ### reference/contracts/toolset.update
 
 - [toolset.update v1](reference/contracts/toolset.update/toolset-v1.md)
