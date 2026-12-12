@@ -132,7 +132,7 @@ class ShellMembersModuleTest {
 
     private fun fitsAt(width: Dp) = module(width, section.model) {
         onNode(row(ConstellationMembersSection.Keys.INVITE)).performScrollTo().performClick()
-        waitUntil(TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.INVITE_QR)) }
+        waitUntil(timeoutMillis = TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.INVITE_QR)) }
 
         val module = bounds(hasTestTag(SHELL_MEMBERS_MODULE_TAG))
         assertEquals(width.value, module.width.value, absoluteTolerance = 1f, message = "the module takes its slot at $width")
@@ -170,12 +170,12 @@ class ShellMembersModuleTest {
     fun anAdminAdmitsADeviceAndRevokesIt() = module(1200.dp, section.model) {
         onNode(row(ConstellationMembersSection.Keys.JOINER)).performScrollTo().performTextInput(Joiner.hex)
         onNode(AdmitAction).performScrollTo().performClick()
-        waitUntil(TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
+        waitUntil(timeoutMillis = TimeoutMillis) { exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
         assertEquals(listOf(Joiner), core.admitted)
 
         onNode(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)).performScrollTo().performClick()
         onNode(hasText("Revoke") and hasAnyAncestor(hasTestTag(LettaPaneTags.CONFIRM)), useUnmergedTree = true).performClick()
-        waitUntil(TimeoutMillis) { !exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
+        waitUntil(timeoutMillis = TimeoutMillis) { !exists(row(ConstellationMembersSection.Keys.REVOKE + Joiner.hex)) }
         assertEquals(listOf(Joiner), core.revoked)
         val joinerRow = hasAnyAncestor(row(ConstellationMembersSection.Keys.MEMBER + Joiner.hex))
         onNode(hasText("Revoked") and joinerRow, useUnmergedTree = true).assertExists()
@@ -225,7 +225,7 @@ class ShellMembersModuleTest {
                     SettingsPage(SettingsPageState(config), services)
                 }
             }
-            waitUntil(TimeoutMillis) { exists(Card) }
+            waitUntil(timeoutMillis = TimeoutMillis) { exists(Card) }
             onNode(row(ConstellationMembersSection.Keys.MEMBER + Laptop.hex)).performScrollTo().assertExists()
             val bounds = bounds(Card)
             assertTrue(bounds.left >= 0.dp && bounds.right <= width + Slack, "the section fits the page at $width")

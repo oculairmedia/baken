@@ -203,8 +203,8 @@ class BakenCoreMembershipContractTest {
 
     /**
      * The join flow over the real core: N1 founds the constellation alone, and N2, holding only its
-     * genesis, dials N1's invite address and is refused until N1's admin admits it through
-     * [CoreConstellationMembership]; it joins on its next dial. N1 then revokes N2: N1's roster marks
+     * genesis, dials N1's invite address. N1 connects back to the address N2 shares and admits it
+     * through [CoreConstellationMembership]. N1 then revokes N2: N1's roster marks
      * it revoked and no longer offers it, N2 learns its own revocation, and N2 can revoke no one.
      */
     @Test
@@ -217,6 +217,7 @@ class BakenCoreMembershipContractTest {
                 joiner.use { b ->
                     try {
                         joinAndRevoke(a, b, genesis)
+                        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(CoreNodeId(publicKey("N1"))))
                     } finally {
                         a.stop()
                         b.stop()
@@ -234,11 +235,16 @@ class BakenCoreMembershipContractTest {
         assertEquals(admin, invite.nodeId)
         assertEquals(genesis.opId, invite.constellation)
         assertEquals(a.address(), parsePeerAddress(invite.addressText))
-        assertEquals(joiner, members.readJoiner(b.address().toShareText()))
+        val joinerAddress = b.address().toShareText()
+        assertEquals(joiner, members.readJoiner(joinerAddress))
         assertEquals(joiner, members.readJoiner("  ${joiner.hex}  "))
         assertNull(members.readJoiner("baken-peer:v1:not-a-node"))
 
         b.connect(parsePeerAddress(invite.addressText))
+        // Register the push target before signing. The inbound dial may still be awaiting admission.
+        a.connect(parsePeerAddress(joinerAddress))
+        assertNull(a.membership().statusOf(joiner))
+        assertNull(b.membership().statusOf(joiner))
         members.admit(joiner, "phone", MemberRole.PHONE).getOrThrow()
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.ACTIVE } }
 
@@ -250,7 +256,6 @@ class BakenCoreMembershipContractTest {
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.REVOKED } }
         val revoked = CoreConstellationMembership(b, FixedIrohSecretKeyStore(seed("N2")))
         assertIs<CoreException>(revoked.revoke(admin).exceptionOrNull())
-        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(admin))
     }
 
     /** A node on [network] that runs with the fixture key named [key] and holds only [genesis]. */

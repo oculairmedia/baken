@@ -41,7 +41,7 @@ class ConstellationMembersSection(
         membership.roster.map<ConstellationRoster, ConstellationRoster?> { it }.onStart { emit(null) },
         flow,
     ) { roster, state -> build(roster, state) }
-        .stateIn(scope, SharingStarted.Eagerly, build(null, JoinFlowState()))
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), build(null, JoinFlowState()))
 
     /** The section on the Settings page, with the backend it serves. */
     val contribution: SettingsContribution = SettingsContribution.of(SettingsGroup.Backend, model)

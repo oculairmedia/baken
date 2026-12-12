@@ -8,6 +8,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -24,9 +26,27 @@ class ConstellationMembersSectionTest {
     private val joiner = CoreNodeId("c".repeat(HEX))
 
     @Test
+    fun theRosterIsObservedOnlyWhileTheSectionIsVisible() = runTest {
+        val core = FakeCore(admin, listOf(adminRow(admin)))
+        val section = ConstellationMembersSection(core, backgroundScope)
+        runCurrent()
+        assertEquals(0, core.view.subscriptionCount.value)
+
+        val observer = section.model.launchIn(backgroundScope)
+        runCurrent()
+        assertEquals(1, core.view.subscriptionCount.value)
+        assertTrue(section.hasRow(Keys.INVITE))
+
+        observer.cancel()
+        runCurrent()
+        assertEquals(0, core.view.subscriptionCount.value)
+        assertEquals(listOf(Keys.LOADING), section.model.value.rows.map { it.key })
+    }
+
+    @Test
     fun theSectionWaitsForTheCoresViewThenListsEveryMember() = runTest {
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")), ready = false)
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         assertEquals(listOf(Keys.LOADING), section.model.value.rows.map { it.key })
 
@@ -45,7 +65,7 @@ class ConstellationMembersSectionTest {
     @Test
     fun aDeviceThatIsNoAdminSeesTheRosterAndNothingToChange() = runTest {
         val core = FakeCore(desktop, listOf(adminRow(admin), member(desktop, "laptop")))
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         val keys = section.model.value.rows.map { it.key }
         assertEquals(listOf(Keys.MEMBER + admin.hex, Keys.MEMBER + desktop.hex, Keys.NOT_ADMIN), keys)
@@ -54,7 +74,7 @@ class ConstellationMembersSectionTest {
     @Test
     fun theInviteShowsTheAddressLineItsCodeAndTheIds() = runTest {
         val core = FakeCore(admin, listOf(adminRow(admin)))
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         section.row<SettingsRow.Link>(Keys.INVITE).onClick()
         runCurrent()
@@ -70,7 +90,7 @@ class ConstellationMembersSectionTest {
     @Test
     fun adminTakesOnlyWhatReadsAsADeviceAndAdmitsItWithTheChosenRole() = runTest {
         val core = FakeCore(admin, listOf(adminRow(admin)))
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         val admit = section.admitAction()
         assertFalse(admit.enabledFor!!(drafts(Keys.JOINER to "not a device")))
@@ -96,7 +116,7 @@ class ConstellationMembersSectionTest {
     @Test
     fun aRevokedDeviceIsMarkedAndCannotBeRevokedAgain() = runTest {
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")))
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         val revoke = section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex)
         assertEquals("Revoke laptop?", revoke.confirm!!.title)
@@ -120,7 +140,7 @@ class ConstellationMembersSectionTest {
         assertFalse(roster.copy(self = desktop).canRevoke(roster.members[1]), "only an admin revokes")
 
         val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop")), failing = true)
-        val section = ConstellationMembersSection(core, backgroundScope)
+        val section = observeSection(core)
         runCurrent()
         section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex).onClick()
         runCurrent()
@@ -129,6 +149,9 @@ class ConstellationMembersSectionTest {
         assertEquals("Couldn't revoke the device. Try again.", status.text)
         assertEquals(MemberState.ACTIVE, core.view.value!!.members.single { it.id == desktop }.state)
     }
+
+    private fun TestScope.observeSection(core: FakeCore) =
+        ConstellationMembersSection(core, backgroundScope).also { it.model.launchIn(backgroundScope) }
 
     /** The drafts the form holds, field key to text. */
     private fun drafts(vararg entries: Pair<String, String>) = SettingsDrafts(mapOf(*entries))
