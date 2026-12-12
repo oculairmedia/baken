@@ -77,7 +77,7 @@ class IrohNodeConnection internal constructor(
     private val controller: AppServerController,
     /**
      * Router for admin RPC calls. Domain handlers register here.
-     * Defaults to an empty router — methods register on the same instance
+     * Defaults to an empty router â€” methods register on the same instance
      * before connections arrive (e.g. in IrohNodeEndpoint.start).
      */
     private val adminRpcRouter: AdminRpcRouter = AdminRpcRouter(),
@@ -127,7 +127,7 @@ class IrohNodeConnection internal constructor(
     internal val remoteEndpointId: String = authentication.remoteEndpointId
 
     // Per-connection, strictly-monotonic event_seq with a disjoint process-scoped
-    // base — replaces the shared mutable companion var that raced across
+    // base â€” replaces the shared mutable companion var that raced across
     // connections/threads (P3).
     private val eventSeq = IrohEventSeqAllocator.newConnectionSeq()
     private val streamWriteMutex = Mutex()
@@ -178,7 +178,7 @@ class IrohNodeConnection internal constructor(
     /** Whether this peer has authenticated; side protocols from the same peer are gated on it. */
     val isAuthenticated: Boolean get() = authenticated.get()
 
-    /** The peer's pairing was revoked — deauthenticate and close now. */
+    /** The peer's pairing was revoked â€” deauthenticate and close now. */
     fun revokeSession() = sessionAuth.revoke()
 
     /**
@@ -247,7 +247,7 @@ class IrohNodeConnection internal constructor(
 
     /**
      * Build this connection's [selfViewer] once, bound to the push lane's
-     * [push] sink. Idempotent — later calls return the existing handle
+     * [push] sink. Idempotent â€” later calls return the existing handle
      * so every conversation this connection views shares ONE viewer identity
      * (so [ConnectionRegistry.release] can drop them all on disconnect).
      */
@@ -380,14 +380,14 @@ class IrohNodeConnection internal constructor(
             requestContextProvider = ::currentAdminRpcRequestContext,
             // P0.4: enforce the SAME per-method capability matrix the control
             // channel uses (handleControlAdminRpc). Returns the missing capability
-            // to deny, or null to allow — evaluated against the peer's CURRENT
+            // to deny, or null to allow â€” evaluated against the peer's CURRENT
             // effective capabilities at dispatch time.
             capabilityGate = { method ->
                 val required = IrohPeerCapabilities.forAdminMethod(method)
                 if (sessionAuth.allowsAdminCapability(required)) null else required
             },
             // eaczz.3: the OBSERVER signal. admin_rpc runs on its own BiStream,
-            // so the shared message.list handler has no connection identity —
+            // so the shared message.list handler has no connection identity â€”
             // associate it HERE, where remoteEndpointId + selfViewer are in
             // scope. When a connection reads conversation X (message.list,
             // feed.subscribe) it follows X, keeping its other followed conversations.
@@ -407,7 +407,7 @@ class IrohNodeConnection internal constructor(
         return AdminRpcRequestContext(
             authenticated = isAuthenticated,
             authenticatedEndpointId = remoteEndpointId.takeIf { isAuthenticated && it.isNotBlank() },
-            // lgns8.12: conversation-content scope follows peer capabilities —
+            // lgns8.12: conversation-content scope follows peer capabilities â€”
             // manage/admin peers are unrestricted (null); lesser peers are
             // bounded to the conversation they are viewing.
             authorizedConversationIds = IrohPeerCapabilities.conversationScope(
@@ -448,7 +448,7 @@ class IrohNodeConnection internal constructor(
         if (method == null || requestId == null) {
             return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"method and request_id are required"}"""
         }
-        // d6e8g.6: per-method capability gate BEFORE dispatch — a denial must
+        // d6e8g.6: per-method capability gate BEFORE dispatch â€” a denial must
         // have no proxy side effects. Unknown methods require admin.full.
         val requiredCapability = IrohPeerCapabilities.forAdminMethod(method)
         if (!sessionAuth.allowsAdminCapability(requiredCapability)) {
@@ -539,7 +539,7 @@ class IrohNodeConnection internal constructor(
         }
     }
 
-    /** Control-channel sync frame — kept out of [handleControlFrame] for complexity. */
+    /** Control-channel sync frame â€” kept out of [handleControlFrame] for complexity. */
     private suspend fun handleControlSync(obj: JsonObject): String {
         val requestId = obj["request_id"]?.jsonPrimitive?.content
             ?: return """{"type":"sync_response","success":false,"error":"request_id is required"}"""
@@ -557,8 +557,8 @@ class IrohNodeConnection internal constructor(
                 )
                 val recoverApprovals = obj["recover_approvals"]?.jsonPrimitive?.booleanOrNull ?: false
                 val forceDeviceStatus = obj["force_device_status"]?.jsonPrimitive?.booleanOrNull ?: false
-                // Host authority: a viewer's relayed sync never resumes an interrupted turn —
-                // only this wrapper's own reconnect sync does — so `resume_interrupted_turn`
+                // Host authority: a viewer's relayed sync never resumes an interrupted turn â€”
+                // only this wrapper's own reconnect sync does â€” so `resume_interrupted_turn`
                 // is deliberately not read from the viewer's frame and stays false here.
                 val response = controller.sync(runtime, recoverApprovals, forceDeviceStatus)
                 AppServerProtocol.json.encodeToString(
@@ -715,7 +715,7 @@ class IrohNodeConnection internal constructor(
                     "remoteEndpointId" attr remoteEndpointId,
                     "conversationId" attr input.runtime.conversationId,
                 )
-                input.requestId?.let { placementRefusalFrame(it, input.runtime, requireNotNull(refusal)) }
+                input.requestId?.let { placementRefusalFrame(JsonPrimitive(it), input.runtime, requireNotNull(refusal)) }
             }
             else -> {
                 launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
@@ -921,7 +921,7 @@ class IrohNodeConnection internal constructor(
                     recoverApprovals = false,
                     forceDeviceStatus = false,
                 )
-                // eaczz.3: the initiator/sender signal — a successful
+                // eaczz.3: the initiator/sender signal â€” a successful
                 // runtime_start subscribes THIS connection to conversation_id so
                 // its turn frames fan out to it (and, via S4, to co-viewers).
                 registerAsViewer(runtime.scope.conversationId)
@@ -1179,11 +1179,11 @@ class IrohNodeConnection internal constructor(
          * restarts it) instead of seeing a turn cancelled mid-flight.
          */
         internal const val SHUTDOWN_DRAIN_INPUT_REJECTION =
-            "wrapper is shutting down; no new turns accepted — retry once it reconnects"
+            "wrapper is shutting down; no new turns accepted â€” retry once it reconnects"
         // Raised 5s -> 60s (P3): a heavy final turn (large tool_return, long
         // stop_reason flush) can legitimately still be draining when the control
         // channel closes; the old 5s cap cancelled those turns before their
-        // terminal reached the client, stranding "Thinking…". Undelivered
+        // terminal reached the client, stranding "Thinkingâ€¦". Undelivered
         // terminals are additionally journaled for redial replay.
         const val STREAM_JOB_DRAIN_TIMEOUT_MS = 60_000L
         const val ADMIN_RPC_REQUEST_TIMEOUT_MS = 15_000L

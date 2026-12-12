@@ -80,7 +80,7 @@ internal fun inputAcceptedFrame(
  * (node-protocol-v1 N-4.6a): `input_accepted` with `accepted` false and the gate's [refusal] fields.
  */
 internal fun placementRefusalFrame(
-    requestId: String,
+    requestId: JsonPrimitive,
     runtime: AppServerRuntimeScope,
     refusal: JsonObject,
 ): String = buildJsonObject {
