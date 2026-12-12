@@ -1,5 +1,9 @@
 package com.letta.mobile.desktop.startup
 
+import com.letta.mobile.data.node.core.CoreIdentityProcess
+import com.letta.mobile.data.node.core.CorePlacementGate
+import com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode
+
 /**
  * Startup work that needs no UI thread, begun from main() on its own daemon thread so it overlaps
  * creating the window and its graphics device instead of running inside the first composition on
@@ -13,7 +17,7 @@ package com.letta.mobile.desktop.startup
 internal class DesktopStartupPrewarm(
     private val scope: kotlinx.coroutines.CoroutineScope,
     private vararg val steps: () -> Unit,
-    private val afterPrewarm: () -> Unit = {},
+    private val coreIdentity: CoreIdentityProcess? = null,
 ) : java.lang.Runnable {
     fun start() {
         Thread(this, "startup-prewarm").apply { isDaemon = true }.start()
@@ -23,6 +27,9 @@ internal class DesktopStartupPrewarm(
         // A failure here is not reported here: the app meets it where it first uses that piece.
         steps.forEach { step -> runCatching(step) }
         com.letta.mobile.desktop.core.DesktopCoreSliceLauncher.startIfRequested(scope)
-        afterPrewarm()
+        coreIdentity?.let { core ->
+            DesktopBundledRuntimeNode.placement = CorePlacementGate { core.node.value }
+            core.start()
+        }
     }
 }
