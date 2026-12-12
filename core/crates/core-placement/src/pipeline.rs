@@ -12,6 +12,7 @@ use core_membership::{Capability, MemberStatus, MembershipView};
 use core_proto::{Epoch, NodeId};
 use core_store::{LogId, PlacementState};
 
+use crate::parity;
 use crate::record::PlacementRecord;
 
 /// `prepare` → `prepared` timeout.
@@ -105,7 +106,7 @@ pub enum PrepareRefusal {
     BadEpoch,
     /// Store formats differ (I6).
     StoreFormat,
-    /// Runtime parities differ (I6).
+    /// Runtime parities differ, or either has an unknown part (I6, P-31a).
     RuntimeParity,
     /// No binding for these model profiles (I2).
     MissingProfiles(Vec<String>),
@@ -151,7 +152,7 @@ pub fn check_prepare(
     if prepare.store_format != facts.store_format {
         return Err(PrepareRefusal::StoreFormat);
     }
-    if prepare.runtime_parity != facts.runtime_parity {
+    if !parity::same_runtime(&prepare.runtime_parity, &facts.runtime_parity) {
         return Err(PrepareRefusal::RuntimeParity);
     }
     if !facts.missing_profiles.is_empty() {

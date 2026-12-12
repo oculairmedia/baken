@@ -25,6 +25,7 @@ use core_placement::failover::{
     majority_heard_at, may_resume,
 };
 use core_placement::fenced::{FencedAssessment, assess, report_if_fenced};
+use core_placement::parity;
 use core_placement::pipeline::{
     MoveOptions, MoveSource, MoveTarget, Prepare, SourceAction, SourceEvent, SourcePhase,
     TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
@@ -1518,14 +1519,12 @@ impl<S: Store + 'static> Actor<S> {
         };
         facts.classes.insert(self.me(), self.inner.config.class);
         let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
-        let parity_matches = line
-            .iter()
-            .rev()
-            .find_map(|(_, p)| match p {
-                Payload::Checkpoint(c) => Some(c.runtime_parity == self.inner.parity),
-                _ => None,
-            })
-            .unwrap_or(true);
+        let latest_checkpoint = line.iter().rev().find_map(|(_, p)| match p {
+            Payload::Checkpoint(c) => Some(c.runtime_parity.as_str()),
+            _ => None,
+        });
+        let parity_matches =
+            parity::matches_latest_checkpoint(latest_checkpoint, &self.inner.parity);
         let input = FailoverInput {
             view: &view,
             placement: &record,

@@ -138,7 +138,10 @@ refused during a move's quiesce is refused by construction.
   `execute`, `store`) plus `always-on` for the always-on class, `models`, and `runtime_patches {source, applied, skipped,
   patch_ids_sha256}`.
 - N-21 I6 parity is `letta-code@<version>+lcp:<sha256 hex of the sorted patch ids joined by "\n">`, with `unknown` for
-  either part the host cannot see.
+  either part the host cannot see: no version or a blank one, or no patch-id list (an empty list is known and digests
+  the empty string). Parities match only under placement-v1 P-31a: equal and known, so a parity with an `unknown` part
+  matches nothing, itself included. Move prepare (N-15) and failover (N-18) apply that rule; node.info's client
+  compatibility rule (info-v1) is a separate, advisory check.
 
 ## 7. Not in v1 (open)
 

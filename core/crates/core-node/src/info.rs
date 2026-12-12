@@ -5,6 +5,7 @@ use core_log::allowlist::STORE_FORMAT;
 use core_log::hashes::sha256;
 use core_membership::{Capability, MembershipView};
 use core_placement::NodeClass;
+use core_placement::parity::UNKNOWN;
 use core_proto::NodeId;
 use serde::{Deserialize, Serialize};
 
@@ -77,17 +78,22 @@ pub fn patch_ids_sha256(ids: &[String]) -> String {
     hex::encode(sha256(sorted.join("\n").as_bytes()))
 }
 
-/// I6 parity (E7): `letta-code@<version>+lcp:<sha256 of the sorted patch-id list>`, with
-/// `unknown` for what the host cannot see.
+/// I6 parity (E7, node-v1 N-21): `letta-code@<version>+lcp:<sha256 of the sorted patch-id list>`,
+/// with `unknown` for what the host cannot see (no version or a blank one, no patch-id list). Such
+/// a parity matches nothing ([`core_placement::parity`]).
 #[must_use]
 pub fn runtime_parity(runtime: &RuntimeInfo) -> String {
     format!(
         "letta-code@{}+lcp:{}",
-        runtime.letta_code_version.as_deref().unwrap_or("unknown"),
+        runtime
+            .letta_code_version
+            .as_deref()
+            .filter(|version| !version.trim().is_empty())
+            .unwrap_or(UNKNOWN),
         runtime
             .patch_ids
             .as_deref()
-            .map_or_else(|| "unknown".to_owned(), patch_ids_sha256)
+            .map_or_else(|| UNKNOWN.to_owned(), patch_ids_sha256)
     )
 }
 
@@ -163,6 +169,8 @@ pub fn node_info(
 
 #[cfg(test)]
 mod tests {
+    use core_placement::parity::is_known;
+
     use super::*;
 
     #[test]
@@ -216,5 +224,32 @@ mod tests {
             runtime_parity(&RuntimeInfo::default()),
             "letta-code@unknown+lcp:unknown"
         );
+    }
+
+    #[test]
+    fn a_runtime_the_host_cannot_see_has_an_unknown_parity() {
+        let seen = RuntimeInfo {
+            letta_code_version: Some("0.34.70".into()),
+            patch_ids: Some(Vec::new()),
+            ..RuntimeInfo::default()
+        };
+        assert!(
+            is_known(&runtime_parity(&seen)),
+            "no patches is a known set"
+        );
+        for unseen in [
+            RuntimeInfo::default(),
+            RuntimeInfo {
+                letta_code_version: Some("0.34.70".into()),
+                ..RuntimeInfo::default()
+            },
+            RuntimeInfo {
+                letta_code_version: Some("  ".into()),
+                ..seen.clone()
+            },
+        ] {
+            let parity = runtime_parity(&unseen);
+            assert!(!is_known(&parity), "{parity}");
+        }
     }
 }
