@@ -16263,6 +16263,11 @@ public final class com/letta/mobile/data/chat/projection/ToolTimelineState : jav
 	public static fun values ()[Lcom/letta/mobile/data/chat/projection/ToolTimelineState;
 }
 
+public final class com/letta/mobile/data/chat/projection/VoiceCallAcknowledgementsKt {
+	public static final fun endsWithVoiceCallAcknowledgement (Ljava/util/List;)Z
+	public static final fun withoutVoiceCallAcknowledgements (Ljava/util/List;)Ljava/util/List;
+}
+
 public final class com/letta/mobile/data/chat/projection/meridian/MeridianCommandCall {
 	public static final field Companion Lcom/letta/mobile/data/chat/projection/meridian/MeridianCommandCall$Companion;
 	public static final field META_TOOL Ljava/lang/String;
@@ -18559,6 +18564,132 @@ public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions {
 }
 
 public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions$Companion {
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement;
+	public static final field MAX_CHARS I
+	public final fun hiddenIndices (Ljava/util/List;ZLkotlin/jvm/functions/Function1;)Ljava/util/Set;
+	public static synthetic fun hiddenIndices$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement;Ljava/util/List;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/Set;
+	public final fun isBare (Ljava/lang/String;)Z
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallJournalEntry {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallJournalEntry;
+	public final fun looksLikeEntry (Ljava/lang/String;)Z
+	public final fun parse (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallLine {
+	public fun <init> (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun copy (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;Z)Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMs ()J
+	public final fun getCutOff ()Z
+	public final fun getSpeaker ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallRecord {
+	public fun <init> (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/time/Instant;
+	public final fun component3 ()Lkotlin/time/Instant;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;Z)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCallId ()Ljava/lang/String;
+	public final fun getDurationMs ()J
+	public final fun getEndedAt ()Lkotlin/time/Instant;
+	public final fun getLines ()Ljava/util/List;
+	public final fun getStartOmitted ()Z
+	public final fun getStartedAt ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallSpeaker : java/lang/Enum {
+	public static final field USER Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static final field VOICE Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static fun values ()[Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+}
+
+public abstract interface class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Action : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Action;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Entry : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Entry;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Neutral : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Neutral;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Prompt : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Prompt;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Thought : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Thought;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Undecoded : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Undecoded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/filing/VoiceCallFilings {
+	public fun <init> ()V
+	public synthetic fun <init> (JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun consume-LfPRSJk (Ljava/lang/String;)Z
+	public final fun follow (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe-1iDlvEA (Ljava/lang/String;Ljava/util/List;)V
 }
 
 public final class com/letta/mobile/data/clientstore/BackgroundPushPreferences {
@@ -37460,8 +37591,8 @@ public final class com/letta/mobile/data/model/UiGeneratedComponent {
 }
 
 public final class com/letta/mobile/data/model/UiMessage {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Z
 	public final fun component11 ()Z
@@ -37477,6 +37608,7 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun component20 ()Lcom/letta/mobile/data/messaging/AgentMessageProvenance;
 	public final fun component21 ()Ljava/util/List;
 	public final fun component22 ()Z
+	public final fun component23 ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
@@ -37484,8 +37616,8 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;Z)Lcom/letta/mobile/data/model/UiMessage;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/model/UiMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZILjava/lang/Object;)Lcom/letta/mobile/data/model/UiMessage;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;)Lcom/letta/mobile/data/model/UiMessage;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/model/UiMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;ILjava/lang/Object;)Lcom/letta/mobile/data/model/UiMessage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentMessageProvenance ()Lcom/letta/mobile/data/messaging/AgentMessageProvenance;
@@ -37504,6 +37636,7 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun getSubagentNotification ()Lcom/letta/mobile/data/model/UiSubagentNotification;
 	public final fun getTimestamp ()Ljava/lang/String;
 	public final fun getToolCalls ()Ljava/util/List;
+	public final fun getVoiceCall ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
 	public fun hashCode ()I
 	public final fun isCompaction ()Z
 	public final fun isError ()Z
@@ -41354,16 +41487,19 @@ public final class com/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded : 
 }
 
 public final class com/letta/mobile/data/notify/AttentionEvent$TurnDone : com/letta/mobile/data/notify/AttentionEvent {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getAgentId ()Ljava/lang/String;
 	public fun getConversationId ()Ljava/lang/String;
 	public fun getDedupKey ()Ljava/lang/String;
+	public final fun getFilesVoiceCall ()Z
 	public final fun getTurnKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -41416,6 +41552,7 @@ public final class com/letta/mobile/data/notify/AttentionSuppression : java/lang
 	public static final field Attended Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static final field Duplicate Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static final field Muted Lcom/letta/mobile/data/notify/AttentionSuppression;
+	public static final field VoiceCallFiled Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static fun values ()[Lcom/letta/mobile/data/notify/AttentionSuppression;
@@ -41450,6 +41587,39 @@ public final class com/letta/mobile/data/notify/StoredAttentionPrefs : com/letta
 }
 
 public final class com/letta/mobile/data/notify/StoredAttentionPrefs$Companion {
+}
+
+public abstract interface class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public fun <init> (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;)V
+	public final fun component1 ()Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public final fun copy (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;Lcom/letta/mobile/data/repository/ConversationInspectorMessage;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$None : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$VoiceCallFiled : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$VoiceCallFiled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiables {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiables;
+	public final fun pick (Ljava/util/List;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable;
 }
 
 public final class com/letta/mobile/data/objectverbs/ObjectFacets {

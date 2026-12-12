@@ -7,6 +7,7 @@ import com.composables.icons.lucide.VolumeX
 import com.composables.icons.lucide.Volume2
 import com.composables.icons.lucide.MicOff
 import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.PhoneOff
 import com.composables.icons.lucide.File
 import com.composables.icons.lucide.Box
 import com.composables.icons.lucide.ListFilter
@@ -166,6 +167,8 @@ object LettaIcons {
     val Volume: ImageVector get() = Lucide.Volume2
     val VolumeOff: ImageVector get() = Lucide.VolumeX
     val AudioLines: ImageVector get() = Lucide.AudioLines
+    /** A live voice call that ended (the chat's call-ended row). */
+    val PhoneOff: ImageVector get() = Lucide.PhoneOff
     val Menu: ImageVector get() = Lucide.Menu
     val ChevronLeft: ImageVector get() = Lucide.ChevronLeft
     val ChevronRight: ImageVector get() = Lucide.ChevronRight

@@ -11,6 +11,8 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.repository.ConversationInspectorMessage
 import com.letta.mobile.data.notify.NotificationHost
 import com.letta.mobile.data.notify.notificationKeyOnHost
+import com.letta.mobile.data.notify.heartbeat.HeartbeatNotifiable
+import com.letta.mobile.data.notify.heartbeat.HeartbeatNotifiables
 import com.letta.mobile.data.repository.api.IConversationInspectorMessageRepository
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -136,24 +138,29 @@ class ChannelHeartbeatSync @Inject constructor(
                 conversationId = conversationId,
                 limit = windowSize,
             )
-
-            // Newest-first window, so the first notifiable hit is the latest one.
-            val latestNotifiable = messages.firstOrNull { it.isNotifiable() }
-            if (latestNotifiable != null) {
-                return NotifiableScan(latestNotifiable, coveredGap = true)
-            }
-            // A short window means the conversation start was reached.
-            if (messages.size < windowSize) {
-                return NotifiableScan(latestNotifiable = null, coveredGap = true)
-            }
-            // Timestamps are ISO-8601 UTC, so string comparison orders them.
-            val reachedBaseline = previousProcessedAt != null &&
-                messages.any { message -> message.date?.let { it <= previousProcessedAt } == true }
-            if (reachedBaseline) {
-                return NotifiableScan(latestNotifiable = null, coveredGap = true)
-            }
+            settledScan(messages, windowSize, previousProcessedAt)?.let { return it }
         }
         return NotifiableScan(latestNotifiable = null, coveredGap = false)
+    }
+
+    /** The scan result when [messages] (one newest-first window of [windowSize]) settles the gap; null to widen. */
+    private fun settledScan(
+        messages: List<ConversationInspectorMessage>,
+        windowSize: Int,
+        previousProcessedAt: String?,
+    ): NotifiableScan? {
+        // A filed voice call's acknowledgement settles the window silently.
+        val picked = when (val notifiable = HeartbeatNotifiables.pick(messages)) {
+            is HeartbeatNotifiable.Found -> NotifiableScan(notifiable.message, coveredGap = true)
+            HeartbeatNotifiable.VoiceCallFiled -> NotifiableScan(latestNotifiable = null, coveredGap = true)
+            HeartbeatNotifiable.None -> null
+        }
+        // A short window means the conversation start was reached.
+        val reachedStart = messages.size < windowSize
+        // Timestamps are ISO-8601 UTC, so string comparison orders them.
+        val reachedBaseline = previousProcessedAt != null &&
+            messages.any { message -> message.date?.let { it <= previousProcessedAt } == true }
+        return picked ?: NotifiableScan(latestNotifiable = null, coveredGap = true).takeIf { reachedStart || reachedBaseline }
     }
 
     private data class NotifiableScan(
@@ -163,14 +170,6 @@ class ChannelHeartbeatSync @Inject constructor(
     )
 
     private val Conversation.lastActivityAt: String? get() = lastMessageAt ?: updatedAt ?: createdAt
-
-    private fun ConversationInspectorMessage.isNotifiable(): Boolean {
-        if (summary.isBlank()) {
-            return false
-        }
-
-        return messageType in NOTIFIABLE_MESSAGE_TYPES
-    }
 
     companion object {
         /**
@@ -189,13 +188,6 @@ class ChannelHeartbeatSync @Inject constructor(
          * leaves the baseline in place so the next one retries).
          */
         private const val MAX_SCAN_PAGES = 3
-
-        private val NOTIFIABLE_MESSAGE_TYPES = setOf(
-            "assistant_message",
-            "system_message",
-            "approval_request_message",
-            "approval_response_message",
-        )
     }
 }
 

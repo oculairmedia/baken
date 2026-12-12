@@ -6,6 +6,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import com.letta.mobile.data.chat.projection.chronologicalMessages
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.chat.voicecall.filing.VoiceCallFilings
 import com.letta.mobile.desktop.chat.DesktopChatController
 import com.letta.mobile.desktop.chat.DesktopConversationSummary
 import com.letta.mobile.ui.shell.SyncShellWorkspace
@@ -105,6 +106,11 @@ private fun DesktopShellNucleusEffects(context: DesktopShellContext, frame: Desk
 private fun rememberShellAttentionBindings(context: DesktopShellContext): DesktopAttentionBindings {
     val chatController = context.core.chatController
     val prefs = context.core.attentionPrefs
+    // The finished toast is decided after the selection may have moved on: a filing is noted while its turn is in view.
+    val filings = remember(chatController) { VoiceCallFilings() }
+    LaunchedEffect(filings) {
+        filings.follow(chatController.canonicalPresentation) { chatController.state.value.selectedConversationId?.let(::ConversationId) }
+    }
     return remember(chatController, prefs) {
         DesktopAttentionBindings(
             runs = chatController.runs,
@@ -115,6 +121,7 @@ private fun rememberShellAttentionBindings(context: DesktopShellContext): Deskto
             agentIdForConversation = { conversationId ->
                 chatController.state.value.conversations.firstOrNull { it.id == conversationId }?.agentId
             },
+            filesVoiceCall = { id -> chatController.filesVoiceCall(id, filings) },
         )
     }
 }
@@ -178,5 +185,5 @@ private fun workingAgentName(params: WorkingAgentNameParams): String {
 }
 
 /** [conversationId]'s messages, oldest first: the hydrated map's, else the canonical route's live overlay. */
-private fun DesktopChatController.replyMessages(conversationId: String) = state.value.messagesByConversationId[conversationId]
+internal fun DesktopChatController.replyMessages(conversationId: String) = state.value.messagesByConversationId[conversationId]
     ?: liveReply?.takeIf { it.first == conversationId }?.let { chronologicalMessages(it.second) }

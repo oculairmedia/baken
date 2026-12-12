@@ -95,6 +95,12 @@ data class UiMessage(
      * text). Renderers draw a divider with the summary behind a disclosure, never a bubble.
      */
     val isCompaction: Boolean = false,
+    /**
+     * This user row is the journal entry the host files when a live voice call ends: the call, read from the entry by
+     * [com.letta.mobile.data.chat.voicecall.VoiceCallJournalEntry]. Renderers draw a "Voice call ended" row with the
+     * transcript behind a disclosure, never a bubble, and [content] is empty so no path shows the entry's markup.
+     */
+    val voiceCall: com.letta.mobile.data.chat.voicecall.VoiceCallRecord? = null,
 )
 
 /** The one mapping from a parsed or stored media part to the attachment the timeline draws. */
