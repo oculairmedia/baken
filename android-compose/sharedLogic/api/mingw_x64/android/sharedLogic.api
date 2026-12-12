@@ -40788,8 +40788,8 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembersh
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {
-	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun run (Lcom/letta/mobile/data/node/core/CoreNodeSliceConfig;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -40885,10 +40885,13 @@ public final class com/letta/mobile/data/node/core/PeerAddressTextKt {
 	public static final fun toShareText (Lcom/letta/mobile/core/ffi/PeerAddress;)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/node/core/PlatformSignalFlowsKt {
+	public static final fun foregroundSignals (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun networkChangesAfterFirstReading (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+}
+
 public final class com/letta/mobile/data/node/core/PlatformSignals {
-	public fun <init> ()V
 	public fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getForeground ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getNetworkChanges ()Lkotlinx/coroutines/flow/Flow;
 }

@@ -13003,3 +13003,7 @@ public final class com/letta/mobile/ui/window/desktop/DesktopWindowCapabilitiesK
 	public static final fun DesktopWindowCapabilities (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class com/letta/mobile/ui/window/desktop/PresenceTrackedWindowKt {
+	public static final fun rememberPresenceTrackedWindow (Ldev/nucleusframework/application/NucleusWindow;ZLcom/letta/mobile/data/node/core/DesktopPlatformSignals;Landroidx/compose/runtime/Composer;I)Ldev/nucleusframework/application/NucleusWindow;
+}
+

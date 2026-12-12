@@ -41042,8 +41042,8 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembersh
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {
-	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/data/node/core/PlatformSignals;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun run (Lcom/letta/mobile/data/node/core/CoreNodeSliceConfig;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -41135,6 +41135,7 @@ public abstract class com/letta/mobile/data/node/core/CoreSliceLauncher {
 	public abstract fun host ()Lcom/letta/mobile/core/ffi/RuntimeHost;
 	public abstract fun keys ()Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;
 	public final fun run (Ljava/io/File;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun signals ()Lcom/letta/mobile/data/node/core/PlatformSignals;
 	public final fun startIfRequested (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreSliceLaunch;)V
 	public static synthetic fun startIfRequested$default (Lcom/letta/mobile/data/node/core/CoreSliceLauncher;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/CoreSliceLaunch;ILjava/lang/Object;)V
 }
@@ -41142,8 +41143,18 @@ public abstract class com/letta/mobile/data/node/core/CoreSliceLauncher {
 public final class com/letta/mobile/data/node/core/CoreSliceLauncher$Companion {
 }
 
-public final class com/letta/mobile/data/node/core/DesktopPlatformSignalsKt {
-	public static final fun desktopPlatformSignals (Lkotlinx/coroutines/flow/Flow;)Lcom/letta/mobile/data/node/core/PlatformSignals;
+public final class com/letta/mobile/data/node/core/DesktopPlatformSignals {
+	public fun <init> (Lkotlinx/coroutines/flow/Flow;)V
+	public final fun attach (Lcom/letta/mobile/data/node/core/DesktopWindowPresence;)V
+	public final fun detach (Lcom/letta/mobile/data/node/core/DesktopWindowPresence;)V
+	public final fun getSignals ()Lcom/letta/mobile/data/node/core/PlatformSignals;
+}
+
+public final class com/letta/mobile/data/node/core/DesktopWindowPresence {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;ZLkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;)V
+	public final fun getFocused ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getMinimized ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun visibilityRequested (Z)V
 }
 
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {
@@ -41180,10 +41191,13 @@ public final class com/letta/mobile/data/node/core/PeerAddressTextKt {
 	public static final fun toShareText (Lcom/letta/mobile/core/ffi/PeerAddress;)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/node/core/PlatformSignalFlowsKt {
+	public static final fun foregroundSignals (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun networkChangesAfterFirstReading (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+}
+
 public final class com/letta/mobile/data/node/core/PlatformSignals {
-	public fun <init> ()V
 	public fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getForeground ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getNetworkChanges ()Lkotlinx/coroutines/flow/Flow;
 }

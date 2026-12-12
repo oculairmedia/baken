@@ -30,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -78,7 +79,8 @@ class BakenCoreBridgeTest {
         )
         val constellation = TestConstellation(genesis.opId, InProcessNetwork())
         val signals = MutableSharedFlow<Boolean>(replay = 1)
-        val a = constellation.node("a", keyA, listOf(genesis.envelope, add.envelope), PlatformSignals(foreground = signals))
+        val ops = listOf(genesis.envelope, add.envelope)
+        val a = constellation.node("a", keyA, ops, PlatformSignals(foreground = signals, networkChanges = emptyFlow()))
         val b = constellation.node("b", keyB, listOf(genesis.envelope))
         try {
             assertFailsWith<CoreException.NotRunning> { a.info() }
@@ -126,7 +128,7 @@ class BakenCoreBridgeTest {
         name: String,
         key: ByteArray,
         ops: List<ByteArray>,
-        signals: PlatformSignals = PlatformSignals(),
+        signals: PlatformSignals = PlatformSignals(emptyFlow(), emptyFlow()),
     ): CoreNodeHandle = UniffiCoreNode.create(
         NodeOptions(
             backendDir = File(dir, "$name/backend").path,

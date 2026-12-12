@@ -12,7 +12,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +23,7 @@ import com.letta.mobile.data.desktop.lifecycle.DesktopStallMonitor
 import com.letta.mobile.data.desktop.lifecycle.NativeDesktopLifecycle
 import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
-import com.letta.mobile.data.node.core.desktopPlatformSignals
+import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
@@ -99,9 +98,10 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         com.letta.mobile.data.transport.http.JvmHttpClients.installOsProxy()
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
-        withCoreIdentity(DesktopIrohIdentity::loadOrCreate, desktopPlatformSignals(NativeDesktopLifecycle.connectivity())) { coreIdentity ->
+        val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
+        withCoreIdentity(DesktopIrohIdentity::loadOrCreate, platform.signals) { coreIdentity ->
             com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
-                this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
+                this, platform.signals, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
                 { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
                 afterPrewarm = { coreIdentity?.start() },
@@ -109,14 +109,14 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
             // Start observability before composing, so it captures startup.
             com.letta.mobile.data.observability.startKotzillaMonitoring()
             if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
-                com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args)
+                com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args, platform)
                 return@withCoreIdentity
             }
             if (Platform.Current == Platform.Windows) {
                 System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
                 WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
             }
-            runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity)
+            runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity, platform)
         }
     }
 }
@@ -126,6 +126,7 @@ private fun runDesktopApplication(
     args: Array<String>,
     activationHandler: DesktopWindowActivationHandler,
     coreIdentity: CoreIdentityProcess?,
+    platform: DesktopPlatformSignals,
 ) {
     val deepLinkSequence = AtomicLong()
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
@@ -139,6 +140,7 @@ private fun runDesktopApplication(
             LoginWindowPreference(DesktopPreferences.store).initiallyVisible(NativeDesktopLifecycle)
         }
         val restoreRequested by activationHandler.restoreRequested.collectAsState()
+        val visible = initiallyVisible || restoreRequested
         val onDeepLink: (java.net.URI) -> Unit = { uri ->
             deepLinks.value = DesktopDeepLinkRequest(deepLinkSequence.incrementAndGet(), uri)
         }
@@ -154,21 +156,18 @@ private fun runDesktopApplication(
                 },
                 title = windowTitle,
                 state = rememberDesktopWindowState(DesktopWindowTokens.mainWidth, DesktopWindowTokens.mainHeight),
-                visible = initiallyVisible || restoreRequested,
+                visible = visible,
                 header = headerChrome,
             ) {
-                LaunchedEffect(nucleusWindow) {
-                    activationHandler.attach(nucleusWindow)
-                    activationHandler.completeHides(nucleusWindow)
-                }
+                val window = rememberDesktopMainWindow(nucleusWindow, visible, platform, activationHandler)
                 // Unattended launches only (CI smoke, native metadata tracing).
                 DesktopUnattendedLaunchEffect(quickQuery, nucleusScope::exitApplication) { link ->
                     onDeepLink(java.net.URI(link))
                 }
                 DesktopMainShell(
                     shell = {
-                        remember(nucleusScope, nucleusWindow, deepLinks, quickQuery) {
-                            DesktopAppShellBindings(nucleusScope, nucleusWindow, deepLinks, quickQuery)
+                        remember(nucleusScope, window, deepLinks, quickQuery) {
+                            DesktopAppShellBindings(nucleusScope, window, deepLinks, quickQuery)
                         }
                     },
                     mascots = mascots,

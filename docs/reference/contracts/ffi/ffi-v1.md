@@ -127,6 +127,34 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   identity), `attach(events)` when the node starts, `detach()` when it stops. While attached the platform calls
   `PlatformEvents.foreground_changed(bool)` and `network_changed()`; a network change tells the iroh endpoint to
   re-probe its paths at once and is reported on the node's event stream.
+- F-20a What the platform reports comes from the Kotlin `PlatformSignals` (`foreground: Flow<Boolean>`,
+  `networkChanges: Flow<Unit>`), forwarded by `CorePlatformHooks` while attached. Both flows are required: every
+  production caller that starts a node passes its platform's real signals, never empty ones (only tests may). Each
+  attach collects afresh, so a node started later hears the current foreground first. The rules live once in
+  sharedLogic (`DesktopPlatformSignals`, `foregroundSignals`, `networkChangesAfterFirstReading`); a platform supplies
+  only its raw readings.
+  - Desktop foreground follows the main window once the shell attaches it: in the foreground while the window is shown
+    and either not minimized or focused. Hidden to the tray, or not yet shown, is background at once, even while a focus
+    flag from before the hide is still set, until the window is shown again or gains focus after the hide (only a window
+    on screen takes focus). Nothing is reported before a window is attached. A newly attached window takes over, a
+    detached one is no longer heard, and repeats are not reported. Nucleus reports minimize and focus; whether the
+    window is shown is the shell's own record of its shows and hides and of the window's `visible` parameter. A show
+    made outside that record is still caught when the window gains focus. A hide made outside it (an OS-level app hide,
+    or one Nucleus makes internally) is not seen: the window still counts as shown, so the core keeps hearing
+    foreground until the window is minimized or the shell hides it.
+  - On a DESKTOP-class node foreground is informational. A desktop hidden to the tray keeps hosting its agents and
+    schedules, so background must not reduce its serving or replication for the agents it hosts; any later policy that
+    acts on foreground keeps this.
+  - Desktop network change: each change of the OS connectivity reading after the first; unknown readings are left out
+    and repeats are no change.
+  - Android foreground: the started state (some activity visible) of whatever runs the node, the activity for the debug
+    probe: the first reading, then each change (`foregroundSignals`).
+  - Android network change: the default network's readings (the network, or none) go through
+    `networkChangesAfterFirstReading`. The reading at registration is no change, and neither is the default-network
+    callback that repeats it; each later change is one, a network appearing or going away included.
+  - `platform-signals-v1.json` pins both platforms' rules: each case is a sequence of steps that each set one input and
+    list the events the node hears after it, in order. Desktop inputs: attach or detach a window, a window's `shown`,
+    `minimized` or `focused`, or a connectivity reading. Android inputs: the started state or the default network.
 - F-21 A foreign method fails with `HostError` (`NotRunning`, `Failed { detail }`); anything else the platform throws
   arrives as `Failed`.
 

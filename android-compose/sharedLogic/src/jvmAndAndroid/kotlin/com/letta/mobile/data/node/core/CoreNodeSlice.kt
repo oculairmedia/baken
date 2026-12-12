@@ -69,16 +69,18 @@ data class CoreNodeSliceReport(
  * genesis (so every run reopens the same store), on an iroh endpoint bound to loopback with no
  * relays and no discovery: it shares the platform's node identity without ever announcing it.
  *
- * Timings come from [elapsedMs], the platform's monotonic clock. Blocking calls into the core run
- * on [blocking], never the caller's thread.
+ * While the node runs it hears the platform's [signals]. Timings come from [elapsedMs], the
+ * platform's monotonic clock. Blocking calls into the core run on [blocking], never the caller's
+ * thread.
  */
 class CoreNodeSlice(
     private val keys: IrohSecretKeyStore,
     private val host: RuntimeHost,
+    private val signals: PlatformSignals,
     private val elapsedMs: () -> Long,
     private val blocking: CoroutineContext = Dispatchers.IO,
 ) {
-    /** Runs the slice once under [config]; the node's platform hooks forward from [scope]. */
+    /** Runs the slice once under [config]; the node's platform hooks forward [signals] from [scope]. */
     suspend fun run(config: CoreNodeSliceConfig, scope: CoroutineScope): CoreNodeSliceReport {
         val key = keys.loadOrCreate()
         val loadStart = elapsedMs()
@@ -90,7 +92,7 @@ class CoreNodeSlice(
                 options(config, genesis.opId, listOf(genesis.envelope)),
                 Transport.Iroh(LOOPBACK_BIND, emptyList()),
                 host,
-                CorePlatformHooks(keys, PlatformSignals(), scope),
+                CorePlatformHooks(keys, signals, scope),
             )
         }
         val created = elapsedMs()

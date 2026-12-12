@@ -49,9 +49,9 @@ data class CoreSliceLaunch(val requested: Boolean, val library: File?) {
 
 /**
  * The JVM end-to-end proof of the Rust core: load `baken_core`, start a core node with the
- * platform's identity ([keys]) and runtime host ([host]), log its node.info and the step timings
- * under [TAG], and stop it. Its store lives in [dataDir], apart from everything else. A platform
- * supplies only those three bindings.
+ * platform's identity ([keys]), runtime host ([host]) and signals ([signals]), log its node.info
+ * and the step timings under [TAG], and stop it. Its store lives in [dataDir], apart from
+ * everything else. A platform supplies only those four bindings.
  */
 abstract class CoreSliceLauncher {
     /** This node's identity. */
@@ -60,6 +60,9 @@ abstract class CoreSliceLauncher {
     /** The runtime host the slice's node is given. */
     abstract fun host(): RuntimeHost
 
+    /** What the platform reports while the slice's node runs. */
+    abstract fun signals(): PlatformSignals
+
     /** Where the slice keeps its own store. */
     abstract fun dataDir(): File
 
@@ -67,7 +70,7 @@ abstract class CoreSliceLauncher {
     suspend fun run(library: File, scope: CoroutineScope): CoreNodeSliceReport {
         System.setProperty(LIBRARY_OVERRIDE, library.absolutePath)
         val config = CoreNodeSliceConfig(dataDir(), NodeClass.DESKTOP, appVersion(), WORKER_THREADS)
-        val report = CoreNodeSlice(keys(), host(), ::monotonicMs).run(config, scope)
+        val report = CoreNodeSlice(keys(), host(), signals(), ::monotonicMs).run(config, scope)
         log(report.infoLine())
         log(report.timings.line())
         return report
