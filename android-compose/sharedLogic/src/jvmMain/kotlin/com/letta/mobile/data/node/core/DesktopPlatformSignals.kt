@@ -1,5 +1,8 @@
 package com.letta.mobile.data.node.core
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,31 +13,42 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
- * What the desktop's main window reports of itself for the core's foreground: whether the shell
- * shows it ([shown] is false while it is hidden to the tray or not yet shown), whether it is
- * [minimized], and whether it has keyboard focus ([focused]). Each is a state, read from its
- * current value on.
+ * Tracks shell visibility and native focus for the lifetime of the main window's [scope], even
+ * between node subscriptions. [shown] is the initial visibility requested by the shell.
  */
 class DesktopWindowPresence(
-    val shown: StateFlow<Boolean>,
+    scope: CoroutineScope,
+    shown: Boolean,
     val minimized: StateFlow<Boolean>,
     val focused: StateFlow<Boolean>,
 ) {
-    /**
-     * In the foreground while shown and either not minimized or focused. A hidden window is
-     * background, even while a focus flag from before the hide is still set, until it gains focus
-     * again: only a window on screen takes focus.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    internal fun foreground(): Flow<Boolean> = shown.flatMapLatest { isShown ->
-        if (isShown) {
-            combine(minimized, focused) { minimized, focused -> focused || !minimized }
-        } else {
-            focused.drop(1).onStart { emit(false) }
+    private data class Visibility(val shown: Boolean, val hasFocus: Boolean)
+
+    private val visibility = MutableStateFlow(Visibility(shown, shown && focused.value))
+
+    init {
+        // Observe native edges inline so a focus gain queued before hide cannot undo that hide.
+        // The initial reading may still reflect focus from before a hidden launch.
+        scope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            focused.drop(1).collect { focus -> visibility.update { it.copy(hasFocus = focus) } }
         }
+    }
+
+    /**
+     * Records each shell show or hide. Even a repeated hide clears any focus gained since the
+     * previous hide, as a native show can happen without a corresponding shell request.
+     */
+    fun visibilityRequested(shown: Boolean) {
+        visibility.value = Visibility(shown, shown && focused.value)
+    }
+
+    /** A new focus gain is evidence the window is on screen even if the shell missed its show. */
+    internal fun foreground(): Flow<Boolean> = combine(visibility, minimized) { state, isMinimized ->
+        state.hasFocus || (state.shown && !isMinimized)
     }
 }
 

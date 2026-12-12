@@ -37,7 +37,7 @@ class PresenceTrackedWindowTest {
 
     @Test
     fun hidingToTheTrayIsBackgroundAndShowingItAgainIsForeground() = runTest {
-        val window = PresenceTrackedWindow(native, visible = true)
+        val window = PresenceTrackedWindow(native, visible = true, scope = backgroundScope)
         val heard = hear(window)
 
         // The shell's hide to the tray: minimize, then hide once minimized; its restore: show, then un-minimize.
@@ -56,7 +56,7 @@ class PresenceTrackedWindowTest {
 
     @Test
     fun aHiddenWindowIsBackgroundUntilItIsShownOrTakesFocus() = runTest {
-        val window = PresenceTrackedWindow(native, visible = true)
+        val window = PresenceTrackedWindow(native, visible = true, scope = backgroundScope)
         val heard = hear(window)
 
         window.hide()
@@ -72,9 +72,26 @@ class PresenceTrackedWindowTest {
     }
 
     @Test
+    fun aSecondHideClearsNativeFocusForCurrentAndFutureCollectors() = runTest {
+        val window = PresenceTrackedWindow(native, visible = true, scope = backgroundScope)
+        val heard = hear(window)
+        window.hide()
+        runCurrent()
+        native.focus.value = true
+        runCurrent()
+        assertEquals(true, desktop.signals.foreground.first())
+
+        window.hide()
+        runCurrent()
+
+        assertEquals(listOf(true, false, true, false), heard)
+        assertEquals(false, desktop.signals.foreground.first())
+    }
+
+    @Test
     fun aHideIsBackgroundAtOnceEvenBeforeTheWindowLosesFocus() = runTest {
         native.focus.value = true
-        val window = PresenceTrackedWindow(native, visible = true)
+        val window = PresenceTrackedWindow(native, visible = true, scope = backgroundScope)
         val heard = hear(window)
 
         window.hide()
@@ -89,7 +106,7 @@ class PresenceTrackedWindowTest {
 
     @Test
     fun theVisibleParameterCountsOnlyWhenItChanges() = runTest {
-        val window = PresenceTrackedWindow(native, visible = false)
+        val window = PresenceTrackedWindow(native, visible = false, scope = backgroundScope)
         val heard = hear(window)
 
         window.visibilityRequested(false)

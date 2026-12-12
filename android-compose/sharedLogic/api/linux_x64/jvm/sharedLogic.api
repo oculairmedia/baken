@@ -41151,10 +41151,10 @@ public final class com/letta/mobile/data/node/core/DesktopPlatformSignals {
 }
 
 public final class com/letta/mobile/data/node/core/DesktopWindowPresence {
-	public fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;ZLkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;)V
 	public final fun getFocused ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMinimized ()Lkotlinx/coroutines/flow/StateFlow;
-	public final fun getShown ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun visibilityRequested (Z)V
 }
 
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {

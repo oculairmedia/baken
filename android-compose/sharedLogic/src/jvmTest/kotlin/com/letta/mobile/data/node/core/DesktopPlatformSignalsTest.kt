@@ -7,6 +7,7 @@ import com.letta.mobile.data.node.core.PlatformSignalsFixture.steps
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +40,7 @@ class DesktopPlatformSignalsTest {
     @Test
     fun aNodeStartedLaterHearsTheCurrentForegroundFirst() = runTest {
         val desktop = DesktopPlatformSignals(emptyFlow())
-        val window = FakeWindow(shown = true, minimized = false, focused = true)
+        val window = FakeWindow(backgroundScope, shown = true, minimized = false, focused = true)
         desktop.attach(window.presence)
         window.minimized.value = true
         window.focused.value = false
@@ -53,6 +54,22 @@ class DesktopPlatformSignalsTest {
 
         assertEquals(listOf("foreground false", "foreground true"), first.events)
         assertEquals(listOf("foreground false", "foreground true"), second.events)
+    }
+
+    @Test
+    fun focusGainedBeforeTheFirstNodeSubscriptionIsRememberedUntilTheNextHide() = runTest {
+        val desktop = DesktopPlatformSignals(emptyFlow())
+        val window = FakeWindow(backgroundScope, shown = false, minimized = true, focused = false)
+        desktop.attach(window.presence)
+        window.focused.value = true
+        runCurrent()
+
+        val heard = desktop.signals.hear(backgroundScope)
+        runCurrent()
+        window.presence.visibilityRequested(false)
+        runCurrent()
+
+        assertEquals(listOf("foreground true", "foreground false"), heard.events)
     }
 
     @Test
@@ -78,7 +95,8 @@ class DesktopPlatformSignalsTest {
         case.steps().forEachIndexed { index, step ->
             val before = heard.events.size
             when {
-                "attach" in step -> window = FakeWindow.of(step.getValue("attach").jsonObject).also { desktop.attach(it.presence) }
+                "attach" in step -> window = FakeWindow.of(backgroundScope, step.getValue("attach").jsonObject)
+                    .also { desktop.attach(it.presence) }
                 "detach" in step -> desktop.detach(checkNotNull(window).presence)
                 "connected" in step -> readings.trySend(step.getValue("connected").orNull()?.jsonPrimitive?.boolean)
                 else -> checkNotNull(window) { "$name: step $index needs a window" }.set(step)
@@ -89,18 +107,17 @@ class DesktopPlatformSignalsTest {
     }
 
     /** A main window whose three inputs a test sets one at a time. */
-    private class FakeWindow(shown: Boolean, minimized: Boolean, focused: Boolean) {
-        val shown = MutableStateFlow(shown)
+    private class FakeWindow(scope: CoroutineScope, shown: Boolean, minimized: Boolean, focused: Boolean) {
         val minimized = MutableStateFlow(minimized)
         val focused = MutableStateFlow(focused)
-        val presence = DesktopWindowPresence(this.shown, this.minimized, this.focused)
+        val presence = DesktopWindowPresence(scope, shown, this.minimized, this.focused)
 
         /** Sets the one input [step] names. */
         fun set(step: JsonObject) {
             val input = INPUTS.single { it in step }
             val value = step.getValue(input).jsonPrimitive.boolean
             when (input) {
-                "shown" -> shown.value = value
+                "shown" -> presence.visibilityRequested(value)
                 "minimized" -> minimized.value = value
                 else -> focused.value = value
             }
@@ -109,7 +126,8 @@ class DesktopPlatformSignalsTest {
         companion object {
             private val INPUTS = listOf("shown", "minimized", "focused")
 
-            fun of(start: JsonObject) = FakeWindow(start.flag("shown"), start.flag("minimized"), start.flag("focused"))
+            fun of(scope: CoroutineScope, start: JsonObject) =
+                FakeWindow(scope, start.flag("shown"), start.flag("minimized"), start.flag("focused"))
 
             private fun JsonObject.flag(input: String) = getValue(input).jsonPrimitive.boolean
         }
