@@ -38,6 +38,7 @@ internal fun reportIfSlow(
         AdminRpcPhase.AppServer.attr attr ms(AdminRpcPhase.AppServer),
         AdminRpcPhase.Discovery.attr attr ms(AdminRpcPhase.Discovery),
         AdminRpcPhase.LocalStore.attr attr ms(AdminRpcPhase.LocalStore),
+        AdminRpcPhase.LaneWait.attr attr ms(AdminRpcPhase.LaneWait),
         "wrapperMs" attr (tookMs - phaseMs.values.sum()).coerceAtLeast(0L),
         durationMs = tookMs, level = Telemetry.Level.WARN,
     )
