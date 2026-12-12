@@ -41267,7 +41267,8 @@ public final class com/letta/mobile/data/node/diagnostics/CoreMemberDiagnostics 
 public class com/letta/mobile/data/node/embedded/BundledRuntimeNode {
 	public fun <init> (Lcom/letta/mobile/data/node/host/AppServerProcessSource$Owned;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/io/File;Ljava/io/File;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/node/host/AppServerProcessSource$Owned;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/io/File;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getHost ()Lcom/letta/mobile/data/node/embedded/EmbeddedNodeHost;
+	public final fun getCarrier ()Lcom/letta/mobile/data/node/carrier/NodeCarrier;
+	public final fun getRunning ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getStateDirectory ()Ljava/io/File;
 	public final fun getTools ()Lkotlin/jvm/functions/Function0;
 	public final fun restart (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

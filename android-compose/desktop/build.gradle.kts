@@ -291,7 +291,11 @@ dependencies {
     implementation(libs.nucleus.launcher.linux)
     implementation(libs.nucleus.launcher.macos)
     if (isLinuxHost) {
-        implementation(files(desktopHotkeyJar).builtBy(checkNotNull(buildDesktopLinuxHotkey)))
+        // The patched jar keeps every upstream class byte for byte (build.py checks it) and changes
+        // only the Linux native library. So the desktop compiles against the upstream jar and only its
+        // runtime takes the patched one: compiling the desktop needs no gcc, gio or xvfb.
+        compileOnly(libs.nucleus.global.hotkey)
+        runtimeOnly(files(desktopHotkeyJar).builtBy(checkNotNull(buildDesktopLinuxHotkey)))
     } else {
         implementation(libs.nucleus.global.hotkey)
     }

@@ -9,6 +9,7 @@ import com.letta.mobile.data.node.NodeEndpointConfig
 import com.letta.mobile.data.node.NodeLog
 import com.letta.mobile.data.node.NodePorts
 import com.letta.mobile.data.node.NodeToolsSocket
+import com.letta.mobile.data.node.carrier.NodeCarrier
 import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.host.NodeHostBindings
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
@@ -17,11 +18,13 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * A desktop's own node: an [EmbeddedNodeHost] in this process that supervises the bundled letta-code runtime and serves
  * the shell everything an Iroh node serves (host-held shell state, pins, the turn journal and feed, approvals, the
- * subagent registry). The shell reaches it only through its carrier ([host]), as it reaches a node elsewhere over Iroh.
+ * subagent registry). The shell reaches it only through its [carrier], as it reaches a node elsewhere over Iroh; the
+ * host that owns the node sees only whether it is [running] and can [restart] it. Nothing outside holds the node itself.
  *
  * Its platform ports come from [NodeHostBindings.current]: on Windows the bundled child's identity is its PID plus
  * creation time. Its host-held state lives in [stateDirectory].
@@ -50,9 +53,15 @@ open class BundledRuntimeNode(
     var tools: () -> ExternalToolRegistry = { ExternalToolRegistry.factoryDefault() }
 
     /** The node, started by the shell's first dial and restarted with the bundled runtime. */
-    val host: EmbeddedNodeHost by lazy {
+    private val host: EmbeddedNodeHost by lazy {
         EmbeddedNodeHost(spec(), scope).also { node -> Runtime.getRuntime().addShutdownHook(Thread(node::close, "node-shutdown")) }
     }
+
+    /** How the shell reaches the node: dial [EmbeddedNodeHost.ADDRESS] on it, as it dials a node over Iroh. */
+    val carrier: NodeCarrier get() = host
+
+    /** Whether a generation of the node is running now. */
+    val running: StateFlow<Boolean> get() = host.running
 
     /** Ends the running generation after the runtime restarted on a new port and token; attached shells redial. */
     suspend fun restart() = host.restart()
