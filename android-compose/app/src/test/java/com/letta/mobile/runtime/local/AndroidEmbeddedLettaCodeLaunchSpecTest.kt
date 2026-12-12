@@ -1,5 +1,6 @@
 package com.letta.mobile.runtime.local
 
+import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +95,39 @@ class AndroidEmbeddedLettaCodeLaunchSpecTest {
         assertEquals("helpers run on the node CLI, not app_process", File(baseDir, "bin/node").absolutePath, env[CHILD_NODE_ENV])
         assertTrue(env.keys.none { it.startsWith("LMSTUDIO_") || it.startsWith("LETTA_ANDROID_ON_DEVICE_MODEL") })
         assertNull("the host owns the backend variables", env["LETTA_LOCAL_BACKEND_DIR"])
+    }
+
+    @Test
+    fun `app server launch installs the shipped profile-provider mod in the config dir of the runtime`() {
+        val baseDir = tempDir("letta-launch-profile-provider")
+        val project = preparedProject(baseDir, withNpm = false)
+        val shipped = File(project.projectDir, LettaCodeRuntimePatches.PROFILE_PROVIDER_PATH).apply {
+            parentFile.mkdirs()
+            writeText("// profile-provider\n")
+        }
+        fun launch() = project.androidLocalAppServerLaunch(
+            networkBridge = AndroidNetworkBridgeEndpoint("http://127.0.0.1:4567", "android-bridge-token"),
+            toolInstaller = FakeToolInstaller(availableCommands = setOf("curl", "node")),
+        )
+
+        val env = launch().environment
+
+        val installed = File(project.homeDirectory, ".letta/mods/${LettaCodeRuntimePatches.PROFILE_PROVIDER}")
+        assertEquals("letta-code reads mods from \$HOME/.letta/mods", project.homeDirectory.absolutePath, env["HOME"])
+        assertEquals("// profile-provider\n", installed.readText())
+        assertNull("no mods-dir override moves it elsewhere", env[LettaCodeRuntimePatches.MODS_DIR_ENV])
+        assertNull(env[LettaCodeRuntimePatches.CONFIG_DIR_ENV])
+        assertEquals(
+            "letta.js is patched at build time; no loader is imported",
+            "--max-old-space-size=512 --max-semi-space-size=16",
+            env["NODE_OPTIONS"],
+        )
+
+        // An app update that ships a newer mod replaces the installed copy on the next launch.
+        shipped.writeText("// profile-provider v2\n")
+        launch()
+        assertEquals("// profile-provider v2\n", installed.readText())
+        assertEquals(listOf(LettaCodeRuntimePatches.PROFILE_PROVIDER), installed.parentFile.list().orEmpty().toList())
     }
 
     private fun preparedProject(baseDir: File, withNpm: Boolean): PreparedLettaCodeProject {

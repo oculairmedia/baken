@@ -11,6 +11,8 @@ import com.letta.mobile.data.node.NodePorts
 import com.letta.mobile.data.node.NodeToolsSocket
 import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.host.NodeHostBindings
+import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import java.io.File
 import java.io.IOException
@@ -31,6 +33,8 @@ import kotlinx.coroutines.SupervisorJob
  * @property appServer leases the bundled App Server for each generation.
  * @property logFile where the node's lines go, tagged, beside the bundled runtime's own.
  * @property stateDirectory the node's host-held state.
+ * @property runtimePatchStatusFile where the bundled runtime's patch loader writes its boot summary, read
+ *   on every node.info as the node's runtime patch set; null for a runtime without the loader.
  */
 open class BundledRuntimeNode(
     private val ownedProcess: AppServerProcessSource.Owned,
@@ -38,6 +42,7 @@ open class BundledRuntimeNode(
     private val appServer: suspend () -> LocalAppServerLease?,
     private val logFile: File,
     val stateDirectory: File = File(System.getProperty("user.home"), ".letta-mobile/node"),
+    private val runtimePatchStatusFile: File? = null,
 ) {
     @Suppress("NoDetachedCoroutineLifecycle") // Lives as long as the host process, like the runtime it supervises.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -83,6 +88,9 @@ open class BundledRuntimeNode(
         processIdentity = bindings.processIdentity(ownedProcess),
         toolsSocket = NodeToolsSocket.None,
         webPush = JvmWebPushHostFactory,
+        runtimePatches = runtimePatchStatusFile
+            ?.let { file -> RuntimePatchStatusFileSource { file.takeIf(File::isFile)?.readText() } }
+            ?: RuntimePatchSetSource.Unknown,
     )
 
     private class TaggedFileLog(private val file: File) : NodeLog {

@@ -40,7 +40,8 @@ class EmbeddedAssetExclusionsTest {
             ".bin/letta",
             "@babel/core/lib/index.js",
         )
-        val kept = listOf("@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js")
+        // lcp-patches.status: the boot summary of the lcp steps applied at build time, read by the node.
+        val kept = listOf("@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js", "@letta-ai/letta-code/lcp-patches.status")
         val npmWorkDir = root.resolve("work")
         (excluded + kept).forEach { path ->
             npmWorkDir.resolve("node_modules/$path").apply { parentFile.mkdirs(); writeText("fixture") }

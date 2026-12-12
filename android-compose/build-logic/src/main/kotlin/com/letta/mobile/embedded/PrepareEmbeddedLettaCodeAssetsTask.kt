@@ -8,6 +8,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
@@ -18,8 +19,9 @@ import javax.inject.Inject
 /**
  * Builds the on-device letta-code tree (`letta-code/nodejs-project`): npm-installs the pinned
  * `@letta-ai/letta-code`, patches its minified `letta.js` for nodejs-mobile with the scripts in
- * `letta-code-runtime/patches/` (run in [LETTA_JS_PATCHES] order), and adds the runtime
- * preloads from `letta-code-runtime/runtime/`, an on-device npm and a package.json.
+ * `letta-code-runtime/patches/` (run in [LETTA_JS_PATCHES] order, the lcp runtime patches first), and
+ * adds the runtime preloads from `letta-code-runtime/runtime/`, the profile-provider mod, an on-device
+ * npm and a package.json.
  */
 @DisableCachingByDefault(because = "Runs npm install against the registry.")
 abstract class PrepareEmbeddedLettaCodeAssetsTask @Inject constructor(
@@ -32,6 +34,17 @@ abstract class PrepareEmbeddedLettaCodeAssetsTask @Inject constructor(
     /** `letta-code-runtime/runtime`: preloads shipped next to letta.js. */
     @get:InputDirectory
     abstract val runtimeDirectory: DirectoryProperty
+
+    /**
+     * `scripts/appserver/runtime-patches/letta-code-patch-loader.mjs`: the host's lcp patch loader,
+     * whose steps `apply-lcp-patches.mjs` runs on letta.js ahead of time.
+     */
+    @get:InputFile
+    abstract val lcpPatchLoader: RegularFileProperty
+
+    /** `scripts/appserver/runtime-patches/mods/profile-provider.mjs`, shipped as [PROFILE_PROVIDER_ASSET]. */
+    @get:InputFile
+    abstract val profileProviderMod: RegularFileProperty
 
     @get:Input
     abstract val lettaCodeVersion: Property<String>
@@ -69,6 +82,7 @@ abstract class PrepareEmbeddedLettaCodeAssetsTask @Inject constructor(
         // Patch scripts run from the npm work dir so bare imports (@babel/core) resolve there.
         fileSystem.copy {
             from(patchesDirectory)
+            from(lcpPatchLoader)
             into(npmWorkDir)
         }
         LETTA_JS_PATCHES.forEach { patch -> runPatch(npmWorkDir, lettaJs, patch) }
@@ -82,6 +96,10 @@ abstract class PrepareEmbeddedLettaCodeAssetsTask @Inject constructor(
         fileSystem.copy {
             from(runtimeDirectory)
             into(assetRoot)
+        }
+        fileSystem.copy {
+            from(profileProviderMod)
+            into(assetRoot.resolve(PROFILE_PROVIDER_ASSET).parentFile)
         }
         // Every preload the device passes to `node --require` must at least parse.
         assetRoot.listFiles { file -> file.name.endsWith(".cjs") }.orEmpty().forEach { nodeCheck(npmWorkDir, it) }
@@ -236,8 +254,15 @@ internal sealed interface LettaJsPatch {
     }
 }
 
-/** Order matters: the unicode transform must see the stock letta.js. */
+/**
+ * Order matters: the lcp steps match letta.js source text as published, which the unicode transform's
+ * reprint changes, so they run first; the unicode transform parses whatever it is given and runs next.
+ */
 internal val LETTA_JS_PATCHES: List<LettaJsPatch> = listOf(
+    LettaJsPatch.Script(
+        "apply-lcp-patches.mjs",
+        "lcp runtime patches for letta.js failed: a step no longer matches the pinned letta-code.",
+    ),
     LettaJsPatch.Script(
         "transform-unicode-property.mjs",
         "Unicode property escape transform for letta.js failed.",
@@ -248,6 +273,12 @@ internal val LETTA_JS_PATCHES: List<LettaJsPatch> = listOf(
     LettaJsPatch.Script("patch-provider-abort.mjs", "Provider-abort-on-cancel transform for letta.js failed."),
     LettaJsPatch.ToolGroups,
 )
+
+/**
+ * Where the profile-provider mod ships in the nodejs-project tree; the launch installs it into
+ * letta-code's global mods directory.
+ */
+internal const val PROFILE_PROVIDER_ASSET = "mods/profile-provider.mjs"
 
 /** The staging-time guard that fails when letta.js statically imports the excluded Cursor SDK. */
 private const val CURSOR_IMPORT_CHECK = "check-no-static-cursor-import.mjs"
