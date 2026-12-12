@@ -55,6 +55,9 @@
         "steps": [
           { "attach": { "shown": false, "minimized": true, "focused": false }, "hears": ["foreground false"] },
           { "focused": true, "hears": ["foreground true"] },
+          { "shown": false, "hears": ["foreground false"] },
+          { "focused": false, "hears": [] },
+          { "focused": true, "hears": ["foreground true"] },
           { "focused": false, "hears": ["foreground false"] }
         ]
       },
