@@ -687,7 +687,8 @@ class IrohNodeConnection internal constructor(
         val key = message?.clientMessageId?.let {
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
         }
-        return when (turnHost.admitInput(key) { draining ->
+        val refusal = turnHost.placementRefusal(input.owner())
+        return when (turnHost.admitInput(key, placementRefused = refusal != null) { draining ->
             message != null && if (draining) {
                 message.clientMessageId?.let {
                     turnHost.clientSent(input.conversation(), listOf(it)) ||
@@ -708,6 +709,14 @@ class IrohNodeConnection internal constructor(
                 }
             }
             2 -> { serveResentInput(input, requireNotNull(message), push); null }
+            3 -> {
+                Telemetry.event(
+                    "IrohNode", "input.placement_refused",
+                    "remoteEndpointId" attr remoteEndpointId,
+                    "conversationId" attr input.runtime.conversationId,
+                )
+                input.requestId?.let { placementRefusalFrame(it, input.runtime, requireNotNull(refusal)) }
+            }
             else -> {
                 launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
                 null

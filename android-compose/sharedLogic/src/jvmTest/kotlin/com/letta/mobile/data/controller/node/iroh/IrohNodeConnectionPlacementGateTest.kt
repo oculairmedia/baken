@@ -1,0 +1,185 @@
+package com.letta.mobile.data.controller.node.iroh
+
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.core.CoreNodeAgentControl
+import com.letta.mobile.data.node.core.CoreNodeId
+import com.letta.mobile.data.node.core.CorePlacementGate
+import com.letta.mobile.data.node.placement.refusals
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerInputMessage
+import com.letta.mobile.data.transport.appserver.AppServerInputPayload
+import com.letta.mobile.data.transport.appserver.AppServerProtocol
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import java.io.File
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * node-protocol-v1 N-4.6a: a node that runs the Rust core reads the core's gate before an `input` starts a turn.
+ * Every case of `input-placement-refusal-v1.json` goes through a REAL [IrohNodeConnection] over a fake wire, the real
+ * [NodeTurnHost] and the real [CorePlacementGate] over a core that answers the case's placement: an active gate or no
+ * placement starts the turn; anything else starts none and answers placement-v1 P-63's refusal with the holder.
+ */
+class IrohNodeConnectionPlacementGateTest {
+    private val fixture: JsonObject = generateSequence(File(".").absoluteFile) { it.parentFile }
+        .map { it.resolve("docs/reference/contracts/node-protocol/input-placement-refusal-v1.json") }
+        .first { it.isFile }.readText().let { Json.parseToJsonElement(it).jsonObject }
+    private val peerId = "d".repeat(64)
+    private val requestId = fixture.getValue("request_id").jsonPrimitive.content
+    private val runtime = AppServerProtocol.json.decodeFromJsonElement(
+        AppServerRuntimeScope.serializer(),
+        fixture.getValue("runtime"),
+    )
+    private val cases: Map<String, JsonObject> = fixture.getValue("cases").jsonArray
+        .map { it.jsonObject }
+        .associateBy { it.getValue("name").jsonPrimitive.content }
+
+    /** A core that answers [answer] for every agent; only the placement read is part of the gate. */
+    private class PlacementCore(var answer: () -> PlacementStatus?) : CoreNodeAgentControl {
+        override suspend fun placement(agent: AgentId): PlacementStatus? = answer()
+        override suspend fun createAgent(agent: AgentId): Unit = unused()
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): Unit = unused()
+
+        private fun unused(): Nothing =
+            throw UnsupportedOperationException("the placement gate reads placement only")
+    }
+
+    /** An `input` for the fixture's runtime; the same [requestId] is the same message, resent. */
+    private fun inputFrame(requestId: String?): String =
+        AppServerProtocol.json.encodeToString(
+            AppServerCommand.serializer(),
+            AppServerCommand.Input(
+                runtime = runtime,
+                payload = AppServerInputPayload.CreateMessage(
+                    messages = listOf(
+                        AppServerInputMessage.userText(text = "where are you", clientMessageId = "cm-${requestId ?: "none"}"),
+                    ),
+                ),
+                requestId = requestId,
+            ),
+        )
+
+    /** A turn host on the test's scheduler whose input passes [core]'s gate, as the node's composition builds it. */
+    private fun TestScope.gatedHost(core: CoreNodeAgentControl?): NodeTurnHost =
+        testTurnHost(placementRefusal = CorePlacementGate { core }.refusals())
+
+    private suspend fun TestScope.send(wire: FakeNodeWire, frame: String) {
+        wire.inbound.send(frame)
+        advanceTimeBy(100)
+        runCurrent()
+    }
+
+    private fun refusals(wire: FakeNodeWire): List<JsonObject> = wire.outbound
+        .map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+        .filter { it["type"]?.jsonPrimitive?.content == "input_accepted" && it["accepted"] == JsonPrimitive(false) }
+
+    @Test
+    fun everyGateAnswersTheInputAsTheFixtureSays() = runTest {
+        for ((name, case) in cases) {
+            val controller = HangingTurnController()
+            val host = gatedHost(PlacementCore { placementOf(name) })
+            val wire = serveConnection(peerId, controller, host)
+
+            send(wire, inputFrame(requestId))
+
+            val answer = case.getValue("answer")
+            if (answer is JsonNull) {
+                assertEquals(1, controller.commands.size, "$name: the input starts its turn")
+                assertTrue(refusals(wire).isEmpty(), "$name: nothing refuses the input, saw ${wire.outbound}")
+                controller.releaseTurns.single().complete(Unit)
+            } else {
+                val frame = refusals(wire).single()
+                val echoed = AppServerProtocol.json.decodeFromJsonElement(
+                    AppServerRuntimeScope.serializer(),
+                    frame.getValue("runtime"),
+                )
+                assertEquals(runtime, echoed, "$name: the refusal names the input's runtime")
+                assertEquals(JsonObject(answer.jsonObject - "runtime"), JsonObject(frame - "runtime"), "$name: the refusal")
+                assertTrue(controller.commands.isEmpty(), "$name: the controller never saw the refused input")
+                assertEquals(0, host.liveTurnCount, "$name: no turn started")
+            }
+            wire.inbound.close()
+            advanceTimeBy(100)
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aTurnAlreadyRunningIsStillServedWhileTheAgentMovesButANewInputIsHeld() = runTest {
+        val core = PlacementCore { placementOf("active_here") }
+        val controller = HangingTurnController()
+        val host = gatedHost(core)
+        val wire = serveConnection(peerId, controller, host)
+        send(wire, inputFrame("req-running"))
+        assertEquals(1, controller.commands.size, "the input starts its turn while the gate is active")
+
+        core.answer = { placementOf("moving_here") }
+        send(wire, inputFrame("req-running"))
+        send(wire, inputFrame("req-new"))
+
+        val acknowledgements = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .filter { it["type"]?.jsonPrimitive?.content == "input_accepted" }
+        val resent = acknowledgements.filter { it["request_id"] == JsonPrimitive("req-running") }
+        assertTrue(
+            resent.any { it["accepted"] == JsonPrimitive(true) },
+            "the resend of the running turn is acknowledged, saw ${wire.outbound}",
+        )
+        val held = refusals(wire).single()
+        assertEquals(JsonPrimitive("req-new"), held["request_id"], "only the new input is refused")
+        val placement = held.getValue("placement").jsonObject
+        assertEquals("moving", placement.getValue("state").jsonPrimitive.content)
+        assertEquals(2_000L, placement.getValue("retry_after_ms").jsonPrimitive.long)
+        assertEquals(1, controller.commands.size, "no second turn started")
+        controller.releaseTurns.single().complete(Unit)
+        wire.inbound.close()
+    }
+
+    @Test
+    fun aRefusedInputWithoutRequestIdGetsNoAnswer() = runTest {
+        val core = PlacementCore { placementOf("held_elsewhere") }
+        val controller = HangingTurnController()
+        val wire = serveConnection(peerId, controller, gatedHost(core))
+        send(wire, inputFrame(null))
+        assertTrue(controller.commands.isEmpty(), "no turn started")
+        assertTrue(wire.outbound.none { it.contains("input_accepted") }, "nothing answers, saw ${wire.outbound}")
+        wire.inbound.close()
+    }
+
+    /** The fixture case [name]'s core answer as the ffi returns it: a status, none, or a failed call. */
+    private fun placementOf(name: String): PlacementStatus? {
+        val core = cases.getValue(name).getValue("core")
+        return when {
+            core is JsonNull -> null
+            core is JsonPrimitive -> throw CoreException.Store("the core's store failed")
+            else -> core.jsonObject.toPlacementStatus()
+        }
+    }
+
+    private fun JsonObject.toPlacementStatus() = PlacementStatus(
+        agentId = getValue("agent_id").jsonPrimitive.content,
+        holderNodeId = getValue("holder_node_id").jsonPrimitive.contentOrNull,
+        epochN = getValue("epoch_n").jsonPrimitive.long.toULong(),
+        epochClaimant = getValue("epoch_claimant").jsonPrimitive.content,
+        state = getValue("state").jsonPrimitive.content,
+        retryAfterMs = getValue("retry_after_ms").jsonPrimitive.longOrNull?.toULong(),
+        gate = getValue("gate").jsonPrimitive.content,
+        tipSeq = getValue("tip_seq").jsonPrimitive.long.toULong(),
+    )
+}

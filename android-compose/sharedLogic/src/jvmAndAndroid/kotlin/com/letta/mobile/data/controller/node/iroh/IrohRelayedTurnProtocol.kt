@@ -75,6 +75,22 @@ internal fun inputAcceptedFrame(
     ack.error?.let { put("error", it) }
 }.toString()
 
+/**
+ * The control-channel refusal of an `input` that carried [requestId] when the placement gate starts no turn for it
+ * (node-protocol-v1 N-4.6a): `input_accepted` with `accepted` false and the gate's [refusal] fields.
+ */
+internal fun placementRefusalFrame(
+    requestId: String,
+    runtime: AppServerRuntimeScope,
+    refusal: JsonObject,
+): String = buildJsonObject {
+    put("type", "input_accepted")
+    put("request_id", requestId)
+    put("runtime", AppServerProtocol.json.encodeToJsonElement(AppServerRuntimeScope.serializer(), runtime))
+    put("accepted", false)
+    refusal.forEach { (key, value) -> put(key, value) }
+}.toString()
+
 /** How a relayed turn ended, in `turn_finished` terms. */
 internal data class RelayedTurnEnd(val stopReason: String, val error: String?)
 

@@ -152,6 +152,8 @@ pub(crate) struct Inner<S> {
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
+    /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
+    moving: Mutex<BTreeSet<LogId>>,
     pub(crate) backend_jobs: BackendJobs,
 }
 
@@ -259,6 +261,21 @@ impl<S: Store + 'static> Inner<S> {
 
     pub(crate) fn end_move(&self, peer: &NodeId) {
         lock(&self.moves).remove(peer);
+    }
+
+    /// Sets or clears the `moving` gate of `log_id` (the source's `GateMoving` and `GateReopen`).
+    pub(crate) fn set_moving(&self, log_id: LogId, moving: bool) {
+        let mut logs = lock(&self.moving);
+        if moving {
+            logs.insert(log_id);
+        } else {
+            logs.remove(&log_id);
+        }
+    }
+
+    /// Whether this node is sourcing a move of `log_id` with its gate set to `moving`.
+    pub(crate) fn is_moving(&self, log_id: LogId) -> bool {
+        lock(&self.moving).contains(&log_id)
     }
 
     pub(crate) fn heard(&self, node: NodeId) {
@@ -571,6 +588,7 @@ impl<S: Store + 'static> Node<S> {
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
+            moving: Mutex::new(BTreeSet::new()),
             backend_jobs: backend_lease.jobs(),
         });
         resume_actors(&runtime, &inner).await?;
@@ -743,16 +761,21 @@ impl<S: Store + 'static> Node<S> {
         self.inner.record(core_log::hashes::log_id(agent))
     }
 
-    /// The input gate of `agent` on this node (a move in its quiesce phase shows as active here;
-    /// the actor refuses input itself).
+    /// The input gate of `agent` on this node: `moving` while this node sources a move of it, from
+    /// `prepared` (before the runtime quiesces) until the move ends (node-v1 N-14a).
     ///
     /// # Errors
     ///
     /// A store or log error.
     pub fn gate(&self, agent: &AgentId) -> Result<Gate, NodeError> {
+        let log_id = core_log::hashes::log_id(agent);
+        let moving = self.inner.is_moving(log_id);
         Ok(self
-            .placement(agent)?
-            .map_or(Gate::Placeless, |record| record.gate(&self.inner.id, false)))
+            .inner
+            .record(log_id)?
+            .map_or(Gate::Placeless, |record| {
+                record.gate(&self.inner.id, moving)
+            }))
     }
 
     /// node.info.

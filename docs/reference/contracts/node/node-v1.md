@@ -83,8 +83,9 @@ two nodes never loop while a store is failing.
 
 ## 5. The agent actor
 
-One actor per agent log, the only writer of this node's entries for that agent. Commands are serialized, so input
-refused during a move's quiesce is refused by construction.
+One actor per agent log, the only writer of this node's entries for that agent. Commands are serialized. Turn input
+does not pass through the actor: it reaches the runtime through the Kotlin node's turn path, which reads this node's
+gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
 
 - N-10 **Create** writes the genesis `epoch_open` (store format, runtime parity) and becomes holder.
 - N-11 **Becoming holder** (genesis, move, failover, restart as holder): seed the exporter with the canonical line, start
@@ -99,6 +100,11 @@ refused during a move's quiesce is refused by construction.
   through the runtime host (then `RuntimeHost::checkpoint` so letta-code commits memory), flush and write the checkpoint;
   the tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
   every 5 s until the target's `epoch_open` is canonical); then stop the runtime and the exporter.
+- N-14a **Gate while moving.** `Node::gate` reads `moving` for the agent from the moment the source sets its gate to
+  `moving` (on `prepared`, before it asks the runtime host to quiesce) until the move ends, and so does the ffi
+  `placement()` (`gate` and `state` `moving`, `retry_after_ms` 2000). An abort reopens it (`active`);
+  the seal makes the record `sealed_to(T)`, so the gate reads `not_holder`. The flag lives in memory only: after a
+  restart the gate comes from the log alone (N-18a).
 - N-15 **Move, target.** `check_prepare` with the target's facts: store format, runtime parity, missing model-profile
   bindings (every `profile/…` model in the agent and conversation records of the line must have a `ModelProfile`
   binding), the latest checkpoint's `h1_violations`, and the replica's tip. On a checkpoint at the tip of the source's
