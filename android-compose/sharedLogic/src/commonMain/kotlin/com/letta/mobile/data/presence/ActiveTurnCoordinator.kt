@@ -48,16 +48,33 @@ class ActiveTurnCoordinator(
     private val requests = ActiveTurnRequests()
     private val operations = mutableSetOf<String>()
     private var deleted = false
+    /** The identity whose presence closed on a detach: the only one host evidence may reopen. */
+    private var detached: ActiveTurnIdentity? = null
+    /** Counts detaches: a Stop or an approval begun before one never acts on the same identity once it reopens. */
+    private var attachment = 0L
     private val mutableOutcome = MutableStateFlow<ActiveTurnTerminalKind?>(null)
     /** Last terminal reason; LocalClear does not assert server cancellation. */
     val outcome: StateFlow<ActiveTurnTerminalKind?> = mutableOutcome.asStateFlow()
 
-    /** Only explicit correlated starts may introduce a new identity. */
+    /**
+     * Only explicit correlated starts may introduce a new identity. A start of the identity this owner
+     * detached from reopens it: the host still runs that turn.
+     */
     fun start(turn: ActiveTurnIdentity) {
         synchronized(lock) {
-            if (deleted) return
-            if (turn in retired || state.value.matches(turn)) return
+            if (deleted || turn in retired) return
+            val current = state.value
+            if (current.matches(turn)) {
+                // Only the identity this owner detached from reopens, and only while it shows nothing.
+                if (detached != turn || current.phase != ActiveTurnPhase.Idle) return
+                detached = null
+                mutableOutcome.value = null
+                publish(current.copy(phase = ActiveTurnPhase.Thinking, activeTool = null, subagentCount = 0,
+                    startedAtEpochMs = now()), ActiveTurnBoundary.Reopen)
+                return
+            }
             state.value.identity()?.let(retired::add)
+            detached = null
             clearDetails()
             mutableOutcome.value = null
             publish(state.value.copy(runId = turn.runId, turnId = turn.turnId, phase = ActiveTurnPhase.Thinking,
@@ -69,7 +86,7 @@ class ActiveTurnCoordinator(
     fun progress(turn: ActiveTurnIdentity, openTools: Map<String, String>? = null, subagentCount: Int? = null) {
         synchronized(lock) {
             require(subagentCount == null || subagentCount >= 0)
-            if (!active(turn)) return
+            if (!state.value.isActive(turn, deleted)) return
             if (openTools != null) {
                 tools.keys.retainAll(openTools.keys)
                 tools.putAll(openTools)
@@ -82,7 +99,7 @@ class ActiveTurnCoordinator(
     /** Bind the exact request to transport validation, not an offline enqueue. */
     fun awaitApproval(turn: ActiveTurnIdentity, approval: ActiveTurnApproval) {
         synchronized(lock) {
-            if (!active(turn) || !requests.register(approval)) return
+            if (!state.value.isActive(turn, deleted) || !requests.register(approval)) return
             tools.getOrPut(approval.toolCallId.value) { null }
             publish(state.value.copy(phase = ActiveTurnPhase.AwaitingInput), ActiveTurnBoundary.Progress)
         }
@@ -93,25 +110,23 @@ class ActiveTurnCoordinator(
         val captured = synchronized(lock) {
             if (state.value.phase != ActiveTurnPhase.AwaitingInput || !state.value.matches(turn)) return false
             val request = requests.reserve(requestId) ?: return false
-            turn to request
+            Triple(turn, request, attachment)
         }
         try {
             val accepted = captured.second.submit(answer)
             return synchronized(lock) {
-                if (!active(captured.first)) return@synchronized false
+                if (!state.value.isActive(captured.first, deleted)) return@synchronized false
                 if (!accepted) return@synchronized false
-                val tool = requests.resolve(requestId)
-                when (answer) {
-                    true -> tools.getOrPut(tool.value) { null }
-                    false -> tools.remove(tool.value)
-                }
+                // A detach cleared the request while it was out: the host has the answer, the reopened turn shows what it reports.
+                if (attachment != captured.third) return@synchronized true
+                tools.applyAnswer(requests.resolve(requestId), answer)
                 publish(state.value.copy(phase = requests.phase(answer || tools.isNotEmpty()),
                     activeTool = tools.values.firstOrNull()), ActiveTurnBoundary.ApprovalResolved)
                 true
             }
         } finally {
             synchronized(lock) {
-                if (state.value.matches(captured.first)) requests.release(requestId)
+                if (attachment == captured.third && state.value.matches(captured.first)) requests.release(requestId)
             }
         }
     }
@@ -125,34 +140,59 @@ class ActiveTurnCoordinator(
     /** Distinct stop gestures have distinct IDs; redelivery reuses the same operation ID. */
     fun interrupt(turn: ActiveTurnIdentity, operationKey: String, abort: suspend () -> Boolean) {
         val requestedAt = now()
-        synchronized(lock) {
+        val attached = synchronized(lock) {
             require(operationKey.isNotBlank())
-            if (!active(turn) || !operations.add(operationKey)) return
+            if (!state.value.isActive(turn, deleted) || !operations.add(operationKey)) return
             if (state.value.phase == ActiveTurnPhase.Cancelling) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
                 return
             }
             publish(state.value, ActiveTurnBoundary.Interrupt)
+            attachment
         }
         val timeout = (CANCEL_TIMEOUT_MS - (now() - requestedAt)).coerceAtLeast(0L)
         val abortJob = scope.launch {
-            val stillCurrent = synchronized(lock) { active(turn) && state.value.phase == ActiveTurnPhase.Cancelling }
+            val stillCurrent = synchronized(lock) { cancelling(turn, attached) }
             if (!stillCurrent) return@launch
             val result = runCatching { abort() }
-            if (!result.getOrDefault(false)) clearCancelling(turn)
+            if (!result.getOrDefault(false)) clearCancelling(turn, attached)
             result.exceptionOrNull()?.let(::rethrowAbortFailure)
         }
         scope.launch {
             delay(timeout)
             if (abortJob.isActive) abortJob.cancel()
-            clearCancelling(turn)
+            clearCancelling(turn, attached)
         }
     }
 
-    /** Close only a captured exact identity, retaining terminal-before-start and retired fences. */
+    /**
+     * Close only a captured exact identity, retaining terminal-before-start and retired fences.
+     * [ActiveTurnTerminalKind.Detached] is [detach]: it closes presence without retiring the identity.
+     */
     fun terminate(turn: ActiveTurnIdentity, kind: ActiveTurnTerminalKind) {
         synchronized(lock) {
-            if (!deleted) close(turn, kind)
+            when {
+                deleted -> Unit
+                kind == ActiveTurnTerminalKind.Detached -> detach(turn)
+                else -> close(turn, kind)
+            }
+        }
+    }
+
+    /**
+     * Close presence for a turn this client can no longer follow (its stream was lost, or the host
+     * stopped watching it) without claiming the turn ended: the identity is not retired, so a later
+     * host report of the same turn reopens it.
+     */
+    fun detach(turn: ActiveTurnIdentity) {
+        synchronized(lock) {
+            if (!state.value.isActive(turn, deleted)) return
+            clearDetails()
+            attachment += 1
+            detached = turn
+            mutableOutcome.value = ActiveTurnTerminalKind.Detached
+            publish(state.value.copy(phase = ActiveTurnPhase.Idle, activeTool = null, subagentCount = 0,
+                startedAtEpochMs = null), ActiveTurnBoundary.Terminal)
         }
     }
 
@@ -167,9 +207,13 @@ class ActiveTurnCoordinator(
         }
     }
 
-    private fun clearCancelling(turn: ActiveTurnIdentity) {
+    private fun cancelling(turn: ActiveTurnIdentity, attached: Long): Boolean =
+        attachment == attached && state.value.isActive(turn, deleted) && state.value.phase == ActiveTurnPhase.Cancelling
+
+    /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
+    private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {
         synchronized(lock) {
-            if (active(turn) && state.value.phase == ActiveTurnPhase.Cancelling) {
+            if (cancelling(turn, attached)) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
             }
         }
@@ -177,6 +221,7 @@ class ActiveTurnCoordinator(
 
     private fun close(turn: ActiveTurnIdentity, kind: ActiveTurnTerminalKind) {
         if (!retired.add(turn)) return
+        if (detached == turn) detached = null
         val applies = state.value.matches(turn) || state.value.runId == null
         if (applies) {
             clearDetails()
@@ -184,11 +229,6 @@ class ActiveTurnCoordinator(
         }
         publish(state.value.copy(runId = turn.runId, turnId = turn.turnId), ActiveTurnBoundary.Terminal)
         if (applies && kind == ActiveTurnTerminalKind.Deleted) delete()
-    }
-
-    private fun active(turn: ActiveTurnIdentity): Boolean {
-        if (deleted) return false
-        return state.value.matches(turn) && state.value.phase != ActiveTurnPhase.Idle
     }
 
     private fun clearDetails() {
@@ -245,7 +285,15 @@ private class ActiveTurnRequests {
     }
 }
 
+private fun ActiveTurnState.isActive(turn: ActiveTurnIdentity, deleted: Boolean): Boolean =
+    !deleted && matches(turn) && phase != ActiveTurnPhase.Idle
+
 private fun ActiveTurnState.matches(turn: ActiveTurnIdentity): Boolean = runId == turn.runId && turnId == turn.turnId
+
+/** An approved tool runs on; a denied one never will. */
+private fun MutableMap<String, String?>.applyAnswer(tool: ToolCallId, approved: Boolean) {
+    if (approved) getOrPut(tool.value) { null } else remove(tool.value)
+}
 
 /** Exact captured identity, absent only before a turn has been established. */
 fun ActiveTurnState.identity(): ActiveTurnIdentity? {

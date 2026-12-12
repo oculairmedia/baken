@@ -25891,8 +25891,8 @@ public final class com/letta/mobile/data/feed/client/FeedTimelineMetrics {
 
 public final class com/letta/mobile/data/feed/client/FeedTimelineSource {
 	public static final field Companion Lcom/letta/mobile/data/feed/client/FeedTimelineSource$Companion;
-	public synthetic fun <init> (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCursor ()Lcom/letta/mobile/data/feed/wire/FeedCursor;
 	public final fun getMetrics ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getPresented ()Lkotlinx/coroutines/flow/StateFlow;
@@ -25903,7 +25903,8 @@ public final class com/letta/mobile/data/feed/client/FeedTimelineSource {
 
 public final class com/letta/mobile/data/feed/client/FeedTimelineSource$Companion {
 	public final fun isAvailable (Lcom/letta/mobile/data/feed/client/FeedLink;)Z
-	public final fun rowsFor-bONJEPk (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+	public final fun rowsFor--_5_hO4 (Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;)Lkotlin/jvm/functions/Function1;
+	public static synthetic fun rowsFor--_5_hO4$default (Lcom/letta/mobile/data/feed/client/FeedTimelineSource$Companion;Lcom/letta/mobile/data/feed/client/FeedLink;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 }
 
 public final class com/letta/mobile/data/feed/wire/ConversationFeedWire {
@@ -47127,6 +47128,7 @@ public final class com/letta/mobile/data/presence/ActiveTurnBoundary : java/lang
 	public static final field Delete Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
 	public static final field Interrupt Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
 	public static final field Progress Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
+	public static final field Reopen Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
 	public static final field Start Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
 	public static final field Terminal Lcom/letta/mobile/data/presence/ActiveTurnBoundary;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -47142,6 +47144,7 @@ public final class com/letta/mobile/data/presence/ActiveTurnCoordinator {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun awaitApproval (Lcom/letta/mobile/data/presence/ActiveTurnIdentity;Lcom/letta/mobile/data/presence/ActiveTurnApproval;)V
 	public final fun delete ()V
+	public final fun detach (Lcom/letta/mobile/data/presence/ActiveTurnIdentity;)V
 	public final fun getOutcome ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun interrupt (Lcom/letta/mobile/data/presence/ActiveTurnIdentity;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
@@ -47155,6 +47158,21 @@ public final class com/letta/mobile/data/presence/ActiveTurnCoordinator {
 
 public final class com/letta/mobile/data/presence/ActiveTurnCoordinatorKt {
 	public static final fun identity (Lcom/letta/mobile/data/presence/ActiveTurnState;)Lcom/letta/mobile/data/presence/ActiveTurnIdentity;
+}
+
+public final class com/letta/mobile/data/presence/ActiveTurnHostReport {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-nah9DpM ()Ljava/lang/String;
+	public final fun component2-nah9DpM ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
+	public final fun copy-vETL3LE (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;)Lcom/letta/mobile/data/presence/ActiveTurnHostReport;
+	public static synthetic fun copy-vETL3LE$default (Lcom/letta/mobile/data/presence/ActiveTurnHostReport;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;ILjava/lang/Object;)Lcom/letta/mobile/data/presence/ActiveTurnHostReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnded ()Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
+	public final fun getLogicalRunId-nah9DpM ()Ljava/lang/String;
+	public final fun getServerRunId-nah9DpM ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/presence/ActiveTurnIdentity {
@@ -47215,6 +47233,7 @@ public final class com/letta/mobile/data/presence/ActiveTurnSession : java/lang/
 	public final fun getOutcomes ()Ljava/util/Map;
 	public final fun getStates ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun onEvent (Lcom/letta/mobile/data/presence/ActiveTurnRuntimeEvent;)V
+	public final fun onHostTurn-8blILWk (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnHostReport;)V
 	public final fun owner-5ovmR3Q (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/presence/ActiveTurnCoordinator;
 	public final fun reconcile-8blILWk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun serverRunId-FCMYEXo (Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnIdentity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -47272,6 +47291,7 @@ public final class com/letta/mobile/data/presence/ActiveTurnTerminalKind : java/
 	public static final field Cancelled Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
 	public static final field Companion Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind$Companion;
 	public static final field Deleted Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
+	public static final field Detached Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
 	public static final field Failed Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
 	public static final field Finished Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
 	public static final field LocalClear Lcom/letta/mobile/data/presence/ActiveTurnTerminalKind;
@@ -56568,6 +56588,10 @@ public final class com/letta/mobile/data/session/graph/SessionGraphIdentity {
 	public final fun getChannelTransport ()Lcom/letta/mobile/data/transport/api/IChannelTransport;
 	public final fun getId ()J
 	public final fun getLaneActivitySource ()Lcom/letta/mobile/data/lanes/LaneActivitySource;
+}
+
+public final class com/letta/mobile/data/session/graph/SessionTurnBindingKt {
+	public static final fun bindSessionTurns (Lcom/letta/mobile/data/presence/ActiveTurnSession;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;)Lkotlin/jvm/functions/Function0;
 }
 
 public final class com/letta/mobile/data/session/graph/SharedSessionGraph {
@@ -68415,9 +68439,11 @@ public final class com/letta/mobile/data/transport/api/ChannelTurnEventTap : com
 	public static final field Companion Lcom/letta/mobile/data/transport/api/ChannelTurnEventTap$Companion;
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function4;)V
 	public fun abortExact-DITey8U (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun observeHostTurns (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function0;
 	public fun observeTurns (Lkotlin/jvm/functions/Function3;)Lkotlin/jvm/functions/Function0;
 	public final fun publish (Lcom/letta/mobile/data/transport/ServerFrame;)V
 	public final fun publishDraft-Ool3YKQ (Lcom/letta/mobile/runtime/RuntimeEventDraft;Ljava/lang/String;)V
+	public fun reportHostTurns (Ljava/util/List;)V
 }
 
 public final class com/letta/mobile/data/transport/api/ChannelTurnEventTap$Companion {
@@ -68569,6 +68595,36 @@ public final class com/letta/mobile/data/transport/api/FrameCollectorOverflowInc
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/transport/api/HostTurnRecord {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/transport/api/HostTurnState;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2-nFOXY6g ()Ljava/lang/String;
+	public final fun component3-nah9DpM ()Ljava/lang/String;
+	public final fun component4-nah9DpM ()Ljava/lang/String;
+	public final fun component5 ()Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public final fun copy-m1YPuzw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/transport/api/HostTurnState;)Lcom/letta/mobile/data/transport/api/HostTurnRecord;
+	public static synthetic fun copy-m1YPuzw$default (Lcom/letta/mobile/data/transport/api/HostTurnRecord;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/transport/api/HostTurnState;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/HostTurnRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId-zqmzO_A ()Ljava/lang/String;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public final fun getLogicalRunId-nah9DpM ()Ljava/lang/String;
+	public final fun getServerRunId-nah9DpM ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/HostTurnState : java/lang/Enum {
+	public static final field Cancelled Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static final field Failed Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static final field Finished Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static final field Open Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static final field Unobserved Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/HostTurnState;
+	public static fun values ()[Lcom/letta/mobile/data/transport/api/HostTurnState;
+}
+
 public abstract interface class com/letta/mobile/data/transport/api/IChannelTransport {
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
@@ -68701,7 +68757,9 @@ public final class com/letta/mobile/data/transport/api/RedialWhileTurnActive {
 
 public abstract interface class com/letta/mobile/data/transport/api/RuntimeTurnEventSource {
 	public abstract fun abortExact-DITey8U (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun observeHostTurns (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function0;
 	public abstract fun observeTurns (Lkotlin/jvm/functions/Function3;)Lkotlin/jvm/functions/Function0;
+	public abstract fun reportHostTurns (Ljava/util/List;)V
 }
 
 public abstract interface class com/letta/mobile/data/transport/api/SubagentScopeAwareChannelTransport {

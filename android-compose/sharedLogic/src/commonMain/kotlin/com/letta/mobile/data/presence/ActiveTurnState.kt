@@ -55,6 +55,11 @@ enum class ActiveTurnBoundary {
     Terminal,
     /** Verified deletion, followed by owner-level observer retirement. */
     Delete,
+    /**
+     * Host evidence that a turn this owner detached from is still running: reopens an Idle snapshot of
+     * the same identity. The owner decides whether that Idle was a detach; the pure function cannot.
+     */
+    Reopen,
 }
 
 /** Why an exact turn closed; local clear never claims the server acknowledged cancellation. */
@@ -70,6 +75,11 @@ enum class ActiveTurnTerminalKind {
     LocalClear,
     /** Conversation was authoritatively deleted. */
     Deleted,
+    /**
+     * This client lost its stream, or the host stopped watching the turn: presence closed without
+     * claiming the turn ended. The identity is not retired, so host evidence may reopen it.
+     */
+    Detached,
 }
 
 /**
@@ -92,6 +102,7 @@ fun arbitrateActiveTurn(
     if (!candidate.isResolvedFor(current)) return current
     return when (boundary) {
         ActiveTurnBoundary.Start -> if (current.sameTurn(candidate)) current else candidate
+        ActiveTurnBoundary.Reopen -> if (current.reopens(candidate)) candidate else current
         ActiveTurnBoundary.Terminal -> current.terminated(candidate)
         ActiveTurnBoundary.Interrupt,
         ActiveTurnBoundary.Progress,
@@ -102,6 +113,10 @@ fun arbitrateActiveTurn(
 
 private fun ActiveTurnState.sameTurn(candidate: ActiveTurnState): Boolean =
     candidate.runId == runId && candidate.turnId == turnId
+
+private fun ActiveTurnState.reopens(candidate: ActiveTurnState): Boolean =
+    sameTurn(candidate) && phase == ActiveTurnPhase.Idle && candidate.startedAtEpochMs != null &&
+        candidate.phase != ActiveTurnPhase.Idle && candidate.phase != ActiveTurnPhase.Cancelling
 
 private fun ActiveTurnState.terminated(candidate: ActiveTurnState): ActiveTurnState {
     val unbound = runId == null && turnId == null && phase == ActiveTurnPhase.Idle
@@ -115,7 +130,7 @@ private fun ActiveTurnState.withinTurn(candidate: ActiveTurnState, boundary: Act
         ActiveTurnBoundary.Interrupt -> interrupted()
         ActiveTurnBoundary.Progress -> progressed(candidate)
         ActiveTurnBoundary.ApprovalResolved -> approvalResolved(candidate)
-        ActiveTurnBoundary.Start, ActiveTurnBoundary.Terminal -> this
+        ActiveTurnBoundary.Start, ActiveTurnBoundary.Terminal, ActiveTurnBoundary.Reopen -> this
     }
 }
 
