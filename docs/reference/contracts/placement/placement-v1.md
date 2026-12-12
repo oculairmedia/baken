@@ -95,13 +95,29 @@ Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, che
 - **P-31 Prepare.** The source sends `prepare {log_id, from, proposed = (max_n_seen + 1, target), store_format,
   runtime_parity}`. The target refuses, in this order: `not_eligible` (not active with `node.execute` and `store`),
   `bad_epoch` (the proposed epoch does not name it or is not above `from`), `store_format`, `runtime_parity` (I6),
-  `missing_profiles` (no binding for the agent's model profile or a conversation override's, I2), `h1_violations` (in the
-  latest checkpoint), `no_replica`. Otherwise it replies `prepared {complete}`.
+  `missing_profiles` (no binding for the agent's model profile or a conversation override's, I2), `h1_violations` (any
+  finding in the latest checkpoint's list, projection-v1 E9), `path_conflicts`, `no_replica`. Otherwise it replies
+  `prepared {complete}`. Projection amendment A1:
+  - A1-9 `path_conflicts` lists each replicated path of the agent that exists in the target's backend and belongs to
+    another agent: an agent record under a different id cannot conflict; a conversation directory conflicts when its
+    `conversation.json` names another `agent_id`; a memfs repository never conflicts, its directory is named by the
+    agent.
+  - A1-10 `refused {reason, detail}`: `detail` is the list for `missing_profiles`, `h1_violations` and
+    `path_conflicts`, at most 64 entries followed by `…+N` when longer; empty for the other reasons.
+  - A1-11 Install refuses, before replacing anything, when a path would replace another agent's file
+    (`ProjectionError::PathConflict`), or when the log carries a per-agent settings file (`reflection-settings/<agent>.json`,
+    `meridian/agent-metadata/<agent>.json`) whose owner, the agent its name encodes (projection-v1 A1-3), is not an
+    agent of the log's tree (projection-v1 P-5). Failover takes over regardless of `h1_violations` and reports them; it
+    obeys A1-11.
 - **P-32 Quiesce.** On `prepared` the source sets its gate to `moving`. When the in-flight turn finishes (memory committed)
   it writes a checkpoint. On `quiesce_timeout_ms` it aborts, or, if the user chose "stop the turn and move", stops the turn
   and keeps waiting.
 - **P-33 Top-up and verify.** The source streams the tail on `baken/log/1`. The target, once complete up to the
-  checkpoint, materializes into staging and compares manifest and refs exactly; it replies `verified {checkpoint}` or
+  checkpoint, first reads that checkpoint's `h1_violations` (the quiesce checkpoint of P-32). A finding raised after
+  prepare (a line with a secret, E6, or a line over 4 MiB, E8, that the in-flight turn wrote) never reaches the log, so
+  the manifest, which is the fold, cannot show it: when the list is not empty the target replies `refused {reason:
+  h1_violations, detail}` (detail per A1-10) instead of `verified`, and the source aborts (P-34). Otherwise it
+  materializes into staging and compares manifest and refs exactly; it replies `verified {checkpoint}` or
   `verify_failed {diffs, refs_mismatch}`.
 - **P-34 Commit point.** On `verified` for its checkpoint the source appends `epoch_seal {next_epoch: proposed,
   checkpoint}`. **Writing the seal is the commit point.** Before it, every failure (refusal, peer abort, `verify_failed`,
@@ -191,7 +207,7 @@ and below 64 are rejected.
 | 1 | `move_request` | `1: log_id, 2: target` |
 | 2 | `prepare` | `1: log_id, 2: from Epoch, 3: proposed Epoch, 4: store_format, 5: runtime_parity` |
 | 3 | `prepared` | `1: complete Pos` |
-| 4 | `refused` | `1: reason` |
+| 4 | `refused` | `1: reason, 2: detail [text…]` (A1-10; absent when empty). A reply to `prepare` (P-31), or to the quiesce checkpoint in place of `verified` (P-33) |
 | 5 | `verified` | `1: checkpoint Pos` |
 | 6 | `verify_failed` | `1: [[path, expected sha256, actual sha256 or null]…], 2: refs_mismatch` |
 | 7 | `commit` | `1: seal (232-byte signed entry)` |

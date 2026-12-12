@@ -61,15 +61,7 @@ fn the_fixture_store_exports_materializes_and_verifies() {
     let mut exporter = exporter(&live, &store.agent);
     let batch = exporter.scan().expect("scan");
     assert!(batch.blocked.is_empty());
-    let exported = paths_of(&batch.payloads);
-    for never in value["never_exported"].as_array().expect("list") {
-        let path = expand(never.as_str().expect("path"), &store.agent);
-        assert!(!exported.contains(&path), "{path} must stay node-local");
-    }
-    assert!(
-        exported.iter().all(|p| !p.starts_with("memfs/")),
-        "memfs travels as git objects and refs only"
-    );
+    assert_export_scope(&value, &store.agent, &paths_of(&batch.payloads));
     let objects: usize = batch
         .payloads
         .iter()
@@ -107,8 +99,37 @@ fn the_fixture_store_exports_materializes_and_verifies() {
         let path = expand(never.as_str().expect("path"), &store.agent);
         assert!(!layout::to_native(&staging, &path).exists(), "{path}");
     }
-    // The memfs working tree is checked out from refs; hooks were not copied; config is ours.
-    let repo = layout::to_native(&staging, &store.repo);
+    assert_staged_memfs(&layout::to_native(&staging, &store.repo));
+
+    check_expected(&json!({
+        "manifest": checkpoint.manifest.iter().map(|e| json!([e.path, hex::encode(e.sha256), e.len])).collect::<Vec<_>>(),
+        "refs": checkpoint.refs.iter().map(|r| json!([r.repo, r.name, hex::encode(&r.oid)])).collect::<Vec<_>>(),
+    }));
+}
+
+/// What the fixture's first export holds: no node-local path, memfs only as git payloads, and
+/// the agent's reflection settings and metadata (A1-3).
+fn assert_export_scope(value: &Value, agent: &str, exported: &[String]) {
+    for never in value["never_exported"].as_array().expect("list") {
+        let path = expand(never.as_str().expect("path"), agent);
+        assert!(!exported.contains(&path), "{path} must stay node-local");
+    }
+    assert!(
+        exported.iter().all(|p| !p.starts_with("memfs/")),
+        "memfs travels as git objects and refs only"
+    );
+    for settings in [
+        "reflection-settings/{agent_b64}.json",
+        "meridian/agent-metadata/{agent_b64}.json",
+    ] {
+        let path = expand(settings, agent);
+        assert!(exported.contains(&path), "{path} is the agent's own state");
+    }
+}
+
+/// The staged memfs working tree is checked out from refs; hooks were not copied; config is
+/// ours.
+fn assert_staged_memfs(repo: &Path) {
     assert_eq!(
         std::fs::read_to_string(repo.join("x0-codeword.md")).expect("checkout"),
         "The codeword is HERON.\n"
@@ -124,11 +145,6 @@ fn the_fixture_store_exports_materializes_and_verifies() {
     let config = std::fs::read_to_string(repo.join(".git").join("config")).expect("config");
     assert!(config.contains("autocrlf = false"), "{config}");
     assert!(config.contains("hooksPath"), "{config}");
-
-    check_expected(&json!({
-        "manifest": checkpoint.manifest.iter().map(|e| json!([e.path, hex::encode(e.sha256), e.len])).collect::<Vec<_>>(),
-        "refs": checkpoint.refs.iter().map(|r| json!([r.repo, r.name, hex::encode(&r.oid)])).collect::<Vec<_>>(),
-    }));
 }
 
 /// The expected manifest and refs of the fixture store (regenerate with `BAKEN_REGEN_FIXTURES=1`).
@@ -326,15 +342,22 @@ fn a_secret_blocks_its_export_and_an_h1_violation_reaches_the_checkpoint() {
     assert_eq!(batch.blocked[0].rule, "secret_pattern");
     let checkpoint = exporter.checkpoint(Vec::new(), "p");
     let record = layout::agent_record_path(agent);
+    let transcript = format!("conversations/{dir}/messages.jsonl");
     assert_eq!(
         checkpoint.h1_violations,
         vec![
+            format!("E6:{transcript}:secret_pattern"),
             format!("I2:{record}:model"),
             format!("I5:{record}:description")
         ]
     );
     // Still blocked on the next scan (it alarms again, nothing is appended).
     assert_eq!(exporter.scan().expect("scan").blocked.len(), 1);
+    assert!(
+        exporter
+            .findings()
+            .contains(&format!("E6:{transcript}:secret_pattern"))
+    );
 }
 
 #[test]
