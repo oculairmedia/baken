@@ -589,11 +589,26 @@ async fn admit_at_runtime(a: &CoreNode, b: &CoreNode, id_b: &str, constellation:
     );
 }
 
-/// A creates an agent and holds it; B replicates its log; A moves it to B.
+/// A creates an agent and holds it (of two creates at once, one is refused); B replicates its
+/// log; A moves it to B.
 async fn create_and_move(a: &CoreNode, b: &CoreNode, id_a: &str, id_b: &str) {
-    // A creates the agent and holds it.
+    // A creates the agent and holds it. Of two creates at once, the agent's actor takes one and
+    // refuses the other.
     let agent = "agent-multinode".to_owned();
-    a.create_agent(agent.clone()).await.expect("create");
+    let (first, second) =
+        tokio::join!(a.create_agent(agent.clone()), a.create_agent(agent.clone()));
+    let creates = [first, second];
+    assert_eq!(
+        creates.iter().filter(|create| create.is_ok()).count(),
+        1,
+        "{creates:?}"
+    );
+    assert!(
+        creates
+            .iter()
+            .any(|create| matches!(create, Err(CoreError::Refused { .. }))),
+        "{creates:?}"
+    );
     let placed = a
         .placement(agent.clone())
         .await
