@@ -178,6 +178,27 @@ test("failure: git cat-file failing outright leaves the old per-file path", () =
   assert.deepEqual(load(patched, truncating)(dir), oldResult);
 });
 
+test("failure: a record whose payload is not followed by the newline terminator is not trusted", () => {
+  const { raw, patched } = sources();
+  const dir = repo(scratch(), "terminator", { "system/persona.md": "---\ndescription: Who I am\n---\nI am a persona.\n" });
+  const oldResult = load(raw, counting([]))(dir);
+  assert.equal((oldResult.files as unknown[]).length, 1);
+  const oid = realExecFileSync("git", ["rev-parse", "HEAD:system/persona.md"], { cwd: dir, encoding: "utf8" }).trim();
+  // `git cat-file --batch` prints `<oid> blob <size>\n<contents>\n`. Each answer declares one byte
+  // but carries two payload bytes (and, in the second, a newline only after the extra byte), so the
+  // byte where the terminator belongs is not a newline: the stream is desynchronised, and the
+  // length check alone would accept the record as `x` and discard the rest.
+  for (const answer of [`${oid} blob 1\nx!`, `${oid} blob 1\nx!\n`]) {
+    const calls: Call[] = [];
+    const lying = (file: string, args: string[], options: object) => {
+      calls.push(args);
+      return args[0] === "cat-file" ? Buffer.from(answer, "latin1") : realExecFileSync(file, args, options as never);
+    };
+    assert.deepEqual(load(patched, lying)(dir), oldResult, JSON.stringify(answer));
+    assert.ok(calls.some((args) => args[0] === "show" && args[1] === "HEAD:system/persona.md"), "the file took the old per-file read");
+  }
+});
+
 test("failure: no commits and an unreadable tree behave as before", () => {
   const { raw, patched } = sources();
   const empty = join(scratch(), "empty");
