@@ -96,6 +96,10 @@ checks it is in the app image and uploads it as the `rive-desktop-bridge-<run>` 
    - The shader step shells out to GNU `make` and `python3`. `tools/make.cmd` + `make_shim.py`
      replicate the Makefile's `minify` + `d3d` rules with the SDK's `fxc.exe`, and
      `tools/python3.cmd` sidesteps the Microsoft Store `python3` stub.
+   - The Premake step shells out to `unzip`, which the GitHub Actions Windows runners' Git Bash
+     does not have. `tools/unzip` extracts via `python -m zipfile` for the one `-o <zip> -d <dir>`
+     form upstream uses. Without it every cold-cache build dies with
+     `build_rive.sh: line 269: unzip: command not found`.
 
    ```bash
    git clone https://github.com/rive-app/rive-runtime && cd rive-runtime

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Stand-in for Info-ZIP unzip where no unzip exists (the GitHub Actions Windows runners' Git
+# Bash). Covers the one form rive-runtime's build/build_rive.sh uses on Windows:
+#   unzip -o <archive.zip> -d <dir>
+# `python -m zipfile -e` extracts the same way (and overwrites, like -o); python3.cmd next to
+# this file already relies on `python` being on PATH.
+set -euo pipefail
+
+archive=""
+dir="."
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -d)
+            [ $# -ge 2 ] || { echo "unzip shim: -d needs a directory" >&2; exit 2; }
+            dir="$2"; shift 2 ;;
+        -d*) dir="${1#-d}"; shift ;;
+        -o|-q) shift ;; # overwrite and quiet are zipfile's defaults
+        -*) echo "unzip shim: unsupported flag: $1" >&2; exit 2 ;;
+        *) archive="$1"; shift ;;
+    esac
+done
+[ -n "$archive" ] || { echo "unzip shim: no archive given" >&2; exit 2; }
+[ -f "$archive" ] || { echo "unzip shim: not a file: $archive" >&2; exit 2; }
+mkdir -p "$dir"
+python -m zipfile -e "$archive" "$dir"
