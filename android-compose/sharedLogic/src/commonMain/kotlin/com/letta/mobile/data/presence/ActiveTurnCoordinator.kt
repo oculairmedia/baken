@@ -126,7 +126,7 @@ class ActiveTurnCoordinator(
             }
         } finally {
             synchronized(lock) {
-                if (state.value.matches(captured.first)) requests.release(requestId)
+                if (attachment == captured.third && state.value.matches(captured.first)) requests.release(requestId)
             }
         }
     }
@@ -152,7 +152,7 @@ class ActiveTurnCoordinator(
         }
         val timeout = (CANCEL_TIMEOUT_MS - (now() - requestedAt)).coerceAtLeast(0L)
         val abortJob = scope.launch {
-            val stillCurrent = synchronized(lock) { active(turn) && state.value.phase == ActiveTurnPhase.Cancelling }
+            val stillCurrent = synchronized(lock) { cancelling(turn, attached) }
             if (!stillCurrent) return@launch
             val result = runCatching { abort() }
             if (!result.getOrDefault(false)) clearCancelling(turn, attached)
@@ -207,11 +207,13 @@ class ActiveTurnCoordinator(
         }
     }
 
+    private fun cancelling(turn: ActiveTurnIdentity, attached: Long): Boolean =
+        attachment == attached && active(turn) && state.value.phase == ActiveTurnPhase.Cancelling
+
     /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
     private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {
         synchronized(lock) {
-            if (attachment != attached) return
-            if (active(turn) && state.value.phase == ActiveTurnPhase.Cancelling) {
+            if (cancelling(turn, attached)) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
             }
         }
