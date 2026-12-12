@@ -122,7 +122,10 @@ class TeleportContractFixturesTest {
         val memfsFiles = manifest.getValue("memfs").jsonObject.getValue("files").jsonArray
         assertTrue(memfsFiles.all { SHA256.matches(requireNotNull(it.jsonObject.text("sha256"))) })
         manifest.getValue("related_agents").jsonArray.map { it.jsonObject }.forEach { related ->
-            assertNotNull(related["log_seq"]?.jsonPrimitive?.longOrNull, "${related.text("agent_id")} names the seq its hashes are at (B-4)")
+            assertNotNull(
+                related["log_seq"]?.jsonPrimitive?.longOrNull,
+                "${related.text("agent_id")} names the seq its hashes are at (B-4)",
+            )
         }
     }
 
@@ -161,14 +164,22 @@ class TeleportContractFixturesTest {
         assertEquals(bundle, entry.getValue("bundle"))
         assertEquals(TeleportContract.frame(TeleportCase.CONTINUE_WITH_CONTINUATION).getValue("payload"), continued)
         assertEquals(TeleportContract.frame(TeleportCase.READY_ACTIVE_TURN), ready)
-        assertEquals(continued.getValue("continuation"), ready.getValue("continuation"), "the reply carries the continuation the target sends")
+        assertEquals(
+            continued.getValue("continuation"),
+            ready.getValue("continuation"),
+            "the reply carries the continuation the target sends",
+        )
         assertEquals(continued.getValue("client_preferences"), ready.getValue("client_preferences"))
         assertEquals(
             setOf(entry.text("teleport_id")),
             setOf(continued.text("teleport_id"), ready.text("teleport_id"), bundle.text("teleport_id"), request.text("teleport_id")),
         )
         assertEquals(request.getValue("target").jsonObject.text("device_id"), entry.text("target_device_id"))
-        assertNotEquals(entry.text("target_device_id"), continued.getValue("source").jsonObject.text("device_id"), "the source is not the target")
+        assertNotEquals(
+            entry.text("target_device_id"),
+            continued.getValue("source").jsonObject.text("device_id"),
+            "the source is not the target",
+        )
         assertEquals("true", ready.text("success"))
         assertEquals(emptyList(), declarations.mismatches(continued, "InputTeleportContinuePayload"))
         assertEquals(emptyList(), declarations.mismatches(ready, "TeleportReadyMessage"))
