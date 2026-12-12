@@ -3404,6 +3404,92 @@ const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
   },
 ], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
 
+// lcp-memory-batched-read: creating a conversation compiles the system prompt, and for a memfs
+// repo collectCommittedMemoryFiles read every committed `.md` with its own synchronous
+// `git show HEAD:<path>` (one fork per file, ~1.2 s for 254 files idle, 3.5-7.8 s once the App
+// Server's RSS grows, because fork cost scales with it). The patch reads every file the loop would
+// read through ONE `git cat-file --batch` fed `HEAD:<path>` (the same resolution `git show` uses,
+// raw bytes, no textconv/filters) before the loop and hands the decoded text to it. The loop, its
+// ordering, its read predicate (captured verbatim from the bundle) and its per-file try/catch are
+// unchanged. Anything the batch cannot answer exactly as `git show` would (git failing, a
+// `missing`/`ambiguous` answer, a non-blob entry, a blob larger than execFileSync's default 1 MiB
+// maxBuffer that the old call rejected, a desynchronised stream) is simply absent from the map and
+// takes the old per-file `git show`, so every failure mode keeps its old behaviour.
+const MEMORY_BATCHED_READ_HEAD_TOKEN = "function collectCommittedMemoryFiles(memoryDir) {\n";
+const MEMORY_BATCHED_READ_LOOP_PATTERN =
+  /  for \(const relativePath of paths\) \{\n {4}const shouldRead = ([^\n]+);\n/g;
+const MEMORY_BATCHED_READ_SHOW_TOKEN =
+  '      const raw = gitOutput(memoryDir, ["show", `HEAD:${relativePath}`]);\n';
+const MEMORY_BATCHED_READ_EXEC_PATTERN =
+  /function gitOutput\(memoryDir, args\) \{\n {2}return (execFileSync\d*)\("git", args, \{/g;
+
+function memoryBatchedReadHelper(execFileSync) {
+  return (
+    "// lcp-memory-batched-read: one `git cat-file --batch` for the files collectCommittedMemoryFiles reads.\n" +
+    "function __lcpBatchCommittedBlobs(memoryDir, relativePaths) {\n" +
+    "  const blobs = new Map;\n" +
+    "  if (relativePaths.length === 0) return blobs;\n" +
+    "  try {\n" +
+    `    const out = ${execFileSync}("git", ["cat-file", "--batch"], {\n` +
+    "      cwd: memoryDir,\n" +
+    '      input: relativePaths.map((relativePath) => `HEAD:${relativePath}\\n`).join(""),\n' +
+    '      stdio: ["pipe", "pipe", "ignore"],\n' +
+    "      maxBuffer: 256 * 1024 * 1024\n" +
+    "    });\n" +
+    "    const found = new Map;\n" +
+    "    let position = 0;\n" +
+    "    for (const relativePath of relativePaths) {\n" +
+    "      const eol = out.indexOf(10, position);\n" +
+    "      if (eol < 0) return blobs;\n" +
+    '      const header = /^[0-9a-f]{40,64} (\\w+) (\\d+)$/.exec(out.toString("latin1", position, eol));\n' +
+    "      if (!header) {\n" +
+    "        position = eol + 1;\n" +
+    "        continue;\n" +
+    "      }\n" +
+    "      const size = Number(header[2]);\n" +
+    "      const end = eol + 1 + size;\n" +
+    "      if (end >= out.length || out[end] !== 10) return blobs;\n" +
+    '      if (header[1] === "blob" && size <= 1024 * 1024) found.set(relativePath, out.toString("utf8", eol + 1, end));\n' +
+    "      position = end + 1;\n" +
+    "    }\n" +
+    "    if (position !== out.length) return blobs;\n" +
+    "    for (const [relativePath, text] of found) blobs.set(relativePath, text);\n" +
+    "  } catch {}\n" +
+    "  return blobs;\n" +
+    "}\n"
+  );
+}
+
+function memoryBatchedRead(state) {
+  const execMatch = matchOnce(state.patched, MEMORY_BATCHED_READ_EXEC_PATTERN);
+  const loopMatch = matchOnce(state.patched, MEMORY_BATCHED_READ_LOOP_PATTERN);
+  const counts = [MEMORY_BATCHED_READ_HEAD_TOKEN, MEMORY_BATCHED_READ_SHOW_TOKEN]
+    .map((token) => countOccurrences(state.patched, token));
+  if (!execMatch || !loopMatch || !counts.every((count) => count === 1)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: lcp-memory-batched-read anchors matched exec=${execMatch ? 1 : "!1"} ` +
+      `loop=${loopMatch ? 1 : "!1"} head,show=${counts.join(",")} (expected 1 each) in ${state.path} — ` +
+      `running without it; a new conversation reads each memory file with its own git process\n`,
+    );
+    return;
+  }
+  const [, execFileSync] = execMatch;
+  const [loopSite, predicate] = loopMatch;
+  state.patched = state.patched
+    .replace(MEMORY_BATCHED_READ_HEAD_TOKEN, () => memoryBatchedReadHelper(execFileSync) + MEMORY_BATCHED_READ_HEAD_TOKEN)
+    .replace(loopSite, () =>
+      `  const __lcpShouldRead = (relativePath) => ${predicate}; // lcp-memory-batched-read\n` +
+      "  const __lcpBlobs = __lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead));\n" +
+      "  for (const relativePath of paths) {\n" +
+      "    const shouldRead = __lcpShouldRead(relativePath);\n")
+    .replace(
+      MEMORY_BATCHED_READ_SHOW_TOKEN,
+      () => '      const raw = __lcpBlobs.has(relativePath) ? __lcpBlobs.get(relativePath) : gitOutput(memoryDir, ["show", `HEAD:${relativePath}`]);\n',
+    );
+  state.appliedPatches += 1;
+}
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -3449,6 +3535,7 @@ const PATCH_STEPS = {
   leanSubagent,
   subagentModelSettings,
   subagentNoTools,
+  memoryBatchedRead,
 };
 
 /**

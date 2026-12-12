@@ -14,6 +14,9 @@ internal enum class AdminRpcPhase(val attr: String) {
 
     /** Reading the local backend directory on this host. */
     LocalStore("localStoreMs"),
+
+    /** Queued behind another conversation write for the lane lock, before this call's own work began. */
+    LaneWait("laneWaitMs"),
 }
 
 /**
