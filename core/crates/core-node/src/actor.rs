@@ -1065,11 +1065,22 @@ impl<S: Store + 'static> Actor<S> {
             };
             let actions = source.machine.handle(&event, now);
             for action in actions {
+                self.note_gate(&action);
                 if let Some(next) = self.perform_source(action).await {
                     events.push_back(next);
                 }
             }
             self.finish_source_if_done().await;
+        }
+    }
+
+    /// The gate reads `moving` from `GateMoving` until `GateReopen` or the move's end (node-v1
+    /// N-14a); it is set before the runtime host is asked to quiesce.
+    fn note_gate(&self, action: &SourceAction) {
+        match action {
+            SourceAction::GateMoving => self.inner.set_moving(self.log_id, true),
+            SourceAction::GateReopen => self.inner.set_moving(self.log_id, false),
+            _ => {}
         }
     }
 
@@ -1086,6 +1097,7 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         self.inner.end_move(&source.target);
+        self.inner.set_moving(self.log_id, false);
         if outcome.is_ok() {
             self.stop_holding().await;
         }
@@ -1111,7 +1123,8 @@ impl<S: Store + 'static> Actor<S> {
                 None
             }
             SourceAction::GateMoving => {
-                // New input is refused from here (the actor serializes it); wait for the turn.
+                // The gate reads `moving` from here (see `drive_source`), so the turn path admits
+                // no new input; wait for the turn in flight.
                 let agent = self.agent.clone()?;
                 let timeout =
                     Duration::from_millis(self.inner.membership.view().policy().quiesce_timeout_ms);

@@ -6109,6 +6109,20 @@ abstract fun interface com.letta.mobile.data.node.info/RuntimePatchSetSource { /
     }
 }
 
+abstract fun interface com.letta.mobile.data.node.placement/AgentPlacementGate { // com.letta.mobile.data.node.placement/AgentPlacementGate|null[0]
+    abstract suspend fun admission(com.letta.mobile.data.model/AgentId): com.letta.mobile.data.node.placement/InputAdmission // com.letta.mobile.data.node.placement/AgentPlacementGate.admission|admission(com.letta.mobile.data.model.AgentId){}[0]
+
+    final object Companion { // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion|null[0]
+        final const val RETRY_AFTER_MS // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.RETRY_AFTER_MS|{}RETRY_AFTER_MS[0]
+            final fun <get-RETRY_AFTER_MS>(): kotlin/Long // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.RETRY_AFTER_MS.<get-RETRY_AFTER_MS>|<get-RETRY_AFTER_MS>(){}[0]
+        final const val UNAVAILABLE // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.UNAVAILABLE|{}UNAVAILABLE[0]
+            final fun <get-UNAVAILABLE>(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.UNAVAILABLE.<get-UNAVAILABLE>|<get-UNAVAILABLE>(){}[0]
+
+        final val Open // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.Open|{}Open[0]
+            final fun <get-Open>(): com.letta.mobile.data.node.placement/AgentPlacementGate // com.letta.mobile.data.node.placement/AgentPlacementGate.Companion.Open.<get-Open>|<get-Open>(){}[0]
+    }
+}
+
 abstract fun interface com.letta.mobile.data.notify/AttentionFocus { // com.letta.mobile.data.notify/AttentionFocus|null[0]
     abstract fun isAttending(kotlin/String): kotlin/Boolean // com.letta.mobile.data.notify/AttentionFocus.isAttending|isAttending(kotlin.String){}[0]
 }
@@ -15314,6 +15328,33 @@ sealed interface com.letta.mobile.data.node.info/NodeHandshakeResult { // com.le
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.info/NodeHandshakeResult.Legacy.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.info/NodeHandshakeResult.Legacy.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.node.info/NodeHandshakeResult.Legacy.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.node.placement/InputAdmission { // com.letta.mobile.data.node.placement/InputAdmission|null[0]
+    final class Refused : com.letta.mobile.data.node.placement/InputAdmission { // com.letta.mobile.data.node.placement/InputAdmission.Refused|null[0]
+        constructor <init>(com.letta.mobile.data.node.placement/AgentPlacement) // com.letta.mobile.data.node.placement/InputAdmission.Refused.<init>|<init>(com.letta.mobile.data.node.placement.AgentPlacement){}[0]
+
+        final val placement // com.letta.mobile.data.node.placement/InputAdmission.Refused.placement|{}placement[0]
+            final fun <get-placement>(): com.letta.mobile.data.node.placement/AgentPlacement // com.letta.mobile.data.node.placement/InputAdmission.Refused.placement.<get-placement>|<get-placement>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.node.placement/AgentPlacement // com.letta.mobile.data.node.placement/InputAdmission.Refused.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.node.placement/AgentPlacement = ...): com.letta.mobile.data.node.placement/InputAdmission.Refused // com.letta.mobile.data.node.placement/InputAdmission.Refused.copy|copy(com.letta.mobile.data.node.placement.AgentPlacement){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/InputAdmission.Refused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/InputAdmission.Refused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/InputAdmission.Refused.toString|toString(){}[0]
+    }
+
+    final object Admit : com.letta.mobile.data.node.placement/InputAdmission { // com.letta.mobile.data.node.placement/InputAdmission.Admit|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/InputAdmission.Admit.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/InputAdmission.Admit.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/InputAdmission.Admit.toString|toString(){}[0]
+    }
+
+    final object Unavailable : com.letta.mobile.data.node.placement/InputAdmission { // com.letta.mobile.data.node.placement/InputAdmission.Unavailable|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.toString|toString(){}[0]
     }
 }
 
@@ -58121,6 +58162,34 @@ final class com.letta.mobile.data.node.info/StoreFormatVersion { // com.letta.mo
     }
 }
 
+final class com.letta.mobile.data.node.placement/AgentPlacement { // com.letta.mobile.data.node.placement/AgentPlacement|null[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, kotlin/String?, kotlin/Long, kotlin/String, kotlin/String, kotlin/Long?) // com.letta.mobile.data.node.placement/AgentPlacement.<init>|<init>(com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.Long;kotlin.String;kotlin.String;kotlin.Long?){}[0]
+
+    final val agentId // com.letta.mobile.data.node.placement/AgentPlacement.agentId|{}agentId[0]
+        final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.node.placement/AgentPlacement.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val epochClaimant // com.letta.mobile.data.node.placement/AgentPlacement.epochClaimant|{}epochClaimant[0]
+        final fun <get-epochClaimant>(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.epochClaimant.<get-epochClaimant>|<get-epochClaimant>(){}[0]
+    final val epochN // com.letta.mobile.data.node.placement/AgentPlacement.epochN|{}epochN[0]
+        final fun <get-epochN>(): kotlin/Long // com.letta.mobile.data.node.placement/AgentPlacement.epochN.<get-epochN>|<get-epochN>(){}[0]
+    final val holderNodeId // com.letta.mobile.data.node.placement/AgentPlacement.holderNodeId|{}holderNodeId[0]
+        final fun <get-holderNodeId>(): kotlin/String? // com.letta.mobile.data.node.placement/AgentPlacement.holderNodeId.<get-holderNodeId>|<get-holderNodeId>(){}[0]
+    final val retryAfterMs // com.letta.mobile.data.node.placement/AgentPlacement.retryAfterMs|{}retryAfterMs[0]
+        final fun <get-retryAfterMs>(): kotlin/Long? // com.letta.mobile.data.node.placement/AgentPlacement.retryAfterMs.<get-retryAfterMs>|<get-retryAfterMs>(){}[0]
+    final val state // com.letta.mobile.data.node.placement/AgentPlacement.state|{}state[0]
+        final fun <get-state>(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.node.placement/AgentPlacement.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.data.node.placement/AgentPlacement.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // com.letta.mobile.data.node.placement/AgentPlacement.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.component5|component5(){}[0]
+    final fun component6(): kotlin/Long? // com.letta.mobile.data.node.placement/AgentPlacement.component6|component6(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., kotlin/String? = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Long? = ...): com.letta.mobile.data.node.placement/AgentPlacement // com.letta.mobile.data.node.placement/AgentPlacement.copy|copy(com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.Long;kotlin.String;kotlin.String;kotlin.Long?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/AgentPlacement.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/AgentPlacement.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.notify/ApprovalAttentionMonitor { // com.letta.mobile.data.notify/ApprovalAttentionMonitor|null[0]
     constructor <init>(com.letta.mobile.data.notify/AttentionGate) // com.letta.mobile.data.notify/ApprovalAttentionMonitor.<init>|<init>(com.letta.mobile.data.notify.AttentionGate){}[0]
 
@@ -90820,6 +90889,9 @@ final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.chat.projection/monitorEvent(): kotlin/String? // com.letta.mobile.data.chat.projection/monitorEvent|monitorEvent@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.chat.projection/monitorEventCount(): kotlin/Int // com.letta.mobile.data.chat.projection/monitorEventCount|monitorEventCount@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.model/isCommand(): kotlin/Boolean // com.letta.mobile.data.model/isCommand|isCommand@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
+final fun (com.letta.mobile.data.node.placement/AgentPlacement).com.letta.mobile.data.node.placement/toJson(): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.node.placement/toJson|toJson@com.letta.mobile.data.node.placement.AgentPlacement(){}[0]
+final fun (com.letta.mobile.data.node.placement/AgentPlacementGate).com.letta.mobile.data.node.placement/refusals(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/AgentId, kotlinx.serialization.json/JsonObject?> // com.letta.mobile.data.node.placement/refusals|refusals@com.letta.mobile.data.node.placement.AgentPlacementGate(){}[0]
+final fun (com.letta.mobile.data.node.placement/InputAdmission).com.letta.mobile.data.node.placement/refusalFields(): kotlinx.serialization.json/JsonObject? // com.letta.mobile.data.node.placement/refusalFields|refusalFields@com.letta.mobile.data.node.placement.InputAdmission(){}[0]
 final fun (com.letta.mobile.data.objectverbs/ObjectRef.Companion).com.letta.mobile.data.objectverbs.refs/agent(com.letta.mobile.data.model/AgentId): com.letta.mobile.data.objectverbs/ObjectRef // com.letta.mobile.data.objectverbs.refs/agent|agent@com.letta.mobile.data.objectverbs.ObjectRef.Companion(com.letta.mobile.data.model.AgentId){}[0]
 final fun (com.letta.mobile.data.objectverbs/ObjectRef.Companion).com.letta.mobile.data.objectverbs.refs/canvas(com.letta.mobile.data.model/CanvasId): com.letta.mobile.data.objectverbs/ObjectRef // com.letta.mobile.data.objectverbs.refs/canvas|canvas@com.letta.mobile.data.objectverbs.ObjectRef.Companion(com.letta.mobile.data.model.CanvasId){}[0]
 final fun (com.letta.mobile.data.objectverbs/ObjectRef.Companion).com.letta.mobile.data.objectverbs.refs/conversation(com.letta.mobile.data.model/ConversationId): com.letta.mobile.data.objectverbs/ObjectRef // com.letta.mobile.data.objectverbs.refs/conversation|conversation@com.letta.mobile.data.objectverbs.ObjectRef.Companion(com.letta.mobile.data.model.ConversationId){}[0]

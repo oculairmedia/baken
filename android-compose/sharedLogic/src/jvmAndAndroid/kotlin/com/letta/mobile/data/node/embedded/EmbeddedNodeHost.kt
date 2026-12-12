@@ -14,6 +14,7 @@ import com.letta.mobile.data.node.carrier.NodeCarrierException
 import com.letta.mobile.data.node.carrier.NodeCarrierFailure
 import com.letta.mobile.data.node.carrier.NodeLink
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
 import java.io.File
@@ -35,12 +36,15 @@ import kotlinx.coroutines.sync.withLock
  * @property ports the host's platform ports (process identity, tools socket, log, HTTP clients).
  * @property tools the external tools the node advertises to its runtimes.
  * @property appServer leases the App Server the node supervises; null runs the node without one.
+ * @property placement the Rust core's gate every turn input passes (node-protocol-v1 N-4.6a); open when the host runs
+ *   no core.
  */
 class EmbeddedNodeSpec(
     val config: () -> NodeConfig,
     val ports: NodePorts,
     val tools: () -> ExternalToolRegistry,
     val appServer: suspend () -> LocalAppServerLease?,
+    val placement: AgentPlacementGate = AgentPlacementGate.Open,
 )
 
 /**
@@ -130,7 +134,7 @@ class EmbeddedNodeHost(
     private suspend fun compose(generationScope: CoroutineScope, lease: LocalAppServerLease?): InProcessNodeCarrier {
         val config = spec.config()
         val node = NodeComposition(config, spec.ports, generationScope)
-        val endpoint = node.endpoint(NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly))
+        val endpoint = node.endpoint(NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly, placement = spec.placement))
         val tools = spec.tools()
         val connection = lease?.let { node.connect(it, tools) } ?: node.connect(null as AppServerEndpoint?, tools)
         node.installAdminRpc(

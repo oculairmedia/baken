@@ -214,6 +214,21 @@ that their fields pass through unchanged.
   `{"type":"admin_rpc_response","request_id":..,"success":false,"error":"forbidden","capability":<required>}`.
 - **N-4.6** Frames the node does not type pass through with every field, in order. A frame's unknown fields are ignored,
   never rejected.
+- **N-4.6a Placement gate (X1).** A node that runs the Rust core reads the core's gate for an `input`'s agent (ffi
+  `placement(agent_id)`) after the gates of N-4.1 and before it admits the input. No placement (the core holds no log
+  for the agent, or the node runs no core or one that has stopped) and gate `active` admit the input as before. Any
+  other gate starts no turn and answers on the control lane with placement-v1 P-63's refusal inside `input_accepted`:
+  `{"type":"input_accepted","request_id":..,"runtime":{..},"accepted":false,"error":"not_holder: agent lives on <hex or
+  none>","placement":{"agent_id":..,"holder_node_id":<hex or
+  null>,"epoch":{"n":..,"claimant":<hex>},"state":..,"retry_after_ms"?:2000}}`. With `state` `moving` the holder is
+  quiescing a move (itself, or a seal names a target that has not opened): the client holds the input and sends it again
+  after `retry_after_ms`, to the node `placement.holder_node_id` then names. Otherwise the client sends the input to
+  `placement.holder_node_id`, or reports that nobody holds the agent when it is null. A core that fails to answer is not
+  a placement: the input is refused with `"error":"placement_unavailable"`, `"retry_after_ms":2000` and no `placement`,
+  and nothing is sent to the runtime. A resend of a turn already running on this node is acknowledged as before whatever
+  the gate says: that turn is the one a move's quiesce waits for. An input without `request_id` that the gate refuses
+  gets no answer. No client keeps a lock of its own: the node's answer is the only gate. Frames:
+  `input-placement-refusal-v1.json`.
 
 ### 4.2 Error and denial frames
 
@@ -288,6 +303,7 @@ Every lane is a sequence of frames.
 | --- | --- | --- |
 | `codec-vectors-v1.json` | `core-proto/tests/codec_vectors.rs` (encode; decode whole and byte by byte) and property tests in `codec_properties.rs` | `IrohFrameCodecVectorsTest` (the same vectors through `IrohFrameCodec`) |
 | `node-protocol-v1.json` | `core-proto/tests/node_protocol.rs` (ALPN table, closures, labels, limits, limiter scenarios, every frame parsed and re-serialized byte for byte, denial constructors) | the frames are the Kotlin node's output, transcribed from `IrohNodeConnection`, `AdminRpcStreamServer` and `PeerSessionAuth` |
+| `input-placement-refusal-v1.json` | none (the core supplies the gate through ffi `placement`) | `IrohNodeConnectionPlacementGateTest` (every case through the real connection, turn host and core gate) |
 
 ## Out of scope for v1 core
 

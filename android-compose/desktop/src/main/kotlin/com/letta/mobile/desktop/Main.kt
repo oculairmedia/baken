@@ -104,7 +104,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
                 this, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
                 { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
                 { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-                afterPrewarm = { coreIdentity?.start() },
+                coreIdentity = coreIdentity,
             ).start()
             // Start observability before composing, so it captures startup.
             com.letta.mobile.data.observability.startKotzillaMonitoring()

@@ -32,7 +32,8 @@ with every capability.
   `superseded_unknown` everywhere.
 - **P-3 Gate (F4).** A node MAY append (and accept input) only when the state is `active`, it is the claimant, and
   `max_n_seen == epoch.n`. The gate states are `active`, `moving` (the holder is quiescing a move), `not_holder`,
-  `placeless` and `superseded_unknown`; only `active` accepts.
+  `placeless` and `superseded_unknown`; only `active` accepts. `moving` holds from the source's `GateMoving` (P-32) until
+  its `GateReopen` or the end of the move; the agent actor supplies it (node-v1 N-14a).
 
 ## 2. The epoch order and the claimed n
 

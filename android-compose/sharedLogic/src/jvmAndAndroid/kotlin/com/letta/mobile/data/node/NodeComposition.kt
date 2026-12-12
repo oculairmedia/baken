@@ -36,6 +36,7 @@ import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.info.NodeFacts
+import com.letta.mobile.data.node.placement.refusals
 import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
@@ -104,6 +105,7 @@ class NodeComposition(
         protocolHandlers = parts.protocolHandlers + listOfNotNull(HostJoinProtocol.takeIf { parts.pairingService != null }, liveVoice),
         turnIdentity = turnIdentity,
         turnJournal = feedJournal,
+        placementRefusal = parts.placement.refusals(),
     )
 
     /** The controller over the App Server this node supervises, advertising [tools] to its runtimes. */

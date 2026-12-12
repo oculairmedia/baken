@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.RunId
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import kotlinx.coroutines.flow.Flow
 import com.letta.mobile.util.attr
@@ -16,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -41,6 +43,11 @@ class NodeTurnHost internal constructor(
     internal val scope: CoroutineScope,
     /** The durable record of every turn this host runs. */
     val journal: TurnJournal = NoTurnJournal,
+    /**
+     * The placement gate an input for an agent passes before it starts a turn here (node-protocol-v1 N-4.6a): the
+     * fields of the `input_accepted` refusal to answer, or null to admit the input. The default admits every input.
+     */
+    val placementRefusal: suspend (AgentId) -> JsonObject? = { null },
 ) {
     /** Serialized writes to observer viewers; node-owned so a detached turn still reaches them. */
     internal val observerWrites = ObserverWriteQueue(scope)
@@ -134,13 +141,22 @@ class NodeTurnHost internal constructor(
         )
     }
 
-    /** Atomically recognize a resend or reserve a new turn before shutdown can begin. */
-    internal fun admitInput(key: Triple<String, String, String>?, isDuplicate: (Boolean) -> Boolean): Int =
+    /**
+     * Atomically recognize a resend or reserve a new turn before shutdown can begin. A resend of a turn already running
+     * here is served even while draining or [placementRefused] (the core's gate is closed, as while the agent moves);
+     * a new input then gets 0 (draining) or 3 (refused by placement).
+     */
+    internal fun admitInput(
+        key: Triple<String, String, String>?,
+        placementRefused: Boolean = false,
+        isDuplicate: (Boolean) -> Boolean,
+    ): Int =
         synchronized(admissionLock) {
             when {
                 key != null && key in admittedInputs -> 2
                 isDuplicate(draining.get()) -> 2
                 draining.get() -> 0
+                placementRefused -> 3
                 else -> 1.also {
                     if (key != null) admittedInputs.add(key)
                     live.incrementAndGet()
@@ -281,13 +297,21 @@ class NodeTurnHost internal constructor(
             )
         }
 
-        /** A host whose turns are children of [parent] (the endpoint's scope) but of no connection, recording in [journal]. */
+        /**
+         * A host whose turns are children of [parent] (the endpoint's scope) but of no connection, recording in
+         * [journal] and refusing input as [placementRefusal] says.
+         */
         @Suppress("NoDetachedCoroutineLifecycle") // Node-owned scope tied to parent endpoint lifecycle.
-        fun childOf(parent: CoroutineScope, journal: TurnJournal = NoTurnJournal): NodeTurnHost = NodeTurnHost(
+        fun childOf(
+            parent: CoroutineScope,
+            journal: TurnJournal = NoTurnJournal,
+            placementRefusal: suspend (AgentId) -> JsonObject? = { null },
+        ): NodeTurnHost = NodeTurnHost(
             CoroutineScope(
                 parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + handler,
             ),
             journal,
+            placementRefusal,
         )
 
         /** Process-scoped fallback for constructions without an endpoint (legacy/tests). */

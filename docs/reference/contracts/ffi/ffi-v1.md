@@ -61,7 +61,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `membership()` | | the membership view snapshot |
 | `async catalog_documents()` | `suspend` | the catalog registry |
 | `async catalog_view_json(url)` | `suspend` | the typed view of one document (catalog-v1 §3.7) as JSON, against this node's membership |
-| `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate, or none |
+| `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate (`moving` while this node quiesces a move of the agent, node-v1 N-14a), or none |
 | `async add_membership_ops(envelopes) -> bool` | `suspend addMembershipOps` | decodes the envelopes, `Node::add_membership_ops`: inserts them; when any is new, the view, the catalog policy and every agent actor follow it and the node pushes its ops to every peer it knows over `baken/member/1`. The node writes each new op to its store; a failed write returns `Store` after the ops before it took effect, and handing the ops again retries |
 | `membership_ops() -> [SignedMembershipOp]`, `membership_heads() -> [hex]` | `suspend` (off the caller's thread) | the ops the node holds (id and envelope) and the heads of its op DAG, the parents of the next op an admin signs |
 | `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint. The agent's actor decides: `Refused` when the log already exists (held, moving, or another node's); when an earlier create here wrote the genesis but the runtime did not start (`RuntimeHost`), creating again finishes it |

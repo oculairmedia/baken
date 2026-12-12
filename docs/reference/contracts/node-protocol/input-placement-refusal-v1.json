@@ -1,0 +1,207 @@
+{
+  "description": "node-protocol-v1 N-4.6a: what the node answers an `input` for agent-alpha (request_id req-alpha) given what its Rust core's placement(agent_id) returned. `core` is the ffi PlacementStatus (field names as in core-ffi records.rs), null when the core holds no log for the agent or the node runs no core, or the string \"error\" when the call failed. `answer` is the control-lane frame the node writes, null when it admits the input (the turn starts as before). Field order is not significant. This node is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+  "node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request_id": "req-alpha",
+  "runtime": {
+    "agent_id": "agent-alpha",
+    "conversation_id": "conv-alpha"
+  },
+  "cases": [
+    {
+      "name": "active_here",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "epoch_n": 1,
+        "epoch_claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "active",
+        "retry_after_ms": null,
+        "gate": "active",
+        "tip_seq": 7
+      },
+      "answer": null
+    },
+    {
+      "name": "no_placement",
+      "core": null,
+      "answer": null
+    },
+    {
+      "name": "moving_here",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "epoch_n": 1,
+        "epoch_claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "moving",
+        "retry_after_ms": 2000,
+        "gate": "moving",
+        "tip_seq": 7
+      },
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "not_holder: agent lives on aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "epoch": {
+            "n": 1,
+            "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "state": "moving",
+          "retry_after_ms": 2000
+        }
+      }
+    },
+    {
+      "name": "held_elsewhere",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "epoch_n": 2,
+        "epoch_claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "active",
+        "retry_after_ms": null,
+        "gate": "not_holder",
+        "tip_seq": 7
+      },
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "not_holder: agent lives on bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "epoch": {
+            "n": 2,
+            "claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "state": "active"
+        }
+      }
+    },
+    {
+      "name": "sealed_to_a_target_that_has_not_opened",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "epoch_n": 1,
+        "epoch_claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "moving",
+        "retry_after_ms": 2000,
+        "gate": "not_holder",
+        "tip_seq": 7
+      },
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "not_holder: agent lives on cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "epoch": {
+            "n": 1,
+            "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "state": "moving",
+          "retry_after_ms": 2000
+        }
+      }
+    },
+    {
+      "name": "placeless",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": null,
+        "epoch_n": 3,
+        "epoch_claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "placeless",
+        "retry_after_ms": null,
+        "gate": "placeless",
+        "tip_seq": 7
+      },
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "not_holder: agent lives on none",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": null,
+          "epoch": {
+            "n": 3,
+            "claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "state": "placeless"
+        }
+      }
+    },
+    {
+      "name": "superseded_unknown",
+      "core": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": null,
+        "epoch_n": 2,
+        "epoch_claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "superseded_unknown",
+        "retry_after_ms": null,
+        "gate": "superseded_unknown",
+        "tip_seq": 7
+      },
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "not_holder: agent lives on none",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": null,
+          "epoch": {
+            "n": 2,
+            "claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "state": "superseded_unknown"
+        }
+      }
+    },
+    {
+      "name": "core_failed",
+      "core": "error",
+      "answer": {
+        "type": "input_accepted",
+        "request_id": "req-alpha",
+        "runtime": {
+          "agent_id": "agent-alpha",
+          "conversation_id": "conv-alpha"
+        },
+        "accepted": false,
+        "error": "placement_unavailable",
+        "retry_after_ms": 2000
+      }
+    }
+  ]
+}

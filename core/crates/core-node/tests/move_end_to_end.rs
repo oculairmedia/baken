@@ -1,9 +1,11 @@
 //! Two nodes in one process on the in-process carrier, one agent: genesis and export on node A, a
 //! turn appended through a fake runtime host, replication to node B, a move to B, and B's rebuilt
 //! store byte-identical to A's apart from the H1 node-local files. Then a turn on B replicates back.
+//! The holder's gate reads `moving` while a move waits for a turn in flight.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -12,7 +14,7 @@ use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{NodeAddr, VerifiedPeer};
 use core_membership::{CatalogRoot, MembershipLog, Op, OpHeader, OpPayload, Preset, SignedOp};
 use core_node::{
-    AgentRuntime, AppServerEndpoint, FeedEntry, MoveOptions, Node, NodeConfig, Quiesce,
+    AgentRuntime, AppServerEndpoint, FeedEntry, MoveOptions, Node, NodeConfig, NodeError, Quiesce,
     RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_placement::Gate;
@@ -27,10 +29,13 @@ use core_testkit::contract_path;
 use serde_json::Value;
 
 /// A runtime host that runs nothing: it records calls, and a "turn" writes letta-code's files the
-/// way the App Server would (a transcript append, the conversation record, a memfs commit).
+/// way the App Server would (a transcript append, the conversation record, a memfs commit). While a
+/// turn is in flight ([`FakeHost::begin_turn`]) `quiesce` waits for it to finish, up to its timeout.
 #[derive(Default)]
 struct FakeHost {
     calls: Mutex<Vec<String>>,
+    turn_in_flight: AtomicBool,
+    turn_finished: tokio::sync::Notify,
 }
 
 impl FakeHost {
@@ -46,6 +51,15 @@ impl FakeHost {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(call);
+    }
+
+    fn begin_turn(&self) {
+        self.turn_in_flight.store(true, Ordering::SeqCst);
+    }
+
+    fn finish_turn(&self) {
+        self.turn_in_flight.store(false, Ordering::SeqCst);
+        self.turn_finished.notify_one();
     }
 
     fn turn(&self, backend: &Path, store: &FixtureStore, n: u32) {
@@ -115,8 +129,15 @@ impl RuntimeHost for FakeHost {
         Ok(())
     }
 
-    async fn quiesce(&self, agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+    async fn quiesce(&self, agent: &AgentId, timeout: Duration) -> Result<Quiesce, RuntimeError> {
         self.note(format!("quiesce {}", agent.as_str()));
+        if self.turn_in_flight.load(Ordering::SeqCst)
+            && tokio::time::timeout(timeout, self.turn_finished.notified())
+                .await
+                .is_err()
+        {
+            return Ok(Quiesce::Busy);
+        }
         Ok(Quiesce::Idle)
     }
 
@@ -534,6 +555,84 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
         "A may not write"
     );
 
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// Waits until `node`'s gate for `agent` reads `gate`.
+async fn gate_reads(node: &Node<MemoryStore>, agent: &AgentId, gate: Gate, what: &str) {
+    eventually(what, || node.gate(agent).ok() == Some(gate)).await;
+}
+
+/// Two nodes whose runtime hosts wait at most 1.5 s to quiesce; A holds the fixture's agent with a
+/// turn in flight and B replicates its line.
+async fn holder_with_a_turn_in_flight(root: &Path) -> (TestNode, TestNode, AgentId, MoveOptions) {
+    use core_proto::bcbor::Value as Cbor;
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    let store = FixtureStore::from_json(&fixture);
+    let agent = AgentId::new(store.agent.clone());
+    let network = InProcessNetwork::new();
+    let (constellation, ops) =
+        membership(Some(Cbor::Map(BTreeMap::from([(8, Cbor::Uint(1_500))]))));
+    let a = start_node(1, root, &network, constellation, &ops).await;
+    let b = start_node(2, root, &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    a.node.create_agent(&agent).await.expect("create agent");
+    a.node
+        .connect(NodeAddr::new(b.node.id()))
+        .await
+        .expect("connect");
+    eventually("B to replicate A's line", || {
+        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    a.host.begin_turn();
+    let options = MoveOptions {
+        quiesce_timeout_ms: 1_500,
+        stop_turn: false,
+    };
+    (a, b, agent, options)
+}
+
+/// node-v1 N-14a: while the holder waits for a turn in flight before moving the agent, its gate
+/// reads `moving` (the turn path admits no new input); once the turn finishes the move commits and
+/// the old holder reads `not_holder`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_holder_gate_reads_moving_while_a_move_waits_for_the_turn() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "A's gate to read moving").await;
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    a.host.finish_turn();
+    moved.await.expect("join").expect("move");
+    gate_reads(&b.node, &agent, Gate::Active, "B to hold the agent").await;
+    gate_reads(&a.node, &agent, Gate::NotHolder, "A to see B's epoch").await;
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// node-v1 N-14a: a move whose turn never finishes aborts at the quiesce deadline, and the abort
+/// reopens the holder's gate.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_aborted_move_reopens_the_holder_gate() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let aborted = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "A's gate to read moving").await;
+    assert_eq!(
+        aborted.await.expect("join"),
+        Err(NodeError::MoveAborted("quiesce_timeout".into()))
+    );
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

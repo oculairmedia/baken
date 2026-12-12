@@ -3,6 +3,7 @@
 //! events, placement and catalog reads, errors, and stop; then membership changed at runtime, an
 //! agent created and moved between two nodes.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -49,8 +50,25 @@ impl RuntimeHost for IdleHost {
     }
 }
 
-/// A runtime host whose agents start at once and are always idle (no letta-code behind it).
-struct ReadyHost;
+/// A runtime host whose agents start at once (no letta-code behind it). They are idle unless a
+/// turn is in flight ([`ReadyHost::begin_turn`]): then `quiesce` waits for it to finish, up to its
+/// timeout.
+#[derive(Default)]
+struct ReadyHost {
+    turn_in_flight: AtomicBool,
+    turn_finished: tokio::sync::Notify,
+}
+
+impl ReadyHost {
+    fn begin_turn(&self) {
+        self.turn_in_flight.store(true, Ordering::SeqCst);
+    }
+
+    fn finish_turn(&self) {
+        self.turn_in_flight.store(false, Ordering::SeqCst);
+        self.turn_finished.notify_one();
+    }
+}
 
 #[async_trait]
 impl RuntimeHost for ReadyHost {
@@ -63,7 +81,15 @@ impl RuntimeHost for ReadyHost {
     async fn stop(&self, _: String) -> Result<(), HostError> {
         Ok(())
     }
-    async fn quiesce(&self, _: String, _: u64) -> Result<QuiesceOutcome, HostError> {
+    async fn quiesce(&self, _: String, timeout_ms: u64) -> Result<QuiesceOutcome, HostError> {
+        let timeout = Duration::from_millis(timeout_ms);
+        if self.turn_in_flight.load(Ordering::SeqCst)
+            && tokio::time::timeout(timeout, self.turn_finished.notified())
+                .await
+                .is_err()
+        {
+            return Ok(QuiesceOutcome::Busy);
+        }
         Ok(QuiesceOutcome::Idle)
     }
     async fn checkpoint(&self, _: String) -> Result<(), HostError> {
@@ -329,6 +355,101 @@ async fn events_and_reads(a: &CoreNode, hooks_a: &Hooks) {
     ));
 }
 
+/// Two in-process nodes: A, whose runtime host can hold a turn in flight, and B connected to it,
+/// with one agent created on A and replicated to B.
+struct MovePair {
+    _dir: tempfile::TempDir,
+    a: Arc<CoreNode>,
+    b: Arc<CoreNode>,
+    id_a: String,
+    id_b: String,
+    host_a: Arc<ReadyHost>,
+}
+
+async fn move_pair(agent: &str) -> MovePair {
+    let constellation = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let host_a = Arc::new(ReadyHost::default());
+    let node = |n: u8, host: Arc<ReadyHost>| {
+        CoreNode::new(
+            options(
+                &dir.path().join(format!("node{n}")),
+                &constellation.id,
+                vec![constellation.genesis.clone(), constellation.add.clone()],
+            ),
+            Transport::InProcess {
+                network: Arc::clone(&network),
+            },
+            host,
+            Hooks::new(n),
+        )
+        .expect("node")
+    };
+    let a = node(1, Arc::clone(&host_a));
+    let b = node(2, Arc::new(ReadyHost::default()));
+    let id_a = a.start().await.expect("start a");
+    let id_b = b.start().await.expect("start b");
+    b.connect(a.address().expect("address"))
+        .await
+        .expect("connect");
+    a.create_agent(agent.into()).await.expect("create");
+    eventually("B to replicate the agent's log", || async {
+        b.placement(agent.into()).await.ok().flatten().is_some()
+    })
+    .await;
+    MovePair {
+        _dir: dir,
+        a,
+        b,
+        id_a,
+        id_b,
+        host_a,
+    }
+}
+
+/// Waits until `node`'s `placement()` for `agent` reports `gate`.
+async fn wait_for_gate(node: &CoreNode, agent: &str, gate: &str) {
+    eventually(&format!("the gate to read {gate}"), || async {
+        node.placement(agent.into())
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|status| status.gate == gate)
+    })
+    .await;
+}
+
+/// node-v1 N-14a through the boundary: while the holder waits for a turn in flight before moving
+/// an agent, `placement()` reports gate and state `moving` with the retry hint; once the turn ends
+/// the move commits, the target holds the agent and the old holder reports `not_holder`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn placement_reports_moving_while_a_move_waits_for_the_turn() {
+    const AGENT: &str = "agent-moving";
+    let pair = move_pair(AGENT).await;
+    pair.host_a.begin_turn();
+    let source = Arc::clone(&pair.a);
+    let target = pair.id_b.clone();
+    let moved = tokio::spawn(async move { source.move_agent(AGENT.into(), target).await });
+    wait_for_gate(&pair.a, AGENT, "moving").await;
+    let status = pair
+        .a
+        .placement(AGENT.into())
+        .await
+        .expect("placement")
+        .expect("placed");
+    assert_eq!(status.state, "moving");
+    assert_eq!(status.retry_after_ms, Some(2_000));
+    assert_eq!(status.holder_node_id.as_deref(), Some(pair.id_a.as_str()));
+
+    pair.host_a.finish_turn();
+    moved.await.expect("join").expect("move");
+    wait_for_gate(&pair.b, AGENT, "active").await;
+    wait_for_gate(&pair.a, AGENT, "not_holder").await;
+    pair.a.stop().await.expect("stop a");
+    pair.b.stop().await.expect("stop b");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn two_in_process_nodes_connect_and_replicate_membership() {
     let network = InProcessNetwork::new();
@@ -499,7 +620,7 @@ async fn runtime_membership_ops_replicate_and_an_agent_is_created_and_moved() {
             Transport::InProcess {
                 network: Arc::clone(&network),
             },
-            Arc::new(ReadyHost),
+            Arc::new(ReadyHost::default()),
             Hooks::new(seed) as Arc<dyn PlatformHooks>,
         )
         .expect("node")
