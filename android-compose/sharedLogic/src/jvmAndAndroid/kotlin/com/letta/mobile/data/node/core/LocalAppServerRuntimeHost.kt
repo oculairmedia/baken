@@ -100,9 +100,7 @@ class LocalAppServerRuntimeHost(
     } catch (@Suppress("SwallowedException") e: IllegalStateException) {
         throw HostException.Failed(e.message ?: e.toString())
     }
-
-    private companion object {
-        const val BACKEND_DIR_ENV = "LETTA_LOCAL_BACKEND_DIR"
-        const val BACKEND_DIR_MISMATCH = "backend_dir_mismatch"
-    }
 }
+
+private const val BACKEND_DIR_ENV = "LETTA_LOCAL_BACKEND_DIR"
+private const val BACKEND_DIR_MISMATCH = "backend_dir_mismatch"

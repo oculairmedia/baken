@@ -1,4 +1,4 @@
-package com.letta.mobile.data.node.core
+package com.letta.mobile.data.node.core.runtime
 
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.node.info.RuntimePatchSetSource

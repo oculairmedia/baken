@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.InProcessNetwork
@@ -80,7 +81,7 @@ class BakenCoreRuntimeHostTest {
                 lettaCodeVersion = { "0.34.70" },
                 patches = RuntimePatchSetSource { RuntimePatchBootLine.parse(BOOT_SUMMARY) ?: RuntimePatchSet.UNKNOWN },
                 models = { listOf("profile/main") },
-            ),
+            )::current,
         )
         val network = InProcessNetwork()
         val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
@@ -130,7 +131,7 @@ class BakenCoreRuntimeHostTest {
         ),
         Transport.InProcess(network),
         runtime.host,
-        CorePlatformHooks(FixedIrohSecretKeyStore(key), PlatformSignals(), scope),
+        CorePlatformHooks(FixedIrohSecretKeyStore(key), PlatformSignals(emptyFlow(), emptyFlow()), scope),
     )
 
     /** An App Server that is ready at once on a fixed port and records each launch; no process runs. */

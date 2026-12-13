@@ -1,7 +1,7 @@
 package com.letta.mobile.desktop.core
 
 import com.letta.mobile.data.node.core.AppServerTurnLedger
-import com.letta.mobile.data.node.core.CoreNodeRuntimeBindings
+import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.desktop.runtime.DesktopLettaCodeRuntimeLocator
 import com.letta.mobile.desktop.runtime.DesktopLocalAppServerClientRegistry
@@ -17,6 +17,8 @@ internal object DesktopCoreRuntime : CoreNodeRuntimeBindings() {
     override val appServer: LocalAppServerHost get() = DesktopLocalRuntimeHost.appServer
 
     override val turns: AppServerTurnLedger get() = DesktopLocalAppServerClientRegistry.turns
+
+    override fun patchStatusFile(): File = DesktopLocalRuntimeHost.runtimePatchStatusFile
 
     override fun backendDir(): File = DesktopLocalRuntimeHost.backendDirectory()
 

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
@@ -14,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -46,7 +48,7 @@ class CoreNodeRuntimeFlagTest {
         var ran = false
         var bound: CoreIdentityProcess? = null
 
-        withCoreIdentity(FixedIrohSecretKeyStore(KEY), PlatformSignals(), { built++; runtime() }) {
+        withCoreIdentity(FixedIrohSecretKeyStore(KEY), idleSignals(), { built++; runtime() }) {
             ran = true
             bound = it
         }
@@ -63,13 +65,15 @@ class CoreNodeRuntimeFlagTest {
         var built = 0
         var bound: CoreIdentityProcess? = null
 
-        withCoreIdentity(FixedIrohSecretKeyStore(KEY), PlatformSignals(), { built++; runtime() }) { bound = it }
+        withCoreIdentity(FixedIrohSecretKeyStore(KEY), idleSignals(), { built++; runtime() }) { bound = it }
 
         assertNotNull(bound)
         assertEquals(1, built)
         // Building is not starting: nothing loads the library or locks the backend until start().
         assertFalse(File(backend(), LOCK_FILE).exists())
     }
+
+    private fun idleSignals() = PlatformSignals(emptyFlow(), emptyFlow())
 
     private fun backend(): File = directory.resolve("backend").toFile()
 
@@ -82,7 +86,7 @@ class CoreNodeRuntimeFlagTest {
         ),
         launchBackendDir = ::backend,
         turns = TurnLedgerRegistry(),
-        info = CoreRuntimeInfo({ null }, RuntimePatchSetSource.Unknown, ::emptyList),
+        info = CoreRuntimeInfo({ null }, RuntimePatchSetSource.Unknown, ::emptyList)::current,
     )
 
     private companion object {

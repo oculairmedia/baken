@@ -41316,20 +41316,9 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembersh
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeRuntime {
-	public fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/AppServerTurnLedger;Lcom/letta/mobile/data/node/core/CoreRuntimeInfo;)V
+	public fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/AppServerTurnLedger;Lkotlin/jvm/functions/Function0;)V
 	public final fun backendDir ()Ljava/io/File;
 	public final fun getHost ()Lcom/letta/mobile/core/ffi/RuntimeHost;
-}
-
-public abstract class com/letta/mobile/data/node/core/CoreNodeRuntimeBindings {
-	public fun <init> ()V
-	public abstract fun backendDir ()Ljava/io/File;
-	public final fun create ()Lcom/letta/mobile/data/node/core/CoreNodeRuntime;
-	public abstract fun getAppServer ()Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;
-	public final fun getInfo ()Lcom/letta/mobile/data/node/core/CoreRuntimeInfo;
-	public abstract fun getTurns ()Lcom/letta/mobile/data/node/core/AppServerTurnLedger;
-	public abstract fun launchEnvironment ()Ljava/util/Map;
-	public abstract fun lettaEntryPoint ()Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/node/core/CoreNodeSlice {
@@ -41401,16 +41390,6 @@ public final class com/letta/mobile/data/node/core/CorePlatformHooks : com/letta
 	public fun nodeSecretKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class com/letta/mobile/data/node/core/CoreRuntimeInfo {
-	public static final field Companion Lcom/letta/mobile/data/node/core/CoreRuntimeInfo$Companion;
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lkotlin/jvm/functions/Function0;)V
-	public final fun current ()Lcom/letta/mobile/core/ffi/RuntimeInfo;
-}
-
-public final class com/letta/mobile/data/node/core/CoreRuntimeInfo$Companion {
-	public final fun packageVersion (Ljava/io/File;)Ljava/lang/String;
-}
-
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {
 	public fun <init> (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;)V
 	public fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -41454,14 +41433,6 @@ public final class com/letta/mobile/data/node/core/PlatformSignals {
 	public fun <init> (Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
 	public final fun getForeground ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getNetworkChanges ()Lkotlinx/coroutines/flow/Flow;
-}
-
-public final class com/letta/mobile/data/node/core/RuntimeModelProfiles {
-	public static final field BINDINGS_ENV Ljava/lang/String;
-	public static final field CATALOG_ENV Ljava/lang/String;
-	public static final field INSTANCE Lcom/letta/mobile/data/node/core/RuntimeModelProfiles;
-	public final fun runnable (Ljava/util/Map;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
-	public static synthetic fun runnable$default (Lcom/letta/mobile/data/node/core/RuntimeModelProfiles;Ljava/util/Map;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
 }
 
 public abstract interface class com/letta/mobile/data/node/core/RuntimeTurnControl {
@@ -41520,6 +41491,36 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 
 public final class com/letta/mobile/data/node/core/UniffiCoreNode$Companion {
 	public final fun create (Lcom/letta/mobile/core/ffi/NodeOptions;Lcom/letta/mobile/core/ffi/Transport;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/core/ffi/PlatformHooks;)Lcom/letta/mobile/data/node/core/UniffiCoreNode;
+}
+
+public abstract class com/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBindings {
+	public fun <init> ()V
+	public abstract fun backendDir ()Ljava/io/File;
+	public final fun create ()Lcom/letta/mobile/data/node/core/CoreNodeRuntime;
+	public abstract fun getAppServer ()Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;
+	public final fun getInfo ()Lcom/letta/mobile/data/node/core/runtime/CoreRuntimeInfo;
+	public abstract fun getTurns ()Lcom/letta/mobile/data/node/core/AppServerTurnLedger;
+	public abstract fun launchEnvironment ()Ljava/util/Map;
+	public abstract fun lettaEntryPoint ()Ljava/io/File;
+	protected fun patchStatusFile ()Ljava/io/File;
+}
+
+public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo {
+	public static final field Companion Lcom/letta/mobile/data/node/core/runtime/CoreRuntimeInfo$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/info/RuntimePatchSetSource;Lkotlin/jvm/functions/Function0;)V
+	public final fun current ()Lcom/letta/mobile/core/ffi/RuntimeInfo;
+}
+
+public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo$Companion {
+	public final fun packageVersion (Ljava/io/File;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/runtime/RuntimeModelProfiles {
+	public static final field BINDINGS_ENV Ljava/lang/String;
+	public static final field CATALOG_ENV Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/node/core/runtime/RuntimeModelProfiles;
+	public final fun runnable (Ljava/util/Map;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public static synthetic fun runnable$default (Lcom/letta/mobile/data/node/core/runtime/RuntimeModelProfiles;Ljava/util/Map;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
 }
 
 public final class com/letta/mobile/data/node/embedded/EmbeddedNodeHost : com/letta/mobile/data/node/carrier/NodeCarrier, java/lang/AutoCloseable {

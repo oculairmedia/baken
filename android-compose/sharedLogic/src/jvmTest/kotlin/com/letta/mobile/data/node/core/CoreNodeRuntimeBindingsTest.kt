@@ -1,5 +1,7 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.core.runtime.RuntimeModelProfiles
+import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
@@ -20,7 +22,7 @@ class CoreNodeRuntimeBindingsTest {
     @TempDir
     lateinit var root: Path
 
-    private class Bindings(
+    private open class Bindings(
         override val appServer: LocalAppServerHost,
         private val entryPoint: File?,
         private val backend: File,
@@ -60,6 +62,21 @@ class CoreNodeRuntimeBindingsTest {
 
         assertEquals(RuntimeInfo("0.34.70", null, 3u, 1u, listOf("profile/main"), DIGEST), bindings.info.current())
         assertEquals(backend, bindings.create().backendDir())
+    }
+
+    @Test
+    fun aLoaderReadsItsOwnStatusOnEveryQueryEvenWhenThePackageShipsAStaleSummary() = runTest {
+        val dir = root.resolve("letta-code").toFile().apply { mkdirs() }
+        File(dir, "lcp-patches.status").writeText("lcp-patches applied=1 skipped=0 ids_sha256=$DIGEST")
+        val status = root.resolve("runtime.status").toFile()
+        val server = idleAppServer()
+        val bindings = object : Bindings(server, File(dir, "letta.js"), root.toFile(), emptyMap()) {
+            override fun patchStatusFile(): File = status
+        }
+
+        assertEquals(null, bindings.info.current().patchesApplied)
+        status.writeText("lcp-patches applied=4 skipped=0 ids_sha256=$DIGEST")
+        assertEquals(4u, bindings.info.current().patchesApplied)
     }
 
     @Test
