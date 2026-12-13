@@ -344,6 +344,11 @@ tasks.named<Test>("jvmTest") {
     // stalling its executor silently until the CI bound kills the whole run.
     systemProperty("junit.jupiter.execution.timeout.default", "4 m")
     systemProperty("junit.jupiter.execution.timeout.threaddump.enabled", "true")
+    // Ktor's WebSocket handshake takes its nonce with runBlocking on the calling thread, and its
+    // nonce generator itself runs on Dispatchers.Default. On a 4-core runner, four sessions opening
+    // at once on Default park every Default worker waiting for a nonce that nothing can generate,
+    // and the executor stalls for good. More Default workers keep a test burst from closing that loop.
+    systemProperty("kotlinx.coroutines.scheduler.core.pool.size", "16")
 }
 
 // Offline reference tooling reuses the two parity tests and their authoritative renderers.
