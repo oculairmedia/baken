@@ -42,6 +42,7 @@ class VoiceCallLiveOverlayTest {
 
     private suspend fun kotlinx.coroutines.test.TestScope.liveTurn(
         settledBeforeReading: List<String>,
+        expectedFiling: Boolean,
         vararg frames: com.letta.mobile.data.model.LettaMessage,
     ): List<ChatRenderItem> {
         val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), unexpectedTimelineTransport())
@@ -53,20 +54,21 @@ class VoiceCallLiveOverlayTest {
         presentation.onResidentRows(settledBeforeReading.map(::settledRow))
         runCurrent()
         val live = presentation.live.value
+        assertEquals(expectedFiling, presentation.filingDecision.value, "Notification classification must retain the complete turn")
         presentation.close()
         return live
     }
 
     @Test
     fun aReplyAfterAnActionSurvivesTheActionSettlingFirst() = runTest {
-        val live = liveTurn(listOf("tool", "tc-call-1"), entry, tool, reply("Done."))
+        val live = liveTurn(listOf("tool", "tc-call-1"), false, entry, tool, reply("Done."))
 
         assertTrue("Done." in texts(live), "the agent acted and then spoke: the reply stays, saw ${texts(live)}")
     }
 
     @Test
     fun aBareAcknowledgementWithNothingSettledIsStillHidden() = runTest {
-        val live = liveTurn(emptyList(), entry, reply("Noted."))
+        val live = liveTurn(emptyList(), true, entry, reply("Noted."))
 
         assertEquals(emptyList(), texts(live).filter { it == "Noted." })
         assertTrue(live.isNotEmpty(), "the call's own row is still there")

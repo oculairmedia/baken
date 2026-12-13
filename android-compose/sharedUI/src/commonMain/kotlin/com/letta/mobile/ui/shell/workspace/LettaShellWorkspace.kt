@@ -87,6 +87,7 @@ import com.letta.mobile.ui.components.LocalConversationPurposes
 import com.letta.mobile.ui.mailbox.ProvideAdminRpcMailboxModule
 import com.letta.mobile.ui.mailbox.MailboxModuleActions
 import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
+import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 
 /**
  * Shared shell workspace mounted by the desktop window, the browser and the Android activity.
@@ -106,11 +107,12 @@ fun LettaShellWorkspace(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier = Modifier,
-    mailboxClient: AdminRpcMailboxClient? = null,
+    mailboxRpc: AdminRpcInvoker? = null,
     authorizedMailboxContexts: Set<String> = emptySet(),
     mailboxActions: MailboxModuleActions = MailboxModuleActions(),
 ) {
     ReleaseCachesUnderPressure()
+    val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
             WorkspaceSurface(state, host, modifier)

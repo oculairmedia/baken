@@ -32,7 +32,10 @@ class VoiceCallFilings(
     /** Notes whether [messages] (a conversation's newest turn, oldest first) is a voice call being filed; no rows note nothing. */
     fun observe(conversationId: ConversationId, messages: List<UiMessage>) {
         if (messages.isEmpty()) return
-        val filing = endsWithVoiceCallAcknowledgement(messages)
+        record(conversationId, endsWithVoiceCallAcknowledgement(messages))
+    }
+
+    private fun record(conversationId: ConversationId, filing: Boolean) {
         seen.update { if (filing) it + (conversationId to now()) else it - conversationId }
     }
 
@@ -42,8 +45,13 @@ class VoiceCallFilings(
      */
     suspend fun follow(presentations: Flow<CanonicalTimelinePresentation?>, selected: () -> ConversationId?) {
         presentations.collectLatest { presentation ->
-            val conversationId = selected() ?: return@collectLatest
-            presentation?.live?.collect { rows -> observe(conversationId, chronologicalMessages(rows)) }
+            val conversationId = presentation?.conversationId ?: return@collectLatest
+            if (selected() != conversationId) return@collectLatest
+            if (presentation.isFeedBacked) {
+                presentation.live.collect { rows -> observe(conversationId, chronologicalMessages(rows)) }
+            } else {
+                presentation.filingDecision.collect { filing -> filing?.let { record(conversationId, it) } }
+            }
         }
     }
 

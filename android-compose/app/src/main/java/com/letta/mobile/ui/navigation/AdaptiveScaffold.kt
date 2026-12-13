@@ -65,7 +65,6 @@ import com.letta.mobile.ui.shell.workspace.rememberShellWorkspaceHeader
 import com.letta.mobile.ui.shell.workspace.workspaceNavigation
 import com.letta.mobile.ui.shell.workspace.workspaceNavigationActions
 import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
-import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 import kotlin.time.Clock
 internal class AndroidShellExits(
     val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
@@ -135,7 +134,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LettaShellWorkspace(
         state = androidState(shell, agents, fleet),
         host = androidHost(shell, agents, sources.sessions.currentGraph.collectAsStateWithLifecycle().value.conversationLanes),
-        mailboxClient = remember(sources.dreamingRpc) { AdminRpcMailboxClient(sources.dreamingRpc) },
+        mailboxRpc = sources.dreamingRpc,
     )
 }
 @Composable

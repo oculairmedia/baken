@@ -37,7 +37,7 @@ object VoiceCallJournalEntry {
     private val block = Regex(
         "^\\s*<$TAG call=\"([^\"<>\\n]+)\" started=\"([^\"<>\\n]+)\" ended=\"([^\"<>\\n]+)\">\\n([\\s\\S]*)\\n</$TAG>\\s*$",
     )
-    private val line = Regex("^\\[(\\d{1,4}):([0-5]\\d)] (user|you \\(voice\\)): (.*)$")
+    private val line = Regex("^\\[(\\d{1,4}):([0-5]\\d)] (user|you \\(voice\\)): ([^\\r\\n]*)$")
 
     /** Whether [text] carries a journal entry's opening tag at all (a cheap test before [parse]). */
     fun looksLikeEntry(text: String): Boolean = text.contains("<$TAG")
@@ -67,7 +67,8 @@ object VoiceCallJournalEntry {
     private fun transcriptOf(body: String): Transcript? {
         val all = body.lines()
         val instruction = all.first()
-        if (instruction.isBlank() || instruction == OMITTED || line.containsMatchIn(instruction)) return null
+        if (instruction.isBlank() || instruction == OMITTED) return null
+        if (line.containsMatchIn(instruction)) return null
         val rest = all.drop(1)
         val omitted = rest.firstOrNull() == OMITTED
         val raw = if (omitted) rest.drop(1) else rest

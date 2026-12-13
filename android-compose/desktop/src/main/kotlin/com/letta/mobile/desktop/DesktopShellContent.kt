@@ -10,7 +10,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 import com.letta.mobile.data.chat.runtime.ConversationListGroups
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.ui.shell.shortcuts.ShortcutActions
@@ -72,8 +71,7 @@ private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composabl
 internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader) {
     val layout = context.core.layout
     val phone = LocalDesktopPhone.current
-    val windowDrawer = remember { ShellWorkspaceDrawer() }
-    val drawer = phone?.drawer ?: windowDrawer
+    val drawer = phone?.drawer ?: remember { ShellWorkspaceDrawer() }
     val deleteBehavior by context.core.chatController.deleteBehavior.collectAsState()
     val deleteBehaviorState = rememberUpdatedState(deleteBehavior)
     val fontScaleSetter = rememberUpdatedState(LocalDesktopChatFontScaleSetter.current)
@@ -97,7 +95,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     navigation = desktopWorkspaceNavigation(context, frame),
                     layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
                 ),
-                mailboxClient = context.core.bootstrap.dataBindings.modelControlRpc?.let(::AdminRpcMailboxClient),
+                mailboxRpc = context.core.bootstrap.dataBindings.modelControlRpc,
                 host = com.letta.mobile.ui.shell.workspace.rememberShellWorkspaceHost(
                     frame,
                     listOf(

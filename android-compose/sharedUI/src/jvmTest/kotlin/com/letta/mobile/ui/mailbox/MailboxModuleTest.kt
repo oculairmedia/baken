@@ -3,6 +3,8 @@ package com.letta.mobile.ui.mailbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,7 +25,8 @@ class MailboxModuleTest {
                 MailboxModule(state("recipient", items = listOf(received("msg-1"))), MailboxModuleActions())
             }
         }
-        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Inbox)).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Inbox)).assertIsDisplayed().assertIsSelected()
+        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).assertIsNotSelected()
         onNodeWithTag(MailboxModuleTags.item("msg-1")).performClick()
         onNodeWithTag(MailboxModuleTags.THREAD).assertIsDisplayed()
     }

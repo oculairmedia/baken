@@ -48,24 +48,38 @@ class NodeHostAgentMessagingTest {
 
         val result = tool.invoke(
             buildJsonObject {
+                put("operation", "send")
                 put("to", "agent-b")
                 put("body", "line one\nline \"two\"")
                 put("msg_id", "msg-fixed")
-                put("conversation_id", "conv-b")
-                put("lane", "home")
             },
             "agent-a",
         )
 
-        val (message, paths) = sent.single()
         assertIs<ExternalToolResult.Success>(result)
+        val (message, paths) = sent.single()
         assertTrue(result.content.contains("\"delivered\":true"), result.content)
         assertEquals(
-            IrohAgentMessage("agent-a", "agent-b", "line one\nline \"two\"", "msg-fixed", 1_234L, conversationId = "conv-b"),
+            IrohAgentMessage("agent-a", "agent-b", "line one\nline \"two\"", "msg-fixed", 1_234L),
             message,
         )
         assertEquals("ids", paths.identityDir)
         assertEquals("book.kv", paths.addressStore)
+    }
+
+    @Test
+    fun inProcessMailboxRejectsDirectRoutingBeforeDelivery() = runBlocking {
+        val tool = CustomIrohMessagingTool(binary = "", runner = runner { error("unexpected delivery") })
+        for ((key, value) in mapOf("conversation_id" to "conv-b", "lane" to "home")) {
+            val input = buildJsonObject {
+                put("operation", "send")
+                put("to", "agent-b")
+                put("body", "private")
+                put(key, value)
+            }
+            assertIs<ExternalToolResult.Error>(tool.invoke(input, "agent-a"))
+            assertTrue(sent.isEmpty())
+        }
     }
 
     @Test

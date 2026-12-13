@@ -10,6 +10,13 @@ import kotlin.time.Instant
 /** The journal entry a finished live call files is read into a typed call; anything else is not a call. */
 class VoiceCallJournalEntryTest {
     @Test
+    fun unicodeSeparatorsStayInsideSpokenText() {
+        val words = "first\u2028second\u2029third"
+        val entry = VoiceCallFixtures.entry(lines = listOf("[00:01] user: $words"))
+        assertEquals(words, assertNotNull(VoiceCallJournalEntry.parse(entry)).lines.single().text)
+    }
+
+    @Test
     fun anEntryParsesIntoTheCallItsLinesAndItsLength() {
         val record = assertNotNull(VoiceCallJournalEntry.parse(VoiceCallFixtures.entry()))
 

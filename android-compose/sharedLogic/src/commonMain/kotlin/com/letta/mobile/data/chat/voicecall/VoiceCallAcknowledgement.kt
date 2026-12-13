@@ -78,7 +78,10 @@ object VoiceCallAcknowledgement {
 
     private fun turnEnd(rows: List<VoiceCallTurnRow>, from: Int): Int {
         var end = from
-        while (end < rows.size && rows[end] != VoiceCallTurnRow.Entry && rows[end] != VoiceCallTurnRow.Prompt) end++
+        while (end < rows.size) {
+            if (rows[end] == VoiceCallTurnRow.Entry || rows[end] == VoiceCallTurnRow.Prompt) break
+            end++
+        }
         return end
     }
 

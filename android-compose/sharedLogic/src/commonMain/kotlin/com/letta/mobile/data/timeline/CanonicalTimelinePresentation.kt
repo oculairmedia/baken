@@ -213,6 +213,8 @@ class CanonicalTimelinePresentation private constructor(
     private val echoedOtids = mutableMapOf<String, TimelineLiveFence>()
 
     private val mutableLive = MutableStateFlow<List<ChatRenderItem>>(emptyList())
+    // A resident tool may be absent from the overlay even though it belongs to this turn.
+    internal val filingDecision = MutableStateFlow<Boolean?>(null)
 
     // Sent prompts whose durable copy has landed (so they left the pending store) but is not on
     // screen yet. Read and written only by the live projection's collector.
@@ -285,6 +287,7 @@ class CanonicalTimelinePresentation private constructor(
         val optimistic = shownPending.filterNot { it.otid in echoedOtids || it.otid in residentState.otids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
         val activeMessages = projectLiveMessages(publications, events)
+        if (optimistic.isNotEmpty()) filingDecision.value = false
         // The voice-call acknowledgement rule already ran, once, over each whole turn (projectLiveMessages): running it
         // again here, on the rows left after resident ones were removed, would judge a turn that lost its tool call as bare.
         val active = buildFoldedChatRenderModel(
@@ -318,6 +321,9 @@ class CanonicalTimelinePresentation private constructor(
             // the overlay keeps only its unsettled rows.
             val owned = messages.map { it.second }.withPromptOwnedRunIds()
             val acknowledgements = voiceCallAcknowledgementIndices(owned)
+            if (publication === publications.last() && owned.isNotEmpty()) {
+                filingDecision.value = owned.last().voiceCall != null || owned.lastIndex in acknowledgements
+            }
             owned.filterIndexed { index, _ -> messages[index].first in activeKeys && index !in acknowledgements }
         }
     }

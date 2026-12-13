@@ -20915,11 +20915,17 @@ public final class com/letta/mobile/data/controller/extras/AgentDiscoveryTool : 
 	public fun invoke (Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class com/letta/mobile/data/controller/extras/AuthorizedMailboxPort {
+	public abstract fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/controller/extras/CustomIrohMessagingTool : com/letta/mobile/data/controller/extras/ExternalTool {
 	public static final field Companion Lcom/letta/mobile/data/controller/extras/CustomIrohMessagingTool$Companion;
 	public static final field TOOL_NAME Ljava/lang/String;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/extras/IrohCliRunner;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/extras/IrohCliRunner;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/extras/IrohCliRunner;Lcom/letta/mobile/data/controller/extras/AuthorizedMailboxPort;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/controller/extras/IrohCliRunner;Lcom/letta/mobile/data/controller/extras/AuthorizedMailboxPort;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getCapability ()Lcom/letta/mobile/data/controller/capability/Capability;
 	public fun getDescription ()Ljava/lang/String;
 	public fun getInputSchema ()Lkotlinx/serialization/json/JsonObject;
@@ -21312,19 +21318,23 @@ public final class com/letta/mobile/data/controller/extras/identity/ToolCallScop
 
 public final class com/letta/mobile/data/controller/extras/messaging/IrohMessageOptions {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Map;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/extras/messaging/IrohMessageOptions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getConversationId ()Ljava/lang/String;
 	public final fun getCorrelation ()Ljava/util/Map;
 	public final fun getLane ()Ljava/lang/String;
 	public final fun getMsgId ()Ljava/lang/String;
+	public final fun getReplyTo ()Ljava/lang/String;
+	public final fun getThreadId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -22099,9 +22109,10 @@ public final class com/letta/mobile/data/controller/node/iroh/AdminRpcInvocation
 
 public final class com/letta/mobile/data/controller/node/iroh/AdminRpcNativeSources {
 	public fun <init> ()V
-	public fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/SkillsListingSource;Lcom/letta/mobile/data/controller/node/iroh/NativeSlashCommandCatalog;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/records/WrapperRecordStore;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/SkillsListingSource;Lcom/letta/mobile/data/controller/node/iroh/NativeSlashCommandCatalog;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/records/WrapperRecordStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/SkillsListingSource;Lcom/letta/mobile/data/controller/node/iroh/NativeSlashCommandCatalog;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/records/WrapperRecordStore;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/SkillsListingSource;Lcom/letta/mobile/data/controller/node/iroh/NativeSlashCommandCatalog;Ljava/lang/String;Lcom/letta/mobile/data/controller/node/iroh/records/WrapperRecordStore;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getLocalBackendDir ()Ljava/lang/String;
+	public final fun getMailboxStore ()Lcom/letta/mobile/data/mailbox/AgentMailboxStore;
 	public final fun getModelExposureFile ()Ljava/lang/String;
 	public final fun getNativeClient ()Lcom/letta/mobile/data/transport/appserver/AppServerClient;
 	public final fun getSkillsListing ()Lcom/letta/mobile/data/controller/node/iroh/SkillsListingSource;
@@ -27784,6 +27795,197 @@ public final class com/letta/mobile/data/lens/WorkPlayMode : java/lang/Enum {
 	public static fun values ()[Lcom/letta/mobile/data/lens/WorkPlayMode;
 }
 
+public abstract interface class com/letta/mobile/data/mailbox/AgentMailboxStore {
+	public abstract fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public abstract fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
+	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+	public abstract fun matchesStored (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
+	public abstract fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public abstract fun recipientOf (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun reply (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;)Z
+	public abstract fun store (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
+}
+
+public final class com/letta/mobile/data/mailbox/AgentMailboxStore$DefaultImpls {
+	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class com/letta/mobile/data/mailbox/MailItem {
+	public static final field Companion Lcom/letta/mobile/data/mailbox/MailItem$Companion;
+	public fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()J
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/mailbox/MailItem;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getFromAgentId ()Ljava/lang/String;
+	public final fun getHandlingConversationId ()Ljava/lang/String;
+	public final fun getMsgId ()Ljava/lang/String;
+	public final fun getOriginConversationId ()Ljava/lang/String;
+	public final fun getReplyTo ()Ljava/lang/String;
+	public final fun getSeq ()J
+	public final fun getState ()Ljava/lang/String;
+	public final fun getThreadId ()Ljava/lang/String;
+	public final fun getToAgentId ()Ljava/lang/String;
+	public final fun getTs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/mailbox/MailItem$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/MailItem$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/mailbox/MailItem;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/mailbox/MailItem$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxDispatchOutcome$COALESCED : com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/MailboxDispatchOutcome$COALESCED;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxDispatchOutcome$PENDING_BUSY : com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/MailboxDispatchOutcome$PENDING_BUSY;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxDispatchOutcome$PENDING_NO_AUTHORIZED_CONTEXT : com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/MailboxDispatchOutcome$PENDING_NO_AUTHORIZED_CONTEXT;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxDispatchOutcome$WOKEN : com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/MailboxDispatchOutcome$WOKEN;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxDispatchPolicy {
+	public fun <init> (Lcom/letta/mobile/data/mailbox/MailboxWakePort;)V
+	public final fun onSafeBoundary (Lcom/letta/mobile/data/mailbox/MailboxMessageKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun onStored (Lcom/letta/mobile/data/mailbox/MailboxMessageKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxInboundMessage {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getFromAgentId ()Ljava/lang/String;
+	public final fun getMsgId ()Ljava/lang/String;
+	public final fun getReplyTo ()Ljava/lang/String;
+	public final fun getThreadId ()Ljava/lang/String;
+	public final fun getToAgentId ()Ljava/lang/String;
+	public final fun getTs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxMessageKey {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxMessageKey;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/mailbox/MailboxMessageKey;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/mailbox/MailboxMessageKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMsgId ()Ljava/lang/String;
+	public final fun getRecipientAgentId ()Ljava/lang/String;
+	public final fun getSenderAgentId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/mailbox/MailboxWakePort {
+	public abstract fun wakeAuthorizedExistingContext (Lcom/letta/mobile/data/mailbox/MailboxMessageKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxWakeResult : java/lang/Enum {
+	public static final field ALREADY_NOTIFIED Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static final field BUSY Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static final field NO_CONTEXT Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static final field UNAUTHORIZED Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static final field WOKEN Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+	public static fun values ()[Lcom/letta/mobile/data/mailbox/MailboxWakeResult;
+}
+
+public final class com/letta/mobile/data/mailbox/client/AdminRpcMailboxClient {
+	public fun <init> (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/serialization/json/Json;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/serialization/json/Json;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun list (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/mailbox/client/MailboxFolder : java/lang/Enum {
+	public static final field AWAITING Lcom/letta/mobile/data/mailbox/client/MailboxFolder;
+	public static final field INBOX Lcom/letta/mobile/data/mailbox/client/MailboxFolder;
+	public static final field SENT Lcom/letta/mobile/data/mailbox/client/MailboxFolder;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getWire ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/client/MailboxFolder;
+	public static fun values ()[Lcom/letta/mobile/data/mailbox/client/MailboxFolder;
+}
+
+public final class com/letta/mobile/data/mailbox/client/MailboxRpc {
+	public static final field CLAIM Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/mailbox/client/MailboxRpc;
+	public static final field LIST Ljava/lang/String;
+	public static final field READ Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/storage/FileAgentMailboxStore : com/letta/mobile/data/mailbox/AgentMailboxStore {
+	public fun <init> (Ljava/io/File;)V
+	public fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
+	public fun matchesStored (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
+	public fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public fun recipientOf (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public fun reply (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;)Z
+	public fun store (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
+}
+
 public final class com/letta/mobile/data/mapper/ApiToDomainMessageMapperKt {
 	public static final fun mapToAppMessage (Lcom/letta/mobile/data/model/LettaMessage;Lcom/letta/mobile/data/mapper/MessageMappingState;)Lcom/letta/mobile/data/model/AppMessage;
 	public static final fun mapToAppMessages (Ljava/util/List;)Ljava/util/List;
@@ -30912,6 +31114,13 @@ public final class com/letta/mobile/data/messaging/IrohAgentMessageRouter$Routin
 	public static synthetic fun copy$default (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter$RoutingDecision$Dropped;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter$RoutingDecision$Dropped;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/messaging/IrohAgentMessageRouter$RoutingDecision$MailboxStore : com/letta/mobile/data/messaging/IrohAgentMessageRouter$RoutingDecision {
+	public static final field INSTANCE Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter$RoutingDecision$MailboxStore;
+	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -40722,8 +40931,8 @@ public final class com/letta/mobile/data/node/JvmAppServerHttpClients : com/lett
 
 public final class com/letta/mobile/data/node/NodeAdminConfig {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
@@ -40731,12 +40940,14 @@ public final class com/letta/mobile/data/node/NodeAdminConfig {
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/NodeAdminConfig;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/NodeAdminConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/NodeAdminConfig;
+	public final fun component8 ()Lcom/letta/mobile/data/mailbox/AgentMailboxStore;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)Lcom/letta/mobile/data/node/NodeAdminConfig;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/NodeAdminConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;ILjava/lang/Object;)Lcom/letta/mobile/data/node/NodeAdminConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBeadsBaseUrl ()Ljava/lang/String;
 	public final fun getBeadsTokenFile ()Ljava/lang/String;
 	public final fun getLocalBackendDir ()Ljava/lang/String;
+	public final fun getMailboxStore ()Lcom/letta/mobile/data/mailbox/AgentMailboxStore;
 	public final fun getRunRecordsFile ()Ljava/lang/String;
 	public final fun getSkillsDir ()Ljava/lang/String;
 	public final fun getSubagentRegistryFile ()Ljava/lang/String;
@@ -40758,8 +40969,8 @@ public final class com/letta/mobile/data/node/NodeAdminExtras {
 }
 
 public final class com/letta/mobile/data/node/NodeAdminRouterSpec {
-	public fun <init> (Lcom/letta/mobile/data/controller/DefaultAppServerController;Lcom/letta/mobile/data/controller/node/iroh/SubagentRegistrySource;Ljava/lang/String;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/AgentChangeNotifier;Lcom/letta/mobile/data/controller/node/iroh/ConversationChangeNotifier;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/PairingQrConfig;Lcom/letta/mobile/data/controller/node/iroh/PermissionModePublisher;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/node/info/NodeFacts;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/controller/DefaultAppServerController;Lcom/letta/mobile/data/controller/node/iroh/SubagentRegistrySource;Ljava/lang/String;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/AgentChangeNotifier;Lcom/letta/mobile/data/controller/node/iroh/ConversationChangeNotifier;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/PairingQrConfig;Lcom/letta/mobile/data/controller/node/iroh/PermissionModePublisher;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/node/info/NodeFacts;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/controller/DefaultAppServerController;Lcom/letta/mobile/data/controller/node/iroh/SubagentRegistrySource;Ljava/lang/String;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/AgentChangeNotifier;Lcom/letta/mobile/data/controller/node/iroh/ConversationChangeNotifier;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/PairingQrConfig;Lcom/letta/mobile/data/controller/node/iroh/PermissionModePublisher;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/controller/DefaultAppServerController;Lcom/letta/mobile/data/controller/node/iroh/SubagentRegistrySource;Ljava/lang/String;Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;Lcom/letta/mobile/data/controller/node/iroh/IrohPairingService;Lcom/letta/mobile/data/transport/appserver/AppServerClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/node/iroh/AgentChangeNotifier;Lcom/letta/mobile/data/controller/node/iroh/ConversationChangeNotifier;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/runtime/TurnIdentityLedger;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/controller/node/iroh/PairingQrConfig;Lcom/letta/mobile/data/controller/node/iroh/PermissionModePublisher;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun build ()Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRouter;
 	public final fun getAgentChanges ()Lcom/letta/mobile/data/controller/node/iroh/AgentChangeNotifier;
 	public final fun getAppServerProcessIdentity ()Lcom/letta/mobile/data/subagents/AppServerProcessIdentity;
@@ -40771,6 +40982,7 @@ public final class com/letta/mobile/data/node/NodeAdminRouterSpec {
 	public final fun getEventScope ()Lkotlinx/coroutines/CoroutineScope;
 	public final fun getFeedRoutes ()Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 	public final fun getLocalBackendDir ()Ljava/lang/String;
+	public final fun getMailboxStore ()Lcom/letta/mobile/data/mailbox/AgentMailboxStore;
 	public final fun getModelExposureFile ()Ljava/lang/String;
 	public final fun getNativeClient ()Lcom/letta/mobile/data/transport/appserver/AppServerClient;
 	public final fun getNodeFacts ()Lcom/letta/mobile/data/node/info/NodeFacts;
@@ -41671,6 +41883,13 @@ public final class com/letta/mobile/data/node/host/NodeHostOs : java/lang/Enum {
 public final class com/letta/mobile/data/node/host/NodeHostOs$Companion {
 	public final fun current ()Lcom/letta/mobile/data/node/host/NodeHostOs;
 	public final fun of (Ljava/lang/String;)Lcom/letta/mobile/data/node/host/NodeHostOs;
+}
+
+public final class com/letta/mobile/data/node/host/StoreAuthorizedMailboxPort : com/letta/mobile/data/controller/extras/AuthorizedMailboxPort {
+	public fun <init> (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)V
+	public fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/node/info/NodeAvailability : java/lang/Enum {
@@ -60416,6 +60635,7 @@ public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public final fun getCANVAS-p0dNODo ()Ljava/lang/String;
 	public final fun getDOCUMENT-p0dNODo ()Ljava/lang/String;
 	public final fun getHostOwned ()Ljava/util/Set;
+	public final fun getMAILBOX-p0dNODo ()Ljava/lang/String;
 	public final fun getNOTE-p0dNODo ()Ljava/lang/String;
 	public final fun getPAGE-p0dNODo ()Ljava/lang/String;
 	public final fun getSECRET_REQUEST-p0dNODo ()Ljava/lang/String;
@@ -78723,9 +78943,10 @@ public final class com/letta/mobile/data/transport/iroh/IrohAgentIdentityKt {
 
 public final class com/letta/mobile/data/transport/iroh/IrohAgentMessage {
 	public static final field Companion Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -78733,8 +78954,9 @@ public final class com/letta/mobile/data/transport/iroh/IrohAgentMessage {
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/iroh/IrohAgentMessage;
 	public final fun encode ()Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBody ()Ljava/lang/String;
@@ -78743,6 +78965,8 @@ public final class com/letta/mobile/data/transport/iroh/IrohAgentMessage {
 	public final fun getFromAgentId ()Ljava/lang/String;
 	public final fun getLane ()Ljava/lang/String;
 	public final fun getMsgId ()Ljava/lang/String;
+	public final fun getReplyTo ()Ljava/lang/String;
+	public final fun getThreadId ()Ljava/lang/String;
 	public final fun getToAgentId ()Ljava/lang/String;
 	public final fun getTs ()J
 	public fun hashCode ()I
@@ -78803,8 +79027,8 @@ public final class com/letta/mobile/data/transport/iroh/IrohAgentMessageAck$Comp
 }
 
 public final class com/letta/mobile/data/transport/iroh/IrohAgentMessageReceiver : com/letta/mobile/data/controller/node/iroh/IrohNodeProtocolHandler {
-	public fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/messaging/IrohAgentMessageRouter;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun accept-Zfob824 (Lcomputer/iroh/Connection;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun authorize-d-y-eOs (Ljava/lang/String;)Z
 	public fun getAlpn ()[B

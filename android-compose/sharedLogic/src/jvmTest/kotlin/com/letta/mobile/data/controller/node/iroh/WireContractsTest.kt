@@ -189,7 +189,7 @@ class WireContractsTest {
                 "canvasMountRoutes", "secretRequestRoutes", "nodeFacts",
             ),
             AdminRpcNativeSources::class.java to setOf(
-                "nativeClient", "localBackendDir", "skillsListing", "slashCommands", "modelExposureFile", "wrapperRecords",
+                "nativeClient", "localBackendDir", "skillsListing", "slashCommands", "modelExposureFile", "wrapperRecords", "mailboxStore",
             ),
             AdminRpcPairing::class.java to setOf("pairingService", "pairingQr"),
             AdminRpcNotifications::class.java to setOf("agentChanges", "conversationChanges", "turnIdentity", "permissionModes"),
@@ -433,6 +433,7 @@ class WireContractsTest {
                     pairingQr = PairingQrConfig(PairQrSigner { _, _, _ -> error("Unexpected QR mint") }, "0".repeat(64)),
                 ),
                 native = AdminRpcNativeSources(
+                    mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(File(dir, "mailbox")),
                     nativeClient = native,
                     localBackendDir = backend.path.takeUnless { host?.get("visibility_index")?.jsonPrimitive?.boolean == false },
                     skillsListing = NativeSkillsCatalog(

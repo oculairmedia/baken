@@ -1,6 +1,11 @@
 package com.letta.mobile.ui.chat.provenance
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import com.letta.mobile.ui.theme.tokens.LocalLettaReducedMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -91,9 +96,12 @@ fun AgentMessageProvenanceLabel(
             colors = ProvenanceHeaderColors(tint, muted),
             expanded = expanded,
             onToggleExpand = onToggleExpand,
-            onAgentClick = onAgentClick ?: {},
+            onAgentClick = onAgentClick,
         )
-        if (expanded) AgentMessageProvenanceMetadata(provenance, tint)
+        val fade = if (LocalLettaReducedMotion.current) snap<Float>() else tween<Float>(140)
+        AnimatedVisibility(visible = expanded, enter = fadeIn(fade), exit = fadeOut(fade)) {
+            AgentMessageProvenanceMetadata(provenance, tint)
+        }
     }
 }
 
@@ -106,7 +114,6 @@ fun AgentMessageProvenanceMetadata(provenance: AgentMessageProvenance, tint: Col
             .padding(bottom = LettaDimens.Space.sm),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(LettaDimens.Stroke.hairline, tint.copy(alpha = LettaDimens.Alpha.hairline)),
     ) {
         LettaSelectionContainer {
             Column(
@@ -159,7 +166,7 @@ private fun AgentMessageProvenanceHeader(
     colors: ProvenanceHeaderColors,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
-    onAgentClick: (String) -> Unit,
+    onAgentClick: ((String) -> Unit)?,
 ) {
     // The inline disclosure line, not the standalone header: the label keeps its own height in the message.
     DisclosureRow(
@@ -179,35 +186,37 @@ private fun RowScope.AgentRoute(
     provenance: AgentMessageProvenance,
     spec: ProvenanceLabelSpec,
     colors: ProvenanceHeaderColors,
-    onAgentClick: (String) -> Unit,
+    onAgentClick: ((String) -> Unit)?,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.weight(1f, fill = false),
     ) {
-        AgentLink(spec.fromLabel, provenance.fromAgentId, colors.tint, onAgentClick)
-        Text("→", style = MaterialTheme.typography.labelMedium, color = colors.muted)
-        AgentLink(spec.toLabel, provenance.toAgentId, colors.tint, onAgentClick)
         Text(
-            text = " · Agent message",
+            text = if (spec.isInbound) "✉ Mail in" else "✉ Mail out",
             style = MaterialTheme.typography.labelMedium,
             color = colors.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        AgentLink(spec.fromLabel, provenance.fromAgentId, colors.tint, onAgentClick)
+        Text("→", style = MaterialTheme.typography.labelMedium, color = colors.muted)
+        AgentLink(spec.toLabel, provenance.toAgentId, colors.tint, onAgentClick)
     }
 }
 
 @Composable
-private fun AgentLink(label: String, agentId: String, tint: Color, onAgentClick: (String) -> Unit) {
+private fun RowScope.AgentLink(label: String, agentId: String, tint: Color, onAgentClick: ((String) -> Unit)?) {
     Text(
         text = label,
         style = MaterialTheme.typography.labelMedium,
         color = tint,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.lettaClickable(role = Role.Button, target = LettaClickTarget.Inline, onClick = { onAgentClick(agentId) }),
+        modifier = if (onAgentClick == null) Modifier.weight(1f, fill = false) else Modifier.weight(1f, fill = false).lettaClickable(
+            role = Role.Button, onClickLabel = "Open $label", target = LettaClickTarget.Inline, onClick = { onAgentClick(agentId) },
+        ),
     )
 }
 

@@ -1,6 +1,10 @@
 package com.letta.mobile.ui.mailbox
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Tab
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.ui.components.foundation.lettaClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,13 +108,18 @@ private fun List<MailItem>.threadWith(selected: MailItem): List<MailItem> = filt
 @Composable
 private fun FolderBar(selected: MailboxFolder, onSelect: (MailboxFolder) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(LettaDimens.Space.sm),
+        Modifier.fillMaxWidth().selectableGroup().padding(LettaDimens.Space.sm),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
     ) {
         MailboxFolder.entries.forEach { folder ->
-            TextButton(onClick = { onSelect(folder) }, modifier = Modifier.testTag(MailboxModuleTags.folder(folder))) {
-                Text(if (folder == selected) "${folder.label}*" else folder.label)
-            }
+            Tab(
+                selected = folder == selected,
+                onClick = { if (folder != selected) onSelect(folder) },
+                modifier = Modifier.weight(1f).testTag(MailboxModuleTags.folder(folder)),
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = { Text(folder.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
 }
@@ -125,7 +134,7 @@ private fun MailboxList(items: List<MailItem>, onOpenThread: (MailItem) -> Unit)
         items.groupBy { it.threadId to setOf(it.fromAgentId, it.toAgentId) }.values.forEach { messages ->
             val item = messages.maxBy(MailItem::seq)
             Column(
-                Modifier.fillMaxWidth().clickable { onOpenThread(item) }
+                Modifier.fillMaxWidth().lettaClickable(Role.Button, "Open thread", shape = MaterialTheme.shapes.medium) { onOpenThread(item) }
                     .padding(vertical = LettaDimens.Space.sm)
                     .testTag(MailboxModuleTags.item(item.msgId)),
             ) {
@@ -135,7 +144,7 @@ private fun MailboxList(items: List<MailItem>, onOpenThread: (MailItem) -> Unit)
                     "${item.fromAgentId} -> ${item.toAgentId}"
                 }
                 Text(participants, style = MaterialTheme.typography.titleSmall)
-                Text(item.body, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+                Text(item.body, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     item.state,
                     style = MaterialTheme.typography.labelSmall,
